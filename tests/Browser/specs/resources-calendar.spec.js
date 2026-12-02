@@ -1,0 +1,295 @@
+import { expect, test } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
+
+function responseFor(page, path, method = 'GET') {
+  return page.waitForResponse(response =>
+    new URL(response.url()).pathname === path && response.request().method() === method,
+  )
+}
+
+async function registerOwner(page, name) {
+  const email = 'browser-' + name + '@example.test'
+  const password = 'Aa1!' + randomBytes(18).toString('hex')
+  await page.goto('/register')
+  await expect(page.getByRole('link', { name: 'aktualny regulamin' })).toBeVisible()
+  await page.getByLabel('Imię', { exact: true }).fill('Anna')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('Testowa')
+  await page.getByLabel('E-mail', { exact: true }).fill(email)
+  await page.getByLabel('Hasło', { exact: true }).fill(password)
+  await page.getByLabel('Powtórz hasło', { exact: true }).fill(password)
+  await page.getByLabel('Nazwa OSK').fill('OSK ' + name)
+  await page.getByRole('checkbox').check()
+  const registered = responseFor(page, '/api/v1/auth/register', 'POST')
+  await page.getByRole('button', { name: 'Utwórz konto' }).click()
+  expect((await registered).status()).toBe(201)
+  await expect(page.getByRole('status')).toContainText('Konto i organizacja zostały utworzone')
+  await page.goto('/login')
+  await page.getByLabel('Login lub e-mail').fill(email)
+  await page.getByLabel('Hasło', { exact: true }).fill(password)
+  const login = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await login).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Licencje' })).toBeVisible()
+  return email
+}
+
+function watchProviderCalls(page) {
+  const calls = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/v1/pkk') || /pwpw/i.test(url.hostname)) calls.push(url.pathname)
+  })
+  return calls
+}
+
+async function studentFields(dialog, surname) {
+  await dialog.getByLabel('Imię *', { exact: true }).fill('Maria')
+  await dialog.getByLabel('Nazwisko *', { exact: true }).fill(surname)
+  await dialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).check()
+  await expect(dialog.getByLabel('PESEL', { exact: true })).toBeDisabled()
+  await dialog.getByLabel('Data urodzenia *').fill('1999-05-17')
+}
+
+async function courseFields(dialog, instructorId, pkk) {
+  await dialog.getByLabel('Rodzaj *').selectOption('basic')
+  await dialog.getByLabel('Kategoria *').selectOption('B')
+  await dialog.getByLabel(/^PKK \*/).fill(pkk)
+  await dialog.getByLabel('Data i godzina rozpoczęcia *').fill('2026-09-11T10:00')
+  await dialog.getByLabel(/^Godzin teorii/).fill('30')
+  await dialog.getByLabel(/^Godzin praktyki/).fill('30')
+  await dialog.getByLabel('Instruktor *').selectOption(instructorId)
+}
+
+
+async function getJson(page, path) {
+  const response = await page.request.get(path, { headers: { Accept: 'application/json' } })
+  expect(response.status()).toBe(200)
+  return response.json()
+}
+
+async function submitResource(page, path, method = 'POST') {
+  const dialog = page.getByRole('dialog')
+  const pending = responseFor(page, path, method)
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const response = await pending
+  expect(response.status()).toBe(method === 'POST' ? 201 : 200)
+  if (method === 'POST') expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const data = await response.json()
+  await expect(dialog).toHaveCount(0)
+  return { data, response }
+}
+
+async function createLocation(page) {
+  await page.goto('/lokalizacje')
+  await page.getByRole('button', { name: 'Dodaj lokalizację' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj *').selectOption('branch')
+  await dialog.getByLabel('Nazwa *').fill('Filia Browser')
+  await dialog.getByLabel('Ulica i numer *').fill('Testowa 7')
+  await dialog.getByLabel('Kod pocztowy *').fill('00-001')
+  await dialog.getByLabel(/^Miasto/).fill('Warszawa')
+  const { data } = await submitResource(page, '/api/v1/locations')
+  expect(data).toMatchObject({ name: 'Filia Browser', type_code: 'branch', street_and_number: 'Testowa 7', postal_code: '00-001', city_name: 'Warszawa' })
+  await expect(page.getByRole('row').filter({ hasText: 'Filia Browser' })).toContainText('Testowa 7')
+  return data
+}
+
+async function createInstructor(page, location, name) {
+  await page.goto('/pracownicy')
+  await page.getByRole('button', { name: 'Dodaj pracownika' }).click()
+  const dialog = page.getByRole('dialog')
+  const email = 'staff-' + name + '@example.test'
+  await dialog.getByLabel('E-mail *').fill(email)
+  await dialog.getByLabel('Imię *').fill('Jan')
+  await dialog.getByLabel('Nazwisko *').fill('Instruktor')
+  await dialog.locator('input[type="checkbox"][value="Instructor"]').check()
+  const category = dialog.getByRole('checkbox', { name: 'B', exact: true })
+  await category.check()
+  const categoryId = await category.getAttribute('value')
+  await dialog.getByRole('checkbox', { name: location.name, exact: true }).check()
+  await expect(dialog.getByRole('checkbox', { name: 'Utwórz konto do logowania' })).not.toBeChecked()
+  const { data } = await submitResource(page, '/api/v1/staff')
+  expect(data).toMatchObject({ email, first_name: 'Jan', last_name: 'Instruktor', staff_type_codes: ['Instructor'], category_ids: [categoryId], location_ids: [location.id], has_login_account: false })
+  await expect(page.getByRole('row').filter({ hasText: email })).toContainText('Jan Instruktor')
+  return data
+}
+
+async function createVehicle(page, location) {
+  await page.goto('/pojazdy')
+  await page.getByRole('button', { name: 'Dodaj pojazd' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Nr rejestracyjny *').fill('WZ 12345')
+  await dialog.getByLabel('Marka *').fill('Toyota')
+  await dialog.getByLabel('Model *').fill('Yaris')
+  await dialog.getByLabel('Rok produkcji').fill('2024')
+  const category = dialog.getByRole('checkbox', { name: 'B', exact: true })
+  await category.check()
+  const categoryId = await category.getAttribute('value')
+  await dialog.getByRole('checkbox', { name: location.name, exact: true }).check()
+  const { data } = await submitResource(page, '/api/v1/vehicles')
+  expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id] })
+  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' })).toHaveCount(1)
+  return data
+}
+
+async function createStudentCourse(page, instructor, surname) {
+  await page.goto('/kursanci')
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, surname)
+  await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+  await courseFields(dialog, instructor.id, 'BROWSER-CALENDAR-PKK-' + surname)
+  const pending = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await pending).status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  await expect(page.locator('.course-row')).toHaveCount(1)
+  const courses = await getJson(page, '/api/v1/students/' + studentId + '/course-enrollments')
+  expect(courses).toHaveLength(1)
+  return { studentId, courseId: courses[0].id }
+}
+
+async function calendarFixture(page, name, secondStudent = false) {
+  await registerOwner(page, name)
+  const location = await createLocation(page)
+  const instructor = await createInstructor(page, location, name)
+  const vehicle = await createVehicle(page, location)
+  const student = await createStudentCourse(page, instructor, 'Kalendarzowa')
+  const other = secondStudent ? await createStudentCourse(page, instructor, 'Kolizyjna') : null
+  // Fix only the browser clock, so the calendar month/date and DST assertions are reproducible.
+  await page.clock.setFixedTime(new Date('2026-09-15T08:00:00+02:00'))
+  const pending = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await pending).status()).toBe(200)
+  return { location, instructor, vehicle, ...student, other }
+}
+
+async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
+  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Godzina *').fill(time)
+  await dialog.getByLabel(/^Ilość godzin/).fill('01:00')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  return pending
+}
+
+async function createLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
+  const response = await fillLesson(page, fixture, name, time, studentId)
+  expect(response.status()).toBe(201)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const lesson = await response.json()
+  expect(lesson).toMatchObject({
+    name, event_type: 'driving_lesson', source_kind: 'training_session',
+    student_id: studentId, instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id, location_id: fixture.location.id,
+    status: 'planned', version: 1,
+  })
+  expect(lesson.source_id).toBe(lesson.id)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Jazda została zaplanowana')
+  await expect(page.locator('.calendar-chip').filter({ hasText: name })).toHaveCount(1)
+  return lesson
+}
+
+test('location create and edit persist through real forms', async ({ page }) => {
+  await registerOwner(page, 'location')
+  const location = await createLocation(page)
+  const read = responseFor(page, '/api/v1/locations/' + location.id)
+  await page.getByRole('row').filter({ hasText: location.name }).getByRole('button', { name: 'Edytuj' }).click()
+  const loaded = await read
+  expect(loaded.status()).toBe(200)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Nazwa *')).toHaveValue(location.name)
+  await dialog.getByLabel('Nazwa *').fill('Filia Browser II')
+  await dialog.getByLabel('Ulica i numer *').fill('Testowa 9')
+  const { data, response } = await submitResource(page, '/api/v1/locations/' + location.id, 'PATCH')
+  expect(response.request().headers()['if-match']).toBe(loaded.headers()['etag'])
+  expect(data).toMatchObject({ id: location.id, name: 'Filia Browser II', street_and_number: 'Testowa 9' })
+  await page.reload()
+  await expect(page.getByRole('row').filter({ hasText: 'Filia Browser II' })).toContainText('Testowa 9')
+})
+
+test('instructor create, category and location assignment, edit without login account', async ({ page }) => {
+  await registerOwner(page, 'instructor')
+  const location = await createLocation(page)
+  const instructor = await createInstructor(page, location, 'instructor')
+  await page.getByRole('row').filter({ hasText: instructor.email }).getByRole('link', { name: 'Zobacz' }).click()
+  await expect(page).toHaveURL('/pracownicy/' + instructor.id)
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('checkbox', { name: 'B', exact: true })).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: location.name, exact: true })).toBeChecked()
+  await dialog.getByLabel('Telefon').fill('+48 500 600 700')
+  const { response } = await submitResource(page, '/api/v1/staff/' + instructor.id, 'PATCH')
+  expect(response.request().headers()['if-match']).toBeTruthy()
+  await page.reload()
+  await expect(page.getByText('+48 500 600 700', { exact: true })).toBeVisible()
+  expect(await getJson(page, '/api/v1/staff/' + instructor.id)).toMatchObject({
+    phone: '+48 500 600 700', category_ids: instructor.category_ids,
+    location_ids: [location.id], has_login_account: false,
+  })
+})
+
+test('vehicle create and edit preserve category and location', async ({ page }) => {
+  await registerOwner(page, 'vehicle')
+  const location = await createLocation(page)
+  const vehicle = await createVehicle(page, location)
+  await page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).getByRole('link', { name: 'Zobacz' }).click()
+  await expect(page).toHaveURL('/pojazdy/' + vehicle.id)
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('checkbox', { name: 'B', exact: true })).toBeChecked()
+  await expect(dialog.getByRole('checkbox', { name: location.name, exact: true })).toBeChecked()
+  await dialog.getByLabel('Numer boczny').fill('L-07')
+  const { response } = await submitResource(page, '/api/v1/vehicles/' + vehicle.id, 'PATCH')
+  expect(response.request().headers()['if-match']).toBeTruthy()
+  await page.reload()
+  await expect(page.getByText('L-07', { exact: true })).toBeVisible()
+  expect(await getJson(page, '/api/v1/vehicles/' + vehicle.id)).toMatchObject({
+    side_number: 'L-07', category_ids: vehicle.category_ids, location_ids: [location.id],
+  })
+})
+
+test('calendar plans formal practical lesson and reloads one persisted projection', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'calendar-plan')
+  const lesson = await createLesson(page, fixture, 'Jazda E2E')
+  expect(lesson.course_enrollment_id).toBe(fixture.courseId)
+  expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T08:00:00.000Z')
+  expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T09:00:00.000Z')
+  await page.reload()
+  await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda E2E' })).toContainText('10:00–11:00')
+  const persisted = await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.source_id)
+  expect(persisted).toMatchObject({ source_id: lesson.source_id, course_enrollment_id: fixture.courseId, status: 'planned' })
+  expect(providerCalls).toEqual([])
+})
+
+test('overlapping instructor booking is rejected and adjacent lesson is allowed', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-conflict', true)
+  const original = await createLesson(page, fixture, 'Jazda pierwsza')
+  const conflict = await fillLesson(page, fixture, 'Jazda kolizyjna', '10:30', fixture.other.studentId)
+  expect(conflict.status()).toBe(409)
+  const failure = await conflict.json()
+  expect(failure.error.code).toBe('CALENDAR_RESOURCE_CONFLICT')
+  await expect(page.getByRole('alert')).toContainText(failure.error.message)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click()
+  await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda kolizyjna' })).toHaveCount(0)
+  const next = await createLesson(page, fixture, 'Jazda kolejna', '11:00', fixture.other.studentId)
+  expect(next.course_enrollment_id).toBe(fixture.other.courseId)
+  await page.reload()
+  await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda pierwsza' })).toHaveCount(1)
+  await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda kolejna' })).toHaveCount(1)
+  const items = await getJson(page, '/api/v1/calendar/events?event_type%5B%5D=driving_lesson&from=2026-09-15T00%3A00%3A00%2B02%3A00&to=2026-09-16T00%3A00%3A00%2B02%3A00')
+  expect(items.map(item => item.source_id).sort()).toEqual([original.source_id, next.source_id].sort())
+})
