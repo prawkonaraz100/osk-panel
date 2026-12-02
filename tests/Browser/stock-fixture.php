@@ -16,19 +16,19 @@ $app->make(Kernel::class)->bootstrap();
 // Standalone CLI only; same isolated runtime boundary as bootstrap.php.
 if (PHP_SAPI !== 'cli'
     || getenv('OSK_BROWSER_E2E') !== '1'
-    || ! $app->environment('local')
+    || $app->environment('local') !== true
     || config('database.default') !== 'pgsql'
     || config('database.connections.pgsql.host') !== '127.0.0.1'
     || config('database.connections.pgsql.database') !== 'osk_panel'
     || config('sample_data.enabled') !== true
-    || ! Schema::hasTable('migrations')) {
+    || Schema::hasTable('migrations') === false) {
     throw new RuntimeException('Stock fixture requires the isolated browser test runtime.');
 }
 
 $mode = $argv[1] ?? '';
 $action = $argv[2] ?? '';
 $names = ['license' => 'license-lifecycle', 'exam' => 'exam-lifecycle'];
-if (! isset($names[$mode]) || ! in_array($action, ['seed', 'inspect'], true)) {
+if (isset($names[$mode]) === false || in_array($action, ['seed', 'inspect'], true) === false) {
     throw new RuntimeException('Unsupported browser fixture operation.');
 }
 
@@ -78,7 +78,7 @@ $data = DB::transaction(function () use ($mode, $org, $user): array {
             throw new RuntimeException('Synthetic license stock is not empty.');
         }
         $productId = DB::table('license_products')->where('code', 'SAMPLE-LICENSE-1M')->value('id');
-        if (! is_string($productId)) {
+        if (is_string($productId) === false) {
             throw new RuntimeException('Missing sample license product.');
         }
         for ($index = 0; $index < 2; $index++) {
@@ -106,7 +106,7 @@ $data = DB::transaction(function () use ($mode, $org, $user): array {
 
     // Same synthetic capability/definition shape as InternalExamCoreTest.
     $categoryId = DB::table('driving_categories')->where('code', 'B')->value('id');
-    if (! is_string($categoryId) || DB::table('internal_exam_capabilities')
+    if (is_string($categoryId) === false || DB::table('internal_exam_capabilities')
         ->where('driving_category_id', $categoryId)->where('exam_part', 'theory')
         ->where('language_code', 'pl')->whereNull('disabled_at')->exists()) {
         throw new RuntimeException('Unexpected exam capability in isolated fixture runtime.');
@@ -177,7 +177,6 @@ $data = DB::transaction(function () use ($mode, $org, $user): array {
         'created_at' => $now,
     ]);
 
-
     for ($index = 0; $index < 2; $index++) {
         $inventoryId = (string) Str::uuid7();
         DB::table('internal_exam_inventory_entries')->insert([
@@ -204,7 +203,6 @@ $data = DB::transaction(function () use ($mode, $org, $user): array {
             'occurred_at' => $now,
             'created_at' => $now,
         ]);
-
 
         $ids[] = $inventoryId;
     }
