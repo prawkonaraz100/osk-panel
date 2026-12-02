@@ -260,3 +260,19 @@ nonblocking_competitor_unknowns:
   - cancel_move_behavior
   - drag_and_drop
   - post_save_conflict_messages
+
+formal_training_session_detail_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_gate: TRAINING-SESSION-UI-001
+  entrypoints: [month_formal_lesson_chip, week_formal_lesson_details, day_formal_lesson_details]
+  source_kind: training_session
+  read_permission: training_sessions.view
+  write_permission: training_sessions.edit
+  attendance: explicit_present_or_absent_no_default
+  existing_attendance_read: unavailable_in_current_session_projection
+  attendance_version: required_if_match
+  completion_version: interactive_if_match_with_idempotency_key
+  terminal_session_mutation_controls: hidden
+  hours_source: training_hours_get
+  availability_booking_mutation: forbidden_via_training_session_drawer
+  acceptance: E2E-013

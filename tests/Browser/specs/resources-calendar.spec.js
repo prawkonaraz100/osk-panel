@@ -293,3 +293,55 @@ test('overlapping instructor booking is rejected and adjacent lesson is allowed'
   const items = await getJson(page, '/api/v1/calendar/events?event_type%5B%5D=driving_lesson&from=2026-09-15T00%3A00%3A00%2B02%3A00&to=2026-09-16T00%3A00%3A00%2B02%3A00')
   expect(items.map(item => item.source_id).sort()).toEqual([original.source_id, next.source_id].sort())
 })
+
+test('complete present and absent practical lessons and verify authoritative credited minutes', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'training-complete')
+  const present = await createLesson(page, fixture, 'Jazda obecność')
+  const absent = await createLesson(page, fixture, 'Jazda nieobecność', '11:00')
+  const hoursPath = '/api/v1/course-enrollments/' + fixture.courseId + '/training-hours'
+  expect((await getJson(page, hoursPath)).current_osk.practical_minutes).toBe(0)
+
+  async function completeLesson(lesson, attendance, expectedMinutes) {
+    await page.locator('.calendar-chip').filter({ hasText: lesson.name }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('training-session-status')).toHaveText('Zaplanowana')
+    await expect(dialog.getByRole('button', { name: 'Zakończ jazdę' })).toBeDisabled()
+    await expect(dialog.getByRole('radio', { name: 'Obecny', exact: true })).not.toBeChecked()
+    await expect(dialog.getByRole('radio', { name: 'Nieobecny', exact: true })).not.toBeChecked()
+    await dialog.getByRole('radio', { name: attendance === 'present' ? 'Obecny' : 'Nieobecny', exact: true }).check()
+    const path = '/api/v1/training-sessions/' + lesson.source_id
+    const attendancePending = responseFor(page, path + '/attendance', 'PUT')
+    await dialog.getByRole('button', { name: 'Potwierdź obecność' }).click()
+    const recorded = await attendancePending
+    expect(recorded.status()).toBe(200)
+    expect(recorded.request().headers()['if-match']).toBe('"v1"')
+    expect(recorded.request().postDataJSON()).toEqual({ status: attendance })
+    const recordedTag = recorded.headers()['etag']
+    expect(recordedTag).toBe('"v2"')
+    await expect(dialog.getByRole('button', { name: 'Zakończ jazdę' })).toBeEnabled()
+    const completionPending = responseFor(page, path + '/complete', 'POST')
+    await dialog.getByRole('button', { name: 'Zakończ jazdę' }).click()
+    const completed = await completionPending
+    expect(completed.status()).toBe(200)
+    expect(completed.request().headers()['if-match']).toBe(recordedTag)
+    expect(completed.request().headers()['idempotency-key']).toBeTruthy()
+    await expect(dialog.getByTestId('training-session-status')).toHaveText('Zakończona')
+    await expect(dialog.getByTestId('current-practical-minutes')).toHaveText(expectedMinutes + ' min')
+    await expect(dialog.getByRole('button', { name: 'Zakończ jazdę' })).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
+    await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toContainText('Zakończona')
+    expect(await getJson(page, path)).toMatchObject({ status: 'completed', duration_minutes: 60, version: 3 })
+    expect((await getJson(page, hoursPath)).current_osk.practical_minutes).toBe(expectedMinutes)
+  }
+
+  await completeLesson(present, 'present', 60)
+  await completeLesson(absent, 'absent', 60)
+  await page.reload()
+  await page.locator('.calendar-chip').filter({ hasText: present.name }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByTestId('training-session-status')).toHaveText('Zakończona')
+  await expect(dialog.getByTestId('current-practical-minutes')).toHaveText('60 min')
+  await expect(dialog.getByRole('button', { name: 'Zakończ jazdę' })).toHaveCount(0)
+  expect(providerCalls).toEqual([])
+})

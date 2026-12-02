@@ -542,6 +542,11 @@ paths:
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SessionId' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - name: If-Match
+          in: header
+          required: false
+          schema: { type: string }
+          description: Optional for existing clients. New interactive completion sends the version returned by verified attendance; a stale version is rejected before credit.
       responses:
         '200': { description: Session completed and eligible ledger entries created atomically }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

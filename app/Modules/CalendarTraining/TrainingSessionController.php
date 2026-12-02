@@ -84,13 +84,14 @@ final class TrainingSessionController
     public function complete(Request $request, string $sessionId): JsonResponse
     {
         $this->validated($request, []);
+        $expectedTag = $request->header('If-Match');
 
         return $this->sessionCommand(
             $request,
             $sessionId,
             'training_sessions.complete',
-            [],
-            fn (string $authSessionId): array => $this->training->complete($authSessionId, $sessionId, $this->requestId($request)),
+            $expectedTag === null ? [] : ['if_match' => $expectedTag],
+            fn (string $authSessionId): array => $this->training->complete($authSessionId, $sessionId, $this->requestId($request), $expectedTag),
         );
     }
 

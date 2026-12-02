@@ -181,6 +181,41 @@ final class TrainingSessionCoreTest extends TestCase
         $this->assertSame(1, DB::table('training_hour_ledger_entries')->where('training_session_id', $sessionId)->where('entry_type', 'credit')->count());
     }
 
+    public function test_interactive_completion_rejects_stale_attendance_version_and_replays_fresh_command(): void
+    {
+        $fixture = $this->fixture();
+        $session = $this->training()->create(
+            $fixture['actor']['session_id'],
+            $fixture['course']['id'],
+            $this->sessionPayload($fixture['instructor']['id']),
+            (string) Str::uuid7(),
+        );
+        $sessionId = $session['id'];
+        $this->training()->recordAttendance($fixture['actor']['session_id'], $sessionId, 'present', (string) Str::uuid7(), '"v1"');
+        $this->training()->recordAttendance($fixture['actor']['session_id'], $sessionId, 'absent', (string) Str::uuid7(), '"v2"');
+
+        $stale = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->withHeader('If-Match', '"v2"')
+            ->postJson("/api/v1/training-sessions/{$sessionId}/complete");
+        $stale->assertConflict()->assertJsonPath('error.code', 'RESOURCE_VERSION_CONFLICT');
+        $this->assertSame('planned', DB::table('training_sessions')->where('id', $sessionId)->value('status'));
+        $this->assertSame(0, DB::table('training_hour_ledger_entries')->where('training_session_id', $sessionId)->count());
+
+        $key = (string) Str::uuid7();
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->withHeader('If-Match', '"v3"')
+            ->postJson("/api/v1/training-sessions/{$sessionId}/complete")
+            ->assertOk()->assertHeader('ETag', '"v4"')->assertJsonPath('status', 'completed');
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->withHeader('If-Match', '"v3"')
+            ->postJson("/api/v1/training-sessions/{$sessionId}/complete")
+            ->assertOk()->assertHeader('ETag', '"v4"');
+        $this->assertSame(0, DB::table('training_hour_ledger_entries')->where('training_session_id', $sessionId)->count());
+    }
+
     public function test_manual_correction_is_append_only_requires_fresh_course_version_and_preserves_nonnegative_projection(): void
     {
         $fixture = $this->fixture();
