@@ -65,7 +65,7 @@ changed_scope:
     api_use_case: dashboard.get
     permission: active_membership
     ui: NOT_APPLICABLE_RUNTIME_GATE_UI_FOLLOWS_IN_LATER_GATE
-    acceptance_test: Tests\\Feature\\DashboardCoreTest::test_dashboard_requires_current_active_membership
+    acceptance_test: Tests\\Feature\\DashboardCoreTest::test_dashboard_requires_current_active_membership + Tests\\Feature\\DashboardCoreTest::test_dashboard_rejects_revoked_or_missing_session_as_unauthenticated_but_preserves_membership_denial
     status: IMPLEMENTED
   - evidence: specs/screens/main-dashboard.yml
     requirement: the confirmed root dashboard renders live license and exam metrics, the safe organization activity feed, and an embedded calendar with previous next today month week day controls and links to the existing operational modules

@@ -70,7 +70,37 @@ final class DashboardCoreTest extends TestCase
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/dashboard')
-            ->assertForbidden();
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+    }
+
+    public function test_dashboard_rejects_revoked_or_missing_session_as_unauthenticated_but_preserves_membership_denial(): void
+    {
+        $actor = FoundationSchema::actor();
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk();
+
+        DB::table('auth_sessions')->where('id', $actor['session_id'])->update([
+            'organization_membership_id' => null,
+        ]);
+        $this->getJson('/api/v1/dashboard')
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'FORBIDDEN');
+
+        DB::table('auth_sessions')->where('id', $actor['session_id'])->update([
+            'organization_membership_id' => $actor['membership_id'],
+            'revoked_at' => now(),
+            'revoke_reason' => 'password_reset',
+        ]);
+        $this->getJson('/api/v1/dashboard')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+
+        $this->withSession(['auth_session_id' => (string) Str::uuid7()])
+            ->getJson('/api/v1/dashboard')
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'UNAUTHENTICATED');
     }
 
     private function availableLicense(string $organizationId): string

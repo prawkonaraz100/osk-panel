@@ -113,7 +113,10 @@ test('verified synthetic owner receives reset mail, changes password and signs i
     // Previously authenticated browser must be revoked by the real reset transaction.
     const staleDashboard = responseFor(page, '/api/v1/dashboard')
     await page.goto('/')
-    expect((await staleDashboard).status()).toBe(401)
+    const denied = await staleDashboard
+    expect(denied.status()).toBe(401)
+    expect(await denied.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } })
+    await expect(page).toHaveURL(/\/login\?return_url=%2F$/)
     await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible()
 
     // The emailed link must be one-time. A second reset attempt must not change the password.
