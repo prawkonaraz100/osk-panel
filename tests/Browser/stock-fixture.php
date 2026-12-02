@@ -70,154 +70,168 @@ if ($action === 'inspect') {
     exit;
 }
 
-$data = DB::transaction(function () use ($mode, $org, $user): array {
-    $now = now()->subMinute();
-    $ids = [];
-    if ($mode === 'license') {
-        if (DB::table('license_inventory_entries')->where('organization_id', $org)->exists()) {
-            throw new RuntimeException('Synthetic license stock is not empty.');
+// Explicit stderr and nonzero exit on setup failure (Laravel's CLI exception handler can render text).
+if ($mode === 'exam' && strlen((string) config('internal_exams.station_verifier_key_v1')) < 32) {
+    fwrite(STDERR, "Browser fixture is missing its ephemeral station verifier key.\n");
+
+    exit(1);
+}
+
+try {
+    $data = DB::transaction(function () use ($mode, $org, $user): array {
+        $now = now()->subMinute();
+        $ids = [];
+        if ($mode === 'license') {
+            if (DB::table('license_inventory_entries')->where('organization_id', $org)->exists()) {
+                throw new RuntimeException('Synthetic license stock is not empty.');
+            }
+            $productId = DB::table('license_products')->where('code', 'SAMPLE-LICENSE-1M')->value('id');
+            if (is_string($productId) === false) {
+                throw new RuntimeException('Missing sample license product.');
+            }
+            for ($index = 0; $index < 2; $index++) {
+                $id = (string) Str::uuid7();
+                DB::table('license_inventory_entries')->insert([
+                    'id' => $id,
+                    'organization_id' => $org,
+                    'license_product_id' => $productId,
+                    'source_order_item_id' => null,
+                    'source_order_item_grant_ordinal' => null,
+                    'status' => 'available',
+                    'granted_at' => $now,
+                    'created_at' => $now,
+                ]);
+                $ids[] = $id;
+            }
+
+            return ['ids' => $ids, 'product_id' => $productId];
         }
-        $productId = DB::table('license_products')->where('code', 'SAMPLE-LICENSE-1M')->value('id');
-        if (is_string($productId) === false) {
-            throw new RuntimeException('Missing sample license product.');
+
+        if (DB::table('internal_exam_inventory_entries')->where('organization_id', $org)->exists()
+            || DB::table('exam_stations')->where('organization_id', $org)->exists()) {
+            throw new RuntimeException('Synthetic exam stock or station is not empty.');
         }
+
+        // Same synthetic capability/definition shape as InternalExamCoreTest.
+        $categoryId = DB::table('driving_categories')->where('code', 'B')->value('id');
+        if (is_string($categoryId) === false || DB::table('internal_exam_capabilities')
+            ->where('driving_category_id', $categoryId)->where('exam_part', 'theory')
+            ->where('language_code', 'pl')->whereNull('disabled_at')->exists()) {
+            throw new RuntimeException('Unexpected exam capability in isolated fixture runtime.');
+        }
+        $capabilityId = (string) Str::uuid7();
+        $definitionId = (string) Str::uuid7();
+        DB::table('internal_exam_capabilities')->insert([
+            'id' => $capabilityId,
+            'driving_category_id' => $categoryId,
+            'exam_part' => 'theory',
+            'language_code' => 'pl',
+            'enabled_at' => $now,
+            'disabled_at' => null,
+            'source_reference' => 'test-fixture',
+            'created_at' => $now,
+        ]);
+
+        $composition = [
+            'questions' => [
+                [
+                    'group' => 'basic',
+                    'source_question_identifier' => 'fixture-q1',
+                    'source_question_revision_identifier' => 'v1',
+                    'question_snapshot_schema_version' => 1,
+                    'question_snapshot' => [
+                        'text' => 'Fixture question one',
+                        'answer_type' => 'single',
+                        'ordered_answer_options' => ['A', 'B'],
+                        'correct_answer' => 'A',
+                        'category_context' => 'B',
+                    ],
+                    'max_points' => 3,
+                ],
+                [
+                    'group' => 'specialized',
+                    'source_question_identifier' => 'fixture-q2',
+                    'source_question_revision_identifier' => 'v1',
+                    'question_snapshot_schema_version' => 1,
+                    'question_snapshot' => [
+                        'text' => 'Fixture question two',
+                        'answer_type' => 'boolean',
+                        'ordered_answer_options' => [true, false],
+                        'correct_answer' => true,
+                        'category_context' => 'B',
+                    ],
+                    'max_points' => 2,
+                ],
+            ],
+        ];
+        $scoring = [
+            'question_scoring' => 'all_or_nothing',
+            'pass_rule' => 'minimum_score',
+            'pass_threshold' => 4,
+        ];
+        DB::table('internal_exam_definitions')->insert([
+            'id' => $definitionId,
+            'driving_category_id' => $categoryId,
+            'exam_part' => 'theory',
+            'language_code' => 'pl',
+            'engine_kind' => 'question_test',
+            'definition_version' => 'fixture-v1',
+            'definition_schema_version' => 1,
+            'composition_snapshot' => json_encode($composition, JSON_THROW_ON_ERROR),
+            'scoring_policy_snapshot' => json_encode($scoring, JSON_THROW_ON_ERROR),
+            'definition_content_hash' => hash('sha256', json_encode([$composition, $scoring], JSON_THROW_ON_ERROR)),
+            'published_at' => $now,
+            'retired_at' => null,
+            'created_at' => $now,
+        ]);
+
         for ($index = 0; $index < 2; $index++) {
-            $id = (string) Str::uuid7();
-            DB::table('license_inventory_entries')->insert([
-                'id' => $id,
+            $inventoryId = (string) Str::uuid7();
+            DB::table('internal_exam_inventory_entries')->insert([
+                'id' => $inventoryId,
                 'organization_id' => $org,
-                'license_product_id' => $productId,
+                'source_type' => 'free',
                 'source_order_item_id' => null,
-                'source_order_item_grant_ordinal' => null,
-                'status' => 'available',
-                'granted_at' => $now,
+                'source_adjustment_id' => null,
+                'current_state' => 'available',
                 'created_at' => $now,
             ]);
-            $ids[] = $id;
+            DB::table('internal_exam_inventory_ledger_entries')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $org,
+                'internal_exam_inventory_entry_id' => $inventoryId,
+                'internal_exam_reservation_id' => null,
+                'internal_exam_attempt_id' => null,
+                'internal_exam_inventory_adjustment_id' => null,
+                'event_sequence' => 1,
+                'event_type' => 'unit_granted',
+                'available_delta' => 1,
+                'actor_user_id' => null,
+                'reason' => null,
+                'occurred_at' => $now,
+                'created_at' => $now,
+            ]);
+
+            $ids[] = $inventoryId;
         }
-
-        return ['ids' => $ids, 'product_id' => $productId];
-    }
-
-    if (DB::table('internal_exam_inventory_entries')->where('organization_id', $org)->exists()
-        || DB::table('exam_stations')->where('organization_id', $org)->exists()) {
-        throw new RuntimeException('Synthetic exam stock or station is not empty.');
-    }
-
-    // Same synthetic capability/definition shape as InternalExamCoreTest.
-    $categoryId = DB::table('driving_categories')->where('code', 'B')->value('id');
-    if (is_string($categoryId) === false || DB::table('internal_exam_capabilities')
-        ->where('driving_category_id', $categoryId)->where('exam_part', 'theory')
-        ->where('language_code', 'pl')->whereNull('disabled_at')->exists()) {
-        throw new RuntimeException('Unexpected exam capability in isolated fixture runtime.');
-    }
-    $capabilityId = (string) Str::uuid7();
-    $definitionId = (string) Str::uuid7();
-    DB::table('internal_exam_capabilities')->insert([
-        'id' => $capabilityId,
-        'driving_category_id' => $categoryId,
-        'exam_part' => 'theory',
-        'language_code' => 'pl',
-        'enabled_at' => $now,
-        'disabled_at' => null,
-        'source_reference' => 'test-fixture',
-        'created_at' => $now,
-    ]);
-
-    $composition = [
-        'questions' => [
-            [
-                'group' => 'basic',
-                'source_question_identifier' => 'fixture-q1',
-                'source_question_revision_identifier' => 'v1',
-                'question_snapshot_schema_version' => 1,
-                'question_snapshot' => [
-                    'text' => 'Fixture question one',
-                    'answer_type' => 'single',
-                    'ordered_answer_options' => ['A', 'B'],
-                    'correct_answer' => 'A',
-                    'category_context' => 'B',
-                ],
-                'max_points' => 3,
-            ],
-            [
-                'group' => 'specialized',
-                'source_question_identifier' => 'fixture-q2',
-                'source_question_revision_identifier' => 'v1',
-                'question_snapshot_schema_version' => 1,
-                'question_snapshot' => [
-                    'text' => 'Fixture question two',
-                    'answer_type' => 'boolean',
-                    'ordered_answer_options' => [true, false],
-                    'correct_answer' => true,
-                    'category_context' => 'B',
-                ],
-                'max_points' => 2,
-            ],
-        ],
-    ];
-    $scoring = [
-        'question_scoring' => 'all_or_nothing',
-        'pass_rule' => 'minimum_score',
-        'pass_threshold' => 4,
-    ];
-    DB::table('internal_exam_definitions')->insert([
-        'id' => $definitionId,
-        'driving_category_id' => $categoryId,
-        'exam_part' => 'theory',
-        'language_code' => 'pl',
-        'engine_kind' => 'question_test',
-        'definition_version' => 'fixture-v1',
-        'definition_schema_version' => 1,
-        'composition_snapshot' => json_encode($composition, JSON_THROW_ON_ERROR),
-        'scoring_policy_snapshot' => json_encode($scoring, JSON_THROW_ON_ERROR),
-        'definition_content_hash' => hash('sha256', json_encode([$composition, $scoring], JSON_THROW_ON_ERROR)),
-        'published_at' => $now,
-        'retired_at' => null,
-        'created_at' => $now,
-    ]);
-
-    for ($index = 0; $index < 2; $index++) {
-        $inventoryId = (string) Str::uuid7();
-        DB::table('internal_exam_inventory_entries')->insert([
-            'id' => $inventoryId,
+        $stationId = (string) Str::uuid7();
+        DB::table('exam_stations')->insert([
+            'id' => $stationId,
             'organization_id' => $org,
-            'source_type' => 'free',
-            'source_order_item_id' => null,
-            'source_adjustment_id' => null,
-            'current_state' => 'available',
+            'administrative_status' => 'enabled',
+            'last_authenticated_heartbeat_at' => null,
             'created_at' => $now,
+            'updated_at' => $now,
         ]);
-        DB::table('internal_exam_inventory_ledger_entries')->insert([
-            'id' => (string) Str::uuid7(),
-            'organization_id' => $org,
-            'internal_exam_inventory_entry_id' => $inventoryId,
-            'internal_exam_reservation_id' => null,
-            'internal_exam_attempt_id' => null,
-            'internal_exam_inventory_adjustment_id' => null,
-            'event_sequence' => 1,
-            'event_type' => 'unit_granted',
-            'available_delta' => 1,
-            'actor_user_id' => null,
-            'reason' => null,
-            'occurred_at' => $now,
-            'created_at' => $now,
-        ]);
+        $issued = app(ExamStationCredentialService::class)->issue($org, $stationId, $user);
 
-        $ids[] = $inventoryId;
-    }
-    $stationId = (string) Str::uuid7();
-    DB::table('exam_stations')->insert([
-        'id' => $stationId,
-        'organization_id' => $org,
-        'administrative_status' => 'enabled',
-        'last_authenticated_heartbeat_at' => null,
-        'created_at' => $now,
-        'updated_at' => $now,
-    ]);
-    $issued = app(ExamStationCredentialService::class)->issue($org, $stationId, $user);
+        return ['ids' => $ids, 'station_id' => $stationId, 'credential' => $issued['raw_credential']];
+    });
+} catch (Throwable $exception) {
+    // SQL and credential values must not enter Playwright reports.
+    fwrite(STDERR, 'Stock fixture failed: '.get_class($exception)."\n");
 
-    return ['ids' => $ids, 'station_id' => $stationId, 'credential' => $issued['raw_credential']];
-});
+    exit(1);
+}
 
 echo json_encode($data, JSON_THROW_ON_ERROR)."\n";

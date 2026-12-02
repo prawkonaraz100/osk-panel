@@ -1,8 +1,15 @@
 import { defineConfig, devices } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
+import { randomBytes } from 'node:crypto'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const baseURL = 'http://127.0.0.1:8123'
+
+// One ephemeral verifier key per isolated browser run, inherited by the CLI fixture and both servers.
+// Never source a production credential or change the application's verifier configuration.
+if (process.env.OSK_BROWSER_E2E === '1') {
+  process.env.INTERNAL_EXAM_STATION_VERIFIER_KEY_V1 ||= randomBytes(32).toString('hex')
+}
 
 export default defineConfig({
   testDir: './specs',

@@ -138,7 +138,13 @@ async function createStudentCourse(page, instructor, surname) {
 const fixtureScript = fileURLToPath(new URL('../stock-fixture.php', import.meta.url))
 
 function stockFixture(mode, action = 'seed') {
-  return JSON.parse(execFileSync('php', [fixtureScript, mode, action], { encoding: 'utf8' }))
+  const output = execFileSync('php', [fixtureScript, mode, action], { encoding: 'utf8' })
+  // The fixture must produce a single JSON document. Never print its credential on a parse failure.
+  try {
+    return JSON.parse(output)
+  } catch {
+    throw new Error('Stock fixture did not produce JSON; inspect its stderr for a sanitized diagnostic.')
+  }
 }
 
 async function createStudent(page, surname) {
@@ -191,7 +197,7 @@ test('assign and revoke unactivated license restores exactly the original unit',
   await drawer.getByPlaceholder('Imię, nazwisko lub e-mail').fill('Licencyjna')
   await drawer.getByRole('button', { name: /Maria Licencyjna/ }).click()
   await drawer.getByLabel('Login lub e-mail', { exact: true }).fill('browser-learning-lifecycle@example.test')
-  await drawer.getByLabel('Język', { exact: true }).selectOption('pl')
+  await drawer.getByRole('combobox', { name: /^Język/ }).selectOption('pl')
   const pending = responseFor(page, '/api/v1/license-assignments', 'POST')
   await drawer.getByRole('button', { name: 'Przydziel licencję', exact: true }).click()
   const assignedResponse = await pending
