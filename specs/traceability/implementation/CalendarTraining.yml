@@ -8,7 +8,7 @@ changed_scope:
     domain_data: course_enrollments + training_sessions + training_session_attendance
     api_use_case: training_sessions.list/create/get/update/attendance/complete/cancel
     permission: training_sessions.view/create/edit/cancel with organization assigned_students or instructor-own scope as declared
-    ui: DEFERRED_UI_UNTIL_CALENDAR_FEATURE_SLICE
+    ui: resources/js/modules/CalendarTraining/TrainingSessionDrawer.vue (attendance and completion; scheduling edit/cancel separate)
     acceptance_test: Tests\\Feature\\TrainingSessionCoreTest::test_attendance_and_patch_use_training_session_version_and_patch_cannot_change_session_type
     status: IMPLEMENTED
   - evidence: docs/adr/0003-training-hour-ledger.md
@@ -16,7 +16,7 @@ changed_scope:
     domain_data: training_sessions + training_session_attendance + training_hour_ledger_entries + course_enrollment_lifecycle_events
     api_use_case: training_sessions.complete + training_hours.get/correct
     permission: training_sessions.edit + training_hours.correct
-    ui: DEFERRED_UI_UNTIL_CALENDAR_FEATURE_SLICE
+    ui: resources/js/modules/CalendarTraining/TrainingSessionDrawer.vue (read-only practical ledger projection; corrections separate)
     acceptance_test: Tests\\Feature\\TrainingSessionCoreTest::test_manual_correction_is_append_only_requires_fresh_course_version_and_preserves_nonnegative_projection
     status: IMPLEMENTED
   - evidence: docs/adr/0008-calendar-resource-conflict-boundary.md

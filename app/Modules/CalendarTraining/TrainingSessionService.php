@@ -342,7 +342,7 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    public function complete(string $sessionId, string $trainingSessionId, string $requestId): array
+    public function complete(string $sessionId, string $trainingSessionId, string $requestId, ?string $expectedTag = null): array
     {
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
         $locator = DB::table('training_sessions')
@@ -353,12 +353,15 @@ final class TrainingSessionService
             throw ResourceDomainException::notFound();
         }
 
-        return DB::transaction(function () use ($sessionId, $snapshot, $locator, $trainingSessionId, $requestId): array {
+        return DB::transaction(function () use ($sessionId, $snapshot, $locator, $trainingSessionId, $requestId, $expectedTag): array {
             $course = $this->lockedCourse($snapshot['organization_id'], (string) $locator->course_enrollment_id);
             $row = $this->lockedSession($snapshot['organization_id'], $trainingSessionId);
             $actor = $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.edit', $trainingSessionId);
             $this->assertCourseActive($course);
             $this->assertPlanned($row);
+            if ($expectedTag !== null) {
+                $this->assertSessionVersion($row, $expectedTag);
+            }
 
             $attendanceRows = DB::table('training_session_attendance')
                 ->where('organization_id', $actor['organization_id'])

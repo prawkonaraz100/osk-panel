@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 
 type CalendarView = 'month' | 'week' | 'day'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -86,6 +87,7 @@ const notice = ref('')
 const view = ref<CalendarView>('month')
 const cursor = ref(startOfDay(new Date()))
 const drawerOpen = ref(false)
+const selectedLesson = ref<CalendarItem | null>(null)
 const customMeetingPlaceMode = ref(false)
 
 const events = ref<CalendarItem[]>([])
@@ -291,6 +293,20 @@ function clearAll(target: 'staff' | 'vehicles' | 'locations'): void {
   if (target === 'staff') selectedStaff.value = []
   if (target === 'vehicles') selectedVehicles.value = []
   if (target === 'locations') selectedLocations.value = []
+}
+
+function isFormalLesson(item: CalendarItem): boolean {
+  return item.event_type === 'driving_lesson' && item.source_kind === 'training_session'
+}
+
+function openLesson(item: CalendarItem): void {
+  if (isFormalLesson(item)) selectedLesson.value = item
+}
+
+function lessonStatus(item: CalendarItem): string {
+  if (item.status === 'completed') return 'Zakończona'
+  if (item.status === 'cancelled') return 'Anulowana'
+  return 'Zaplanowana'
 }
 
 function openCreate(date?: Date): void {
@@ -795,30 +811,53 @@ function handleError(caught: unknown): void {
             >{{ label }}</span>
           </div>
           <div class="month-grid">
-            <button
+            <div
               v-for="day in monthDays"
               :key="day.key"
               class="month-day"
               :class="{ muted: !day.currentMonth, today: day.today }"
-              type="button"
               @dblclick="openCreate(day.date)"
             >
-              <span class="day-number">{{ formatDayNumber(day.date) }}</span>
-              <span
+              <button
+                class="day-number"
+                type="button"
+                :aria-label="'Dodaj wpis: ' + day.key"
+                @click="openCreate(day.date)"
+                @dblclick.stop
+              >
+                {{ formatDayNumber(day.date) }}
+              </button>
+              <template
                 v-for="item in day.items.slice(0, 4)"
                 :key="`${item.source_kind}-${item.source_id}`"
-                class="calendar-chip"
-                :class="typeClass(item)"
-                :title="eventDetails(item)"
               >
-                <b>{{ eventMeta(item) }}</b>
-                {{ eventLabel(item) }}
-              </span>
+                <button
+                  v-if="isFormalLesson(item)"
+                  class="calendar-chip lesson-trigger"
+                  :class="typeClass(item)"
+                  :title="eventDetails(item)"
+                  type="button"
+                  @click.stop="openLesson(item)"
+                  @dblclick.stop
+                >
+                  <b>{{ eventMeta(item) }}</b>
+                  {{ eventLabel(item) }} · {{ lessonStatus(item) }}
+                </button>
+                <span
+                  v-else
+                  class="calendar-chip"
+                  :class="typeClass(item)"
+                  :title="eventDetails(item)"
+                >
+                  <b>{{ eventMeta(item) }}</b>
+                  {{ eventLabel(item) }}
+                </span>
+              </template>
               <span
                 v-if="day.items.length > 4"
                 class="more-items"
               >+{{ day.items.length - 4 }} więcej</span>
-            </button>
+            </div>
           </div>
         </template>
 
@@ -849,6 +888,14 @@ function handleError(caught: unknown): void {
               <small>{{ eventMeta(item) }}</small>
               <strong>{{ eventLabel(item) }}</strong>
               <span>{{ eventDetails(item) }}</span>
+              <button
+                v-if="isFormalLesson(item)"
+                class="lesson-action"
+                type="button"
+                @click="openLesson(item)"
+              >
+                Szczegóły jazdy · {{ lessonStatus(item) }}
+              </button>
             </article>
             <p
               v-if="day.items.length === 0"
@@ -882,6 +929,14 @@ function handleError(caught: unknown): void {
             <div>
               <strong>{{ eventLabel(item) }}</strong>
               <p>{{ eventDetails(item) || 'Bez przypisanych zasobów' }}</p>
+              <button
+                v-if="isFormalLesson(item)"
+                class="lesson-action"
+                type="button"
+                @click="openLesson(item)"
+              >
+                Szczegóły jazdy · {{ lessonStatus(item) }}
+              </button>
             </div>
           </article>
           <div
@@ -893,6 +948,16 @@ function handleError(caught: unknown): void {
         </div>
       </section>
     </div>
+
+    <TrainingSessionDrawer
+      v-if="selectedLesson"
+      :key="selectedLesson.source_id"
+      :session-id="selectedLesson.source_id"
+      :title="eventLabel(selectedLesson)"
+      :details="eventDetails(selectedLesson)"
+      @close="selectedLesson = null"
+      @changed="loadEvents"
+    />
 
     <div
       v-if="drawerOpen"
@@ -1351,6 +1416,31 @@ function handleError(caught: unknown): void {
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.day-number {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.lesson-trigger {
+  width: 100%;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.lesson-action {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: #78600f;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 600;
 }
 
 .calendar-chip b {
