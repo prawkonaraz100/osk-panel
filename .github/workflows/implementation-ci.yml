@@ -76,6 +76,57 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  browser-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OSK_BROWSER_E2E: '1'
+      APP_ENV: local
+      APP_URL: http://127.0.0.1:8123
+      SAMPLE_DATA_ENABLED: 'true'
+      MAIL_MAILER: array
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, intl, pdo_pgsql, redis
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci
+      - run: npm run build
+      - name: Install pinned browser test dependencies
+        working-directory: tests/Browser
+        run: |
+          npm ci --omit=optional
+          npx --no-install playwright install --with-deps chromium
+      - name: Boot isolated browser runtime
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          docker compose up -d --wait
+          php tests/Browser/bootstrap.php
+      - name: Execute real browser golden paths
+        working-directory: tests/Browser
+        run: npm test
+      - name: Upload browser test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-${{ github.sha }}
+          path: |
+            tests/Browser/playwright-report/
+            tests/Browser/test-results/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Cleanup browser runtime
+        if: always()
+        run: docker compose down -v
+
   contracts-and-traceability:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -119,6 +170,7 @@ jobs:
     needs:
       - backend-quality
       - frontend-quality
+      - browser-e2e
       - runtime-tests-and-migrations
       - contracts-and-traceability
       - secret-scan
