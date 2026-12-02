@@ -173,7 +173,7 @@ async function fillLesson(page, fixture, name, time = '10:00', studentId = fixtu
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
   await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
   await dialog.getByLabel('Godzina *').fill(time)
-  await dialog.getByLabel(/^Ilość godzin/).fill('01:00')
+  await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
   await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
   await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
   await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
@@ -196,7 +196,7 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   })
   expect(lesson.source_id).toBe(lesson.id)
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('status')).toContainText('Jazda została zaplanowana')
+  await expect(page.locator('.flash.success')).toHaveText('Jazda została zaplanowana.')
   await expect(page.locator('.calendar-chip').filter({ hasText: name })).toHaveCount(1)
   return lesson
 }
