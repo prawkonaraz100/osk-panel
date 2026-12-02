@@ -1,0 +1,43 @@
+import { defineConfig, devices } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../..', import.meta.url))
+const baseURL = 'http://127.0.0.1:8123'
+
+export default defineConfig({
+  testDir: './specs',
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  forbidOnly: true,
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
+  reporter: [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'test-results/junit.xml' }]],
+  use: {
+    baseURL,
+    locale: 'pl-PL',
+    timezoneId: 'Europe/Warsaw',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: [
+    {
+      command: 'php artisan serve --host=127.0.0.1 --port=8123',
+      cwd: root,
+      url: baseURL + '/login',
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { APP_ENV: 'local', APP_URL: baseURL, SAMPLE_DATA_ENABLED: 'true' },
+    },
+    {
+      command: 'php artisan serve --host=127.0.0.1 --port=8124',
+      cwd: root,
+      url: 'http://127.0.0.1:8124/login',
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { APP_ENV: 'local', APP_URL: 'http://127.0.0.1:8124', SAMPLE_DATA_ENABLED: 'false' },
+    },
+  ],
+})
