@@ -163,7 +163,9 @@ onMounted(refresh)
       <header class="session-header">
         <div>
           <span class="kicker">Szkolenie praktyczne</span>
-          <h2 id="session-drawer-title">{{ title }}</h2>
+          <h2 id="session-drawer-title">
+            {{ title }}
+          </h2>
           <p>{{ details }}</p>
         </div>
         <button
@@ -172,35 +174,102 @@ onMounted(refresh)
           :disabled="busy"
           aria-label="Zamknij szczegóły jazdy"
           @click="emit('close')"
-        >×</button>
+        >
+          ×
+        </button>
       </header>
-      <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <p v-if="notice" role="status" class="notice">{{ notice }}</p>
-      <p v-if="busy && !session">Wczytywanie szczegółów…</p>
+      <p
+        v-if="error"
+        role="alert"
+        class="error"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="notice"
+        role="status"
+        class="notice"
+      >
+        {{ notice }}
+      </p>
+      <p v-if="busy && !session">
+        Wczytywanie szczegółów…
+      </p>
       <template v-if="session">
         <dl class="facts">
-          <div><dt>Status jazdy</dt><dd data-testid="training-session-status">{{ statusLabel(session.status) }}</dd></div>
-          <div><dt>Rozpoczęcie</dt><dd>{{ dateTime(session.starts_at) }}</dd></div>
-          <div><dt>Zakończenie</dt><dd>{{ dateTime(session.ends_at) }}</dd></div>
-          <div><dt>Czas jazdy</dt><dd>{{ session.duration_minutes }} min</dd></div>
+          <div>
+            <dt>Status jazdy</dt>
+            <dd data-testid="training-session-status">
+              {{ statusLabel(session.status) }}
+            </dd>
+          </div>
+          <div>
+            <dt>Rozpoczęcie</dt>
+            <dd>{{ dateTime(session.starts_at) }}</dd>
+          </div>
+          <div>
+            <dt>Zakończenie</dt>
+            <dd>{{ dateTime(session.ends_at) }}</dd>
+          </div>
+          <div>
+            <dt>Czas jazdy</dt>
+            <dd>{{ session.duration_minutes }} min</dd>
+          </div>
         </dl>
         <section class="hours">
           <h3>Godziny praktyczne kursu</h3>
-          <dl v-if="hours" class="facts">
-            <div><dt>Zaliczone w tym OSK</dt><dd data-testid="current-practical-minutes">{{ hours.current_osk.practical_minutes }} min</dd></div>
-            <div><dt>Łącznie z uznanym szkoleniem</dt><dd>{{ hours.totals.practical_minutes }} min</dd></div>
+          <dl
+            v-if="hours"
+            class="facts"
+          >
+            <div>
+              <dt>Zaliczone w tym OSK</dt>
+              <dd data-testid="current-practical-minutes">
+                {{ hours.current_osk.practical_minutes }} min
+              </dd>
+            </div>
+            <div>
+              <dt>Łącznie z uznanym szkoleniem</dt>
+              <dd>{{ hours.totals.practical_minutes }} min</dd>
+            </div>
           </dl>
-          <p v-else>{{ hoursError || 'Wczytywanie godzin…' }}</p>
+          <p v-else>
+            {{ hoursError || 'Wczytywanie godzin…' }}
+          </p>
         </section>
-        <section v-if="session.status === 'planned' && etag" class="attendance">
+        <section
+          v-if="session.status === 'planned' && etag"
+          class="attendance"
+        >
           <h3>Potwierdzenie obecności</h3>
           <p>Wybierz rzeczywistą obecność kursanta. Wcześniejszy stan obecności nie jest dostępny w odczycie sesji.</p>
           <fieldset :disabled="busy">
             <legend>Obecność kursanta</legend>
-            <label><input v-model="selectedAttendance" type="radio" value="present" @change="changeAttendance"> Obecny</label>
-            <label><input v-model="selectedAttendance" type="radio" value="absent" @change="changeAttendance"> Nieobecny</label>
+            <label>
+              <input
+                v-model="selectedAttendance"
+                type="radio"
+                value="present"
+                @change="changeAttendance"
+              > Obecny
+            </label>
+            <label>
+              <input
+                v-model="selectedAttendance"
+                type="radio"
+                value="absent"
+                @change="changeAttendance"
+              > Nieobecny
+            </label>
           </fieldset>
-          <button type="button" class="secondary" :disabled="busy || !selectedAttendance" @click="confirmAttendance">Potwierdź obecność</button>
+          <button
+            type="button"
+            class="secondary"
+            :disabled="busy || !selectedAttendance"
+            @click="confirmAttendance"
+          >
+            Potwierdź obecność
+          </button>
           <p v-if="verifiedAttendance">
             Potwierdzono: {{ verifiedAttendance.status === 'present' ? 'obecny' : 'nieobecny' }}.
             Zakończenie jest operacją formalną. Nieobecność nie zalicza czasu.
@@ -210,12 +279,28 @@ onMounted(refresh)
             class="primary"
             :disabled="busy || !verifiedAttendance"
             @click="complete"
-          >Zakończ jazdę</button>
+          >
+            Zakończ jazdę
+          </button>
         </section>
       </template>
       <footer>
-        <button type="button" class="secondary" :disabled="busy" @click="refresh">Odśwież szczegóły</button>
-        <button type="button" class="secondary" :disabled="busy" @click="emit('close')">Zamknij</button>
+        <button
+          type="button"
+          class="secondary"
+          :disabled="busy"
+          @click="refresh"
+        >
+          Odśwież szczegóły
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Zamknij
+        </button>
       </footer>
     </section>
   </div>

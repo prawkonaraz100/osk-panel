@@ -824,7 +824,9 @@ function handleError(caught: unknown): void {
                 :aria-label="'Dodaj wpis: ' + day.key"
                 @click="openCreate(day.date)"
                 @dblclick.stop
-              >{{ formatDayNumber(day.date) }}</button>
+              >
+                {{ formatDayNumber(day.date) }}
+              </button>
               <template
                 v-for="item in day.items.slice(0, 4)"
                 :key="`${item.source_kind}-${item.source_id}`"
@@ -891,7 +893,9 @@ function handleError(caught: unknown): void {
                 class="lesson-action"
                 type="button"
                 @click="openLesson(item)"
-              >Szczegóły jazdy · {{ lessonStatus(item) }}</button>
+              >
+                Szczegóły jazdy · {{ lessonStatus(item) }}
+              </button>
             </article>
             <p
               v-if="day.items.length === 0"
@@ -930,7 +934,9 @@ function handleError(caught: unknown): void {
                 class="lesson-action"
                 type="button"
                 @click="openLesson(item)"
-              >Szczegóły jazdy · {{ lessonStatus(item) }}</button>
+              >
+                Szczegóły jazdy · {{ lessonStatus(item) }}
+              </button>
             </div>
           </article>
           <div
