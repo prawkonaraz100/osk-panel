@@ -31,12 +31,25 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
+      command: 'node tests/Browser/reset-mailbox.mjs',
+      cwd: root,
+      url: 'http://127.0.0.1:8125/health',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
       command: 'php artisan serve --host=127.0.0.1 --port=8123',
       cwd: root,
       url: baseURL + '/login',
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { APP_ENV: 'local', APP_URL: baseURL, SAMPLE_DATA_ENABLED: 'true' },
+      env: {
+        APP_ENV: 'local', APP_URL: baseURL, SAMPLE_DATA_ENABLED: 'true',
+        PASSWORD_RESET_MAILER: 'smtp',
+        PASSWORD_RESET_URL_TEMPLATE: baseURL + '/reset-password?token={token}',
+        MAIL_SCHEME: 'smtp', MAIL_HOST: '127.0.0.1', MAIL_PORT: '2526',
+        MAIL_URL: '', MAIL_USERNAME: '', MAIL_PASSWORD: '',
+      },
     },
     {
       command: 'php artisan serve --host=127.0.0.1 --port=8124',
