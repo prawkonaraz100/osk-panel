@@ -110,6 +110,7 @@ jobs:
           cp .env.example .env
           php artisan key:generate
           docker compose up -d --wait
+          printf 'SENSITIVE_IDENTIFIER_LOOKUP_KEY=%s\n' "$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
           php tests/Browser/bootstrap.php
       - name: Execute real browser golden paths
         working-directory: tests/Browser

@@ -1,0 +1,219 @@
+import { expect, test } from '@playwright/test'
+import { randomBytes } from 'node:crypto'
+
+function responseFor(page, path, method = 'GET') {
+  return page.waitForResponse(response =>
+    new URL(response.url()).pathname === path && response.request().method() === method,
+  )
+}
+
+async function registerOwner(page, name) {
+  const email = 'browser-' + name + '@example.test'
+  const password = 'Aa1!' + randomBytes(18).toString('hex')
+  await page.goto('/register')
+  await expect(page.getByRole('link', { name: 'aktualny regulamin' })).toBeVisible()
+  await page.getByLabel('Imię', { exact: true }).fill('Anna')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('Testowa')
+  await page.getByLabel('E-mail', { exact: true }).fill(email)
+  await page.getByLabel('Hasło', { exact: true }).fill(password)
+  await page.getByLabel('Powtórz hasło', { exact: true }).fill(password)
+  await page.getByLabel('Nazwa OSK').fill('OSK ' + name)
+  await page.getByRole('checkbox').check()
+  const registered = responseFor(page, '/api/v1/auth/register', 'POST')
+  await page.getByRole('button', { name: 'Utwórz konto' }).click()
+  expect((await registered).status()).toBe(201)
+  await expect(page.getByRole('status')).toContainText('Konto i organizacja zostały utworzone')
+  await page.goto('/login')
+  await page.getByLabel('Login lub e-mail').fill(email)
+  await page.getByLabel('Hasło', { exact: true }).fill(password)
+  const login = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await login).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Licencje' })).toBeVisible()
+  return email
+}
+
+function watchProviderCalls(page) {
+  const calls = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname.startsWith('/api/v1/pkk') || /pwpw/i.test(url.hostname)) calls.push(url.pathname)
+  })
+  return calls
+}
+
+async function instructorFixture(page, name) {
+  // Setup through the real authenticated API, not direct DB writes or mocked responses.
+  // Instructor CRUD through UI is a separate BROWSER-E2E-003 scenario.
+  const result = await page.evaluate(async (email) => {
+    const response = await fetch('/api/v1/staff', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Request-Id': crypto.randomUUID(),
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+      body: JSON.stringify({
+        email, first_name: 'Jan', last_name: 'Instruktor',
+        staff_type_codes: ['Instructor'], category_ids: [], location_ids: [],
+      }),
+    })
+    return { status: response.status, data: await response.json() }
+  }, 'instructor-' + name + '@example.test')
+  expect(result.status).toBe(201)
+  expect(result.data.id).toBeTruthy()
+  return result.data.id
+}
+
+async function studentFields(dialog, surname) {
+  await dialog.getByLabel('Imię *', { exact: true }).fill('Maria')
+  await dialog.getByLabel('Nazwisko *', { exact: true }).fill(surname)
+  await dialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).check()
+  await expect(dialog.getByLabel('PESEL', { exact: true })).toBeDisabled()
+  await dialog.getByLabel('Data urodzenia *').fill('1999-05-17')
+}
+
+async function courseFields(dialog, instructorId, pkk) {
+  await dialog.getByLabel('Rodzaj *').selectOption('basic')
+  await dialog.getByLabel('Kategoria *').selectOption('B')
+  await dialog.getByLabel(/^PKK \*/).fill(pkk)
+  await dialog.getByLabel('Data i godzina rozpoczęcia *').fill('2026-09-11T10:00')
+  await dialog.getByLabel(/^Godzin teorii/).fill('30')
+  await dialog.getByLabel(/^Godzin praktyki/).fill('30')
+  await dialog.getByLabel('Instruktor *').selectOption(instructorId)
+}
+
+function assertCourse(course, studentId, instructorId, pkk) {
+  expect(course).toMatchObject({
+    student_id: studentId,
+    training_type: 'basic',
+    driving_category_code: 'B',
+    lead_instructor_id: instructorId,
+    declared_theory_minutes: 1350,
+    declared_practical_minutes: 1800,
+    pkk_reference_masked: '*'.repeat(pkk.length - 4) + pkk.slice(-4),
+  })
+  expect(JSON.stringify(course)).not.toContain(pkk)
+}
+
+test('organization settings persist, reject stale version and keep PKK provider frozen', async ({ page, context }) => {
+  const email = await registerOwner(page, 'settings')
+  const providerCalls = watchProviderCalls(page)
+  const read = responseFor(page, '/api/v1/organization/settings')
+  await page.getByRole('link', { name: 'Ustawienia', exact: true }).click()
+  const original = await read
+  expect(original.status()).toBe(200)
+  const initial = await original.json()
+  expect(initial.version).toBe(1)
+  expect(initial).not.toHaveProperty('pkk_api_data')
+  await expect(page.getByRole('heading', { name: 'Ustawienia konta' })).toBeVisible()
+  const emailInput = page.getByLabel(/^Email/)
+  await expect(emailInput).toHaveValue(email)
+  await expect(emailInput).not.toBeEditable()
+  await expect(page.getByText('Zamrożone', { exact: true })).toBeVisible()
+  await expect(page.getByText('sample-terms-v1', { exact: true })).toBeVisible()
+
+  const stale = await context.newPage()
+  const staleCalls = watchProviderCalls(stale)
+  await stale.goto('/ustawienia')
+  await expect(stale.getByLabel('Nazwa firmy')).toHaveValue('OSK settings')
+
+  await page.getByLabel('Nazwa firmy').fill('OSK settings updated')
+  const patch = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const saved = await patch
+  expect(saved.status()).toBe(200)
+  expect(saved.request().headers()['if-match']).toBe('"v1"')
+  expect(saved.request().headers()['idempotency-key']).toBeTruthy()
+  expect(saved.request().postDataJSON()).toEqual({ company_data: { company_name: 'OSK settings updated' } })
+  expect(await saved.json()).toMatchObject({ version: 2, company_data: { company_name: 'OSK settings updated' } })
+  await expect(page.getByRole('status')).toContainText('Ustawienia zostały zapisane')
+
+  await stale.getByLabel('Nazwa firmy').fill('Stale value must not persist')
+  const conflict = responseFor(stale, '/api/v1/organization/settings', 'PATCH')
+  await stale.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await conflict).status()).toBe(409)
+  await expect(stale.getByRole('alert')).toContainText('Wczytaj dane ponownie')
+  await stale.getByRole('button', { name: 'Wczytaj ponownie' }).click()
+  await expect(stale.getByLabel('Nazwa firmy')).toHaveValue('OSK settings updated')
+  await page.reload()
+  await expect(page.getByLabel('Nazwa firmy')).toHaveValue('OSK settings updated')
+  expect([...providerCalls, ...staleCalls]).toEqual([])
+  await stale.close()
+})
+
+test('create student without PESEL, add manual PKK course and verify masked persisted projection', async ({ page }) => {
+  await registerOwner(page, 'manual-course')
+  const instructor = await instructorFixture(page, 'manual-course')
+  const providerCalls = watchProviderCalls(page)
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Wyszukano 0 kursantów' })).toBeVisible()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Manualna')
+  const create = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const studentResponse = await create
+  expect(studentResponse.status()).toBe(201)
+  expect(studentResponse.request().headers()['idempotency-key']).toBeTruthy()
+  const student = await studentResponse.json()
+  expect(student).toMatchObject({ first_name: 'Maria', last_name: 'Manualna', no_pesel: true, birth_date: '1999-05-17' })
+  await expect(page).toHaveURL('/kursanci/' + student.id)
+  await expect(page.getByText('Brak przypisanego kursu.', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  const pkk = 'BROWSER-MANUAL-PKK-7812'
+  await courseFields(dialog, instructor, pkk)
+  const path = '/api/v1/students/' + student.id + '/course-enrollments'
+  const created = responseFor(page, path, 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const courseResponse = await created
+  expect(courseResponse.status()).toBe(201)
+  expect(courseResponse.request().headers()['idempotency-key']).toBeTruthy()
+  const course = await courseResponse.json()
+  assertCourse(course, student.id, instructor, pkk)
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Kurs został dodany.', { exact: true })).toBeVisible()
+  await page.reload()
+  const row = page.locator('.course-row')
+  await expect(row).toHaveCount(1)
+  await expect(row).toContainText(course.pkk_reference_masked)
+  await expect(row).not.toContainText(pkk)
+  const detail = await page.request.get('/api/v1/course-enrollments/' + course.id, { headers: { Accept: 'application/json' } })
+  expect(detail.status()).toBe(200)
+  assertCourse(await detail.json(), student.id, instructor, pkk)
+  await row.getByRole('button', { name: 'Edytuj', exact: true }).click()
+  await expect(dialog.getByLabel(/^PKK \*/)).toHaveValue('')
+  expect(providerCalls).toEqual([])
+})
+
+test('create student and first course together through the atomic initial-course form', async ({ page }) => {
+  await registerOwner(page, 'initial-course')
+  const instructor = await instructorFixture(page, 'initial-course')
+  const providerCalls = watchProviderCalls(page)
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Wyszukano 0 kursantów' })).toBeVisible()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Poczatkowa')
+  await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+  const pkk = 'BROWSER-INITIAL-PKK-6193'
+  await courseFields(dialog, instructor, pkk)
+  const created = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const response = await created
+  expect(response.status()).toBe(201)
+  expect(response.request().postDataJSON().initial_course.pkk_number).toBe(pkk)
+  const student = await response.json()
+  await expect(page).toHaveURL('/kursanci/' + student.id)
+  await expect(page.locator('.course-row')).toHaveCount(1)
+  const courses = await page.request.get('/api/v1/students/' + student.id + '/course-enrollments', { headers: { Accept: 'application/json' } })
+  expect(courses.status()).toBe(200)
+  const data = await courses.json()
+  expect(data).toHaveLength(1)
+  assertCourse(data[0], student.id, instructor, pkk)
+  expect(providerCalls).toEqual([])
+})
