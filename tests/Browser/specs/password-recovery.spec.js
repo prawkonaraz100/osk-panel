@@ -111,11 +111,14 @@ test('verified synthetic owner receives reset mail, changes password and signs i
     await expect(recovery).toHaveURL('/reset-password')
 
     // Previously authenticated browser must be revoked by the real reset transaction.
-    const staleDashboard = responseFor(page, '/api/v1/dashboard')
-    await page.goto('/')
-    const denied = await staleDashboard
+    // Use this same browser context's cookie jar for the exact response body.
+    // Chromium can discard a fetch response body when the UI immediately navigates.
+    const denied = await page.request.get('/api/v1/dashboard', { headers: { Accept: 'application/json' } })
     expect(denied.status()).toBe(401)
     expect(await denied.json()).toMatchObject({ error: { code: 'UNAUTHENTICATED' } })
+    const staleDashboard = responseFor(page, '/api/v1/dashboard')
+    await page.goto('/')
+    expect((await staleDashboard).status()).toBe(401)
     await expect(page).toHaveURL(/\/login\?return_url=%2F$/)
     await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible()
 
