@@ -23,3 +23,7 @@ Acceptance requires successful post-merge foundation CI #753 and exact candidate
 | specs/legal/editable-training-requirements.yml; specs/legal/training-theory-exemptions.yml | declared hours and formal course rules | 1350 theory / 1800 practical declared minutes; no credit or training completion claim |
 
 The existing backend tests remain the authority for encryption at rest, tenant isolation, rollback, formal ledger and policy semantics. This is additive browser coverage only. No app, schema, API or security rule changes. PKK/PWPW provider integration remains FROZEN_UNTIL_EXPLICIT_UNFREEZE. Initial license assignment, full reset happy path, commerce, document and other golden paths remain open; no production readiness claimed.
+
+## CI #754 diagnostic and candidate correction
+
+Foundation CI #753 completed 7/7 PASS on the base main, including release artifact. Candidate #754 completed 5/6 gates; original 4 browser tests passed. The three new scenarios failed in the harness: email locator did not resolve; two successful HTTP 201 student creations navigated away before Chromium could read the POST body. Corrected the email input locator and assert student persistence via authenticated GET on the resulting detail URL (retain POST status and request checks). No application or domain changes. Re-run all gates on the corrected candidate.
