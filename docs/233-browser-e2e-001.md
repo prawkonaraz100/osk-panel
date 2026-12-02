@@ -10,7 +10,12 @@ Base: 9f05772ef4eaf14a931486a93d605aad7bb24f3f (main).
 - One worker, no retries, fresh browser context per test, loopback servers only; one additional server disables sample discovery to exercise the fail-closed UI without pretending to be production.
 - Four initial scenarios: anonymous dashboard rejection, real sample Terms discovery / registration / no implicit login / explicit login / dashboard projection, neutral forgot-password response, unavailable Terms.
 - Browser gate runs in Implementation CI on pull requests and main pushes; release artifact depends on it. HTML/JUnit, screenshot, trace and video failures are CI artifacts (synthetic data only).
-- Playwright dependency graph is pinned in the isolated test package. The candidate lock was assembled from exact versions, without registry-derived integrity fields because registry access was unavailable during authoring. Verify npm ci and regenerate with npm install --package-lock-only from the registry before acceptance.
+- Playwright dependency graph is pinned in the isolated test package with registry-generated integrity fields. The browser job also enforces `npm audit --audit-level=high`.
+
+## Candidate validation and dependency remediation
+
+- CI #750 (`46959186353`, candidate `6cdec795a082196927a2f1fb03099d90e3259d54`): Chromium 4/4 PASS (5.8 s), PostgreSQL 389 tests / 6444 assertions, restore PASS, contracts/secret scan/backend PASS. Frontend lint/typecheck/build PASS; root npm audit FAIL (1 critical, 3 high, 9 moderate).
+- Registry-generated locks from temporary CI #751 (`46961856341`, job `143751821749`): Vite 8.4.1 and typescript-eslint 8.74.0, transitive remediation through npm audit fix without --force. Candidate root audit PASS at unchanged high threshold (2 moderate findings remain); lint/typecheck/build PASS. Browser lock regenerated with integrity fields; browser npm audit reports 0 vulnerabilities. Temporary export job removed; acceptance requires full CI on the committed candidate, not merely the generated locks.
 
 ## Traceability
 

@@ -14,43 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  dependency-lock-candidate:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-      - name: Generate registry-verified dependency locks
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact vite@8.4.1 typescript-eslint@8.74.0
-          npm audit fix --package-lock-only --ignore-scripts || true
-          npm ci
-          npm audit --audit-level=high
-          npm run lint
-          npm run typecheck
-          npm run build
-          cd tests/Browser
-          rm package-lock.json
-          npm install --package-lock-only --ignore-scripts
-          npm ci --omit=optional
-          npm audit --audit-level=high
-      - name: Export candidate manifests for review
-        if: always()
-        run: |
-          node --input-type=module -e 'import fs from "node:fs"; for (const p of ["package.json","package-lock.json","tests/Browser/package.json","tests/Browser/package-lock.json"]) { const s=fs.readFileSync(p,"utf8"); for(let i=0;i<s.length;i+=1000) console.log("LOCK_EXPORT "+JSON.stringify([p,i,s.slice(i,i+1000)])); }'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: dependency-lock-candidate
-          path: |
-            package.json
-            package-lock.json
-            tests/Browser/package.json
-            tests/Browser/package-lock.json
-          retention-days: 7
-
   backend-quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -140,6 +103,7 @@ jobs:
         working-directory: tests/Browser
         run: |
           npm ci --omit=optional
+          npm audit --audit-level=high
           npx --no-install playwright install --with-deps chromium
       - name: Boot isolated browser runtime
         run: |
