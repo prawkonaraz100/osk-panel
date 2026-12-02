@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 
 // The reset token and new password must not be persisted in browser artifacts.
 // This applies only to the recovery test, not the existing suite or its CI gate.
@@ -85,6 +86,17 @@ test('verified synthetic owner receives reset mail, changes password and signs i
 
     // Synchronous real SMTP delivery; the sink exposes exactly one captured link.
     const mail = await fetch('http://127.0.0.1:8125/reset-link', { signal: AbortSignal.timeout(5000) })
+    if (mail.status !== 200) {
+      const diagnostics = await (await fetch('http://127.0.0.1:8125/diagnostics')).json()
+      let deliveryErrors = 0
+      let urlErrors = 0
+      try {
+        const logs = readFileSync(new URL('../../../storage/logs/laravel.log', import.meta.url), 'utf8')
+        deliveryErrors = (logs.match(/Password reset delivery failed\./g) ?? []).length
+        urlErrors = (logs.match(/Password reset URL configuration is invalid\./g) ?? []).length
+      } catch { /* No application log file. */ }
+      throw new Error('Reset mail missing; sanitized diagnostic: ' + JSON.stringify({ ...diagnostics, deliveryErrors, urlErrors }))
+    }
     expect(mail.status).toBe(200)
     const delivered = new URL(await mail.text())
     expect(delivered.origin).toBe(baseURL)

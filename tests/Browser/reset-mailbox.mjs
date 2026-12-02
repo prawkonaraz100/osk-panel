@@ -10,6 +10,7 @@ const host = '127.0.0.1'
 const smtpPort = 2526
 const httpPort = 8125
 let resetLink = null
+const diagnostics = { connections: 0, senders: 0, recipients: 0, rejectedRecipients: 0, messages: 0, rejectedMessages: 0, unsupportedCommands: 0 }
 
 function extractLink(rawMessage) {
   const split = rawMessage.indexOf('\r\n\r\n')
@@ -27,6 +28,7 @@ function extractLink(rawMessage) {
 }
 
 const smtp = createSmtpServer(socket => {
+  diagnostics.connections++
   let buffer = ''
   let fromAccepted = false
   let toAccepted = false
@@ -47,9 +49,10 @@ const smtp = createSmtpServer(socket => {
       buffer = buffer.slice(end + 2)
       if (collecting) {
         if (line === '.') {
+          diagnostics.messages++
           const link = extractLink(lines.join('\r\n'))
           reset()
-          if (link === null || resetLink !== null) reply(554, 'Unexpected test message')
+          if (link === null || resetLink !== null) { diagnostics.rejectedMessages++; reply(554, 'Unexpected test message') }
           else { resetLink = link; reply(250, 'Accepted') }
         } else {
           lines.push(line.startsWith('..') ? line.slice(1) : line)
@@ -58,11 +61,11 @@ const smtp = createSmtpServer(socket => {
       } else if (/^(EHLO|HELO)\s/i.test(line)) {
         reset(); reply(250, 'localhost')
       } else if (/^MAIL FROM:/i.test(line)) {
-        reset(); fromAccepted = true; reply(250, 'Sender accepted')
+        reset(); fromAccepted = true; diagnostics.senders++; reply(250, 'Sender accepted')
       } else if (/^RCPT TO:/i.test(line)) {
         const address = /^RCPT TO:\s*<([^>]+)>/i.exec(line)?.[1]?.toLowerCase()
-        if (fromAccepted && address === recipient && !toAccepted) { toAccepted = true; reply(250, 'Recipient accepted') }
-        else reply(550, 'Only the synthetic reset recipient is allowed')
+        if (fromAccepted && address === recipient && !toAccepted) { toAccepted = true; diagnostics.recipients++; reply(250, 'Recipient accepted') }
+        else { diagnostics.rejectedRecipients++; reply(550, 'Only the synthetic reset recipient is allowed') }
       } else if (line.toUpperCase() === 'DATA' && toAccepted) {
         collecting = true; reply(354, 'End with a dot')
       } else if (line.toUpperCase() === 'RSET') {
@@ -71,7 +74,7 @@ const smtp = createSmtpServer(socket => {
         reply(250, 'OK')
       } else if (line.toUpperCase() === 'QUIT') {
         reply(221, 'Bye'); socket.end()
-      } else reply(502, 'Unsupported command')
+      } else { diagnostics.unsupportedCommands++; reply(502, 'Unsupported command') }
     }
   })
 })
@@ -83,6 +86,9 @@ const http = createHttpServer((request, response) => {
   response.setHeader('Content-Type', 'text/plain; charset=utf-8')
   if (request.method === 'GET' && request.url === '/health') {
     response.end('ready')
+  } else if (request.method === 'GET' && request.url === '/diagnostics') {
+    response.setHeader('Content-Type', 'application/json')
+    response.end(JSON.stringify(diagnostics))
   } else if (request.method === 'GET' && request.url === '/reset-link' && resetLink !== null) {
     const link = resetLink
     resetLink = null
