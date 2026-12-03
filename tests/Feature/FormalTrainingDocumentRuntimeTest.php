@@ -122,6 +122,175 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         $this->assertSame($documentId, $fresh->json('latest_document.id'));
     }
 
+    public function test_compatibility_initializes_v1_on_a_new_database_and_preserves_issued_pdf(): void
+    {
+        $this->assertCompatibilityOnFreshDatabase(false);
+    }
+
+    public function test_compatibility_preserves_an_already_issued_v2_and_approves_the_next_revision(): void
+    {
+        $this->assertCompatibilityOnFreshDatabase(true);
+    }
+
+    private function assertCompatibilityOnFreshDatabase(bool $existingV2): void
+    {
+        // Use the isolated PostgreSQL runtime already supplied by Implementation CI.
+        // Never switch a real database or use an existing database as a fixture.
+        $this->assertSame('testing', app()->environment());
+        $this->assertSame('pgsql', config('database.default'));
+        $this->assertSame('127.0.0.1', config('database.connections.pgsql.host'));
+        $this->assertSame('osk_panel', config('database.connections.pgsql.username'));
+        $this->assertSame('osk_panel', config('database.connections.pgsql.database'));
+        $this->assertEmpty(config('database.connections.pgsql.url'));
+        $this->assertSame('osk_panel', DB::selectOne('SELECT current_database() AS name')->name);
+
+        $database = 'osk_compat_'.bin2hex(random_bytes(8));
+        DB::statement('CREATE DATABASE "'.$database.'"');
+        try {
+            config(['database.connections.pgsql.database' => $database]);
+            DB::purge('pgsql');
+            $this->assertSame($database, DB::selectOne('SELECT current_database() AS name')->name);
+            $this->assertFalse(DB::getSchemaBuilder()->hasTable('formal_training_document_templates'));
+            FoundationSchema::reset();
+            $this->applyFinalFormalDocumentSchema(seedTemplates: ! $existingV2);
+
+            $version = $existingV2 ? 'v2' : 'v1';
+            $renderer = 'formal-training-'.$version;
+            $templateId = $existingV2
+                ? '0199f88d-8d00-7000-8000-000000000103'
+                : '0199f88d-8d00-7000-8000-000000000101';
+
+            if ($existingV2) {
+                // Recreate B's initial catalog on this empty disposable database only.
+                // B and A have byte-identical renderer and approval service. R1 is
+                // really issued via HTTP below, before running A's template seeder.
+                $this->assertDatabaseCount('formal_training_document_templates', 0);
+                foreach ([
+                    [$templateId, 'training_record_card', 'v2', 'formal-training-v2'],
+                    ['0199f88d-8d00-7000-8000-000000000102', 'theory_delivery_journal', 'v1', 'formal-training-v1'],
+                ] as [$id, $type, $templateVersion, $rendererVersion]) {
+                    DB::table('formal_training_document_templates')->insert([
+                        'id' => $id,
+                        'document_type' => $type,
+                        'template_version' => $templateVersion,
+                        'renderer_version' => $rendererVersion,
+                        'template_content_hash' => hash('sha256', 'prawkonaraz|formal_training_document|'.$type.'|'.$templateVersion.'|'.$rendererVersion),
+                        'effective_from' => '2026-01-01 00:00:00+00',
+                        'effective_to' => null,
+                        'created_at' => now(),
+                    ]);
+                }
+            }
+
+            $this->assertDatabaseCount('formal_training_document_templates', 2);
+            $this->assertSame(1, DB::table('pg_trigger')->where('tgname', 'formal_training_document_templates_used_immutable_guard')->where('tgenabled', 'O')->count());
+            $this->assertSame(1, DB::table('pg_constraint')->where('conname', 'formal_training_document_templates_effective_nonoverlap')->count());
+            $catalog = $this->compatibilityCatalog();
+            $actor = $this->formalActor();
+            $course = $this->courseFixture($actor);
+            $preview = $this->preview($actor, $course['id'], 'training_record_card');
+            $this->assertSame($templateId, $preview['template']['id']);
+            $this->assertSame($version, $preview['template']['template_version']);
+            $this->assertSame($renderer, $preview['template']['renderer_version']);
+            $this->assertSame(45, $preview['totals']['osk_theory_minutes']);
+            $first = $this->approveFromPreview($actor, $course['id'], $preview, '"v1"');
+            $this->assertSame(1, $first['revision']);
+            $this->assertSame($renderer, $first['renderer_version']);
+            $firstBytes = $this->compatibilityDownload($actor, $first['id'], $first['content_hash']);
+            $this->assertStringContainsString(bin2hex('Rodzaj szkolenia: '.($existingV2 ? 'Podstawowe' : 'basic')), $firstBytes);
+            $this->assertStringContainsString(bin2hex('Razem teoria: 45 min'), $firstBytes);
+            $firstRow = (array) DB::table('formal_training_documents')->where('id', $first['id'])->firstOrFail();
+
+            $correctionId = (string) Str::uuid7();
+            DB::table('training_hour_ledger_entries')->insert([
+                'id' => $correctionId,
+                'organization_id' => $actor['organization_id'],
+                'course_enrollment_id' => $course['id'],
+                'training_session_id' => null,
+                'entry_type' => 'correction',
+                'training_part' => 'theory',
+                'minutes' => 15,
+                'source_entry_id' => null,
+                'reason' => 'synthetic compatibility correction',
+                'actor_user_id' => $actor['user_id'],
+                'created_at' => now(),
+            ]);
+            DB::table('course_enrollments')->where('id', $course['id'])->update([
+                'version' => 2,
+                'updated_at' => now(),
+            ]);
+            $correction = (array) DB::table('training_hour_ledger_entries')->where('id', $correctionId)->firstOrFail();
+
+            app(FormalTrainingDocumentTemplateSeeder::class)->run();
+            $this->assertSame($catalog, $this->compatibilityCatalog());
+            $this->assertSame($firstBytes, $this->compatibilityDownload($actor, $first['id'], $first['content_hash']));
+            $secondPreview = $this->preview($actor, $course['id'], 'training_record_card');
+            $this->assertSame($preview['template'], $secondPreview['template']);
+            $this->assertSame($first['id'], $secondPreview['latest_document']['id']);
+            $this->assertSame('regeneration_required', $secondPreview['freshness']);
+            $this->assertSame(60, $secondPreview['totals']['osk_theory_minutes']);
+            $this->assertSame(2, $secondPreview['course_version']);
+            $this->assertNotSame($preview['evidence_bundle_hash'], $secondPreview['evidence_bundle_hash']);
+            $second = $this->approveFromPreview($actor, $course['id'], $secondPreview, '"v2"');
+            $this->assertSame(2, $second['revision']);
+            $this->assertSame($renderer, $second['renderer_version']);
+            $secondBytes = $this->compatibilityDownload($actor, $second['id'], $second['content_hash']);
+            $this->assertStringContainsString(bin2hex('Rodzaj szkolenia: '.($existingV2 ? 'Podstawowe' : 'basic')), $secondBytes);
+            $this->assertStringContainsString(bin2hex('Razem teoria: 60 min'), $secondBytes);
+            $this->assertNotSame($first['id'], $second['id']);
+            $this->assertNotSame($first['content_hash'], $second['content_hash']);
+            $this->assertDatabaseCount('formal_training_documents', 2);
+
+            app(FormalTrainingDocumentTemplateSeeder::class)->run();
+            $this->assertSame($catalog, $this->compatibilityCatalog());
+            $this->assertSame($firstRow, (array) DB::table('formal_training_documents')->where('id', $first['id'])->firstOrFail());
+            $this->assertSame($correction, (array) DB::table('training_hour_ledger_entries')->where('id', $correctionId)->firstOrFail());
+            $this->assertSame($firstBytes, $this->compatibilityDownload($actor, $first['id'], $first['content_hash']));
+            $this->assertSame($secondBytes, $this->compatibilityDownload($actor, $second['id'], $second['content_hash']));
+            $fresh = $this->preview($actor, $course['id'], 'training_record_card');
+            $this->assertSame('fresh', $fresh['freshness']);
+            $this->assertSame($second['id'], $fresh['latest_document']['id']);
+            $journal = $this->preview($actor, $course['id'], 'theory_delivery_journal');
+            $this->assertSame('v1', $journal['template']['template_version']);
+            $this->assertSame('formal-training-v1', $journal['template']['renderer_version']);
+
+            fwrite(STDOUT, 'CARD_COMPATIBILITY_PASS '.json_encode([
+                'scenario' => $existingV2 ? 'previously-issued-v2' : 'fresh-v1',
+                'database' => $database,
+                'template_id' => $templateId,
+                'renderer' => $renderer,
+                'R1' => ['id' => $first['id'], 'sha256' => hash('sha256', $firstBytes)],
+                'R2' => ['id' => $second['id'], 'sha256' => hash('sha256', $secondBytes)],
+                'theory_minutes' => $fresh['totals']['osk_theory_minutes'],
+                'catalog_unchanged' => true,
+                'journal' => $journal['template']['renderer_version'],
+            ], JSON_THROW_ON_ERROR)."\n");
+        } finally {
+            DB::purge('pgsql');
+            config(['database.connections.pgsql.database' => 'osk_panel']);
+            DB::statement('DROP DATABASE "'.$database.'" WITH (FORCE)');
+        }
+    }
+
+    private function compatibilityCatalog(): array
+    {
+        return DB::table('formal_training_document_templates')->orderBy('id')->get()->map(fn ($row): array => (array) $row)->all();
+    }
+
+    private function compatibilityDownload(array $actor, string $id, string $hash): string
+    {
+        $bytes = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->get('/api/v1/formal-training-documents/'.$id.'/file')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->getContent();
+        $this->assertIsString($bytes);
+        $this->assertStringStartsWith('%PDF-1.4', $bytes);
+        $this->assertSame($hash, hash('sha256', $bytes));
+
+        return $bytes;
+    }
+
     public function test_approval_rejects_stale_preview_when_evidence_changes_without_course_version_change(): void
     {
         $actor = $this->formalActor();
@@ -641,7 +810,7 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         ];
     }
 
-    private function applyFinalFormalDocumentSchema(): void
+    private function applyFinalFormalDocumentSchema(bool $seedTemplates = true): void
     {
         foreach (['preflight', 'backfill', 'validate', 'contract'] as $phase) {
             $extension = app(Stage5FormalDocumentsMigrationPlan::class);
@@ -656,7 +825,9 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         }
 
         app(ResourceReferenceCatalogSeeder::class)->run();
-        app(FormalTrainingDocumentTemplateSeeder::class)->run();
+        if ($seedTemplates) {
+            app(FormalTrainingDocumentTemplateSeeder::class)->run();
+        }
     }
 
     private function resetPhaseRegistrations(): void
