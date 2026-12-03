@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -64,7 +66,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
 
     public function test_dashboard_projects_planned_driving_lesson_in_same_month_and_scope_as_calendar(): void
     {
-        $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-03T05:30:00+01:00'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-03T05:30:00+01:00'));
         $fixture = $this->fixture();
         $session = $fixture['actor']['session_id'];
         $create = function (array $fixture, string $day, string $name): array {
@@ -84,7 +86,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $create($fixture, '2027-01-02', 'Jazda poza miesiącem');
         $create($this->fixture(), '2026-12-02', 'Jazda obcego OSK');
 
-        $general = app(\App\Modules\CalendarTraining\CalendarEventService::class)->create(
+        $general = app(CalendarEventService::class)->create(
             $session,
             [
                 'event_type' => 'general_event',

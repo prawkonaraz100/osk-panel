@@ -3,8 +3,10 @@
 namespace App\Modules\CommerceDashboard;
 
 use App\Modules\AuditNotification\ActivityNotificationService;
+use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 final class DashboardService
@@ -12,6 +14,7 @@ final class DashboardService
     public function __construct(
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ActivityNotificationService $activityNotifications,
+        private readonly CalendarEventService $calendar,
     ) {}
 
     /** @return array<string,mixed> */
@@ -24,7 +27,7 @@ final class DashboardService
             'licenses' => $this->licenseSummary($organizationId),
             'internal_exams' => $this->internalExamSummary($organizationId),
             'activity' => $this->activityNotifications->listActivity($sessionId, 1, 8, [])['data'],
-            'calendar' => $this->calendarSummary($organizationId),
+            'calendar' => $this->calendarSummary($sessionId),
         ];
     }
 
@@ -80,33 +83,42 @@ final class DashboardService
     }
 
     /** @return array{period_start:string,period_end:string,events:list<array<string,mixed>>} */
-    private function calendarSummary(string $organizationId): array
+    private function calendarSummary(string $sessionId): array
     {
         $periodStart = now()->copy()->startOfMonth();
         $periodEnd = $periodStart->copy()->addMonth();
 
-        $events = DB::table('calendar_events')
-            ->where('organization_id', $organizationId)
-            ->where('status', 'scheduled')
-            ->where('starts_at', '<', $periodEnd)
-            ->where('ends_at', '>=', $periodStart)
-            ->orderBy('starts_at')
-            ->orderBy('id')
-            ->limit(50)
-            ->get()
-            ->map(static function (object $row): array {
-                /** @var object{id:mixed,event_type:mixed,name:mixed,starts_at:mixed,ends_at:mixed,status:mixed} $row */
-                return [
-                    'id' => (string) $row->id,
-                    'event_type' => (string) $row->event_type,
-                    'name' => $row->name === null ? null : (string) $row->name,
-                    'starts_at' => (string) $row->starts_at,
-                    'ends_at' => (string) $row->ends_at,
-                    'status' => (string) $row->status,
-                ];
-            })
-            ->values()
-            ->all();
+        try {
+            $items = $this->calendar->list($sessionId, [
+                'from' => $periodStart->format(DATE_ATOM),
+                'to' => $periodEnd->format(DATE_ATOM),
+                'event_type' => ['general_event', 'driving_lesson'],
+            ]);
+        } catch (AuthorizationException) {
+            // The dashboard remains accessible, but the calendar widget must not
+            // bypass the same view permission and resource scopes as the full calendar.
+            $items = [];
+        }
+
+        $events = [];
+        foreach ($items as $item) {
+            if (! in_array($item['status'], ['scheduled', 'planned'], true)) {
+                continue;
+            }
+
+            $events[] = [
+                'id' => (string) $item['id'],
+                'event_type' => (string) $item['event_type'],
+                'name' => $item['name'] === null ? null : (string) $item['name'],
+                'starts_at' => (string) $item['starts_at'],
+                'ends_at' => (string) $item['ends_at'],
+                'status' => (string) $item['status'],
+            ];
+
+            if (count($events) === 50) {
+                break;
+            }
+        }
 
         return [
             'period_start' => $periodStart->format(DATE_ATOM),

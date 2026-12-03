@@ -52,11 +52,11 @@ async function studentFields(dialog, surname) {
   await dialog.getByLabel('Data urodzenia *').fill('1999-05-17')
 }
 
-async function courseFields(dialog, instructorId, pkk) {
+async function courseFields(dialog, instructorId, pkk, courseStart = '2026-09-11T10:00') {
   await dialog.getByLabel('Rodzaj *').selectOption('basic')
   await dialog.getByLabel('Kategoria *').selectOption('B')
   await dialog.getByLabel(/^PKK \*/).fill(pkk)
-  await dialog.getByLabel('Data i godzina rozpoczęcia *').fill('2026-09-11T10:00')
+  await dialog.getByLabel('Data i godzina rozpoczęcia *').fill(courseStart)
   await dialog.getByLabel(/^Godzin teorii/).fill('30')
   await dialog.getByLabel(/^Godzin praktyki/).fill('30')
   await dialog.getByLabel('Instruktor *').selectOption(instructorId)
@@ -134,13 +134,13 @@ async function createVehicle(page, location) {
   return data
 }
 
-async function createStudentCourse(page, instructor, surname) {
+async function createStudentCourse(page, instructor, surname, courseStart) {
   await page.goto('/kursanci')
   await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
   const dialog = page.getByRole('dialog')
   await studentFields(dialog, surname)
   await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
-  await courseFields(dialog, instructor.id, 'BROWSER-CALENDAR-PKK-' + surname)
+  await courseFields(dialog, instructor.id, 'BROWSER-CALENDAR-PKK-' + surname, courseStart)
   const pending = responseFor(page, '/api/v1/students', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   expect((await pending).status()).toBe(201)
@@ -172,7 +172,7 @@ async function fillLesson(page, fixture, name, time = '10:00', studentId = fixtu
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
-  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Data rozpoczęcia *').fill(fixture.day ?? '2026-09-15')
   await dialog.getByLabel('Godzina *').fill(time)
   await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
   await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
@@ -272,6 +272,40 @@ test('calendar plans formal practical lesson and reloads one persisted projectio
   await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda E2E' })).toContainText('10:00–11:00')
   const persisted = await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.source_id)
   expect(persisted).toMatchObject({ source_id: lesson.source_id, course_enrollment_id: fixture.courseId, status: 'planned' })
+  expect(providerCalls).toEqual([])
+})
+
+test('planned formal lesson is visible once on initial dashboard and full calendar in the same month', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  await registerOwner(page, 'dashboard-calendar')
+  const before = await getJson(page, '/api/v1/dashboard')
+  const month = before.calendar.period_start.slice(0, 7)
+  const day = month + '-15'
+  const location = await createLocation(page)
+  const instructor = await createInstructor(page, location, 'dashboard-calendar')
+  const vehicle = await createVehicle(page, location)
+  const student = await createStudentCourse(page, instructor, 'Dashboardowa', month + '-01T09:00')
+  await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'))
+  await page.goto('/kalendarz')
+  const lesson = await createLesson(page, { location, instructor, vehicle, ...student, day }, 'Jazda dashboard')
+  const range = new URLSearchParams({ from: before.calendar.period_start, to: before.calendar.period_end })
+  const items = await getJson(page, '/api/v1/calendar/events?' + range.toString())
+  expect(items.filter(item => item.id === lesson.id)).toHaveLength(1)
+
+  await page.goto('/')
+  const event = page.locator('.dashboard-event').filter({ hasText: lesson.name })
+  await expect(event).toHaveCount(1)
+  const dashboard = await getJson(page, '/api/v1/dashboard')
+  expect(dashboard.calendar.period_start).toBe(before.calendar.period_start)
+  expect(dashboard.calendar.period_end).toBe(before.calendar.period_end)
+  expect(dashboard.calendar.events.filter(item => item.id === lesson.id)).toEqual([{
+    id: lesson.id, name: lesson.name, event_type: lesson.event_type,
+    starts_at: lesson.starts_at, ends_at: lesson.ends_at, status: 'planned',
+  }])
+  await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
+  await expect(event).toHaveCount(1)
+  await page.reload()
+  await expect(event).toHaveCount(1)
   expect(providerCalls).toEqual([])
 })
 
