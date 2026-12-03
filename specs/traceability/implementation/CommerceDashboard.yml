@@ -165,3 +165,12 @@ changed_scope:
     accepted_head: a9d96553caff3a6b6d3955c224627451a4effd14
     accepted_implementation_ci_run: 35022787325
     accepted_api_contract_run: 35022787327
+
+  - evidence: specs/screens/purchase-history.yml + specs/screens/main-dashboard.yml + specs/database/student-finance-commerce.yml#DB-COM-005
+    requirement: representative real-browser purchase history and dashboard projection across pending payment, settled pending fulfillment and completed fulfillment, immutable booking and order snapshots and exact inventory grant lineage
+    domain_data: orders + order_items + payments + order_payment_settlements + order_fulfillments + license_inventory_entries + internal_exam_inventory_entries + internal_exam_inventory_ledger_entries
+    api_use_case: purchase_history.list + orders.get + dashboard.get + license inventory and internal exam inventory reads
+    permission: active membership + purchases.view + licenses.view + exams.view and existing purchase permissions
+    ui: resources/js/modules/CommerceDashboard/PurchaseHistoryWorkspace.vue + resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
+    acceptance_test: tests/Browser/specs/commerce-purchase.spec.js (E2E-022; synthetic canonical settlement/fulfillment inputs only, not production execution)
+    status: IMPLEMENTED
