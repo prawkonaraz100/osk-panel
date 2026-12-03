@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -60,6 +62,120 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $sourceEndpoint = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->getJson("/api/v1/calendar/driving-lessons/{$sessionId}");
         $sourceEndpoint->assertOk()->assertJsonPath('source_id', $sessionId);
+    }
+
+    public function test_dashboard_projects_planned_driving_lesson_in_same_month_and_scope_as_calendar(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-03T05:30:00+01:00'));
+        $fixture = $this->fixture();
+        $session = $fixture['actor']['session_id'];
+        $create = function (array $fixture, string $day, string $name): array {
+            return app(CalendarDrivingLessonService::class)->create(
+                $fixture['actor']['session_id'],
+                [
+                    'course_enrollment_id' => $fixture['course']['id'],
+                    'name' => $name,
+                    'starts_at' => $day.'T11:00:00+01:00',
+                    'ends_at' => $day.'T12:00:00+01:00',
+                    'instructor_id' => $fixture['instructor']['id'],
+                ],
+                (string) Str::uuid7(),
+            );
+        };
+        $lesson = $create($fixture, '2026-12-02', 'Demo – jazda planowana');
+        $create($fixture, '2027-01-02', 'Jazda poza miesiącem');
+        $create($this->fixture(), '2026-12-02', 'Jazda obcego OSK');
+
+        $general = app(CalendarEventService::class)->create(
+            $session,
+            [
+                'event_type' => 'general_event',
+                'name' => 'Wydarzenie ogólne',
+                'starts_at' => '2026-12-02T09:00:00+01:00',
+                'ends_at' => '2026-12-02T10:00:00+01:00',
+            ],
+            (string) Str::uuid7(),
+        );
+
+        $this->withSession(['auth_session_id' => $session]);
+        $dashboard = $this->getJson('/api/v1/dashboard')->assertOk();
+        $range = http_build_query([
+            'from' => $dashboard->json('calendar.period_start'),
+            'to' => $dashboard->json('calendar.period_end'),
+            'event_type' => ['general_event', 'driving_lesson'],
+        ]);
+        $calendar = $this->getJson('/api/v1/calendar/events?'.$range)->assertOk()->assertJsonCount(2);
+        $expected = [$general['id'], $lesson['id']];
+        $this->assertSame($expected, array_column($calendar->json(), 'id'));
+        $this->assertSame($expected, array_column($dashboard->json('calendar.events'), 'id'));
+        $dashboard->assertJsonPath('calendar.events.1.name', 'Demo – jazda planowana')
+            ->assertJsonPath('calendar.events.1.event_type', 'driving_lesson')
+            ->assertJsonPath('calendar.events.1.status', 'planned');
+        $this->assertSame(0, DB::table('calendar_events')->where('id', $lesson['id'])->count());
+        $this->assertSame($expected, array_column($this->getJson('/api/v1/dashboard')->assertOk()->json('calendar.events'), 'id'));
+
+        // A linked instructor can only see their own lesson, not an unassigned general event.
+        app(StaffService::class)->createPanelAccount($session, $fixture['instructor']['id'], (string) Str::uuid7());
+        $link = DB::table('staff_membership_links')->where('staff_profile_id', $fixture['instructor']['id'])->whereNull('unlinked_at')->firstOrFail();
+        $membershipId = (string) $link->organization_membership_id;
+        DB::table('organization_memberships')->where('id', $membershipId)->update(['status' => 'active']);
+        FoundationSchema::grant($membershipId, 'calendar.view', ['own']);
+        $readSession = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $readSession,
+            'user_id' => DB::table('organization_memberships')->where('id', $membershipId)->value('user_id'),
+            'organization_membership_id' => $membershipId,
+            'token_or_framework_session_hash' => hash('sha256', $readSession),
+            'created_at' => now(),
+        ]);
+        $this->withSession(['auth_session_id' => $readSession]);
+        $this->getJson('/api/v1/calendar/events?'.$range)->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $lesson['id']);
+        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonCount(1, 'calendar.events')->assertJsonPath('calendar.events.0.id', $lesson['id']);
+
+        DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->where('permission_code', 'calendar.view')->delete();
+        DB::table('membership_permissions')->where('membership_id', $membershipId)->where('permission_code', 'calendar.view')->delete();
+        $this->getJson('/api/v1/calendar/events?'.$range)->assertForbidden();
+        $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonCount(0, 'calendar.events');
+    }
+
+    public function test_dashboard_uses_warsaw_month_boundaries_in_winter_and_summer(): void
+    {
+        $fixture = $this->fixture();
+        $session = $fixture['actor']['session_id'];
+        foreach ([
+            ['2026-12-01', '+01:00', '2027-01-01'],
+            ['2027-07-01', '+02:00', '2027-08-01'],
+        ] as [$day, $offset, $nextMonth]) {
+            $this->travelTo(CarbonImmutable::parse($day.'T00:15:00'.$offset));
+            $lesson = app(CalendarDrivingLessonService::class)->create(
+                $session,
+                [
+                    'course_enrollment_id' => $fixture['course']['id'],
+                    'name' => 'Jazda na początku miesiąca',
+                    'starts_at' => $day.'T00:30:00'.$offset,
+                    'ends_at' => $day.'T00:50:00'.$offset,
+                    'instructor_id' => $fixture['instructor']['id'],
+                ],
+                (string) Str::uuid7(),
+            );
+            $range = [
+                'from' => $day.'T00:00:00'.$offset,
+                'to' => $nextMonth.'T00:00:00'.$offset,
+            ];
+            $this->withSession(['auth_session_id' => $session]);
+            $this->getJson('/api/v1/calendar/events?'.http_build_query($range))
+                ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $lesson['id']);
+            $dashboard = $this->getJson('/api/v1/dashboard')->assertOk();
+            $this->assertSame(
+                CarbonImmutable::parse($range['from'])->utc()->toIso8601String(),
+                CarbonImmutable::parse($dashboard->json('calendar.period_start'))->utc()->toIso8601String(),
+            );
+            $this->assertSame(
+                CarbonImmutable::parse($range['to'])->utc()->toIso8601String(),
+                CarbonImmutable::parse($dashboard->json('calendar.period_end'))->utc()->toIso8601String(),
+            );
+            $dashboard->assertJsonCount(1, 'calendar.events')->assertJsonPath('calendar.events.0.id', $lesson['id']);
+        }
     }
 
     public function test_student_only_create_requires_exactly_one_active_course(): void

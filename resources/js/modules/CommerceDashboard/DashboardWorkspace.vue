@@ -46,16 +46,18 @@ const calendarLoading = ref(false)
 const error = ref('')
 const data = ref<DashboardPayload | null>(null)
 const calendarView = ref<CalendarView>('month')
-const calendarCursor = ref(new Date())
+// The cursor is a Warsaw civil date stored at UTC midnight, not a browser-local instant.
+const calendarCursor = ref(warsawToday())
 const calendarEvents = ref<CalendarItem[]>([])
+let calendarRequest = 0
 
 const period = computed(() => calendarPeriod(calendarCursor.value, calendarView.value))
 const periodLabel = computed(() => {
   const formatter = new Intl.DateTimeFormat('pl-PL', {
-    month: calendarView.value === 'day' ? 'long' : 'long',
+    month: 'long',
     year: 'numeric',
     day: calendarView.value === 'day' ? 'numeric' : undefined,
-    timeZone: PRODUCT_TIME_ZONE,
+    timeZone: 'UTC',
   })
 
   if (calendarView.value === 'week') {
@@ -75,7 +77,7 @@ async function load(): Promise<void> {
   try {
     const result = await api<DashboardPayload>('/api/v1/dashboard')
     data.value = result.data
-    calendarEvents.value = result.data.calendar.events
+    calendarEvents.value = plannedAgenda(result.data.calendar.events)
   } catch (caught: unknown) {
     error.value = messageFor(caught, 'Nie udało się pobrać panelu głównego.')
   } finally {
@@ -83,7 +85,16 @@ async function load(): Promise<void> {
   }
 }
 
+// Match DashboardService::calendarSummary without restricting the full calendar.
+function plannedAgenda(items: CalendarItem[]): CalendarItem[] {
+  return items.filter(item =>
+    (item.event_type === 'general_event' && item.status === 'scheduled')
+    || (item.event_type === 'driving_lesson' && item.status === 'planned'),
+  ).slice(0, 50)
+}
+
 async function loadCalendar(): Promise<void> {
+  const request = ++calendarRequest
   calendarLoading.value = true
   error.value = ''
 
@@ -92,29 +103,41 @@ async function loadCalendar(): Promise<void> {
       from: period.value.start.toISOString(),
       to: period.value.end.toISOString(),
     })
-    calendarEvents.value = (await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)).data
+    params.append('event_type[]', 'general_event')
+    params.append('event_type[]', 'driving_lesson')
+    const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
+    if (request === calendarRequest) calendarEvents.value = plannedAgenda(result.data)
   } catch (caught: unknown) {
-    error.value = messageFor(caught, 'Nie udało się odświeżyć kalendarza.')
+    if (request !== calendarRequest) return
+    calendarEvents.value = []
+    // The initial dashboard likewise returns an empty agenda without calendar.view.
+    if (!(caught instanceof ApiError && caught.status === 403)) {
+      error.value = messageFor(caught, 'Nie udało się odświeżyć kalendarza.')
+    }
   } finally {
-    calendarLoading.value = false
+    if (request === calendarRequest) calendarLoading.value = false
   }
 }
 
 function navigateCalendar(direction: -1 | 1): void {
   const next = new Date(calendarCursor.value)
   if (calendarView.value === 'month') {
-    next.setMonth(next.getMonth() + direction)
+    const day = next.getUTCDate()
+    next.setUTCDate(1)
+    next.setUTCMonth(next.getUTCMonth() + direction)
+    const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate()
+    next.setUTCDate(Math.min(day, lastDay))
   } else if (calendarView.value === 'week') {
-    next.setDate(next.getDate() + (7 * direction))
+    next.setUTCDate(next.getUTCDate() + (7 * direction))
   } else {
-    next.setDate(next.getDate() + direction)
+    next.setUTCDate(next.getUTCDate() + direction)
   }
   calendarCursor.value = next
   void loadCalendar()
 }
 
 function calendarToday(): void {
-  calendarCursor.value = new Date()
+  calendarCursor.value = warsawToday()
   void loadCalendar()
 }
 
@@ -123,31 +146,38 @@ function setCalendarView(view: CalendarView): void {
   void loadCalendar()
 }
 
+function warsawToday(): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: PRODUCT_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  const value = (type: 'year' | 'month' | 'day') => Number(parts.find(part => part.type === type)?.value)
+  return new Date(Date.UTC(value('year'), value('month') - 1, value('day')))
+}
+
+function warsawMidnight(civil: Date): Date {
+  // Warsaw's modern DST changes occur after midnight. Resolve each endpoint's
+  // offset separately, so a day/week/month spanning a clock change stays correct.
+  const offset = new Intl.DateTimeFormat('en-GB', {
+    timeZone: PRODUCT_TIME_ZONE, timeZoneName: 'longOffset',
+  }).formatToParts(civil).find(part => part.type === 'timeZoneName')?.value
+  if (!offset) throw new Error('Nie udało się ustalić strefy czasowej kalendarza.')
+  return new Date(civil.toISOString().slice(0, 10) + 'T00:00:00' + (offset === 'GMT' ? 'Z' : offset.slice(3)))
+}
+
 function calendarPeriod(cursor: Date, view: CalendarView): { start: Date; end: Date } {
   const start = new Date(cursor)
-
   if (view === 'month') {
-    start.setDate(1)
-    start.setHours(0, 0, 0, 0)
-    const end = new Date(start)
-    end.setMonth(end.getMonth() + 1)
-    return { start, end }
+    start.setUTCDate(1)
+  } else if (view === 'week') {
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7))
   }
-
-  if (view === 'week') {
-    const weekday = start.getDay()
-    const mondayOffset = weekday === 0 ? -6 : 1 - weekday
-    start.setDate(start.getDate() + mondayOffset)
-    start.setHours(0, 0, 0, 0)
-    const end = new Date(start)
-    end.setDate(end.getDate() + 7)
-    return { start, end }
-  }
-
-  start.setHours(0, 0, 0, 0)
   const end = new Date(start)
-  end.setDate(end.getDate() + 1)
-  return { start, end }
+  if (view === 'month') {
+    end.setUTCMonth(end.getUTCMonth() + 1)
+  } else {
+    end.setUTCDate(end.getUTCDate() + (view === 'week' ? 7 : 1))
+  }
+  return { start: warsawMidnight(start), end: warsawMidnight(end) }
 }
 
 function eventTitle(item: CalendarItem): string {
