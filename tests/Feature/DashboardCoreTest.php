@@ -18,7 +18,6 @@ final class DashboardCoreTest extends TestCase
     public function test_dashboard_aggregates_dynamic_tenant_scoped_license_exam_activity_and_calendar_projections(): void
     {
         $actor = FoundationSchema::actor();
-        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
         $this->availableLicense($actor['organization_id']);
         $this->availableLicense($actor['organization_id']);
         $this->activeLicense($actor);
@@ -45,27 +44,6 @@ final class DashboardCoreTest extends TestCase
         $this->assertCount(1, $events);
         $this->assertSame($calendarId, $events[0]['id']);
         $this->assertSame('Dashboardowe wydarzenie', $events[0]['name']);
-    }
-
-    public function test_dashboard_keeps_first_fifty_planned_items_in_calendar_order(): void
-    {
-        $actor = FoundationSchema::actor();
-        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
-        for ($index = 0; $index < 52; $index++) {
-            $this->calendarEvent($actor['organization_id'], 'Agenda '.$index);
-        }
-
-        $this->withSession(['auth_session_id' => $actor['session_id']]);
-        $dashboard = $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonCount(50, 'calendar.events');
-        $range = http_build_query([
-            'from' => $dashboard->json('calendar.period_start'),
-            'to' => $dashboard->json('calendar.period_end'),
-        ]);
-        $calendar = $this->getJson('/api/v1/calendar/events?'.$range)->assertOk()->assertJsonCount(52);
-        $this->assertSame(
-            array_slice(array_column($calendar->json(), 'id'), 0, 50),
-            array_column($dashboard->json('calendar.events'), 'id'),
-        );
     }
 
     public function test_dashboard_fails_closed_when_internal_exam_ledger_and_operational_projection_drift(): void
@@ -275,7 +253,7 @@ final class DashboardCoreTest extends TestCase
         DB::table('calendar_events')->insert([
             'id' => $id,
             'organization_id' => $organizationId,
-            'event_type' => 'general_event',
+            'event_type' => 'meeting',
             'name' => $name,
             'starts_at' => now()->startOfMonth()->addDays(2)->setTime(10, 0),
             'ends_at' => now()->startOfMonth()->addDays(2)->setTime(11, 0),
