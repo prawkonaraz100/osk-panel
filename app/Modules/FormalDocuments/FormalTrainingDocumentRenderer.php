@@ -2,6 +2,8 @@
 
 namespace App\Modules\FormalDocuments;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use InvalidArgumentException;
 
 /**
@@ -15,6 +17,8 @@ final class FormalTrainingDocumentRenderer
 {
     public const RENDERER_VERSION = 'formal-training-v1';
 
+    public const CARD_RENDERER_VERSION = 'formal-training-v2';
+
     /** @var array<string,int> */
     private const POLISH_BYTES = [
         'Ą' => 128, 'Ć' => 129, 'Ę' => 130, 'Ł' => 131, 'Ń' => 132,
@@ -22,6 +26,12 @@ final class FormalTrainingDocumentRenderer
         'ą' => 137, 'ć' => 138, 'ę' => 139, 'ł' => 140, 'ń' => 141,
         'ó' => 142, 'ś' => 143, 'ź' => 144, 'ż' => 145,
     ];
+
+    public static function supports(string $documentType, string $rendererVersion): bool
+    {
+        return $rendererVersion === self::RENDERER_VERSION
+            || ($documentType === 'training_record_card' && $rendererVersion === self::CARD_RENDERER_VERSION);
+    }
 
     /** @param array<string,mixed> $payload */
     public function render(array $payload): string
@@ -31,7 +41,7 @@ final class FormalTrainingDocumentRenderer
                 throw new InvalidArgumentException("Formal document render payload is missing {$key}.");
             }
         }
-        if ($payload['renderer_version'] !== self::RENDERER_VERSION) {
+        if (! self::supports($payload['document_type'], $payload['renderer_version'])) {
             throw new InvalidArgumentException('Unsupported formal training document renderer version.');
         }
         if (preg_match('/^[a-f0-9]{64}$/', $payload['template_content_hash']) !== 1
@@ -43,7 +53,7 @@ final class FormalTrainingDocumentRenderer
         }
 
         $lines = $payload['document_type'] === 'training_record_card'
-            ? $this->trainingRecordLines($payload)
+            ? $this->trainingRecordLines($payload, $payload['renderer_version'] === self::CARD_RENDERER_VERSION)
             : $this->theoryJournalLines($payload);
 
         return $this->buildPdf(
@@ -58,7 +68,7 @@ final class FormalTrainingDocumentRenderer
     /** @param array<string,mixed> $payload
      * @return list<array{text:string,bold:bool}>
      */
-    private function trainingRecordLines(array $payload): array
+    private function trainingRecordLines(array $payload, bool $localized): array
     {
         $student = $this->map($payload, 'student');
         $course = $this->map($payload, 'course');
@@ -66,19 +76,24 @@ final class FormalTrainingDocumentRenderer
         $instructor = $this->map($payload, 'lead_instructor');
         $totals = $this->map($payload, 'totals');
 
+        $birthDate = $this->value($student, 'birth_date', '—');
+        $trainingType = $this->value($course, 'training_type');
+        $startedAt = $this->value($course, 'started_at');
+        $documentMode = $this->value($course, 'document_mode');
+
         $lines = [
             $this->line('KARTA EWIDENCJI SZKOLENIA', true),
             $this->line('PrawkoNaRaz — dokument wygenerowany z zatwierdzonych danych źródłowych'),
             $this->line(''),
             $this->line('KURSANT', true),
             $this->line('Imię i nazwisko: '.$this->value($student, 'first_name').' '.$this->value($student, 'last_name')),
-            $this->line('Data urodzenia: '.$this->value($student, 'birth_date', '—')),
+            $this->line('Data urodzenia: '.($localized ? $this->polishDate($birthDate) : $birthDate)),
             $this->line(''),
             $this->line('KURS', true),
             $this->line('Kategoria: '.$this->value($course, 'driving_category_code')),
-            $this->line('Rodzaj szkolenia: '.$this->value($course, 'training_type')),
-            $this->line('Data rozpoczęcia: '.$this->value($course, 'started_at')),
-            $this->line('Tryb dokumentacji: '.strtoupper($this->value($course, 'document_mode'))),
+            $this->line('Rodzaj szkolenia: '.($localized ? $this->trainingTypeLabel($trainingType) : $trainingType)),
+            $this->line('Data rozpoczęcia: '.($localized ? $this->polishStartTime($startedAt) : $startedAt)),
+            $this->line('Tryb dokumentacji: '.($localized ? $this->documentModeLabel($documentMode) : strtoupper($documentMode))),
             $this->line('Instruktor prowadzący: '.$this->value($instructor, 'first_name').' '.$this->value($instructor, 'last_name')),
             $this->line('Nr uprawnienia: '.$this->value($instructor, 'authorization_number', '—')),
             $this->line(''),
@@ -101,9 +116,11 @@ final class FormalTrainingDocumentRenderer
             if (! is_array($entry)) {
                 continue;
             }
+            $date = $this->value($entry, 'date');
+            $part = $this->value($entry, 'training_part');
             $lines[] = $this->line(
-                $this->value($entry, 'date').' | '
-                .strtoupper($this->value($entry, 'training_part')).' | '
+                ($localized ? $this->polishDate($date) : $date).' | '
+                .($localized ? $this->trainingPartLabel($part) : strtoupper($part)).' | '
                 .$this->minutes($entry['minutes'] ?? 0).' | '
                 .$this->value($entry, 'instructor_name', '—')
             );
@@ -117,8 +134,9 @@ final class FormalTrainingDocumentRenderer
                 if (! is_array($entry)) {
                     continue;
                 }
+                $part = $this->value($entry, 'training_part');
                 $lines[] = $this->line(
-                    strtoupper($this->value($entry, 'training_part')).' | '
+                    ($localized ? $this->trainingPartLabel($part) : strtoupper($part)).' | '
                     .$this->minutes($entry['recognized_minutes'] ?? 0).' | '
                     .$this->value($entry, 'source_school_reference', '—')
                 );
@@ -337,6 +355,60 @@ final class FormalTrainingDocumentRenderer
         $value = $row[$key] ?? null;
 
         return is_scalar($value) && (string) $value !== '' ? (string) $value : $fallback;
+    }
+
+    private function trainingTypeLabel(string $value): string
+    {
+        return match ($value) {
+            'basic' => 'Podstawowe',
+            'supplementary' => 'Uzupełniające',
+            default => $value,
+        };
+    }
+
+    private function documentModeLabel(string $value): string
+    {
+        return match ($value) {
+            'paper' => 'Papierowy',
+            'electronic' => 'Elektroniczny',
+            default => $value,
+        };
+    }
+
+    private function trainingPartLabel(string $value): string
+    {
+        return match ($value) {
+            'theory' => 'Teoria',
+            'practical' => 'Praktyka',
+            default => $value,
+        };
+    }
+
+    private function polishDate(string $value): string
+    {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('UTC'));
+
+        return $date !== false && $date->format('Y-m-d') === $value ? $date->format('d.m.Y') : $value;
+    }
+
+    private function polishStartTime(string $value): string
+    {
+        // Canonical source timestamps are UTC; date-only ledger values are not shifted.
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s.u\Z', $value, new DateTimeZone('UTC'));
+        if ($date === false || $date->format('Y-m-d\TH:i:s.u\Z') !== $value) {
+            return $value;
+        }
+
+        $local = $date->setTimezone(new DateTimeZone('Europe/Warsaw'));
+        $text = $local->format('d.m.Y, H:i');
+        if ($local->format('s.u') !== '00.000000') {
+            $text .= $local->format(':s');
+            if ($local->format('u') !== '000000') {
+                $text .= ','.rtrim($local->format('u'), '0');
+            }
+        }
+
+        return $text.' (czas polski)';
     }
 
     private function minutes(mixed $value): string

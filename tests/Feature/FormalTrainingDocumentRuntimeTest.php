@@ -61,6 +61,8 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         $this->assertSame($course['id'], $preview->json('course_enrollment_id'));
         $this->assertSame(1, $preview->json('course_version'));
         $this->assertSame(1, $preview->json('requirements_revision'));
+        $this->assertSame('v2', $preview->json('template.template_version'));
+        $this->assertSame('formal-training-v2', $preview->json('template.renderer_version'));
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', (string) $preview->json('evidence_bundle_hash'));
         $this->assertSame('regeneration_required', $preview->json('freshness'));
         $this->assertSame(45, $preview->json('totals.osk_theory_minutes'));
@@ -113,6 +115,11 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         $contentHash = (string) DB::table('formal_training_documents')->where('id', $documentId)->value('content_hash');
         $this->assertSame($contentHash, hash('sha256', $download->getContent()));
         $this->assertStringStartsWith('%PDF-1.4', $download->getContent());
+        $this->assertStringContainsString(bin2hex('Rodzaj szkolenia: Podstawowe'), $download->getContent());
+        $this->assertStringContainsString(bin2hex('Tryb dokumentacji: Papierowy'), $download->getContent());
+        $this->assertStringContainsString(bin2hex('17.05.1990'), $download->getContent());
+        $this->assertStringContainsString(bin2hex(' | Teoria | 45 min | '), $download->getContent());
+        $this->assertStringContainsString(bin2hex('Praktyka | 120 min | OSK-OLD'), $download->getContent());
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'formal_document.downloaded')->count());
 
         $fresh = $this->withSession(['auth_session_id' => $actor['session_id']])
@@ -120,6 +127,40 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
             ->assertOk();
         $this->assertSame('fresh', $fresh->json('freshness'));
         $this->assertSame($documentId, $fresh->json('latest_document.id'));
+    }
+
+    public function test_seeding_preserves_used_legacy_template_and_immutable_pdf(): void
+    {
+        // In this disposable database only, replace the unused initial binding with legacy v1.
+        DB::table('formal_training_document_templates')->where('document_type', 'training_record_card')->delete();
+        $legacyId = '0199f88d-8d00-7000-8000-000000000101';
+        DB::table('formal_training_document_templates')->insert([
+            'id' => $legacyId,
+            'document_type' => 'training_record_card',
+            'template_version' => 'v1',
+            'renderer_version' => 'formal-training-v1',
+            'template_content_hash' => hash('sha256', 'prawkonaraz|formal_training_document|training_record_card|v1|formal-training-v1'),
+            'effective_from' => '2026-01-01 00:00:00+00',
+            'effective_to' => null,
+            'created_at' => now(),
+        ]);
+        $actor = $this->formalActor();
+        $course = $this->courseFixture($actor);
+        $preview = $this->preview($actor, $course['id'], 'training_record_card');
+        $this->assertSame('formal-training-v1', $preview['template']['renderer_version']);
+        $document = $this->approveFromPreview($actor, $course['id'], $preview, '"v1"');
+        $path = '/api/v1/formal-training-documents/'.$document['id'].'/file';
+        $before = $this->get($path)->assertOk()->getContent();
+        $this->assertStringContainsString(bin2hex('Rodzaj szkolenia: basic'), $before);
+        $template = (array) DB::table('formal_training_document_templates')->where('id', $legacyId)->firstOrFail();
+
+        app(FormalTrainingDocumentTemplateSeeder::class)->run();
+
+        $this->assertSame($template, (array) DB::table('formal_training_document_templates')->where('id', $legacyId)->firstOrFail());
+        $this->assertDatabaseCount('formal_training_document_templates', 2);
+        $this->assertSame($preview['template'], $this->preview($actor, $course['id'], 'training_record_card')['template']);
+        $this->assertSame($before, $this->get($path)->assertOk()->getContent());
+        $this->assertSame($document['content_hash'], hash('sha256', $before));
     }
 
     public function test_approval_rejects_stale_preview_when_evidence_changes_without_course_version_change(): void
