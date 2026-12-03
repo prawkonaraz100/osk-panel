@@ -79,6 +79,15 @@ type ExternalTraining = {
   revoked_at: string | null
 }
 
+type InitialLicenseProduct = {
+  id: string
+  duration_days: number
+  display_name: string
+  active: boolean
+  languages: string[]
+}
+type InitialLicenseUnit = { id: string; product_id: string; status: string }
+
 type Category = { id: string; code: string; label: string; active: boolean }
 type LocationResource = { id: string; name: string; archived_at: string | null }
 type StaffResource = {
@@ -156,6 +165,17 @@ const editingStudent = ref(false)
 const previewStudent = ref<StudentPreview | null>(null)
 const studentForm = ref<StudentForm>(emptyStudentForm())
 const courseForm = ref<CourseForm>(emptyCourseForm())
+const initialLicenseEnabled = ref(false)
+const initialLicenseLoading = ref(false)
+const initialLicenseError = ref('')
+const initialLicenseProducts = ref<InitialLicenseProduct[]>([])
+const initialLicenseInventory = ref<InitialLicenseUnit[]>([])
+const initialLicenseProductId = ref('')
+const initialLicenseLogin = ref('')
+const initialLicenseLanguage = ref('')
+let initialLicenseLoadVersion = 0
+// Reuse a command key only for an identical create payload in this drawer.
+let studentCreateCommand: { body: string; key: string } | null = null
 const selectedCourse = ref<Course | null>(null)
 const selectedRequirement = ref<RequirementProfile | null>(null)
 const externalTraining = ref<ExternalTraining[]>([])
@@ -185,6 +205,21 @@ const activeLocations = computed(() => locations.value.filter((item) => !item.ar
 const locationMap = computed(() => new Map(locations.value.map((item) => [item.id, item.name])))
 const instructorMap = computed(
   () => new Map(staff.value.map((item) => [item.id, `${item.first_name} ${item.last_name}`])),
+)
+const initialLicenseProduct = computed(() =>
+  initialLicenseProducts.value.find((product) => product.id === initialLicenseProductId.value) ?? null,
+)
+const initialLicenseUnits = computed(() =>
+  initialLicenseInventory.value.filter((unit) =>
+    unit.product_id === initialLicenseProductId.value && unit.status === 'available',
+  ),
+)
+const initialLicenseReady = computed(() =>
+  !initialLicenseLoading.value
+  && !initialLicenseError.value
+  && initialLicenseUnits.value.length > 0
+  && Boolean(initialLicenseLogin.value.trim())
+  && Boolean(initialLicenseProduct.value?.languages.includes(initialLicenseLanguage.value)),
 )
 const pageTitle = computed(() =>
   currentStudent.value ? `${currentStudent.value.first_name} ${currentStudent.value.last_name}` : 'Kursanci',
@@ -286,7 +321,81 @@ function emptyCourseForm(): CourseForm {
   }
 }
 
+function resetInitialLicense(): void {
+  initialLicenseLoadVersion++
+  initialLicenseEnabled.value = false
+  initialLicenseLoading.value = false
+  initialLicenseError.value = ''
+  initialLicenseProducts.value = []
+  initialLicenseInventory.value = []
+  initialLicenseProductId.value = ''
+  initialLicenseLogin.value = ''
+  initialLicenseLanguage.value = ''
+  studentCreateCommand = null
+}
+
+async function loadInitialLicense(): Promise<void> {
+  const loadVersion = ++initialLicenseLoadVersion
+  initialLicenseLoading.value = true
+  initialLicenseError.value = ''
+  try {
+    const [products, inventory] = await Promise.all([
+      api<InitialLicenseProduct[]>('/api/v1/license-products'),
+      api<InitialLicenseUnit[]>('/api/v1/license-inventory?status=available'),
+    ])
+    if (loadVersion !== initialLicenseLoadVersion) return
+    initialLicenseProducts.value = products.data.filter((product) => product.active && product.languages.length > 0)
+    initialLicenseInventory.value = inventory.data.filter((unit) => unit.status === 'available')
+    if (!initialLicenseProducts.value.some((product) => product.id === initialLicenseProductId.value)) {
+      initialLicenseProductId.value = ''
+    }
+    syncInitialLicenseLanguage()
+  } catch (caught: unknown) {
+    if (loadVersion !== initialLicenseLoadVersion) return
+    initialLicenseProducts.value = []
+    initialLicenseInventory.value = []
+    initialLicenseError.value = caught instanceof ApiError && caught.status === 403
+      ? 'Nie masz uprawnień do odczytu puli licencji. Możesz dodać kursanta bez licencji.'
+      : 'Nie udało się wczytać puli licencji. Odśwież dane lub wyłącz przypisanie.'
+  } finally {
+    if (loadVersion === initialLicenseLoadVersion) initialLicenseLoading.value = false
+  }
+}
+
+function syncInitialLicenseLanguage(): void {
+  const languages = initialLicenseProduct.value?.languages ?? []
+  if (!languages.includes(initialLicenseLanguage.value)) {
+    initialLicenseLanguage.value = languages.includes('pl') ? 'pl' : (languages[0] ?? '')
+  }
+}
+
+function toggleInitialLicense(): void {
+  if (initialLicenseEnabled.value) {
+    void loadInitialLicense()
+  } else {
+    resetInitialLicense()
+  }
+}
+
+function initialLicensePayload(): Record<string, unknown> {
+  const unit = initialLicenseUnits.value[0]
+  if (!initialLicenseReady.value || !unit) {
+    throw new Error('Wybierz dostępną licencję, login i obsługiwany język.')
+  }
+  return {
+    license_inventory_entry_id: unit.id,
+    language_code: initialLicenseLanguage.value,
+    target: {
+      new_learning_account: {
+        login_identifier: initialLicenseLogin.value.trim(),
+        language_code: initialLicenseLanguage.value,
+      },
+    },
+  }
+}
+
 function openStudentCreate(): void {
+  resetInitialLicense()
   editingStudent.value = false
   currentStudentEtag.value = null
   studentForm.value = emptyStudentForm()
@@ -297,6 +406,7 @@ function openStudentCreate(): void {
 
 function openStudentEdit(): void {
   if (!currentStudent.value) return
+  resetInitialLicense()
   editingStudent.value = true
   studentForm.value = {
     first_name: currentStudent.value.first_name,
@@ -365,6 +475,7 @@ async function openCourseDetail(course: Course): Promise<void> {
 }
 
 function closeDrawer(): void {
+  resetInitialLicense()
   drawer.value = null
   previewStudent.value = null
   selectedCourse.value = null
@@ -393,6 +504,7 @@ async function changePage(next: number): Promise<void> {
 }
 
 async function saveStudent(): Promise<void> {
+  if (saving.value) return
   saving.value = true
   error.value = ''
   try {
@@ -433,10 +545,19 @@ async function saveStudent(): Promise<void> {
       body.initial_course = coursePayload(courseForm.value, true)
     }
 
+    if (initialLicenseEnabled.value) {
+      body.initial_license = initialLicensePayload()
+    }
+
+    const serialized = JSON.stringify(body)
+    if (studentCreateCommand?.body !== serialized) {
+      studentCreateCommand = { body: serialized, key: crypto.randomUUID() }
+    }
+
     const result = await api<Student>('/api/v1/students', {
       method: 'POST',
-      idempotent: true,
-      body: JSON.stringify(body),
+      headers: { 'Idempotency-Key': studentCreateCommand.key },
+      body: serialized,
     })
     notice.value = 'Kursant został dodany.'
     closeDrawer()
@@ -1470,10 +1591,98 @@ function handleError(caught: unknown): void {
               />
             </template>
 
-            <div class="full module-note-box">
-              <strong>Licencja do platformy</strong>
-              <span>Po utworzeniu kursanta licencję możesz przypisać od razu z jego profilu albo z panelu Licencje.</span>
-            </div>
+            <fieldset
+              v-if="!editingStudent"
+              class="full"
+              :disabled="saving"
+            >
+              <legend>Licencja do platformy — opcjonalnie</legend>
+              <label class="check wide-check">
+                <input
+                  v-model="initialLicenseEnabled"
+                  type="checkbox"
+                  @change="toggleInitialLicense"
+                >
+                Przydziel licencję podczas tworzenia kursanta
+              </label>
+              <template v-if="initialLicenseEnabled">
+                <p
+                  v-if="initialLicenseLoading"
+                  role="status"
+                  class="module-note"
+                >
+                  Wczytywanie dostępnych licencji…
+                </p>
+                <p
+                  v-else-if="initialLicenseError"
+                  role="alert"
+                  class="module-note"
+                >
+                  {{ initialLicenseError }}
+                </p>
+                <template v-else>
+                  <label>
+                    Wybierz rodzaj licencji
+                    <select
+                      v-model="initialLicenseProductId"
+                      required
+                      @change="syncInitialLicenseLanguage"
+                    >
+                      <option value="">Wybierz</option>
+                      <option
+                        v-for="product in initialLicenseProducts"
+                        :key="product.id"
+                        :value="product.id"
+                      >
+                        {{ product.display_name }} · {{ product.duration_days }} dni
+                      </option>
+                    </select>
+                  </label>
+                  <p
+                    v-if="initialLicenseProduct"
+                    class="module-note"
+                  >
+                    Dostępne: {{ initialLicenseUnits.length }}
+                  </p>
+                  <label>
+                    Email lub login do nauki *
+                    <input
+                      v-model="initialLicenseLogin"
+                      required
+                      maxlength="320"
+                      autocomplete="off"
+                    >
+                  </label>
+                  <label>
+                    Język *
+                    <select
+                      v-model="initialLicenseLanguage"
+                      required
+                    >
+                      <option value="">Wybierz</option>
+                      <option
+                        v-for="language in initialLicenseProduct?.languages ?? []"
+                        :key="language"
+                        :value="language"
+                      >
+                        {{ language.toUpperCase() }}
+                      </option>
+                    </select>
+                  </label>
+                  <p class="module-note">
+                    Konto nauki i nieaktywowana licencja powstaną razem z kursantem. Login do nauki jest niezależny od e-maila kontaktowego.
+                  </p>
+                </template>
+                <button
+                  class="text-button"
+                  type="button"
+                  :disabled="initialLicenseLoading"
+                  @click="loadInitialLicense"
+                >
+                  Odśwież dostępne licencje
+                </button>
+              </template>
+            </fieldset>
 
             <div class="form-actions full">
               <button
@@ -1486,7 +1695,7 @@ function handleError(caught: unknown): void {
               <button
                 class="button primary"
                 type="submit"
-                :disabled="saving"
+                :disabled="saving || (!editingStudent && initialLicenseEnabled && !initialLicenseReady)"
               >
                 {{ saving ? 'Zapisywanie…' : 'Zapisz' }}
               </button>
