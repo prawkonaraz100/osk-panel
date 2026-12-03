@@ -1,0 +1,45 @@
+name: Local RC demo rehearsal
+on:
+  push:
+    branches:
+      - demo/local-rc-d6990
+permissions:
+  contents: read
+  actions: read
+jobs:
+  demo-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, intl, pdo_pgsql, redis
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.20.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: osk-panel-d6990d161695204d52bbd92e588dd1494fc31129
+          github-token: ${{ github.token }}
+          run-id: 47020796574
+          path: ${{ runner.temp }}/approved-package
+      - name: Install Chromium system dependencies using pinned browser package
+        run: |
+          cd tests/Browser
+          npm ci --omit=optional
+          npx --no-install playwright install --with-deps chromium
+      - name: Rehearse identical local demo script
+        run: bash demo/run-local-demo.sh "$RUNNER_TEMP/approved-package" "$RUNNER_TEMP/osk-demo" --once
+      - name: Save synthetic UI screenshots, actual PDF and result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: osk-local-demo-d6990
+          path: ${{ runner.temp }}/osk-demo/evidence/
+          if-no-files-found: warn
+          retention-days: 7
