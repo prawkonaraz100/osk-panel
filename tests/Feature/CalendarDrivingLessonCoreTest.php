@@ -138,6 +138,46 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $this->getJson('/api/v1/dashboard')->assertOk()->assertJsonCount(0, 'calendar.events');
     }
 
+    public function test_dashboard_uses_warsaw_month_boundaries_in_winter_and_summer(): void
+    {
+        $fixture = $this->fixture();
+        $session = $fixture['actor']['session_id'];
+        foreach ([
+            ['2026-12-01', '+01:00', '2027-01-01'],
+            ['2027-07-01', '+02:00', '2027-08-01'],
+        ] as [$day, $offset, $nextMonth]) {
+            $this->travelTo(CarbonImmutable::parse($day.'T00:15:00'.$offset));
+            $lesson = app(CalendarDrivingLessonService::class)->create(
+                $session,
+                [
+                    'course_enrollment_id' => $fixture['course']['id'],
+                    'name' => 'Jazda na początku miesiąca',
+                    'starts_at' => $day.'T00:30:00'.$offset,
+                    'ends_at' => $day.'T00:50:00'.$offset,
+                    'instructor_id' => $fixture['instructor']['id'],
+                ],
+                (string) Str::uuid7(),
+            );
+            $range = [
+                'from' => $day.'T00:00:00'.$offset,
+                'to' => $nextMonth.'T00:00:00'.$offset,
+            ];
+            $this->withSession(['auth_session_id' => $session]);
+            $this->getJson('/api/v1/calendar/events?'.http_build_query($range))
+                ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $lesson['id']);
+            $dashboard = $this->getJson('/api/v1/dashboard')->assertOk();
+            $this->assertSame(
+                CarbonImmutable::parse($range['from'])->utc()->toIso8601String(),
+                CarbonImmutable::parse($dashboard->json('calendar.period_start'))->utc()->toIso8601String(),
+            );
+            $this->assertSame(
+                CarbonImmutable::parse($range['to'])->utc()->toIso8601String(),
+                CarbonImmutable::parse($dashboard->json('calendar.period_end'))->utc()->toIso8601String(),
+            );
+            $dashboard->assertJsonCount(1, 'calendar.events')->assertJsonPath('calendar.events.0.id', $lesson['id']);
+        }
+    }
+
     public function test_student_only_create_requires_exactly_one_active_course(): void
     {
         $fixture = $this->fixture();

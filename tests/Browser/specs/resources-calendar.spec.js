@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
 function responseFor(page, path, method = 'GET') {
@@ -307,6 +307,109 @@ test('planned formal lesson is visible once on initial dashboard and full calend
   await page.reload()
   await expect(event).toHaveCount(1)
   expect(providerCalls).toEqual([])
+})
+
+async function dashboardMutation(page, path, body, tag) {
+  const token = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const response = await page.request.post(path, {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': token,
+      'Idempotency-Key': randomUUID(),
+      ...(tag ? { 'If-Match': tag } : {}),
+    },
+    data: body,
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  return response.json()
+}
+
+test('dashboard refresh preserves the initial planned agenda and full calendar keeps terminal events', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  await registerOwner(page, 'dashboard-refresh')
+  const initial = await getJson(page, '/api/v1/dashboard')
+  const month = initial.calendar.period_start.slice(0, 7)
+  const day = month + '-15'
+  const location = await createLocation(page)
+  const instructor = await createInstructor(page, location, 'dashboard-refresh')
+  const student = await createStudentCourse(page, instructor, 'Odswiezana', month + '-01T09:00')
+  await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'))
+  const general = await dashboardMutation(page, '/api/v1/calendar/events', {
+    event_type: 'general_event', name: 'Planowane ogólne', starts_at: day + 'T08:00:00Z', ends_at: day + 'T09:00:00Z',
+  })
+  const completed = await dashboardMutation(page, '/api/v1/calendar/events', {
+    event_type: 'general_event', name: 'Zakończone ogólne', starts_at: day + 'T09:00:00Z', ends_at: day + 'T10:00:00Z',
+  })
+  await dashboardMutation(page, '/api/v1/calendar/events/' + completed.id + '/complete', {}, '"v1"')
+  const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: student.courseId, name: 'Planowana jazda', starts_at: day + 'T10:00:00Z',
+    ends_at: day + 'T11:00:00Z', instructor_id: instructor.id,
+  })
+  const cancelled = await dashboardMutation(page, '/api/v1/calendar/events', {
+    event_type: 'general_event', name: 'Anulowane ogólne', starts_at: day + 'T11:00:00Z', ends_at: day + 'T12:00:00Z',
+  })
+  await dashboardMutation(page, '/api/v1/calendar/events/' + cancelled.id + '/cancel', { reason: 'Fikcyjna anulacja' }, '"v1"')
+  const range = new URLSearchParams({ from: initial.calendar.period_start, to: initial.calendar.period_end })
+  const full = await getJson(page, '/api/v1/calendar/events?' + range.toString())
+  expect(full.filter(item => [general.id, completed.id, lesson.id, cancelled.id].includes(item.id)).map(item => item.status))
+    .toEqual(['scheduled', 'completed', 'planned', 'cancelled'])
+  const expected = ['Planowane ogólne', 'Planowana jazda']
+  const pending = responseFor(page, '/api/v1/dashboard')
+  await page.goto('/')
+  expect((await pending).status()).toBe(200)
+  const titles = page.locator('.dashboard-event strong')
+  await expect(titles).toHaveText(expected)
+  await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
+  await expect(page.getByText('Odświeżanie kalendarza…')).toHaveCount(0)
+  await expect(titles).toHaveText(expected)
+  await page.reload()
+  await expect(titles).toHaveText(expected)
+  expect(providerCalls).toEqual([])
+})
+
+test.describe('dashboard Warsaw periods outside Poland', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('Today and navigation use Warsaw midnight in winter and summer', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    await registerOwner(page, 'dashboard-warsaw')
+    const location = await createLocation(page)
+    const instructor = await createInstructor(page, location, 'dashboard-warsaw')
+    const student = await createStudentCourse(page, instructor, 'Warszawska', '2026-09-11T09:00')
+    for (const [day, offset, from, to, label] of [
+      ['2026-12-01', '+01:00', '2026-11-30T23:00:00.000Z', '2026-12-31T23:00:00.000Z', 'grudzień 2026'],
+      ['2027-07-01', '+02:00', '2027-06-30T22:00:00.000Z', '2027-07-31T22:00:00.000Z', 'lipiec 2027'],
+    ]) {
+      const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+        course_enrollment_id: student.courseId, name: 'Jazda ' + day,
+        starts_at: day + 'T00:30:00' + offset, ends_at: day + 'T00:50:00' + offset, instructor_id: instructor.id,
+      })
+      expect(lesson.status).toBe('planned')
+      await page.clock.setFixedTime(new Date(day + 'T00:15:00' + offset))
+      await page.goto('/')
+      await expect(page.getByRole('heading', { name: 'Licencje' })).toBeVisible()
+      const refreshed = responseFor(page, '/api/v1/calendar/events')
+      await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
+      const response = await refreshed
+      expect(response.status()).toBe(200)
+      const query = new URL(response.url()).searchParams
+      expect(query.get('from')).toBe(from)
+      expect(query.get('to')).toBe(to)
+      await expect(page.locator('.dashboard-calendar-toolbar > strong')).toHaveText(label)
+      await expect(page.locator('.dashboard-event strong')).toHaveText([lesson.name])
+      await page.getByRole('button', { name: 'Poprzedni okres' }).click()
+      await expect(page.locator('.dashboard-event strong').filter({ hasText: lesson.name })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Następny okres' }).click()
+      await expect(page.locator('.dashboard-event strong')).toHaveText([lesson.name])
+      await page.getByRole('button', { name: 'Dzień', exact: true }).click()
+      await expect(page.locator('.dashboard-event strong')).toHaveText([lesson.name])
+      await page.getByRole('button', { name: 'Tydzień', exact: true }).click()
+      await expect(page.locator('.dashboard-event strong')).toHaveText([lesson.name])
+      await page.getByRole('button', { name: 'Miesiąc', exact: true }).click()
+      await expect(page.locator('.dashboard-event strong')).toHaveText([lesson.name])
+    }
+    expect(providerCalls).toEqual([])
+  })
 })
 
 test('overlapping instructor booking is rejected and adjacent lesson is allowed', async ({ page }) => {
