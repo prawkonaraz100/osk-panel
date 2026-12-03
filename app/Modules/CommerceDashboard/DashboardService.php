@@ -123,7 +123,7 @@ final class DashboardService
         return [
             'period_start' => $periodStart->format(DATE_ATOM),
             'period_end' => $periodEnd->format(DATE_ATOM),
-            'events' => array_values($events),
+            'events' => $events,
         ];
     }
 }
