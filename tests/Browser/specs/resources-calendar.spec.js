@@ -382,7 +382,7 @@ test('complete present and absent practical lessons and verify authoritative cre
 })
 
 // E2E-019: uses the same real-UI calendar fixture; no synthetic formal-document rows.
-test('formal training card approval, PDF, print history and source-driven immutable revision', async ({ page }) => {
+test('formal training card approval, PDF, print history and source-driven immutable revision', async ({ page }, testInfo) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'formal-documents')
   const coursePath = '/api/v1/course-enrollments/' + fixture.courseId + '/formal-documents'
@@ -426,6 +426,7 @@ test('formal training card approval, PDF, print history and source-driven immuta
     expect(await replay.json()).toEqual(document)
     await expect(card.locator('.status-pill')).toHaveText('Aktualny')
     await expect(card.locator('.formal-doc-current')).toContainText('R' + revision)
+    await expect(card.locator('.formal-doc-warning')).toHaveCount(0)
     return document
   }
 
@@ -447,9 +448,26 @@ test('formal training card approval, PDF, print history and source-driven immuta
 
   const initialPreview = await getJson(page, previewPath)
   expect(initialPreview.totals.combined_practical_minutes).toBe(0)
+  expect(initialPreview.latest_document).toBeNull()
+  await expect(card.locator('.formal-doc-current')).toHaveCount(0)
+  await expect(card.getByText('Bieżące dane źródłowe różnią się od ostatniej rewizji.', { exact: false })).toHaveCount(0)
+  await expect(card.getByText('Stary dokument pozostaje w historii', { exact: false })).toHaveCount(0)
+  await expect(card.locator('.formal-doc-warning')).toContainText('Dokument nie został jeszcze wygenerowany.')
+  await expect(card.locator('.formal-doc-warning')).toContainText('utworzyć pierwszą rewizję.')
   const first = await approveRevision(initialPreview, 1, 'Zatwierdź i wygeneruj')
   expect(await listDocuments()).toEqual([first])
   const firstBytes = await downloadRevision(first, card.getByRole('button', { name: 'Pobierz PDF', exact: true }))
+  // Read actual PDF text operators, not the API metadata. Polish glyph bytes use the renderer's encoding.
+  const pdfText = bytes => [...bytes.toString('latin1').matchAll(/<([0-9a-f]*)> Tj ET/g)]
+    .map(match => Buffer.from(match[1], 'hex').toString('latin1')).join('\n')
+  expect(first.renderer_version).toBe('formal-training-v2')
+  expect(pdfText(firstBytes)).toContain('Rodzaj szkolenia: Podstawowe')
+  expect(pdfText(firstBytes)).toContain('Tryb dokumentacji: Papierowy')
+  expect(pdfText(firstBytes)).toContain('17.05.1999')
+  expect(pdfText(firstBytes)).toContain('11.09.2026, 10:00 (czas polski)')
+  expect(pdfText(firstBytes)).not.toContain('1999-05-17')
+  expect(pdfText(firstBytes)).not.toMatch(/2026-09-11T\d{2}:\d{2}/)
+  await testInfo.attach('karta-szkolenia-r1-v2.pdf', { body: firstBytes, contentType: 'application/pdf' })
   const history = panel.locator('.formal-doc-drawer')
   await card.getByRole('button', { name: 'Historia', exact: true }).click()
   await expect(history.locator('.formal-doc-event-row')).toHaveCount(2)
@@ -509,6 +527,9 @@ test('formal training card approval, PDF, print history and source-driven immuta
   const changedPreview = await getJson(page, previewPath)
   expect(changedPreview.totals.combined_practical_minutes).toBe(60)
   expect(changedPreview.evidence_bundle_hash).not.toBe(first.evidence_bundle_hash)
+  expect(changedPreview.latest_document).toMatchObject({ id: first.id, revision: 1 })
+  await expect(card.locator('.formal-doc-warning')).toContainText('Bieżące dane źródłowe różnią się od ostatniej rewizji.')
+  await expect(card.locator('.formal-doc-warning')).toContainText('Stary dokument pozostaje w historii')
   const second = await approveRevision(changedPreview, 2, 'Zatwierdź nową rewizję')
   expect(second.id).not.toBe(first.id)
   expect(second.content_hash).not.toBe(first.content_hash)
@@ -521,6 +542,10 @@ test('formal training card approval, PDF, print history and source-driven immuta
   await expect(card.locator('.status-pill')).toHaveText('Aktualny')
   const secondBytes = await downloadRevision(second, card.getByRole('button', { name: 'Pobierz PDF', exact: true }))
   expect(secondBytes.equals(firstBytes)).toBe(false)
+  expect(pdfText(secondBytes)).toContain('15.09.2026 | Praktyka | 60 min | ')
+  expect(pdfText(secondBytes)).not.toContain('PRACTICAL')
+  expect(pdfText(secondBytes)).not.toContain('2026-09-15')
+  await testInfo.attach('karta-szkolenia-r2-v2.pdf', { body: secondBytes, contentType: 'application/pdf' })
   expect((await getJson(page, eventsPath(second.id))).map(event => event.event_type).sort()).toEqual(['approved', 'generated'])
   const old = card.locator('.formal-doc-revision-row').filter({ hasText: 'R1' })
   await expect(old).toHaveCount(1)
