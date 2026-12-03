@@ -225,7 +225,9 @@ onMounted(refresh)
           </div>
           <div>
             <dt>{{ isTheory ? 'Czas sesji' : 'Czas jazdy' }}</dt>
-            <dd data-testid="training-session-duration">{{ session.duration_minutes }} min</dd>
+            <dd data-testid="training-session-duration">
+              {{ session.duration_minutes }} min
+            </dd>
           </div>
         </dl>
         <section class="hours">
