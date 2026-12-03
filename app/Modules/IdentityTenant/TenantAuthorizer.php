@@ -3,6 +3,7 @@
 namespace App\Modules\IdentityTenant;
 
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 
 final class TenantAuthorizer
@@ -48,7 +49,7 @@ final class TenantAuthorizer
     public function activeMembershipForSession(string $sessionId): array
     {
         $row = DB::table('auth_sessions as s')
-            ->join('organization_memberships as m', function ($join): void {
+            ->leftJoin('organization_memberships as m', function ($join): void {
                 $join->on('m.id', '=', 's.organization_membership_id')
                     ->on('m.user_id', '=', 's.user_id');
             })
@@ -65,7 +66,12 @@ final class TenantAuthorizer
             ])
             ->first();
 
-        if ($row === null || $row->status !== 'active') {
+        // A missing/revoked durable session is an authentication failure, not a permission denial.
+        if ($row === null) {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
+        if ($row->id === null || $row->status !== 'active') {
             throw new AuthorizationException('Active tenant membership context required.');
         }
 

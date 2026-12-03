@@ -2,6 +2,14 @@ module: IdentityTenant
 core_traceability_modules:
   - auth_identity
 changed_scope:
+  - evidence: specs/design/auth-password-recovery.yml + specs/design/auth-recovery-ui.yml + specs/api/common-contract.yml + AuthSessionService::requireOwnSessionPermission
+    requirement: missing or revoked durable session is unauthenticated; an existing unrevoked session without active same-user membership remains forbidden; API exception rendering preserves canonical error envelope; reset revocation redirects protected browser navigation to login
+    domain_data: auth_sessions + organization_memberships
+    api_use_case: TenantAuthorizer.activeMembershipForSession and protected dashboard.get
+    permission: active membership and all existing permission/scope checks preserved
+    ui: resources/js/modules/ResourcesCore/api.ts (existing 401 login redirect)
+    acceptance_test: Tests\\Feature\\DashboardCoreTest::test_dashboard_rejects_revoked_or_missing_session_as_unauthenticated_but_preserves_membership_denial + tests/Browser/specs/password-recovery.spec.js
+    status: IMPLEMENTED
   - evidence: specs/database/identity-rbac.yml
     requirement: tenant operations derive organization from an active same-user membership context
     domain_data: auth_sessions + organization_memberships

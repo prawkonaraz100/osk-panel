@@ -8,11 +8,13 @@ use App\Console\Commands\ReconciliationAlertSmokeCommand;
 use App\Console\Commands\RetentionRunCommand;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Operations\ProductionHealthController;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class])
@@ -32,6 +34,34 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        // Routing may render exceptions before ResourceApiMiddleware's catch block sees them.
+        // Preserve the same public error envelope at the framework exception boundary.
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'error' => [
+                    'code' => 'UNAUTHENTICATED',
+                    'message' => 'Authentication required.',
+                    'request_id' => (string) $request->attributes->get('request_id'),
+                ],
+            ], 401);
+        });
+        $exceptions->render(function (AccessDeniedHttpException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'error' => [
+                    'code' => 'FORBIDDEN',
+                    'message' => 'Operation is not permitted.',
+                    'request_id' => (string) $request->attributes->get('request_id'),
+                ],
+            ], 403);
+        });
         $exceptions->render(function (ResourceDomainException $exception, Request $request) {
             if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
