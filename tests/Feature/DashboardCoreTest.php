@@ -18,6 +18,7 @@ final class DashboardCoreTest extends TestCase
     public function test_dashboard_aggregates_dynamic_tenant_scoped_license_exam_activity_and_calendar_projections(): void
     {
         $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
         $this->availableLicense($actor['organization_id']);
         $this->availableLicense($actor['organization_id']);
         $this->activeLicense($actor);
@@ -253,7 +254,7 @@ final class DashboardCoreTest extends TestCase
         DB::table('calendar_events')->insert([
             'id' => $id,
             'organization_id' => $organizationId,
-            'event_type' => 'meeting',
+            'event_type' => 'general_event',
             'name' => $name,
             'starts_at' => now()->startOfMonth()->addDays(2)->setTime(10, 0),
             'ends_at' => now()->startOfMonth()->addDays(2)->setTime(11, 0),
