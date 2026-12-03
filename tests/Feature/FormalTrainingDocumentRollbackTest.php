@@ -70,6 +70,9 @@ final class FormalTrainingDocumentRollbackTest extends TestCase
                 File::ensureDirectoryExists($directory.'/storage/framework/views');
                 File::ensureDirectoryExists($directory.'/storage/framework/cache/data');
                 File::ensureDirectoryExists($directory.'/storage/logs');
+                // No environment file from the original checkout is copied.
+                // Values are injected into the child process and PHPUnit config.
+                File::put($directory.'/.env', "# Disposable test environment\n");
             }
             $this->command(['git', 'apply', '--check', $root.'/A/'.self::PATCH], $root.'/A');
             $this->command(['git', 'apply', $root.'/A/'.self::PATCH], $root.'/A');
@@ -550,5 +553,4 @@ final class FormalTrainingDocumentRollbackTest extends TestCase
         app(ResourceReferenceCatalogSeeder::class)->run();
         app(FormalTrainingDocumentTemplateSeeder::class)->run();
     }
-
 }
