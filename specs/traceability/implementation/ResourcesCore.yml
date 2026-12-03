@@ -87,3 +87,11 @@ changed_scope:
     acceptance_test: Tests\\Feature\\LanguageDictionaryRuntimeTest::test_languages_endpoint_returns_active_global_dictionary_without_product_availability_inference
     status: IMPLEMENTED
 
+  - evidence: specs/security/permissions.yml + specs/screens/staff-create.yml + specs/screens/staff-detail.yml
+    requirement: representative browser tenant isolation after ordinary same-context login replacement and explicit restricted staff permission denial with positive owner control
+    domain_data: auth_sessions + organization_memberships + membership_permissions + membership_permission_scopes + students + locations
+    api_use_case: auth.login + students.list/get + locations.list/get/create + staff.create + staff.permissions.replace
+    permission: locations.view and locations.create are independent; tenant boundaries and absent permission deny remain authoritative
+    ui: AuthWorkspace.vue + StudentCourseWorkspace.vue + ResourceWorkspace.vue
+    acceptance_test: tests/Browser/specs/tenant-permissions.spec.js (E2E-021)
+    status: IMPLEMENTED
