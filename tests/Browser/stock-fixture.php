@@ -27,7 +27,7 @@ if (PHP_SAPI !== 'cli'
 
 $mode = $argv[1] ?? '';
 $action = $argv[2] ?? '';
-$names = ['license' => 'license-lifecycle', 'exam' => 'exam-lifecycle'];
+$names = ['license' => 'license-lifecycle', 'exam' => 'exam-lifecycle', 'initial-license' => 'student-initial-license'];
 if (isset($names[$mode]) === false || in_array($action, ['seed', 'inspect'], true) === false) {
     throw new RuntimeException('Unsupported browser fixture operation.');
 }
@@ -51,7 +51,7 @@ $org = (string) $owner->organization_id;
 $user = (string) $owner->user_id;
 
 if ($action === 'inspect') {
-    $data = $mode === 'license'
+    $data = $mode !== 'exam'
         ? [
             'assignments' => DB::table('license_assignments')->where('organization_id', $org)->get(['id', 'status'])->all(),
             'activations' => DB::table('license_activations')->where('organization_id', $org)->count(),
@@ -81,7 +81,7 @@ try {
     $data = DB::transaction(function () use ($mode, $org, $user): array {
         $now = now()->subMinute();
         $ids = [];
-        if ($mode === 'license') {
+        if ($mode !== 'exam') {
             if (DB::table('license_inventory_entries')->where('organization_id', $org)->exists()) {
                 throw new RuntimeException('Synthetic license stock is not empty.');
             }

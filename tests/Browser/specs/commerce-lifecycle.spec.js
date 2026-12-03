@@ -338,3 +338,121 @@ test('exam attempt reserves one unit and authenticated local start consumes it e
   expect(audit.ledger.filter(entry => entry.event_type === 'unit_consumed')).toHaveLength(1)
   expect(providerCalls).toEqual([])
 })
+
+// E2E-020: initial assignment is part of the one create-student command.
+// Ordinary acceptance test: intentionally not an expected-failure/skip marker.
+test('create student with initial learning access atomically and preserve inventory on replay and rejection', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  await registerOwner(page, 'student-initial-license')
+  const stock = stockFixture('initial-license')
+  const inventoryPath = '/api/v1/license-inventory'
+  const studentsPath = '/api/v1/students'
+  const login = 'browser-initial-learner@example.test'
+  const contact = 'browser-initial-contact@example.test'
+  const before = await getJson(page, inventoryPath)
+  expect(before).toHaveLength(2)
+  expect(before.every(unit => unit.status === 'available' && unit.product_id === stock.product_id)).toBe(true)
+  expect(before.map(unit => unit.id).sort()).toEqual([...stock.ids].sort())
+  expect((await getJson(page, studentsPath)).meta.total).toBe(0)
+
+  const dashboardLicenses = page.locator('.dashboard-card').filter({ has: page.getByRole('heading', { name: 'Licencje', exact: true }) })
+  const availableMetric = dashboardLicenses.locator('.metric-pair > div').filter({ hasText: 'Dostępne licencje' }).locator('strong')
+  const activeMetric = dashboardLicenses.locator('.metric-pair > div').filter({ hasText: 'Aktywne licencje' }).locator('strong')
+  await page.goto('/')
+  await expect(availableMetric).toHaveText('2')
+  await expect(activeMetric).toHaveText('0')
+
+  const browserWrites = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'POST' && (path === studentsPath || path === '/api/v1/license-assignments' || /\/learning-accounts$/.test(path))) browserWrites.push(path)
+  })
+
+  async function fillInitialAccess(surname, expectedAvailable) {
+    await page.goto('/kursanci')
+    await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+    const dialog = page.getByRole('dialog')
+    await studentFields(dialog, surname)
+    await dialog.getByLabel('E-mail do kontaktu', { exact: true }).fill(contact)
+    // Proposed accessible labels express the existing student-create screen requirement.
+    // The current main is missing the control: this assertion must fail until it is implemented.
+    const toggle = dialog.getByRole('checkbox', { name: /przydziel.*licencj/i })
+    await expect(toggle, 'Initial license must be selectable inside Dodaj kursanta; a later assignment is not equivalent').toBeVisible()
+    await toggle.check()
+    await dialog.getByRole('combobox', { name: /rodzaj licencji/i }).selectOption(stock.product_id)
+    await expect(dialog.getByText(new RegExp('Dostępne\\s*:?\\s*' + expectedAvailable + '\\b', 'i')).first()).toBeVisible()
+    await dialog.getByRole('textbox', { name: /e-?mail lub login|login lub e-?mail/i }).fill(login)
+    await dialog.getByRole('combobox', { name: /^Język/ }).selectOption('pl')
+    return dialog
+  }
+
+  const form = await fillInitialAccess('PoczatkowyDostep', 2)
+  const pending = responseFor(page, studentsPath, 'POST')
+  await form.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const created = await pending
+  expect(created.status()).toBe(201)
+  const payload = created.request().postDataJSON()
+  expect(payload).toMatchObject({ first_name: 'Maria', last_name: 'PoczatkowyDostep', contact_email: contact, no_pesel: true, initial_license: { language_code: 'pl', target: { new_learning_account: { login_identifier: login, language_code: 'pl' } } } })
+  expect(payload.initial_course ?? null).toBeNull()
+  expect(payload.initial_license.target).not.toHaveProperty('student_id')
+  expect(payload.initial_license.target).not.toHaveProperty('existing_learning_account_id')
+  expect(stock.ids).toContain(payload.initial_license.license_inventory_entry_id)
+  const assignedUnit = payload.initial_license.license_inventory_entry_id
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  // No later license/account create command may substitute for initial_license.
+  expect(browserWrites).toEqual([studentsPath])
+  const repeated = await replay(page, created)
+  expect(repeated.status()).toBe(201)
+  expect(await repeated.json()).toMatchObject({ id: studentId, contact_email: contact })
+  const profile = await getJson(page, studentsPath + '/' + studentId)
+  expect(profile).toMatchObject({ id: studentId, first_name: 'Maria', last_name: 'PoczatkowyDostep', contact_email: contact })
+  expect(await getJson(page, studentsPath + '/' + studentId + '/course-enrollments')).toEqual([])
+  const accountPath = studentsPath + '/' + studentId + '/learning-accounts'
+  const accounts = await getJson(page, accountPath)
+  expect(accounts).toHaveLength(1)
+  expect(accounts[0]).toMatchObject({ student_id: studentId, login_identifier: login, language_code: 'pl', status: 'active' })
+  const historyPath = accountPath + '/' + accounts[0].id + '/license-assignments'
+  const assignments = await getJson(page, historyPath)
+  expect(assignments).toHaveLength(1)
+  expect(assignments[0]).toMatchObject({ student_id: studentId, learning_account_id: accounts[0].id, inventory_entry_id: assignedUnit, language_code: 'pl', status: 'assigned', presentation_status: 'not_activated', assignment_sequence: 1 })
+  const after = await getJson(page, inventoryPath)
+  expect(after).toHaveLength(2)
+  expect(after.filter(unit => unit.status === 'assigned').map(unit => unit.id)).toEqual([assignedUnit])
+  expect(after.filter(unit => unit.status === 'available').map(unit => unit.id)).toEqual(stock.ids.filter(id => id !== assignedUnit))
+  const accessPanel = page.locator('.learning-access-panel')
+  await expect(accessPanel.getByRole('heading', { name: 'Konta i licencje' })).toBeVisible()
+  await expect(accessPanel.locator('.learning-account-card')).toHaveCount(1)
+  await expect(accessPanel.locator('.learning-account-card')).toContainText(login)
+  await expect(accessPanel.locator('.license-history-row')).toHaveCount(1)
+  await expect(accessPanel.locator('.license-history-row')).toContainText('Nie aktywowano')
+  await page.reload()
+  await expect(accessPanel.locator('.learning-account-card')).toContainText(login)
+  await expect(accessPanel.locator('.license-history-row')).toHaveCount(1)
+  expect((await getJson(page, studentsPath)).meta.total).toBe(1)
+
+  // A duplicate global learning identifier must fail the entire initial create,
+  // not create a second student with an orphaned account or consume the remaining unit.
+  const duplicate = await fillInitialAccess('RollbackDostep', 1)
+  const rejection = responseFor(page, studentsPath, 'POST')
+  await duplicate.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const rejected = await rejection
+  expect(rejected.status()).toBe(409)
+  expect(await rejected.json()).toMatchObject({ error: { code: 'RESOURCE_VERSION_CONFLICT' } })
+  await expect(duplicate).toBeVisible()
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(browserWrites).toEqual([studentsPath, studentsPath])
+  expect((await getJson(page, studentsPath)).data.map(student => student.id)).toEqual([studentId])
+  expect(await getJson(page, inventoryPath)).toEqual(after)
+  expect(await getJson(page, accountPath)).toEqual(accounts)
+  expect(await getJson(page, historyPath)).toEqual(assignments)
+  const audit = stockFixture('initial-license', 'inspect')
+  expect(audit.assignments).toEqual([{ id: assignments[0].id, status: 'assigned' }])
+  expect(audit.activations).toBe(0)
+
+  await page.goto('/')
+  await expect(availableMetric).toHaveText('1')
+  await expect(activeMetric).toHaveText('0')
+  expect((await getJson(page, '/api/v1/dashboard')).licenses).toEqual({ active_count: 0, available_count: 1 })
+  expect(providerCalls).toEqual([])
+})
