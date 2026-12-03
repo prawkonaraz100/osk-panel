@@ -81,8 +81,8 @@ changed_scope:
     domain_data: students + student_learning_accounts + license_inventory_entries + license_assignments; students remains profile-only
     api_use_case: students.create accepts initial_license and delegates the exact new-student assignment effect to LicenseService
     permission: students.create plus licenses.assign, with the server binding the newly created Student id rather than trusting a client student target
-    ui: student create flow may request initial learning access without making Student the credential or license authority
-    acceptance_test: Tests\Feature\LearningAccessCoreTest::test_student_create_initial_license_is_atomic_and_server_binds_new_student_id
+    ui: StudentCourseWorkspace create drawer exposes optional license product, current available inventory, independent learning login and supported language; submits initial_license in the same students.create command, with no follow-up account or assignment mutation
+    acceptance_test: Tests\Feature\LearningAccessCoreTest::test_student_create_initial_license_is_atomic_and_server_binds_new_student_id + tests/Browser/specs/commerce-lifecycle.spec.js (E2E-020)
     status: IMPLEMENTED
   - evidence: docs/08-security-compliance.md#3-RODO-prywatnosc
     requirement: PESEL and local course-scoped PKK identity use application encryption plus a lookup HMAC key independent from APP_KEY, and lookup equality remains safe across an explicit current-plus-previous key rollover window without fabricating business-history revisions
