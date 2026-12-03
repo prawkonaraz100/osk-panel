@@ -534,7 +534,7 @@ final class FormalTrainingDocumentService
 
         $template = $templates->first();
         if ($template === null
-            || (string) $template->renderer_version !== FormalTrainingDocumentRenderer::RENDERER_VERSION
+            || ! FormalTrainingDocumentRenderer::supports($documentType, (string) $template->renderer_version)
             || preg_match('/^[a-f0-9]{64}$/', (string) $template->template_content_hash) !== 1) {
             throw ResourceDomainException::conflict('Effective formal document template is unsupported or invalid.');
         }
