@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Session = {
@@ -13,9 +13,16 @@ type Session = {
   version: number
 }
 type Attendance = { status: 'present' | 'absent'; session_version: number }
-type Hours = { current_osk: { practical_minutes: number }; totals: { practical_minutes: number } }
+type TrainingMinutes = { practical_minutes: number; theory_minutes: number }
+type Hours = { current_osk: TrainingMinutes; totals: TrainingMinutes }
 
-const props = defineProps<{ sessionId: string; title: string; details: string }>()
+const props = defineProps<{
+  sessionId: string
+  title: string
+  details: string
+  sessionType?: 'theory' | 'practical'
+  readOnly?: boolean
+}>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const session = ref<Session | null>(null)
 const hours = ref<Hours | null>(null)
@@ -28,11 +35,16 @@ const error = ref('')
 const notice = ref('')
 const hoursError = ref('')
 const path = '/api/v1/training-sessions/' + encodeURIComponent(props.sessionId)
+const isTheory = computed(() => (session.value?.session_type ?? props.sessionType) === 'theory')
 
 function describeError(caught: unknown): string {
   if (caught instanceof ApiError) {
     if (caught.status === 403 || caught.status === 404) return 'Brak dostępu do tej operacji lub sesja jest niedostępna.'
-    if (caught.status === 409 || caught.status === 428) return 'Stan jazdy uległ zmianie. Odśwież szczegóły i ponownie zweryfikuj obecność.'
+    if (caught.status === 409 || caught.status === 428) {
+      return isTheory.value
+        ? 'Stan sesji teorii uległ zmianie. Odśwież szczegóły i ponownie zweryfikuj obecność.'
+        : 'Stan jazdy uległ zmianie. Odśwież szczegóły i ponownie zweryfikuj obecność.'
+    }
     return Object.values(caught.fields).flat()[0] ?? caught.message
   }
   return 'Nie udało się potwierdzić wyniku. Odśwież szczegóły przed ponowieniem.'
@@ -73,7 +85,7 @@ async function refresh(): Promise<void> {
 }
 
 async function confirmAttendance(): Promise<void> {
-  if (busy.value || !session.value || session.value.status !== 'planned' || !etag.value || !selectedAttendance.value) return
+  if (props.readOnly || busy.value || !session.value || session.value.status !== 'planned' || !etag.value || !selectedAttendance.value) return
   busy.value = true
   error.value = ''
   notice.value = ''
@@ -106,7 +118,7 @@ function changeAttendance(): void {
 }
 
 async function complete(): Promise<void> {
-  if (busy.value || !session.value || session.value.status !== 'planned' || !etag.value || !verifiedAttendance.value || !completionKey.value) return
+  if (props.readOnly || busy.value || !session.value || session.value.status !== 'planned' || !etag.value || !verifiedAttendance.value || !completionKey.value) return
   busy.value = true
   error.value = ''
   notice.value = ''
@@ -120,7 +132,7 @@ async function complete(): Promise<void> {
     etag.value = result.etag
     verifiedAttendance.value = null
     completionKey.value = null
-    notice.value = 'Jazda została zakończona.'
+    notice.value = isTheory.value ? 'Sesja teorii została zakończona.' : 'Jazda została zakończona.'
     emit('changed')
     await loadHours(result.data.course_enrollment_id)
   } catch (caught) {
@@ -162,7 +174,7 @@ onMounted(refresh)
     >
       <header class="session-header">
         <div>
-          <span class="kicker">Szkolenie praktyczne</span>
+          <span class="kicker">{{ isTheory ? 'Szkolenie teoretyczne' : 'Szkolenie praktyczne' }}</span>
           <h2 id="session-drawer-title">
             {{ title }}
           </h2>
@@ -172,7 +184,7 @@ onMounted(refresh)
           type="button"
           class="secondary"
           :disabled="busy"
-          aria-label="Zamknij szczegóły jazdy"
+          :aria-label="isTheory ? 'Zamknij szczegóły sesji teorii' : 'Zamknij szczegóły jazdy'"
           @click="emit('close')"
         >
           ×
@@ -198,7 +210,7 @@ onMounted(refresh)
       <template v-if="session">
         <dl class="facts">
           <div>
-            <dt>Status jazdy</dt>
+            <dt>{{ isTheory ? 'Status sesji' : 'Status jazdy' }}</dt>
             <dd data-testid="training-session-status">
               {{ statusLabel(session.status) }}
             </dd>
@@ -212,25 +224,25 @@ onMounted(refresh)
             <dd>{{ dateTime(session.ends_at) }}</dd>
           </div>
           <div>
-            <dt>Czas jazdy</dt>
-            <dd>{{ session.duration_minutes }} min</dd>
+            <dt>{{ isTheory ? 'Czas sesji' : 'Czas jazdy' }}</dt>
+            <dd data-testid="training-session-duration">{{ session.duration_minutes }} min</dd>
           </div>
         </dl>
         <section class="hours">
-          <h3>Godziny praktyczne kursu</h3>
+          <h3>{{ isTheory ? 'Godziny teoretyczne kursu' : 'Godziny praktyczne kursu' }}</h3>
           <dl
             v-if="hours"
             class="facts"
           >
             <div>
               <dt>Zaliczone w tym OSK</dt>
-              <dd data-testid="current-practical-minutes">
-                {{ hours.current_osk.practical_minutes }} min
+              <dd :data-testid="isTheory ? 'current-theory-minutes' : 'current-practical-minutes'">
+                {{ isTheory ? hours.current_osk.theory_minutes : hours.current_osk.practical_minutes }} min
               </dd>
             </div>
             <div>
               <dt>Łącznie z uznanym szkoleniem</dt>
-              <dd>{{ hours.totals.practical_minutes }} min</dd>
+              <dd>{{ isTheory ? hours.totals.theory_minutes : hours.totals.practical_minutes }} min</dd>
             </div>
           </dl>
           <p v-else>
@@ -238,7 +250,7 @@ onMounted(refresh)
           </p>
         </section>
         <section
-          v-if="session.status === 'planned' && etag"
+          v-if="!readOnly && session.status === 'planned' && etag"
           class="attendance"
         >
           <h3>Potwierdzenie obecności</h3>
@@ -280,7 +292,7 @@ onMounted(refresh)
             :disabled="busy || !verifiedAttendance"
             @click="complete"
           >
-            Zakończ jazdę
+            {{ isTheory ? 'Zakończ sesję teorii' : 'Zakończ jazdę' }}
           </button>
         </section>
       </template>
