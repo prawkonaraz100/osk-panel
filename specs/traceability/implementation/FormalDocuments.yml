@@ -69,3 +69,12 @@ changed_scope:
     ui: resources/js/modules/FormalDocuments/FormalTrainingDocumentsPanel.vue mounted in resources/js/modules/StudentsCourses/StudentCourseWorkspace.vue
     acceptance_test: Tests\Unit\FormalDocumentsUiContractTest::test_student_profile_materializes_exact_formal_document_and_signed_scan_workflow
     status: IMPLEMENTED
+
+  - evidence: specs/screens/student-formal-documents.yml + docs/138-formal-training-documents-authority.md + docs/146-formal-training-documents-delivery-freshness.md
+    requirement: representative real-browser paper training card lifecycle uses exact server preview, verifies downloaded PDF SHA-256, records one print event for the same key, detects source hour credit and preserves previous revision bytes and event history after approval of a new revision
+    domain_data: course_enrollments + training_hour_ledger_entries + formal_training_documents + formal_training_document_events + file_assets
+    api_use_case: formal_documents.preview + formal_documents.approve + formal_documents.download + formal_documents.delivery.record + formal_documents.events.list + formal_documents.list + formal_documents.freshness
+    permission: formal_documents.view + formal_documents.approve + formal_documents.download + formal_documents.deliver and existing training session authority
+    ui: resources/js/modules/FormalDocuments/FormalTrainingDocumentsPanel.vue + resources/js/modules/CalendarTraining/TrainingSessionDrawer.vue
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js (E2E-019)
+    status: IMPLEMENTED
