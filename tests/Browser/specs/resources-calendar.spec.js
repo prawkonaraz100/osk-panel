@@ -562,6 +562,132 @@ test('complete present and absent practical lessons and verify authoritative cre
   expect(providerCalls).toEqual([])
 })
 
+test('theory session completion uses fresh attendance ETag and recovers explicitly from a real concurrent edit', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'theory-completion')
+  const coursePath = '/api/v1/course-enrollments/' + fixture.courseId
+  const hoursPath = coursePath + '/training-hours'
+  const sessionPath = id => '/api/v1/training-sessions/' + id
+  const makeTheory = async (startsAt, endsAt) => {
+    const item = await dashboardMutation(page, coursePath + '/training-sessions', {
+      session_type: 'theory', starts_at: startsAt, ends_at: endsAt, instructor_id: fixture.instructor.id,
+    })
+    expect(item).toMatchObject({ session_type: 'theory', status: 'planned', version: 1, duration_minutes: 15 })
+    return item
+  }
+  // Existing sessions are created through the real authorized API, not injected into the UI.
+  const first = await makeTheory('2026-09-15T12:00:00+02:00', '2026-09-15T12:15:00+02:00')
+  const second = await makeTheory('2026-09-15T13:00:00+02:00', '2026-09-15T13:15:00+02:00')
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 0, practical_minutes: 0 })
+  expect((await getJson(page, coursePath + '/training-sessions')).map(item => item.id)).toEqual([first.id, second.id])
+  const completionRequests = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && /\/training-sessions\/[^/]+\/complete$/.test(new URL(request.url()).pathname)) completionRequests.push(request)
+  })
+
+  await page.goto('/kursanci/' + fixture.studentId)
+  const tab = page.getByRole('tab', { name: 'Sesje teorii', exact: true })
+  await expect(tab).toBeVisible()
+  await tab.click()
+  const panel = page.getByTestId('theory-sessions-panel')
+  await expect(panel.getByTestId('theory-session-row')).toHaveCount(2)
+  const dialog = page.getByRole('dialog')
+  const end = dialog.getByRole('button', { name: 'Zakończ sesję teorii', exact: true })
+  async function open(item, time) {
+    const row = panel.getByTestId('theory-session-row').filter({ hasText: time })
+    await expect(row).toHaveCount(1)
+    const pending = responseFor(page, sessionPath(item.id))
+    await row.getByRole('button', { name: 'Szczegóły', exact: true }).click()
+    const loaded = await pending
+    expect(loaded.status()).toBe(200)
+    expect((await loaded.json()).id).toBe(item.id)
+    await expect(dialog.getByRole('heading', { name: 'Sesja teorii', exact: true })).toBeVisible()
+    return loaded
+  }
+  async function confirm(item, tag, expectedTag) {
+    await expect(end).toBeDisabled()
+    await expect(dialog.getByRole('radio', { name: 'Obecny', exact: true })).not.toBeChecked()
+    await dialog.getByRole('radio', { name: 'Obecny', exact: true }).check()
+    const pending = responseFor(page, sessionPath(item.id) + '/attendance', 'PUT')
+    await dialog.getByRole('button', { name: 'Potwierdź obecność', exact: true }).click()
+    const response = await pending
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe(tag)
+    expect(response.headers()['etag']).toBe(expectedTag)
+    expect((await response.json()).session_version).toBe(Number(expectedTag.slice(2, -1)))
+    await expect(end).toBeEnabled()
+    return response
+  }
+  async function finish(item, tag, status) {
+    const pending = responseFor(page, sessionPath(item.id) + '/complete', 'POST')
+    await end.click()
+    const response = await pending
+    expect(response.status()).toBe(status)
+    expect(response.request().headers()['if-match']).toBe(tag)
+    expect(response.request().headers()['idempotency-key']).toBeTruthy()
+    return response
+  }
+
+  expect((await open(first, '12:00')).headers()['etag']).toBe('"v1"')
+  await confirm(first, '"v1"', '"v2"')
+  const completed = await finish(first, '"v2"', 200)
+  expect(await completed.json()).toMatchObject({ id: first.id, status: 'completed', version: 3, duration_minutes: 15 })
+  await expect(dialog.getByTestId('training-session-status')).toHaveText('Zakończona')
+  await expect(dialog.getByTestId('current-theory-minutes')).toHaveText('15 min')
+  await expect(end).toHaveCount(0)
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 15, practical_minutes: 0 })
+  console.log('THEORY_COMPLETION_PASS normal v1 -> attendance v2 -> completion v3; theory=15')
+  await dialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
+
+  expect((await open(second, '13:00')).headers()['etag']).toBe('"v1"')
+  await confirm(second, '"v1"', '"v2"')
+  // An actual concurrent authorized edit, not a mocked 409 or altered response.
+  const token = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const concurrent = await page.request.patch(sessionPath(second.id), {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token, 'If-Match': '"v2"' },
+    data: { ends_at: '2026-09-15T13:20:00+02:00' },
+  })
+  expect(concurrent.status()).toBe(200)
+  expect(concurrent.headers()['etag']).toBe('"v3"')
+  expect(await concurrent.json()).toMatchObject({ id: second.id, status: 'planned', version: 3, duration_minutes: 20 })
+  const conflict = await finish(second, '"v2"', 409)
+  expect((await conflict.json()).error.code).toBe('RESOURCE_VERSION_CONFLICT')
+  await expect(dialog.getByRole('alert')).toContainText('Odśwież szczegóły i ponownie zweryfikuj obecność')
+  await expect(end).toHaveCount(0)
+  expect(completionRequests).toHaveLength(2)
+  expect(await getJson(page, sessionPath(second.id))).toMatchObject({ status: 'planned', version: 3 })
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 15, practical_minutes: 0 })
+
+  const refreshed = responseFor(page, sessionPath(second.id))
+  await dialog.getByRole('button', { name: 'Odśwież szczegóły', exact: true }).click()
+  expect((await refreshed).headers()['etag']).toBe('"v3"')
+  await expect(dialog.getByTestId('training-session-duration')).toHaveText('20 min')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  expect(completionRequests).toHaveLength(2)
+  await confirm(second, '"v3"', '"v4"')
+  const recovered = await finish(second, '"v4"', 200)
+  expect(await recovered.json()).toMatchObject({ id: second.id, status: 'completed', version: 5, duration_minutes: 20 })
+  expect(recovered.request().headers()['idempotency-key']).not.toBe(conflict.request().headers()['idempotency-key'])
+  await expect(dialog.getByTestId('training-session-status')).toHaveText('Zakończona')
+  await expect(dialog.getByTestId('current-theory-minutes')).toHaveText('35 min')
+  await expect(end).toHaveCount(0)
+  expect(completionRequests).toHaveLength(3)
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 35, practical_minutes: 0 })
+
+  await dialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await page.reload()
+  await tab.click()
+  const reopened = await open(second, '13:00')
+  expect(reopened.headers()['etag']).toBe('"v5"')
+  await expect(dialog.getByTestId('training-session-status')).toHaveText('Zakończona')
+  await expect(dialog.getByTestId('current-theory-minutes')).toHaveText('35 min')
+  await expect(end).toHaveCount(0)
+  expect(completionRequests).toHaveLength(3)
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 35, practical_minutes: 0 })
+  console.log('THEORY_COMPLETION_PASS conflict v2 -> 409 (concurrent v3) -> explicit GET v3 -> attendance v4 -> completion v5; theory=15+20=35; completion POSTs=3')
+  expect(providerCalls).toEqual([])
+})
+
 // E2E-019: uses the same real-UI calendar fixture; no synthetic formal-document rows.
 test('formal training card approval, PDF, print history and source-driven immutable revision', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
