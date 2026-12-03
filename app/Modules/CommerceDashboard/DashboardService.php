@@ -85,7 +85,7 @@ final class DashboardService
     /** @return array{period_start:string,period_end:string,events:list<array<string,mixed>>} */
     private function calendarSummary(string $sessionId): array
     {
-        $periodStart = now()->copy()->startOfMonth();
+        $periodStart = now('Europe/Warsaw')->startOfMonth();
         $periodEnd = $periodStart->copy()->addMonth();
 
         try {
@@ -102,7 +102,9 @@ final class DashboardService
 
         $events = [];
         foreach ($items as $item) {
-            if (! in_array($item['status'], ['scheduled', 'planned'], true)) {
+            $planned = ($item['event_type'] === 'general_event' && $item['status'] === 'scheduled')
+                || ($item['event_type'] === 'driving_lesson' && $item['status'] === 'planned');
+            if (! $planned) {
                 continue;
             }
 
