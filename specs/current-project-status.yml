@@ -244,8 +244,25 @@ api_runtime_contract_reconciliation:
     - POST /api/v1/internal-exam-stations/heartbeat
   classification: INTENTIONAL_DEFERRED_OR_COMPATIBILITY_BOUNDARIES
 
-frontend_productization_gaps:
-  - browser_end_to_end_golden_paths
+frontend_productization_gaps: []
+
+post_core_productization_checkpoint:
+  observed_on: 2026-12-08
+  main_sha: b340c727ebbf8de6709add61b9b96c30dc5df6a3
+  implementation_ci_run: 47121514789
+  implementation_ci: PASS_7_OF_7
+  postgres_tests_passed: 399
+  assertions: 6713
+  chromium_tests_passed: 26
+  restore_drill: PASS_CI_ONLY
+  release_artifact_id: 15730718286
+  release_archive_sha256: 00dae32e58a23eca21ade5b5951cdb97d8a4f46f6039b7d947887700192e47f8
+  representative_ui_minimum_issue_110: ACCEPTED
+  draft_theory_pr_146: GREEN_NOT_MERGED
+  demo_target_access: BLOCKED_UNVERIFIED
+  product_roadmap: docs/product-roadmap-crm.md
+  roadmap_scope: PROPOSED_NOT_ACCEPTED_REQUIREMENTS
+  production_evidence_issue_106: UNCHANGED
 
 production:
   repository_substrate_complete: true
