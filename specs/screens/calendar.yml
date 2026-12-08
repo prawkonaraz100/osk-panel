@@ -276,3 +276,39 @@ formal_training_session_detail_own_product:
   hours_source: training_hours_get
   availability_booking_mutation: forbidden_via_training_session_drawer
   acceptance: E2E-013
+
+availability_management_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: admin_and_authorized_staff
+  entrypoint: calendar_availability_panel
+  timezone: Europe/Warsaw
+  view: month_range_status_and_instructor_filters
+  month_change: automatic_reload_and_clear_previous_selection
+  list_permission: calendar.view
+  publication: { permission: calendar.publish_student_slots, instructor_required_in_ui: true, reserves_resources: false }
+  update: { status: available, permission: calendar.publish_student_slots, if_match: required }
+  book: { status: available, permission: calendar.book_for_student, if_match: required, idempotency: required }
+  cancel: { statuses: [available, booked_unformalized], permission: calendar.publish_student_slots, if_match: required, idempotency: required, terminal: true }
+  formalize: { status: booked_unformalized, permission: training_sessions.create, explicit_course_selection: true, if_match: required, idempotency: required }
+  stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
+  update_cancel_target_authorization: before_state_or_version_checks
+  calendar_projection: existing_server_authority
+  ambiguous_or_nonexistent_civil_minute: reject_in_new_form
+  acceptance: chromium_availability_ui_and_existing_availability_core_tests
+  deferred: [learner_identity, learner_self_booking, recurrence, waitlist, automatic_notifications, reschedule_booked_slot, drag_and_drop, permission_adaptive_controls]
+
+individual_theory_session_management_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  entrypoint: student_profile_theory_sessions_tab
+  scope: single_existing_course_enrollment
+  list_permission: training_sessions.view
+  create_permission: training_sessions.create
+  create: { session_type: theory, instructor_required: true, location_optional: true, idempotency: required }
+  timezone: Europe/Warsaw
+  ambiguous_or_nonexistent_civil_minute: reject_in_new_form
+  resource_conflicts: existing_server_claims
+  attendance_completion: existing_versioned_training_session_drawer
+  planning_does_not_credit_hours: true
+  stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
+  acceptance: chromium_theory_planning_and_completion
+  deferred: [group_theory, calendar_projection_for_theory, session_edit_cancel_ui, learner_self_service]

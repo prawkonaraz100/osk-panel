@@ -1452,6 +1452,8 @@ function handleError(caught: unknown): void {
         <TheorySessionsPanel
           v-if="detailTab === 'theory_sessions'"
           :courses="currentCourses"
+          :instructors="instructors"
+          :locations="activeLocations"
           :archived="Boolean(currentStudent.archived_at)"
         />
 

@@ -562,6 +562,225 @@ test('complete present and absent practical lessons and verify authoritative cre
   expect(providerCalls).toEqual([])
 })
 
+test('availability UI publishes edits books cancels and formalizes with real version and resource conflicts', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'availability-ui')
+  const root = '/api/v1/availability-slots'
+  const calendarPath = '/api/v1/calendar/events?event_type[]=driving_lesson'
+  const hoursPath = '/api/v1/course-enrollments/' + fixture.courseId + '/training-hours'
+  const panel = page.getByTestId('availability-panel')
+  const detail = panel.getByTestId('availability-detail')
+  const rows = panel.getByTestId('availability-slot')
+  const row = id => panel.locator('[data-slot-id="' + id + '"]')
+  const open = async id => {
+    await row(id).getByRole('button', { name: 'Szczegóły terminu' }).click()
+    await expect(detail).toBeVisible()
+  }
+  const refresh = async () => {
+    const pending = responseFor(page, root)
+    await panel.getByRole('button', { name: 'Odśwież terminy' }).click()
+    expect((await pending).status()).toBe(200)
+    await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
+  }
+  const publish = async (start, end) => {
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Pojazd terminu').selectOption(fixture.vehicle.id)
+    await detail.getByLabel('Lokalizacja terminu').selectOption(fixture.location.id)
+    await detail.getByLabel('Początek terminu').fill(start)
+    await detail.getByLabel('Koniec terminu').fill(end)
+    const pending = responseFor(page, root, 'POST')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    const result = await pending
+    expect(result.status()).toBe(201)
+    expect(result.headers()['etag']).toBe('"v1"')
+    expect(result.request().headers()['idempotency-key']).toBeTruthy()
+    const item = await result.json()
+    expect(item).toMatchObject({ status: 'available', version: 1, instructor_id: fixture.instructor.id })
+    await expect(row(item.id).getByTestId('availability-status')).toHaveText('Wolny')
+    await expect(detail).toHaveCount(0)
+    return item
+  }
+  const book = async (id, version, status) => {
+    await open(id)
+    await detail.getByLabel('Kursant rezerwacji').selectOption(fixture.studentId)
+    const pending = responseFor(page, root + '/' + id + '/book', 'POST')
+    await detail.getByRole('button', { name: 'Zarezerwuj termin' }).click()
+    const response = await pending
+    expect(response.status()).toBe(status)
+    expect(response.request().headers()['if-match']).toBe('"v' + version + '"')
+    expect(response.request().headers()['idempotency-key']).toBeTruthy()
+    if (status === 200) {
+      expect(response.headers()['etag']).toBe('"v' + (version + 1) + '"')
+      await expect(row(id).getByTestId('availability-status')).toHaveText('Zarezerwowany')
+      await expect(detail).toHaveCount(0)
+    }
+    return response
+  }
+  const writes = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith(root) && request.method() !== 'GET') writes.push(request.method())
+  })
+  const initial = responseFor(page, root)
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const listed = await initial
+  expect(listed.status()).toBe(200)
+  expect(new URL(listed.url()).searchParams.get('from')).toBe('2026-08-31T22:00:00.000Z')
+  expect(new URL(listed.url()).searchParams.get('to')).toBe('2026-09-30T22:00:00.000Z')
+  await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
+  const first = await publish('2026-09-15T10:00', '2026-09-15T11:00')
+  const second = await publish('2026-09-15T10:30', '2026-09-15T11:30')
+  expect(new Date(first.starts_at).toISOString()).toBe('2026-09-15T08:00:00.000Z')
+  expect(await getJson(page, calendarPath)).toEqual([])
+  expect((await getJson(page, hoursPath)).current_osk.practical_minutes).toBe(0)
+
+  await open(first.id)
+  await detail.getByRole('button', { name: 'Edytuj termin' }).click()
+  await detail.getByLabel('Koniec terminu').fill('2026-09-15T11:15')
+  const token = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const concurrent = await page.request.patch(root + '/' + first.id, {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token, 'If-Match': '"v1"' },
+    data: { ends_at: '2026-09-15T11:20:00+02:00' },
+  })
+  expect(concurrent.status()).toBe(200)
+  expect(concurrent.headers()['etag']).toBe('"v2"')
+  const stale = responseFor(page, root + '/' + first.id, 'PATCH')
+  await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+  const rejected = await stale
+  expect(rejected.status()).toBe(409)
+  expect(rejected.request().headers()['if-match']).toBe('"v1"')
+  expect((await rejected.json()).error.code).toBe('RESOURCE_VERSION_CONFLICT')
+  await expect(panel.getByRole('alert')).toContainText('Odśwież listę')
+  await expect(detail.getByRole('button', { name: 'Zapisz termin' })).toBeDisabled()
+  expect(writes).toEqual(['POST', 'POST', 'PATCH'])
+  await refresh()
+  await open(first.id)
+  await detail.getByRole('button', { name: 'Edytuj termin' }).click()
+  await expect(detail.getByLabel('Koniec terminu')).toHaveValue('2026-09-15T11:20')
+  await detail.getByLabel('Koniec terminu').fill('2026-09-15T11:15')
+  const patch = responseFor(page, root + '/' + first.id, 'PATCH')
+  await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+  const edited = await patch
+  expect(edited.status()).toBe(200)
+  expect(edited.request().headers()['if-match']).toBe('"v2"')
+  expect(edited.headers()['etag']).toBe('"v3"')
+  await expect(detail).toHaveCount(0)
+
+  await book(first.id, 3, 200)
+  expect(await getJson(page, calendarPath)).toEqual([expect.objectContaining({ source_kind: 'availability_slot_booking', source_id: first.id })])
+  const collision = await book(second.id, 1, 409)
+  expect((await collision.json()).error.code).toBe('CALENDAR_RESOURCE_CONFLICT')
+  await expect(panel.getByRole('alert')).toContainText('Kolizja zasobów')
+  await refresh()
+  await expect(row(second.id).getByTestId('availability-status')).toHaveText('Wolny')
+  expect((await getJson(page, root)).find(item => item.id === second.id)).toMatchObject({ status: 'available', version: 1, booked_student_id: null })
+
+  await open(first.id)
+  await detail.getByLabel('Powód anulowania (opcjonalnie)').fill('Fikcyjna rezygnacja')
+  page.once('dialog', dialog => dialog.accept())
+  const cancelled = responseFor(page, root + '/' + first.id + '/cancel', 'POST')
+  await detail.getByRole('button', { name: 'Anuluj termin' }).click()
+  const cancelledResponse = await cancelled
+  expect(cancelledResponse.status()).toBe(200)
+  expect(cancelledResponse.request().headers()['if-match']).toBe('"v4"')
+  await expect(row(first.id).getByTestId('availability-status')).toHaveText('Anulowany')
+  expect(await getJson(page, calendarPath)).toEqual([])
+  await book(second.id, 1, 200)
+  await open(second.id)
+  await detail.getByLabel('Kurs do formalnej jazdy').selectOption(fixture.courseId)
+  await detail.getByLabel('Nazwa formalnej jazdy').fill('Jazda z rezerwacji UI')
+  const formalized = responseFor(page, root + '/' + second.id + '/formalize', 'POST')
+  await detail.getByRole('button', { name: 'Utwórz formalną jazdę' }).click()
+  const result = await formalized
+  expect(result.status()).toBe(201)
+  expect(result.request().headers()['if-match']).toBe('"v2"')
+  expect(result.request().headers()['idempotency-key']).toBeTruthy()
+  expect(result.headers()['etag']).toBe('"v3"')
+  const body = await result.json()
+  expect(body.training_session).toMatchObject({ course_enrollment_id: fixture.courseId, status: 'planned', session_type: 'practical' })
+  await expect(row(second.id).getByTestId('availability-status')).toHaveText('Przekazany do szkolenia')
+  expect(await getJson(page, calendarPath)).toEqual([expect.objectContaining({ source_kind: 'training_session', source_id: body.training_session.id, name: 'Jazda z rezerwacji UI' })])
+  expect((await getJson(page, hoursPath)).current_osk.practical_minutes).toBe(0)
+  await panel.getByRole('button', { name: 'Zamknij dostępność' }).click()
+  await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda z rezerwacji UI' })).toHaveCount(1)
+  await page.reload()
+  await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda z rezerwacji UI' })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  await expect(rows).toHaveCount(2)
+  await open(second.id)
+  await expect(detail.getByRole('button', { name: 'Utwórz formalną jazdę' })).toHaveCount(0)
+  await expect(detail.getByRole('button', { name: 'Anuluj termin' })).toHaveCount(0)
+  expect(writes).toEqual(['POST', 'POST', 'PATCH', 'PATCH', 'POST', 'POST', 'POST', 'POST', 'POST'])
+  expect(providerCalls).toEqual([])
+  console.log('AVAILABILITY_UI_PASS publication non-reserving; stale 409; explicit refresh; booking collision rollback; cancel releases; formalization exactly once; practical=0')
+})
+
+test.describe('availability across Warsaw daylight-saving changes', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('month filters load Warsaw bounds and ambiguous or missing civil minutes cannot be published', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'availability-warsaw')
+    const root = '/api/v1/availability-slots'
+    const panel = page.getByTestId('availability-panel')
+    const detail = panel.getByTestId('availability-detail')
+    const rows = panel.getByTestId('availability-slot')
+    const writes = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === root && request.method() === 'POST') writes.push(request)
+    })
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
+
+    async function changeMonth(value, from, to) {
+      const pending = responseFor(page, root)
+      await panel.getByLabel('Miesiąc', { exact: true }).fill(value)
+      const response = await pending
+      expect(response.status()).toBe(200)
+      const query = new URL(response.url()).searchParams
+      expect(query.get('from')).toBe(from)
+      expect(query.get('to')).toBe(to)
+      await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
+      await expect(detail).toHaveCount(0)
+    }
+    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Początek terminu').fill('2027-03-28T02:30')
+    await detail.getByLabel('Koniec terminu').fill('2027-03-28T04:30')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
+    expect(writes).toHaveLength(0)
+    await detail.getByLabel('Początek terminu').fill('2027-03-28T03:30')
+    const pending = responseFor(page, root, 'POST')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    const published = await pending
+    expect(published.status()).toBe(201)
+    const slot = await published.json()
+    expect(new Date(slot.starts_at).toISOString()).toBe('2027-03-28T01:30:00.000Z')
+    expect(new Date(slot.ends_at).toISOString()).toBe('2027-03-28T02:30:00.000Z')
+    await expect(rows).toHaveCount(1)
+    await rows.first().getByRole('button', { name: 'Szczegóły terminu' }).click()
+    await expect(detail).toBeVisible()
+
+    await changeMonth('2026-10', '2026-09-30T22:00:00.000Z', '2026-10-31T23:00:00.000Z')
+    await expect(rows).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Początek terminu').fill('2026-10-25T02:30')
+    await detail.getByLabel('Koniec terminu').fill('2026-10-25T04:30')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
+    expect(writes).toHaveLength(1)
+
+    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toHaveAttribute('data-slot-id', slot.id)
+    expect(providerCalls).toEqual([])
+    console.log('AVAILABILITY_WARSAW_PASS DST gap and fold rejected; exact UTC bounds; month change clears selection')
+  })
+})
+
 test('theory session completion uses fresh attendance ETag and recovers explicitly from a real concurrent edit', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'theory-completion')
@@ -686,6 +905,95 @@ test('theory session completion uses fresh attendance ETag and recovers explicit
   expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 35, practical_minutes: 0 })
   console.log('THEORY_COMPLETION_PASS conflict v2 -> 409 (concurrent v3) -> explicit GET v3 -> attendance v4 -> completion v5; theory=15+20=35; completion POSTs=3')
   expect(providerCalls).toEqual([])
+})
+
+test('staff plans an individual theory session in the student UI and completes it once', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'theory-planning')
+  const root = '/api/v1/course-enrollments/' + fixture.courseId
+  const path = root + '/training-sessions'
+  const hoursPath = root + '/training-hours'
+  const sessionPath = id => '/api/v1/training-sessions/' + id
+  await page.goto('/kursanci/' + fixture.studentId)
+  const tab = page.getByRole('tab', { name: 'Sesje teorii', exact: true })
+  await tab.click()
+  const panel = page.getByTestId('theory-sessions-panel')
+  const form = panel.getByTestId('theory-plan')
+  const rows = panel.getByTestId('theory-session-row')
+  const plan = panel.getByRole('button', { name: 'Zaplanuj sesję teorii', exact: true })
+  const writes = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === path && request.method() === 'POST') writes.push(request)
+  })
+  await expect(rows).toHaveCount(0)
+  async function begin(start, end) {
+    await plan.click()
+    await expect(form.getByLabel('Instruktor sesji')).toHaveValue(fixture.instructor.id)
+    await form.getByLabel('Lokalizacja sesji').selectOption(fixture.location.id)
+    await form.getByLabel('Początek sesji').fill(start)
+    await form.getByLabel('Koniec sesji').fill(end)
+  }
+  async function save(status) {
+    const pending = responseFor(page, path, 'POST')
+    await form.getByRole('button', { name: 'Zapisz sesję' }).click()
+    const result = await pending
+    expect(result.status()).toBe(status)
+    expect(result.request().headers()['idempotency-key']).toBeTruthy()
+    return result
+  }
+
+  await begin('2026-09-15T12:00', '2026-09-15T11:00')
+  await form.getByRole('button', { name: 'Zapisz sesję' }).click()
+  await expect(form.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
+  expect(writes).toHaveLength(0)
+  await form.getByLabel('Koniec sesji').fill('2026-09-15T12:30')
+  const created = await save(201)
+  expect(created.headers()['etag']).toBe('"v1"')
+  const first = await created.json()
+  expect(first).toMatchObject({ session_type: 'theory', status: 'planned', duration_minutes: 30, instructor_id: fixture.instructor.id, location_id: fixture.location.id })
+  expect(new Date(first.starts_at).toISOString()).toBe('2026-09-15T10:00:00.000Z')
+  expect(new Date(first.ends_at).toISOString()).toBe('2026-09-15T10:30:00.000Z')
+  await expect(rows).toHaveCount(1)
+  await expect(form).toHaveCount(0)
+
+  await begin('2026-09-15T12:15', '2026-09-15T12:45')
+  const conflict = await save(409)
+  expect((await conflict.json()).error.code).toBe('CALENDAR_RESOURCE_CONFLICT')
+  await expect(form.getByRole('alert')).toContainText('Kolizja zasobów')
+  expect((await getJson(page, path)).map(item => item.id)).toEqual([first.id])
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 0, practical_minutes: 0 })
+  expect(writes).toHaveLength(2)
+  await form.getByLabel('Początek sesji').fill('2026-09-15T13:00')
+  await form.getByLabel('Koniec sesji').fill('2026-09-15T13:15')
+  const secondResponse = await save(201)
+  const second = await secondResponse.json()
+  expect(second).toMatchObject({ session_type: 'theory', status: 'planned', duration_minutes: 15 })
+  await expect(rows).toHaveCount(2)
+  expect(writes).toHaveLength(3)
+  await rows.filter({ hasText: '12:00' }).getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Obecny', exact: true }).check()
+  const attendance = responseFor(page, sessionPath(first.id) + '/attendance', 'PUT')
+  await dialog.getByRole('button', { name: 'Potwierdź obecność', exact: true }).click()
+  const verified = await attendance
+  expect(verified.status()).toBe(200)
+  expect(verified.headers()['etag']).toBe('"v2"')
+  const completed = responseFor(page, sessionPath(first.id) + '/complete', 'POST')
+  await dialog.getByRole('button', { name: 'Zakończ sesję teorii', exact: true }).click()
+  const result = await completed
+  expect(result.status()).toBe(200)
+  expect(result.request().headers()['if-match']).toBe('"v2"')
+  await expect(dialog.getByTestId('current-theory-minutes')).toHaveText('30 min')
+  await expect(dialog.getByRole('button', { name: 'Zakończ sesję teorii', exact: true })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await page.reload()
+  await tab.click()
+  await expect(rows).toHaveCount(2)
+  expect((await getJson(page, path)).map(item => item.id)).toEqual([first.id, second.id])
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 30, practical_minutes: 0 })
+  expect(writes).toHaveLength(3)
+  expect(providerCalls).toEqual([])
+  console.log('THEORY_PLANNING_PASS UI create 201; overlap 409 without extra session; deliberate corrected create 201; attendance and completion 30 minutes once')
 })
 
 // E2E-019: uses the same real-UI calendar fixture; no synthetic formal-document rows.
