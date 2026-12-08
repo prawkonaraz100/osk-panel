@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Slot = {
@@ -299,6 +299,10 @@ function formalize(): void {
   if (!slot || slotStatus(slot) !== 'booked' || !courses.value.some(item => item.id === courseId.value)) return
   void mutate(root + '/' + slot.id + '/formalize', 'POST', { course_enrollment_id: courseId.value, display_name: title.value.trim() || null }, 'Utworzono formalną jazdę.', slot)
 }
+watch(month, () => {
+  notice.value = ''
+  void refresh()
+})
 onMounted(() => {
   void loadReferences()
   void refresh()

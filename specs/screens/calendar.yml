@@ -283,6 +283,7 @@ availability_management_own_product:
   entrypoint: calendar_availability_panel
   timezone: Europe/Warsaw
   view: month_range_status_and_instructor_filters
+  month_change: automatic_reload_and_clear_previous_selection
   list_permission: calendar.view
   publication: { permission: calendar.publish_student_slots, instructor_required_in_ui: true, reserves_resources: false }
   update: { status: available, permission: calendar.publish_student_slots, if_match: required }
@@ -290,6 +291,7 @@ availability_management_own_product:
   cancel: { statuses: [available, booked_unformalized], permission: calendar.publish_student_slots, if_match: required, idempotency: required, terminal: true }
   formalize: { status: booked_unformalized, permission: training_sessions.create, explicit_course_selection: true, if_match: required, idempotency: required }
   stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
+  update_cancel_target_authorization: before_state_or_version_checks
   calendar_projection: existing_server_authority
   ambiguous_or_nonexistent_civil_minute: reject_in_new_form
   acceptance: chromium_availability_ui_and_existing_availability_core_tests

@@ -715,6 +715,72 @@ test('availability UI publishes edits books cancels and formalizes with real ver
   console.log('AVAILABILITY_UI_PASS publication non-reserving; stale 409; explicit refresh; booking collision rollback; cancel releases; formalization exactly once; practical=0')
 })
 
+test.describe('availability across Warsaw daylight-saving changes', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('month filters load Warsaw bounds and ambiguous or missing civil minutes cannot be published', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'availability-warsaw')
+    const root = '/api/v1/availability-slots'
+    const panel = page.getByTestId('availability-panel')
+    const detail = panel.getByTestId('availability-detail')
+    const rows = panel.getByTestId('availability-slot')
+    const writes = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === root && request.method() === 'POST') writes.push(request)
+    })
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
+
+    async function changeMonth(value, from, to) {
+      const pending = responseFor(page, root)
+      await panel.getByLabel('Miesiąc', { exact: true }).fill(value)
+      const response = await pending
+      expect(response.status()).toBe(200)
+      const query = new URL(response.url()).searchParams
+      expect(query.get('from')).toBe(from)
+      expect(query.get('to')).toBe(to)
+      await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
+      await expect(detail).toHaveCount(0)
+    }
+    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Początek terminu').fill('2027-03-28T02:30')
+    await detail.getByLabel('Koniec terminu').fill('2027-03-28T04:30')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
+    expect(writes).toHaveLength(0)
+    await detail.getByLabel('Początek terminu').fill('2027-03-28T03:30')
+    const pending = responseFor(page, root, 'POST')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    const published = await pending
+    expect(published.status()).toBe(201)
+    const slot = await published.json()
+    expect(new Date(slot.starts_at).toISOString()).toBe('2027-03-28T01:30:00.000Z')
+    expect(new Date(slot.ends_at).toISOString()).toBe('2027-03-28T02:30:00.000Z')
+    await expect(rows).toHaveCount(1)
+    await rows.first().getByRole('button', { name: 'Szczegóły terminu' }).click()
+    await expect(detail).toBeVisible()
+
+    await changeMonth('2026-10', '2026-09-30T22:00:00.000Z', '2026-10-31T23:00:00.000Z')
+    await expect(rows).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Początek terminu').fill('2026-10-25T02:30')
+    await detail.getByLabel('Koniec terminu').fill('2026-10-25T04:30')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
+    expect(writes).toHaveLength(1)
+
+    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toHaveAttribute('data-slot-id', slot.id)
+    expect(providerCalls).toEqual([])
+    console.log('AVAILABILITY_WARSAW_PASS DST gap and fold rejected; exact UTC bounds; month change clears selection')
+  })
+})
+
 // E2E-019: uses the same real-UI calendar fixture; no synthetic formal-document rows.
 test('formal training card approval, PDF, print history and source-driven immutable revision', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)

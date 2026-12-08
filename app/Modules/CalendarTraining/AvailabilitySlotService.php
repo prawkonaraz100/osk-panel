@@ -158,12 +158,13 @@ final class AvailabilitySlotService
 
         return DB::transaction(function () use ($sessionId, $membership, $slotId, $input, $requestId, $expectedTag): array {
             $row = $this->lockedSlot($membership['organization_id'], $slotId);
-            $this->assertAvailable($row);
-            $this->assertVersion($row, $expectedTag);
-
             $instructorId = array_key_exists('instructor_id', $input)
                 ? $this->nullableUuid($input['instructor_id'])
                 : $this->nullableUuid($row->instructor_id);
+            $actor = $this->scopeAuthorizer->requireTarget($sessionId, $row, $instructorId);
+            $this->assertAvailable($row);
+            $this->assertVersion($row, $expectedTag);
+
             $vehicleId = array_key_exists('vehicle_id', $input)
                 ? $this->nullableUuid($input['vehicle_id'])
                 : $this->nullableUuid($row->vehicle_id);
@@ -174,7 +175,6 @@ final class AvailabilitySlotService
             $rawEnd = array_key_exists('ends_at', $input) ? (string) $input['ends_at'] : (string) $row->ends_at;
             [$startsAt, $endsAt] = $this->interval($rawStart, $rawEnd);
 
-            $actor = $this->scopeAuthorizer->requireTarget($sessionId, $row, $instructorId);
             $this->assertResources($actor['organization_id'], $instructorId, $vehicleId, $locationId);
 
             $changed = [];
@@ -327,6 +327,11 @@ final class AvailabilitySlotService
 
         return DB::transaction(function () use ($sessionId, $membership, $slotId, $reason, $requestId, $expectedTag): array {
             $row = $this->lockedSlot($membership['organization_id'], $slotId);
+            $actor = $this->scopeAuthorizer->requireTarget(
+                $sessionId,
+                $row,
+                $this->nullableUuid($row->instructor_id),
+            );
             if (! in_array((string) $row->status, ['available', 'booked'], true)) {
                 throw ResourceDomainException::conflict('Only an available or booked AvailabilitySlot may be cancelled.');
             }
@@ -334,12 +339,6 @@ final class AvailabilitySlotService
                 throw ResourceDomainException::conflict('Formalized AvailabilitySlot must be managed through its TrainingSession.');
             }
             $this->assertVersion($row, $expectedTag);
-            $actor = $this->scopeAuthorizer->requireTarget(
-                $sessionId,
-                $row,
-                $this->nullableUuid($row->instructor_id),
-            );
-
             $studentSnapshot = $this->nullableUuid($row->booked_student_id);
             if ((string) $row->status === 'booked') {
                 $this->claims->releaseAvailabilityBooking($actor['organization_id'], $slotId);
