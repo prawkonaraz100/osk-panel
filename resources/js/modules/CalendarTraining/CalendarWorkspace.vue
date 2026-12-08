@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
+import AvailabilityPanel from './AvailabilityPanel.vue'
 
 type CalendarView = 'month' | 'week' | 'day'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -87,6 +88,7 @@ const notice = ref('')
 const view = ref<CalendarView>('month')
 const cursor = ref(startOfDay(new Date()))
 const drawerOpen = ref(false)
+const availabilityOpen = ref(false)
 const selectedLesson = ref<CalendarItem | null>(null)
 const customMeetingPlaceMode = ref(false)
 
@@ -579,13 +581,23 @@ function handleError(caught: unknown): void {
         <h1>Kalendarz</h1>
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
       </div>
-      <button
-        class="button primary"
-        type="button"
-        @click="openCreate()"
-      >
-        Dodaj wydarzenie
-      </button>
+      <div class="availability-actions">
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="availabilityOpen"
+          @click="availabilityOpen = true"
+        >
+          Dostępność i rezerwacje
+        </button>
+        <button
+          class="button primary"
+          type="button"
+          @click="openCreate()"
+        >
+          Dodaj wydarzenie
+        </button>
+      </div>
     </header>
 
     <p
@@ -601,6 +613,13 @@ function handleError(caught: unknown): void {
     >
       {{ notice }}
     </p>
+
+    <AvailabilityPanel
+      v-if="availabilityOpen"
+      :initial-month="dateKey(cursor).slice(0, 7)"
+      @changed="loadEvents"
+      @close="availabilityOpen = false"
+    />
 
     <div class="calendar-layout">
       <aside class="calendar-sidebar">
@@ -1143,6 +1162,7 @@ function handleError(caught: unknown): void {
 </template>
 
 <style scoped>
+.availability-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .calendar-workspace {
   max-width: 1560px;
   margin: 0 auto;

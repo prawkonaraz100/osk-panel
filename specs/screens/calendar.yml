@@ -276,3 +276,21 @@ formal_training_session_detail_own_product:
   hours_source: training_hours_get
   availability_booking_mutation: forbidden_via_training_session_drawer
   acceptance: E2E-013
+
+availability_management_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: admin_and_authorized_staff
+  entrypoint: calendar_availability_panel
+  timezone: Europe/Warsaw
+  view: month_range_status_and_instructor_filters
+  list_permission: calendar.view
+  publication: { permission: calendar.publish_student_slots, instructor_required_in_ui: true, reserves_resources: false }
+  update: { status: available, permission: calendar.publish_student_slots, if_match: required }
+  book: { status: available, permission: calendar.book_for_student, if_match: required, idempotency: required }
+  cancel: { statuses: [available, booked_unformalized], permission: calendar.publish_student_slots, if_match: required, idempotency: required, terminal: true }
+  formalize: { status: booked_unformalized, permission: training_sessions.create, explicit_course_selection: true, if_match: required, idempotency: required }
+  stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
+  calendar_projection: existing_server_authority
+  ambiguous_or_nonexistent_civil_minute: reject_in_new_form
+  acceptance: chromium_availability_ui_and_existing_availability_core_tests
+  deferred: [learner_identity, learner_self_booking, recurrence, waitlist, automatic_notifications, reschedule_booked_slot, drag_and_drop, permission_adaptive_controls]
