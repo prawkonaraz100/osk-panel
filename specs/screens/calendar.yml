@@ -334,3 +334,19 @@ learner_booking_read_own_product:
   public_route: deferred
   learner_slot_publication: deferred_requires_explicit_staff_opt_in_and_category_eligibility
   acceptance: LearnerBookingScopeCoreTest
+
+learner_slot_publication_preflight_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: internal_staff_read_only_preflight
+  authorization: calendar.publish_student_slots_existing_target_scope
+  authorization_before_version_and_state: true
+  explicit_expected_slot_version: required
+  eligible_slot: available_unbooked_future_whole_minute
+  category: active_and_valid_for_warsaw_interval
+  instructor: active_instructor_with_category
+  vehicle_if_assigned: active_same_tenant_with_category
+  location_if_assigned: active_same_tenant
+  resource_claim_conflicts: half_open_interval
+  preview_is_not_publication_or_reservation: true
+  durable_opt_in_and_public_api: deferred
+  acceptance: AvailabilitySlotCoreTest
