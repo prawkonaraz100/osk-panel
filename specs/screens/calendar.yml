@@ -296,3 +296,19 @@ availability_management_own_product:
   ambiguous_or_nonexistent_civil_minute: reject_in_new_form
   acceptance: chromium_availability_ui_and_existing_availability_core_tests
   deferred: [learner_identity, learner_self_booking, recurrence, waitlist, automatic_notifications, reschedule_booked_slot, drag_and_drop, permission_adaptive_controls]
+
+individual_theory_session_management_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  entrypoint: student_profile_theory_sessions_tab
+  scope: single_existing_course_enrollment
+  list_permission: training_sessions.view
+  create_permission: training_sessions.create
+  create: { session_type: theory, instructor_required: true, location_optional: true, idempotency: required }
+  timezone: Europe/Warsaw
+  ambiguous_or_nonexistent_civil_minute: reject_in_new_form
+  resource_conflicts: existing_server_claims
+  attendance_completion: existing_versioned_training_session_drawer
+  planning_does_not_credit_hours: true
+  stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
+  acceptance: chromium_theory_planning_and_completion
+  deferred: [group_theory, calendar_projection_for_theory, session_edit_cancel_ui, learner_self_service]
