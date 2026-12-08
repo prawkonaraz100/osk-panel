@@ -1,0 +1,665 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+
+type Slot = {
+  id: string
+  instructor_id: string | null
+  vehicle_id: string | null
+  location_id: string | null
+  starts_at: string
+  ends_at: string
+  status: string
+  booked_student_id: string | null
+  training_session_id: string | null
+  version: number
+}
+type Person = { id: string; first_name: string; last_name: string; archived_at: string | null }
+type Staff = Person & { staff_type_codes: string[] }
+type Vehicle = { id: string; make: string; model: string; registration_number: string; archived_at: string | null }
+type Location = { id: string; name: string; archived_at: string | null }
+type Course = { id: string; driving_category_code: string; training_type: string; started_at: string; cancelled_at: string | null; training_stage: string }
+type Page<T> = { data: T[]; meta: { last_page: number } }
+type SlotForm = { instructor_id: string; vehicle_id: string; location_id: string; starts_at: string; ends_at: string }
+
+const props = defineProps<{ initialMonth: string }>()
+const emit = defineEmits<{ close: []; changed: [] }>()
+const root = '/api/v1/availability-slots'
+const month = ref(props.initialMonth)
+const loadedMonth = ref('')
+const slots = ref<Slot[]>([])
+const instructors = ref<Staff[]>([])
+const students = ref<Person[]>([])
+const vehicles = ref<Vehicle[]>([])
+const locations = ref<Location[]>([])
+const selected = ref<Slot | null>(null)
+const mode = ref<'create' | 'edit' | 'detail' | ''>('')
+const form = ref<SlotForm>(emptyForm())
+const studentId = ref('')
+const courseId = ref('')
+const courses = ref<Course[]>([])
+const title = ref('')
+const reason = ref('')
+const loading = ref(false)
+const referencesLoading = ref(true)
+const coursesLoading = ref(false)
+const busy = ref(false)
+const blocked = ref(false)
+const error = ref('')
+const notice = ref('')
+const referenceError = ref('')
+const courseError = ref('')
+const statusFilter = ref('all')
+const instructorFilter = ref('')
+const formatter = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const current = computed(() => loadedMonth.value === month.value && !loading.value && !blocked.value)
+const visibleSlots = computed(() => slots.value.filter(slot =>
+  (statusFilter.value === 'all' || statusFilter.value === slotStatus(slot))
+  && (!instructorFilter.value || instructorFilter.value === slot.instructor_id),
+))
+let courseRequest = 0
+
+function emptyForm(): SlotForm {
+  return { instructor_id: '', vehicle_id: '', location_id: '', starts_at: month.value + '-01T09:00', ends_at: month.value + '-01T10:00' }
+}
+function localMinute(value: string): string {
+  return formatter.format(new Date(value)).replace(' ', 'T')
+}
+// A Warsaw civil minute may occur zero times (spring) or twice (autumn).
+// Reject either case instead of silently shifting the user's chosen time.
+function warsawInstant(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
+  const civil = new Date(value + ':00Z').getTime()
+  if (!Number.isFinite(civil)) return null
+  const candidates = [60, 120].map(offset => new Date(civil - offset * 60_000).toISOString())
+    .filter(candidate => localMinute(candidate) === value)
+  return candidates.length === 1 ? candidates[0] : null
+}
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+}
+function personLabel(person: Person): string {
+  return person.first_name + ' ' + person.last_name
+}
+function personName(items: Person[], id: string | null): string {
+  const match = items.find(item => item.id === id)
+  return id ? (match ? personLabel(match) : 'Poza dostępną listą') : 'Nie przypisano'
+}
+function vehicleLabel(item: Vehicle): string {
+  return item.make + ' ' + item.model + ' · ' + item.registration_number
+}
+function vehicleName(id: string | null): string {
+  const match = vehicles.value.find(item => item.id === id)
+  return id ? (match ? vehicleLabel(match) : 'Poza dostępną listą') : 'Bez pojazdu'
+}
+function locationName(id: string | null): string {
+  return id ? (locations.value.find(item => item.id === id)?.name ?? 'Poza dostępną listą') : 'Bez lokalizacji'
+}
+function slotStatus(slot: Slot): string {
+  return slot.training_session_id ? 'formalized' : slot.status
+}
+function label(slot: Slot): string {
+  return ({ available: 'Wolny', booked: 'Zarezerwowany', cancelled: 'Anulowany', formalized: 'Przekazany do szkolenia' } as Record<string, string>)[slotStatus(slot)] ?? slot.status
+}
+function resetSelection(): void {
+  ++courseRequest
+  selected.value = null
+  mode.value = ''
+  studentId.value = ''
+  courseId.value = ''
+  courses.value = []
+  coursesLoading.value = false
+  title.value = ''
+  reason.value = ''
+  courseError.value = ''
+}
+async function allPages<T>(path: string): Promise<T[]> {
+  const items: T[] = []
+  let page = 1
+  for (;;) {
+    const { data } = await api<Page<T>>(path + '?per_page=100&page=' + page)
+    items.push(...data.data)
+    if (page >= data.meta.last_page) return items
+    ++page
+  }
+}
+async function loadReferences(): Promise<void> {
+  referencesLoading.value = true
+  const results = await Promise.allSettled([
+    allPages<Staff>('/api/v1/staff'),
+    allPages<Person>('/api/v1/students'),
+    allPages<Vehicle>('/api/v1/vehicles'),
+    api<Location[]>('/api/v1/locations'),
+  ] as const)
+  if (results[0].status === 'fulfilled') instructors.value = results[0].value.filter(item => item.staff_type_codes.includes('Instructor') && !item.archived_at)
+  if (results[1].status === 'fulfilled') students.value = results[1].value.filter(item => !item.archived_at)
+  if (results[2].status === 'fulfilled') vehicles.value = results[2].value.filter(item => !item.archived_at)
+  if (results[3].status === 'fulfilled') locations.value = results[3].value.data.filter(item => !item.archived_at)
+  referenceError.value = results.some(result => result.status === 'rejected') ? 'Nie wszystkie zasoby są dostępne w Twoim zakresie uprawnień. Nie wybieraj zastępczych zasobów.' : ''
+  referencesLoading.value = false
+}
+async function refresh(): Promise<void> {
+  if (loading.value || busy.value) return
+  resetSelection()
+  error.value = ''
+  slots.value = []
+  loadedMonth.value = ''
+  blocked.value = true
+  loading.value = true
+  const requested = month.value
+  try {
+    if (!/^\d{4}-\d{2}$/.test(requested)) throw new Error('Niepoprawny miesiąc')
+    const next = new Date(requested + '-01T00:00:00Z')
+    next.setUTCMonth(next.getUTCMonth() + 1)
+    const from = warsawInstant(requested + '-01T00:00')
+    const to = warsawInstant(next.toISOString().slice(0, 7) + '-01T00:00')
+    if (!from || !to) throw new Error('Niepoprawny miesiąc')
+    const params = new URLSearchParams({ from, to })
+    const { data } = await api<Slot[]>(root + '?' + params)
+    slots.value = data
+    loadedMonth.value = requested
+    blocked.value = false
+  } catch (caught: unknown) {
+    error.value = caught instanceof ApiError && caught.status === 403
+      ? 'Brak uprawnienia do odczytu dostępności.'
+      : 'Nie udało się odczytać terminów. Odśwież listę.'
+  } finally {
+    loading.value = false
+  }
+}
+function beginCreate(): void {
+  resetSelection()
+  notice.value = ''
+  error.value = ''
+  form.value = emptyForm()
+  mode.value = 'create'
+}
+function selectSlot(slot: Slot): void {
+  if (!current.value || busy.value) return
+  resetSelection()
+  selected.value = slot
+  mode.value = 'detail'
+  error.value = ''
+  notice.value = ''
+  if (slot.status === 'booked' && !slot.training_session_id && slot.booked_student_id) void loadCourses(slot)
+}
+async function loadCourses(slot: Slot): Promise<void> {
+  const student = slot.booked_student_id
+  if (!student) return
+  const request = ++courseRequest
+  coursesLoading.value = true
+  try {
+    const result = await api<Course[]>('/api/v1/students/' + encodeURIComponent(student) + '/course-enrollments')
+    if (request === courseRequest) {
+      courses.value = result.data.filter(course => !course.cancelled_at)
+      courseId.value = courses.value.length === 1 ? courses.value[0].id : ''
+    }
+  } catch {
+    if (request === courseRequest) courseError.value = 'Nie udało się odczytać kursów. Sprawdź uprawnienia i odśwież listę.'
+  } finally {
+    if (request === courseRequest) coursesLoading.value = false
+  }
+}
+function beginEdit(): void {
+  const slot = selected.value
+  if (!slot || slot.status !== 'available' || slot.training_session_id) return
+  form.value = {
+    instructor_id: slot.instructor_id ?? '', vehicle_id: slot.vehicle_id ?? '', location_id: slot.location_id ?? '',
+    starts_at: localMinute(slot.starts_at), ends_at: localMinute(slot.ends_at),
+  }
+  mode.value = 'edit'
+}
+function handleFailure(caught: unknown): void {
+  if (caught instanceof ApiError) {
+    if (caught.status === 409 || caught.status === 428) {
+      blocked.value = true
+      error.value = caught.code === 'CALENDAR_RESOURCE_CONFLICT'
+        ? 'Kolizja zasobów. Termin nie został zarezerwowany. Odśwież listę i wybierz inny termin.'
+        : 'Stan terminu uległ zmianie. Odśwież listę i ponownie zweryfikuj dane.'
+    } else if (caught.status === 403 || caught.status === 404) {
+      blocked.value = true
+      error.value = 'Brak dostępu do tej operacji lub zasobu. Odśwież listę.'
+    } else if (caught.status === 422) {
+      error.value = Object.values(caught.fields).flat()[0] ?? caught.message
+    } else {
+      blocked.value = true
+      error.value = 'Nie potwierdzono wyniku operacji. Odśwież listę przed kolejnym zapisem.'
+    }
+  } else {
+    blocked.value = true
+    error.value = 'Nie potwierdzono wyniku operacji. Odśwież listę przed kolejnym zapisem.'
+  }
+}
+async function mutate(path: string, method: 'POST' | 'PATCH', payload: object, message: string, slot?: Slot): Promise<void> {
+  if (!current.value || busy.value || referencesLoading.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  let succeeded = false
+  try {
+    await api<unknown>(path, {
+      method,
+      idempotent: method === 'POST',
+      headers: slot ? { 'If-Match': '"v' + slot.version + '"' } : {},
+      body: JSON.stringify(payload),
+    })
+    notice.value = message
+    succeeded = true
+  } catch (caught: unknown) {
+    handleFailure(caught)
+  } finally {
+    busy.value = false
+  }
+  if (succeeded) {
+    emit('changed')
+    await refresh()
+  }
+}
+async function saveSlot(): Promise<void> {
+  if (mode.value !== 'create' && mode.value !== 'edit') return
+  const slot = mode.value === 'edit' ? selected.value : null
+  if (mode.value === 'edit' && (!slot || slotStatus(slot) !== 'available')) return
+  const start = slot && form.value.starts_at === localMinute(slot.starts_at) ? slot.starts_at : warsawInstant(form.value.starts_at)
+  const end = slot && form.value.ends_at === localMinute(slot.ends_at) ? slot.ends_at : warsawInstant(form.value.ends_at)
+  if (!start || !end || new Date(end) <= new Date(start) || !form.value.instructor_id) {
+    error.value = 'Wskaż instruktora i poprawny, jednoznaczny przedział czasu w strefie Europe/Warsaw.'
+    return
+  }
+  if (!slot && !form.value.starts_at.startsWith(month.value + '-')) {
+    error.value = 'Początek nowego terminu musi należeć do wybranego miesiąca.'
+    return
+  }
+  if (!instructors.value.some(item => item.id === form.value.instructor_id)
+    || (form.value.vehicle_id && !vehicles.value.some(item => item.id === form.value.vehicle_id))
+    || (form.value.location_id && !locations.value.some(item => item.id === form.value.location_id))) {
+    error.value = 'Wybierz dostępne zasoby. Nie można zapisać nieznanych zasobów.'
+    return
+  }
+  const payload = {
+    instructor_id: form.value.instructor_id, vehicle_id: form.value.vehicle_id || null, location_id: form.value.location_id || null,
+    starts_at: start, ends_at: end,
+  }
+  await mutate(slot ? root + '/' + slot.id : root, slot ? 'PATCH' : 'POST', payload, slot ? 'Termin zmieniony.' : 'Termin opublikowany.', slot ?? undefined)
+}
+function book(): void {
+  const slot = selected.value
+  if (!slot || slotStatus(slot) !== 'available' || !students.value.some(item => item.id === studentId.value)) return
+  void mutate(root + '/' + slot.id + '/book', 'POST', { student_id: studentId.value }, 'Termin zarezerwowany.', slot)
+}
+function cancel(): void {
+  const slot = selected.value
+  if (!slot || !['available', 'booked'].includes(slotStatus(slot))) return
+  if (!window.confirm('Anulować termin? Anulowanie jest ostateczne i nie publikuje ponownie wolnego terminu.')) return
+  void mutate(root + '/' + slot.id + '/cancel', 'POST', { reason: reason.value.trim() || null }, 'Termin anulowany.', slot)
+}
+function formalize(): void {
+  const slot = selected.value
+  if (!slot || slotStatus(slot) !== 'booked' || !courses.value.some(item => item.id === courseId.value)) return
+  void mutate(root + '/' + slot.id + '/formalize', 'POST', { course_enrollment_id: courseId.value, display_name: title.value.trim() || null }, 'Utworzono formalną jazdę.', slot)
+}
+watch(month, () => {
+  notice.value = ''
+  void refresh()
+})
+onMounted(() => {
+  void loadReferences()
+  void refresh()
+})
+</script>
+
+<template>
+  <section
+    class="availability-panel"
+    data-testid="availability-panel"
+  >
+    <header class="availability-heading">
+      <div>
+        <h2>Dostępność i rezerwacje</h2>
+        <p>Terminy instruktora · czas polski (Europe/Warsaw)</p>
+      </div>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="busy || loading"
+        @click="emit('close')"
+      >
+        Zamknij dostępność
+      </button>
+    </header>
+    <p class="availability-note">
+      Publikacja nie blokuje zasobów. Kolizje są sprawdzane przy rezerwacji. Anulowany termin nie wraca automatycznie do puli.
+    </p>
+    <div class="availability-filters">
+      <label>
+        Miesiąc
+        <input
+          v-model="month"
+          type="month"
+          :disabled="busy || loading"
+        >
+      </label>
+      <label>
+        Status
+        <select v-model="statusFilter">
+          <option value="all">
+            Wszystkie
+          </option>
+          <option value="available">
+            Wolne
+          </option>
+          <option value="booked">
+            Zarezerwowane
+          </option>
+          <option value="formalized">
+            Przekazane do szkolenia
+          </option>
+          <option value="cancelled">
+            Anulowane
+          </option>
+        </select>
+      </label>
+      <label>
+        Filtr instruktora
+        <select v-model="instructorFilter">
+          <option value="">
+            Wszyscy
+          </option>
+          <option
+            v-for="item in instructors"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ personLabel(item) }}
+          </option>
+        </select>
+      </label>
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading || busy"
+        @click="refresh"
+      >
+        Odśwież terminy
+      </button>
+      <button
+        class="button primary"
+        type="button"
+        :disabled="!current || busy || referencesLoading || !instructors.length"
+        @click="beginCreate"
+      >
+        Publikuj termin
+      </button>
+    </div>
+    <p
+      v-if="error"
+      class="flash error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      class="flash success"
+      role="status"
+    >
+      {{ notice }}
+    </p>
+    <p v-if="referenceError">
+      {{ referenceError }}
+    </p>
+    <p v-if="loading || referencesLoading">
+      Wczytywanie danych…
+    </p>
+    <p v-if="loadedMonth !== month && !loading">
+      Odśwież terminy dla wybranego miesiąca.
+    </p>
+    <p v-if="current && !visibleSlots.length">
+      Brak terminów w wybranym zakresie.
+    </p>
+    <div
+      v-if="loadedMonth === month"
+      class="availability-list"
+    >
+      <article
+        v-for="slot in visibleSlots"
+        :key="slot.id"
+        class="availability-row"
+        data-testid="availability-slot"
+        :data-slot-id="slot.id"
+      >
+        <div>
+          <strong>{{ dateTime(slot.starts_at) }} – {{ dateTime(slot.ends_at) }}</strong>
+          <span data-testid="availability-status">
+            {{ label(slot) }}
+          </span>
+          <span>{{ personName(instructors, slot.instructor_id) }} · {{ vehicleName(slot.vehicle_id) }} · {{ locationName(slot.location_id) }}</span>
+          <span v-if="slot.booked_student_id">
+            Kursant: {{ personName(students, slot.booked_student_id) }}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="button ghost"
+          :disabled="!current || busy"
+          @click="selectSlot(slot)"
+        >
+          Szczegóły terminu
+        </button>
+      </article>
+    </div>
+    <section
+      v-if="mode"
+      class="availability-detail"
+      data-testid="availability-detail"
+    >
+      <h3>{{ mode === 'create' ? 'Publikacja terminu' : mode === 'edit' ? 'Edycja terminu' : 'Szczegóły terminu' }}</h3>
+      <form
+        v-if="mode === 'create' || mode === 'edit'"
+        @submit.prevent="saveSlot"
+      >
+        <fieldset :disabled="!current || busy || referencesLoading">
+          <label>
+            Instruktor terminu
+            <select
+              v-model="form.instructor_id"
+              required
+            >
+              <option value="">
+                Wybierz
+              </option>
+              <option
+                v-for="item in instructors"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ personLabel(item) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Pojazd terminu
+            <select v-model="form.vehicle_id">
+              <option value="">
+                Bez pojazdu
+              </option>
+              <option
+                v-for="item in vehicles"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ vehicleLabel(item) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Lokalizacja terminu
+            <select v-model="form.location_id">
+              <option value="">
+                Bez lokalizacji
+              </option>
+              <option
+                v-for="item in locations"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.name }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Początek terminu
+            <input
+              v-model="form.starts_at"
+              type="datetime-local"
+              required
+            >
+          </label>
+          <label>
+            Koniec terminu
+            <input
+              v-model="form.ends_at"
+              type="datetime-local"
+              required
+            >
+          </label>
+          <button
+            class="button primary"
+            type="submit"
+          >
+            Zapisz termin
+          </button>
+        </fieldset>
+      </form>
+      <template v-else-if="selected">
+        <p>{{ dateTime(selected.starts_at) }} – {{ dateTime(selected.ends_at) }} · {{ label(selected) }}</p>
+        <fieldset :disabled="!current || busy || referencesLoading">
+          <template v-if="slotStatus(selected) === 'available'">
+            <button
+              type="button"
+              class="button ghost"
+              @click="beginEdit"
+            >
+              Edytuj termin
+            </button>
+            <label>
+              Kursant rezerwacji
+              <select v-model="studentId">
+                <option value="">
+                  Wybierz
+                </option>
+                <option
+                  v-for="item in students"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ personLabel(item) }}
+                </option>
+              </select>
+            </label>
+            <button
+              class="button primary"
+              type="button"
+              :disabled="!studentId"
+              @click="book"
+            >
+              Zarezerwuj termin
+            </button>
+          </template>
+          <template v-if="slotStatus(selected) === 'booked'">
+            <p>Kursant: {{ personName(students, selected.booked_student_id) }}</p>
+            <p v-if="coursesLoading">
+              Wczytywanie kursów…
+            </p>
+            <p v-if="courseError">
+              {{ courseError }}
+            </p>
+            <label>
+              Kurs do formalnej jazdy
+              <select
+                v-model="courseId"
+                :disabled="coursesLoading"
+              >
+                <option value="">
+                  Wybierz kurs
+                </option>
+                <option
+                  v-for="course in courses"
+                  :key="course.id"
+                  :value="course.id"
+                >
+                  {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowe' : 'Uzupełniające' }} · {{ dateTime(course.started_at) }} · {{ course.training_stage }}
+                </option>
+              </select>
+            </label>
+            <label>
+              Nazwa formalnej jazdy
+              <input
+                v-model="title"
+                maxlength="255"
+              >
+            </label>
+            <button
+              class="button primary"
+              type="button"
+              :disabled="!courseId || coursesLoading"
+              @click="formalize"
+            >
+              Utwórz formalną jazdę
+            </button>
+          </template>
+          <template v-if="['available', 'booked'].includes(slotStatus(selected))">
+            <label>
+              Powód anulowania (opcjonalnie)
+              <input
+                v-model="reason"
+                maxlength="1000"
+              >
+            </label>
+            <button
+              type="button"
+              class="button ghost"
+              @click="cancel"
+            >
+              Anuluj termin
+            </button>
+          </template>
+          <p v-if="slotStatus(selected) === 'formalized'">
+            Zarządzaj formalną jazdą w kalendarzu. Ten termin zachowuje historię rezerwacji.
+          </p>
+        </fieldset>
+      </template>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="busy"
+        @click="resetSelection"
+      >
+        Zamknij szczegóły
+      </button>
+    </section>
+  </section>
+</template>
+
+<style scoped>
+.availability-panel { background: white; border: 1px solid #dfe3e8; padding: 18px; margin-bottom: 20px; border-radius: 6px; color: #17212b; }
+.availability-heading, .availability-filters, .availability-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.availability-heading h2, .availability-detail h3 { margin: 0 0 6px; }
+.availability-heading p, .availability-note { color: #526170; margin: 0 0 10px; }
+.availability-filters { justify-content: flex-start; align-items: end; margin: 14px 0; }
+.availability-panel label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.availability-panel input, .availability-panel select { min-width: 0; max-width: 100%; padding: 9px; border: 1px solid #b7c1cc; border-radius: 4px; background: white; color: inherit; }
+.availability-row { border-top: 1px solid #e5e7eb; padding: 12px 0; }
+.availability-row > div { display: grid; gap: 4px; }
+.availability-row span { font-size: 13px; color: #526170; }
+.availability-detail { background: #f7f8fa; border: 1px solid #dfe3e8; padding: 14px; margin-top: 12px; }
+.availability-detail fieldset { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; border: 0; padding: 8px 0 16px; }
+.availability-panel button { cursor: pointer; padding: 8px 12px; border: 1px solid #aeb8c2; border-radius: 4px; background: white; color: #17212b; font-weight: 600; }
+.availability-panel button.primary { background: #efc54f; border-color: #efc54f; }
+.availability-panel button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .availability-detail fieldset { display: grid; }
+  .availability-filters > label { flex: 1 1 100%; }
+}
+</style>

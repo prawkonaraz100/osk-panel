@@ -200,7 +200,7 @@ final class AvailabilitySlotCoreTest extends TestCase
         $this->assertSame(3, DB::table('availability_slot_lifecycle_events')->where('availability_slot_id', $slot['id'])->count());
     }
 
-    public function test_publish_own_scope_cannot_transfer_slot_to_another_instructor(): void
+    public function test_publish_own_scope_cannot_transfer_slot_or_inspect_another_instructors_state(): void
     {
         $fixture = $this->fixture();
         app(StaffService::class)->createPanelAccount(
@@ -255,6 +255,58 @@ final class AvailabilitySlotCoreTest extends TestCase
         ));
         $this->assertSame('RESOURCE_NOT_FOUND', $denied->machineCode);
         $this->assertSame($fixture['instructor']['id'], DB::table('availability_slots')->where('id', $slot['id'])->value('instructor_id'));
+
+        $otherSlot = $this->slots()->create(
+            $fixture['actor']['session_id'],
+            $this->slotPayload($other['id']),
+            (string) Str::uuid7(),
+        );
+        $this->withSession(['auth_session_id' => $ownSessionId])
+            ->getJson('/api/v1/availability-slots')
+            ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $slot['id']);
+
+        foreach (['"v1"', '"v999"'] as $tag) {
+            $this->withSession(['auth_session_id' => $ownSessionId])
+                ->withHeader('If-Match', $tag)
+                ->patchJson("/api/v1/availability-slots/{$otherSlot['id']}", ['ends_at' => '2026-09-11T12:00:00+02:00'])
+                ->assertNotFound()->assertJsonPath('error.code', 'RESOURCE_NOT_FOUND');
+
+            $this->withSession(['auth_session_id' => $ownSessionId])
+                ->withHeaders(['If-Match' => $tag, 'Idempotency-Key' => (string) Str::uuid7()])
+                ->postJson("/api/v1/availability-slots/{$otherSlot['id']}/cancel")
+                ->assertNotFound()->assertJsonPath('error.code', 'RESOURCE_NOT_FOUND');
+        }
+        $this->assertSame(1, (int) DB::table('availability_slots')->where('id', $otherSlot['id'])->value('version'));
+        $this->assertSame(1, DB::table('availability_slot_lifecycle_events')->where('availability_slot_id', $otherSlot['id'])->count());
+
+        $this->slots()->cancel(
+            $fixture['actor']['session_id'],
+            $otherSlot['id'],
+            'Test terminal state',
+            (string) Str::uuid7(),
+            '"v1"',
+        );
+        $this->withSession(['auth_session_id' => $ownSessionId])
+            ->withHeader('If-Match', '"v2"')
+            ->patchJson("/api/v1/availability-slots/{$otherSlot['id']}", ['ends_at' => '2026-09-11T12:00:00+02:00'])
+            ->assertNotFound()->assertJsonPath('error.code', 'RESOURCE_NOT_FOUND');
+        $this->withSession(['auth_session_id' => $ownSessionId])
+            ->withHeaders(['If-Match' => '"v2"', 'Idempotency-Key' => (string) Str::uuid7()])
+            ->postJson("/api/v1/availability-slots/{$otherSlot['id']}/cancel")
+            ->assertNotFound()->assertJsonPath('error.code', 'RESOURCE_NOT_FOUND');
+        $this->assertSame('cancelled', DB::table('availability_slots')->where('id', $otherSlot['id'])->value('status'));
+        $this->assertSame(2, (int) DB::table('availability_slots')->where('id', $otherSlot['id'])->value('version'));
+        $this->assertSame(2, DB::table('availability_slot_lifecycle_events')->where('availability_slot_id', $otherSlot['id'])->count());
+
+        // The authorized target still enforces optimistic concurrency and permits a correct write.
+        $this->withSession(['auth_session_id' => $ownSessionId])
+            ->withHeader('If-Match', '"v999"')
+            ->patchJson("/api/v1/availability-slots/{$slot['id']}", ['ends_at' => '2026-09-11T12:00:00+02:00'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'RESOURCE_VERSION_CONFLICT');
+        $this->withSession(['auth_session_id' => $ownSessionId])
+            ->withHeader('If-Match', '"v1"')
+            ->patchJson("/api/v1/availability-slots/{$slot['id']}", ['ends_at' => '2026-09-11T12:00:00+02:00'])
+            ->assertOk()->assertHeader('ETag', '"v2"');
     }
 
     private function slots(): AvailabilitySlotService
