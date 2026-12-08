@@ -186,10 +186,12 @@ function selectSlot(slot: Slot): void {
   if (slot.status === 'booked' && !slot.training_session_id && slot.booked_student_id) void loadCourses(slot)
 }
 async function loadCourses(slot: Slot): Promise<void> {
+  const student = slot.booked_student_id
+  if (!student) return
   const request = ++courseRequest
   coursesLoading.value = true
   try {
-    const result = await api<Course[]>('/api/v1/students/' + encodeURIComponent(slot.booked_student_id!) + '/course-enrollments')
+    const result = await api<Course[]>('/api/v1/students/' + encodeURIComponent(student) + '/course-enrollments')
     if (request === courseRequest) {
       courses.value = result.data.filter(course => !course.cancelled_at)
       courseId.value = courses.value.length === 1 ? courses.value[0].id : ''
@@ -265,6 +267,10 @@ async function saveSlot(): Promise<void> {
     error.value = 'Wskaż instruktora i poprawny, jednoznaczny przedział czasu w strefie Europe/Warsaw.'
     return
   }
+  if (!slot && !form.value.starts_at.startsWith(month.value + '-')) {
+    error.value = 'Początek nowego terminu musi należeć do wybranego miesiąca.'
+    return
+  }
   if (!instructors.value.some(item => item.id === form.value.instructor_id)
     || (form.value.vehicle_id && !vehicles.value.some(item => item.id === form.value.vehicle_id))
     || (form.value.location_id && !locations.value.some(item => item.id === form.value.location_id))) {
@@ -333,17 +339,29 @@ onMounted(() => {
       <label>
         Status
         <select v-model="statusFilter">
-          <option value="all">Wszystkie</option>
-          <option value="available">Wolne</option>
-          <option value="booked">Zarezerwowane</option>
-          <option value="formalized">Przekazane do szkolenia</option>
-          <option value="cancelled">Anulowane</option>
+          <option value="all">
+            Wszystkie
+          </option>
+          <option value="available">
+            Wolne
+          </option>
+          <option value="booked">
+            Zarezerwowane
+          </option>
+          <option value="formalized">
+            Przekazane do szkolenia
+          </option>
+          <option value="cancelled">
+            Anulowane
+          </option>
         </select>
       </label>
       <label>
         Filtr instruktora
         <select v-model="instructorFilter">
-          <option value="">Wszyscy</option>
+          <option value="">
+            Wszyscy
+          </option>
           <option
             v-for="item in instructors"
             :key="item.id"
@@ -409,9 +427,13 @@ onMounted(() => {
       >
         <div>
           <strong>{{ dateTime(slot.starts_at) }} – {{ dateTime(slot.ends_at) }}</strong>
-          <span data-testid="availability-status">{{ label(slot) }}</span>
+          <span data-testid="availability-status">
+            {{ label(slot) }}
+          </span>
           <span>{{ personName(instructors, slot.instructor_id) }} · {{ vehicleName(slot.vehicle_id) }} · {{ locationName(slot.location_id) }}</span>
-          <span v-if="slot.booked_student_id">Kursant: {{ personName(students, slot.booked_student_id) }}</span>
+          <span v-if="slot.booked_student_id">
+            Kursant: {{ personName(students, slot.booked_student_id) }}
+          </span>
         </div>
         <button
           type="button"
@@ -440,7 +462,9 @@ onMounted(() => {
               v-model="form.instructor_id"
               required
             >
-              <option value="">Wybierz</option>
+              <option value="">
+                Wybierz
+              </option>
               <option
                 v-for="item in instructors"
                 :key="item.id"
@@ -453,7 +477,9 @@ onMounted(() => {
           <label>
             Pojazd terminu
             <select v-model="form.vehicle_id">
-              <option value="">Bez pojazdu</option>
+              <option value="">
+                Bez pojazdu
+              </option>
               <option
                 v-for="item in vehicles"
                 :key="item.id"
@@ -466,7 +492,9 @@ onMounted(() => {
           <label>
             Lokalizacja terminu
             <select v-model="form.location_id">
-              <option value="">Bez lokalizacji</option>
+              <option value="">
+                Bez lokalizacji
+              </option>
               <option
                 v-for="item in locations"
                 :key="item.id"
@@ -514,7 +542,9 @@ onMounted(() => {
             <label>
               Kursant rezerwacji
               <select v-model="studentId">
-                <option value="">Wybierz</option>
+                <option value="">
+                  Wybierz
+                </option>
                 <option
                   v-for="item in students"
                   :key="item.id"
@@ -535,15 +565,21 @@ onMounted(() => {
           </template>
           <template v-if="slotStatus(selected) === 'booked'">
             <p>Kursant: {{ personName(students, selected.booked_student_id) }}</p>
-            <p v-if="coursesLoading">Wczytywanie kursów…</p>
-            <p v-if="courseError">{{ courseError }}</p>
+            <p v-if="coursesLoading">
+              Wczytywanie kursów…
+            </p>
+            <p v-if="courseError">
+              {{ courseError }}
+            </p>
             <label>
               Kurs do formalnej jazdy
               <select
                 v-model="courseId"
                 :disabled="coursesLoading"
               >
-                <option value="">Wybierz kurs</option>
+                <option value="">
+                  Wybierz kurs
+                </option>
                 <option
                   v-for="course in courses"
                   :key="course.id"
@@ -615,7 +651,8 @@ onMounted(() => {
 .availability-row span { font-size: 13px; color: #526170; }
 .availability-detail { background: #f7f8fa; border: 1px solid #dfe3e8; padding: 14px; margin-top: 12px; }
 .availability-detail fieldset { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; border: 0; padding: 8px 0 16px; }
-.availability-panel button { cursor: pointer; }
+.availability-panel button { cursor: pointer; padding: 8px 12px; border: 1px solid #aeb8c2; border-radius: 4px; background: white; color: #17212b; font-weight: 600; }
+.availability-panel button.primary { background: #efc54f; border-color: #efc54f; }
 .availability-panel button:disabled { opacity: .55; cursor: not-allowed; }
 @media (max-width: 640px) {
   .availability-detail fieldset { display: grid; }
