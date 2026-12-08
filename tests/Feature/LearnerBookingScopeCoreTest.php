@@ -125,7 +125,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
     }
 
     /**
-     * @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      * @return array{id:string,student_id:string}
      */
     private function course(array $actor): array
@@ -161,7 +161,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
     }
 
     /**
-     * @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      * @return array{user_id:string,session_id:string,framework_id:string}
      */
     private function login(array $actor, string $studentId): array

@@ -644,8 +644,13 @@ function shortHash(value: string): string {
             v-if="freshnessFor(definition.value) !== 'fresh'"
             class="formal-doc-warning"
           >
-            Bieżące dane źródłowe różnią się od ostatniej rewizji. Stary dokument pozostaje w historii,
-            ale przed wydrukiem, skanem lub przedstawieniem elektronicznym trzeba zatwierdzić nową rewizję.
+            <template v-if="latestFor(definition.value)">
+              Bieżące dane źródłowe różnią się od ostatniej rewizji. Stary dokument pozostaje w historii,
+              ale przed wydrukiem, skanem lub przedstawieniem elektronicznym trzeba zatwierdzić nową rewizję.
+            </template>
+            <template v-else>
+              Dokument nie został jeszcze wygenerowany. Zatwierdź bieżące dane źródłowe, aby utworzyć pierwszą rewizję.
+            </template>
           </div>
 
           <div
