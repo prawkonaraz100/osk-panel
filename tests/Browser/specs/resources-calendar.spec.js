@@ -826,6 +826,7 @@ test('formal training card approval, PDF, print history and source-driven immuta
     expect(await replay.json()).toEqual(document)
     await expect(card.locator('.status-pill')).toHaveText('Aktualny')
     await expect(card.locator('.formal-doc-current')).toContainText('R' + revision)
+    await expect(card.locator('.formal-doc-warning')).toHaveCount(0)
     return document
   }
 
@@ -847,6 +848,12 @@ test('formal training card approval, PDF, print history and source-driven immuta
 
   const initialPreview = await getJson(page, previewPath)
   expect(initialPreview.totals.combined_practical_minutes).toBe(0)
+  expect(initialPreview.latest_document).toBeNull()
+  await expect(card.locator('.formal-doc-current')).toHaveCount(0)
+  await expect(card.getByText('Bieżące dane źródłowe różnią się od ostatniej rewizji.', { exact: false })).toHaveCount(0)
+  await expect(card.getByText('Stary dokument pozostaje w historii', { exact: false })).toHaveCount(0)
+  await expect(card.locator('.formal-doc-warning')).toContainText('Dokument nie został jeszcze wygenerowany.')
+  await expect(card.locator('.formal-doc-warning')).toContainText('utworzyć pierwszą rewizję.')
   const first = await approveRevision(initialPreview, 1, 'Zatwierdź i wygeneruj')
   expect(await listDocuments()).toEqual([first])
   const firstBytes = await downloadRevision(first, card.getByRole('button', { name: 'Pobierz PDF', exact: true }))
@@ -909,6 +916,9 @@ test('formal training card approval, PDF, print history and source-driven immuta
   const changedPreview = await getJson(page, previewPath)
   expect(changedPreview.totals.combined_practical_minutes).toBe(60)
   expect(changedPreview.evidence_bundle_hash).not.toBe(first.evidence_bundle_hash)
+  expect(changedPreview.latest_document).toMatchObject({ id: first.id, revision: 1 })
+  await expect(card.locator('.formal-doc-warning')).toContainText('Bieżące dane źródłowe różnią się od ostatniej rewizji.')
+  await expect(card.locator('.formal-doc-warning')).toContainText('Stary dokument pozostaje w historii')
   const second = await approveRevision(changedPreview, 2, 'Zatwierdź nową rewizję')
   expect(second.id).not.toBe(first.id)
   expect(second.content_hash).not.toBe(first.content_hash)
