@@ -262,6 +262,9 @@ post_core_productization_checkpoint:
   demo_target_access: BLOCKED_UNVERIFIED
   product_roadmap: docs/product-roadmap-crm.md
   roadmap_scope: PROPOSED_NOT_ACCEPTED_REQUIREMENTS
+  product_direction: OSK_CRM_FIRST
+  ai_product_scope: DEFERRED_UNTIL_EXPLICIT_PRODUCT_DECISION
+  deterministic_workflow_automation: IN_SCOPE
   production_evidence_issue_106: UNCHANGED
 
 production:

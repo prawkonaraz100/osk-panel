@@ -9,7 +9,7 @@ ale nie kopiujemy kodu, layoutu, assetów ani chronionej implementacji innych pr
 
 ## Stan operacyjny — 2026-12-08
 
-Core V1 oraz minimalna productization UI (#110) są zamknięte w repozytorium. Aktualny zweryfikowany main: `b340c727ebbf8de6709add61b9b96c30dc5df6a3`, [CI #799](https://github.com/prawkonaraz100/osk-panel/actions/runs/47121514789) 7/7, 399 testów PHP i 26/26 Chromium. Pakiet istnieje, ale nie jest to dowód wdrożenia. #146 (teoria i bezpieczna obsługa konfliktu) jest zielonym, niescalonym Draft PR. Bieżące demo pozostaje niezweryfikowane z powodu braku dostępu do hosta. Produkcja pozostaje zablokowana przez #106. Kierunek rozwoju: [roadmap CRM/centrum zarządzania OSK](docs/product-roadmap-crm.md). Poniższe wrześniowe sekcje zachowują kontekst historyczny; bieżące dowody grudniowe są w [dokumencie 227](docs/227-current-project-status-authority.md).
+Core V1 oraz minimalna productization UI (#110) są zamknięte w repozytorium. Aktualny zweryfikowany main: `b340c727ebbf8de6709add61b9b96c30dc5df6a3`, [CI #799](https://github.com/prawkonaraz100/osk-panel/actions/runs/47121514789) 7/7, 399 testów PHP i 26/26 Chromium. Pakiet istnieje, ale nie jest to dowód wdrożenia. #146 (teoria i bezpieczna obsługa konfliktu) jest zielonym, niescalonym Draft PR. Bieżące demo pozostaje niezweryfikowane z powodu braku dostępu do hosta. Produkcja pozostaje zablokowana przez #106. Kierunek rozwoju: [kompleksowy CRM i centrum zarządzania OSK](docs/product-roadmap-crm.md), bez AI na obecnym etapie; automatyzacja regułowa i raportowanie pozostają w zakresie. Poniższe wrześniowe sekcje zachowują kontekst historyczny; bieżące dowody grudniowe są w [dokumencie 227](docs/227-current-project-status-authority.md).
 
 ## Historyczna baza — 2026-09-15
 

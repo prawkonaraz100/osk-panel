@@ -190,6 +190,6 @@ release smoke.
 5. explicitly retarget #106 and collect all nine external evidence classes,
 6. run final fail-closed go-live evidence validation.
 
-Post-Core development proposals are tracked separately in the CRM roadmap.
+Post-Core development proposals are tracked separately in the CRM roadmap. Product-owner direction (2026-12-08): prioritize the complete OSK CRM; AI is deferred until explicit approval. Deterministic workflow automation and reporting remain in scope.
 
 Do not reactivate PKK as part of this sequence.
