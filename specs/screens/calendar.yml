@@ -312,3 +312,25 @@ individual_theory_session_management_own_product:
   stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
   acceptance: chromium_theory_planning_and_completion
   deferred: [group_theory, calendar_projection_for_theory, session_edit_cancel_ui, learner_self_service]
+
+learner_booking_read_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: internal_read_projection_only
+  authorization: dedicated_learner_session_and_own_active_course
+  course_picker:
+    fields: [id, school_name, driving_category_code, training_type, started_at]
+    cursor: uuid_order_boundary_not_authority
+    maximum_page_size: 50
+  upcoming_formal_practical_sessions:
+    fields: [id, starts_at, ends_at, duration_minutes]
+    course_binding: exact_selected_active_course
+    status: planned
+    timezone: Europe/Warsaw
+    horizon_days: 30
+    maximum_items: 100
+    overflow: explicit_truncated_flag
+    staff_only_availability_excluded: true
+    unformalized_booking_excluded: true
+  public_route: deferred
+  learner_slot_publication: deferred_requires_explicit_staff_opt_in_and_category_eligibility
+  acceptance: LearnerBookingScopeCoreTest
