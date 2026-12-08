@@ -7,6 +7,7 @@ import StudentLearningAccessPanel from '../LearningAccess/StudentLearningAccessP
 import StudentInternalExamPanel from '../InternalExams/StudentInternalExamPanel.vue'
 import StudentProgressPanel from '../StudentProgress/StudentProgressPanel.vue'
 import FormalTrainingDocumentsPanel from '../FormalDocuments/FormalTrainingDocumentsPanel.vue'
+import TheorySessionsPanel from '../CalendarTraining/TheorySessionsPanel.vue'
 
 type CourseSummary = {
   id: string
@@ -154,7 +155,7 @@ const meta = ref<Paginated<StudentPreview>['meta']>({ page: 1, per_page: 25, tot
 const currentStudent = ref<Student | null>(null)
 const currentStudentEtag = ref<string | null>(null)
 const currentCourses = ref<Course[]>([])
-const detailTab = ref<'profile' | 'internal_exam' | 'progress'>('profile')
+const detailTab = ref<'profile' | 'internal_exam' | 'progress' | 'theory_sessions'>('profile')
 
 const categories = ref<Category[]>([])
 const locations = ref<LocationResource[]>([])
@@ -1286,6 +1287,15 @@ function handleError(caught: unknown): void {
             Profil kursanta
           </button>
           <button
+            :class="{ active: detailTab === 'theory_sessions' }"
+            type="button"
+            role="tab"
+            :aria-selected="detailTab === 'theory_sessions'"
+            @click="detailTab = 'theory_sessions'"
+          >
+            Sesje teorii
+          </button>
+          <button
             :class="{ active: detailTab === 'internal_exam' }"
             type="button"
             role="tab"
@@ -1436,6 +1446,14 @@ function handleError(caught: unknown): void {
           v-if="detailTab === 'profile'"
           :student-id="currentStudent.id"
           :courses="currentCourses"
+          :archived="Boolean(currentStudent.archived_at)"
+        />
+
+        <TheorySessionsPanel
+          v-if="detailTab === 'theory_sessions'"
+          :courses="currentCourses"
+          :instructors="instructors"
+          :locations="activeLocations"
           :archived="Boolean(currentStudent.archived_at)"
         />
 

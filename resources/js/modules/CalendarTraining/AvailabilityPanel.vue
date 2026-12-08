@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import { localMinute, warsawInstant } from './warsawTime'
 
 type Slot = {
   id: string
@@ -51,9 +52,6 @@ const referenceError = ref('')
 const courseError = ref('')
 const statusFilter = ref('all')
 const instructorFilter = ref('')
-const formatter = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
 const current = computed(() => loadedMonth.value === month.value && !loading.value && !blocked.value)
 const visibleSlots = computed(() => slots.value.filter(slot =>
   (statusFilter.value === 'all' || statusFilter.value === slotStatus(slot))
@@ -63,19 +61,6 @@ let courseRequest = 0
 
 function emptyForm(): SlotForm {
   return { instructor_id: '', vehicle_id: '', location_id: '', starts_at: month.value + '-01T09:00', ends_at: month.value + '-01T10:00' }
-}
-function localMinute(value: string): string {
-  return formatter.format(new Date(value)).replace(' ', 'T')
-}
-// A Warsaw civil minute may occur zero times (spring) or twice (autumn).
-// Reject either case instead of silently shifting the user's chosen time.
-function warsawInstant(value: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
-  const civil = new Date(value + ':00Z').getTime()
-  if (!Number.isFinite(civil)) return null
-  const candidates = [60, 120].map(offset => new Date(civil - offset * 60_000).toISOString())
-    .filter(candidate => localMinute(candidate) === value)
-  return candidates.length === 1 ? candidates[0] : null
 }
 function dateTime(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
