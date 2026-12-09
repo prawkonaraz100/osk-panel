@@ -45,6 +45,7 @@ export default defineConfig({
       timeout: 60_000,
       env: {
         APP_ENV: 'local', APP_URL: baseURL, SAMPLE_DATA_ENABLED: 'true',
+        LEARNER_BOOKING_ENABLED: 'true',
         PASSWORD_RESET_MAILER: 'smtp',
         PASSWORD_RESET_URL_TEMPLATE: baseURL + '/reset-password?token={token}',
         MAIL_SCHEME: 'smtp', MAIL_HOST: '127.0.0.1', MAIL_PORT: '2526',
@@ -58,7 +59,7 @@ export default defineConfig({
       url: 'http://127.0.0.1:8124/login',
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { APP_ENV: 'local', APP_URL: 'http://127.0.0.1:8124', SAMPLE_DATA_ENABLED: 'false' },
+      env: { APP_ENV: 'local', APP_URL: 'http://127.0.0.1:8124', SAMPLE_DATA_ENABLED: 'false', LEARNER_BOOKING_ENABLED: 'false' },
     },
   ],
 })

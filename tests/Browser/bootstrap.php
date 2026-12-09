@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
@@ -28,6 +29,19 @@ FoundationSchema::ensureStudentProgressMigrated();
 
 if (Artisan::call('db:seed', ['--force' => true]) !== 0) {
     throw new RuntimeException('Browser fixture seeding failed: '.Artisan::output());
+}
+
+// Exercise the real controlled migration in the isolated browser database only.
+$publicationPlan = app(Stage5LearnerSlotPublicationMigrationPlan::class);
+foreach (['preflight', 'expand', 'validate'] as $phase) {
+    if (Artisan::call('migration:stage5:learner-slot-publication:controlled', [
+        '--plan' => $publicationPlan->identity(),
+        '--execution' => $publicationPlan->executionIdentity(),
+        '--phase' => $phase,
+        '--force' => true,
+    ]) !== 0) {
+        throw new RuntimeException('Browser publication fixture migration failed: '.Artisan::output());
+    }
 }
 
 echo "BROWSER_E2E_BOOTSTRAP=PASS\n";

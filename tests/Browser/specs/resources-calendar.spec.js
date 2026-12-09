@@ -1158,3 +1158,83 @@ test('formal training card approval, PDF, print history and source-driven immuta
   expect(await getJson(page, eventsPath(first.id))).toEqual(firstEvents)
   expect(providerCalls).toEqual([])
 })
+
+
+test('staff calendar publishes replaces and withdraws a real learner offer', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'learner-publication-ui')
+  // Choose a future Warsaw day from the actual runtime clock, not the fixed UI clock.
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(Date.now() + 2 * 86400000))
+  await page.clock.setFixedTime(new Date(day + 'T09:00:00Z'))
+  await page.goto('/kalendarz')
+  await expect(page.locator('meta[name="learner-booking-enabled"]')).toHaveAttribute('content', 'true')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  const detail = panel.getByTestId('availability-detail')
+  const offer = detail.getByTestId('learner-publication-panel')
+  const status = offer.getByTestId('learner-publication-status')
+  const root = '/api/v1/availability-slots'
+  await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+  await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+  await detail.getByLabel('Pojazd terminu').selectOption(fixture.vehicle.id)
+  await detail.getByLabel('Lokalizacja terminu').selectOption(fixture.location.id)
+  await detail.getByLabel('Początek terminu').fill(day + 'T10:00')
+  await detail.getByLabel('Koniec terminu').fill(day + 'T11:00')
+  const created = responseFor(page, root, 'POST')
+  await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+  const createdResponse = await created
+  expect(createdResponse.status()).toBe(201)
+  const slot = await createdResponse.json()
+  const path = root + '/' + slot.id + '/learner-publication'
+  const open = async () => {
+    await panel.locator('[data-slot-id="' + slot.id + '"]').getByRole('button', { name: 'Szczegóły terminu' }).click()
+    await expect(status).toBeVisible()
+  }
+  await expect(detail).toHaveCount(0)
+  await open()
+  await expect(status).toHaveText('Termin nieudostępniony')
+  async function publish(version) {
+    await offer.getByLabel('Kategoria prawa jazdy').selectOption(fixture.instructor.category_ids[0])
+    await expect(offer.getByRole('button', { name: 'Udostępnij kursantom' })).toBeDisabled()
+    const preview = responseFor(page, path + '/preview')
+    await offer.getByRole('button', { name: 'Sprawdź możliwość publikacji' }).click()
+    expect((await preview).status()).toBe(200)
+    const pending = responseFor(page, path, 'POST')
+    await offer.getByRole('button', { name: 'Udostępnij kursantom' }).click()
+    const response = await pending
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe('"v' + version + '"')
+    expect(response.request().headers()['idempotency-key']).toBeTruthy()
+    const publication = await response.json()
+    await expect(status).toHaveText('Oferta opublikowana')
+    return publication
+  }
+  const first = await publish(1)
+  await detail.getByRole('button', { name: 'Edytuj termin' }).click()
+  await detail.getByLabel('Koniec terminu').fill(day + 'T11:30')
+  const edited = responseFor(page, root + '/' + slot.id, 'PATCH')
+  await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+  expect((await edited).status()).toBe(200)
+  await expect(detail).toHaveCount(0)
+  await open()
+  await expect(status).toHaveText('Oferta nieaktualna — zmieniono termin')
+  const second = await publish(2)
+  expect(second.id).not.toBe(first.id)
+  await page.reload()
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  await open()
+  await expect(status).toHaveText('Oferta opublikowana')
+  page.once('dialog', dialog => dialog.accept())
+  const withdrawn = responseFor(page, path + '/' + second.id + '/withdraw', 'POST')
+  await offer.getByRole('button', { name: 'Wycofaj ofertę dla kursantów' }).click()
+  const result = await withdrawn
+  expect(result.status()).toBe(200)
+  expect((await result.json()).withdrawn_at).toBeTruthy()
+  await expect(status).toHaveText('Termin nieudostępniony')
+  expect(await getJson(page, path)).toMatchObject({ slot_id: slot.id, slot_version: 2, publication: null })
+  await expect(panel.locator('[data-slot-id="' + slot.id + '"]').getByTestId('availability-status')).toHaveText('Wolny')
+  expect((await getJson(page, '/api/v1/course-enrollments/' + fixture.courseId + '/training-hours')).current_osk.practical_minutes).toBe(0)
+  expect(providerCalls).toEqual([])
+})
