@@ -100,12 +100,14 @@ try {
             'initial_password' => $password,
         ], (string) Str::uuid7());
 
+        $slotStart = now('Europe/Warsaw')->addDays(7)->setTime(10, 0, 0);
+        $slotEnd = $slotStart->addHour();
         $slot = app(AvailabilitySlotService::class)->create((string) $owner->session_id, [
             'instructor_id' => $instructor['id'],
             'vehicle_id' => null,
             'location_id' => null,
-            'starts_at' => '2027-01-15T10:00:00+01:00',
-            'ends_at' => '2027-01-15T11:00:00+01:00',
+            'starts_at' => $slotStart->toIso8601String(),
+            'ends_at' => $slotEnd->toIso8601String(),
         ], (string) Str::uuid7());
 
         $publication = app(LearnerSlotPublicationService::class)->publish(
