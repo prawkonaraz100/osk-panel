@@ -74,7 +74,40 @@ final class OrganizationSettingsController
             'company_data.city' => ['sometimes', 'string', 'min:1', 'max:160'],
             'company_data.postal_code' => ['sometimes', 'string', 'min:1', 'max:20'],
             'company_data.phone' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'learner_booking_enabled' => ['sometimes', 'boolean'],
         ]);
+
+        if (array_key_exists('learner_booking_enabled', $input)) {
+            if (count($input) !== 1) {
+                throw ValidationException::withMessages([
+                    'request' => ['The learner booking switch must be changed separately from profile fields.'],
+                ]);
+            }
+
+            $sessionId = $this->sessionId($request);
+            $membership = $this->authorizer->activeMembershipForSession($sessionId);
+            $expectedVersion = $this->expectedVersion($request, 'organization settings');
+            $organizationId = $membership['organization_id'];
+            $enabled = (bool) $input['learner_booking_enabled'];
+            $result = $this->idempotency->execute(
+                $organizationId,
+                'organization.settings.update',
+                $this->idempotencyKey($request),
+                ['expected_version' => $expectedVersion, 'learner_booking_enabled' => $enabled],
+                function () use ($sessionId, $expectedVersion, $enabled, $request, $organizationId): array {
+                    return [
+                        'status' => 200,
+                        'resource_type' => 'organization_settings',
+                        'resource_id' => $organizationId,
+                        'body' => $this->settings->updateLearnerBooking(
+                            $sessionId, $expectedVersion, $enabled, $this->requestId($request),
+                        ),
+                    ];
+                },
+            );
+
+            return response()->json($result['body'], $result['status']);
+        }
 
         $changes = $this->flattenSettingsInput($input);
         $sessionId = $this->sessionId($request);
@@ -115,20 +148,6 @@ final class OrganizationSettingsController
         );
 
         return response()->json($result['body'], $result['status']);
-    }
-
-    public function learnerBookingUpdate(Request $request): JsonResponse
-    {
-        $input = $this->validateOnly($request->all(), [
-            'enabled' => ['required', 'boolean'],
-        ]);
-
-        return response()->json($this->settings->updateLearnerBooking(
-            $this->sessionId($request),
-            $this->expectedVersion($request, 'organization settings'),
-            (bool) $input['enabled'],
-            $this->requestId($request),
-        ));
     }
 
     public function acceptedTermsGet(Request $request): JsonResponse
