@@ -211,6 +211,7 @@ paths:
       x-provider-neutral: true
       x-pkk-configuration-required: false
       x-pkk-field-mutation: forbidden_use_dedicated_integration_endpoint
+      x-learner-booking: per_organization_default_off_global_emergency_kill_switch
       x-email-mutation: forbidden_pending_identity_email_change_authority
       x-screen-spec: specs/screens/settings.yml
       x-canonical-db-spec: specs/database/organization-settings.yml
@@ -228,48 +229,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '../openapi-settings-components.yaml#/components/schemas/OskSettingsProjection' }
-        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
-
-  /organization/learner-booking:
-    patch:
-      tags: [Organization]
-      operationId: organizationLearnerBookingUpdate
-      x-requirement-id: organization.learner_booking.update
-      x-permission: organization.settings.manage
-      x-scope: current_organization_only
-      x-default: disabled
-      x-global-kill-switch: LEARNER_BOOKING_ENABLED
-      x-audit-action: organization.settings.updated
-      parameters:
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [enabled]
-              properties:
-                enabled: { type: boolean }
-      responses:
-        '200':
-          description: Per-organization learner booking preference updated atomically; the global environment kill switch can still force effective_enabled false
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [version, learner_booking]
-                properties:
-                  version: { type: integer }
-                  learner_booking:
-                    type: object
-                    required: [enabled, effective_enabled, global_enabled, can_manage]
-                    properties:
-                      enabled: { type: boolean }
-                      effective_enabled: { type: boolean }
-                      global_enabled: { type: boolean }
-                      can_manage: { type: boolean }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
   /organization/accepted-terms:
