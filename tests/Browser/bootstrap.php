@@ -20,7 +20,7 @@ $app->make(Kernel::class)->bootstrap();
 
 // This is a standalone CLI harness, never an HTTP endpoint or production migration path.
 if (getenv('OSK_BROWSER_E2E') !== '1'
-    || ! $app->environment('local')
+    || $app->environment('local') === false
     || config('database.default') !== 'pgsql'
     || config('database.connections.pgsql.host') !== '127.0.0.1'
     || config('database.connections.pgsql.database') !== 'osk_panel'
@@ -102,7 +102,7 @@ try {
         'learner_booking_course_bindings' => Schema::hasTable('learner_booking_course_bindings'),
         'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
     ] as $object => $present) {
-        if (! $present) {
+        if ($present === false) {
             throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');
         }
     }
