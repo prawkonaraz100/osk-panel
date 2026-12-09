@@ -124,6 +124,7 @@ jobs:
           path: |
             tests/Browser/playwright-report/
             tests/Browser/test-results/
+            storage/logs/laravel.log
           if-no-files-found: warn
           retention-days: 7
       - name: Cleanup browser runtime
