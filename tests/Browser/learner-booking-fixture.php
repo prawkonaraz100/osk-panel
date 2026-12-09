@@ -1,0 +1,133 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\CalendarTraining\LearnerSlotPublicationService;
+use App\Modules\IdentityTenant\LearningAccountService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
+use App\Modules\ResourcesCore\StaffService;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+require __DIR__.'/../../vendor/autoload.php';
+
+$app = require __DIR__.'/../../bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+if (PHP_SAPI !== 'cli'
+    || getenv('OSK_BROWSER_E2E') !== '1'
+    || $app->environment('local') !== true
+    || config('database.default') !== 'pgsql'
+    || config('database.connections.pgsql.host') !== '127.0.0.1'
+    || config('database.connections.pgsql.database') !== 'osk_panel'
+    || config('sample_data.enabled') !== true
+    || config('learner_booking.enabled') !== true
+    || Schema::hasTable('migrations') === false) {
+    throw new RuntimeException('Learner booking fixture requires the isolated browser test runtime.');
+}
+
+$ownerEmail = $argv[1] ?? '';
+if (! is_string($ownerEmail) || preg_match('/\Abrowser-learner-booking-[a-f0-9]{12}@example\.test\z/', $ownerEmail) !== 1) {
+    throw new RuntimeException('Expected the exact synthetic browser owner email.');
+}
+
+try {
+    $result = DB::transaction(function () use ($ownerEmail): array {
+        $owners = DB::table('organization_memberships as m')
+            ->join('organizations as o', 'o.id', '=', 'm.organization_id')
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->join('auth_login_identifiers as i', 'i.user_id', '=', 'u.id')
+            ->join('auth_sessions as s', 's.user_id', '=', 'u.id')
+            ->where('i.identifier_normalized', strtolower($ownerEmail))
+            ->whereNull('i.revoked_at')
+            ->where('m.is_owner', true)
+            ->where('m.status', 'active')
+            ->where('u.status', 'active')
+            ->whereNull('s.revoked_at')
+            ->orderByDesc('s.created_at')
+            ->select(['m.id as membership_id', 'm.organization_id', 'm.user_id', 's.id as session_id'])
+            ->lockForUpdate()
+            ->get();
+
+        if ($owners->count() !== 1) {
+            throw new RuntimeException('Expected exactly one active synthetic owner session.');
+        }
+
+        $owner = $owners->first();
+        $categoryId = DB::table('driving_categories')->where('code', 'B')->value('id');
+        if (! is_string($categoryId)) {
+            throw new RuntimeException('Driving category B is unavailable.');
+        }
+
+        $student = app(StudentService::class)->create((string) $owner->session_id, [
+            'first_name' => 'Maria',
+            'last_name' => 'Rezerwacja Browser',
+            'no_pesel' => true,
+            'birth_date' => '1999-05-17',
+        ], (string) Str::uuid7());
+
+        $instructor = app(StaffService::class)->create((string) $owner->session_id, [
+            'email' => 'instructor-'.Str::uuid7().'@example.test',
+            'first_name' => 'Jan',
+            'last_name' => 'Instruktor Rezerwacji',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [$categoryId],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+
+        $course = app(CourseEnrollmentService::class)->create((string) $owner->session_id, (string) $student['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-12-09T08:00:00+01:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $instructor['id'],
+            'location_id' => null,
+        ], (string) Str::uuid7());
+
+        $login = 'learner-'.Str::uuid7().'@example.test';
+        $password = 'Aa1!'.bin2hex(random_bytes(18));
+        app(LearningAccountService::class)->create((string) $owner->session_id, (string) $student['id'], [
+            'login_identifier' => $login,
+            'language_code' => 'pl',
+            'initial_password' => $password,
+        ], (string) Str::uuid7());
+
+        $slot = app(AvailabilitySlotService::class)->create((string) $owner->session_id, [
+            'instructor_id' => $instructor['id'],
+            'vehicle_id' => null,
+            'location_id' => null,
+            'starts_at' => '2027-01-15T10:00:00+01:00',
+            'ends_at' => '2027-01-15T11:00:00+01:00',
+        ], (string) Str::uuid7());
+
+        $publication = app(LearnerSlotPublicationService::class)->publish(
+            (string) $owner->session_id,
+            (string) $slot['id'],
+            (string) $categoryId,
+            (int) $slot['version'],
+            (string) Str::uuid7(),
+            (string) Str::uuid7(),
+        );
+
+        return [
+            'login' => $login,
+            'password' => $password,
+            'course_id' => (string) $course['id'],
+            'slot_id' => (string) $slot['id'],
+            'publication_id' => (string) $publication['id'],
+        ];
+    });
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'Learner booking fixture failed: '.get_class($exception)."\n");
+    exit(1);
+}
+
+echo json_encode($result, JSON_THROW_ON_ERROR)."\n";
