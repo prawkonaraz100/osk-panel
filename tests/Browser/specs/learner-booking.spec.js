@@ -85,7 +85,10 @@ test('learner books and cancels a published slot through the real self-service U
   expect(blockedWorkspace?.status()).toBe(404)
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
   const blockedCourses = await page.request.get('/api/v1/learner/courses')
-  expect(blockedCourses.status()).toBe(404)
+  expect(blockedCourses.status()).toBe(200)
+  expect(await blockedCourses.json()).toMatchObject({ items: [], next_cursor: null })
+  expect((await page.request.get('/learner.webmanifest')).status()).toBe(404)
+  expect((await page.request.get('/learner-sw.js')).status()).toBe(404)
 
   // The owner re-enables this OSK only; the same learner session can then open
   // the workspace and receive the PWA manifest.
@@ -111,6 +114,8 @@ test('learner books and cancels a published slot through the real self-service U
   expect(allowedWorkspace?.status()).toBe(200)
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/learner.webmanifest')
   await expect(page.locator('meta[name="learner-booking-enabled"]')).toHaveAttribute('content', 'true')
+  expect((await page.request.get('/learner.webmanifest')).status()).toBe(200)
+  expect((await page.request.get('/learner-sw.js')).status()).toBe(200)
 
   const learnerCannotChangeOskSetting = await page.request.patch('/api/v1/organization/settings', {
     headers: { 'If-Match': '"v2"', 'Idempotency-Key': randomUUID() },
