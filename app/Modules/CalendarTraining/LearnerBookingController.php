@@ -106,12 +106,12 @@ final class LearnerBookingController
             throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
         }
         $tag = (string) $request->header('If-Match');
-        if (preg_match('/^\"v([1-9][0-9]{0,8})\"$/D', $tag, $match) !== 1) {
+        if (preg_match('/^"v([1-9][0-9]{0,8})\"$/D', $tag, $match) !== 1) {
             throw ValidationException::withMessages(['If-Match' => ['An exact slot version ETag is required.']]);
         }
         $result = $this->booking->cancel($session, $request->session()->getId(), $courseId, $slotId, (int) $match[1], $key, (string) $request->attributes->get('request_id'));
 
-        return response()->json($result)->header('Cache-Control', 'no-store')->header('ETag', '\"v'.(int) $result['slot_version'].'\"');
+        return response()->json($result)->header('Cache-Control', 'no-store')->header('ETag', '"v'.(int) $result['slot_version'].'"');
     }
 
     private function sessionId(Request $request): string
