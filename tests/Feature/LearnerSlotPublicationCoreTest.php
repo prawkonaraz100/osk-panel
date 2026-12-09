@@ -240,6 +240,10 @@ final class LearnerSlotPublicationCoreTest extends TestCase
 
         $cookieName = (string) config('session.cookie');
         $this->withUnencryptedCookie($cookieName, '')->withCredentials();
+        // The in-process test client reuses Laravel's singleton Store even with no cookie.
+        // Clear its in-memory attributes and select a fresh ID without destroying the other session.
+        app('session.store')->flush();
+        app('session.store')->setId(Str::random(40));
         $login = $this->postJson('/api/v1/auth/login', [
             'identifier' => $identifier,
             'password' => $password,
