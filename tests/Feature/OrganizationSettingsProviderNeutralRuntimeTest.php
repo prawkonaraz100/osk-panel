@@ -240,7 +240,7 @@ final class OrganizationSettingsProviderNeutralRuntimeTest extends TestCase
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->withHeader('If-Match', '"v1"')
-            ->patchJson('/api/v1/organization/learner-booking', ['enabled' => true])
+            ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
             ->assertOk()
             ->assertJsonPath('version', 2)
             ->assertJsonPath('learner_booking.enabled', true)
