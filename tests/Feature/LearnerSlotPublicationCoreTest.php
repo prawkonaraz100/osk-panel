@@ -53,6 +53,11 @@ final class LearnerSlotPublicationCoreTest extends TestCase
                 'starts_at' => '2026-12-10T10:00:00+01:00',
                 'ends_at' => '2026-12-10T11:00:00+01:00',
             ], (string) Str::uuid7());
+            $foreignSlot = $slots->create($foreign['session_id'], [
+                'starts_at' => '2026-12-10T12:00:00+01:00',
+                'ends_at' => '2026-12-10T13:00:00+01:00',
+            ], (string) Str::uuid7());
+            $foreignUrl = '/api/v1/availability-slots/'.$foreignSlot['id'].'/learner-publication';
             $url = '/api/v1/availability-slots/'.$slot['id'].'/learner-publication';
             $input = ['driving_category_id' => $categoryId];
             $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
@@ -61,12 +66,28 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             config(['learner_booking.enabled' => true]);
             $this->getJson($url)->assertUnauthorized();
 
-            $foreignSession = $this->loginStaff($foreign['user_id']);
-            $this->getJson($url)->assertNotFound();
-            $this->postJson($url, $input, $headers)->assertNotFound();
-            $this->assertDatabaseHas('auth_sessions', ['id' => $foreignSession, 'user_id' => $foreign['user_id']]);
+            // Login in separate cookie contexts; never replace the durable session binding.
+            [$foreignSession, $foreignCookie] = $this->loginStaff($foreign['user_id']);
+            $this->getJson($foreignUrl)->assertOk()->assertJsonPath('slot_id', $foreignSlot['id']);
+            [$staffSession, $staffCookie] = $this->loginStaff($actor['user_id']);
+            $this->getJson($url)->assertOk()->assertJsonPath('slot_id', $slot['id']);
+            $this->assertNotSame($staffSession, $foreignSession);
+            $this->assertNotSame($staffCookie, $foreignCookie);
+            $this->assertDatabaseHas('auth_sessions', ['id' => $foreignSession, 'user_id' => $foreign['user_id'], 'organization_membership_id' => $foreign['membership_id'], 'revoked_at' => null]);
+            $this->assertDatabaseHas('auth_sessions', ['id' => $staffSession, 'user_id' => $actor['user_id'], 'organization_membership_id' => $actor['membership_id'], 'revoked_at' => null]);
 
-            $staffSession = $this->loginStaff($actor['user_id']);
+            $cookieName = (string) config('session.cookie');
+            $this->getJson($foreignUrl)->assertNotFound()->assertJsonPath('error.code', 'RESOURCE_NOT_FOUND');
+            $this->postJson($foreignUrl, $input, $headers)->assertNotFound();
+            $this->withUnencryptedCookie($cookieName, $foreignCookie);
+            $this->getJson($url)->assertNotFound()->assertJsonPath('error.code', 'RESOURCE_NOT_FOUND');
+            $this->postJson($url, $input, $headers)->assertNotFound();
+            $this->getJson($foreignUrl)->assertOk();
+            $this->withUnencryptedCookie($cookieName, '');
+            $this->getJson($url)->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHENTICATED');
+            $this->postJson($url, $input, $headers)->assertUnauthorized();
+            $this->withUnencryptedCookie($cookieName, $staffCookie);
+            $this->getJson($url)->assertOk();
             $sessionHash = (string) DB::table('auth_sessions')->where('id', $staffSession)->value('token_or_framework_session_hash');
             DB::table('auth_sessions')->where('id', $staffSession)->update([
                 'token_or_framework_session_hash' => hash('sha256', (string) Str::uuid7()),
@@ -200,7 +221,8 @@ final class LearnerSlotPublicationCoreTest extends TestCase
         }
     }
 
-    private function loginStaff(string $userId): string
+    /** @return array{string,string} */
+    private function loginStaff(string $userId): array
     {
         $identifier = Str::uuid7().'@example.test';
         $password = str_repeat('x', 16);
@@ -216,16 +238,17 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             'revoked_at' => null,
         ]);
 
+        $cookieName = (string) config('session.cookie');
+        $this->withUnencryptedCookie($cookieName, '')->withCredentials();
         $login = $this->postJson('/api/v1/auth/login', [
             'identifier' => $identifier,
             'password' => $password,
         ])->assertOk();
-        $cookieName = (string) config('session.cookie');
         $cookie = $login->getCookie($cookieName, false);
         $this->assertNotNull($cookie);
         $this->withUnencryptedCookie($cookieName, (string) $cookie->getValue())->withCredentials();
 
-        return (string) $login->json('id');
+        return [(string) $login->json('id'), (string) $cookie->getValue()];
     }
 
     /** @param callable():mixed $operation */
