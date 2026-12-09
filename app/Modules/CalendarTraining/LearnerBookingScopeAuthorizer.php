@@ -8,6 +8,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -118,6 +119,34 @@ final class LearnerBookingScopeAuthorizer
         }
 
         if (! Schema::hasTable('learner_booking_course_bindings')) {
+            // Keep the API response deliberately generic; the structured diagnostic
+            // is available only in the isolated local runtime's application log.
+            if (app()->environment('local') && getenv('OSK_BROWSER_E2E') === '1') {
+                $connection = DB::connection();
+                $probe = DB::selectOne(<<<'SQL'
+SELECT current_database() AS database_name,
+       current_schema() AS schema_name,
+       current_setting('search_path') AS search_path,
+       inet_server_addr()::text AS server_address,
+       inet_server_port() AS server_port,
+       (SELECT oid FROM pg_database WHERE datname = current_database()) AS database_oid,
+       to_regclass('learner_booking_course_bindings')::text AS visible_table,
+       to_regclass('public.learner_booking_course_bindings')::text AS public_table,
+       to_regclass('migrations')::text AS migrations_table,
+       EXISTS (
+           SELECT 1 FROM migrations
+           WHERE migration = '2026_12_09_000080_expand_learner_booking_course_bindings'
+       ) AS binding_migration_recorded
+SQL);
+                Log::warning('browser_learner_booking_schema_probe_failed', [
+                    'connection' => $connection->getName(),
+                    'database' => $connection->getDatabaseName(),
+                    'driver' => $connection->getDriverName(),
+                    'host' => $connection->getConfig('host'),
+                    'port' => $connection->getConfig('port'),
+                    'probe' => $probe,
+                ]);
+            }
             throw new ResourceDomainException('LEARNER_BOOKING_UNAVAILABLE', 503, 'Learner booking schema is not available.');
         }
 

@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
+use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\FoundationSchema;
 
@@ -15,7 +20,7 @@ $app->make(Kernel::class)->bootstrap();
 
 // This is a standalone CLI harness, never an HTTP endpoint or production migration path.
 if (getenv('OSK_BROWSER_E2E') !== '1'
-    || ! $app->environment('local')
+    || $app->environment('local') === false
     || config('database.default') !== 'pgsql'
     || config('database.connections.pgsql.host') !== '127.0.0.1'
     || config('database.connections.pgsql.database') !== 'osk_panel'
@@ -24,24 +29,106 @@ if (getenv('OSK_BROWSER_E2E') !== '1'
     throw new RuntimeException('Browser bootstrap requires an explicitly enabled, empty, local test database.');
 }
 
-FoundationSchema::ensureMigrated();
-FoundationSchema::ensureStudentProgressMigrated();
+try {
+    FoundationSchema::ensureMigrated();
 
-if (Artisan::call('db:seed', ['--force' => true]) !== 0) {
-    throw new RuntimeException('Browser fixture seeding failed: '.Artisan::output());
-}
-
-// Exercise the real controlled migration in the isolated browser database only.
-$publicationPlan = app(Stage5LearnerSlotPublicationMigrationPlan::class);
-foreach (['preflight', 'expand', 'validate'] as $phase) {
-    if (Artisan::call('migration:stage5:learner-slot-publication:controlled', [
-        '--plan' => $publicationPlan->identity(),
-        '--execution' => $publicationPlan->executionIdentity(),
-        '--phase' => $phase,
+    // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
+    // must precede FoundationSchema's explicit training candidate-key write;
+    // the later Stage-4 write-fence phase accepts that exact idempotent key.
+    $stage4Plan = app(MigrationPlan::class);
+    if (Artisan::call('migration:controlled', [
+        '--plan' => $stage4Plan->identity(),
+        '--execution' => $stage4Plan->executionIdentity(),
+        '--phase' => 'preflight',
         '--force' => true,
     ]) !== 0) {
-        throw new RuntimeException('Browser publication fixture migration failed: '.Artisan::output());
+        throw new RuntimeException('Browser Stage-4 preflight failed: '.Artisan::output());
     }
-}
 
-echo "BROWSER_E2E_BOOTSTRAP=PASS\n";
+    FoundationSchema::ensureStudentProgressMigrated();
+
+    foreach (['write_fence', 'backfill', 'reconcile', 'validate'] as $phase) {
+        if (Artisan::call('migration:controlled', [
+            '--plan' => $stage4Plan->identity(),
+            '--execution' => $stage4Plan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser Stage-4 baseline '.$phase.' failed: '.Artisan::output());
+        }
+    }
+
+    if (Artisan::call('db:seed', ['--force' => true]) !== 0) {
+        throw new RuntimeException('Browser fixture seeding failed: '.Artisan::output());
+    }
+
+    // Exercise the real controlled migration in the isolated browser database only.
+    $publicationPlan = app(Stage5LearnerSlotPublicationMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:learner-slot-publication:controlled', [
+            '--plan' => $publicationPlan->identity(),
+            '--execution' => $publicationPlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser publication fixture migration failed: '.Artisan::output());
+        }
+    }
+
+    // Apply learner-only extensions in declared dependency order. Publication
+    // alone is insufficient: booking history and learner audit writes require
+    // their own explicitly controlled schemas.
+    foreach ([
+        Stage5LearnerAuditMigrationPlan::class => 'migration:stage5:learner-audit:controlled',
+        Stage5LearnerBookingCourseBindingMigrationPlan::class => 'migration:stage5:learner-booking-course-binding:controlled',
+    ] as $planClass => $command) {
+        $plan = app($planClass);
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            if (Artisan::call($command, [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]) !== 0) {
+                throw new RuntimeException('Browser learner schema migration failed: '.Artisan::output());
+            }
+        }
+    }
+
+    // Fail at bootstrap rather than letting the learner UI collapse a missing
+    // schema into a generic HTTP 503 several steps later in Chromium.
+    foreach ([
+        'learner_slot_publications' => Schema::hasTable('learner_slot_publications'),
+        'learner_booking_course_bindings' => Schema::hasTable('learner_booking_course_bindings'),
+        'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
+    ] as $object => $present) {
+        if ($present === false) {
+            throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');
+        }
+    }
+
+    $databaseIdentity = DB::selectOne(<<<'SQL'
+SELECT current_database() AS database_name,
+       current_schema() AS schema_name,
+       current_setting('search_path') AS search_path,
+       inet_server_addr()::text AS server_address,
+       inet_server_port() AS server_port,
+       (SELECT oid FROM pg_database WHERE datname = current_database()) AS database_oid,
+       to_regclass('public.learner_booking_course_bindings')::text AS binding_table,
+       EXISTS (
+           SELECT 1 FROM migrations
+           WHERE migration = '2026_12_09_000080_expand_learner_booking_course_bindings'
+       ) AS binding_migration_recorded
+SQL);
+    Log::info('browser_learner_schema_bootstrap', [
+        'connection' => DB::connection()->getName(),
+        'configured_host' => DB::connection()->getConfig('host'),
+        'configured_port' => DB::connection()->getConfig('port'),
+        'identity' => $databaseIdentity,
+    ]);
+
+    echo "BROWSER_E2E_BOOTSTRAP=PASS\n";
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'Browser bootstrap failed: '.$exception::class.': '.$exception->getMessage()."\n");
+    exit(1);
+}
