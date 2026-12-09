@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
@@ -65,11 +66,11 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($url)->assertNotFound();
             config(['learner_booking.enabled' => true]);
-            $this->assertFalse(app(\App\Modules\CalendarTraining\LearnerBookingFeatureAccess::class)
+            $this->assertFalse(app(LearnerBookingFeatureAccess::class)
                 ->isEnabledForOrganization($actor['organization_id']));
             DB::table('organization_settings')->whereIn('organization_id', [$actor['organization_id'], $foreign['organization_id']])
                 ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
-            $this->assertTrue(app(\App\Modules\CalendarTraining\LearnerBookingFeatureAccess::class)
+            $this->assertTrue(app(LearnerBookingFeatureAccess::class)
                 ->isEnabledForOrganization($actor['organization_id']));
             $this->getJson($url)->assertUnauthorized();
 
