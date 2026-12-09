@@ -5,6 +5,7 @@ namespace App\Modules\CalendarTraining;
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
