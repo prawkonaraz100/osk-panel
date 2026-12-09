@@ -23,6 +23,11 @@ final class DashboardUiContractTest extends TestCase
         $this->assertStringContainsString('Dostępne licencje', $dashboard);
         $this->assertStringContainsString('Dostępne egzaminy', $dashboard);
         $this->assertStringContainsString('Powiadomienia', $dashboard);
+        $this->assertStringContainsString("api<NotificationList>('/api/v1/notifications?per_page=20')", $dashboard);
+        $this->assertStringContainsString("'/api/v1/notifications/' + encodeURIComponent(item.id) + '/read'", $dashboard);
+        $this->assertStringContainsString('markNotificationRead(item)', $dashboard);
+        $this->assertStringContainsString('Oznacz jako przeczytane', $dashboard);
+        $this->assertStringContainsString('Ostatnia aktywność OSK', $dashboard);
         $this->assertStringContainsString('Pełny kalendarz', $dashboard);
         $this->assertStringContainsString('href="/kalendarz?action=create"', $dashboard);
         $this->assertStringContainsString("setCalendarView('month')", $dashboard);
