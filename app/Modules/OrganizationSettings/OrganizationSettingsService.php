@@ -145,15 +145,14 @@ final class OrganizationSettingsService
             return [
                 'version' => (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
                 'learner_booking' => $this->learnerBookingSettingsProjection(
-                    $organizationId, $actor['id'], (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
-                    $enabled,
+                    $organizationId, $actor['id'], $enabled,
                 ),
             ];
         });
     }
 
     /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool} */
-    private function learnerBookingSettingsProjection(string $organizationId, string $membershipId, int $version, ?bool $knownEnabled = null): array
+    private function learnerBookingSettingsProjection(string $organizationId, string $membershipId, ?bool $knownEnabled = null): array
     {
         if ($knownEnabled === null) {
             $preferences = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
@@ -508,7 +507,7 @@ final class OrganizationSettingsService
 
         return [
             'version' => (int) $settings->version,
-            'learner_booking' => $this->learnerBookingSettingsProjection($organizationId, (string) DB::table('organization_memberships')->where('organization_id', $organizationId)->where('user_id', $userId)->where('status', 'active')->value('id'), (int) $settings->version),
+            'learner_booking' => $this->learnerBookingSettingsProjection($organizationId, (string) DB::table('organization_memberships')->where('organization_id', $organizationId)->where('user_id', $userId)->where('status', 'active')->value('id')),
             'basic_data' => [
                 'first_name' => (string) $user->first_name,
                 'last_name' => (string) $user->last_name,
