@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "extension_id": "learner_booking_course_binding_v1",
+  "source": {
+    "authority_path": "specs/database/learner-booking-course-binding-extension.yml",
+    "authority_git_blob": "41a7bd02d3ce50f357083cb49bbb885855e32bbf"
+  },
+  "preserved_learner_audit": {
+    "plan_identity": "1484beecec797f14a9a1968a809198c42e575c8d",
+    "execution_identity": "219c54af5caf96367c03a8b643487fe4b1075f40"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "advisory_lock_keys": [
+      519662,
+      5001
+    ],
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS",
+      "type": "table",
+      "object_name": "learner_booking_course_bindings",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
