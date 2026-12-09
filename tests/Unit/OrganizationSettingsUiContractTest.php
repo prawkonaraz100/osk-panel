@@ -12,8 +12,12 @@ final class OrganizationSettingsUiContractTest extends TestCase
         $app = (string) file_get_contents($root.'/resources/js/App.vue');
         $workspace = (string) file_get_contents($root.'/resources/js/modules/OrganizationSettings/SettingsWorkspace.vue');
         $routes = (string) file_get_contents($root.'/routes/web.php');
+        $bookingConfig = (string) file_get_contents($root.'/config/learner_booking.php');
 
         self::assertStringContainsString("Route::view('/ustawienia', 'app');", $routes);
+        self::assertStringContainsString("env('LEARNER_BOOKING_ENABLED', false)", $bookingConfig);
+        self::assertStringContainsString('isEnabledForCurrentSession', $routes);
+        self::assertStringContainsString('LearnerBookingFeatureAccess', $routes);
         self::assertStringContainsString("window.location.pathname === '/ustawienia'", $app);
         self::assertStringContainsString('<SettingsWorkspace v-else-if="isSettingsRoute" />', $app);
 
@@ -36,6 +40,7 @@ final class OrganizationSettingsUiContractTest extends TestCase
         self::assertStringContainsString('window.confirm', $workspace);
         self::assertStringContainsString('learnerBooking.can_manage', $workspace);
         self::assertStringContainsString('learnerBooking.global_enabled', $workspace);
+        self::assertStringContainsString('learnerBooking_enabled', $workspace) === false;
         self::assertStringContainsString('Włącz rezerwacje kursantów', $workspace);
     }
 }
