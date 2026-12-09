@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 final class AvailabilityFormalizationService
@@ -55,10 +56,20 @@ final class AvailabilityFormalizationService
             $requestId,
             $expectedTag,
         ): array {
+            // Preserve the established course-before-slot lock order. The
+            // immutable binding is read again after acquiring the slot lock.
+            $binding = $this->bookingBinding($membership['organization_id'], $slotId);
+            $selectedCourseId = $explicitCourseId;
+            if ($binding !== null) {
+                if ($explicitCourseId !== null && $explicitCourseId !== (string) $binding->course_enrollment_id) {
+                    throw ResourceDomainException::conflict('Learner booking is bound to another CourseEnrollment.');
+                }
+                $selectedCourseId = (string) $binding->course_enrollment_id;
+            }
             $course = $this->lockedEligibleCourse(
                 $membership['organization_id'],
                 $studentId,
-                $explicitCourseId,
+                $selectedCourseId,
             );
 
             $slot = DB::table('availability_slots')
@@ -71,6 +82,12 @@ final class AvailabilityFormalizationService
             }
             $this->assertFormalizableSlot($slot, $studentId);
             $this->assertSlotVersion($slot, $expectedTag);
+            $currentBinding = $this->bookingBinding($membership['organization_id'], $slotId);
+            if ($currentBinding !== null
+                && ((string) $currentBinding->course_enrollment_id !== (string) $course->id
+                    || (string) $currentBinding->student_id !== $studentId)) {
+                throw ResourceDomainException::conflict('Learner booking course binding changed or does not match.');
+            }
 
             $instructorId = $this->nullableUuid($slot->instructor_id);
             if ($instructorId === null) {
@@ -268,6 +285,18 @@ final class AvailabilityFormalizationService
                 'version' => (int) $session->version,
             ],
         ];
+    }
+
+    private function bookingBinding(string $organizationId, string $slotId): ?\stdClass
+    {
+        if (! Schema::hasTable('learner_booking_course_bindings')) {
+            return null;
+        }
+
+        return DB::table('learner_booking_course_bindings')
+            ->where('organization_id', $organizationId)
+            ->where('availability_slot_id', $slotId)
+            ->first();
     }
 
     private function lockedEligibleCourse(
