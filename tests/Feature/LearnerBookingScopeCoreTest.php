@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\CalendarTraining\AvailabilityFormalizationService;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
+use App\Modules\CalendarTraining\LearnerBookingReminderService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerBookingService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
@@ -516,6 +517,22 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertJsonPath('previous_slot_id', $slot['id'])->assertJsonPath('status', 'booked');
             $this->postJson($rescheduleUrl, $reschedulePayload, $rescheduleHeaders)->assertOk()->assertExactJson($moved->json());
             $this->assertDatabaseCount('notifications', 3);
+            $reminders = app(LearnerBookingReminderService::class);
+            $this->assertSame(0, $reminders->run());
+            CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T14:00:00+02:00'));
+            config(['learner_booking.enabled' => false]);
+            $this->assertSame(0, $reminders->run());
+            config(['learner_booking.enabled' => true]);
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => false]])]);
+            $this->assertSame(0, $reminders->run());
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+            $this->assertSame(1, $reminders->run());
+            $this->assertSame(0, $reminders->run());
+            $this->assertSame(1, DB::table('notifications')->where('type', 'learner_booking.reminder')
+                ->where('organization_membership_id', $instructorMembership)
+                ->where('payload->slot_id', $newSlot['id'])->count());
             $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'cancelled', 'booked_student_id' => null, 'version' => 3]);
             $this->assertDatabaseHas('availability_slots', ['id' => $newSlot['id'], 'status' => 'booked', 'booked_student_id' => $course['student_id'], 'version' => 2]);
             $this->assertDatabaseCount('learner_booking_course_bindings', 2);
@@ -526,12 +543,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertHeader('ETag', '"v3"')
                 ->assertJsonPath('status', 'cancelled');
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()->assertExactJson($cancelled->json());
-            $this->assertDatabaseCount('notifications', 4);
-            $this->assertSame(4, DB::table('notifications')->where('organization_id', $actor['organization_id'])
+            $this->assertDatabaseCount('notifications', 5);
+            $this->assertSame(0, $reminders->run());
+            $this->assertSame(5, DB::table('notifications')->where('organization_id', $actor['organization_id'])
                 ->where('organization_membership_id', $instructorMembership)->where('user_id', $instructorUser)->count());
             $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.booked')->count());
             $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.cancelled')->count());
-            $this->assertSame(4, DB::table('notifications')->distinct()->count('source_event_id'));
+            $this->assertSame(5, DB::table('notifications')->distinct()->count('source_event_id'));
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonPath('items.0.status', 'cancelled');
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $slot['id']]);
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $newSlot['id']]);
