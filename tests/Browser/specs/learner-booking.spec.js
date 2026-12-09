@@ -73,6 +73,12 @@ test('learner books and cancels a published slot through the real self-service U
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
+  const learnerCannotChangeOskSetting = await page.request.patch('/api/v1/organization/learner-booking', {
+    headers: { 'If-Match': '"v2"' },
+    data: { enabled: false },
+  })
+  expect(learnerCannotChangeOskSetting.status()).toBe(401)
+
   await page.goto('/moje-jazdy')
 
   await expect(page.getByRole('heading', { name: 'Moje jazdy' })).toBeVisible()
