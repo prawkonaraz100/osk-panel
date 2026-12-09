@@ -136,8 +136,8 @@ final class OrganizationSettingsService
                 $this->auditOutbox->recordOrganizationEvent(
                     $organizationId, $actor['id'], $actor['user_id'],
                     'organization.settings.updated', 'organization', $organizationId, $requestId,
-                    ['fields' => ['learner_booking_enabled'], 'version' => (int) $settings->version],
-                    ['fields' => ['learner_booking_enabled'], 'version' => $newVersion],
+                    ['fields' => ['learner_booking_enabled='.($beforeEnabled ? 'true' : 'false')], 'version' => (int) $settings->version],
+                    ['fields' => ['learner_booking_enabled='.($enabled ? 'true' : 'false')], 'version' => $newVersion],
                 );
             }
 
