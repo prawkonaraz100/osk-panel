@@ -7,7 +7,7 @@ type CoursePage = { items: Course[]; next_cursor: string | null }
 type TimeRange = { starts_at: string; ends_at: string; duration_minutes: number }
 type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version: number }
 type Lesson = TimeRange & { id: string }
-type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; status: string; created_at: string }
+type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; slot_version: number; status: string; created_at: string }
 type BookingPage = { items: Booking[]; next_cursor: string | null }
 type Page<T> = { items: T[]; truncated: boolean }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
@@ -29,6 +29,7 @@ const error = ref('')
 const blocked = ref(true)
 const selected = computed(() => courses.value.find(course => course.id === courseId.value))
 const pending = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
+const pendingCancel = ref<{ courseId: string; item: Booking; key: string } | null>(null)
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 const timeFormat = new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 
@@ -124,6 +125,36 @@ async function loadSchedule(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+async function cancelBooking(item: Booking): Promise<void> {
+  if (loading.value || booking.value || pendingCancel.value || item.status !== 'booked') return
+  if (!window.confirm('Anulować rezerwację: ' + dateLabel(item) + '?')) return
+  pendingCancel.value = { courseId: courseId.value, item, key: crypto.randomUUID() }
+  await submitCancellation()
+}
+async function submitCancellation(): Promise<void> {
+  const operation = pendingCancel.value
+  if (!operation || booking.value) return
+  booking.value = true
+  blocked.value = true
+  error.value = ''
+  try {
+    await api(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.item.slot_id) + '/cancel', {
+      method: 'POST',
+      headers: { 'If-Match': '"v' + operation.item.slot_version + '"', 'Idempotency-Key': operation.key },
+    })
+    pendingCancel.value = null
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
+      pendingCancel.value = null
+      if (!requireLogin(caught)) error.value = describeError(caught)
+    } else {
+      error.value = 'Nie potwierdzono anulowania. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+    }
+  } finally {
+    booking.value = false
+  }
+  if (!pendingCancel.value) await loadSchedule()
 }
 async function loadMoreBookings(): Promise<void> {
   if (!bookingCursor.value || loading.value || booking.value || !selected.value) return
@@ -319,6 +350,14 @@ onMounted(() => {
               <strong>{{ dateLabel(item) }}</strong>
               <span>{{ item.duration_minutes }} min · {{ item.status === 'booked' ? 'Zarezerwowana' : item.status }}</span>
               <small>Rezerwacja: {{ dateFormat.format(new Date(item.created_at)) }}</small>
+              <button
+                v-if="item.status === 'booked' && new Date(item.starts_at).getTime() > Date.now()"
+                type="button"
+                :disabled="loading || booking"
+                @click="cancelBooking(item)"
+              >
+                Anuluj rezerwację
+              </button>
             </article>
             <button
               v-if="bookingCursor"
