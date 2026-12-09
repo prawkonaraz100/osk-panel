@@ -87,6 +87,79 @@ components:
           schema: { $ref: '#/components/schemas/OperationAccepted' }
 
   schemas:
+    LearnerCourse:
+      type: object
+      additionalProperties: false
+      required: [id, school_name, driving_category_code, training_type, started_at]
+      properties:
+        id: { type: string, format: uuid }
+        school_name: { type: string }
+        driving_category_code: { type: string }
+        training_type: { type: string }
+        started_at: { type: string, format: date-time }
+    LearnerOffer:
+      type: object
+      additionalProperties: false
+      required: [publication_id, slot_id, slot_version, starts_at, ends_at, duration_minutes]
+      properties:
+        publication_id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        slot_version: { type: integer, minimum: 1 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        duration_minutes: { type: integer, minimum: 1 }
+    LearnerUpcomingSession:
+      type: object
+      additionalProperties: false
+      required: [id, starts_at, ends_at, duration_minutes]
+      properties:
+        id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        duration_minutes: { type: integer, minimum: 1 }
+    LearnerBookingReceipt:
+      type: object
+      additionalProperties: false
+      required: [publication_id, slot_id, slot_version, starts_at, ends_at, duration_minutes, course_enrollment_id, status]
+      properties:
+        publication_id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        slot_version: { type: integer, minimum: 1 }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        duration_minutes: { type: integer, minimum: 1 }
+        course_enrollment_id: { type: string, format: uuid }
+        status: { type: string, const: booked }
+    LearnerCoursePage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/LearnerCourse' }
+        next_cursor: { type: [string, 'null'], format: uuid }
+    LearnerOfferPage:
+      type: object
+      additionalProperties: false
+      required: [items, truncated]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/LearnerOffer' }
+        truncated: { type: boolean }
+    LearnerUpcomingPage:
+      type: object
+      additionalProperties: false
+      required: [items, truncated]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/LearnerUpcomingSession' }
+        truncated: { type: boolean }
     ErrorEnvelope:
       type: object
       required: [error]
