@@ -35,9 +35,9 @@ final class ReconciliationPolicyContractTest extends TestCase
     {
         $source = file_get_contents(base_path('app/Modules/AuditNotification/AtomicAuditOutbox.php'));
         $this->assertIsString($source);
-        // All three public actor entry points now share one writer; persisted due times
-        // for each actor are verified in AuditOutboxFoundationTest.
+        // All four public actor entry points now share one writer; persisted due times
+        // are verified in AuditOutboxFoundationTest and LearnerBookingScopeCoreTest.
         $this->assertSame(1, substr_count($source, '\'next_attempt_at\' => $now'));
-        $this->assertSame(3, substr_count($source, 'return $this->record('));
+        $this->assertSame(4, substr_count($source, 'return $this->record('));
     }
 }

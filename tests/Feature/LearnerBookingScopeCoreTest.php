@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
@@ -114,6 +115,49 @@ final class LearnerBookingScopeCoreTest extends TestCase
             }
             DB::table('audit_logs')->insert($row);
             $this->assertSame($before + 1, DB::table('audit_logs')->count());
+            $writer = app(AtomicAuditOutbox::class);
+            $identity = app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($learner['session_id'], $learner['framework_id'], $course['id']);
+            $requestId = (string) Str::uuid7();
+            $eventsBefore = DB::table('domain_events')->count();
+            $outboxBefore = DB::table('outbox_messages')->count();
+            $write = fn (string $organizationId): array => $writer->recordLearnerEvent(
+                $organizationId, $identity['user_id'], $identity['learner_account_id'],
+                'organization.settings.updated', 'organization', $actor['organization_id'], $requestId,
+                ['fields' => ['phone'], 'version' => 1], ['fields' => ['phone'], 'version' => 2],
+            );
+
+            try {
+                DB::transaction(fn () => $write($foreign['organization_id']));
+                $this->fail('Cross-tenant audit identity must be rejected.');
+            } catch (QueryException $exception) {
+                $this->assertSame('23503', (string) $exception->getCode());
+            }
+            $this->assertSame($before + 1, DB::table('audit_logs')->count());
+            $this->assertSame($eventsBefore, DB::table('domain_events')->count());
+            $this->assertSame($outboxBefore, DB::table('outbox_messages')->count());
+
+            $ids = $write($actor['organization_id']);
+            $this->assertDatabaseHas('audit_logs', [
+                'id' => $ids['audit_log_id'],
+                'actor_kind' => 'learner',
+                'organization_id' => $actor['organization_id'],
+                'actor_user_id' => $learner['user_id'],
+                'actor_organization_membership_id' => null,
+                'actor_learner_account_id' => $accountId,
+                'request_id' => $requestId,
+            ]);
+            $this->assertDatabaseHas('domain_events', [
+                'id' => $ids['domain_event_id'],
+                'required_audit_log_id' => $ids['audit_log_id'],
+                'organization_id' => $actor['organization_id'],
+            ]);
+            $outbox = DB::table('outbox_messages')->where('id', $ids['outbox_message_id'])->firstOrFail();
+            $this->assertSame($ids['domain_event_id'], $outbox->domain_event_id);
+            $this->assertSame($outbox->created_at, $outbox->next_attempt_at);
+            $this->assertSame('pending', $outbox->publication_state);
+            $this->assertSame($before + 2, DB::table('audit_logs')->count());
+            $this->assertSame($eventsBefore + 1, DB::table('domain_events')->count());
+            $this->assertSame($outboxBefore + 1, DB::table('outbox_messages')->count());
         } finally {
             DB::rollBack();
         }
