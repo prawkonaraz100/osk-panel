@@ -36,7 +36,7 @@ async function logout(): Promise<void> {
     await api<void>('/api/v1/auth/logout', { method: 'POST' })
     window.location.replace('/login?return_url=%2Fmoje-jazdy')
   } catch (caught: unknown) {
-    error.value = describeError(caught)
+    if (!requireLogin(caught)) error.value = describeError(caught)
   } finally {
     signingOut.value = false
   }
@@ -46,6 +46,13 @@ function dateLabel(range: TimeRange): string {
 }
 function coursePath(id: string): string {
   return '/api/v1/learner/courses/' + encodeURIComponent(id)
+}
+function requireLogin(caught: unknown): boolean {
+  if (caught instanceof ApiError && caught.status === 401) {
+    window.location.assign('/login?return_url=%2Fmoje-jazdy')
+    return true
+  }
+  return false
 }
 function describeError(caught: unknown): string {
   if (caught instanceof ApiError) {
