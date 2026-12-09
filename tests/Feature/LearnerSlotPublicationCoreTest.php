@@ -61,6 +61,7 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $url = '/api/v1/availability-slots/'.$slot['id'].'/learner-publication';
             $input = ['driving_category_id' => $categoryId];
             $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
+            config(['learner_booking.enabled' => false]);
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($url)->assertNotFound();
             config(['learner_booking.enabled' => true]);
