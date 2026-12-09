@@ -32,6 +32,21 @@ final class LearnerBookingController
         ))->header('Cache-Control', 'no-store');
     }
 
+    public function bookings(Request $request, string $courseId): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $input = $this->validateFields($request->query(), [
+            'after' => ['sometimes', 'uuid'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ]);
+
+        return response()->json($this->scope->listBookings(
+            $session, $request->session()->getId(), $courseId,
+            isset($input['after']) ? (string) $input['after'] : null,
+            (int) ($input['limit'] ?? 50),
+        ))->header('Cache-Control', 'no-store');
+    }
+
     public function offers(Request $request, string $courseId): JsonResponse
     {
         $session = $this->sessionId($request);
