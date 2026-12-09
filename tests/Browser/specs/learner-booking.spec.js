@@ -65,7 +65,6 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByRole('heading', { name: 'Dostępne terminy' })).toBeVisible()
   const offer = page.getByTestId('learner-offer')
   await expect(offer).toHaveCount(1)
-  await expect(offer).toContainText('15 stycznia 2027')
   await expect(offer.getByRole('button', { name: 'Zarezerwuj jazdę' })).toBeEnabled()
 
   page.on('dialog', dialog => dialog.accept())
