@@ -350,3 +350,15 @@ learner_slot_publication_preflight_own_product:
   preview_is_not_publication_or_reservation: true
   durable_opt_in_and_public_api: deferred
   acceptance: AvailabilitySlotCoreTest
+
+learner_slot_publication_schema_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: registered_optional_schema_only
+  authority: specs/database/learner-slot-publication-migration-extension.yml
+  visibility: explicit_unwithdrawn_publication_with_current_slot_version_and_current_eligibility
+  historical_publication_identity: uuid
+  default_existing_slots: private
+  no_slot_claims_or_training_credit: true
+  runtime_publication_command: deferred
+  learner_read_and_booking_routes: deferred
+  acceptance: Stage5LearnerSlotPublicationMigrationTest

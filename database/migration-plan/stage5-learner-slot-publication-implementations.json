@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_identity": "d68ed3b481ccbee6e27f6706ff457622827d79e28eea0befd806ad2b2fd75056",
+  "execution_identity": "701616b4f65394e9733d73577d8cf162cd91c12bcc1961a3b5938aa4673ba2d5",
+  "stage5_root": "database/migrations/stage5/learner-slot-publication",
+  "implemented_steps": [
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/learner-slot-publication/preflight/S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS/2026_12_09_000010_preflight_learner_slot_publications.php",
+      "migration_name": "2026_12_09_000010_preflight_learner_slot_publications",
+      "file_git_blob": "faa165d72f162a9bee7408cea0dd145b434cfc2f",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/learner-slot-publication/expand/S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS/2026_12_09_000020_expand_learner_slot_publications.php",
+      "migration_name": "2026_12_09_000020_expand_learner_slot_publications",
+      "file_git_blob": "0b559c358e27164d634bf26824072cadfec30eb3",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/learner-slot-publication/validate/S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS/2026_12_09_000030_validate_learner_slot_publications.php",
+      "migration_name": "2026_12_09_000030_validate_learner_slot_publications",
+      "file_git_blob": "8bef4182ee886aab40d03f3b4b28c5bc9206c6c2",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

@@ -1,0 +1,65 @@
+meta:
+  extension_id: learner_slot_publication_v1
+  confidence: OWN_PRODUCT_DECISION
+  status: schema_only_not_activated
+  authority_doc: docs/learner-booking-authorization.md
+
+frozen_baselines:
+  stage4:
+    plan_identity: d2fd6bc999dc2a5ee024e9b91bf00f5a5dad29575554a0ba42eba67107c23f10
+    execution_identity: 82da84d3efb312d78b432ad6081491c04b03569a0f250722d6befc11ca233712
+  student_progress:
+    plan_identity: d844b3e5c74844e6e9a357aa3271ff9b68bac93dc7fdcd6fa28d3ab44b9c978a
+    execution_identity: ae158ce5aad8ffb6ba84b12ce56ec3fe9ff6b16b87b77dea965ad2cc8d332389
+
+execution_control:
+  root: database/migrations/stage5/learner-slot-publication
+  default_laravel_migrate_discovery: false
+  shared_postgres_advisory_lock: [519662, 5001]
+  separate_plan_registry_required: true
+  separate_implementation_registry_required: true
+  automatic_destructive_down: forbidden
+  restart_classification: manual_review
+
+nodes:
+  - node_id: S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS
+    object_type: table
+    object_name: learner_slot_publications
+    phases: [preflight, expand, validate]
+
+publication_contract:
+  primary_key: id_uuid
+  exact_columns: [id, organization_id, availability_slot_id, slot_version, driving_category_id, published_by_membership_id, published_at, withdrawn_by_membership_id, withdrawn_at]
+  version_check: slot_version_gte_1
+  supporting_candidate_keys:
+    - {table: availability_slots, name: availability_slot_candidate_key_org_id, columns: [organization_id, id]}
+    - {table: organization_memberships, name: organization_membership_candidate_key_org_id, columns: [organization_id, id]}
+  exact_foreign_keys:
+    - {columns: [organization_id, availability_slot_id], target: "availability_slots[organization_id,id]"}
+    - {columns: [organization_id, published_by_membership_id], target: "organization_memberships[organization_id,id]"}
+    - {columns: [organization_id, withdrawn_by_membership_id], target: "organization_memberships[organization_id,id]"}
+    - {columns: [driving_category_id], target: "driving_categories[id]"}
+  foreign_key_update_delete: RESTRICT
+  one_unwithdrawn_publication_per_slot:
+    unique: [organization_id, availability_slot_id]
+    where: withdrawn_at_is_null
+  withdrawal: paired_actor_timestamp_not_before_publication
+  history: immutable_except_one_terminal_withdrawal
+  delete: forbidden
+  automatic_legacy_publication: forbidden
+  effective_visibility_requires:
+    - unwithdrawn_publication
+    - slot_version_equals_current_slot_version
+    - currently_available_unbooked_slot
+    - current_course_category_and_tenant_match
+    - current_resource_eligibility_and_no_conflicts
+  next_publish_after_edit: explicitly_withdraw_old_row_then_insert_new_row_in_one_transaction
+  booking_token: publication_id_and_current_slot_version
+  database_schema_is_not_learner_authorization: true
+
+non_scope:
+  public_routes: false
+  publication_service: false
+  learner_booking_mutation: false
+  production_activation: false
+  PKK_PWPW_runtime: false

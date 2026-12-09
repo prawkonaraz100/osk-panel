@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "extension_id": "learner_slot_publication_v1",
+  "plan_identity": "d68ed3b481ccbee6e27f6706ff457622827d79e28eea0befd806ad2b2fd75056",
+  "source": {
+    "authority_path": "specs/database/learner-slot-publication-migration-extension.yml",
+    "authority_git_blob": "1a79cf67866ef1f6c0a5dc06155630e7988a67e0",
+    "extension_contract_version": 1,
+    "phase_contract_version": 1
+  },
+  "preserved_student_progress": {
+    "plan_identity": "d844b3e5c74844e6e9a357aa3271ff9b68bac93dc7fdcd6fa28d3ab44b9c978a",
+    "execution_identity": "ae158ce5aad8ffb6ba84b12ce56ec3fe9ff6b16b87b77dea965ad2cc8d332389"
+  },
+  "phase_order": [
+    "expand",
+    "preflight",
+    "write_fence",
+    "backfill",
+    "reconcile",
+    "validate",
+    "contract"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "advisory_lock_keys": [
+      519662,
+      5001
+    ],
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-SLOT-PUBLICATIONS",
+      "type": "table",
+      "order": 10,
+      "object_name": "learner_slot_publications",
+      "requires": [],
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
