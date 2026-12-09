@@ -13,6 +13,16 @@ type ActivityItem = {
   safe_details: Record<string, unknown> | null
 }
 
+type NotificationItem = {
+  id: string
+  type: string
+  payload: Record<string, unknown>
+  read_at: string | null
+  created_at: string
+}
+
+type NotificationList = { data: NotificationItem[]; meta: { total: number; page: number; per_page: number; last_page: number } }
+
 type CalendarItem = {
   id: string
   event_type: string
@@ -49,6 +59,11 @@ const calendarView = ref<CalendarView>('month')
 // The cursor is a Warsaw civil date stored at UTC midnight, not a browser-local instant.
 const calendarCursor = ref(warsawToday())
 const calendarEvents = ref<CalendarItem[]>([])
+const notifications = ref<NotificationItem[]>([])
+const notificationTotal = ref(0)
+const notificationsLoading = ref(false)
+const notificationError = ref('')
+const markingRead = ref<string | null>(null)
 let calendarRequest = 0
 
 const period = computed(() => calendarPeriod(calendarCursor.value, calendarView.value))
@@ -68,7 +83,10 @@ const periodLabel = computed(() => {
   return formatter.format(calendarCursor.value)
 })
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadNotifications()
+})
 
 async function load(): Promise<void> {
   loading.value = true
@@ -93,6 +111,44 @@ function plannedAgenda(items: CalendarItem[]): CalendarItem[] {
   ).slice(0, 50)
 }
 
+async function loadNotifications(): Promise<void> {
+  notificationsLoading.value = true
+  notificationError.value = ''
+  try {
+    const result = await api<NotificationList>('/api/v1/notifications?per_page=20')
+    notifications.value = result.data.data
+    notificationTotal.value = result.data.meta.total
+  } catch (caught: unknown) {
+    notificationError.value = messageFor(caught, 'Nie udało się pobrać powiadomień.')
+  } finally {
+    notificationsLoading.value = false
+  }
+}
+
+async function markNotificationRead(item: NotificationItem): Promise<void> {
+  if (item.read_at || markingRead.value !== null) return
+  markingRead.value = item.id
+  notificationError.value = ''
+  try {
+    const result = await api<NotificationItem>('/api/v1/notifications/' + encodeURIComponent(item.id) + '/read', {
+      method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() },
+    })
+    notifications.value = notifications.value.map(current => current.id === item.id ? result.data : current)
+  } catch (caught: unknown) {
+    notificationError.value = messageFor(caught, 'Nie udało się oznaczyć powiadomienia jako przeczytanego.')
+  } finally {
+    markingRead.value = null
+  }
+}
+
+function notificationTitle(item: NotificationItem): string {
+  const labels: Record<string, string> = {
+    'availability.slot.booked': 'Zarezerwowano termin jazdy',
+    'availability.slot.cancelled': 'Anulowano termin jazdy',
+    'availability.slot.rescheduled': 'Zmieniono termin jazdy',
+  }
+  return labels[item.type] ?? 'Powiadomienie'
+}
 async function loadCalendar(): Promise<void> {
   const request = ++calendarRequest
   calendarLoading.value = true
@@ -493,6 +549,28 @@ function messageFor(caught: unknown, fallback: string): string {
               </div>
             </div>
 
+            <div class="notification-section">
+              <div class="notification-heading">
+                <strong>Powiadomienia</strong>
+                <span v-if="notificationTotal > 0">{{ notificationTotal }} łącznie</span>
+              </div>
+              <p v-if="notificationError" class="notification-error" role="status">{{ notificationError }}</p>
+              <div v-if="notificationsLoading" class="notification-empty">Ładowanie powiadomień…</div>
+              <div v-else-if="notifications.length" class="notification-feed">
+                <article v-for="item in notifications" :key="item.id" class="notification-item" :class="{ unread: !item.read_at }">
+                  <div class="notification-copy">
+                    <strong>{{ notificationTitle(item) }}</strong>
+                    <p>{{ activityDate(item.created_at) }}</p>
+                  </div>
+                  <button v-if="!item.read_at" type="button" class="notification-read" :disabled="markingRead !== null" @click="markNotificationRead(item)">
+                    {{ markingRead === item.id ? 'Zapisywanie…' : 'Oznacz jako przeczytane' }}
+                  </button>
+                  <span v-else class="notification-read-state">Przeczytane</span>
+                </article>
+              </div>
+              <div v-else class="notification-empty">Brak powiadomień.</div>
+            </div>
+            <div class="activity-subheading">Ostatnia aktywność OSK</div>
             <div
               v-if="data.activity.length"
               class="activity-feed"
@@ -776,6 +854,22 @@ function messageFor(caught: unknown, fallback: string): string {
   min-height: 470px;
   padding: 24px;
 }
+
+.notification-section { margin-top: 18px; padding-bottom: 18px; border-bottom: 1px solid #efeeeb; }
+.notification-heading, .notification-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notification-heading { margin-bottom: 10px; font-size: 13px; }
+.notification-heading span, .notification-item p, .notification-read-state { color: var(--muted); font-size: 11px; }
+.notification-feed { display: grid; gap: 8px; max-height: 220px; overflow-y: auto; }
+.notification-item { padding: 10px 12px; border: 1px solid #efeeeb; border-radius: 9px; background: #fff; }
+.notification-item.unread { border-color: #e8d28e; background: #fffdf6; }
+.notification-copy { min-width: 0; }
+.notification-copy strong { display: block; font-size: 12px; }
+.notification-copy p { margin: 4px 0 0; }
+.notification-read { flex: 0 0 auto; border: 0; background: transparent; color: #66521b; cursor: pointer; font-size: 11px; }
+.notification-read:disabled { cursor: wait; opacity: .6; }
+.notification-empty, .notification-error { padding: 10px 0; color: var(--muted); font-size: 12px; }
+.notification-error { color: #a33; }
+.activity-subheading { margin-top: 18px; color: var(--muted); font-size: 12px; font-weight: 600; }
 
 .activity-feed {
   max-height: 386px;
