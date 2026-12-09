@@ -51,13 +51,25 @@ final class LearnerBookingFeatureAccess
         }
 
         return DB::table('student_learning_accounts as a')
-            ->join('course_enrollments as c', function ($join): void {
-                $join->on('c.student_id', '=', 'a.student_id')
-                    ->on('c.organization_id', '=', 'a.organization_id');
+            ->join('students as s', function ($join): void {
+                $join->on('s.id', '=', 'a.student_id')
+                    ->on('s.organization_id', '=', 'a.organization_id');
             })
+            ->join('course_enrollments as c', function ($join): void {
+                $join->on('c.student_id', '=', 's.id')
+                    ->on('c.organization_id', '=', 's.organization_id');
+            })
+            ->join('organizations as o', 'o.id', '=', 'c.organization_id')
             ->join('organization_settings as os', 'os.organization_id', '=', 'c.organization_id')
+            ->join('auth_login_identifiers as i', function ($join): void {
+                $join->on('i.id', '=', 'a.auth_login_identifier_id')
+                    ->on('i.user_id', '=', 'a.user_id');
+            })
             ->where('a.user_id', $session->user_id)
             ->where('a.status', 'active')
+            ->where('o.status', 'active')
+            ->whereNull('i.revoked_at')
+            ->whereNull('s.archived_at')
             ->whereNull('c.completed_at')
             ->whereNull('c.interrupted_at')
             ->whereNull('c.cancelled_at')
