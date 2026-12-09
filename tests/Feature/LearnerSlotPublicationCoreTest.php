@@ -10,6 +10,7 @@ use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -60,18 +61,19 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             config(['learner_booking.enabled' => true]);
             $this->getJson($url)->assertUnauthorized();
 
-            // Bind the durable fixture session to the actual Laravel test session.
-            $this->withSession(['auth_session_id' => $foreign['session_id']]);
-            DB::table('auth_sessions')->where('id', $foreign['session_id'])->update([
-                'token_or_framework_session_hash' => hash('sha256', app('session.store')->getId()),
-            ]);
+            $foreignSession = $this->loginStaff($foreign['user_id']);
             $this->getJson($url)->assertNotFound();
             $this->postJson($url, $input, $headers)->assertNotFound();
+            $this->assertDatabaseHas('auth_sessions', ['id' => $foreignSession, 'user_id' => $foreign['user_id']]);
 
-            $this->withSession(['auth_session_id' => $actor['session_id']]);
+            $staffSession = $this->loginStaff($actor['user_id']);
+            $sessionHash = (string) DB::table('auth_sessions')->where('id', $staffSession)->value('token_or_framework_session_hash');
+            DB::table('auth_sessions')->where('id', $staffSession)->update([
+                'token_or_framework_session_hash' => hash('sha256', (string) Str::uuid7()),
+            ]);
             $this->getJson($url)->assertUnauthorized();
-            DB::table('auth_sessions')->where('id', $actor['session_id'])->update([
-                'token_or_framework_session_hash' => hash('sha256', app('session.store')->getId()),
+            DB::table('auth_sessions')->where('id', $staffSession)->update([
+                'token_or_framework_session_hash' => $sessionHash,
             ]);
             $this->getJson($url)->assertOk()->assertJsonPath('publication', null)
                 ->assertJsonPath('matches_slot_version', false);
@@ -111,7 +113,7 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $this->assertSame(2, DB::table('learner_slot_publications')->count());
             $this->assertSame(0, DB::table('calendar_resource_claims')->count());
             $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
-            DB::table('auth_sessions')->where('id', $actor['session_id'])->update(['revoked_at' => now()]);
+            DB::table('auth_sessions')->where('id', $staffSession)->update(['revoked_at' => now()]);
             $this->getJson($url)->assertUnauthorized();
         } finally {
             config(['learner_booking.enabled' => false]);
@@ -196,6 +198,34 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             CarbonImmutable::setTestNow();
             DB::rollBack();
         }
+    }
+
+    private function loginStaff(string $userId): string
+    {
+        $identifier = Str::uuid7().'@example.test';
+        $password = str_repeat('x', 16);
+        DB::table('users')->where('id', $userId)->update(['password_hash' => Hash::make($password)]);
+        DB::table('auth_login_identifiers')->insert([
+            'id' => (string) Str::uuid7(),
+            'user_id' => $userId,
+            'identifier_type' => 'email',
+            'identifier_normalized' => $identifier,
+            'is_primary_for_type' => true,
+            'verified_at' => now(),
+            'created_at' => now(),
+            'revoked_at' => null,
+        ]);
+
+        $login = $this->postJson('/api/v1/auth/login', [
+            'identifier' => $identifier,
+            'password' => $password,
+        ])->assertOk();
+        $cookieName = (string) config('session.cookie');
+        $cookie = $login->getCookie($cookieName, false);
+        $this->assertNotNull($cookie);
+        $this->withUnencryptedCookie($cookieName, (string) $cookie->getValue())->withCredentials();
+
+        return (string) $login->json('id');
     }
 
     /** @param callable():mixed $operation */
