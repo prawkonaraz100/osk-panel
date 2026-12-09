@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+// Keep the fixture's stdout a strict machine-readable JSON channel. Laravel or
+// service bootstrapping may emit console decoration; diagnostics remain on stderr.
+ob_start();
+
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\LearningAccess\LearningAccountService;
@@ -131,6 +135,10 @@ try {
 } catch (Throwable $exception) {
     fwrite(STDERR, 'Learner booking fixture failed: '.get_class($exception)."\n");
     exit(1);
+}
+
+while (ob_get_level() > 0) {
+    ob_end_clean();
 }
 
 echo json_encode($result, JSON_THROW_ON_ERROR)."\n";
