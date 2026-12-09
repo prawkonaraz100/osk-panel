@@ -97,6 +97,9 @@ components:
             city: { type: string }
             postal_code: { type: string }
             phone: { type: [string, 'null'] }
+        learner_booking_enabled:
+          type: boolean
+          description: Per-organization opt-in. Defaults to false; LEARNER_BOOKING_ENABLED=false remains a global emergency kill switch.
     UpdatePkkIntegrationSettingsRequest:
       type: object
       additionalProperties: false
