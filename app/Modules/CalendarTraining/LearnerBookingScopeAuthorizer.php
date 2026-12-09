@@ -106,6 +106,65 @@ final class LearnerBookingScopeAuthorizer
     }
 
     /**
+     * Durable booking history for the selected active course only.
+     *
+     * @return array{items:list<array{id:string,slot_id:string,course_enrollment_id:string,starts_at:string,ends_at:string,duration_minutes:int,status:string,created_at:string}>,next_cursor:?string}
+     */
+    public function listBookings(string $sessionId, string $frameworkSessionId, string $courseId, ?string $after = null, int $limit = 50): array
+    {
+        $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
+        if ($limit < 1 || $limit > self::MAX_PAGE_SIZE || ($after !== null && ! Str::isUuid($after))) {
+            throw ResourceDomainException::rule('Invalid booking history page boundary.');
+        }
+
+        if (! Schema::hasTable('learner_booking_course_bindings')) {
+            throw new ResourceDomainException('LEARNER_BOOKING_UNAVAILABLE', 503, 'Learner booking schema is not available.');
+        }
+
+        $query = $this->eligibleCourses($actor['user_id'])
+            ->join('learner_booking_course_bindings as b', function ($join): void {
+                $join->on('b.organization_id', '=', 'c.organization_id')
+                    ->on('b.course_enrollment_id', '=', 'c.id')
+                    ->on('b.student_id', '=', 'c.student_id');
+            })
+            ->join('availability_slots as sl', function ($join): void {
+                $join->on('sl.organization_id', '=', 'b.organization_id')
+                    ->on('sl.id', '=', 'b.availability_slot_id');
+            })
+            ->where('c.id', $actor['course_enrollment_id'])
+            ->where('c.organization_id', $actor['organization_id'])
+            ->where('c.student_id', $actor['student_id'])
+            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.duration_minutes', 'sl.status', 'b.created_at'])
+            ->distinct();
+
+        if ($after !== null) {
+            $query->where('sl.id', '>', $after);
+        }
+
+        $rows = $query->orderBy('sl.id')->limit($limit + 1)->get();
+        $items = array_values($rows->take($limit)->map(static function (\\stdClass $row) use ($actor): array {
+            $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
+            $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
+
+            return [
+                'id' => (string) $row->slot_id,
+                'slot_id' => (string) $row->slot_id,
+                'course_enrollment_id' => (string) $row->course_enrollment_id,
+                'starts_at' => $start->toIso8601String(),
+                'ends_at' => $end->toIso8601String(),
+                'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
+                'status' => (string) $row->status,
+                'created_at' => CarbonImmutable::parse((string) $row->created_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
+            ];
+        })->all());
+
+        return [
+            'items' => $items,
+            'next_cursor' => $rows->count() > $limit ? $items[$limit - 1]['id'] : null,
+        ];
+    }
+
+    /**
      * Upcoming formal practical sessions only. Staff-only availability and
      * unformalized bookings have no course binding and must not be exposed.
      *
