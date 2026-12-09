@@ -144,7 +144,14 @@ async function submitBooking(): Promise<void> {
   }
   if (receipt.value) await loadSchedule()
 }
-onMounted(() => { void loadCourses() })
+onMounted(() => {
+  if (enabled && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('/learner-sw.js', { scope: '/' }).catch(() => {
+      // Booking remains fully usable when installation support is unavailable.
+    })
+  }
+  void loadCourses()
+})
 </script>
 
 <template>
