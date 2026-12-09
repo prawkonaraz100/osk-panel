@@ -134,6 +134,45 @@ final class LearnerBookingScopeAuthorizer
      */
     public function listPublishedSlots(string $sessionId, string $frameworkSessionId, string $courseId): array
     {
+        $rows = $this->publishedSlotQuery($sessionId, $frameworkSessionId, $courseId)
+            ->distinct()
+            ->orderBy('sl.starts_at')
+            ->orderBy('p.id')
+            ->limit(101)
+            ->get();
+
+        return [
+            'items' => array_values($rows->take(100)->map(fn (\stdClass $row): array => $this->presentPublishedSlot($row))->all()),
+            'truncated' => $rows->count() > 100,
+        ];
+    }
+
+    /**
+     * Exact advisory lookup, independent of list pagination.
+     * A write command must repeat this check after acquiring its transaction locks.
+     *
+     * @return array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int}
+     */
+    public function requirePublishedSlot(string $sessionId, string $frameworkSessionId, string $courseId, string $publicationId, string $slotId, int $slotVersion): array
+    {
+        $query = $this->publishedSlotQuery($sessionId, $frameworkSessionId, $courseId);
+        if (! Str::isUuid($publicationId) || ! Str::isUuid($slotId) || $slotVersion < 1) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $row = $query->where('p.id', $publicationId)
+            ->where('sl.id', $slotId)
+            ->where('sl.version', $slotVersion)
+            ->first();
+        if ($row === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return $this->presentPublishedSlot($row);
+    }
+
+    private function publishedSlotQuery(string $sessionId, string $frameworkSessionId, string $courseId): Builder
+    {
         $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
         if (! Schema::hasTable('learner_slot_publications')) {
             throw new ResourceDomainException('LEARNER_PUBLICATION_UNAVAILABLE', 503, 'Learner publication schema is not available.');
@@ -144,7 +183,7 @@ final class LearnerBookingScopeAuthorizer
 
         // A single statement rechecks ownership, durable session, category and
         // live availability before applying the result bound.
-        $rows = $this->eligibleCourses($actor['user_id'])
+        return $this->eligibleCourses($actor['user_id'])
             ->join('learner_slot_publications as p', function ($join): void {
                 $join->on('p.organization_id', '=', 'c.organization_id')
                     ->on('p.driving_category_id', '=', 'c.driving_category_id');
@@ -225,28 +264,22 @@ final class LearnerBookingScopeAuthorizer
                             ->orWhereColumn('cl.location_id', 'sl.location_id');
                     });
             })
-            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at'])
-            ->distinct()
-            ->orderBy('sl.starts_at')
-            ->orderBy('p.id')
-            ->limit(101)
-            ->get();
+            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at']);
+    }
+
+    /** @return array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int} */
+    private function presentPublishedSlot(\stdClass $row): array
+    {
+        $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
+        $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
 
         return [
-            'items' => array_values($rows->take(100)->map(static function (\stdClass $row): array {
-                $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
-                $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
-
-                return [
-                    'publication_id' => (string) $row->publication_id,
-                    'slot_id' => (string) $row->slot_id,
-                    'slot_version' => (int) $row->slot_version,
-                    'starts_at' => $start->toIso8601String(),
-                    'ends_at' => $end->toIso8601String(),
-                    'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
-                ];
-            })->all()),
-            'truncated' => $rows->count() > 100,
+            'publication_id' => (string) $row->publication_id,
+            'slot_id' => (string) $row->slot_id,
+            'slot_version' => (int) $row->slot_version,
+            'starts_at' => $start->toIso8601String(),
+            'ends_at' => $end->toIso8601String(),
+            'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
         ];
     }
 

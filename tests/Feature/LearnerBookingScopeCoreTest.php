@@ -108,6 +108,25 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'truncated' => false,
             ], $result);
 
+            $this->assertSame($result['items'][0], $scope->requirePublishedSlot(
+                $learner['session_id'], $learner['framework_id'], $own['id'], (string) $goodOffer['id'], $good['id'], 1,
+            ));
+
+            foreach ([
+                [(string) $goodOffer['id'], $good['id'], 2],
+                [(string) $withdrawOffer['id'], $withdraw['id'], 1],
+                [(string) $goodOffer['id'], $stale['id'], 1],
+                [(string) Str::uuid7(), $good['id'], 1],
+                ['invalid', $good['id'], 1],
+            ] as [$publicationId, $slotId, $version]) {
+                try {
+                    $scope->requirePublishedSlot($learner['session_id'], $learner['framework_id'], $own['id'], $publicationId, $slotId, $version);
+                    $this->fail('Ineligible exact offer must not be resolved.');
+                } catch (ResourceDomainException $exception) {
+                    $this->assertSame(404, $exception->httpStatus);
+                }
+            }
+
             app(StaffService::class)->update($actor['session_id'], $own['instructor_id'], ['category_ids' => [$otherCategoryId]], (string) Str::uuid7());
             $this->assertSame([], $scope->listPublishedSlots($learner['session_id'], $learner['framework_id'], $own['id'])['items']);
 

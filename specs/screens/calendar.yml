@@ -391,3 +391,13 @@ learner_published_slot_projection_own_product:
   reserves_resources: false
   public_route_and_booking: deferred
   acceptance: LearnerBookingScopeCoreTest
+
+learner_exact_offer_eligibility_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: internal_learner_read_only
+  authorization: same_as_learner_published_slot_projection
+  target: exact_publication_uuid_slot_uuid_and_positive_version
+  pagination: independent_of_list_limit
+  ineligible_target: not_found_404
+  reserves_resources: false
+  acceptance: LearnerBookingScopeCoreTest
