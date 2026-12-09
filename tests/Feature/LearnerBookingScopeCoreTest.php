@@ -333,6 +333,16 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $foreignActor = $this->actor();
             $foreign = $this->course($foreignActor);
             $otherStudent = $this->course($actor);
+            $instructorMembership = FoundationSchema::member($actor['organization_id']);
+            $instructorUser = (string) DB::table('organization_memberships')->where('id', $instructorMembership)->value('user_id');
+            DB::table('staff_membership_links')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $actor['organization_id'],
+                'staff_profile_id' => $course['instructor_id'],
+                'organization_membership_id' => $instructorMembership,
+                'linked_at' => now(),
+                'linked_by_user_id' => $actor['user_id'],
+            ]);
             $identifier = Str::uuid7().'@example.test';
             $password = str_repeat('x', 16);
             app(LearningAccountService::class)->create($actor['session_id'], $course['student_id'], [
@@ -456,6 +466,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                     'new_slot_version' => 1,
                 ], $headers)->assertNotFound();
                 $this->assertDatabaseCount('learner_booking_course_bindings', 0);
+                $this->assertDatabaseCount('notifications', 0);
             }
             config(['learner_booking.enabled' => true]);
             DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
@@ -473,6 +484,14 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertJsonPath('course_enrollment_id', $course['id']);
             $this->assertStringContainsString('no-store', (string) $receipt->headers->get('Cache-Control'));
             $this->postJson($book, $payload, $headers)->assertCreated()->assertExactJson($receipt->json());
+            $this->assertDatabaseCount('notifications', 1);
+            $this->assertDatabaseHas('notifications', [
+                'organization_id' => $actor['organization_id'],
+                'organization_membership_id' => $instructorMembership,
+                'user_id' => $instructorUser,
+                'type' => 'learner_booking.booked',
+                'read_at' => null,
+            ]);
             $this->getJson($base.'/'.$course['id'].'/offers')->assertOk()->assertJsonCount(0, 'items');
             $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonCount(1, 'items')
@@ -496,6 +515,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertHeader('ETag', '"v2"')->assertJsonPath('slot_id', $newSlot['id'])
                 ->assertJsonPath('previous_slot_id', $slot['id'])->assertJsonPath('status', 'booked');
             $this->postJson($rescheduleUrl, $reschedulePayload, $rescheduleHeaders)->assertOk()->assertExactJson($moved->json());
+            $this->assertDatabaseCount('notifications', 3);
             $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'cancelled', 'booked_student_id' => null, 'version' => 3]);
             $this->assertDatabaseHas('availability_slots', ['id' => $newSlot['id'], 'status' => 'booked', 'booked_student_id' => $course['student_id'], 'version' => 2]);
             $this->assertDatabaseCount('learner_booking_course_bindings', 2);
@@ -506,6 +526,12 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertHeader('ETag', '"v3"')
                 ->assertJsonPath('status', 'cancelled');
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()->assertExactJson($cancelled->json());
+            $this->assertDatabaseCount('notifications', 4);
+            $this->assertSame(4, DB::table('notifications')->where('organization_id', $actor['organization_id'])
+                ->where('organization_membership_id', $instructorMembership)->where('user_id', $instructorUser)->count());
+            $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.booked')->count());
+            $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.cancelled')->count());
+            $this->assertSame(4, DB::table('notifications')->distinct()->count('source_event_id'));
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonPath('items.0.status', 'cancelled');
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $slot['id']]);
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $newSlot['id']]);

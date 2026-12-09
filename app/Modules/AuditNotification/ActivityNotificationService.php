@@ -2,6 +2,8 @@
 
 namespace App\Modules\AuditNotification;
 
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
+use App\Modules\CalendarTraining\LearnerBookingNotificationProjector;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +12,7 @@ final class ActivityNotificationService
 {
     public function __construct(
         private readonly TenantAuthorizer $tenantAuthorizer,
+        private readonly LearnerBookingFeatureAccess $bookingAccess,
     ) {}
 
     /**
@@ -47,6 +50,10 @@ final class ActivityNotificationService
             ->where('organization_id', $membership['organization_id'])
             ->where('organization_membership_id', $membership['id'])
             ->where('user_id', $membership['user_id']);
+
+        if (! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
+            $query->whereNotIn('type', LearnerBookingNotificationProjector::TYPES);
+        }
 
         if ($unreadOnly) {
             $query->whereNull('read_at');
@@ -142,6 +149,10 @@ final class ActivityNotificationService
                 ->first();
 
             if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if (in_array((string) $row->type, LearnerBookingNotificationProjector::TYPES, true)
+                && ! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
                 throw ResourceDomainException::notFound();
             }
 

@@ -17,6 +17,7 @@ final class LearnerBookingService
         private readonly ScheduleClaimService $claims,
         private readonly ResourceIdempotency $idempotency,
         private readonly AtomicAuditOutbox $audit,
+        private readonly LearnerBookingNotificationProjector $notifications,
     ) {}
 
     /** @return array<string,mixed> */
@@ -119,12 +120,13 @@ final class LearnerBookingService
                         'changed_fields_redacted' => json_encode(['status', 'booked_student_id', 'booked_at'], JSON_THROW_ON_ERROR),
                         'occurred_at' => $now,
                     ]);
-                    $this->audit->recordLearnerEvent(
+                    $event = $this->audit->recordLearnerEvent(
                         $actor['organization_id'], $actor['user_id'], $actor['learner_account_id'],
                         'availability.slot.booked', 'availability_slot', $slotId, $requestId,
                         ['fields' => ['status'], 'state' => 'available'],
                         ['fields' => ['status', 'booked_student_id', 'booked_at'], 'state' => 'booked'],
                     );
+                    $this->notifications->project($actor['organization_id'], $event['domain_event_id'], $slotId);
 
                     return [
                         'status' => 201,
@@ -247,12 +249,13 @@ final class LearnerBookingService
                         'reason' => 'Rescheduled by learner', 'changed_fields_redacted' => json_encode(['status', 'booked_student_id', 'booked_at'], JSON_THROW_ON_ERROR),
                         'occurred_at' => $now,
                     ]);
-                    $this->audit->recordLearnerEvent(
+                    $event = $this->audit->recordLearnerEvent(
                         $actor['organization_id'], $actor['user_id'], $actor['learner_account_id'],
                         'availability.slot.cancelled', 'availability_slot', $oldSlotId, $requestId,
                         ['fields' => ['status'], 'state' => 'booked'],
                         ['fields' => ['status', 'booked_student_id'], 'state' => 'cancelled'],
                     );
+                    $this->notifications->project($actor['organization_id'], $event['domain_event_id'], $oldSlotId);
 
                     DB::table('availability_slots')->where('organization_id', $actor['organization_id'])->where('id', $newSlotId)->update([
                         'status' => 'booked', 'booked_student_id' => $actor['student_id'], 'booked_at' => $now,
@@ -276,12 +279,13 @@ final class LearnerBookingService
                         'reason' => 'Rescheduled by learner', 'changed_fields_redacted' => json_encode(['status', 'booked_student_id', 'booked_at'], JSON_THROW_ON_ERROR),
                         'occurred_at' => $now,
                     ]);
-                    $this->audit->recordLearnerEvent(
+                    $event = $this->audit->recordLearnerEvent(
                         $actor['organization_id'], $actor['user_id'], $actor['learner_account_id'],
                         'availability.slot.booked', 'availability_slot', $newSlotId, $requestId,
                         ['fields' => ['status'], 'state' => 'available'],
                         ['fields' => ['status', 'booked_student_id', 'booked_at'], 'state' => 'booked'],
                     );
+                    $this->notifications->project($actor['organization_id'], $event['domain_event_id'], $newSlotId);
 
                     return [
                         'status' => 200, 'resource_type' => 'availability_slot', 'resource_id' => $newSlotId,
@@ -384,12 +388,13 @@ final class LearnerBookingService
                         'changed_fields_redacted' => json_encode(['status', 'booked_student_id', 'booked_at'], JSON_THROW_ON_ERROR),
                         'occurred_at' => $now,
                     ]);
-                    $this->audit->recordLearnerEvent(
+                    $event = $this->audit->recordLearnerEvent(
                         $actor['organization_id'], $actor['user_id'], $actor['learner_account_id'],
                         'availability.slot.cancelled', 'availability_slot', $slotId, $requestId,
                         ['fields' => ['status'], 'state' => 'booked'],
                         ['fields' => ['status', 'booked_student_id'], 'state' => 'cancelled'],
                     );
+                    $this->notifications->project($actor['organization_id'], $event['domain_event_id'], $slotId);
 
                     return [
                         'status' => 200,

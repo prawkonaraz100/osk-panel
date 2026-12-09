@@ -147,6 +147,32 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->assertNull(DB::table('notifications')->where('id', $ownNotification)->value('read_at'));
     }
 
+    public function test_booking_notices_respect_both_switches_without_hiding_other_notifications(): void
+    {
+        $actor = FoundationSchema::actor();
+        $notice = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.booking'), null, 'learner_booking.booked');
+        $ordinary = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.ordinary'), null);
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+
+        foreach ([false, true] as $globalEnabled) {
+            config(['learner_booking.enabled' => $globalEnabled]);
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => $globalEnabled === false]], JSON_THROW_ON_ERROR)]);
+            $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 1)
+                ->assertJsonPath('data.0.id', $ordinary);
+            $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+                ->postJson("/api/v1/notifications/{$notice}/read")->assertNotFound();
+            $this->assertNull(DB::table('notifications')->where('id', $notice)->value('read_at'));
+        }
+
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]], JSON_THROW_ON_ERROR)]);
+        $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 2);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/notifications/{$notice}/read")->assertOk();
+        $this->assertNotNull(DB::table('notifications')->where('id', $notice)->value('read_at'));
+    }
+
     private function sourceEvent(string $organizationId, string $eventType): string
     {
         $id = (string) Str::uuid7();
@@ -202,7 +228,7 @@ final class DashboardNotificationCoreTest extends TestCase
     /**
      * @param  array{organization_id:string,membership_id:string,user_id:string}  $actor
      */
-    private function notification(array $actor, string $sourceEventId, mixed $readAt): string
+    private function notification(array $actor, string $sourceEventId, mixed $readAt, string $type = 'system_notice'): string
     {
         $id = (string) Str::uuid7();
         DB::table('notifications')->insert([
@@ -212,7 +238,7 @@ final class DashboardNotificationCoreTest extends TestCase
             'organization_membership_id' => $actor['membership_id'],
             'user_id' => $actor['user_id'],
             'audience_kind' => 'direct',
-            'type' => 'system_notice',
+            'type' => $type,
             'payload' => json_encode(['message' => 'Bezpieczne powiadomienie'], JSON_THROW_ON_ERROR),
             'read_at' => $readAt,
             'created_at' => now(),
