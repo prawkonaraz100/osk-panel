@@ -544,7 +544,7 @@ function messageFor(caught: unknown, fallback: string): string {
                   Aktywność OSK
                 </span>
                 <h2>
-                  Powiadomienia
+                  Aktywność i powiadomienia
                 </h2>
               </div>
             </div>
