@@ -7,6 +7,8 @@ type CoursePage = { items: Course[]; next_cursor: string | null }
 type TimeRange = { starts_at: string; ends_at: string; duration_minutes: number }
 type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version: number }
 type Lesson = TimeRange & { id: string }
+type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; status: string; created_at: string }
+type BookingPage = { items: Booking[]; next_cursor: string | null }
 type Page<T> = { items: T[]; truncated: boolean }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
 
@@ -16,6 +18,8 @@ const cursor = ref<string | null>(null)
 const courseId = ref('')
 const offers = ref<Offer[]>([])
 const lessons = ref<Lesson[]>([])
+const bookings = ref<Booking[]>([])
+const bookingCursor = ref<string | null>(null)
 const truncated = ref(false)
 const receipt = ref<Receipt | null>(null)
 const loading = ref(false)
@@ -72,6 +76,8 @@ async function loadCourses(more = false): Promise<void> {
     courseId.value = ''
     offers.value = []
     lessons.value = []
+    bookings.value = []
+    bookingCursor.value = null
     cursor.value = null
     receipt.value = null
   }
@@ -97,19 +103,37 @@ async function loadSchedule(): Promise<void> {
   error.value = ''
   offers.value = []
   lessons.value = []
+  bookings.value = []
+  bookingCursor.value = null
   truncated.value = false
   try {
     const path = coursePath(courseId.value)
-    const [available, upcoming] = await Promise.all([
+    const [available, upcoming, history] = await Promise.all([
       api<Page<Offer>>(path + '/offers', { cache: 'no-store' }),
       api<Page<Lesson>>(path + '/upcoming', { cache: 'no-store' }),
+      api<BookingPage>(path + '/bookings?limit=50', { cache: 'no-store' }),
     ])
     offers.value = available.data.items
     lessons.value = upcoming.data.items
+    bookings.value = history.data.items
+    bookingCursor.value = history.data.next_cursor
     truncated.value = available.data.truncated || upcoming.data.truncated
     blocked.value = false
   } catch (caught: unknown) {
-    error.value = describeError(caught)
+    if (!requireLogin(caught)) error.value = describeError(caught)
+  } finally {
+    loading.value = false
+  }
+}
+async function loadMoreBookings(): Promise<void> {
+  if (!bookingCursor.value || loading.value || booking.value || !selected.value) return
+  loading.value = true
+  try {
+    const { data } = await api<BookingPage>(coursePath(courseId.value) + '/bookings?limit=50&after=' + encodeURIComponent(bookingCursor.value), { cache: 'no-store' })
+    bookings.value = [...bookings.value, ...data.items]
+    bookingCursor.value = data.next_cursor
+  } catch (caught: unknown) {
+    if (!requireLogin(caught)) error.value = describeError(caught)
   } finally {
     loading.value = false
   }
@@ -281,6 +305,29 @@ onMounted(() => {
                 Zarezerwuj jazdę
               </button>
             </article>
+          </section>
+          <section>
+            <h2>Moje rezerwacje</h2>
+            <p v-if="!bookings.length && !blocked">
+              Nie masz jeszcze rezerwacji dla tego kursu.
+            </p>
+            <article
+              v-for="item in bookings"
+              :key="item.id"
+              data-testid="learner-booking-history-item"
+            >
+              <strong>{{ dateLabel(item) }}</strong>
+              <span>{{ item.duration_minutes }} min · {{ item.status === 'booked' ? 'Zarezerwowana' : item.status }}</span>
+              <small>Rezerwacja: {{ dateFormat.format(new Date(item.created_at)) }}</small>
+            </article>
+            <button
+              v-if="bookingCursor"
+              type="button"
+              :disabled="loading"
+              @click="loadMoreBookings"
+            >
+              Pokaż starsze rezerwacje
+            </button>
           </section>
           <section>
             <h2>Zaplanowane jazdy</h2>

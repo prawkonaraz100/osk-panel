@@ -404,6 +404,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame('standalone', $manifest['display']);
             $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', (string) file_get_contents(public_path('learner-sw.js')));
             $this->getJson($base)->assertUnauthorized();
+            $this->getJson($base.'/'.$course['id'].'/bookings')->assertUnauthorized();
             $this->postJson($book, $payload, $headers)->assertUnauthorized();
             $login = $this->postJson('/api/v1/auth/login', [
                 'identifier' => $identifier,
@@ -441,6 +442,14 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->postJson($book, $payload, $headers)->assertCreated()->assertExactJson($receipt->json());
             $this->getJson($base.'/'.$course['id'].'/offers')->assertOk()->assertJsonCount(0, 'items');
             $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
+            $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonCount(1, 'items')
+                ->assertJsonPath('items.0.slot_id', $slot['id'])
+                ->assertJsonPath('items.0.course_enrollment_id', $course['id'])
+                ->assertJsonPath('items.0.status', 'booked')
+                ->assertJsonPath('next_cursor', null);
+            $this->getJson($base.'/'.$otherStudent['id'].'/bookings')->assertNotFound();
+            $this->getJson($base.'/'.$foreign['id'].'/bookings')->assertNotFound();
+            $this->getJson($base.'/'.$course['id'].'/bookings?limit=51')->assertUnprocessable();
             $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
 
             DB::table('auth_sessions')->where('id', $sessionId)->update(['revoked_at' => now()]);
