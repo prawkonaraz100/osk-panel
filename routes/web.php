@@ -251,6 +251,34 @@ Route::get('/moje-jazdy', function (\Illuminate\Http\Request $request, LearnerBo
 
     return response()->view('app')->header('Cache-Control', 'no-store');
 });
+
+Route::get('/learner.webmanifest', function (\\Illuminate\\Http\\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+    $sessionId = $request->session()->get('auth_session_id');
+    abort_unless($featureAccess->isEnabledForCurrentSession(
+        is_string($sessionId) ? $sessionId : null,
+        $request->session()->getId(),
+    ), 404);
+
+    return response()->file(resource_path('pwa/learner.webmanifest'), [
+        'Content-Type' => 'application/manifest+json; charset=utf-8',
+        'Cache-Control' => 'no-store',
+    ]);
+});
+
+Route::get('/learner-sw.js', function (\\Illuminate\\Http\\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+    $sessionId = $request->session()->get('auth_session_id');
+    abort_unless($featureAccess->isEnabledForCurrentSession(
+        is_string($sessionId) ? $sessionId : null,
+        $request->session()->getId(),
+    ), 404);
+
+    return response()->file(resource_path('pwa/learner-sw.js'), [
+        'Content-Type' => 'application/javascript; charset=utf-8',
+        'Cache-Control' => 'no-store',
+        'Service-Worker-Allowed' => '/',
+    ]);
+});
+
 Route::view('/historia-zakupow', 'app');
 Route::view('/ustawienia', 'app');
 Route::view('/licencje/wykup', 'app');
