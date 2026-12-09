@@ -32,7 +32,7 @@ final class OrganizationSettingsUiContractTest extends TestCase
         self::assertStringContainsString('safeDocumentUrl', $workspace);
         self::assertStringNotContainsString('/regulamin?v=', $workspace);
         self::assertStringContainsString('Treść tej wersji nie jest jeszcze dostępna online', $workspace);
-        self::assertStringContainsString('/api/v1/organization/learner-booking', $workspace);
+        self::assertStringContainsString('/api/v1/organization/settings', $workspace);
         self::assertStringContainsString('window.confirm', $workspace);
         self::assertStringContainsString('learnerBooking.can_manage', $workspace);
         self::assertStringContainsString('learnerBooking.global_enabled', $workspace);
