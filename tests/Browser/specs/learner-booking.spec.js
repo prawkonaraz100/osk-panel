@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 
 const root = new URL('../../..', import.meta.url).pathname
 
@@ -74,7 +74,7 @@ test('learner books and cancels a published slot through the real self-service U
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
   const learnerCannotChangeOskSetting = await page.request.patch('/api/v1/organization/learner-booking', {
-    headers: { 'If-Match': '"v2"' },
+    headers: { 'If-Match': '"v2"', 'Idempotency-Key': randomUUID() },
     data: { learner_booking_enabled: false },
   })
   expect(learnerCannotChangeOskSetting.status()).toBe(403)
