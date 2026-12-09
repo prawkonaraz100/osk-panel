@@ -44,7 +44,7 @@ final class LearnerBookingScopeAuthorizer
             ->where('organization_id', (string) $course->organization_id)
             ->value('preferences');
         $organizationSettings = json_decode((string) ($preferences ?? '{}'), true);
-        if (config('learner_booking.enabled', false) !== true
+        if (config('learner_booking.enabled', true) !== true
             || ! is_array($organizationSettings)
             || (($organizationSettings['learner_booking']['enabled'] ?? false) !== true)) {
             throw ResourceDomainException::notFound();
