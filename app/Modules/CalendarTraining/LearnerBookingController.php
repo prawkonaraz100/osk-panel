@@ -97,7 +97,6 @@ final class LearnerBookingController
             ->header('ETag', '"v'.(int) $result['slot_version'].'"');
     }
 
-
     public function reschedule(Request $request, string $courseId, string $slotId): JsonResponse
     {
         $session = $this->sessionId($request);
