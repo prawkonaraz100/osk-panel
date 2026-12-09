@@ -34,7 +34,7 @@ async function registerOwner(page) {
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
-  return email
+  return { email, password }
 }
 
 function createLearnerFixture(ownerEmail) {
@@ -50,7 +50,7 @@ function createLearnerFixture(ownerEmail) {
 }
 
 test('learner books and cancels a published slot through the real self-service UI', async ({ page }) => {
-  const ownerEmail = await registerOwner(page)
+  const owner = await registerOwner(page)
 
   // The tenant-level switch is default-off and must be explicitly enabled by
   // the owner before learner self-service can be exercised.
@@ -63,7 +63,15 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await enablement).status()).toBe(200)
   await expect(page.locator('.settings-booking-card').getByText('Włączone', { exact: true })).toBeVisible()
 
-  const fixture = createLearnerFixture(ownerEmail)
+  const fixture = createLearnerFixture(owner.email)
+
+  // A learner must not reach the workspace or receive its PWA manifest when
+  // their own OSK turns the feature back off, even while the global switch is on.
+  await page.goto('/ustawienia')
+  const disablement = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Wyłącz rezerwacje kursantów' }).click()
+  expect((await disablement).status()).toBe(200)
+  await expect(page.locator('.settings-booking-card').getByText('Wyłączone', { exact: true })).toBeVisible()
 
   // Switch identity through the real login UI; learner credentials are independent
   // from the OSK owner's account and are emitted only by this isolated fixture.
@@ -73,6 +81,37 @@ test('learner books and cancels a published slot through the real self-service U
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
+  const blockedWorkspace = await page.goto('/moje-jazdy')
+  expect(blockedWorkspace?.status()).toBe(404)
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
+  const blockedCourses = await page.request.get('/api/v1/learner/courses')
+  expect(blockedCourses.status()).toBe(404)
+
+  // The owner re-enables this OSK only; the same learner session can then open
+  // the workspace and receive the PWA manifest.
+  await page.goto('/login')
+  await page.getByLabel('Login lub e-mail').fill(owner.email)
+  await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
+  const ownerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await ownerLogin).status()).toBe(200)
+  await page.goto('/ustawienia')
+  page.once('dialog', dialog => dialog.accept())
+  const reenablement = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
+  expect((await reenablement).status()).toBe(200)
+
+  await page.goto('/login?return_url=%2Fmoje-jazdy')
+  await page.getByLabel('Login lub e-mail').fill(fixture.login)
+  await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const reLogin = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await reLogin).status()).toBe(200)
+  const allowedWorkspace = await page.goto('/moje-jazdy')
+  expect(allowedWorkspace?.status()).toBe(200)
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/learner.webmanifest')
+  await expect(page.locator('meta[name="learner-booking-enabled"]')).toHaveAttribute('content', 'true')
+
   const learnerCannotChangeOskSetting = await page.request.patch('/api/v1/organization/settings', {
     headers: { 'If-Match': '"v2"', 'Idempotency-Key': randomUUID() },
     data: { learner_booking_enabled: false },
