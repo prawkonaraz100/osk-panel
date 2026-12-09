@@ -252,7 +252,7 @@ Route::get('/moje-jazdy', function (\Illuminate\Http\Request $request, LearnerBo
     return response()->view('app')->header('Cache-Control', 'no-store');
 });
 
-Route::get('/learner.webmanifest', function (\\Illuminate\\Http\\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+Route::get('/learner.webmanifest', function (\Illuminate\Http\Request $request, LearnerBookingFeatureAccess $featureAccess) {
     $sessionId = $request->session()->get('auth_session_id');
     abort_unless($featureAccess->isEnabledForCurrentSession(
         is_string($sessionId) ? $sessionId : null,
@@ -265,7 +265,7 @@ Route::get('/learner.webmanifest', function (\\Illuminate\\Http\\Request $reques
     ]);
 });
 
-Route::get('/learner-sw.js', function (\\Illuminate\\Http\\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+Route::get('/learner-sw.js', function (\Illuminate\Http\Request $request, LearnerBookingFeatureAccess $featureAccess) {
     $sessionId = $request->session()->get('auth_session_id');
     abort_unless($featureAccess->isEnabledForCurrentSession(
         is_string($sessionId) ? $sessionId : null,
