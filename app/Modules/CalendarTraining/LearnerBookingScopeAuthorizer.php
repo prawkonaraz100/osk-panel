@@ -38,6 +38,18 @@ final class LearnerBookingScopeAuthorizer
             throw ResourceDomainException::notFound();
         }
 
+        // The global environment flag is an emergency kill switch; the durable
+        // organization preference is independently default-off.
+        $preferences = DB::table('organization_settings')
+            ->where('organization_id', (string) $course->organization_id)
+            ->value('preferences');
+        $organizationSettings = json_decode((string) ($preferences ?? '{}'), true);
+        if (config('learner_booking.enabled', false) !== true
+            || ! is_array($organizationSettings)
+            || (($organizationSettings['learner_booking']['enabled'] ?? false) !== true)) {
+            throw ResourceDomainException::notFound();
+        }
+
         return [
             'user_id' => $userId,
             'organization_id' => (string) $course->organization_id,
