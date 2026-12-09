@@ -103,6 +103,17 @@ final class ScheduleClaimService
         $this->lockResources($organizationId, $this->desiredResources(null, $instructorId, $vehicleId, $locationId));
     }
 
+    /**
+     * Acquire the same transaction locks as claim writers before learner offer
+     * revalidation. Always include the student in canonical resource order.
+     * This method does not create claims or authorize a booking.
+     */
+    public function lockAvailabilityBookingResources(string $organizationId, string $studentId, ?string $instructorId, ?string $vehicleId, ?string $locationId): void
+    {
+        $this->assertTransaction();
+        $this->lockResources($organizationId, $this->desiredResources($studentId, $instructorId, $vehicleId, $locationId));
+    }
+
     public function releaseAvailabilityBooking(string $organizationId, string $slotId): void
     {
         $this->release($organizationId, 'availability_slot_booking', $slotId);
