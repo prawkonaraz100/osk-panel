@@ -8,6 +8,7 @@ use App\Modules\LearningAccess\LearningAccountService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Modules\ResourcesCore\StaffService;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -100,7 +101,7 @@ try {
             'initial_password' => $password,
         ], (string) Str::uuid7());
 
-        $slotStart = now('Europe/Warsaw')->addDays(7)->setTime(10, 0, 0);
+        $slotStart = CarbonImmutable::now('Europe/Warsaw')->addDays(7)->setTime(10, 0, 0);
         $slotEnd = $slotStart->addHour();
         $slot = app(AvailabilitySlotService::class)->create((string) $owner->session_id, [
             'instructor_id' => $instructor['id'],
