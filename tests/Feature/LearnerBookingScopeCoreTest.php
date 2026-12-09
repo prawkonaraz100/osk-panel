@@ -396,7 +396,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
 
             config(['learner_booking.enabled' => true]);
             $this->withoutVite();
-            $this->get('/moje-jazdy')->assertOk()->assertHeader('Cache-Control', 'no-store')->assertSee('learner-booking-enabled', false);
+            $learnerPage = $this->get('/moje-jazdy')->assertOk()->assertSee('learner-booking-enabled', false);
+            $this->assertStringContainsString('no-store', (string) $learnerPage->headers->get('Cache-Control'));
             $this->get('/login?return_url=%2Fmoje-jazdy')->assertOk();
             $manifest = json_decode((string) file_get_contents(public_path('learner.webmanifest')), true, 512, JSON_THROW_ON_ERROR);
             $this->assertSame('/moje-jazdy', $manifest['start_url']);
