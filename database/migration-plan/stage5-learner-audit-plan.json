@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "extension_id": "learner_audit_actor_v1",
+  "source": {
+    "authority_path": "specs/database/learner-audit-migration-extension.yml",
+    "authority_git_blob": "c362c666ecf6b2869ae8e2e1b1566803482a303a"
+  },
+  "preserved_learner_publication": {
+    "plan_identity": "d68ed3b481ccbee6e27f6706ff457622827d79e28eea0befd806ad2b2fd75056",
+    "execution_identity": "701616b4f65394e9733d73577d8cf162cd91c12bcc1961a3b5938aa4673ba2d5"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "advisory_lock_keys": [
+      519662,
+      5001
+    ],
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5BOOK-CON-LEARNER-AUDIT-ACTOR",
+      "type": "constraint",
+      "object_name": "audit_logs",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
