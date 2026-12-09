@@ -239,7 +239,7 @@ final class OrganizationSettingsProviderNeutralRuntimeTest extends TestCase
             ->assertJsonPath('learner_booking.can_manage', true);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
-            ->withHeader('If-Match', '"v1"')
+            ->withHeaders(['If-Match' => '"v1"', 'Idempotency-Key' => (string) Str::uuid7()])
             ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
             ->assertOk()
             ->assertJsonPath('version', 2)
