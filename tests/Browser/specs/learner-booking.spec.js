@@ -58,7 +58,7 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByRole('heading', { name: 'Rezerwacja jazd przez kursantów' })).toBeVisible()
   await expect(page.locator('.settings-booking-card').getByText('Wyłączone', { exact: true })).toBeVisible()
   page.once('dialog', dialog => dialog.accept())
-  const enablement = responseFor(page, '/api/v1/organization/learner-booking', 'PATCH')
+  const enablement = responseFor(page, '/api/v1/organization/settings', 'PATCH')
   await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
   expect((await enablement).status()).toBe(200)
   await expect(page.locator('.settings-booking-card').getByText('Włączone', { exact: true })).toBeVisible()
@@ -75,7 +75,7 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await learnerLogin).status()).toBe(200)
   const learnerCannotChangeOskSetting = await page.request.patch('/api/v1/organization/learner-booking', {
     headers: { 'If-Match': '"v2"' },
-    data: { enabled: false },
+    data: { learner_booking_enabled: false },
   })
   expect(learnerCannotChangeOskSetting.status()).toBe(403)
 
