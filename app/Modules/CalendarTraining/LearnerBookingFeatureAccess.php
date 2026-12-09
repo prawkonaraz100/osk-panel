@@ -10,7 +10,7 @@ final class LearnerBookingFeatureAccess
 {
     public function globalEnabled(): bool
     {
-        return config('learner_booking.enabled', false) === true;
+        return config('learner_booking.enabled', true) === true;
     }
 
     public function isEnabledForOrganization(string $organizationId): bool
