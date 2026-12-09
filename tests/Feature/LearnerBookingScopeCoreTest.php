@@ -67,6 +67,12 @@ final class LearnerBookingScopeCoreTest extends TestCase
             } finally {
                 ControlledMigrationContext::leave();
             }
+            ControlledMigrationContext::enter('validate', 'S5BOOK-CON-LEARNER-AUDIT-ACTOR', $plan->executionIdentity());
+            try {
+                LearnerAuditActorSchema::validate();
+            } finally {
+                ControlledMigrationContext::leave();
+            }
             $this->assertSame($before, DB::table('audit_logs')->count());
             $this->assertSame(0, DB::table('audit_logs')->whereNotNull('actor_learner_account_id')->count());
 
