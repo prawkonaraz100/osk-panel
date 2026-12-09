@@ -40,6 +40,7 @@ final class OrganizationSettingsService
     /**
      * @return array{
      *   version:int,
+     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -67,6 +68,7 @@ final class OrganizationSettingsService
      *
      * @return array{
      *   version:int,
+     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -473,6 +475,7 @@ final class OrganizationSettingsService
     /**
      * @return array{
      *   version:int,
+     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
