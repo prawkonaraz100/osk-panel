@@ -356,7 +356,10 @@ onMounted(loadSettings)
               <span>Rezerwacje online</span>
               <h2>Rezerwacja jazd przez kursantów</h2>
             </div>
-            <span class="status-pill" :class="learnerBooking.effective_enabled ? 'success' : 'muted'">
+            <span
+              class="status-pill"
+              :class="learnerBooking.effective_enabled ? 'success' : 'muted'"
+            >
               {{ learnerBooking.effective_enabled ? 'Włączone' : 'Wyłączone' }}
             </span>
           </header>
@@ -367,11 +370,18 @@ onMounted(loadSettings)
             Domyślnie jest wyłączone.
           </p>
 
-          <p v-if="!learnerBooking.global_enabled" class="muted-copy" role="status">
+          <p
+            v-if="!learnerBooking.global_enabled"
+            class="muted-copy"
+            role="status"
+          >
             Globalny wyłącznik awaryjny jest aktywny: rezerwacje są zablokowane na poziomie całej aplikacji,
             niezależnie od ustawienia tej szkoły.
           </p>
-          <p v-else-if="!learnerBooking.can_manage" class="muted-copy">
+          <p
+            v-else-if="!learnerBooking.can_manage"
+            class="muted-copy"
+          >
             Zmiany może wprowadzać wyłącznie właściciel lub administrator OSK.
           </p>
 
