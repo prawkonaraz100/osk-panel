@@ -81,7 +81,7 @@ async function loadCourses(more = false): Promise<void> {
     courses.value = [...courses.value, ...data.items]
     cursor.value = data.next_cursor
   } catch (caught: unknown) {
-    error.value = describeError(caught)
+    if (!requireLogin(caught)) error.value = describeError(caught)
   } finally {
     loading.value = false
   }
