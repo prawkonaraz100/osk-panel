@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarEventService;
+use App\Modules\CalendarTraining\LearnerSlotPublicationPreflight;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
+use App\Modules\ResourcesCore\VehicleService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -307,6 +310,113 @@ final class AvailabilitySlotCoreTest extends TestCase
             ->withHeader('If-Match', '"v1"')
             ->patchJson("/api/v1/availability-slots/{$slot['id']}", ['ends_at' => '2026-09-11T12:00:00+02:00'])
             ->assertOk()->assertHeader('ETag', '"v2"');
+    }
+
+    public function test_learner_publication_preflight_requires_category_and_does_not_mutate_slot(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-10T10:00:00+02:00'));
+        try {
+            $fixture = $this->fixture();
+            $sessionId = $fixture['actor']['session_id'];
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            $slot = $this->slots()->create($sessionId, $this->slotPayload($fixture['instructor']['id']), (string) Str::uuid7());
+            $preflight = app(LearnerSlotPublicationPreflight::class);
+            $exception = $this->captureDomainException(fn () => $preflight->preview($sessionId, $slot['id'], $categoryId, 1));
+            $this->assertSame(422, $exception->httpStatus);
+
+            app(StaffService::class)->update($sessionId, $fixture['instructor']['id'], ['category_ids' => [$categoryId]], (string) Str::uuid7());
+            $auditCount = DB::table('audit_logs')->count();
+            $this->assertSame([
+                'slot_id' => $slot['id'],
+                'slot_version' => 1,
+                'driving_category_id' => $categoryId,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+            ], $preflight->preview($sessionId, $slot['id'], $categoryId, 1));
+            $this->assertSame($auditCount, DB::table('audit_logs')->count());
+            $this->assertSame(1, DB::table('availability_slot_lifecycle_events')->where('availability_slot_id', $slot['id'])->count());
+            $this->assertSame(0, DB::table('calendar_resource_claims')->count());
+
+            $this->slots()->update($sessionId, $slot['id'], ['ends_at' => '2026-09-11T11:30:00+02:00'], (string) Str::uuid7(), '"v1"');
+            $stale = $this->captureDomainException(fn () => $preflight->preview($sessionId, $slot['id'], $categoryId, 1));
+            $this->assertSame(409, $stale->httpStatus);
+            $this->assertSame(2, $preflight->preview($sessionId, $slot['id'], $categoryId, 2)['slot_version']);
+
+            $this->slots()->book($sessionId, $slot['id'], $fixture['student']['id'], (string) Str::uuid7(), '"v2"');
+            $booked = $this->captureDomainException(fn () => $preflight->preview($sessionId, $slot['id'], $categoryId, 3));
+            $this->assertSame(409, $booked->httpStatus);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public function test_learner_publication_preflight_checks_vehicle_category_and_calendar_claims(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-10T10:00:00+02:00'));
+        try {
+            $fixture = $this->fixture();
+            $sessionId = $fixture['actor']['session_id'];
+            $instructorId = $fixture['instructor']['id'];
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            app(StaffService::class)->update($sessionId, $instructorId, ['category_ids' => [$categoryId]], (string) Str::uuid7());
+            $vehicle = app(VehicleService::class)->create($sessionId, [
+                'registration_number' => 'TEST123',
+                'make' => 'Test',
+                'model' => 'Test',
+                'category_ids' => [],
+            ], (string) Str::uuid7());
+            $slot = $this->slots()->create($sessionId, [
+                ...$this->slotPayload($instructorId),
+                'vehicle_id' => $vehicle['id'],
+            ], (string) Str::uuid7());
+            $preflight = app(LearnerSlotPublicationPreflight::class);
+            $invalid = $this->captureDomainException(fn () => $preflight->preview($sessionId, $slot['id'], $categoryId, 1));
+            $this->assertSame(422, $invalid->httpStatus);
+            app(VehicleService::class)->update($sessionId, $vehicle['id'], ['category_ids' => [$categoryId]], (string) Str::uuid7());
+            $this->assertSame($slot['id'], $preflight->preview($sessionId, $slot['id'], $categoryId, 1)['slot_id']);
+
+            app(CalendarEventService::class)->create($sessionId, [
+                'event_type' => 'general_event',
+                'name' => 'Adjacent event',
+                'starts_at' => '2026-09-11T09:00:00+02:00',
+                'ends_at' => '2026-09-11T10:00:00+02:00',
+                'instructor_id' => $instructorId,
+            ], (string) Str::uuid7());
+            $this->assertSame($slot['id'], $preflight->preview($sessionId, $slot['id'], $categoryId, 1)['slot_id']);
+            app(CalendarEventService::class)->create($sessionId, [
+                'event_type' => 'general_event',
+                'name' => 'Occupied vehicle',
+                'starts_at' => '2026-09-11T10:30:00+02:00',
+                'ends_at' => '2026-09-11T11:30:00+02:00',
+                'vehicle_id' => $vehicle['id'],
+            ], (string) Str::uuid7());
+            $busy = $this->captureDomainException(fn () => $preflight->preview($sessionId, $slot['id'], $categoryId, 1));
+            $this->assertSame('CALENDAR_RESOURCE_CONFLICT', $busy->machineCode);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public function test_learner_publication_preflight_denies_unscoped_staff_before_state_or_version(): void
+    {
+        $fixture = $this->fixture();
+        $sessionId = $fixture['actor']['session_id'];
+        $slot = $this->slots()->create($sessionId, $this->slotPayload($fixture['instructor']['id']), (string) Str::uuid7());
+        $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'calendar.publish_student_slots', ['organization']);
+        $preflight = app(LearnerSlotPublicationPreflight::class);
+        $hidden = $this->captureDomainException(fn () => $preflight->preview($foreign['session_id'], $slot['id'], $categoryId, 999));
+        $this->assertSame(404, $hidden->httpStatus);
+
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $fixture['actor']['membership_id'])
+            ->where('permission_code', 'calendar.publish_student_slots')->delete();
+        DB::table('membership_permissions')
+            ->where('membership_id', $fixture['actor']['membership_id'])
+            ->where('permission_code', 'calendar.publish_student_slots')->delete();
+        $denied = $this->captureDomainException(fn () => $preflight->preview($sessionId, $slot['id'], $categoryId, 999));
+        $this->assertSame(404, $denied->httpStatus);
     }
 
     private function slots(): AvailabilitySlotService
