@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class LearnerBookingFeatureAccess
 {
