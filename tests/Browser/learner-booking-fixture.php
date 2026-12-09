@@ -32,7 +32,7 @@ if (PHP_SAPI !== 'cli'
 }
 
 $ownerEmail = $argv[1] ?? '';
-if (! is_string($ownerEmail) || preg_match('/\Abrowser-learner-booking-[a-f0-9]{12}@example\.test\z/', $ownerEmail) !== 1) {
+if (is_string($ownerEmail) === false || preg_match('/\Abrowser-learner-booking-[a-f0-9]{12}@example\.test\z/', $ownerEmail) !== 1) {
     throw new RuntimeException('Expected the exact synthetic browser owner email.');
 }
 
@@ -60,7 +60,7 @@ try {
 
         $owner = $owners->first();
         $categoryId = DB::table('driving_categories')->where('code', 'B')->value('id');
-        if (! is_string($categoryId)) {
+        if (is_string($categoryId) === false) {
             throw new RuntimeException('Driving category B is unavailable.');
         }
 
