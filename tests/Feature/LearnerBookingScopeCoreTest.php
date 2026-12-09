@@ -401,6 +401,12 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'password' => $password,
             ])->assertOk();
             $sessionId = (string) $login->json('id');
+            // Laravel's feature client does not automatically retain response cookies.
+            // Carry the actual encrypted session cookie, including the regenerated ID.
+            $cookieName = (string) config('session.cookie');
+            $cookie = $login->getCookie($cookieName, false);
+            $this->assertNotNull($cookie);
+            $this->withUnencryptedCookie($cookieName, (string) $cookie->getValue())->withCredentials();
             $this->getJson($base)->assertOk()->assertJsonCount(1, 'items')
                 ->assertJsonPath('items.0.id', $course['id'])
                 ->assertJsonPath('next_cursor', null);
