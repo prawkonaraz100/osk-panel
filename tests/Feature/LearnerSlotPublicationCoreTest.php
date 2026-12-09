@@ -153,6 +153,7 @@ final class LearnerSlotPublicationCoreTest extends TestCase
 
     public function test_publish_replay_edit_replace_and_exact_withdrawal_are_atomic_and_audited(): void
     {
+        config(['learner_booking.enabled' => true]);
         FoundationSchema::ensureMigrated();
         DB::beginTransaction();
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-09T10:00:00+01:00'));
