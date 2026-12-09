@@ -38,8 +38,6 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $foreign = FoundationSchema::actor();
             FoundationSchema::grant($actor['membership_id'], 'calendar.publish_student_slots', ['organization']);
             FoundationSchema::grant($foreign['membership_id'], 'calendar.publish_student_slots', ['organization']);
-            DB::table('organization_settings')->whereIn('organization_id', [$actor['organization_id'], $foreign['organization_id']])
-                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
             $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
             $instructor = app(StaffService::class)->create($actor['session_id'], [
                 'email' => Str::uuid7().'@example.test',
@@ -173,6 +171,8 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $foreign = FoundationSchema::actor();
             FoundationSchema::grant($actor['membership_id'], 'calendar.publish_student_slots', ['organization']);
             FoundationSchema::grant($foreign['membership_id'], 'calendar.publish_student_slots', ['organization']);
+            DB::table('organization_settings')->whereIn('organization_id', [$actor['organization_id'], $foreign['organization_id']])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
             $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
             $instructor = app(StaffService::class)->create($actor['session_id'], [
                 'email' => Str::uuid7().'@example.test',
