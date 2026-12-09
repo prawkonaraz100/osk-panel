@@ -2,6 +2,7 @@
 
 namespace App\Modules\CalendarTraining;
 
+use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -83,6 +84,10 @@ final class LearnerBookingController
 
     private function sessionId(Request $request): string
     {
+        if (config('learner_booking.enabled', false) !== true) {
+            throw ResourceDomainException::notFound();
+        }
+
         $session = $request->session()->get('auth_session_id');
         if (! is_string($session) || $session === '') {
             throw new AuthenticationException('Authenticated learner session required.');
