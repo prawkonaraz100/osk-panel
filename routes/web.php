@@ -41,6 +41,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::patch('/organization', [OrganizationSettingsController::class, 'organizationUpdate']);
     Route::get('/organization/settings', [OrganizationSettingsController::class, 'settingsGet']);
     Route::patch('/organization/settings', [OrganizationSettingsController::class, 'settingsUpdate']);
+    Route::patch('/organization/learner-booking', [OrganizationSettingsController::class, 'learnerBookingUpdate']);
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
 
     Route::get('/locations', [ResourceController::class, 'locationsList']);
