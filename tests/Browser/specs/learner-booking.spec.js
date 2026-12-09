@@ -77,7 +77,7 @@ test('learner books and cancels a published slot through the real self-service U
     headers: { 'If-Match': '"v2"' },
     data: { enabled: false },
   })
-  expect(learnerCannotChangeOskSetting.status()).toBe(401)
+  expect(learnerCannotChangeOskSetting.status()).toBe(403)
 
   await page.goto('/moje-jazdy')
 
