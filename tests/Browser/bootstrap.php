@@ -31,13 +31,23 @@ if (getenv('OSK_BROWSER_E2E') !== '1'
 
 try {
     FoundationSchema::ensureMigrated();
+
+    // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
+    // must precede FoundationSchema's explicit training candidate-key write;
+    // the later Stage-4 write-fence phase accepts that exact idempotent key.
+    $stage4Plan = app(MigrationPlan::class);
+    if (Artisan::call('migration:controlled', [
+        '--plan' => $stage4Plan->identity(),
+        '--execution' => $stage4Plan->executionIdentity(),
+        '--phase' => 'preflight',
+        '--force' => true,
+    ]) !== 0) {
+        throw new RuntimeException('Browser Stage-4 preflight failed: '.Artisan::output());
+    }
+
     FoundationSchema::ensureStudentProgressMigrated();
 
-    // Learner audit extends the frozen Stage-4 audit actor matrix. The browser
-    // harness must install and validate the same controlled baseline constraints
-    // as the runtime suite before running the Stage-5 learner-only extensions.
-    $stage4Plan = app(MigrationPlan::class);
-    foreach (['preflight', 'write_fence', 'validate'] as $phase) {
+    foreach (['write_fence', 'validate'] as $phase) {
         if (Artisan::call('migration:controlled', [
             '--plan' => $stage4Plan->identity(),
             '--execution' => $stage4Plan->executionIdentity(),
