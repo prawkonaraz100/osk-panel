@@ -198,7 +198,7 @@ learner_booking:
     enabled: Kursant może przeglądać opublikowane terminy oraz samodzielnie rezerwować, przekładać i anulować przyszłe jazdy.
     disabled: Learner booking endpoints hide courses and offers for this organization.
     global_kill_switch: LEARNER_BOOKING_ENABLED=false forces effective_enabled=false without changing the saved organization preference.
-    global_default: true
+    global_default: false
   persistence:
     table: organization_settings
     column: preferences
