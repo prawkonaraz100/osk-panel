@@ -55,6 +55,9 @@ final class AuditOutboxFoundationTest extends TestCase
                 $this->assertSame($audit->id, $event->required_audit_log_id);
                 $this->assertSame($event->id, $outbox->domain_event_id);
                 $this->assertSame($requestId, $outbox->request_id);
+                $this->assertSame('pending', $outbox->publication_state);
+                $this->assertNotNull($outbox->next_attempt_at);
+                $this->assertSame($outbox->created_at, $outbox->next_attempt_at);
                 $this->assertEquals([
                     'domain_event_id' => $event->id,
                     'event_type' => $action,
