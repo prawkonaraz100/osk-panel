@@ -51,6 +51,18 @@ function createLearnerFixture(ownerEmail) {
 
 test('learner books and cancels a published slot through the real self-service UI', async ({ page }) => {
   const ownerEmail = await registerOwner(page)
+
+  // The tenant-level switch is default-off and must be explicitly enabled by
+  // the owner before learner self-service can be exercised.
+  await page.goto('/ustawienia')
+  await expect(page.getByRole('heading', { name: 'Rezerwacja jazd przez kursantów' })).toBeVisible()
+  await expect(page.locator('.settings-booking-card').getByText('Wyłączone', { exact: true })).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  const enablement = responseFor(page, '/api/v1/organization/learner-booking', 'PATCH')
+  await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
+  expect((await enablement).status()).toBe(200)
+  await expect(page.locator('.settings-booking-card').getByText('Włączone', { exact: true })).toBeVisible()
+
   const fixture = createLearnerFixture(ownerEmail)
 
   // Switch identity through the real login UI; learner credentials are independent
