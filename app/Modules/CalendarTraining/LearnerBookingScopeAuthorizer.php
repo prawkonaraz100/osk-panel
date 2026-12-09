@@ -153,6 +153,7 @@ final class LearnerBookingScopeAuthorizer
                 'starts_at' => $start->toIso8601String(),
                 'ends_at' => $end->toIso8601String(),
                 'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
+                'slot_version' => (int) $row->version,
                 'status' => (string) $row->status,
                 'created_at' => CarbonImmutable::parse((string) $row->created_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
             ];
