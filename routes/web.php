@@ -4,6 +4,7 @@ use App\Modules\AuditNotification\ActivityNotificationController;
 use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
+use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\TrainingSessionController;
 use App\Modules\CommerceDashboard\CommerceDashboardController;
 use App\Modules\CommerceDashboard\DashboardController;
@@ -145,6 +146,11 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/training-sessions/{sessionId}/cancel', [TrainingSessionController::class, 'cancel']);
     Route::get('/course-enrollments/{courseEnrollmentId}/training-hours', [TrainingSessionController::class, 'hours']);
     Route::post('/course-enrollments/{courseEnrollmentId}/training-hour-corrections', [TrainingSessionController::class, 'correctHours']);
+
+    Route::get('/learner/courses', [LearnerBookingController::class, 'courses']);
+    Route::get('/learner/courses/{courseId}/offers', [LearnerBookingController::class, 'offers']);
+    Route::get('/learner/courses/{courseId}/upcoming', [LearnerBookingController::class, 'upcoming']);
+    Route::post('/learner/courses/{courseId}/slots/{slotId}/book', [LearnerBookingController::class, 'book']);
 
     Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
     Route::post('/availability-slots', [AvailabilitySlotController::class, 'create']);
