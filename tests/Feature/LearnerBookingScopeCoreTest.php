@@ -1087,6 +1087,10 @@ final class LearnerBookingScopeCoreTest extends TestCase
         foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.cancel', 'student_access.create', 'student_access.manage_credentials', 'training_sessions.create', 'training_sessions.cancel', 'calendar.publish_student_slots'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
+        // This suite exercises the learner-booking domain with an explicitly
+        // enabled synthetic tenant; production defaults remain false.
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
 
         return $actor;
     }
