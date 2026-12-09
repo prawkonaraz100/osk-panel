@@ -7,7 +7,7 @@ type CoursePage = { items: Course[]; next_cursor: string | null }
 type TimeRange = { starts_at: string; ends_at: string; duration_minutes: number }
 type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version: number }
 type Lesson = TimeRange & { id: string }
-type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; status: string; created_at: string }
+type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; slot_version: number; status: string; created_at: string }
 type BookingPage = { items: Booking[]; next_cursor: string | null }
 type Page<T> = { items: T[]; truncated: boolean }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
@@ -124,6 +124,24 @@ async function loadSchedule(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+async function cancelBooking(item: Booking): Promise<void> {
+  if (loading.value || booking.value || item.status !== 'booked') return
+  if (!window.confirm('Anulować rezerwację: ' + dateLabel(item) + '?')) return
+  booking.value = true
+  blocked.value = true
+  error.value = ''
+  try {
+    await api(coursePath(courseId.value) + '/slots/' + encodeURIComponent(item.slot_id) + '/cancel', {
+      method: 'POST',
+      headers: { 'If-Match': '\"v' + item.slot_version + '\"', 'Idempotency-Key': crypto.randomUUID() },
+    })
+  } catch (caught: unknown) {
+    if (!requireLogin(caught)) error.value = describeError(caught)
+  } finally {
+    booking.value = false
+  }
+  await loadSchedule()
 }
 async function loadMoreBookings(): Promise<void> {
   if (!bookingCursor.value || loading.value || booking.value || !selected.value) return
@@ -319,6 +337,14 @@ onMounted(() => {
               <strong>{{ dateLabel(item) }}</strong>
               <span>{{ item.duration_minutes }} min · {{ item.status === 'booked' ? 'Zarezerwowana' : item.status }}</span>
               <small>Rezerwacja: {{ dateFormat.format(new Date(item.created_at)) }}</small>
+              <button
+                v-if="item.status === 'booked' && new Date(item.starts_at).getTime() > Date.now()"
+                type="button"
+                :disabled="loading || booking"
+                @click="cancelBooking(item)"
+              >
+                Anuluj rezerwację
+              </button>
             </article>
             <button
               v-if="bookingCursor"
