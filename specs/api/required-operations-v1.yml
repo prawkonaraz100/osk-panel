@@ -364,6 +364,7 @@ operations:
     - { id: organization.update, method: PATCH, path: /organization }
     - { id: organization.settings.get, method: GET, path: /organization/settings }
     - { id: organization.settings.update, method: PATCH, path: /organization/settings }
+    - { id: organization.learner_booking.update, method: PATCH, path: /organization/learner-booking }
     - { id: organization.accepted_terms.get, method: GET, path: /organization/accepted-terms }
 
   commerce:
