@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "e5beb19f4cbb6496952974f33f76e60185b84001",
+  "stage5_root": "database/migrations/stage5/learner-booking-course-binding",
+  "helper_git_blob": "888e08183f2c54a529a910203c58251dcdc6ca3b",
+  "implemented_steps": [
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/learner-booking-course-binding/preflight/S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS/2026_12_09_000070_preflight_learner_booking_course_bindings.php",
+      "migration_name": "2026_12_09_000070_preflight_learner_booking_course_bindings",
+      "file_git_blob": "7288ee4191214eef5c5b5da9d0e8b8827fc0aba2",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/learner-booking-course-binding/expand/S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS/2026_12_09_000080_expand_learner_booking_course_bindings.php",
+      "migration_name": "2026_12_09_000080_expand_learner_booking_course_bindings",
+      "file_git_blob": "cbf56870489eefd1efd85dcbf3a4c484ab4852db",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/learner-booking-course-binding/validate/S5BOOK-TBL-LEARNER-BOOKING-COURSE-BINDINGS/2026_12_09_000090_validate_learner_booking_course_bindings.php",
+      "migration_name": "2026_12_09_000090_validate_learner_booking_course_bindings",
+      "file_git_blob": "fa3a82c55b790293c8dc3ea74334100542d407f5",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

@@ -1,0 +1,67 @@
+meta:
+  extension_id: learner_booking_course_binding_v1
+  confidence: OWN_PRODUCT_DECISION
+  status: proposed_not_activated
+  implementation_claim: false
+
+binding:
+  table: learner_booking_course_bindings
+  cardinality: one_per_availability_slot
+  immutable: true
+  fields:
+    - organization_id
+    - availability_slot_id
+    - student_id
+    - course_enrollment_id
+    - publication_id
+    - created_at
+  exact_foreign_keys:
+    - target: availability_slots
+      columns: [organization_id, availability_slot_id]
+      references: [organization_id, id]
+    - target: course_enrollments
+      columns: [organization_id, student_id, course_enrollment_id]
+      references: [organization_id, student_id, id]
+    - target: learner_slot_publications
+      columns: [organization_id, availability_slot_id, publication_id]
+      references: [organization_id, availability_slot_id, id]
+  foreign_key_actions: RESTRICT
+  candidate_keys: verify_catalog_before_install
+  legacy_staff_bookings: no_inferred_binding
+  cancelled_bookings: retain_immutable_binding
+
+runtime:
+  create_only_inside_booking_transaction: true
+  lock_and_reauthorize_learner_course_and_exact_publication: true
+  require_slot_booked_student_matches_binding: true
+  require_publication_category_matches_course: true
+  formalization:
+    lock_slot_before_reading_binding: true
+    reject_different_course_or_student: true
+    preserve_existing_unbound_staff_booking_path: true
+    require_active_course_and_existing_training_guards: true
+  training_credit_on_booking: false
+  public_endpoint_enabled: false
+
+migration:
+  separate_controlled_stage5_extension: true
+  phases: [preflight, expand, validate]
+  preserve_prior_plan_authorities: true
+  require_publication_and_audit_extensions: true
+  reject_partial_installation: true
+  historical_backfill: false
+  default_migrate_discovery: false
+  automatic_down: false
+  production_activation: separate_review_required
+
+acceptance:
+  - reject_cross_tenant_slot_course_publication
+  - reject_course_of_another_student
+  - reject_publication_of_another_slot
+  - reject_duplicate_binding
+  - reject_update_or_delete_of_binding
+  - reject_formalization_onto_different_course
+  - retain_binding_on_cancellation
+  - preserve_legacy_staff_booking_and_formalization
+  - no_training_credit_until_completion
+  - booking_claim_lifecycle_binding_and_audit_are_atomic
