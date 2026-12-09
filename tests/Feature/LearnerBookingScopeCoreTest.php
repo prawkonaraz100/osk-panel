@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\CalendarTraining\AvailabilityFormalizationService;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
@@ -176,6 +177,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $foreignActor = $this->actor();
             $foreign = $this->course($foreignActor);
             $otherStudent = $this->course($actor);
+            $otherCourse = $this->course($actor, $course['student_id']);
             $plan = app(MigrationPlan::class);
             foreach ($plan->phaseSteps('write_fence') as $step) {
                 if ($step['node_id'] !== 'MIG-CON-EVENTS') {
@@ -263,6 +265,54 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'student_id' => $course['student_id'],
             ]);
             $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
+
+            $second = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T12:00:00+01:00',
+                'ends_at' => '2026-10-25T13:00:00+01:00',
+            ], (string) Str::uuid7());
+            $secondPublication = $publish->publish($actor['session_id'], $second['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
+            $slots->book($actor['session_id'], $second['id'], $course['student_id'], (string) Str::uuid7(), '"v1"');
+            DB::table('learner_booking_course_bindings')->insert([
+                ...$row,
+                'availability_slot_id' => $second['id'],
+                'publication_id' => $secondPublication['id'],
+            ]);
+
+            $formalization = app(AvailabilityFormalizationService::class);
+            $sessionsBefore = DB::table('training_sessions')->count();
+            $ledgerBefore = DB::table('training_hour_ledger_entries')->count();
+            try {
+                $formalization->formalize($actor['session_id'], $second['id'], [
+                    'course_enrollment_id' => $otherCourse['id'],
+                ], (string) Str::uuid7(), '"v2"');
+                $this->fail('A different active course of the same student was accepted.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertStringContainsString('bound to another CourseEnrollment', $exception->getMessage());
+            }
+            $this->assertSame($sessionsBefore, DB::table('training_sessions')->count());
+            $this->assertDatabaseHas('availability_slots', [
+                'id' => $second['id'], 'version' => 2, 'training_session_id' => null,
+            ]);
+            $this->assertSame(2, DB::table('calendar_resource_claims')
+                ->where('claim_owner_kind', 'availability_slot_booking')
+                ->where('claim_owner_id', $second['id'])->count());
+
+            $result = $formalization->formalize($actor['session_id'], $second['id'], [], (string) Str::uuid7(), '"v2"');
+            $this->assertSame($course['id'], $result['training_session']['course_enrollment_id']);
+            $this->assertSame('planned', $result['training_session']['status']);
+            $this->assertSame($sessionsBefore + 1, DB::table('training_sessions')->count());
+            $this->assertSame($ledgerBefore, DB::table('training_hour_ledger_entries')->count());
+            $this->assertSame(0, DB::table('calendar_resource_claims')
+                ->where('claim_owner_kind', 'availability_slot_booking')
+                ->where('claim_owner_id', $second['id'])->count());
+            $this->assertSame(2, DB::table('calendar_resource_claims')
+                ->where('claim_owner_kind', 'training_session')
+                ->where('claim_owner_id', $result['training_session']['id'])->count());
+            $this->assertDatabaseHas('learner_booking_course_bindings', [
+                'availability_slot_id' => $second['id'],
+                'course_enrollment_id' => $course['id'],
+            ]);
         } finally {
             DB::rollBack();
             CarbonImmutable::setTestNow();
