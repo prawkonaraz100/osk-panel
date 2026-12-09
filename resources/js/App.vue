@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LearnerBookingWorkspace from './modules/CalendarTraining/LearnerBookingWorkspace.vue'
 import CalendarWorkspace from './modules/CalendarTraining/CalendarWorkspace.vue'
 import DashboardWorkspace from './modules/CommerceDashboard/DashboardWorkspace.vue'
 import PurchaseHistoryWorkspace from './modules/CommerceDashboard/PurchaseHistoryWorkspace.vue'
@@ -16,6 +17,7 @@ const isAuthRoute = ['/login', '/forgot-password', '/reset-password'].includes(w
 const isRegistrationRoute = window.location.pathname === '/register'
 const isDashboardRoute = window.location.pathname === '/'
 const isPurchaseHistoryRoute = window.location.pathname === '/historia-zakupow'
+const isLearnerRoute = window.location.pathname === '/moje-jazdy'
 const isCalendarRoute = window.location.pathname === '/kalendarz'
 const isStudentCourseRoute = window.location.pathname === '/kursanci'
   || window.location.pathname.startsWith('/kursanci/')
@@ -29,6 +31,7 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
 <template>
   <RegistrationWorkspace v-if="isRegistrationRoute" />
   <AuthWorkspace v-else-if="isAuthRoute" />
+  <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
   <DashboardWorkspace v-else-if="isDashboardRoute" />
   <PurchaseHistoryWorkspace v-else-if="isPurchaseHistoryRoute" />
   <CalendarWorkspace v-else-if="isCalendarRoute" />

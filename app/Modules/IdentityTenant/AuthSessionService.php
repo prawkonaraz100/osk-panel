@@ -220,6 +220,9 @@ final class AuthSessionService
             '/licencje/panel',
             '/egzamin-wewnetrzny/panel',
         ];
+        if (config('learner_booking.enabled', false) === true) {
+            $exact[] = '/moje-jazdy';
+        }
         $dynamicPrefixes = ['/kursanci/', '/pracownicy/', '/pojazdy/'];
 
         if (! in_array($path, $exact, true)

@@ -391,15 +391,25 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($base)->assertNotFound();
+            $this->get('/moje-jazdy')->assertNotFound();
             $this->postJson($book, $payload, $headers)->assertNotFound();
 
             config(['learner_booking.enabled' => true]);
+            $this->withoutVite();
+            $learnerPage = $this->get('/moje-jazdy')->assertOk()->assertSee('learner-booking-enabled', false);
+            $this->assertStringContainsString('no-store', (string) $learnerPage->headers->get('Cache-Control'));
+            $this->get('/login?return_url=%2Fmoje-jazdy')->assertOk();
+            $manifest = json_decode((string) file_get_contents(public_path('learner.webmanifest')), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('/moje-jazdy', $manifest['start_url']);
+            $this->assertSame('standalone', $manifest['display']);
+            $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', (string) file_get_contents(public_path('learner-sw.js')));
             $this->getJson($base)->assertUnauthorized();
             $this->postJson($book, $payload, $headers)->assertUnauthorized();
             $login = $this->postJson('/api/v1/auth/login', [
                 'identifier' => $identifier,
                 'password' => $password,
-            ])->assertOk();
+                'return_url' => '/moje-jazdy',
+            ])->assertOk()->assertJsonPath('return_url', '/moje-jazdy');
             $sessionId = (string) $login->json('id');
             // Laravel's feature client does not automatically retain response cookies.
             // Carry the actual encrypted session cookie, including the regenerated ID.
