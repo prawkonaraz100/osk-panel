@@ -1094,6 +1094,17 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $learner['session_id'], $learner['framework_id'],
         );
         $this->assertSame([], $page['items']);
+        $featureAccess = app(\\App\\Modules\\CalendarTraining\\LearnerBookingFeatureAccess::class);
+        $this->assertFalse($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+        $this->assertTrue($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => false]])]);
 
         try {
             app(LearnerBookingScopeAuthorizer::class)->requireCourse(
