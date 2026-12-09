@@ -5,6 +5,7 @@ use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\LearnerBookingController;
+use App\Modules\CalendarTraining\LearnerSlotPublicationController;
 use App\Modules\CalendarTraining\TrainingSessionController;
 use App\Modules\CommerceDashboard\CommerceDashboardController;
 use App\Modules\CommerceDashboard\DashboardController;
@@ -151,6 +152,11 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/learner/courses/{courseId}/offers', [LearnerBookingController::class, 'offers']);
     Route::get('/learner/courses/{courseId}/upcoming', [LearnerBookingController::class, 'upcoming']);
     Route::post('/learner/courses/{courseId}/slots/{slotId}/book', [LearnerBookingController::class, 'book']);
+
+    Route::get('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'inspect']);
+    Route::get('/availability-slots/{slotId}/learner-publication/preview', [LearnerSlotPublicationController::class, 'preview']);
+    Route::post('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'publish']);
+    Route::post('/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw', [LearnerSlotPublicationController::class, 'withdraw']);
 
     Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
     Route::post('/availability-slots', [AvailabilitySlotController::class, 'create']);
