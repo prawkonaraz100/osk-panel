@@ -450,7 +450,24 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->getJson($base.'/'.$otherStudent['id'].'/bookings')->assertNotFound();
             $this->getJson($base.'/'.$foreign['id'].'/bookings')->assertNotFound();
             $this->getJson($base.'/'.$course['id'].'/bookings?limit=51')->assertUnprocessable();
-            $cancelUrl = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/cancel';
+            $newSlot = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T12:00:00+01:00',
+                'ends_at' => '2026-10-25T13:00:00+01:00',
+            ], (string) Str::uuid7());
+            $newPublication = $publish->publish($actor['session_id'], $newSlot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
+            $rescheduleUrl = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/reschedule';
+            $rescheduleHeaders = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v2"'];
+            $reschedulePayload = ['publication_id' => $newPublication['id'], 'new_slot_id' => $newSlot['id'], 'new_slot_version' => 1];
+            $moved = $this->postJson($rescheduleUrl, $reschedulePayload, $rescheduleHeaders)->assertOk()
+                ->assertHeader('ETag', '"v2"')->assertJsonPath('slot_id', $newSlot['id'])
+                ->assertJsonPath('previous_slot_id', $slot['id'])->assertJsonPath('status', 'booked');
+            $this->postJson($rescheduleUrl, $reschedulePayload, $rescheduleHeaders)->assertOk()->assertExactJson($moved->json());
+            $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'cancelled', 'booked_student_id' => null, 'version' => 3]);
+            $this->assertDatabaseHas('availability_slots', ['id' => $newSlot['id'], 'status' => 'booked', 'booked_student_id' => $course['student_id'], 'version' => 2]);
+            $this->assertDatabaseCount('learner_booking_course_bindings', 2);
+            $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonCount(2, 'items');
+            $cancelUrl = $base.'/'.$course['id'].'/slots/'.$newSlot['id'].'/cancel';
             $cancelHeaders = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v2"'];
             $cancelled = $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()
                 ->assertHeader('ETag', '"v3"')
@@ -458,7 +475,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()->assertExactJson($cancelled->json());
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonPath('items.0.status', 'cancelled');
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $slot['id']]);
-            $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'cancelled', 'booked_student_id' => null]);
+            $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $newSlot['id']]);
+            $this->assertDatabaseHas('availability_slots', ['id' => $newSlot['id'], 'status' => 'cancelled', 'booked_student_id' => null]);
             $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
 
             DB::table('auth_sessions')->where('id', $sessionId)->update(['revoked_at' => now()]);
