@@ -141,7 +141,6 @@ final class LearnerBookingService
         });
     }
 
-
     /** @return array<string,mixed> */
     public function reschedule(
         string $sessionId,
