@@ -1124,6 +1124,40 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
+    public function test_global_booking_switch_is_an_emergency_kill_switch_over_the_default_off_tenant_preference(): void
+    {
+        $this->assertTrue(config('learner_booking.enabled'));
+
+        $actor = $this->actor();
+        $course = $this->course($actor);
+        $learner = $this->login($actor, $course['student_id']);
+        $featureAccess = app(LearnerBookingFeatureAccess::class);
+
+        $this->assertTrue($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => false]])]);
+        $this->assertFalse($featureAccess->isEnabledForOrganization($actor['organization_id']));
+        $this->assertFalse($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+        $this->assertTrue($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+
+        config(['learner_booking.enabled' => false]);
+        $this->assertFalse($featureAccess->globalEnabled());
+        $this->assertFalse($featureAccess->isEnabledForOrganization($actor['organization_id']));
+        $this->assertFalse($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+    }
+
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     private function actor(): array
     {
