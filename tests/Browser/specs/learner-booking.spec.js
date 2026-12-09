@@ -65,7 +65,7 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByRole('heading', { name: 'Dostępne terminy' })).toBeVisible()
   const offer = page.getByTestId('learner-offer')
   await expect(offer).toHaveCount(1)
-  await expect(offer).toContainText('15 sty 2027')
+  await expect(offer).toContainText('15 stycznia 2027')
   await expect(offer.getByRole('button', { name: 'Zarezerwuj jazdę' })).toBeEnabled()
 
   page.on('dialog', dialog => dialog.accept())
@@ -101,9 +101,9 @@ test('learner books and cancels a published slot through the real self-service U
   expect(cancelled.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/i)
   expect(cancelled.request().headers()['if-match']).toBe('"v2"')
   expect(await cancelled.json()).toMatchObject({
-    id: fixture.slot_id,
+    slot_id: fixture.slot_id,
     status: 'cancelled',
-    version: 3,
+    slot_version: 3,
   })
   await expect(page.getByTestId('learner-booking-history-item')).toContainText('cancelled')
   await page.reload()
