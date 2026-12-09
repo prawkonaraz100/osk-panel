@@ -114,6 +114,24 @@ final class ScheduleClaimService
         $this->lockResources($organizationId, $this->desiredResources($studentId, $instructorId, $vehicleId, $locationId));
     }
 
+    public function lockAvailabilityRescheduleResources(
+        string $organizationId,
+        string $studentId,
+        ?string $oldInstructorId,
+        ?string $oldVehicleId,
+        ?string $oldLocationId,
+        ?string $newInstructorId,
+        ?string $newVehicleId,
+        ?string $newLocationId,
+    ): void {
+        $this->assertTransaction();
+        $resources = [
+            ...$this->desiredResources($studentId, $oldInstructorId, $oldVehicleId, $oldLocationId),
+            ...$this->desiredResources($studentId, $newInstructorId, $newVehicleId, $newLocationId),
+        ];
+        $this->lockResources($organizationId, $resources);
+    }
+
     public function releaseAvailabilityBooking(string $organizationId, string $slotId): void
     {
         $this->release($organizationId, 'availability_slot_booking', $slotId);

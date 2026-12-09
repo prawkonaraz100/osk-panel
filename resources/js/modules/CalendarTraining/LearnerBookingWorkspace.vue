@@ -30,6 +30,7 @@ const blocked = ref(true)
 const selected = computed(() => courses.value.find(course => course.id === courseId.value))
 const pending = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
 const pendingCancel = ref<{ courseId: string; item: Booking; key: string } | null>(null)
+const pendingReschedule = ref<{ courseId: string; item: Booking; offer: Offer; key: string } | null>(null)
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 const timeFormat = new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 
@@ -155,6 +156,42 @@ async function submitCancellation(): Promise<void> {
     booking.value = false
   }
   if (!pendingCancel.value) await loadSchedule()
+}
+
+async function rescheduleBooking(item: Booking, offer: Offer): Promise<void> {
+  if (loading.value || booking.value || pendingReschedule.value || item.status !== 'booked') return
+  if (!window.confirm('Przenieść rezerwację z ' + dateLabel(item) + ' na ' + dateLabel(offer) + '?')) return
+  pendingReschedule.value = { courseId: courseId.value, item, offer, key: crypto.randomUUID() }
+  await submitReschedule()
+}
+async function submitReschedule(): Promise<void> {
+  const operation = pendingReschedule.value
+  if (!operation || booking.value) return
+  booking.value = true
+  blocked.value = true
+  error.value = ''
+  try {
+    await api(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.item.slot_id) + '/reschedule', {
+      method: 'POST',
+      headers: { 'If-Match': '"v' + operation.item.slot_version + '"', 'Idempotency-Key': operation.key },
+      body: JSON.stringify({
+        publication_id: operation.offer.publication_id,
+        new_slot_id: operation.offer.slot_id,
+        new_slot_version: operation.offer.slot_version,
+      }),
+    })
+    pendingReschedule.value = null
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
+      pendingReschedule.value = null
+      if (!requireLogin(caught)) error.value = describeError(caught)
+    } else {
+      error.value = 'Nie potwierdzono zmiany terminu. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+    }
+  } finally {
+    booking.value = false
+  }
+  if (!pendingReschedule.value) await loadSchedule()
 }
 async function loadMoreBookings(): Promise<void> {
   if (!bookingCursor.value || loading.value || booking.value || !selected.value) return
@@ -334,6 +371,15 @@ onMounted(() => {
                 @click="book(offer)"
               >
                 Zarezerwuj jazdę
+              </button>
+              <button
+                v-for="item in bookings.filter((entry) => entry.status === 'booked' && new Date(entry.starts_at).getTime() > Date.now())"
+                :key="item.slot_id"
+                type="button"
+                :disabled="blocked || loading || booking || new Date(offer.starts_at).getTime() <= Date.now()"
+                @click="rescheduleBooking(item, offer)"
+              >
+                Zmień termin rezerwacji {{ dateLabel(item) }}
               </button>
             </article>
           </section>

@@ -149,6 +149,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/course-enrollments/{courseEnrollmentId}/training-hour-corrections', [TrainingSessionController::class, 'correctHours']);
 
     Route::get('/learner/courses', [LearnerBookingController::class, 'courses']);
+    Route::post('/learner/courses/{courseId}/slots/{slotId}/reschedule', [LearnerBookingController::class, 'reschedule']);
     Route::post('/learner/courses/{courseId}/slots/{slotId}/cancel', [LearnerBookingController::class, 'cancel']);
     Route::get('/learner/courses/{courseId}/bookings', [LearnerBookingController::class, 'bookings']);
     Route::get('/learner/courses/{courseId}/offers', [LearnerBookingController::class, 'offers']);

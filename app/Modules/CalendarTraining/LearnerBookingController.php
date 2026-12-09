@@ -97,6 +97,32 @@ final class LearnerBookingController
             ->header('ETag', '"v'.(int) $result['slot_version'].'"');
     }
 
+    public function reschedule(Request $request, string $courseId, string $slotId): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $input = $this->validateFields($request->all(), [
+            'publication_id' => ['required', 'uuid'],
+            'new_slot_id' => ['required', 'uuid'],
+            'new_slot_version' => ['required', 'integer', 'min:1', 'max:999999999'],
+        ]);
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if (! Str::isUuid($key)) {
+            throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
+        }
+        $tag = (string) $request->header('If-Match');
+        if (preg_match('/^"v([1-9][0-9]{0,8})"$/D', $tag, $match) !== 1) {
+            throw ValidationException::withMessages(['If-Match' => ['An exact current booking version ETag is required.']]);
+        }
+        $result = $this->booking->reschedule(
+            $session, $request->session()->getId(), $courseId, $slotId, (int) $match[1],
+            (string) $input['publication_id'], (string) $input['new_slot_id'], (int) $input['new_slot_version'],
+            $key, (string) $request->attributes->get('request_id'),
+        );
+
+        return response()->json($result)->header('Cache-Control', 'no-store')
+            ->header('ETag', '"v'.(int) $result['slot_version'].'"');
+    }
+
     public function cancel(Request $request, string $courseId, string $slotId): JsonResponse
     {
         $session = $this->sessionId($request);
