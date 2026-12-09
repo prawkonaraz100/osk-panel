@@ -5,7 +5,7 @@ paths:
       operationId: learnerCoursesList
       x-requirement-id: learner.courses.list
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
       parameters:
         - { name: after, in: query, schema: { type: string, format: uuid } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
@@ -24,7 +24,7 @@ paths:
       operationId: learnerOffersList
       x-requirement-id: learner.offers.list
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
       parameters:
         - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -42,7 +42,7 @@ paths:
       operationId: learnerUpcomingList
       x-requirement-id: learner.upcoming.list
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
       parameters:
         - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -60,7 +60,7 @@ paths:
       operationId: learnerSlotBook
       x-requirement-id: learner.booking.book
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
       parameters:
         - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
@@ -92,7 +92,7 @@ paths:
       operationId: staffPublicationInspect
       x-requirement-id: availability.publication.inspect
       x-permission: calendar.publish_student_slots
-      description: Current publication version match is not a guarantee of learner eligibility. Feature disabled by default.
+      description: Current publication version match is not a guarantee of learner eligibility. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations.
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
       responses:
@@ -109,7 +109,7 @@ paths:
       operationId: staffPublicationPublish
       x-requirement-id: availability.publication.publish
       x-permission: calendar.publish_student_slots
-      description: Publish exact current slot version and explicit driving category. Feature disabled by default.
+      description: Publish exact current slot version and explicit driving category. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations.
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
@@ -139,7 +139,7 @@ paths:
       operationId: staffPublicationPreview
       x-requirement-id: availability.publication.preview
       x-permission: calendar.publish_student_slots
-      description: Advisory preflight only; no reservation or durable grant. Feature disabled by default.
+      description: Advisory preflight only; no reservation or durable grant. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations.
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
         - { name: driving_category_id, in: query, required: true, schema: { type: string, format: uuid } }
@@ -159,7 +159,7 @@ paths:
       operationId: staffPublicationWithdraw
       x-requirement-id: availability.publication.withdraw
       x-permission: calendar.publish_student_slots
-      description: Withdraw exact publication without cancelling or reopening the slot. Feature disabled by default.
+      description: Withdraw exact publication without cancelling or reopening the slot. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations.
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }

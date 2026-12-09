@@ -15,7 +15,7 @@ final class OrganizationSettingsUiContractTest extends TestCase
         $bookingConfig = (string) file_get_contents($root.'/config/learner_booking.php');
 
         self::assertStringContainsString("Route::view('/ustawienia', 'app');", $routes);
-        self::assertStringContainsString("env('LEARNER_BOOKING_ENABLED', false)", $bookingConfig);
+        self::assertStringContainsString("env('LEARNER_BOOKING_ENABLED', true)", $bookingConfig);
         self::assertStringContainsString('isEnabledForCurrentSession', $routes);
         self::assertStringContainsString('LearnerBookingFeatureAccess', $routes);
         self::assertStringContainsString("window.location.pathname === '/ustawienia'", $app);
