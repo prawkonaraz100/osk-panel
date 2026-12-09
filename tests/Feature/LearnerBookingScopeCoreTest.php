@@ -441,7 +441,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             foreach ([false, true] as $globalEnabled) {
                 config(['learner_booking.enabled' => $globalEnabled]);
                 DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
-                    ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => ! $globalEnabled]])]);
+                    ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => $globalEnabled === false]])]);
                 $this->get('/moje-jazdy')->assertNotFound();
                 $this->get('/learner.webmanifest')->assertNotFound();
                 $this->get('/learner-sw.js')->assertNotFound();
