@@ -134,7 +134,7 @@ final class LearnerBookingScopeAuthorizer
             ->where('c.id', $actor['course_enrollment_id'])
             ->where('c.organization_id', $actor['organization_id'])
             ->where('c.student_id', $actor['student_id'])
-            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.duration_minutes', 'sl.status', 'b.created_at'])
+            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.status', 'b.created_at'])
             ->distinct();
 
         if ($after !== null) {
@@ -142,7 +142,7 @@ final class LearnerBookingScopeAuthorizer
         }
 
         $rows = $query->orderBy('sl.id')->limit($limit + 1)->get();
-        $items = array_values($rows->take($limit)->map(static function (\\stdClass $row) use ($actor): array {
+        $items = array_values($rows->take($limit)->map(static function (\stdClass $row): array {
             $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
             $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
 
