@@ -117,8 +117,9 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await page.request.get('/learner.webmanifest')).status()).toBe(200)
   expect((await page.request.get('/learner-sw.js')).status()).toBe(200)
 
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const learnerCannotChangeOskSetting = await page.request.patch('/api/v1/organization/settings', {
-    headers: { 'If-Match': '"v2"', 'Idempotency-Key': randomUUID() },
+    headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"v2"', 'Idempotency-Key': randomUUID() },
     data: { learner_booking_enabled: false },
   })
   expect(learnerCannotChangeOskSetting.status()).toBe(403)
