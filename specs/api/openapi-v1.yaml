@@ -122,6 +122,10 @@ paths:
   /learner/courses/{courseId}/upcoming: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1upcoming' }
   /learner/courses/{courseId}/slots/{slotId}/book: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1slots~1{slotId}~1book' }
 
+  /availability-slots/{slotId}/learner-publication: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication' }
+  /availability-slots/{slotId}/learner-publication/preview: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1preview' }
+  /availability-slots/{slotId}/learner-publication/{publicationId}/withdraw: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1{publicationId}~1withdraw' }
+
   /availability-slots: { $ref: './paths/pkk-calendar.yaml#/paths/~1availability-slots' }
   /availability-slots/{slotId}: { $ref: './paths/pkk-calendar.yaml#/paths/~1availability-slots~1{slotId}' }
   /availability-slots/{slotId}/book: { $ref: './paths/pkk-calendar.yaml#/paths/~1availability-slots~1{slotId}~1book' }
