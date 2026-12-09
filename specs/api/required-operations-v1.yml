@@ -26,6 +26,12 @@ rules:
   confirmed_screen_capability_may_not_be_removed_because_aggregate_is_shorter: true
 
 operations:
+  learner_booking:
+    - { id: learner.courses.list, method: GET, path: /learner/courses }
+    - { id: learner.offers.list, method: GET, path: '/learner/courses/{courseId}/offers' }
+    - { id: learner.upcoming.list, method: GET, path: '/learner/courses/{courseId}/upcoming' }
+    - { id: learner.booking.book, method: POST, path: '/learner/courses/{courseId}/slots/{slotId}/book' }
+
   auth_identity:
     - { id: auth.register, method: POST, path: /auth/register }
     - { id: auth.login, method: POST, path: /auth/login }
@@ -389,10 +395,10 @@ coverage_status:
   frozen_at: 2026-09-05
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 188
-  unique_openapi_path_method_operations_required: 174
+  http_requirement_rows: 192
+  unique_openapi_path_method_operations_required: 178
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 188
+  direct_and_shared_http_requirements_with_operationId_mapping: 192
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
@@ -420,6 +426,7 @@ coverage_status:
     - specs/api/paths/students-courses.yaml
     - specs/api/paths/formal-documents.yaml
     - specs/api/paths/pkk-calendar.yaml
+    - specs/api/paths/learner-booking.yaml
     - specs/api/paths/resources.yaml
     - specs/api/paths/licenses.yaml
     - specs/api/paths/internal-exams.yaml

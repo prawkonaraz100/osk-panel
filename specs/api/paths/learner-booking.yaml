@@ -1,0 +1,88 @@
+paths:
+  /learner/courses:
+    get:
+      tags: [Calendar]
+      operationId: learnerCoursesList
+      x-requirement-id: learner.courses.list
+      x-permission: dedicated_learner_session_and_own_active_course
+      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      parameters:
+        - { name: after, in: query, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
+      responses:
+        '200':
+          description: Authorized bounded learner projection
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerCoursePage' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /learner/courses/{courseId}/offers:
+    get:
+      tags: [Calendar]
+      operationId: learnerOffersList
+      x-requirement-id: learner.offers.list
+      x-permission: dedicated_learner_session_and_own_active_course
+      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      parameters:
+        - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Authorized bounded learner projection
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerOfferPage' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /learner/courses/{courseId}/upcoming:
+    get:
+      tags: [Calendar]
+      operationId: learnerUpcomingList
+      x-requirement-id: learner.upcoming.list
+      x-permission: dedicated_learner_session_and_own_active_course
+      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      parameters:
+        - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Authorized bounded learner projection
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerUpcomingPage' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /learner/courses/{courseId}/slots/{slotId}/book:
+    post:
+      tags: [Calendar]
+      operationId: learnerSlotBook
+      x-requirement-id: learner.booking.book
+      x-permission: dedicated_learner_session_and_own_active_course
+      description: Dedicated learner session only. Feature disabled by default; no staff membership or client-selected tenant/student.
+      parameters:
+        - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [publication_id]
+              properties:
+                publication_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Original booking receipt; retry does not imply current booking state
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingReceipt' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

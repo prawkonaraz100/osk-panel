@@ -320,6 +320,129 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
+    public function test_learner_http_routes_are_disabled_by_default_and_isolate_authenticated_booking(): void
+    {
+        DB::beginTransaction();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
+
+        try {
+            $actor = $this->actor();
+            FoundationSchema::grant($actor['membership_id'], 'calendar.book_for_student', ['organization']);
+            $course = $this->course($actor);
+            $foreignActor = $this->actor();
+            $foreign = $this->course($foreignActor);
+            $otherStudent = $this->course($actor);
+            $identifier = Str::uuid7().'@example.test';
+            $password = str_repeat('x', 16);
+            app(LearningAccountService::class)->create($actor['session_id'], $course['student_id'], [
+                'login_identifier' => $identifier,
+                'language_code' => 'pl',
+                'initial_password' => $password,
+            ], (string) Str::uuid7());
+            $plan = app(MigrationPlan::class);
+            foreach ($plan->phaseSteps('write_fence') as $step) {
+                if ($step['node_id'] !== 'MIG-CON-EVENTS') {
+                    continue;
+                }
+                ControlledMigrationContext::enter('write_fence', $step['node_id'], $plan->executionIdentity());
+                try {
+                    $migration = require base_path($step['migration_file']);
+                    $migration->up();
+                } finally {
+                    ControlledMigrationContext::leave();
+                }
+            }
+            DB::statement('ALTER TABLE audit_logs VALIDATE CONSTRAINT audit_scope_actor_entity_closed');
+
+            foreach ([
+                'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
+                'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
+                'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+            ] as $name => $extension) {
+                $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
+                foreach (['preflight', 'expand', 'validate'] as $phase) {
+                    $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':controlled', [
+                        '--plan' => $extension->identity(),
+                        '--execution' => $extension->executionIdentity(),
+                        '--phase' => $phase,
+                        '--force' => true,
+                    ]), Artisan::output());
+                    foreach ($extension->phaseSteps($phase) as $step) {
+                        $this->assertTrue(DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+                    }
+                }
+            }
+
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            app(StaffService::class)->update($actor['session_id'], $course['instructor_id'], [
+                'category_ids' => [$categoryId],
+            ], (string) Str::uuid7());
+            $slots = app(AvailabilitySlotService::class);
+            $publish = app(LearnerSlotPublicationService::class);
+            $slot = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T10:00:00+01:00',
+                'ends_at' => '2026-10-25T11:00:00+01:00',
+            ], (string) Str::uuid7());
+            $publication = $publish->publish($actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
+            $base = '/api/v1/learner/courses';
+            $book = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/book';
+            $payload = ['publication_id' => $publication['id']];
+            $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
+            $this->assertFalse(config('learner_booking.enabled'));
+            $this->getJson($base)->assertNotFound();
+            $this->postJson($book, $payload, $headers)->assertNotFound();
+
+            config(['learner_booking.enabled' => true]);
+            $this->getJson($base)->assertUnauthorized();
+            $this->postJson($book, $payload, $headers)->assertUnauthorized();
+            $login = $this->postJson('/api/v1/auth/login', [
+                'identifier' => $identifier,
+                'password' => $password,
+            ])->assertOk();
+            $sessionId = (string) $login->json('id');
+            // Laravel's feature client does not automatically retain response cookies.
+            // Carry the actual encrypted session cookie, including the regenerated ID.
+            $cookieName = (string) config('session.cookie');
+            $cookie = $login->getCookie($cookieName, false);
+            $this->assertNotNull($cookie);
+            $this->withUnencryptedCookie($cookieName, (string) $cookie->getValue())->withCredentials();
+            $this->getJson($base)->assertOk()->assertJsonCount(1, 'items')
+                ->assertJsonPath('items.0.id', $course['id'])
+                ->assertJsonPath('next_cursor', null);
+            $this->getJson($base.'/'.$otherStudent['id'].'/offers')->assertNotFound();
+            $this->getJson($base.'/'.$foreign['id'].'/offers')->assertNotFound();
+            $this->getJson($base.'/'.$course['id'].'/offers?student_id='.$otherStudent['student_id'])->assertUnprocessable();
+            $this->getJson($base.'/'.$course['id'].'/offers')->assertOk()
+                ->assertJsonCount(1, 'items')->assertJsonPath('items.0.publication_id', $publication['id']);
+            $this->getJson($base.'/'.$course['id'].'/upcoming')->assertOk()->assertJsonCount(0, 'items');
+
+            $this->postJson($book, $payload)->assertUnprocessable();
+            $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertUnprocessable();
+            $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertUnprocessable();
+            $this->postJson($book, [...$payload, 'organization_id' => $foreignActor['organization_id']], $headers)->assertUnprocessable();
+            $this->assertSame(0, DB::table('learner_booking_course_bindings')->count());
+
+            $receipt = $this->postJson($book, $payload, $headers)->assertCreated()
+                ->assertHeader('ETag', '"v2"')
+                ->assertJsonPath('status', 'booked')
+                ->assertJsonPath('course_enrollment_id', $course['id']);
+            $this->assertStringContainsString('no-store', (string) $receipt->headers->get('Cache-Control'));
+            $this->postJson($book, $payload, $headers)->assertCreated()->assertExactJson($receipt->json());
+            $this->getJson($base.'/'.$course['id'].'/offers')->assertOk()->assertJsonCount(0, 'items');
+            $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
+            $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
+
+            DB::table('auth_sessions')->where('id', $sessionId)->update(['revoked_at' => now()]);
+            $this->postJson($book, $payload, $headers)->assertUnauthorized();
+            $this->getJson($base)->assertUnauthorized();
+        } finally {
+            config(['learner_booking.enabled' => false]);
+            DB::rollBack();
+            CarbonImmutable::setTestNow();
+        }
+    }
+
     public function test_learner_booking_command_commits_once_and_isolates_replay(): void
     {
         DB::beginTransaction();
