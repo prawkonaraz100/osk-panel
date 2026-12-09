@@ -3,6 +3,7 @@
 namespace App\Modules\AuditNotification;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -75,6 +76,37 @@ final class AtomicAuditOutbox
     }
 
     /**
+     * Internal persistence primitive; callers must authenticate and revalidate
+     * the learner's course under the business transaction locks before use.
+     *
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>|null  $after
+     * @return array{audit_log_id:string,domain_event_id:string,outbox_message_id:string}
+     */
+    public function recordLearnerEvent(
+        string $organizationId,
+        string $actorUserId,
+        string $learnerAccountId,
+        string $action,
+        string $entityType,
+        string $entityId,
+        string $requestId,
+        ?array $before,
+        ?array $after,
+        ?string $reason = null,
+    ): array {
+        if (DB::transactionLevel() < 1) {
+            throw new LogicException('Audit/outbox must be written inside the business transaction.');
+        }
+
+        if (! Schema::hasColumn('audit_logs', 'actor_learner_account_id')) {
+            throw new LogicException('Learner audit schema is not available.');
+        }
+
+        return $this->record('organization', $organizationId, 'learner', null, $actorUserId, $action, $entityType, $entityId, $requestId, $before, $after, $reason, $learnerAccountId);
+    }
+
+    /**
      * @param  array<string, mixed>|null  $before
      * @param  array<string, mixed>|null  $after
      * @return array{audit_log_id:string,domain_event_id:string,outbox_message_id:string}
@@ -92,6 +124,7 @@ final class AtomicAuditOutbox
         ?array $before,
         ?array $after,
         ?string $reason,
+        ?string $learnerAccountId = null,
     ): array {
         if (DB::transactionLevel() < 1) {
             throw new LogicException('Audit/outbox must be written inside the business transaction.');
@@ -141,6 +174,7 @@ final class AtomicAuditOutbox
             'actor_kind' => $actorKind,
             'actor_organization_membership_id' => $actorMembershipId,
             'actor_user_id' => $actorUserId,
+            ...($learnerAccountId === null ? [] : ['actor_learner_account_id' => $learnerAccountId]),
             'action' => $action,
             'audit_policy_version' => (int) $policy->policy_version,
             'entity_reference_mode' => 'snapshot_only',
