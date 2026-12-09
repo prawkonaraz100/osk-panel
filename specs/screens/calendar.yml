@@ -375,3 +375,19 @@ learner_slot_publication_commands_own_product:
   reserves_resources: false
   learner_http_and_staff_ui: deferred
   acceptance: LearnerSlotPublicationCoreTest
+
+learner_published_slot_projection_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: internal_learner_read_only
+  authorization: dedicated_learner_session_and_exact_active_course
+  eligibility: current_unwithdrawn_publication_slot_version_tenant_category_and_live_resources
+  conflicts: half_open_student_instructor_vehicle_location
+  fields: [publication_id, slot_id, slot_version, starts_at, ends_at, duration_minutes]
+  timezone: Europe/Warsaw
+  horizon_days: 30
+  maximum_items: 100
+  overflow: explicit_truncated_flag
+  missing_schema: fail_closed_503_after_authorization
+  reserves_resources: false
+  public_route_and_booking: deferred
+  acceptance: LearnerBookingScopeCoreTest

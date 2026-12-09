@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
+use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\IdentityTenant\AuthSessionService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
@@ -12,9 +13,11 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -26,6 +29,102 @@ final class LearnerBookingScopeCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_published_slots_are_filtered_by_current_course_version_category_and_claims(): void
+    {
+        DB::beginTransaction();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
+        try {
+            $plan = app(Stage5LearnerSlotPublicationMigrationPlan::class);
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:learner-slot-publication:controlled', [
+                    '--plan' => $plan->identity(),
+                    '--execution' => $plan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+            }
+
+            $actor = $this->actor();
+            $own = $this->course($actor);
+            $another = $this->course($actor, $own['student_id']);
+            $foreignActor = $this->actor();
+            $foreign = $this->course($foreignActor);
+            $learner = $this->login($actor, $own['student_id']);
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            $otherCategoryId = (string) DB::table('driving_categories')->where('code', 'C')->value('id');
+            foreach ([[$actor, $own], [$actor, $another], [$foreignActor, $foreign]] as [$staffActor, $course]) {
+                app(StaffService::class)->update($staffActor['session_id'], $course['instructor_id'], [
+                    'category_ids' => [$categoryId, $otherCategoryId],
+                ], (string) Str::uuid7());
+            }
+
+            $slots = app(AvailabilitySlotService::class);
+            $publish = app(LearnerSlotPublicationService::class);
+            $create = static fn (string $sessionId, string $instructorId, string $start): array => $slots->create($sessionId, [
+                'instructor_id' => $instructorId,
+                'starts_at' => $start,
+                'ends_at' => CarbonImmutable::parse($start)->addHour()->toIso8601String(),
+            ], (string) Str::uuid7());
+            $offer = static fn (string $sessionId, string $slotId, string $category): array => $publish->publish(
+                $sessionId, $slotId, $category, 1, (string) Str::uuid7(), (string) Str::uuid7(),
+            );
+
+            $good = $create($actor['session_id'], $own['instructor_id'], '2026-10-25T10:00:00+01:00');
+            $goodOffer = $offer($actor['session_id'], $good['id'], $categoryId);
+            $create($actor['session_id'], $own['instructor_id'], '2026-10-26T10:00:00+01:00');
+            $stale = $create($actor['session_id'], $own['instructor_id'], '2026-10-27T10:00:00+01:00');
+            $offer($actor['session_id'], $stale['id'], $categoryId);
+            $slots->update($actor['session_id'], $stale['id'], ['ends_at' => '2026-10-27T11:30:00+01:00'], (string) Str::uuid7(), '"v1"');
+            $withdraw = $create($actor['session_id'], $own['instructor_id'], '2026-10-28T10:00:00+01:00');
+            $withdrawOffer = $offer($actor['session_id'], $withdraw['id'], $categoryId);
+            $publish->withdraw($actor['session_id'], $withdraw['id'], (string) $withdrawOffer['id'], (string) Str::uuid7(), (string) Str::uuid7());
+            $wrong = $create($actor['session_id'], $own['instructor_id'], '2026-10-29T10:00:00+01:00');
+            $offer($actor['session_id'], $wrong['id'], $otherCategoryId);
+            $outside = $create($actor['session_id'], $own['instructor_id'], '2026-11-25T10:00:00+01:00');
+            $offer($actor['session_id'], $outside['id'], $categoryId);
+            $cross = $create($foreignActor['session_id'], $foreign['instructor_id'], '2026-10-25T09:00:00+01:00');
+            $offer($foreignActor['session_id'], $cross['id'], $categoryId);
+            $busy = $create($actor['session_id'], $own['instructor_id'], '2026-10-30T10:00:00+01:00');
+            $offer($actor['session_id'], $busy['id'], $categoryId);
+            $this->planned($actor, $own, '2026-10-30T10:00:00+01:00');
+            $studentBusy = $create($actor['session_id'], $another['instructor_id'], '2026-10-31T10:00:00+01:00');
+            $offer($actor['session_id'], $studentBusy['id'], $categoryId);
+            $this->planned($actor, $own, '2026-10-31T10:00:00+01:00');
+            $this->planned($actor, $own, '2026-10-25T09:00:00+01:00');
+
+            $scope = app(LearnerBookingScopeAuthorizer::class);
+            $result = $scope->listPublishedSlots($learner['session_id'], $learner['framework_id'], $own['id']);
+            $this->assertSame([
+                'items' => [[
+                    'publication_id' => (string) $goodOffer['id'],
+                    'slot_id' => $good['id'],
+                    'slot_version' => 1,
+                    'starts_at' => '2026-10-25T10:00:00+01:00',
+                    'ends_at' => '2026-10-25T11:00:00+01:00',
+                    'duration_minutes' => 60,
+                ]],
+                'truncated' => false,
+            ], $result);
+
+            app(StaffService::class)->update($actor['session_id'], $own['instructor_id'], ['category_ids' => [$otherCategoryId]], (string) Str::uuid7());
+            $this->assertSame([], $scope->listPublishedSlots($learner['session_id'], $learner['framework_id'], $own['id'])['items']);
+
+            try {
+                $scope->listPublishedSlots($learner['session_id'], $learner['framework_id'], $foreign['id']);
+                $this->fail('Foreign course offers must be hidden.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame(404, $exception->httpStatus);
+            }
+
+            app(AuthSessionService::class)->revokeCurrent($learner['session_id']);
+            $this->expectException(AuthenticationException::class);
+            $scope->listPublishedSlots($learner['session_id'], $learner['framework_id'], $own['id']);
+        } finally {
+            CarbonImmutable::setTestNow();
+            DB::rollBack();
+        }
     }
 
     public function test_real_learner_credentials_resolve_own_course_without_staff_access(): void
