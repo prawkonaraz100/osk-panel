@@ -1127,6 +1127,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     private function actor(): array
     {
+        config(['learner_booking.enabled' => true]);
         $actor = FoundationSchema::actor();
         foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.cancel', 'student_access.create', 'student_access.manage_credentials', 'training_sessions.create', 'training_sessions.cancel', 'calendar.publish_student_slots'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
