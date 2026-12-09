@@ -362,3 +362,16 @@ learner_slot_publication_schema_own_product:
   runtime_publication_command: deferred
   learner_read_and_booking_routes: deferred
   acceptance: Stage5LearnerSlotPublicationMigrationTest
+
+learner_slot_publication_commands_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: internal_staff_service_only
+  authorization: calendar.publish_student_slots_existing_target_scope_before_replay
+  publish: {expected_slot_version: required, driving_category_id: required, idempotency: actor_bound}
+  withdraw: {publication_uuid: required, idempotency: actor_bound, terminal: true}
+  replacement: withdraw_previous_then_create_new_uuid_atomically
+  unchanged_current_publication: no_op
+  audit: [availability.learner_publication.published, availability.learner_publication.withdrawn]
+  reserves_resources: false
+  learner_http_and_staff_ui: deferred
+  acceptance: LearnerSlotPublicationCoreTest
