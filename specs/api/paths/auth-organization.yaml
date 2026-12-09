@@ -211,6 +211,7 @@ paths:
       x-provider-neutral: true
       x-pkk-configuration-required: false
       x-pkk-field-mutation: forbidden_use_dedicated_integration_endpoint
+      x-learner-booking: per_organization_default_off_global_emergency_kill_switch
       x-email-mutation: forbidden_pending_identity_email_change_authority
       x-screen-spec: specs/screens/settings.yml
       x-canonical-db-spec: specs/database/organization-settings.yml

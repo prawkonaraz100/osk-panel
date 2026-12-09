@@ -1,6 +1,6 @@
 <?php
 
 return [
-    // Enable only after reviewed schema migration, catalog sync and release checks.
+    // Global emergency kill switch. Defaults off and requires an explicit deployment setting.
     'enabled' => env('LEARNER_BOOKING_ENABLED', false),
 ];

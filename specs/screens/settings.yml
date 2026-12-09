@@ -182,3 +182,28 @@ implementation_divergences:
   - observed: Zobacz_moj_regulamin_opens_exact_version
     current_product_state: development_has_sample_version_document_resolution_but_production_real_versioned_legal_document_authority_is_not_configured
     classification: PRODUCTION_CONTENT_AUTHORITY_GAP_DEVELOPMENT_SAMPLE_AVAILABLE
+
+
+learner_booking:
+  title: Rezerwacja jazd przez kursantów
+  location: Ustawienia OSK, widoczna karta w górnej części ekranu
+  default: disabled
+  scope: one organization
+  management:
+    permission: organization.settings.manage
+    roles: owner_or_administrator
+    denied: [instructor, learner]
+    confirmation_required_when_enabling: true
+  behavior:
+    enabled: Kursant może przeglądać opublikowane terminy oraz samodzielnie rezerwować, przekładać i anulować przyszłe jazdy.
+    disabled: Learner booking endpoints hide courses and offers for this organization.
+    global_kill_switch: LEARNER_BOOKING_ENABLED=false forces effective_enabled=false without changing the saved organization preference.
+    global_default: false
+  persistence:
+    table: organization_settings
+    column: preferences
+    json_path: learner_booking.enabled
+    migration: none_existing_jsonb_column
+  audit:
+    action: organization.settings.updated
+    atomic_with_preference_write: true

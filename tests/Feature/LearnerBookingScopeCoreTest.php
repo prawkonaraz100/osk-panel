@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\CalendarTraining\AvailabilityFormalizationService;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerBookingService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
@@ -389,9 +390,12 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $book = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/book';
             $payload = ['publication_id' => $publication['id']];
             $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
+            config(['learner_booking.enabled' => false]);
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($base)->assertNotFound();
             $this->get('/moje-jazdy')->assertNotFound();
+            $this->get('/learner.webmanifest')->assertNotFound();
+            $this->get('/learner-sw.js')->assertNotFound();
             $this->postJson($book, $payload, $headers)->assertNotFound();
 
             config(['learner_booking.enabled' => true]);
@@ -399,10 +403,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $learnerPage = $this->get('/moje-jazdy')->assertOk()->assertSee('learner-booking-enabled', false);
             $this->assertStringContainsString('no-store', (string) $learnerPage->headers->get('Cache-Control'));
             $this->get('/login?return_url=%2Fmoje-jazdy')->assertOk();
-            $manifest = json_decode((string) file_get_contents(public_path('learner.webmanifest')), true, 512, JSON_THROW_ON_ERROR);
-            $this->assertSame('/moje-jazdy', $manifest['start_url']);
-            $this->assertSame('standalone', $manifest['display']);
-            $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', (string) file_get_contents(public_path('learner-sw.js')));
+            $this->get('/learner.webmanifest')->assertNotFound();
+            $this->get('/learner-sw.js')->assertNotFound();
             $this->getJson($base)->assertUnauthorized();
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertUnauthorized();
             $this->postJson($book, $payload, $headers)->assertUnauthorized();
@@ -418,6 +420,12 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $cookie = $login->getCookie($cookieName, false);
             $this->assertNotNull($cookie);
             $this->withUnencryptedCookie($cookieName, (string) $cookie->getValue())->withCredentials();
+            $manifestResponse = $this->get('/learner.webmanifest')->assertOk()->assertHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            $manifest = json_decode($manifestResponse->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('/moje-jazdy', $manifest['start_url']);
+            $this->assertSame('standalone', $manifest['display']);
+            $worker = $this->get('/learner-sw.js')->assertOk()->assertHeader('Service-Worker-Allowed', '/');
+            $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', $worker->getContent());
             $this->getJson($base)->assertOk()->assertJsonCount(1, 'items')
                 ->assertJsonPath('items.0.id', $course['id'])
                 ->assertJsonPath('next_cursor', null);
@@ -1080,13 +1088,54 @@ final class LearnerBookingScopeCoreTest extends TestCase
         $this->fail('Course must be hidden from this learner.');
     }
 
+    public function test_learner_booking_is_hidden_when_the_organization_switch_is_off(): void
+    {
+        config(['learner_booking.enabled' => true]);
+        $actor = $this->actor();
+        $course = $this->course($actor);
+        $learner = $this->login($actor, $course['student_id']);
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => false]])]);
+
+        $page = app(LearnerBookingScopeAuthorizer::class)->listCourses(
+            $learner['session_id'], $learner['framework_id'],
+        );
+        $this->assertSame([], $page['items']);
+        $featureAccess = app(LearnerBookingFeatureAccess::class);
+        $this->assertFalse($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+        $this->assertTrue($featureAccess->isEnabledForCurrentSession(
+            $learner['session_id'], $learner['framework_id'],
+        ));
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => false]])]);
+
+        try {
+            app(LearnerBookingScopeAuthorizer::class)->requireCourse(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+            );
+            $this->fail('A learner must not resolve a course while its OSK booking switch is off.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame('RESOURCE_NOT_FOUND', $exception->machineCode);
+            $this->assertSame(404, $exception->httpStatus);
+        }
+    }
+
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     private function actor(): array
     {
+        config(['learner_booking.enabled' => true]);
         $actor = FoundationSchema::actor();
         foreach (['students.view', 'students.create', 'courses.view', 'courses.create', 'courses.cancel', 'student_access.create', 'student_access.manage_credentials', 'training_sessions.create', 'training_sessions.cancel', 'calendar.publish_student_slots'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
+        // This suite exercises the learner-booking domain with an explicitly
+        // enabled synthetic tenant; production defaults remain false.
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
 
         return $actor;
     }

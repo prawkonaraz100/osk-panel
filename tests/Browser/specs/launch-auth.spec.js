@@ -92,14 +92,9 @@ test('learner workspace requires login and exposes a network-only install shell'
   await expect(page).toHaveURL(/\/login\?return_url=%2Fmoje-jazdy$/)
   await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible()
 
-  const manifest = await request.get('/learner.webmanifest')
-  expect(manifest.status()).toBe(200)
-  expect(await manifest.json()).toMatchObject({
-    start_url: '/moje-jazdy',
-    display: 'standalone',
-    lang: 'pl',
-  })
-  const worker = await request.get('/learner-sw.js')
-  expect(worker.status()).toBe(200)
-  expect(await worker.text()).toContain('never cache authenticated HTML, API data, or session responses')
+  // A guest can reach only the login redirect. PWA assets are private to an
+  // authenticated learner whose OSK has explicitly enabled online booking.
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
+  expect((await request.get('/learner.webmanifest')).status()).toBe(404)
+  expect((await request.get('/learner-sw.js')).status()).toBe(404)
 })

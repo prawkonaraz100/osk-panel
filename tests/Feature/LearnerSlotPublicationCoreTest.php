@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
@@ -61,9 +62,16 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $url = '/api/v1/availability-slots/'.$slot['id'].'/learner-publication';
             $input = ['driving_category_id' => $categoryId];
             $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
+            config(['learner_booking.enabled' => false]);
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($url)->assertNotFound();
             config(['learner_booking.enabled' => true]);
+            $this->assertFalse(app(LearnerBookingFeatureAccess::class)
+                ->isEnabledForOrganization($actor['organization_id']));
+            DB::table('organization_settings')->whereIn('organization_id', [$actor['organization_id'], $foreign['organization_id']])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+            $this->assertTrue(app(LearnerBookingFeatureAccess::class)
+                ->isEnabledForOrganization($actor['organization_id']));
             $this->getJson($url)->assertUnauthorized();
 
             // Login in separate cookie contexts; never replace the durable session binding.
@@ -145,6 +153,7 @@ final class LearnerSlotPublicationCoreTest extends TestCase
 
     public function test_publish_replay_edit_replace_and_exact_withdrawal_are_atomic_and_audited(): void
     {
+        config(['learner_booking.enabled' => true]);
         FoundationSchema::ensureMigrated();
         DB::beginTransaction();
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-09T10:00:00+01:00'));
@@ -164,6 +173,8 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $foreign = FoundationSchema::actor();
             FoundationSchema::grant($actor['membership_id'], 'calendar.publish_student_slots', ['organization']);
             FoundationSchema::grant($foreign['membership_id'], 'calendar.publish_student_slots', ['organization']);
+            DB::table('organization_settings')->whereIn('organization_id', [$actor['organization_id'], $foreign['organization_id']])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
             $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
             $instructor = app(StaffService::class)->create($actor['session_id'], [
                 'email' => Str::uuid7().'@example.test',

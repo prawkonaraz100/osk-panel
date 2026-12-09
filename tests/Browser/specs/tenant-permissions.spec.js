@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -237,6 +237,13 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await loginAs(page, reader, '/lokalizacje')
   // Positive read control for the restricted identity, not merely a blanket deny.
   await assertLocationList(page, [locationB], [locationA])
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const bookingSettingDenied = await page.request.patch('/api/v1/organization/settings', {
+    headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+    data: { learner_booking_enabled: true },
+  })
+  expect(bookingSettingDenied.status()).toBe(403)
+  expect(await bookingSettingDenied.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
   const before = await getJson(page, locationsPath)
   const forbiddenName = 'Filia Syntetyczna Kontrola Uprawnien'
   const drawer = await fillLocation(page, forbiddenName)
@@ -282,3 +289,5 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await assertDeniedRead(page, locationsPath + '/' + positive.location.id, 404, 'RESOURCE_NOT_FOUND', positive.location.name)
   expect(providerCalls).toEqual([])
 })
+
+

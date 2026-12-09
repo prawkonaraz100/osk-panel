@@ -225,6 +225,77 @@ final class OrganizationSettingsProviderNeutralRuntimeTest extends TestCase
             ->value('name'));
     }
 
+    public function test_learner_booking_is_off_by_default_and_owner_can_enable_it_with_audit(): void
+    {
+        config(['learner_booking.enabled' => true]);
+        $actor = $this->actorWithEmail();
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/organization/settings')
+            ->assertOk()
+            ->assertJsonPath('learner_booking.enabled', false)
+            ->assertJsonPath('learner_booking.effective_enabled', false)
+            ->assertJsonPath('learner_booking.global_enabled', true)
+            ->assertJsonPath('learner_booking.can_manage', true);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeaders(['If-Match' => '"v1"', 'Idempotency-Key' => (string) Str::uuid7()])
+            ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
+            ->assertOk()
+            ->assertJsonPath('version', 2)
+            ->assertJsonPath('learner_booking.enabled', true)
+            ->assertJsonPath('learner_booking.effective_enabled', true);
+
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $actor['organization_id'])->value('preferences'), true);
+        $this->assertTrue($preferences['learner_booking']['enabled']);
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'organization.settings.updated')->count());
+        $this->assertSame(1, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->count());
+    }
+
+    public function test_learner_booking_toggle_rejects_members_without_settings_manage_permission(): void
+    {
+        config(['learner_booking.enabled' => true]);
+        $actor = $this->actorWithEmail();
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'organization.settings.manage')
+            ->update(['granted' => false]);
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'organization.settings.manage')
+            ->delete();
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeaders(['If-Match' => '"v1"', 'Idempotency-Key' => (string) Str::uuid7()])
+            ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
+            ->assertForbidden();
+
+        $this->assertSame(1, (int) DB::table('organization_settings')
+            ->where('organization_id', $actor['organization_id'])->value('version'));
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_global_learner_booking_kill_switch_overrides_enabled_organization_preference(): void
+    {
+        config(['learner_booking.enabled' => true]);
+        $actor = $this->actorWithEmail();
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeaders(['If-Match' => '"v1"', 'Idempotency-Key' => (string) Str::uuid7()])
+            ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
+            ->assertOk();
+
+        config(['learner_booking.enabled' => false]);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/organization/settings')
+            ->assertOk()
+            ->assertJsonPath('learner_booking.enabled', true)
+            ->assertJsonPath('learner_booking.global_enabled', false)
+            ->assertJsonPath('learner_booking.effective_enabled', false);
+    }
+
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     private function actorWithEmail(): array
     {

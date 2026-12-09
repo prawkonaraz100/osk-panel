@@ -5,6 +5,7 @@ use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\LearnerBookingController;
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
 use App\Modules\CalendarTraining\TrainingSessionController;
 use App\Modules\CommerceDashboard\CommerceDashboardController;
@@ -23,6 +24,8 @@ use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
 use App\Modules\StudentsCourses\StudentCourseController;
 use App\Modules\UploadsAssets\UploadAssetController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(function (): void {
@@ -234,11 +237,52 @@ Route::view('/pracownicy/{staffId}', 'app');
 Route::view('/pojazdy', 'app');
 Route::view('/pojazdy/{vehicleId}', 'app');
 Route::view('/kalendarz', 'app');
-Route::get('/moje-jazdy', function () {
-    abort_unless(config('learner_booking.enabled', false) === true, 404);
+Route::get('/moje-jazdy', function (Request $request, LearnerBookingFeatureAccess $featureAccess) {
+    abort_unless($featureAccess->globalEnabled(), 404);
+
+    $sessionId = $request->session()->get('auth_session_id');
+    if ($featureAccess->hasAuthenticatedSession(
+        is_string($sessionId) ? $sessionId : null,
+        $request->session()->getId(),
+    )) {
+        abort_unless($featureAccess->isEnabledForCurrentSession(
+            is_string($sessionId) ? $sessionId : null,
+            $request->session()->getId(),
+        ), 404);
+    }
 
     return response()->view('app')->header('Cache-Control', 'no-store');
 });
+
+Route::get('/learner.webmanifest', function (Request $request, LearnerBookingFeatureAccess $featureAccess) {
+    $sessionId = $request->session()->get('auth_session_id');
+    abort_unless($featureAccess->isEnabledForCurrentSession(
+        is_string($sessionId) ? $sessionId : null,
+        $request->session()->getId(),
+    ), 404);
+
+    return response()->make(File::get(resource_path('pwa/learner.webmanifest')), 200, [
+        'Content-Type' => 'application/manifest+json; charset=utf-8',
+        'Cache-Control' => 'no-store',
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+});
+
+Route::get('/learner-sw.js', function (Request $request, LearnerBookingFeatureAccess $featureAccess) {
+    $sessionId = $request->session()->get('auth_session_id');
+    abort_unless($featureAccess->isEnabledForCurrentSession(
+        is_string($sessionId) ? $sessionId : null,
+        $request->session()->getId(),
+    ), 404);
+
+    return response()->make(File::get(resource_path('pwa/learner-sw.js')), 200, [
+        'Content-Type' => 'application/javascript; charset=utf-8',
+        'Cache-Control' => 'no-store',
+        'Service-Worker-Allowed' => '/',
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+});
+
 Route::view('/historia-zakupow', 'app');
 Route::view('/ustawienia', 'app');
 Route::view('/licencje/wykup', 'app');

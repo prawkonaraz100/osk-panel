@@ -31,6 +31,8 @@
         <env name="DB_USERNAME" value="osk_panel"/>
         <env name="DB_PASSWORD" value="osk_panel_local_only"/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="LEARNER_BOOKING_ENABLED" value="true" force="true"/>
+        <server name="LEARNER_BOOKING_ENABLED" value="true"/>
         <env name="QUEUE_CONNECTION" value="redis"/>
         <env name="SESSION_DRIVER" value="redis"/>
         <env name="SESSION_CONNECTION" value="default"/>

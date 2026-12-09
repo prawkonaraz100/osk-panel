@@ -9,8 +9,16 @@ type AcceptedTerm = {
   document_url: string | null
 }
 
+type LearnerBookingSettings = {
+  enabled: boolean
+  effective_enabled: boolean
+  global_enabled: boolean
+  can_manage: boolean
+}
+
 type SettingsProjection = {
   version: number
+  learner_booking: LearnerBookingSettings
   basic_data: {
     first_name: string
     last_name: string
@@ -47,6 +55,7 @@ const notice = ref('')
 const version = ref(0)
 const email = ref('')
 const acceptedTerms = ref<AcceptedTerm[]>([])
+const learnerBooking = ref<LearnerBookingSettings>({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false })
 const form = ref<SettingsForm>(emptyForm())
 const loadedForm = ref<SettingsForm>(emptyForm())
 
@@ -70,6 +79,7 @@ function text(value: string | null): string {
 
 function applyProjection(data: SettingsProjection): void {
   version.value = data.version
+  learnerBooking.value = data.learner_booking
   email.value = data.basic_data.email
   acceptedTerms.value = data.accepted_terms
   const next: SettingsForm = {
@@ -193,6 +203,39 @@ async function saveSettings(): Promise<void> {
   }
 }
 
+async function updateLearnerBooking(): Promise<void> {
+  if (!learnerBooking.value.can_manage || !learnerBooking.value.global_enabled || saving.value) {
+    return
+  }
+
+  const nextEnabled = !learnerBooking.value.enabled
+  if (nextEnabled && !window.confirm('Włączyć rezerwację jazd przez kursantów dla tej szkoły? Kursanci będą mogli rezerwować opublikowane wolne terminy.')) {
+    return
+  }
+
+  error.value = ''
+  notice.value = ''
+  saving.value = true
+  try {
+    const response = await api<{ version: number; learner_booking: LearnerBookingSettings }>('/api/v1/organization/settings', {
+      method: 'PATCH',
+      idempotent: true,
+      headers: { 'If-Match': `"v${version.value}"` },
+      body: JSON.stringify({ learner_booking_enabled: nextEnabled }),
+    })
+    version.value = response.data.version
+    learnerBooking.value = response.data.learner_booking
+    notice.value = nextEnabled
+      ? 'Rezerwacje kursantów zostały włączone dla tej szkoły.'
+      : 'Rezerwacje kursantów zostały wyłączone dla tej szkoły.'
+  } catch (cause) {
+    error.value = describeError(cause)
+    await loadSettings()
+  } finally {
+    saving.value = false
+  }
+}
+
 function safeDocumentUrl(value: string | null): string | null {
   if (value === null || !value.startsWith('/') || value.startsWith('//')) {
     return null
@@ -307,6 +350,52 @@ onMounted(loadSettings)
         v-else
         class="settings-grid"
       >
+        <section class="settings-card settings-booking-card">
+          <header class="settings-card-head">
+            <div>
+              <span>Rezerwacje online</span>
+              <h2>Rezerwacja jazd przez kursantów</h2>
+            </div>
+            <span
+              class="status-pill"
+              :class="learnerBooking.effective_enabled ? 'success' : 'muted'"
+            >
+              {{ learnerBooking.effective_enabled ? 'Włączone' : 'Wyłączone' }}
+            </span>
+          </header>
+
+          <p class="settings-explanation">
+            Pozwala kursantom zalogowanym do swojego konta przeglądać opublikowane przez OSK wolne terminy
+            i samodzielnie rezerwować, przekładać oraz anulować przyszłe jazdy. Ustawienie dotyczy tylko tej szkoły.
+            Domyślnie jest wyłączone.
+          </p>
+
+          <p
+            v-if="!learnerBooking.global_enabled"
+            class="muted-copy"
+            role="status"
+          >
+            Globalny wyłącznik awaryjny jest aktywny: rezerwacje są zablokowane na poziomie całej aplikacji,
+            niezależnie od ustawienia tej szkoły.
+          </p>
+          <p
+            v-else-if="!learnerBooking.can_manage"
+            class="muted-copy"
+          >
+            Zmiany może wprowadzać wyłącznie właściciel lub administrator OSK.
+          </p>
+
+          <button
+            class="button"
+            :class="learnerBooking.enabled ? 'ghost' : 'primary'"
+            type="button"
+            :disabled="saving || !learnerBooking.can_manage || !learnerBooking.global_enabled"
+            @click="updateLearnerBooking"
+          >
+            {{ saving ? 'Zapisywanie…' : (learnerBooking.enabled ? 'Wyłącz rezerwacje kursantów' : 'Włącz rezerwacje kursantów') }}
+          </button>
+        </section>
+
         <section class="settings-card">
           <header class="settings-card-head">
             <div>

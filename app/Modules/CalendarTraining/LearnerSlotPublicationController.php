@@ -16,6 +16,7 @@ final class LearnerSlotPublicationController
     public function __construct(
         private readonly LearnerSlotPublicationService $publications,
         private readonly LearnerSlotPublicationPreflight $preflight,
+        private readonly LearnerBookingFeatureAccess $featureAccess,
     ) {}
 
     public function inspect(Request $request, string $slotId): JsonResponse
@@ -85,6 +86,10 @@ final class LearnerSlotPublicationController
                 ->where('u.status', 'active')
                 ->exists()) {
             throw new AuthenticationException('Authenticated application session required.');
+        }
+
+        if (! $this->featureAccess->isEnabledForCurrentSession($session, $request->session()->getId())) {
+            throw ResourceDomainException::notFound();
         }
 
         return $session;
