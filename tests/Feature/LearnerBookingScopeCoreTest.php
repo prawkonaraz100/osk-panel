@@ -251,6 +251,28 @@ final class LearnerBookingScopeCoreTest extends TestCase
         app(TenantAuthorizer::class)->activeMembershipForSession($learner['session_id']);
     }
 
+    public function test_audit_identity_is_derived_from_exact_authenticated_course_account(): void
+    {
+        $actor = $this->actor();
+        $own = $this->course($actor);
+        $foreign = $this->course($this->actor());
+        $learner = $this->login($actor, $own['student_id']);
+        $scope = app(LearnerBookingScopeAuthorizer::class);
+        $accountId = (string) DB::table('student_learning_accounts')
+            ->where('user_id', $learner['user_id'])->value('id');
+
+        $this->assertSame([
+            'user_id' => $learner['user_id'],
+            'organization_id' => $actor['organization_id'],
+            'student_id' => $own['student_id'],
+            'course_enrollment_id' => $own['id'],
+            'learner_account_id' => $accountId,
+        ], $scope->requireAuditIdentity($learner['session_id'], $learner['framework_id'], $own['id']));
+
+        $this->expectException(ResourceDomainException::class);
+        $scope->requireAuditIdentity($learner['session_id'], $learner['framework_id'], $foreign['id']);
+    }
+
     public function test_foreign_courses_and_unknown_ids_are_indistinguishable(): void
     {
         $actor = $this->actor();

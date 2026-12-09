@@ -46,6 +46,30 @@ final class LearnerBookingScopeAuthorizer
     }
 
     /**
+     * Resolve the exact learning account for an authenticated course.
+     * This is advisory identity resolution, not a booking authorization lock.
+     *
+     * @return array{user_id:string,organization_id:string,student_id:string,course_enrollment_id:string,learner_account_id:string}
+     */
+    public function requireAuditIdentity(string $sessionId, string $frameworkSessionId, string $courseId): array
+    {
+        $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
+        $accounts = $this->eligibleCourses($actor['user_id'])
+            ->where('c.id', $actor['course_enrollment_id'])
+            ->where('c.organization_id', $actor['organization_id'])
+            ->where('c.student_id', $actor['student_id'])
+            ->distinct()
+            ->limit(2)
+            ->pluck('a.id');
+
+        if ($accounts->count() !== 1) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return [...$actor, 'learner_account_id' => (string) $accounts->first()];
+    }
+
+    /**
      * Minimal course picker. The cursor is only a sort boundary, never an
      * authorization credential or a tenant selector.
      *
