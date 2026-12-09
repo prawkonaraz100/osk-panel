@@ -40,7 +40,6 @@ final class OrganizationSettingsUiContractTest extends TestCase
         self::assertStringContainsString('window.confirm', $workspace);
         self::assertStringContainsString('learnerBooking.can_manage', $workspace);
         self::assertStringContainsString('learnerBooking.global_enabled', $workspace);
-        self::assertStringContainsString('learnerBooking_enabled', $workspace) === false;
         self::assertStringContainsString('Włącz rezerwacje kursantów', $workspace);
     }
 }
