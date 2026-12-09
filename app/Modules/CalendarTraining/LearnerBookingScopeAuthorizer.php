@@ -443,6 +443,8 @@ SQL);
                     ->on('s.organization_id', '=', 'c.organization_id');
             })
             ->join('organizations as o', 'o.id', '=', 'c.organization_id')
+            ->join('organization_settings as os', 'os.organization_id', '=', 'c.organization_id')
+            ->whereRaw("COALESCE((os.preferences #>> '{learner_booking,enabled}')::boolean, false) = true")
             ->join('student_learning_accounts as a', function ($join): void {
                 $join->on('a.student_id', '=', 's.id')
                     ->on('a.organization_id', '=', 's.organization_id');
