@@ -394,10 +394,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->postJson($book, $payload, $headers)->assertNotFound();
 
             config(['learner_booking.enabled' => true]);
+            $this->withoutVite();
             $this->get('/moje-jazdy')->assertOk()->assertHeader('Cache-Control', 'no-store')->assertSee('learner-booking-enabled', false);
             $this->get('/login?return_url=%2Fmoje-jazdy')->assertOk();
-            $this->get('/learner.webmanifest')->assertOk()->assertJsonPath('start_url', '/moje-jazdy');
-            $this->get('/learner-sw.js')->assertOk()->assertSee('network-only', false);
+            $manifest = json_decode((string) file_get_contents(public_path('learner.webmanifest')), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('/moje-jazdy', $manifest['start_url']);
+            $this->assertSame('standalone', $manifest['display']);
+            $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', (string) file_get_contents(public_path('learner-sw.js')));
             $this->getJson($base)->assertUnauthorized();
             $this->postJson($book, $payload, $headers)->assertUnauthorized();
             $login = $this->postJson('/api/v1/auth/login', [
