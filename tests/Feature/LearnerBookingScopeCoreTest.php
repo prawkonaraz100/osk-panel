@@ -432,6 +432,134 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
+    public function test_two_independent_postgres_sessions_contend_for_one_learner_booking(): void
+    {
+        $schema = 'learner_race_'.str_replace('-', '', (string) Str::uuid7());
+        $original = config('database.connections.pgsql.search_path');
+        DB::statement('CREATE SCHEMA '.$schema);
+        config(['database.connections.pgsql.search_path' => $schema]);
+        DB::purge('pgsql');
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
+
+        try {
+            FoundationSchema::reset();
+            DB::beginTransaction();
+            $actor = $this->actor();
+            FoundationSchema::grant($actor['membership_id'], 'calendar.book_for_student', ['organization']);
+            $course = $this->course($actor);
+            $otherStudent = $this->course($actor);
+            $learner = $this->login($actor, $course['student_id']);
+            $otherLearner = $this->login($actor, $otherStudent['student_id']);
+            $plan = app(MigrationPlan::class);
+            foreach ($plan->phaseSteps('write_fence') as $step) {
+                if ($step['node_id'] !== 'MIG-CON-EVENTS') {
+                    continue;
+                }
+                ControlledMigrationContext::enter('write_fence', $step['node_id'], $plan->executionIdentity());
+                try {
+                    $migration = require base_path($step['migration_file']);
+                    $migration->up();
+                } finally {
+                    ControlledMigrationContext::leave();
+                }
+            }
+            DB::statement('ALTER TABLE audit_logs VALIDATE CONSTRAINT audit_scope_actor_entity_closed');
+
+            foreach ([
+                'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
+                'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
+                'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+            ] as $name => $extension) {
+                $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
+                foreach (['preflight', 'expand', 'validate'] as $phase) {
+                    $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':controlled', [
+                        '--plan' => $extension->identity(),
+                        '--execution' => $extension->executionIdentity(),
+                        '--phase' => $phase,
+                        '--force' => true,
+                    ]), Artisan::output());
+                    foreach ($extension->phaseSteps($phase) as $step) {
+                        $this->assertTrue(DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+                    }
+                }
+            }
+
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            app(StaffService::class)->update($actor['session_id'], $course['instructor_id'], [
+                'category_ids' => [$categoryId],
+            ], (string) Str::uuid7());
+            $slots = app(AvailabilitySlotService::class);
+            $publish = app(LearnerSlotPublicationService::class);
+            $slot = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T10:00:00+01:00',
+                'ends_at' => '2026-10-25T11:00:00+01:00',
+            ], (string) Str::uuid7());
+            $publication = $publish->publish($actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
+            DB::commit();
+
+            // The first command runs to completion inside an outer transaction.
+            // A second independent connection must encounter the still-held lock.
+            $config = config('database.connections.pgsql');
+            config(['database.connections.learner_race' => $config]);
+            $first = DB::connection('pgsql');
+            $second = DB::connection('learner_race');
+            $this->assertNotSame($first->scalar('select pg_backend_pid()'), $second->scalar('select pg_backend_pid()'));
+            $second->statement("SET lock_timeout = '300ms'");
+            $first->beginTransaction();
+            $winner = app(LearnerBookingService::class)->book(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+                (string) $publication['id'], $slot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+            );
+            $this->assertSame('booked', $winner['status']);
+            $this->assertSame('available', $second->table('availability_slots')->where('id', $slot['id'])->value('status'));
+
+            DB::setDefaultConnection('learner_race');
+            try {
+                app(LearnerBookingService::class)->book(
+                    $otherLearner['session_id'], $otherLearner['framework_id'], $otherStudent['id'],
+                    (string) $publication['id'], $slot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+                $this->fail('Concurrent booking did not encounter the held transaction lock.');
+            } catch (QueryException $exception) {
+                $this->assertSame('55P03', (string) $exception->getCode());
+            } finally {
+                DB::setDefaultConnection('pgsql');
+            }
+
+            $first->commit();
+            DB::setDefaultConnection('learner_race');
+            try {
+                app(LearnerBookingService::class)->book(
+                    $otherLearner['session_id'], $otherLearner['framework_id'], $otherStudent['id'],
+                    (string) $publication['id'], $slot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+                $this->fail('Second learner booked the committed slot.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertNotEmpty($exception->getMessage());
+            } finally {
+                DB::setDefaultConnection('pgsql');
+            }
+
+            $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'booked_student_id' => $course['student_id'], 'version' => 2]);
+            $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
+            $this->assertSame(2, DB::table('calendar_resource_claims')->where('claim_owner_id', $slot['id'])->count());
+            $this->assertSame(1, DB::table('availability_slot_lifecycle_events')->where('availability_slot_id', $slot['id'])->where('event_type', 'booked')->count());
+            $this->assertSame(1, DB::table('audit_logs')->where('entity_id', $slot['id'])->where('actor_kind', 'learner')->where('action', 'availability.slot.booked')->count());
+            $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
+        } finally {
+            DB::setDefaultConnection('pgsql');
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            DB::purge('learner_race');
+            DB::purge('pgsql');
+            config(['database.connections.pgsql.search_path' => $original]);
+            DB::statement('DROP SCHEMA '.$schema.' CASCADE');
+            CarbonImmutable::setTestNow();
+        }
+    }
+
     public function test_published_slots_are_filtered_by_current_course_version_category_and_claims(): void
     {
         DB::beginTransaction();
