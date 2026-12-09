@@ -260,9 +260,10 @@ Route::get('/learner.webmanifest', function (Request $request, LearnerBookingFea
         $request->session()->getId(),
     ), 404);
 
-    return response()->file(resource_path('pwa/learner.webmanifest'), [
+    return response()->make(file_get_contents(resource_path('pwa/learner.webmanifest')), 200, [
         'Content-Type' => 'application/manifest+json; charset=utf-8',
         'Cache-Control' => 'no-store',
+        'X-Content-Type-Options' => 'nosniff',
     ]);
 });
 
@@ -273,10 +274,11 @@ Route::get('/learner-sw.js', function (Request $request, LearnerBookingFeatureAc
         $request->session()->getId(),
     ), 404);
 
-    return response()->file(resource_path('pwa/learner-sw.js'), [
+    return response()->make(file_get_contents(resource_path('pwa/learner-sw.js')), 200, [
         'Content-Type' => 'application/javascript; charset=utf-8',
         'Cache-Control' => 'no-store',
         'Service-Worker-Allowed' => '/',
+        'X-Content-Type-Options' => 'nosniff',
     ]);
 });
 
