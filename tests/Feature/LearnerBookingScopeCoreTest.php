@@ -393,6 +393,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($base)->assertNotFound();
             $this->get('/moje-jazdy')->assertNotFound();
+            $this->get('/learner.webmanifest')->assertNotFound();
+            $this->get('/learner-sw.js')->assertNotFound();
             $this->postJson($book, $payload, $headers)->assertNotFound();
 
             config(['learner_booking.enabled' => true]);
@@ -400,10 +402,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $learnerPage = $this->get('/moje-jazdy')->assertOk()->assertSee('learner-booking-enabled', false);
             $this->assertStringContainsString('no-store', (string) $learnerPage->headers->get('Cache-Control'));
             $this->get('/login?return_url=%2Fmoje-jazdy')->assertOk();
-            $manifest = json_decode((string) file_get_contents(public_path('learner.webmanifest')), true, 512, JSON_THROW_ON_ERROR);
-            $this->assertSame('/moje-jazdy', $manifest['start_url']);
-            $this->assertSame('standalone', $manifest['display']);
-            $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', (string) file_get_contents(public_path('learner-sw.js')));
+            $this->get('/learner.webmanifest')->assertNotFound();
+            $this->get('/learner-sw.js')->assertNotFound();
             $this->getJson($base)->assertUnauthorized();
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertUnauthorized();
             $this->postJson($book, $payload, $headers)->assertUnauthorized();
@@ -419,6 +419,12 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $cookie = $login->getCookie($cookieName, false);
             $this->assertNotNull($cookie);
             $this->withUnencryptedCookie($cookieName, (string) $cookie->getValue())->withCredentials();
+            $manifestResponse = $this->get('/learner.webmanifest')->assertOk()->assertHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            $manifest = json_decode($manifestResponse->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('/moje-jazdy', $manifest['start_url']);
+            $this->assertSame('standalone', $manifest['display']);
+            $worker = $this->get('/learner-sw.js')->assertOk()->assertHeader('Service-Worker-Allowed', '/');
+            $this->assertStringContainsString('never cache authenticated HTML, API data, or session responses', $worker->getContent());
             $this->getJson($base)->assertOk()->assertJsonCount(1, 'items')
                 ->assertJsonPath('items.0.id', $course['id'])
                 ->assertJsonPath('next_cursor', null);
