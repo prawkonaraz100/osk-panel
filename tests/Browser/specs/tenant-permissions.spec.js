@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -290,7 +290,7 @@ test('instructor cannot change the OSK learner booking switch', async ({ page })
   await loginAs(page, instructor, '/ustawienia')
 
   const denied = await page.request.patch('/api/v1/organization/settings', {
-    headers: { 'If-Match': '"v1"' },
+    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
     data: { learner_booking_enabled: true },
   })
   expect(denied.status()).toBe(403)
