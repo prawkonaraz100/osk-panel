@@ -231,6 +231,11 @@ Route::view('/pracownicy/{staffId}', 'app');
 Route::view('/pojazdy', 'app');
 Route::view('/pojazdy/{vehicleId}', 'app');
 Route::view('/kalendarz', 'app');
+Route::get('/moje-jazdy', function () {
+    abort_unless(config('learner_booking.enabled', false) === true, 404);
+
+    return response()->view('app')->header('Cache-Control', 'no-store');
+});
 Route::view('/historia-zakupow', 'app');
 Route::view('/ustawienia', 'app');
 Route::view('/licencje/wykup', 'app');
