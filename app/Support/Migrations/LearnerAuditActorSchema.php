@@ -24,20 +24,37 @@ final class LearnerAuditActorSchema
             throw new LogicException('Unexpected existing learner audit column; manual review required.');
         }
 
-        $old = DB::selectOne(<<<'SQL'
-SELECT convalidated, contype, pg_get_constraintdef(oid) AS definition
-FROM pg_constraint
-WHERE conrelid = 'audit_logs'::regclass
-AND conname = 'audit_scope_actor_entity_closed'
+        // Compare PostgreSQL's parsed definition against the frozen predicate,
+        // not merely actor names or a mutable constraint comment.
+        DB::statement(<<<'SQL'
+ALTER TABLE audit_logs ADD CONSTRAINT learner_audit_legacy_probe CHECK (
+    audit_policy_version >= 1
+    AND audit_scope IN ('organization', 'platform_global')
+    AND actor_kind IN ('organization_membership', 'global_user', 'system')
+    AND entity_reference_mode IN ('none', 'tenant_relational', 'global_relational', 'snapshot_only')
+    AND ((audit_scope = 'organization' AND organization_id IS NOT NULL)
+        OR (audit_scope = 'platform_global' AND organization_id IS NULL))
+    AND ((actor_kind = 'organization_membership' AND actor_organization_membership_id IS NOT NULL
+            AND actor_user_id IS NOT NULL AND audit_scope = 'organization')
+        OR (actor_kind = 'global_user' AND actor_organization_membership_id IS NULL
+            AND actor_user_id IS NOT NULL AND audit_scope = 'platform_global')
+        OR (actor_kind = 'system' AND actor_organization_membership_id IS NULL AND actor_user_id IS NULL))
+) NOT VALID
 SQL);
-
-        if ($old === null || ! $old->convalidated || $old->contype !== 'c'
-            || ! str_contains((string) $old->definition, 'organization_membership')
-            || ! str_contains((string) $old->definition, 'global_user')
-            || ! str_contains((string) $old->definition, 'system')
-            || str_contains((string) $old->definition, 'learner')) {
-            throw new LogicException('Expected validated legacy audit actor matrix is absent.');
+        $match = DB::selectOne(<<<'SQL'
+SELECT CASE WHEN legacy.convalidated AND legacy.contype = 'c'
+    AND pg_get_expr(legacy.conbin, legacy.conrelid) = pg_get_expr(probe.conbin, probe.conrelid)
+    THEN 1 ELSE 0 END AS exact_match
+FROM pg_constraint legacy
+JOIN pg_constraint probe ON probe.conrelid = legacy.conrelid
+WHERE legacy.conrelid = 'audit_logs'::regclass
+AND legacy.conname = 'audit_scope_actor_entity_closed'
+AND probe.conname = 'learner_audit_legacy_probe'
+SQL);
+        if ($match === null || (int) $match->exact_match !== 1) {
+            throw new LogicException('Expected exact validated legacy audit actor matrix is absent.');
         }
+        DB::statement('ALTER TABLE audit_logs DROP CONSTRAINT learner_audit_legacy_probe');
 
         DB::statement('ALTER TABLE student_learning_accounts ADD CONSTRAINT learner_audit_account_identity_key UNIQUE (organization_id, id, user_id)');
         DB::statement('ALTER TABLE audit_logs ADD COLUMN actor_learner_account_id uuid NULL');
