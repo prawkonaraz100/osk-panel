@@ -71,7 +71,7 @@ final class LearnerBookingNotificationProjector
             'source_event_id' => $eventId,
             'organization_membership_id' => $recipient->id,
             'user_id' => $recipient->user_id,
-            'audience_kind' => 'direct',
+            'audience_kind' => 'direct_membership',
             'type' => $type,
             'payload' => json_encode([
                 'message' => $type === 'learner_booking.booked' ? 'Kursant zarezerwował jazdę.' : 'Kursant anulował termin jazdy.',
