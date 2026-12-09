@@ -5,6 +5,7 @@ use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\LearnerBookingController;
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
 use App\Modules\CalendarTraining\TrainingSessionController;
 use App\Modules\CommerceDashboard\CommerceDashboardController;
@@ -234,8 +235,19 @@ Route::view('/pracownicy/{staffId}', 'app');
 Route::view('/pojazdy', 'app');
 Route::view('/pojazdy/{vehicleId}', 'app');
 Route::view('/kalendarz', 'app');
-Route::get('/moje-jazdy', function () {
-    abort_unless(config('learner_booking.enabled', false) === true, 404);
+Route::get('/moje-jazdy', function (\Illuminate\Http\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+    abort_unless($featureAccess->globalEnabled(), 404);
+
+    $sessionId = $request->session()->get('auth_session_id');
+    if ($featureAccess->hasAuthenticatedSession(
+        is_string($sessionId) ? $sessionId : null,
+        $request->session()->getId(),
+    )) {
+        abort_unless($featureAccess->isEnabledForCurrentSession(
+            is_string($sessionId) ? $sessionId : null,
+            $request->session()->getId(),
+        ), 404);
+    }
 
     return response()->view('app')->header('Cache-Control', 'no-store');
 });
