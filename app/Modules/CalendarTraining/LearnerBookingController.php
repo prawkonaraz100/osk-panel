@@ -142,7 +142,7 @@ final class LearnerBookingController
 
     private function sessionId(Request $request): string
     {
-        if (config('learner_booking.enabled', false) !== true) {
+        if (config('learner_booking.enabled', true) !== true) {
             throw ResourceDomainException::notFound();
         }
 
