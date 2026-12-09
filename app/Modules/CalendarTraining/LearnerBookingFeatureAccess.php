@@ -2,6 +2,7 @@
 
 namespace App\Modules\CalendarTraining;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
