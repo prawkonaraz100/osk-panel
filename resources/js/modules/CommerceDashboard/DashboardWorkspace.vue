@@ -552,25 +552,64 @@ function messageFor(caught: unknown, fallback: string): string {
             <div class="notification-section">
               <div class="notification-heading">
                 <strong>Powiadomienia</strong>
-                <span v-if="notificationTotal > 0">{{ notificationTotal }} łącznie</span>
+                <span v-if="notificationTotal > 0">
+                  {{ notificationTotal }} łącznie
+                </span>
               </div>
-              <p v-if="notificationError" class="notification-error" role="status">{{ notificationError }}</p>
-              <div v-if="notificationsLoading" class="notification-empty">Ładowanie powiadomień…</div>
-              <div v-else-if="notifications.length" class="notification-feed">
-                <article v-for="item in notifications" :key="item.id" class="notification-item" :class="{ unread: !item.read_at }">
+              <p
+                v-if="notificationError"
+                class="notification-error"
+                role="status"
+              >
+                {{ notificationError }}
+              </p>
+              <div
+                v-if="notificationsLoading"
+                class="notification-empty"
+              >
+                Ładowanie powiadomień…
+              </div>
+              <div
+                v-else-if="notifications.length"
+                class="notification-feed"
+              >
+                <article
+                  v-for="item in notifications"
+                  :key="item.id"
+                  class="notification-item"
+                  :class="{ unread: !item.read_at }"
+                >
                   <div class="notification-copy">
                     <strong>{{ notificationTitle(item) }}</strong>
                     <p>{{ activityDate(item.created_at) }}</p>
                   </div>
-                  <button v-if="!item.read_at" type="button" class="notification-read" :disabled="markingRead !== null" @click="markNotificationRead(item)">
+                  <button
+                    v-if="!item.read_at"
+                    type="button"
+                    class="notification-read"
+                    :disabled="markingRead !== null"
+                    @click="markNotificationRead(item)"
+                  >
                     {{ markingRead === item.id ? 'Zapisywanie…' : 'Oznacz jako przeczytane' }}
                   </button>
-                  <span v-else class="notification-read-state">Przeczytane</span>
+                  <span
+                    v-else
+                    class="notification-read-state"
+                  >
+                    Przeczytane
+                  </span>
                 </article>
               </div>
-              <div v-else class="notification-empty">Brak powiadomień.</div>
+              <div
+                v-else
+                class="notification-empty"
+              >
+                Brak powiadomień.
+              </div>
             </div>
-            <div class="activity-subheading">Ostatnia aktywność OSK</div>
+            <div class="activity-subheading">
+              Ostatnia aktywność OSK
+            </div>
             <div
               v-if="data.activity.length"
               class="activity-feed"
