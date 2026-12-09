@@ -237,6 +237,12 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await loginAs(page, reader, '/lokalizacje')
   // Positive read control for the restricted identity, not merely a blanket deny.
   await assertLocationList(page, [locationB], [locationA])
+  const bookingSettingDenied = await page.request.patch('/api/v1/organization/settings', {
+    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+    data: { learner_booking_enabled: true },
+  })
+  expect(bookingSettingDenied.status()).toBe(403)
+  expect(await bookingSettingDenied.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
   const before = await getJson(page, locationsPath)
   const forbiddenName = 'Filia Syntetyczna Kontrola Uprawnien'
   const drawer = await fillLocation(page, forbiddenName)
@@ -284,15 +290,3 @@ test('same browser changes OSK login without data leakage and read-only staff ca
 })
 
 
-test('instructor cannot change the OSK learner booking switch', async ({ page }) => {
-  await registerOwner(page, 'booking-setting-auth')
-  const instructor = await configureReader(page)
-  await loginAs(page, instructor, '/ustawienia')
-
-  const denied = await page.request.patch('/api/v1/organization/settings', {
-    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
-    data: { learner_booking_enabled: true },
-  })
-  expect(denied.status()).toBe(403)
-  expect(await denied.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
-})
