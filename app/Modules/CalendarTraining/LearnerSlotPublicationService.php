@@ -141,7 +141,7 @@ final class LearnerSlotPublicationService
                 throw new ResourceDomainException('LEARNER_PUBLICATION_UNAVAILABLE', 503, 'Learner publication schema is not available.');
             }
 
-            return $this->idempotency->execute(
+            $body = $this->idempotency->execute(
                 $actor['organization_id'],
                 'availability.learner_publication.'.$action,
                 $key,
@@ -152,6 +152,11 @@ final class LearnerSlotPublicationService
                     return ['status' => 200, 'resource_type' => 'learner_slot_publication', 'resource_id' => (string) $body['id'], 'body' => $body];
                 },
             )['body'];
+
+            // PostgreSQL JSONB does not preserve object member order on replay.
+            ksort($body, SORT_STRING);
+
+            return $body;
         });
     }
 
