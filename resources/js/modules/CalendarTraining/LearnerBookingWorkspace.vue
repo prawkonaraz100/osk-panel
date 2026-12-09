@@ -29,6 +29,7 @@ const error = ref('')
 const blocked = ref(true)
 const selected = computed(() => courses.value.find(course => course.id === courseId.value))
 const pending = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
+const pendingCancel = ref<{ courseId: string; item: Booking; key: string } | null>(null)
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 const timeFormat = new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 
@@ -126,22 +127,34 @@ async function loadSchedule(): Promise<void> {
   }
 }
 async function cancelBooking(item: Booking): Promise<void> {
-  if (loading.value || booking.value || item.status !== 'booked') return
+  if (loading.value || booking.value || pendingCancel.value || item.status !== 'booked') return
   if (!window.confirm('Anulować rezerwację: ' + dateLabel(item) + '?')) return
+  pendingCancel.value = { courseId: courseId.value, item, key: crypto.randomUUID() }
+  await submitCancellation()
+}
+async function submitCancellation(): Promise<void> {
+  const operation = pendingCancel.value
+  if (!operation || booking.value) return
   booking.value = true
   blocked.value = true
   error.value = ''
   try {
-    await api(coursePath(courseId.value) + '/slots/' + encodeURIComponent(item.slot_id) + '/cancel', {
+    await api(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.item.slot_id) + '/cancel', {
       method: 'POST',
-      headers: { 'If-Match': '\"v' + item.slot_version + '\"', 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'If-Match': '\"v' + operation.item.slot_version + '\"', 'Idempotency-Key': operation.key },
     })
+    pendingCancel.value = null
   } catch (caught: unknown) {
-    if (!requireLogin(caught)) error.value = describeError(caught)
+    if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
+      pendingCancel.value = null
+      if (!requireLogin(caught)) error.value = describeError(caught)
+    } else {
+      error.value = 'Nie potwierdzono anulowania. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+    }
   } finally {
     booking.value = false
   }
-  await loadSchedule()
+  if (!pendingCancel.value) await loadSchedule()
 }
 async function loadMoreBookings(): Promise<void> {
   if (!bookingCursor.value || loading.value || booking.value || !selected.value) return
