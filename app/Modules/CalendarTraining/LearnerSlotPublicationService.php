@@ -13,6 +13,7 @@ final class LearnerSlotPublicationService
 {
     public function __construct(
         private readonly AvailabilityScopeAuthorizer $scopeAuthorizer,
+        private readonly LearnerBookingFeatureAccess $featureAccess,
         private readonly LearnerSlotPublicationPreflight $preflight,
         private readonly ScheduleClaimService $claims,
         private readonly ResourceIdempotency $idempotency,
@@ -28,6 +29,9 @@ final class LearnerSlotPublicationService
     public function inspect(string $sessionId, string $slotId): array
     {
         $membership = $this->scopeAuthorizer->membership($sessionId);
+        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+            throw ResourceDomainException::notFound();
+        }
         if (! Str::isUuid($slotId)) {
             throw ResourceDomainException::notFound();
         }
@@ -158,6 +162,9 @@ final class LearnerSlotPublicationService
     private function command(string $sessionId, string $slotId, string $action, array $payload, string $key, callable $operation): array
     {
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
+        if (! $this->featureAccess->isEnabledForOrganization($snapshot['organization_id'])) {
+            throw ResourceDomainException::notFound();
+        }
         if (! Str::isUuid($slotId)) {
             throw ResourceDomainException::notFound();
         }
