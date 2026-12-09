@@ -461,7 +461,6 @@ final class LearnerBookingScopeCoreTest extends TestCase
             DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
                 ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
 
-
             $this->postJson($book, $payload)->assertUnprocessable();
             $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertUnprocessable();
             $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertUnprocessable();
