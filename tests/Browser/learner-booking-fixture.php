@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
-use App\Modules\IdentityTenant\LearningAccountService;
+use App\Modules\LearningAccess\LearningAccountService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Modules\ResourcesCore\StaffService;
