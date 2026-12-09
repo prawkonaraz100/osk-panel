@@ -391,6 +391,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
             $this->assertFalse(config('learner_booking.enabled'));
             $this->getJson($base)->assertNotFound();
+            $this->get('/moje-jazdy')->assertNotFound();
             $this->postJson($book, $payload, $headers)->assertNotFound();
 
             config(['learner_booking.enabled' => true]);
