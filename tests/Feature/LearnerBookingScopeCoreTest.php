@@ -1080,6 +1080,31 @@ final class LearnerBookingScopeCoreTest extends TestCase
         $this->fail('Course must be hidden from this learner.');
     }
 
+    public function test_learner_booking_is_hidden_when_the_organization_switch_is_off(): void
+    {
+        config(['learner_booking.enabled' => true]);
+        $actor = $this->actor();
+        $course = $this->course($actor);
+        $learner = $this->login($actor, $course['student_id']);
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+            ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => false]])]);
+
+        $page = app(LearnerBookingScopeAuthorizer::class)->listCourses(
+            $learner['session_id'], $learner['framework_id'],
+        );
+        $this->assertSame([], $page['items']);
+
+        try {
+            app(LearnerBookingScopeAuthorizer::class)->requireCourse(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+            );
+            $this->fail('A learner must not resolve a course while its OSK booking switch is off.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame('RESOURCE_NOT_FOUND', $exception->machineCode);
+            $this->assertSame(404, $exception->httpStatus);
+        }
+    }
+
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     private function actor(): array
     {
