@@ -23,3 +23,5 @@ Status: CANDIDATE. Branch `e2e/learner-booking-golden-path-001`. This slice adds
 ## Acceptance
 
 Candidate acceptance requires exact-head PR CI and post-merge `main` CI, including PostgreSQL, Chromium, contracts/traceability, backend/frontend quality, secret scan and release-artifact generation. A green test is evidence for this one learner UI path, not production readiness.
+
+CI note: browser-only schema diagnostics are retained in the isolated run artifact when the learner booking history projection reports unavailable.
