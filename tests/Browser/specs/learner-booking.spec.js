@@ -41,7 +41,9 @@ function createLearnerFixture(ownerEmail) {
   const output = execFileSync('php', ['tests/Browser/learner-booking-fixture.php', ownerEmail], {
     cwd: root,
     encoding: 'utf8',
-    env: process.env,
+    // The browser web server receives this feature flag independently; the
+    // CLI fixture must receive the same isolated test-only setting explicitly.
+    env: { ...process.env, LEARNER_BOOKING_ENABLED: 'true' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   return JSON.parse(output.trim())
