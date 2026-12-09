@@ -13,10 +13,14 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use App\Support\Migrations\ControlledMigrationContext;
+use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,6 +33,90 @@ final class LearnerBookingScopeCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_learner_audit_actor_schema_rejects_mismatched_identity(): void
+    {
+        DB::beginTransaction();
+
+        try {
+            $actor = $this->actor();
+            $course = $this->course($actor);
+            $learner = $this->login($actor, $course['student_id']);
+            $foreign = $this->actor();
+            $accountId = (string) DB::table('student_learning_accounts')->where('user_id', $learner['user_id'])->value('id');
+            $plan = app(MigrationPlan::class);
+            foreach ($plan->phaseSteps('write_fence') as $step) {
+                if ($step['node_id'] !== 'MIG-CON-EVENTS') {
+                    continue;
+                }
+                ControlledMigrationContext::enter('write_fence', $step['node_id'], $plan->executionIdentity());
+                try {
+                    $migration = require base_path($step['migration_file']);
+                    $migration->up();
+                } finally {
+                    ControlledMigrationContext::leave();
+                }
+            }
+            DB::statement('ALTER TABLE audit_logs VALIDATE CONSTRAINT audit_scope_actor_entity_closed');
+
+            $before = DB::table('audit_logs')->count();
+            $auditPlan = app(Stage5LearnerAuditMigrationPlan::class);
+            $auditPlan->validate();
+            $this->assertSame(3, $auditPlan->implementedStepCount());
+            $this->assertSame(0, Artisan::call('migration:stage5:learner-audit:plan:validate', ['--json' => true]), Artisan::output());
+
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:learner-audit:controlled', [
+                    '--plan' => $auditPlan->identity(),
+                    '--execution' => $auditPlan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+                foreach ($auditPlan->phaseSteps($phase) as $step) {
+                    $this->assertTrue(DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+                }
+            }
+
+            $this->assertSame($before, DB::table('audit_logs')->count());
+            $this->assertSame(0, DB::table('audit_logs')->whereNotNull('actor_learner_account_id')->count());
+
+            $row = [
+                'id' => (string) Str::uuid7(),
+                'audit_scope' => 'organization',
+                'organization_id' => $actor['organization_id'],
+                'actor_kind' => 'learner',
+                'actor_user_id' => $learner['user_id'],
+                'actor_learner_account_id' => $accountId,
+                'action' => 'organization.settings.updated',
+                'audit_policy_version' => 1,
+                'entity_reference_mode' => 'snapshot_only',
+                'entity_type' => 'organization',
+                'entity_id' => $actor['organization_id'],
+                'request_id' => (string) Str::uuid7(),
+                'created_at' => now(),
+            ];
+            foreach ([
+                ['organization_id' => $foreign['organization_id']],
+                ['actor_user_id' => $foreign['user_id']],
+                ['actor_learner_account_id' => null],
+                ['actor_organization_membership_id' => $actor['membership_id']],
+                ['audit_scope' => 'platform_global', 'organization_id' => null],
+                ['actor_kind' => 'global_user', 'audit_scope' => 'platform_global', 'organization_id' => null],
+                ['actor_kind' => 'unknown'],
+            ] as $invalid) {
+                try {
+                    DB::transaction(fn () => DB::table('audit_logs')->insert([...$row, ...$invalid]));
+                    $this->fail('Invalid learner audit identity was accepted.');
+                } catch (QueryException $exception) {
+                    $this->assertContains((string) $exception->getCode(), ['23503', '23514']);
+                }
+            }
+            DB::table('audit_logs')->insert($row);
+            $this->assertSame($before + 1, DB::table('audit_logs')->count());
+        } finally {
+            DB::rollBack();
+        }
     }
 
     public function test_published_slots_are_filtered_by_current_course_version_category_and_claims(): void

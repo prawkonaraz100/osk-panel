@@ -1,0 +1,69 @@
+meta:
+  extension_id: learner_audit_actor_v1
+  confidence: OWN_PRODUCT_DECISION
+  status: proposed_not_activated
+  scope: learner_self_booking
+  implementation_claim: false
+
+preservation:
+  frozen_stage4_migrations: unchanged
+  existing_stage5_plans: unchanged
+  existing_audit_rows: immutable
+  existing_actor_kinds: [organization_membership, global_user, system]
+  existing_payload_policy: unchanged
+  pkk_pwpw: unchanged
+
+actor_contract:
+  kind: learner
+  audit_scope: organization
+  required_fields: [organization_id, actor_user_id, actor_learner_account_id]
+  null_fields: [actor_organization_membership_id]
+  historical_identity:
+    target: student_learning_accounts
+    required_exact_relation: [organization_id, id, user_id]
+    on_update: RESTRICT
+    on_delete: RESTRICT
+    candidate_key_must_be_verified: true
+  authorization:
+    derived_from_dedicated_authenticated_learner_session: true
+    active_course_required: true
+    exact_student_and_account_binding: true
+    active_membership_forbidden: true
+    revalidate_under_transaction_locks: true
+    audit_identity_is_not_an_authorization_grant: true
+  existing_actors:
+    actor_learner_account_id: null
+
+migration:
+  mode: separate_controlled_stage5_extension
+  phases: [preflight, expand, validate]
+  preflight:
+    - verify_frozen_baseline_and_prior_extension_authorities
+    - verify_exact_existing_audit_scope_actor_entity_closed_constraint
+    - verify_candidate_key_and_foreign_key_compatibility
+    - reject_unexpected_partial_installation
+  expand:
+    - add_nullable_actor_learner_account_id
+    - add_exact_tenant_account_user_foreign_key
+    - atomically_replace_actor_matrix_with_strict_superset
+    - preserve_payload_policy_and_append_only_guards
+  validate:
+    - verify_actual_catalog_definitions_and_validated_constraints
+    - verify_existing_actor_matrix_preserved
+    - verify_no_historical_row_mutation
+  automatic_down: false
+  default_migrate_discovery: false
+  blind_retry: false
+  production_activation: separate_review_required
+
+acceptance:
+  - existing_actor_kinds_preserve_scope_nullability_and_payload
+  - learner_requires_exact_same_tenant_account_user
+  - reject_cross_tenant_and_wrong_user_account
+  - reject_learner_with_staff_membership_reference
+  - reject_nonlearner_with_learner_account_reference
+  - reject_global_scope_learner
+  - historical_audit_remains_append_only
+  - business_audit_domain_event_outbox_commit_or_rollback_together
+  - missing_schema_fails_closed
+  - no_public_booking_endpoint_in_schema_slice
