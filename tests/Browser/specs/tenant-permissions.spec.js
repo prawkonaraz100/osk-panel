@@ -282,3 +282,23 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await assertDeniedRead(page, locationsPath + '/' + positive.location.id, 404, 'RESOURCE_NOT_FOUND', positive.location.name)
   expect(providerCalls).toEqual([])
 })
+
+
+test('instructor cannot change the OSK learner booking switch', async ({ page }) => {
+  await registerOwner(page, 'booking-setting-auth')
+  const instructor = await configureReader(page)
+  await loginAs(page, instructor, '/ustawienia')
+
+  const settings = await page.request.get('/api/v1/organization/settings')
+  expect(settings.status()).toBe(200)
+  const projection = await settings.json()
+  expect(projection.learner_booking).toMatchObject({ enabled: false, can_manage: false })
+  await expect(page.getByRole('button', { name: 'Włącz rezerwacje kursantów' })).toBeDisabled()
+
+  const denied = await page.request.patch('/api/v1/organization/learner-booking', {
+    headers: { 'If-Match': '"v' + projection.version + '"' },
+    data: { enabled: true },
+  })
+  expect(denied.status()).toBe(403)
+  expect(await denied.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
+})
