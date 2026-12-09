@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, warsawInstant } from './warsawTime'
+import LearnerPublicationPanel from './LearnerPublicationPanel.vue'
 
 type Slot = {
   id: string
@@ -44,7 +45,10 @@ const reason = ref('')
 const loading = ref(false)
 const referencesLoading = ref(true)
 const coursesLoading = ref(false)
-const busy = ref(false)
+const slotBusy = ref(false)
+const publicationBusy = ref(false)
+const busy = computed(() => slotBusy.value || publicationBusy.value)
+const learnerBookingEnabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
 const blocked = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -89,6 +93,7 @@ function label(slot: Slot): string {
   return ({ available: 'Wolny', booked: 'Zarezerwowany', cancelled: 'Anulowany', formalized: 'Przekazany do szkolenia' } as Record<string, string>)[slotStatus(slot)] ?? slot.status
 }
 function resetSelection(): void {
+  if (busy.value) return
   ++courseRequest
   selected.value = null
   mode.value = ''
@@ -155,6 +160,7 @@ async function refresh(): Promise<void> {
   }
 }
 function beginCreate(): void {
+  if (busy.value) return
   resetSelection()
   notice.value = ''
   error.value = ''
@@ -188,6 +194,7 @@ async function loadCourses(slot: Slot): Promise<void> {
   }
 }
 function beginEdit(): void {
+  if (busy.value) return
   const slot = selected.value
   if (!slot || slot.status !== 'available' || slot.training_session_id) return
   form.value = {
@@ -219,7 +226,7 @@ function handleFailure(caught: unknown): void {
 }
 async function mutate(path: string, method: 'POST' | 'PATCH', payload: object, message: string, slot?: Slot): Promise<void> {
   if (!current.value || busy.value || referencesLoading.value) return
-  busy.value = true
+  slotBusy.value = true
   error.value = ''
   notice.value = ''
   let succeeded = false
@@ -235,7 +242,7 @@ async function mutate(path: string, method: 'POST' | 'PATCH', payload: object, m
   } catch (caught: unknown) {
     handleFailure(caught)
   } finally {
-    busy.value = false
+    slotBusy.value = false
   }
   if (succeeded) {
     emit('changed')
@@ -614,6 +621,16 @@ onMounted(() => {
             Zarządzaj formalną jazdą w kalendarzu. Ten termin zachowuje historię rezerwacji.
           </p>
         </fieldset>
+        <LearnerPublicationPanel
+          v-if="learnerBookingEnabled"
+          :key="selected.id + ':' + selected.version"
+          :slot-id="selected.id"
+          :version="selected.version"
+          :available="slotStatus(selected) === 'available'"
+          :disabled="!current || slotBusy || referencesLoading"
+          @busy="publicationBusy = $event"
+          @changed="emit('changed')"
+        />
       </template>
       <button
         type="button"
