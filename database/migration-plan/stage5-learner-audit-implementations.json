@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "1484beecec797f14a9a1968a809198c42e575c8d",
+  "stage5_root": "database/migrations/stage5/learner-audit",
+  "helper_git_blob": "fc515c49d1ba96edd53b2818a40921de9e0d70ae",
+  "implemented_steps": [
+    {
+      "node_id": "S5BOOK-CON-LEARNER-AUDIT-ACTOR",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/learner-audit/preflight/S5BOOK-CON-LEARNER-AUDIT-ACTOR/2026_12_09_000040_preflight_learner_audit_actor.php",
+      "migration_name": "2026_12_09_000040_preflight_learner_audit_actor",
+      "file_git_blob": "930a6b12253b3c23e8718bcbf25c3a37c7aa7ac0",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-CON-LEARNER-AUDIT-ACTOR",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/learner-audit/expand/S5BOOK-CON-LEARNER-AUDIT-ACTOR/2026_12_09_000050_expand_learner_audit_actor.php",
+      "migration_name": "2026_12_09_000050_expand_learner_audit_actor",
+      "file_git_blob": "54e6a48bdad31ca98136412b546bb45ff424211b",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-CON-LEARNER-AUDIT-ACTOR",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/learner-audit/validate/S5BOOK-CON-LEARNER-AUDIT-ACTOR/2026_12_09_000060_validate_learner_audit_actor.php",
+      "migration_name": "2026_12_09_000060_validate_learner_audit_actor",
+      "file_git_blob": "59ce0f44c09db216b161d8f47e51b6cfcaef96ca",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}
