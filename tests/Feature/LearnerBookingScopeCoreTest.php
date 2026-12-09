@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\CalendarTraining\AvailabilityFormalizationService;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerBookingService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
@@ -1100,7 +1101,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $learner['session_id'], $learner['framework_id'],
         );
         $this->assertSame([], $page['items']);
-        $featureAccess = app(\App\Modules\CalendarTraining\LearnerBookingFeatureAccess::class);
+        $featureAccess = app(LearnerBookingFeatureAccess::class);
         $this->assertFalse($featureAccess->isEnabledForCurrentSession(
             $learner['session_id'], $learner['framework_id'],
         ));
