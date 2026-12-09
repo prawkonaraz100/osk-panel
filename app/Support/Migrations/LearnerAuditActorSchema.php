@@ -202,5 +202,4 @@ SQL);
         }
         DB::statement('ALTER TABLE audit_logs DROP CONSTRAINT learner_audit_legacy_probe');
     }
-
 }
