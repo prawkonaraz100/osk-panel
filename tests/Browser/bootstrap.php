@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
+use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
@@ -41,6 +43,26 @@ foreach (['preflight', 'expand', 'validate'] as $phase) {
         '--force' => true,
     ]) !== 0) {
         throw new RuntimeException('Browser publication fixture migration failed: '.Artisan::output());
+    }
+}
+
+// Apply learner-only extensions in declared dependency order. Publication
+// alone is insufficient: booking history and learner audit writes require
+// their own explicitly controlled schemas.
+foreach ([
+    Stage5LearnerAuditMigrationPlan::class => 'migration:stage5:learner-audit:controlled',
+    Stage5LearnerBookingCourseBindingMigrationPlan::class => 'migration:stage5:learner-booking-course-binding:controlled',
+] as $planClass => $command) {
+    $plan = app($planClass);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call($command, [
+            '--plan' => $plan->identity(),
+            '--execution' => $plan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser learner schema migration failed: '.Artisan::output());
+        }
     }
 }
 
