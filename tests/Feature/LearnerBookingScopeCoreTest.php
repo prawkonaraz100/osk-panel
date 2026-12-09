@@ -1094,7 +1094,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $learner['session_id'], $learner['framework_id'],
         );
         $this->assertSame([], $page['items']);
-        $featureAccess = app(\\App\\Modules\\CalendarTraining\\LearnerBookingFeatureAccess::class);
+        $featureAccess = app(\App\Modules\CalendarTraining\LearnerBookingFeatureAccess::class);
         $this->assertFalse($featureAccess->isEnabledForCurrentSession(
             $learner['session_id'], $learner['framework_id'],
         ));
