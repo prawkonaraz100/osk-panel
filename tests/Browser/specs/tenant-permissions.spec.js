@@ -237,8 +237,9 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await loginAs(page, reader, '/lokalizacje')
   // Positive read control for the restricted identity, not merely a blanket deny.
   await assertLocationList(page, [locationB], [locationA])
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const bookingSettingDenied = await page.request.patch('/api/v1/organization/settings', {
-    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+    headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
     data: { learner_booking_enabled: true },
   })
   expect(bookingSettingDenied.status()).toBe(403)
