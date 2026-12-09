@@ -1,0 +1,289 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+
+type Course = { id: string; school_name: string; driving_category_code: string; training_type: string; started_at: string }
+type CoursePage = { items: Course[]; next_cursor: string | null }
+type TimeRange = { starts_at: string; ends_at: string; duration_minutes: number }
+type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version: number }
+type Lesson = TimeRange & { id: string }
+type Page<T> = { items: T[]; truncated: boolean }
+type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
+
+const enabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
+const courses = ref<Course[]>([])
+const cursor = ref<string | null>(null)
+const courseId = ref('')
+const offers = ref<Offer[]>([])
+const lessons = ref<Lesson[]>([])
+const truncated = ref(false)
+const receipt = ref<Receipt | null>(null)
+const loading = ref(false)
+const booking = ref(false)
+const error = ref('')
+const blocked = ref(true)
+const selected = computed(() => courses.value.find(course => course.id === courseId.value))
+const pending = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
+const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+const timeFormat = new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+
+function dateLabel(range: TimeRange): string {
+  return dateFormat.format(new Date(range.starts_at)) + ' – ' + timeFormat.format(new Date(range.ends_at))
+}
+function coursePath(id: string): string {
+  return '/api/v1/learner/courses/' + encodeURIComponent(id)
+}
+function describeError(caught: unknown): string {
+  if (caught instanceof ApiError) {
+    if (caught.status === 403 || caught.status === 404) return 'Nie masz dostępu do tej funkcji lub kursu. Sprawdź konto i odśwież dane.'
+    if (caught.status === 409 || caught.status === 428) return 'Termin uległ zmianie. Odśwież dostępne terminy.'
+    if (caught.status === 503) return 'Rezerwacje są chwilowo niedostępne.'
+  }
+  return 'Nie udało się potwierdzić danych. Spróbuj ponownie.'
+}
+async function loadCourses(more = false): Promise<void> {
+  if (!enabled || loading.value || booking.value || pending.value) return
+  loading.value = true
+  error.value = ''
+  if (!more) {
+    blocked.value = true
+    courses.value = []
+    courseId.value = ''
+    offers.value = []
+    lessons.value = []
+    cursor.value = null
+    receipt.value = null
+  }
+  try {
+    const query = more && cursor.value ? '?after=' + encodeURIComponent(cursor.value) : ''
+    const { data } = await api<CoursePage>('/api/v1/learner/courses' + query, { cache: 'no-store' })
+    courses.value = [...courses.value, ...data.items]
+    cursor.value = data.next_cursor
+  } catch (caught: unknown) {
+    error.value = describeError(caught)
+  } finally {
+    loading.value = false
+  }
+  if (!more && courses.value.length === 1) {
+    courseId.value = courses.value[0].id
+    await loadSchedule()
+  }
+}
+async function loadSchedule(): Promise<void> {
+  if (!enabled || loading.value || booking.value || pending.value || !selected.value) return
+  loading.value = true
+  blocked.value = true
+  error.value = ''
+  offers.value = []
+  lessons.value = []
+  truncated.value = false
+  try {
+    const path = coursePath(courseId.value)
+    const [available, upcoming] = await Promise.all([
+      api<Page<Offer>>(path + '/offers', { cache: 'no-store' }),
+      api<Page<Lesson>>(path + '/upcoming', { cache: 'no-store' }),
+    ])
+    offers.value = available.data.items
+    lessons.value = upcoming.data.items
+    truncated.value = available.data.truncated || upcoming.data.truncated
+    blocked.value = false
+  } catch (caught: unknown) {
+    error.value = describeError(caught)
+  } finally {
+    loading.value = false
+  }
+}
+function selectCourse(): void {
+  receipt.value = null
+  void loadSchedule()
+}
+async function book(offer: Offer): Promise<void> {
+  if (blocked.value || loading.value || booking.value || pending.value || !selected.value) return
+  if (!window.confirm('Zarezerwować jazdę: ' + dateLabel(offer) + '?')) return
+  pending.value = { courseId: courseId.value, offer, key: crypto.randomUUID() }
+  await submitBooking()
+}
+async function submitBooking(): Promise<void> {
+  const operation = pending.value
+  if (!operation || booking.value) return
+  booking.value = true
+  blocked.value = true
+  receipt.value = null
+  error.value = ''
+  try {
+    const { data } = await api<Receipt>(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.offer.slot_id) + '/book', {
+      method: 'POST',
+      headers: { 'If-Match': '"v' + operation.offer.slot_version + '"', 'Idempotency-Key': operation.key },
+      body: JSON.stringify({ publication_id: operation.offer.publication_id }),
+    })
+    receipt.value = data
+    pending.value = null
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
+      pending.value = null
+      error.value = describeError(caught)
+    } else {
+      error.value = 'Nie potwierdzono wyniku rezerwacji. Ponów tę samą operację, aby sprawdzić wynik bez tworzenia duplikatu.'
+    }
+  } finally {
+    booking.value = false
+  }
+  if (receipt.value) await loadSchedule()
+}
+onMounted(() => { void loadCourses() })
+</script>
+
+<template>
+  <main class="learner-workspace">
+    <header>
+      <span class="brand">PrawkoNaRaz</span>
+      <h1>Moje jazdy</h1>
+      <p>Rezerwacje i harmonogram · czas polski</p>
+    </header>
+    <p v-if="!enabled">
+      Samodzielne rezerwacje nie są jeszcze dostępne.
+    </p>
+    <template v-else>
+      <p
+        v-if="error"
+        role="alert"
+        class="message error"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="loading || booking"
+        role="status"
+      >
+        {{ booking ? 'Rezerwowanie…' : 'Wczytywanie…' }}
+      </p>
+      <button
+        v-if="pending"
+        type="button"
+        :disabled="booking"
+        @click="submitBooking"
+      >
+        Ponów tę samą rezerwację
+      </button>
+      <template v-else>
+        <section>
+          <h2>Mój kurs</h2>
+          <label>
+            Wybierz kurs
+            <select
+              v-model="courseId"
+              :disabled="loading || booking"
+              @change="selectCourse"
+            >
+              <option value="">
+                Wybierz
+              </option>
+              <option
+                v-for="course in courses"
+                :key="course.id"
+                :value="course.id"
+              >
+                {{ course.school_name }} · {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'podstawowy' : 'uzupełniający' }}
+              </option>
+            </select>
+          </label>
+          <p v-if="!courses.length && !loading && !error">
+            Brak aktywnych kursów przypisanych do tego konta.
+          </p>
+          <button
+            v-if="cursor"
+            type="button"
+            :disabled="loading"
+            @click="loadCourses(true)"
+          >
+            Pokaż więcej kursów
+          </button>
+          <button
+            type="button"
+            :disabled="loading"
+            @click="loadCourses()"
+          >
+            Odśwież kursy
+          </button>
+        </section>
+        <section
+          v-if="receipt"
+          class="message success"
+          role="status"
+          data-testid="learner-booking-receipt"
+        >
+          <h2>Rezerwacja przyjęta</h2>
+          <p>{{ dateLabel(receipt) }}</p>
+          <p>To potwierdzenie przyjęcia rezerwacji, nie potwierdzenie odbycia jazdy. Formalna jazda pojawi się w harmonogramie po przygotowaniu przez OSK.</p>
+        </section>
+        <template v-if="selected">
+          <section>
+            <h2>Dostępne terminy</h2>
+            <button
+              type="button"
+              :disabled="loading || booking"
+              @click="loadSchedule"
+            >
+              Odśwież terminy
+            </button>
+            <p v-if="!blocked && !offers.length">
+              Brak dostępnych terminów w najbliższych 30 dniach.
+            </p>
+            <article
+              v-for="offer in offers"
+              :key="offer.publication_id"
+              data-testid="learner-offer"
+            >
+              <strong>{{ dateLabel(offer) }}</strong>
+              <span>{{ offer.duration_minutes }} min</span>
+              <button
+                type="button"
+                class="primary"
+                :disabled="blocked || loading || booking"
+                @click="book(offer)"
+              >
+                Zarezerwuj jazdę
+              </button>
+            </article>
+          </section>
+          <section>
+            <h2>Zaplanowane jazdy</h2>
+            <p>Formalne jazdy w najbliższych 30 dniach.</p>
+            <p v-if="!blocked && !lessons.length">
+              Brak zaplanowanych formalnych jazd.
+            </p>
+            <article
+              v-for="lesson in lessons"
+              :key="lesson.id"
+            >
+              <strong>{{ dateLabel(lesson) }}</strong>
+              <span>{{ lesson.duration_minutes }} min</span>
+            </article>
+            <p v-if="truncated">
+              Lista ograniczona do pierwszych 100 wyników.
+            </p>
+          </section>
+        </template>
+      </template>
+    </template>
+  </main>
+</template>
+
+<style scoped>
+.learner-workspace { max-width: 720px; margin: auto; padding: 20px; color: #17212b; }
+.learner-workspace header { padding: 12px 0; }
+.brand { font-weight: 700; }
+.learner-workspace h1 { font-size: 28px; margin: 8px 0; }
+.learner-workspace h2 { font-size: 20px; margin: 0 0 12px; }
+.learner-workspace section { padding: 16px; border: 1px solid #dfe3e8; background: white; margin-bottom: 16px; border-radius: 6px; }
+.learner-workspace label { display: grid; gap: 6px; }
+.learner-workspace select, .learner-workspace button { min-height: 44px; padding: 10px; max-width: 100%; border: 1px solid #aeb8c2; background: white; border-radius: 4px; color: inherit; }
+.learner-workspace button { cursor: pointer; margin-top: 8px; }
+.learner-workspace button.primary { background: #efc54f; border-color: #efc54f; font-weight: 600; }
+.learner-workspace button:disabled { opacity: .55; cursor: not-allowed; }
+.learner-workspace article { display: grid; gap: 6px; border-top: 1px solid #dfe3e8; padding: 12px 0; }
+.message { padding: 12px; border-left: 4px solid #546170; }
+.message.error { border-color: #b42318; }
+.message.success { border-color: #008554; }
+@media (max-width: 480px) { .learner-workspace { padding: 12px; } .learner-workspace button { width: 100%; } }
+</style>
