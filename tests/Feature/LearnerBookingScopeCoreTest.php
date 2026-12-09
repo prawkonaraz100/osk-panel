@@ -171,6 +171,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
 
         try {
             $actor = $this->actor();
+            FoundationSchema::grant($actor['membership_id'], 'calendar.book_for_student', ['organization']);
             $course = $this->course($actor);
             $foreignActor = $this->actor();
             $foreign = $this->course($foreignActor);
