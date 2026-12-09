@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\OrganizationSettings\OrganizationSettingsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,6 +16,59 @@ final class AuditOutboxFoundationTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_shared_writer_preserves_all_existing_actor_scopes_and_outbox_payloads(): void
+    {
+        $actor = FoundationSchema::actor();
+        $writer = app(AtomicAuditOutbox::class);
+        $action = 'organization.settings.updated';
+        $entityId = $actor['organization_id'];
+        $requestId = (string) Str::uuid7();
+
+        DB::transaction(function () use ($actor, $writer, $action, $entityId, $requestId): void {
+            $before = ['fields' => ['phone'], 'version' => 1];
+            $after = ['fields' => ['phone'], 'version' => 2];
+            $results = [
+                'organization_membership' => $writer->recordOrganizationEvent($actor['organization_id'], $actor['membership_id'], $actor['user_id'], $action, 'organization', $entityId, $requestId, $before, $after),
+                'system' => $writer->recordOrganizationSystemEvent($actor['organization_id'], $action, 'organization', $entityId, $requestId, $before, $after),
+                'global_user' => $writer->recordGlobalUserEvent($actor['user_id'], $action, 'organization', $entityId, $requestId, $before, $after),
+            ];
+
+            foreach ($results as $kind => $ids) {
+                $global = $kind === 'global_user';
+                $scope = $global ? 'platform_global' : 'organization';
+                $organizationId = $global ? null : $actor['organization_id'];
+                $audit = DB::table('audit_logs')->where('id', $ids['audit_log_id'])->firstOrFail();
+                $event = DB::table('domain_events')->where('id', $ids['domain_event_id'])->firstOrFail();
+                $outbox = DB::table('outbox_messages')->where('id', $ids['outbox_message_id'])->firstOrFail();
+
+                $this->assertSame($kind, $audit->actor_kind);
+                $this->assertSame($scope, $audit->audit_scope);
+                $this->assertSame($organizationId, $audit->organization_id);
+                $this->assertSame($kind === 'organization_membership' ? $actor['membership_id'] : null, $audit->actor_organization_membership_id);
+                $this->assertSame($kind === 'system' ? null : $actor['user_id'], $audit->actor_user_id);
+                $this->assertSame($scope, $event->event_scope);
+                $this->assertSame($scope, $outbox->event_scope);
+                $this->assertSame($organizationId, $event->organization_id);
+                $this->assertSame($organizationId, $outbox->organization_id);
+                $this->assertSame($audit->id, $event->required_audit_log_id);
+                $this->assertSame($event->id, $outbox->domain_event_id);
+                $this->assertSame($requestId, $outbox->request_id);
+                $this->assertSame('pending', $outbox->publication_state);
+                $this->assertNotNull($outbox->next_attempt_at);
+                $this->assertSame($outbox->created_at, $outbox->next_attempt_at);
+                $this->assertEquals([
+                    'domain_event_id' => $event->id,
+                    'event_type' => $action,
+                    ...($global ? ['actor_user_id' => $actor['user_id']] : ['organization_id' => $organizationId]),
+                ], json_decode((string) $outbox->payload, true, 512, JSON_THROW_ON_ERROR));
+            }
+        });
+
+        $this->assertDatabaseCount('audit_logs', 3);
+        $this->assertDatabaseCount('domain_events', 3);
+        $this->assertDatabaseCount('outbox_messages', 3);
     }
 
     public function test_dbt_aud_003_missing_current_audit_policy_rolls_back_business_effect(): void

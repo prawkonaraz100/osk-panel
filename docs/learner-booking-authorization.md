@@ -49,3 +49,6 @@ Internal exact offer lookup shares the same eligibility query and presentation a
 
 ## Seventh slice B: shared booking resource locks
 An internal transaction-only helper acquires the same PostgreSQL advisory keys as existing claim writers, including the student, in canonical student/instructor/vehicle/location order. It does not reserve anything, authorize the caller or replace row locks. Future booking must revalidate the exact offer after acquiring these locks, then use existing claim writes. Audit actor and course-binding extensions remain outstanding.
+
+## Seventh slice C1: shared audit writer
+Existing membership, organization system and global user entry points delegate to a private atomic writer. Existing policy checks, actor scopes, payload shapes and event links remain unchanged. No learner actor is enabled until a separate reviewed schema extension and authorization boundary are implemented. Regression coverage: AuditOutboxFoundationTest.
