@@ -141,7 +141,7 @@ async function submitCancellation(): Promise<void> {
   try {
     await api(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.item.slot_id) + '/cancel', {
       method: 'POST',
-      headers: { 'If-Match': '\"v' + operation.item.slot_version + '\"', 'Idempotency-Key': operation.key },
+      headers: { 'If-Match': '"v' + operation.item.slot_version + '"', 'Idempotency-Key': operation.key },
     })
     pendingCancel.value = null
   } catch (caught: unknown) {
