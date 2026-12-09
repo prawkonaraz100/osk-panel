@@ -17,6 +17,7 @@ use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
+use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -160,6 +161,110 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame($outboxBefore + 1, DB::table('outbox_messages')->count());
         } finally {
             DB::rollBack();
+        }
+    }
+
+    public function test_learner_booking_course_binding_is_immutable_and_tenant_safe(): void
+    {
+        DB::beginTransaction();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
+
+        try {
+            $actor = $this->actor();
+            $course = $this->course($actor);
+            $foreignActor = $this->actor();
+            $foreign = $this->course($foreignActor);
+            $otherStudent = $this->course($actor);
+            $plan = app(MigrationPlan::class);
+            foreach ($plan->phaseSteps('write_fence') as $step) {
+                if ($step['node_id'] !== 'MIG-CON-EVENTS') {
+                    continue;
+                }
+                ControlledMigrationContext::enter('write_fence', $step['node_id'], $plan->executionIdentity());
+                try {
+                    $migration = require base_path($step['migration_file']);
+                    $migration->up();
+                } finally {
+                    ControlledMigrationContext::leave();
+                }
+            }
+            DB::statement('ALTER TABLE audit_logs VALIDATE CONSTRAINT audit_scope_actor_entity_closed');
+
+            foreach ([
+                'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
+                'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
+                'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+            ] as $name => $extension) {
+                $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
+                foreach (['preflight', 'expand', 'validate'] as $phase) {
+                    $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':controlled', [
+                        '--plan' => $extension->identity(),
+                        '--execution' => $extension->executionIdentity(),
+                        '--phase' => $phase,
+                        '--force' => true,
+                    ]), Artisan::output());
+                    foreach ($extension->phaseSteps($phase) as $step) {
+                        $this->assertTrue(DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+                    }
+                }
+            }
+
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            app(StaffService::class)->update($actor['session_id'], $course['instructor_id'], [
+                'category_ids' => [$categoryId],
+            ], (string) Str::uuid7());
+            $slots = app(AvailabilitySlotService::class);
+            $publish = app(LearnerSlotPublicationService::class);
+            $slot = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T10:00:00+01:00',
+                'ends_at' => '2026-10-25T11:00:00+01:00',
+            ], (string) Str::uuid7());
+            $publication = $publish->publish($actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
+            $row = [
+                'organization_id' => $actor['organization_id'],
+                'availability_slot_id' => $slot['id'],
+                'student_id' => $course['student_id'],
+                'course_enrollment_id' => $course['id'],
+                'publication_id' => $publication['id'],
+                'created_at' => now(),
+            ];
+
+            $reject = function (callable $operation): void {
+                try {
+                    DB::transaction($operation);
+                    $this->fail('Invalid learner booking binding was accepted.');
+                } catch (QueryException $exception) {
+                    $this->assertContains((string) $exception->getCode(), ['23503', '23505', '23514']);
+                }
+            };
+            $reject(fn () => DB::table('learner_booking_course_bindings')->insert($row));
+            $slots->book($actor['session_id'], $slot['id'], $course['student_id'], (string) Str::uuid7(), '"v1"');
+            foreach ([
+                ['organization_id' => $foreignActor['organization_id']],
+                ['course_enrollment_id' => $foreign['id']],
+                ['course_enrollment_id' => $otherStudent['id']],
+                ['student_id' => $otherStudent['student_id']],
+                ['publication_id' => (string) Str::uuid7()],
+            ] as $invalid) {
+                $reject(fn () => DB::table('learner_booking_course_bindings')->insert([...$row, ...$invalid]));
+            }
+            DB::table('learner_booking_course_bindings')->insert($row);
+            $reject(fn () => DB::table('learner_booking_course_bindings')->insert($row));
+            $reject(fn () => DB::table('learner_booking_course_bindings')->where('availability_slot_id', $slot['id'])->update(['course_enrollment_id' => $otherStudent['id']]));
+            $reject(fn () => DB::table('learner_booking_course_bindings')->where('availability_slot_id', $slot['id'])->delete());
+            $reject(fn () => DB::statement('TRUNCATE learner_booking_course_bindings'));
+
+            $slots->cancel($actor['session_id'], $slot['id'], 'Test cancellation', (string) Str::uuid7(), '"v2"');
+            $this->assertDatabaseHas('learner_booking_course_bindings', [
+                'availability_slot_id' => $slot['id'],
+                'course_enrollment_id' => $course['id'],
+                'student_id' => $course['student_id'],
+            ]);
+            $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
+        } finally {
+            DB::rollBack();
+            CarbonImmutable::setTestNow();
         }
     }
 
