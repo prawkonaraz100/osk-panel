@@ -14,8 +14,8 @@ use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\ControlledMigrationContext;
-use App\Support\Migrations\LearnerAuditActorSchema;
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -61,18 +61,23 @@ final class LearnerBookingScopeCoreTest extends TestCase
             DB::statement('ALTER TABLE audit_logs VALIDATE CONSTRAINT audit_scope_actor_entity_closed');
 
             $before = DB::table('audit_logs')->count();
-            ControlledMigrationContext::enter('expand', 'S5BOOK-CON-LEARNER-AUDIT-ACTOR', $plan->executionIdentity());
-            try {
-                LearnerAuditActorSchema::expand();
-            } finally {
-                ControlledMigrationContext::leave();
+            $auditPlan = app(Stage5LearnerAuditMigrationPlan::class);
+            $auditPlan->validate();
+            $this->assertSame(3, $auditPlan->implementedStepCount());
+            $this->assertSame(0, Artisan::call('migration:stage5:learner-audit:plan:validate', ['--json' => true]), Artisan::output());
+
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:learner-audit:controlled', [
+                    '--plan' => $auditPlan->identity(),
+                    '--execution' => $auditPlan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+                foreach ($auditPlan->phaseSteps($phase) as $step) {
+                    $this->assertTrue(DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+                }
             }
-            ControlledMigrationContext::enter('validate', 'S5BOOK-CON-LEARNER-AUDIT-ACTOR', $plan->executionIdentity());
-            try {
-                LearnerAuditActorSchema::validate();
-            } finally {
-                ControlledMigrationContext::leave();
-            }
+
             $this->assertSame($before, DB::table('audit_logs')->count());
             $this->assertSame(0, DB::table('audit_logs')->whereNotNull('actor_learner_account_id')->count());
 
