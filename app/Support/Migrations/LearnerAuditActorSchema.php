@@ -10,6 +10,39 @@ final class LearnerAuditActorSchema
 {
     private const NODE = 'S5BOOK-CON-LEARNER-AUDIT-ACTOR';
 
+    public static function validate(): void
+    {
+        ControlledMigrationContext::assertActive('validate', self::NODE);
+
+        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1) {
+            throw new LogicException('Learner audit validation requires a PostgreSQL transaction.');
+        }
+
+        DB::statement('LOCK TABLE student_learning_accounts, audit_logs IN ACCESS EXCLUSIVE MODE');
+
+        $constraints = DB::selectOne(<<<'SQL'
+SELECT COUNT(*) AS verified
+FROM pg_constraint
+WHERE convalidated
+AND (
+    (conrelid = 'audit_logs'::regclass
+        AND conname = 'audit_scope_actor_entity_learner_v1' AND contype = 'c')
+    OR (conrelid = 'audit_logs'::regclass
+        AND conname = 'learner_audit_account_identity_fk' AND contype = 'f'
+        AND confrelid = 'student_learning_accounts'::regclass
+        AND confupdtype = 'r' AND confdeltype = 'r')
+    OR (conrelid = 'student_learning_accounts'::regclass
+        AND conname = 'learner_audit_account_identity_key' AND contype = 'u')
+)
+SQL);
+        if ($constraints === null || (int) $constraints->verified !== 3
+            || ! Schema::hasColumn('audit_logs', 'actor_learner_account_id')
+            || DB::table('pg_constraint')->whereRaw("conrelid = 'audit_logs'::regclass")
+                ->where('conname', 'audit_scope_actor_entity_closed')->exists()) {
+            throw new LogicException('Learner audit schema validation failed.');
+        }
+    }
+
     public static function expand(): void
     {
         ControlledMigrationContext::assertActive('expand', self::NODE);
