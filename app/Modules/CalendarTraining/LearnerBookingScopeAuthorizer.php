@@ -8,6 +8,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 final class LearnerBookingScopeAuthorizer
@@ -120,6 +121,131 @@ final class LearnerBookingScopeAuthorizer
                 'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
                 'duration_minutes' => (int) $row->duration_minutes,
             ])->all()),
+            'truncated' => $rows->count() > 100,
+        ];
+    }
+
+    /**
+     * Bounded, read-only offers for the selected active course.
+     * Publication is neither a reservation nor proof of formal training eligibility.
+     * The eventual booking command must repeat the checks under transaction locks.
+     *
+     * @return array{items:list<array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int}>,truncated:bool}
+     */
+    public function listPublishedSlots(string $sessionId, string $frameworkSessionId, string $courseId): array
+    {
+        $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
+        if (! Schema::hasTable('learner_slot_publications')) {
+            throw new ResourceDomainException('LEARNER_PUBLICATION_UNAVAILABLE', 503, 'Learner publication schema is not available.');
+        }
+
+        $from = CarbonImmutable::now('Europe/Warsaw');
+        $to = $from->addDays(30);
+
+        // A single statement rechecks ownership, durable session, category and
+        // live availability before applying the result bound.
+        $rows = $this->eligibleCourses($actor['user_id'])
+            ->join('learner_slot_publications as p', function ($join): void {
+                $join->on('p.organization_id', '=', 'c.organization_id')
+                    ->on('p.driving_category_id', '=', 'c.driving_category_id');
+            })
+            ->join('availability_slots as sl', function ($join): void {
+                $join->on('sl.organization_id', '=', 'p.organization_id')
+                    ->on('sl.id', '=', 'p.availability_slot_id')
+                    ->on('sl.version', '=', 'p.slot_version');
+            })
+            ->join('driving_categories as d', 'd.id', '=', 'p.driving_category_id')
+            ->where('c.id', $actor['course_enrollment_id'])
+            ->where('c.organization_id', $actor['organization_id'])
+            ->where('c.student_id', $actor['student_id'])
+            ->whereExists(function (Builder $query) use ($sessionId, $frameworkSessionId): void {
+                $query->selectRaw('1')->from('auth_sessions as auth')
+                    ->join('users as u', 'u.id', '=', 'auth.user_id')
+                    ->whereColumn('auth.user_id', 'a.user_id')
+                    ->where('auth.id', $sessionId)
+                    ->where('auth.token_or_framework_session_hash', hash('sha256', $frameworkSessionId))
+                    ->where('u.status', 'active')
+                    ->whereNull('auth.revoked_at')
+                    ->whereNull('auth.organization_membership_id');
+            })
+            ->whereNotExists(function (Builder $query): void {
+                $query->selectRaw('1')->from('organization_memberships as m')
+                    ->whereColumn('m.user_id', 'a.user_id')
+                    ->where('m.status', 'active');
+            })
+            ->whereNull('p.withdrawn_at')
+            ->where('sl.status', 'available')
+            ->whereNull('sl.booked_student_id')
+            ->whereNull('sl.booked_at')
+            ->whereNull('sl.training_session_id')
+            ->where('sl.starts_at', '>', $from->toIso8601String())
+            ->where('sl.starts_at', '<', $to->toIso8601String())
+            ->whereColumn('sl.ends_at', '>', 'sl.starts_at')
+            ->whereRaw("sl.starts_at = date_trunc('minute', sl.starts_at) AND sl.ends_at = date_trunc('minute', sl.ends_at)")
+            ->where('d.active', true)
+            ->whereRaw("(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
+            ->whereRaw("(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE 'Europe/Warsaw')::date)")
+            ->whereExists(function (Builder $query): void {
+                $query->selectRaw('1')->from('staff_profiles as staff')
+                    ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')
+                    ->join('staff_category_assignments as sc', 'sc.staff_profile_id', '=', 'staff.id')
+                    ->whereColumn('staff.organization_id', 'sl.organization_id')
+                    ->whereColumn('staff.id', 'sl.instructor_id')
+                    ->whereColumn('sc.driving_category_id', 'p.driving_category_id')
+                    ->where('st.staff_type_code', 'Instructor')
+                    ->whereNull('staff.archived_at');
+            })
+            ->where(function (Builder $query): void {
+                $query->whereNull('sl.vehicle_id')->orWhereExists(function (Builder $vehicle): void {
+                    $vehicle->selectRaw('1')->from('vehicles as v')
+                        ->join('vehicle_category_assignments as vc', 'vc.vehicle_id', '=', 'v.id')
+                        ->whereColumn('v.organization_id', 'sl.organization_id')
+                        ->whereColumn('v.id', 'sl.vehicle_id')
+                        ->whereColumn('vc.driving_category_id', 'p.driving_category_id')
+                        ->whereNull('v.archived_at');
+                });
+            })
+            ->where(function (Builder $query): void {
+                $query->whereNull('sl.location_id')->orWhereExists(function (Builder $location): void {
+                    $location->selectRaw('1')->from('locations as l')
+                        ->whereColumn('l.organization_id', 'sl.organization_id')
+                        ->whereColumn('l.id', 'sl.location_id')
+                        ->whereNull('l.archived_at');
+                });
+            })
+            ->whereNotExists(function (Builder $query): void {
+                $query->selectRaw('1')->from('calendar_resource_claims as cl')
+                    ->whereColumn('cl.organization_id', 'sl.organization_id')
+                    ->whereColumn('cl.starts_at', '<', 'sl.ends_at')
+                    ->whereColumn('cl.ends_at', '>', 'sl.starts_at')
+                    ->where(function (Builder $resources): void {
+                        $resources->whereColumn('cl.student_id', 'c.student_id')
+                            ->orWhereColumn('cl.instructor_id', 'sl.instructor_id')
+                            ->orWhereColumn('cl.vehicle_id', 'sl.vehicle_id')
+                            ->orWhereColumn('cl.location_id', 'sl.location_id');
+                    });
+            })
+            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at'])
+            ->distinct()
+            ->orderBy('sl.starts_at')
+            ->orderBy('p.id')
+            ->limit(101)
+            ->get();
+
+        return [
+            'items' => array_values($rows->take(100)->map(static function (\stdClass $row): array {
+                $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
+                $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
+
+                return [
+                    'publication_id' => (string) $row->publication_id,
+                    'slot_id' => (string) $row->slot_id,
+                    'slot_version' => (int) $row->slot_version,
+                    'starts_at' => $start->toIso8601String(),
+                    'ends_at' => $end->toIso8601String(),
+                    'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
+                ];
+            })->all()),
             'truncated' => $rows->count() > 100,
         ];
     }
