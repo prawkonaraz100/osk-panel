@@ -24,7 +24,7 @@ final class Stage5LearnerBookingCourseBindingMigrationPlan
 
     private const REGISTRY_BLOB = self::EXECUTION_IDENTITY;
 
-    private const AUTHORITY_FILE = 'specs/database/learner-booking-course-binding-migration-extension.yml';
+    private const AUTHORITY_FILE = 'specs/database/learner-booking-course-binding-extension.yml';
 
     private const AUTHORITY_BLOB = '41a7bd02d3ce50f357083cb49bbb885855e32bbf';
 
