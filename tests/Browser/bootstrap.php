@@ -7,6 +7,8 @@ use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Tests\Support\FoundationSchema;
 
@@ -77,5 +79,25 @@ foreach ([
         throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');
     }
 }
+
+$databaseIdentity = DB::selectOne(<<<'SQL'
+SELECT current_database() AS database_name,
+       current_schema() AS schema_name,
+       current_setting('search_path') AS search_path,
+       inet_server_addr()::text AS server_address,
+       inet_server_port() AS server_port,
+       (SELECT oid FROM pg_database WHERE datname = current_database()) AS database_oid,
+       to_regclass('public.learner_booking_course_bindings')::text AS binding_table,
+       EXISTS (
+           SELECT 1 FROM migrations
+           WHERE migration = '2026_12_09_000080_expand_learner_booking_course_bindings'
+       ) AS binding_migration_recorded
+SQL);
+Log::info('browser_learner_schema_bootstrap', [
+    'connection' => DB::connection()->getName(),
+    'configured_host' => DB::connection()->getConfig('host'),
+    'configured_port' => DB::connection()->getConfig('port'),
+    'identity' => $databaseIdentity,
+]);
 
 echo "BROWSER_E2E_BOOTSTRAP=PASS\n";
