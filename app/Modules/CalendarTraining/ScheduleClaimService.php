@@ -93,6 +93,16 @@ final class ScheduleClaimService
         );
     }
 
+    /**
+     * Serialize publication eligibility checks with actual resource-claim writers.
+     * Publication itself never creates a claim.
+     */
+    public function lockAvailabilityPublicationResources(string $organizationId, ?string $instructorId, ?string $vehicleId, ?string $locationId): void
+    {
+        $this->assertTransaction();
+        $this->lockResources($organizationId, $this->desiredResources(null, $instructorId, $vehicleId, $locationId));
+    }
+
     public function releaseAvailabilityBooking(string $organizationId, string $slotId): void
     {
         $this->release($organizationId, 'availability_slot_booking', $slotId);
