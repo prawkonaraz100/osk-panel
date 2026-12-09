@@ -59,6 +59,7 @@ paths:
 
   /organization: { $ref: './paths/auth-organization.yaml#/paths/~1organization' }
   /organization/settings: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings' }
+  /organization/learner-booking: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1learner-booking' }
   /organization/accepted-terms: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1accepted-terms' }
   /organization/integrations/pkk: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk' }
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }
