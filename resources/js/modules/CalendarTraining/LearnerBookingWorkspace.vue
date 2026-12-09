@@ -20,6 +20,7 @@ const truncated = ref(false)
 const receipt = ref<Receipt | null>(null)
 const loading = ref(false)
 const booking = ref(false)
+const signingOut = ref(false)
 const error = ref('')
 const blocked = ref(true)
 const selected = computed(() => courses.value.find(course => course.id === courseId.value))
@@ -27,6 +28,19 @@ const pending = ref<{ courseId: string; offer: Offer; key: string } | null>(null
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 const timeFormat = new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 
+async function logout(): Promise<void> {
+  if (loading.value || booking.value || signingOut.value) return
+  signingOut.value = true
+  blocked.value = true
+  try {
+    await api<void>('/api/v1/auth/logout', { method: 'POST' })
+    window.location.replace('/login?return_url=%2Fmoje-jazdy')
+  } catch (caught: unknown) {
+    error.value = describeError(caught)
+  } finally {
+    signingOut.value = false
+  }
+}
 function dateLabel(range: TimeRange): string {
   return dateFormat.format(new Date(range.starts_at)) + ' – ' + timeFormat.format(new Date(range.ends_at))
 }
@@ -139,6 +153,14 @@ onMounted(() => { void loadCourses() })
       <span class="brand">PrawkoNaRaz</span>
       <h1>Moje jazdy</h1>
       <p>Rezerwacje i harmonogram · czas polski</p>
+      <button
+        v-if="enabled"
+        type="button"
+        :disabled="loading || booking || signingOut"
+        @click="logout"
+      >
+        Wyloguj się
+      </button>
     </header>
     <p v-if="!enabled">
       Samodzielne rezerwacje nie są jeszcze dostępne.
