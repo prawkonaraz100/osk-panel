@@ -46,14 +46,15 @@ final class LearnerBookingService
 
             $organizationId = $snapshot['organization_id'];
             DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
-            DB::table('users')->where('id', $snapshot['user_id'])->lockForUpdate()->firstOrFail();
-            DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('students')->where('organization_id', $organizationId)->where('id', $snapshot['student_id'])->lockForUpdate()->firstOrFail();
             DB::table('course_enrollments')->where('organization_id', $organizationId)->where('id', $courseId)->lockForUpdate()->firstOrFail();
             $account = DB::table('student_learning_accounts')->where('organization_id', $organizationId)->where('id', $snapshot['learner_account_id'])->lockForUpdate()->first();
             if ($account === null) {
                 throw ResourceDomainException::notFound();
             }
+            // Match student/account-before-user ordering in credential reset.
+            DB::table('users')->where('id', $snapshot['user_id'])->lockForUpdate()->firstOrFail();
+            DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('auth_login_identifiers')->where('id', $account->auth_login_identifier_id)->lockForUpdate()->firstOrFail();
 
             $actor = $this->scope->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
