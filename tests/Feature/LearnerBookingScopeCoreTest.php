@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
-use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
+use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\IdentityTenant\AuthSessionService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
