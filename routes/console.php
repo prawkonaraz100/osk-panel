@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\CalendarTraining\LearnerBookingReminderService;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationExecutionJournal;
 use App\Support\Migrations\MigrationPlan;
@@ -1978,5 +1979,15 @@ Artisan::command(
 )->purpose('Read-only provider-neutral reconciliation scan for core-v1 durable authorities.');
 
 Schedule::command('operations:reconciliation:scan --json --log --fail-on-findings')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping(30);
+
+Artisan::command('booking:reminders', function (LearnerBookingReminderService $reminders): int {
+    $this->info('BOOKING_REMINDERS_CREATED='.$reminders->run());
+
+    return Command::SUCCESS;
+})->purpose('Project internal instructor reminders for upcoming learner bookings.');
+
+Schedule::command('booking:reminders')
     ->everyFifteenMinutes()
     ->withoutOverlapping(30);
