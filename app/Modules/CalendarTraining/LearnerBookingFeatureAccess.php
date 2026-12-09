@@ -62,7 +62,7 @@ final class LearnerBookingFeatureAccess
             ->whereNull('c.interrupted_at')
             ->whereNull('c.cancelled_at')
             ->whereRaw("COALESCE(os.preferences #>> '{learner_booking,enabled}', 'false') = 'true'")
-            ->whereNotExists(function ($query) use ($session): void {
+            ->whereNotExists(function (Builder $query) use ($session): void {
                 $query->selectRaw('1')->from('organization_memberships as m')
                     ->where('m.user_id', $session->user_id)
                     ->where('m.status', 'active');
