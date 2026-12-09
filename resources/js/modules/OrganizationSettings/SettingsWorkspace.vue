@@ -217,11 +217,11 @@ async function updateLearnerBooking(): Promise<void> {
   notice.value = ''
   saving.value = true
   try {
-    const response = await api<{ version: number; learner_booking: LearnerBookingSettings }>('/api/v1/organization/learner-booking', {
+    const response = await api<{ version: number; learner_booking: LearnerBookingSettings }>('/api/v1/organization/settings', {
       method: 'PATCH',
       idempotent: true,
       headers: { 'If-Match': `"v${version.value}"` },
-      body: JSON.stringify({ enabled: nextEnabled }),
+      body: JSON.stringify({ learner_booking_enabled: nextEnabled }),
     })
     version.value = response.data.version
     learnerBooking.value = response.data.learner_booking
