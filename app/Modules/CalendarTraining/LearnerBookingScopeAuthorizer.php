@@ -134,7 +134,7 @@ final class LearnerBookingScopeAuthorizer
             ->where('c.id', $actor['course_enrollment_id'])
             ->where('c.organization_id', $actor['organization_id'])
             ->where('c.student_id', $actor['student_id'])
-            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.status', 'b.created_at'])
+            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.status', 'sl.version', 'b.created_at'])
             ->distinct();
 
         if ($after !== null) {
