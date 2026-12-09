@@ -436,6 +436,32 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertJsonCount(1, 'items')->assertJsonPath('items.0.publication_id', $publication['id']);
             $this->getJson($base.'/'.$course['id'].'/upcoming')->assertOk()->assertJsonCount(0, 'items');
 
+            $courseUrl = $base.'/'.$course['id'];
+            $slotUrl = $courseUrl.'/slots/'.$slot['id'];
+            foreach ([false, true] as $globalEnabled) {
+                config(['learner_booking.enabled' => $globalEnabled]);
+                DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                    ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => ! $globalEnabled]])]);
+                $this->get('/moje-jazdy')->assertNotFound();
+                $this->get('/learner.webmanifest')->assertNotFound();
+                $this->get('/learner-sw.js')->assertNotFound();
+                foreach (['offers', 'upcoming', 'bookings'] as $projection) {
+                    $this->getJson($courseUrl.'/'.$projection)->assertNotFound();
+                }
+                $this->postJson($book, $payload, $headers)->assertNotFound();
+                $this->postJson($slotUrl.'/cancel', [], $headers)->assertNotFound();
+                $this->postJson($slotUrl.'/reschedule', [
+                    'publication_id' => $publication['id'],
+                    'new_slot_id' => (string) Str::uuid7(),
+                    'new_slot_version' => 1,
+                ], $headers)->assertNotFound();
+                $this->assertDatabaseCount('learner_booking_course_bindings', 0);
+            }
+            config(['learner_booking.enabled' => true]);
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+
+
             $this->postJson($book, $payload)->assertUnprocessable();
             $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertUnprocessable();
             $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertUnprocessable();
