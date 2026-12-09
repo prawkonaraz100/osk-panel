@@ -24,6 +24,7 @@ use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
 use App\Modules\StudentsCourses\StudentCourseController;
 use App\Modules\UploadsAssets\UploadAssetController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(function (): void {
@@ -235,7 +236,7 @@ Route::view('/pracownicy/{staffId}', 'app');
 Route::view('/pojazdy', 'app');
 Route::view('/pojazdy/{vehicleId}', 'app');
 Route::view('/kalendarz', 'app');
-Route::get('/moje-jazdy', function (\Illuminate\Http\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+Route::get('/moje-jazdy', function (Request $request, LearnerBookingFeatureAccess $featureAccess) {
     abort_unless($featureAccess->globalEnabled(), 404);
 
     $sessionId = $request->session()->get('auth_session_id');
@@ -252,7 +253,7 @@ Route::get('/moje-jazdy', function (\Illuminate\Http\Request $request, LearnerBo
     return response()->view('app')->header('Cache-Control', 'no-store');
 });
 
-Route::get('/learner.webmanifest', function (\Illuminate\Http\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+Route::get('/learner.webmanifest', function (Request $request, LearnerBookingFeatureAccess $featureAccess) {
     $sessionId = $request->session()->get('auth_session_id');
     abort_unless($featureAccess->isEnabledForCurrentSession(
         is_string($sessionId) ? $sessionId : null,
@@ -265,7 +266,7 @@ Route::get('/learner.webmanifest', function (\Illuminate\Http\Request $request, 
     ]);
 });
 
-Route::get('/learner-sw.js', function (\Illuminate\Http\Request $request, LearnerBookingFeatureAccess $featureAccess) {
+Route::get('/learner-sw.js', function (Request $request, LearnerBookingFeatureAccess $featureAccess) {
     $sessionId = $request->session()->get('auth_session_id');
     abort_unless($featureAccess->isEnabledForCurrentSession(
         is_string($sessionId) ? $sessionId : null,
