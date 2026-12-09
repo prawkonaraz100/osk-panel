@@ -230,7 +230,7 @@ final class LearnerBookingService
                     ]);
                     $this->audit->recordLearnerEvent(
                         $actor['organization_id'], $actor['user_id'], $actor['learner_account_id'],
-                        'availability.slot.cancelled_by_learner', 'availability_slot', $slotId, $requestId,
+                        'availability.slot.cancelled', 'availability_slot', $slotId, $requestId,
                         ['fields' => ['status'], 'state' => 'booked'],
                         ['fields' => ['status', 'booked_student_id'], 'state' => 'cancelled'],
                     );
