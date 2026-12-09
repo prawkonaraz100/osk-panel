@@ -289,9 +289,9 @@ test('instructor cannot change the OSK learner booking switch', async ({ page })
   const instructor = await configureReader(page)
   await loginAs(page, instructor, '/ustawienia')
 
-  const denied = await page.request.patch('/api/v1/organization/learner-booking', {
+  const denied = await page.request.patch('/api/v1/organization/settings', {
     headers: { 'If-Match': '"v1"' },
-    data: { enabled: true },
+    data: { learner_booking_enabled: true },
   })
   expect(denied.status()).toBe(403)
   expect(await denied.json()).toMatchObject({ error: { code: 'FORBIDDEN' } })
