@@ -47,7 +47,7 @@ try {
 
     FoundationSchema::ensureStudentProgressMigrated();
 
-    foreach (['write_fence', 'validate'] as $phase) {
+    foreach (['write_fence', 'backfill', 'reconcile', 'validate'] as $phase) {
         if (Artisan::call('migration:controlled', [
             '--plan' => $stage4Plan->identity(),
             '--execution' => $stage4Plan->executionIdentity(),
