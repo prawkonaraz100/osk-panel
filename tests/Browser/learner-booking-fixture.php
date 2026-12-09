@@ -83,7 +83,7 @@ try {
             'training_type' => 'basic',
             'driving_category_code' => 'B',
             'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
-            'started_at' => '2026-12-09T08:00:00+01:00',
+            'started_at' => now('Europe/Warsaw')->subDay()->setTime(8, 0, 0)->toIso8601String(),
             'declared_theory_minutes' => 0,
             'declared_practical_minutes' => 0,
             'recognized_external_theory_minutes' => 0,
