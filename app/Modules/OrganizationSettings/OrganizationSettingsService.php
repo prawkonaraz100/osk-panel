@@ -89,7 +89,6 @@ final class OrganizationSettingsService
         );
     }
 
-    /** @return list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}> */
     /**
      * Change the per-OSK learner booking switch. The global environment flag
      * remains an emergency kill switch and can never be overridden here.
@@ -143,10 +142,13 @@ final class OrganizationSettingsService
                 );
             }
 
-            return $this->learnerBookingSettingsProjection(
-                $organizationId, $actor['id'], (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
-                $enabled,
-            );
+            return [
+                'version' => (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
+                'learner_booking' => $this->learnerBookingSettingsProjection(
+                    $organizationId, $actor['id'], (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
+                    $enabled,
+                ),
+            ];
         });
     }
 
@@ -188,6 +190,7 @@ final class OrganizationSettingsService
         ];
     }
 
+    /** @return list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}> */
     public function acceptedTerms(string $sessionId): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
