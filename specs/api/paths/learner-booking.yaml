@@ -86,3 +86,90 @@ paths:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingReceipt' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /availability-slots/{slotId}/learner-publication:
+    get:
+      tags: [Calendar]
+      operationId: staffPublicationInspect
+      x-requirement-id: availability.publication.inspect
+      x-permission: calendar.publish_student_slots
+      description: Current publication version match is not a guarantee of learner eligibility. Feature disabled by default.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
+      responses:
+        '200':
+          description: Authorized publication result
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/StaffPublicationInspection' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [Calendar]
+      operationId: staffPublicationPublish
+      x-requirement-id: availability.publication.publish
+      x-permission: calendar.publish_student_slots
+      description: Publish exact current slot version and explicit driving category. Feature disabled by default.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [driving_category_id]
+              properties:
+                driving_category_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Authorized publication result
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/StaffPublication' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /availability-slots/{slotId}/learner-publication/preview:
+    get:
+      tags: [Calendar]
+      operationId: staffPublicationPreview
+      x-requirement-id: availability.publication.preview
+      x-permission: calendar.publish_student_slots
+      description: Advisory preflight only; no reservation or durable grant. Feature disabled by default.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
+        - { name: driving_category_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: slot_version, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 999999999 } }
+      responses:
+        '200':
+          description: Authorized publication result
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/StaffPublicationPreview' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /availability-slots/{slotId}/learner-publication/{publicationId}/withdraw:
+    post:
+      tags: [Calendar]
+      operationId: staffPublicationWithdraw
+      x-requirement-id: availability.publication.withdraw
+      x-permission: calendar.publish_student_slots
+      description: Withdraw exact publication without cancelling or reopening the slot. Feature disabled by default.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { name: publicationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Authorized publication result
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/StaffPublication' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

@@ -19,6 +19,50 @@ final class LearnerSlotPublicationService
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
+    /**
+     * Staff management projection, not a guarantee of learner eligibility.
+     * An unwithdrawn publication may be stale or temporarily unavailable.
+     *
+     * @return array{slot_id:string,slot_version:int,publication:?array<string,mixed>,matches_slot_version:bool}
+     */
+    public function inspect(string $sessionId, string $slotId): array
+    {
+        $membership = $this->scopeAuthorizer->membership($sessionId);
+        if (! Str::isUuid($slotId)) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return DB::transaction(function () use ($sessionId, $slotId, $membership): array {
+            $slot = DB::table('availability_slots')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $slotId)
+                ->sharedLock()
+                ->first();
+            if ($slot === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $actor = $this->scopeAuthorizer->requireTarget($sessionId, $slot, $slot->instructor_id === null ? null : (string) $slot->instructor_id);
+            if ($actor['id'] !== $membership['id'] || $actor['organization_id'] !== $membership['organization_id']) {
+                throw ResourceDomainException::notFound();
+            }
+            if (! Schema::hasTable('learner_slot_publications')) {
+                throw new ResourceDomainException('LEARNER_PUBLICATION_UNAVAILABLE', 503, 'Learner publication schema is not available.');
+            }
+            $row = DB::table('learner_slot_publications')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('availability_slot_id', $slotId)
+                ->whereNull('withdrawn_at')
+                ->first();
+
+            return [
+                'slot_id' => $slotId,
+                'slot_version' => (int) $slot->version,
+                'publication' => $row === null ? null : $this->present($row),
+                'matches_slot_version' => $row !== null && (int) $row->slot_version === (int) $slot->version,
+            ];
+        });
+    }
+
     /** @return array<string,mixed> */
     public function publish(
         string $sessionId,

@@ -87,6 +87,39 @@ components:
           schema: { $ref: '#/components/schemas/OperationAccepted' }
 
   schemas:
+    StaffPublication:
+      type: object
+      additionalProperties: false
+      required: [id, slot_id, slot_version, driving_category_id, published_at, withdrawn_at]
+      properties:
+        id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        slot_version: { type: integer, minimum: 1 }
+        driving_category_id: { type: string, format: uuid }
+        published_at: { type: string }
+        withdrawn_at: { type: [string, 'null'] }
+    StaffPublicationInspection:
+      type: object
+      additionalProperties: false
+      required: [slot_id, slot_version, publication, matches_slot_version]
+      properties:
+        slot_id: { type: string, format: uuid }
+        slot_version: { type: integer, minimum: 1 }
+        publication:
+          oneOf:
+            - { $ref: '#/components/schemas/StaffPublication' }
+            - { type: 'null' }
+        matches_slot_version: { type: boolean }
+    StaffPublicationPreview:
+      type: object
+      additionalProperties: false
+      required: [slot_id, slot_version, driving_category_id, starts_at, ends_at]
+      properties:
+        slot_id: { type: string, format: uuid }
+        slot_version: { type: integer, minimum: 1 }
+        driving_category_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
     LearnerCourse:
       type: object
       additionalProperties: false
