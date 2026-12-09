@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
@@ -28,8 +29,25 @@ if (getenv('OSK_BROWSER_E2E') !== '1'
     throw new RuntimeException('Browser bootstrap requires an explicitly enabled, empty, local test database.');
 }
 
-FoundationSchema::ensureMigrated();
-FoundationSchema::ensureStudentProgressMigrated();
+try {
+    FoundationSchema::ensureMigrated();
+    FoundationSchema::ensureStudentProgressMigrated();
+
+    // Learner audit extends the frozen Stage-4 audit actor matrix. The browser
+    // harness must install and validate the same controlled baseline constraints
+    // as the runtime suite before running the Stage-5 learner-only extensions.
+    $stage4Plan = app(MigrationPlan::class);
+    foreach (['preflight', 'write_fence', 'validate'] as $phase) {
+        if (Artisan::call('migration:controlled', [
+            '--plan' => $stage4Plan->identity(),
+            '--execution' => $stage4Plan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser Stage-4 baseline '.$phase.' failed: '.Artisan::output());
+        }
+    }
+
 
 if (Artisan::call('db:seed', ['--force' => true]) !== 0) {
     throw new RuntimeException('Browser fixture seeding failed: '.Artisan::output());
@@ -100,4 +118,8 @@ Log::info('browser_learner_schema_bootstrap', [
     'identity' => $databaseIdentity,
 ]);
 
-echo "BROWSER_E2E_BOOTSTRAP=PASS\n";
+    echo "BROWSER_E2E_BOOTSTRAP=PASS\n";
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'Browser bootstrap failed: '.$exception::class.': '.$exception->getMessage()."\n");
+    exit(1);
+}
