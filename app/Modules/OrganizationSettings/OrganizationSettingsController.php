@@ -117,6 +117,20 @@ final class OrganizationSettingsController
         return response()->json($result['body'], $result['status']);
     }
 
+    public function learnerBookingUpdate(Request $request): JsonResponse
+    {
+        $input = $this->validateOnly($request->all(), [
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        return response()->json($this->settings->updateLearnerBooking(
+            $this->sessionId($request),
+            $this->expectedVersion($request, 'organization settings'),
+            (bool) $input['enabled'],
+            $this->requestId($request),
+        ));
+    }
+
     public function acceptedTermsGet(Request $request): JsonResponse
     {
         return response()->json(
