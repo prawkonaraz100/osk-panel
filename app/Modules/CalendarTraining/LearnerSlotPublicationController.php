@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Modules\CalendarTraining;
+
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+final class LearnerSlotPublicationController
+{
+    public function __construct(
+        private readonly LearnerSlotPublicationService $publications,
+        private readonly LearnerSlotPublicationPreflight $preflight,
+    ) {}
+
+    public function inspect(Request $request, string $slotId): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $this->validateFields($request->query(), []);
+
+        return response()->json($this->publications->inspect($session, $slotId))
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function preview(Request $request, string $slotId): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $input = $this->validateFields($request->query(), [
+            'driving_category_id' => ['required', 'uuid'],
+            'slot_version' => ['required', 'integer', 'min:1', 'max:999999999'],
+        ]);
+
+        return response()->json($this->preflight->preview(
+            $session, $slotId, (string) $input['driving_category_id'], (int) $input['slot_version'],
+        ))->header('Cache-Control', 'no-store');
+    }
+
+    public function publish(Request $request, string $slotId): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $input = $this->validateFields($request->all(), [
+            'driving_category_id' => ['required', 'uuid'],
+        ]);
+        if (preg_match('/^"v([1-9][0-9]{0,8})"$/D', (string) $request->header('If-Match'), $match) !== 1) {
+            throw ValidationException::withMessages([
+                'If-Match' => ['An exact slot version ETag is required.'],
+            ]);
+        }
+
+        return response()->json($this->publications->publish(
+            $session, $slotId, (string) $input['driving_category_id'], (int) $match[1],
+            $this->idempotencyKey($request), (string) $request->attributes->get('request_id'),
+        ))->header('Cache-Control', 'no-store');
+    }
+
+    public function withdraw(Request $request, string $slotId, string $publicationId): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $this->validateFields($request->all(), []);
+
+        return response()->json($this->publications->withdraw(
+            $session, $slotId, $publicationId, $this->idempotencyKey($request),
+            (string) $request->attributes->get('request_id'),
+        ))->header('Cache-Control', 'no-store');
+    }
+
+    private function sessionId(Request $request): string
+    {
+        if (config('learner_booking.enabled', false) !== true) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $session = $request->session()->get('auth_session_id');
+        if (! is_string($session) || ! Str::isUuid($session)
+            || ! DB::table('auth_sessions as s')
+                ->join('users as u', 'u.id', '=', 's.user_id')
+                ->where('s.id', $session)
+                ->whereNull('s.revoked_at')
+                ->where('s.token_or_framework_session_hash', hash('sha256', $request->session()->getId()))
+                ->where('u.status', 'active')
+                ->exists()) {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
+        return $session;
+    }
+
+    private function idempotencyKey(Request $request): string
+    {
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if (! Str::isUuid($key)) {
+            throw ValidationException::withMessages([
+                'Idempotency-Key' => ['A UUID Idempotency-Key header is required.'],
+            ]);
+        }
+
+        return $key;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     * @param  array<string,mixed>  $rules
+     * @return array<string,mixed>
+     */
+    private function validateFields(array $input, array $rules): array
+    {
+        if (array_diff(array_keys($input), array_keys($rules)) !== []) {
+            throw ValidationException::withMessages(['request' => ['Unknown request fields.']]);
+        }
+
+        return Validator::make($input, $rules)->validate();
+    }
+}
