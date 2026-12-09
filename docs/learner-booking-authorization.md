@@ -46,3 +46,6 @@ The selected course and dedicated durable session authorize a single bounded SQL
 
 ## Seventh slice A: exact offer eligibility
 Internal exact offer lookup shares the same eligibility query and presentation as the bounded list, with exact publication UUID, slot UUID and positive slot version predicates before fetching a row. Ineligible or mismatched targets return 404 after course authorization; no list truncation can prevent an eligible exact lookup. This is advisory only and must be repeated under mutation locks. No writes or HTTP exposure.
+
+## Seventh slice B: shared booking resource locks
+An internal transaction-only helper acquires the same PostgreSQL advisory keys as existing claim writers, including the student, in canonical student/instructor/vehicle/location order. It does not reserve anything, authorize the caller or replace row locks. Future booking must revalidate the exact offer after acquiring these locks, then use existing claim writes. Audit actor and course-binding extensions remain outstanding.

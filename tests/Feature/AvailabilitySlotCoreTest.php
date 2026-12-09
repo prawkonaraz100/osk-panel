@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationPreflight;
+use App\Modules\CalendarTraining\ScheduleClaimService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\ResourcesCore\VehicleService;
@@ -22,6 +23,40 @@ final class AvailabilitySlotCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_learner_booking_resource_locks_require_transaction_and_do_not_create_claims(): void
+    {
+        $fixture = $this->fixture();
+        $claims = app(ScheduleClaimService::class);
+        $organizationId = $fixture['actor']['organization_id'];
+        $studentId = $fixture['student']['id'];
+        $instructorId = $fixture['instructor']['id'];
+
+        try {
+            $claims->lockAvailabilityBookingResources($organizationId, $studentId, $instructorId, null, null);
+            $this->fail('Expected transaction requirement.');
+        } catch (\LogicException $exception) {
+            $this->assertSame('Schedule claims must be changed inside a PostgreSQL business transaction.', $exception->getMessage());
+        }
+
+        DB::transaction(function () use ($claims, $organizationId, $studentId, $instructorId): void {
+            $claims->lockAvailabilityBookingResources($organizationId, $studentId, $instructorId, null, null);
+            foreach (['student|'.$studentId, 'instructor|'.$instructorId] as $resource) {
+                $key = 'calendar-resource|'.$organizationId.'|'.$resource;
+                $this->assertTrue(DB::table('pg_locks')
+                    ->whereRaw('pid = pg_backend_pid()')
+                    ->where('locktype', 'advisory')
+                    ->where('granted', true)
+                    ->whereRaw('classid::bigint = ((hashtextextended(?, 0) >> 32) & 4294967295)', [$key])
+                    ->whereRaw('objid::bigint = (hashtextextended(?, 0) & 4294967295)', [$key])
+                    ->where('objsubid', 1)
+                    ->exists());
+            }
+            $this->assertDatabaseCount('calendar_resource_claims', 0);
+        });
+
+        $this->assertDatabaseCount('calendar_resource_claims', 0);
     }
 
     public function test_publication_is_non_reserving_and_material_patch_is_versioned_while_noop_is_not(): void

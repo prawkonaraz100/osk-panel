@@ -401,3 +401,10 @@ learner_exact_offer_eligibility_own_product:
   ineligible_target: not_found_404
   reserves_resources: false
   acceptance: LearnerBookingScopeCoreTest
+
+learner_booking_resource_locking_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: internal_transaction_helper
+  shared_claim_lock_order: [student, instructor, vehicle, location]
+  reserves_resources: false
+  acceptance: AvailabilitySlotCoreTest
