@@ -268,8 +268,8 @@ final class OrganizationSettingsProviderNeutralRuntimeTest extends TestCase
             ->delete();
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
-            ->withHeader('If-Match', '"v1"')
-            ->patchJson('/api/v1/organization/learner-booking', ['enabled' => true])
+            ->withHeaders(['If-Match' => '"v1"', 'Idempotency-Key' => (string) Str::uuid7()])
+            ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
             ->assertForbidden();
 
         $this->assertSame(1, (int) DB::table('organization_settings')
@@ -283,8 +283,8 @@ final class OrganizationSettingsProviderNeutralRuntimeTest extends TestCase
         config(['learner_booking.enabled' => true]);
         $actor = $this->actorWithEmail();
         $this->withSession(['auth_session_id' => $actor['session_id']])
-            ->withHeader('If-Match', '"v1"')
-            ->patchJson('/api/v1/organization/learner-booking', ['enabled' => true])
+            ->withHeaders(['If-Match' => '"v1"', 'Idempotency-Key' => (string) Str::uuid7()])
+            ->patchJson('/api/v1/organization/settings', ['learner_booking_enabled' => true])
             ->assertOk();
 
         config(['learner_booking.enabled' => false]);
