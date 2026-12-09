@@ -84,3 +84,22 @@ test('registration fails closed when Terms discovery is unavailable', async ({ p
   await expect(page.getByRole('button', { name: 'Utwórz konto' })).toBeDisabled()
   await expect(page.getByRole('link', { name: 'aktualny regulamin' })).toHaveCount(0)
 })
+
+
+test('learner workspace requires login and exposes a network-only install shell', async ({ page, request }) => {
+  const pageResponse = await page.goto('/moje-jazdy')
+  expect(pageResponse.status()).toBe(200)
+  await expect(page).toHaveURL(/\/login\?return_url=%2Fmoje-jazdy$/)
+  await expect(page.getByRole('heading', { name: 'Zaloguj się' })).toBeVisible()
+
+  const manifest = await request.get('/learner.webmanifest')
+  expect(manifest.status()).toBe(200)
+  expect(await manifest.json()).toMatchObject({
+    start_url: '/moje-jazdy',
+    display: 'standalone',
+    lang: 'pl',
+  })
+  const worker = await request.get('/learner-sw.js')
+  expect(worker.status()).toBe(200)
+  expect(await worker.text()).toContain('never cache authenticated HTML, API data, or session responses')
+})
