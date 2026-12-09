@@ -308,13 +308,26 @@ onMounted(() => {
           </section>
           <section>
             <h2>Moje rezerwacje</h2>
-            <p v-if="!bookings.length && !blocked">Nie masz jeszcze rezerwacji dla tego kursu.</p>
-            <article v-for="item in bookings" :key="item.id" data-testid="learner-booking-history-item">
+            <p v-if="!bookings.length && !blocked">
+              Nie masz jeszcze rezerwacji dla tego kursu.
+            </p>
+            <article
+              v-for="item in bookings"
+              :key="item.id"
+              data-testid="learner-booking-history-item"
+            >
               <strong>{{ dateLabel(item) }}</strong>
               <span>{{ item.duration_minutes }} min · {{ item.status === 'booked' ? 'Zarezerwowana' : item.status }}</span>
               <small>Rezerwacja: {{ dateFormat.format(new Date(item.created_at)) }}</small>
             </article>
-            <button v-if="bookingCursor" type="button" :disabled="loading" @click="loadMoreBookings">Pokaż starsze rezerwacje</button>
+            <button
+              v-if="bookingCursor"
+              type="button"
+              :disabled="loading"
+              @click="loadMoreBookings"
+            >
+              Pokaż starsze rezerwacje
+            </button>
           </section>
           <section>
             <h2>Zaplanowane jazdy</h2>
