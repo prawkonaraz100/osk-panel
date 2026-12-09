@@ -66,4 +66,16 @@ foreach ([
     }
 }
 
+// Fail at bootstrap rather than letting the learner UI collapse a missing
+// schema into a generic HTTP 503 several steps later in Chromium.
+foreach ([
+    'learner_slot_publications' => Schema::hasTable('learner_slot_publications'),
+    'learner_booking_course_bindings' => Schema::hasTable('learner_booking_course_bindings'),
+    'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
+] as $object => $present) {
+    if (! $present) {
+        throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');
+    }
+}
+
 echo "BROWSER_E2E_BOOTSTRAP=PASS\n";
