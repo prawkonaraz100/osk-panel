@@ -451,9 +451,9 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->getJson($base.'/'.$foreign['id'].'/bookings')->assertNotFound();
             $this->getJson($base.'/'.$course['id'].'/bookings?limit=51')->assertUnprocessable();
             $cancelUrl = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/cancel';
-            $cancelHeaders = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '\"v2\"'];
+            $cancelHeaders = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v2\"'];
             $cancelled = $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()
-                ->assertHeader('ETag', '\"v3\"')
+                ->assertHeader('ETag', '"v3\"')
                 ->assertJsonPath('status', 'cancelled');
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()->assertExactJson($cancelled->json());
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonPath('items.0.status', 'cancelled');
