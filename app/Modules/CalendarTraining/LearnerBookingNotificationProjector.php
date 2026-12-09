@@ -8,7 +8,7 @@ use LogicException;
 
 final class LearnerBookingNotificationProjector
 {
-    public const TYPES = ['learner_booking.booked', 'learner_booking.cancelled'];
+    public const TYPES = ['learner_booking.booked', 'learner_booking.cancelled', 'learner_booking.reminder'];
 
     public function __construct(private readonly LearnerBookingFeatureAccess $access) {}
 
@@ -33,6 +33,7 @@ final class LearnerBookingNotificationProjector
         $type = match ((string) $event->event_type) {
             'availability.slot.booked' => 'learner_booking.booked',
             'availability.slot.cancelled' => 'learner_booking.cancelled',
+            'learner_booking.reminder' => 'learner_booking.reminder',
             default => throw new LogicException('Unsupported booking notification event.'),
         };
         $slot = DB::table('availability_slots')->where('organization_id', $organizationId)
@@ -74,7 +75,11 @@ final class LearnerBookingNotificationProjector
             'audience_kind' => 'direct_membership',
             'type' => $type,
             'payload' => json_encode([
-                'message' => $type === 'learner_booking.booked' ? 'Kursant zarezerwował jazdę.' : 'Kursant anulował termin jazdy.',
+                'message' => match ($type) {
+                    'learner_booking.booked' => 'Kursant zarezerwował jazdę.',
+                    'learner_booking.cancelled' => 'Kursant anulował termin jazdy.',
+                    'learner_booking.reminder' => 'Przypomnienie o nadchodzącej jeździe.',
+                },
                 'slot_id' => $slotId,
                 'starts_at' => (string) $slot->starts_at,
                 'ends_at' => (string) $slot->ends_at,
