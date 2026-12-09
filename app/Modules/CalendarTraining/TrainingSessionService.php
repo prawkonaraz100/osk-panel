@@ -203,6 +203,20 @@ final class TrainingSessionService
                 return $this->present($row);
             }
 
+            // The projection's BEFORE INSERT guard resolves claims against the
+            // canonical TrainingSession row. Update that row first inside this
+            // transaction, then replace its claims; any conflict rolls both back.
+            DB::table('training_sessions')->where('id', $trainingSessionId)->update([
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'duration_minutes' => $minutes,
+                'instructor_id' => $instructorId,
+                'vehicle_id' => $vehicleId,
+                'location_id' => $locationId,
+                'version' => (int) $row->version + 1,
+                'updated_at' => now(),
+            ]);
+
             if (array_intersect(
                 ['starts_at', 'ends_at', 'duration_minutes', 'instructor_id', 'vehicle_id', 'location_id'],
                 $changed,
@@ -218,17 +232,6 @@ final class TrainingSessionService
                     $endsAt,
                 );
             }
-
-            DB::table('training_sessions')->where('id', $trainingSessionId)->update([
-                'starts_at' => $startsAt,
-                'ends_at' => $endsAt,
-                'duration_minutes' => $minutes,
-                'instructor_id' => $instructorId,
-                'vehicle_id' => $vehicleId,
-                'location_id' => $locationId,
-                'version' => (int) $row->version + 1,
-                'updated_at' => now(),
-            ]);
             $this->writeCalendarDetails(
                 $actor['organization_id'],
                 $trainingSessionId,
