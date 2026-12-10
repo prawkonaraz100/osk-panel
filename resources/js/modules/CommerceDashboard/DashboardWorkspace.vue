@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import FinanceSummaryCard from './FinanceSummaryCard.vue'
 
 type ActivityItem = {
   id: string
@@ -527,6 +528,8 @@ function messageFor(caught: unknown, fallback: string): string {
             </div>
           </article>
         </section>
+
+        <FinanceSummaryCard />
 
         <section
           class="dashboard-bottom-grid"

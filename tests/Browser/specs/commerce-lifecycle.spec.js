@@ -456,3 +456,20 @@ test('create student with initial learning access atomically and preserve invent
   expect((await getJson(page, '/api/v1/dashboard')).licenses).toEqual({ active_count: 0, available_count: 1 })
   expect(providerCalls).toEqual([])
 })
+
+
+test('owner dashboard shows organization finance totals from real API and refreshes', async ({ page }) => {
+  await registerOwner(page, 'finance-dashboard-' + randomUUID())
+  const panel = page.getByTestId('finance-summary')
+  await expect(panel.getByRole('heading', { name: 'Finanse OSK' })).toBeVisible()
+  await expect(panel.getByTestId('finance-students')).toHaveText('0')
+  const result = await getJson(page, '/api/v1/finance/summary')
+  const money = minor => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format(minor / 100)
+  for (const [field, key] of [['charged', 'total_charged_minor'], ['paid', 'total_paid_minor'], ['balance', 'balance_minor'], ['overdue', 'overdue_minor']]) {
+    await expect(panel.getByTestId('finance-' + field)).toHaveText(money(result[key]))
+  }
+  const pending = responseFor(page, '/api/v1/finance/summary')
+  await panel.getByRole('button', { name: 'Odśwież finanse' }).click()
+  expect((await pending).status()).toBe(200)
+  await expect(panel.getByTestId('finance-students')).toHaveText('0')
+})
