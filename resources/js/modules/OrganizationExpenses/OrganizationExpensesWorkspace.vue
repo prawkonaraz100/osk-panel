@@ -97,67 +97,227 @@ function messageFor(caught: unknown, fallback: string): string {
 <template>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/">OSK <strong>Panel</strong></a>
+      <a class="brand" href="/">
+        OSK
+        <strong>
+          Panel
+        </strong>
+      </a>
       <nav class="main-nav" aria-label="Główna nawigacja">
-        <a href="/">Panel główny</a><a href="/kursanci">Kursanci</a><a href="/licencje/panel">Licencje</a>
-        <a href="/egzamin-wewnetrzny/panel">Egzaminy</a><a href="/kalendarz">Kalendarz</a>
-        <a class="active" href="/wydatki">Wydatki OSK</a><a href="/historia-zakupow">Historia zakupów</a><a href="/ustawienia">Ustawienia</a>
+        <a href="/">Panel główny</a>
+        <a href="/kursanci">Kursanci</a>
+        <a href="/licencje/panel">Licencje</a>
+        <a href="/egzamin-wewnetrzny/panel">Egzaminy</a>
+        <a href="/kalendarz">Kalendarz</a>
+        <a class="active" href="/wydatki">
+          Wydatki OSK
+        </a>
+        <a href="/historia-zakupow">Historia zakupów</a>
+        <a href="/ustawienia">Ustawienia</a>
       </nav>
-      <div class="sidebar-foot">Stage 5 · Core v1</div>
+      <div class="sidebar-foot">
+        Stage 5 · Core v1
+      </div>
     </aside>
     <main class="workspace expense-workspace">
       <header class="workspace-header">
-        <div><div class="eyebrow">PrawkoNaRaz · OSK</div><h1>Wydatki OSK</h1>
-          <p class="expense-intro">Ewidencja kosztów ponoszonych przez szkołę jazdy. Wpisy są przypisane do tej organizacji i prowadzone w PLN.</p>
+        <div>
+          <div class="eyebrow">
+            PrawkoNaRaz · OSK
+          </div>
+          <h1>
+            Wydatki OSK
+          </h1>
+          <p class="expense-intro">
+            Ewidencja kosztów ponoszonych przez szkołę jazdy. Wpisy są przypisane do tej organizacji i prowadzone w PLN.
+          </p>
         </div>
-        <button class="button primary" type="button" @click="openCreate">Dodaj wydatek</button>
+        <button class="button primary" type="button" @click="openCreate">
+          Dodaj wydatek
+        </button>
       </header>
-      <div v-if="notice" class="notice success" role="status"><span>{{ notice }}</span><button type="button" aria-label="Zamknij komunikat" @click="notice = ''">×</button></div>
-      <div v-if="error" class="notice error" role="alert"><span>{{ error }}</span><button type="button" aria-label="Zamknij komunikat" @click="error = ''">×</button></div>
+      <div v-if="notice" class="notice success" role="status">
+        <span>
+          {{ notice }}
+        </span>
+        <button type="button" aria-label="Zamknij komunikat" @click="notice = ''">
+          ×
+        </button>
+      </div>
+      <div v-if="error" class="notice error" role="alert">
+        <span>
+          {{ error }}
+        </span>
+        <button type="button" aria-label="Zamknij komunikat" @click="error = ''">
+          ×
+        </button>
+      </div>
       <section class="expense-summary" aria-label="Podsumowanie wydatków">
-        <div><span class="section-kicker">Suma widocznych wydatków</span><strong data-testid="expense-total">{{ money(totalMinor) }}</strong></div>
-        <div><span class="section-kicker">Aktywne wpisy</span><strong>{{ filteredExpenses.length }}</strong></div>
-        <p>Podsumowanie obejmuje wyłącznie aktywne wpisy z aktualnie wybranych filtrów. Anulowane rekordy pozostają w audycie.</p>
+        <div>
+          <span class="section-kicker">
+            Suma widocznych wydatków
+          </span>
+          <strong data-testid="expense-total">
+            {{ money(totalMinor) }}
+          </strong>
+        </div>
+        <div>
+          <span class="section-kicker">
+            Aktywne wpisy
+          </span>
+          <strong>
+            {{ filteredExpenses.length }}
+          </strong>
+        </div>
+        <p>
+          Podsumowanie obejmuje wyłącznie aktywne wpisy z aktualnie wybranych filtrów. Anulowane rekordy pozostają w audycie.
+        </p>
       </section>
       <section class="expense-filters" aria-label="Filtry wydatków">
-        <label>Kategoria<select v-model="filterCategory" data-testid="expense-category-filter">
-          <option value="">Wszystkie kategorie</option><option v-for="item in categories" :key="item.value" :value="item.value">{{ item.label }}</option>
-        </select></label>
-        <label>Od dnia<input v-model="filterFrom" type="date"></label><label>Do dnia<input v-model="filterTo" type="date"></label>
-        <label>Szukaj opisu<input v-model="search" type="search" placeholder="Wpisz fragment opisu"></label>
+        <label>
+          Kategoria
+          <select v-model="filterCategory" data-testid="expense-category-filter">
+            <option value="">
+              Wszystkie kategorie
+            </option>
+            <option v-for="item in categories" :key="item.value" :value="item.value">
+              {{ item.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Od dnia
+          <input v-model="filterFrom" type="date">
+        </label>
+        <label>
+          Do dnia
+          <input v-model="filterTo" type="date">
+        </label>
+        <label>
+          Szukaj opisu
+          <input v-model="search" type="search" placeholder="Wpisz fragment opisu">
+        </label>
         <div class="filter-actions">
-          <button class="button primary" type="button" :disabled="loading || (!!filterFrom && !!filterTo && filterFrom > filterTo)" @click="load">Zastosuj filtry</button>
-          <button class="button ghost" type="button" :disabled="loading" @click="filterCategory = ''; filterFrom = ''; filterTo = ''; search = ''; load()">Wyczyść</button>
+          <button class="button primary" type="button" :disabled="loading || (!!filterFrom && !!filterTo && filterFrom > filterTo)" @click="load">
+            Zastosuj filtry
+          </button>
+          <button class="button ghost" type="button" :disabled="loading" @click="filterCategory = ''; filterFrom = ''; filterTo = ''; search = ''; load()">
+            Wyczyść
+          </button>
         </div>
       </section>
-      <p v-if="filterFrom && filterTo && filterFrom > filterTo" class="field-error" role="alert">Data początkowa nie może być późniejsza niż końcowa.</p>
-      <div v-if="loading" class="loading-card" role="status">Ładowanie wydatków…</div>
+      <p v-if="filterFrom && filterTo && filterFrom > filterTo" class="field-error" role="alert">
+        Data początkowa nie może być późniejsza niż końcowa.
+      </p>
+      <div v-if="loading" class="loading-card" role="status">
+        Ładowanie wydatków…
+      </div>
       <section v-else class="table-card expense-table-card">
-        <table class="expense-table"><thead><tr><th>Data wydatku</th><th>Kategoria</th><th>Opis</th><th>Kwota</th><th class="actions-column">Akcje</th></tr></thead>
+        <table class="expense-table">
+          <thead>
+            <tr>
+              <th>
+                Data wydatku
+              </th>
+              <th>
+                Kategoria
+              </th>
+              <th>
+                Opis
+              </th>
+              <th>
+                Kwota
+              </th>
+              <th class="actions-column">
+                Akcje
+              </th>
+            </tr>
+          </thead>
           <tbody>
             <tr v-for="expense in filteredExpenses" :key="expense.id" :data-testid="'expense-row-' + expense.id">
-              <td>{{ date(expense.incurred_on) }}</td><td>{{ categoryLabel(expense.category) }}</td><td>{{ expense.description }}</td>
-              <td><strong>{{ money(expense.amount.amount_minor) }}</strong></td>
-              <td class="actions-column"><button class="button ghost compact-button danger-action" type="button" :disabled="cancellingId !== null" @click="cancelExpense(expense)">{{ cancellingId === expense.id ? 'Anulowanie…' : 'Anuluj' }}</button></td>
+              <td>
+                {{ date(expense.incurred_on) }}
+              </td>
+              <td>
+                {{ categoryLabel(expense.category) }}
+              </td>
+              <td>
+                {{ expense.description }}
+              </td>
+              <td>
+                <strong>
+                  {{ money(expense.amount.amount_minor) }}
+                </strong>
+              </td>
+              <td class="actions-column">
+                <button class="button ghost compact-button danger-action" type="button" :disabled="cancellingId !== null" @click="cancelExpense(expense)">
+                  {{ cancellingId === expense.id ? 'Anulowanie…' : 'Anuluj' }}
+                </button>
+              </td>
             </tr>
-            <tr v-if="filteredExpenses.length === 0"><td colspan="5" class="empty-cell">Brak wydatków spełniających wybrane kryteria.</td></tr>
+            <tr v-if="filteredExpenses.length === 0">
+              <td colspan="5" class="empty-cell">
+                Brak wydatków spełniających wybrane kryteria.
+              </td>
+            </tr>
           </tbody>
         </table>
       </section>
       <div v-if="formOpen" class="drawer-backdrop" @click.self="closeCreate">
         <section class="expense-drawer" role="dialog" aria-modal="true" aria-labelledby="expense-form-title">
-          <header><div><span class="section-kicker">Ewidencja kosztów</span><h2 id="expense-form-title">Dodaj wydatek</h2></div>
-            <button type="button" class="drawer-close" aria-label="Zamknij" :disabled="saving" @click="closeCreate">×</button>
+          <header>
+            <div>
+              <span class="section-kicker">
+                Ewidencja kosztów
+              </span>
+              <h2 id="expense-form-title">
+                Dodaj wydatek
+              </h2>
+            </div>
+            <button type="button" class="drawer-close" aria-label="Zamknij" :disabled="saving" @click="closeCreate">
+              ×
+            </button>
           </header>
           <form @submit.prevent="createExpense">
-            <label>Kategoria *<select v-model="form.category" required><option v-for="item in categories" :key="item.value" :value="item.value">{{ item.label }}</option></select></label>
-            <label>Opis *<input v-model="form.description" maxlength="255" required autocomplete="off" placeholder="Np. tankowanie samochodu szkoleniowego"></label>
-            <label>Kwota *<div class="amount-input"><input v-model="form.amount" inputmode="decimal" required placeholder="0,00" aria-label="Kwota w złotych"><span>PLN</span></div></label>
-            <label>Data poniesienia wydatku *<input v-model="form.incurred_on" type="date" required></label>
-            <p class="form-hint">Po zapisaniu wpisu nie można edytować ani usuwać. Pomyłki koryguje się przez audytowane anulowanie z podaniem powodu.</p>
-            <p v-if="formError" class="field-error" role="alert">{{ formError }}</p>
-            <footer><button class="button ghost" type="button" :disabled="saving" @click="closeCreate">Anuluj</button>
-              <button class="button primary" type="submit" :disabled="saving">{{ saving ? 'Zapisywanie…' : 'Zapisz wydatek' }}</button></footer>
+            <label>
+              Kategoria *
+              <select v-model="form.category" required>
+                <option v-for="item in categories" :key="item.value" :value="item.value">
+                  {{ item.label }}
+                </option>
+              </select>
+            </label>
+            <label>
+              Opis *
+              <input v-model="form.description" maxlength="255" required autocomplete="off" placeholder="Np. tankowanie samochodu szkoleniowego">
+            </label>
+            <label>
+              Kwota *
+              <div class="amount-input">
+                <input v-model="form.amount" inputmode="decimal" required placeholder="0,00" aria-label="Kwota w złotych">
+                <span>
+                  PLN
+                </span>
+              </div>
+            </label>
+            <label>
+              Data poniesienia wydatku *
+              <input v-model="form.incurred_on" type="date" required>
+            </label>
+            <p class="form-hint">
+              Po zapisaniu wpisu nie można edytować ani usuwać. Pomyłki koryguje się przez audytowane anulowanie z podaniem powodu.
+            </p>
+            <p v-if="formError" class="field-error" role="alert">
+              {{ formError }}
+            </p>
+            <footer>
+              <button class="button ghost" type="button" :disabled="saving" @click="closeCreate">
+                Anuluj
+              </button>
+              <button class="button primary" type="submit" :disabled="saving">
+                {{ saving ? 'Zapisywanie…' : 'Zapisz wydatek' }}
+              </button>
+            </footer>
           </form>
         </section>
       </div>
