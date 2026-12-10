@@ -1,0 +1,12 @@
+module: OrganizationFinancialReports
+core_traceability_modules:
+  - organization_financial_reports
+changed_scope:
+  - evidence: specs/design/organization-financial-reporting.yml
+    requirement: organization cash movement combines actual student receipts and incurred organization expenses with distinct ledger date semantics
+    domain_data: student_payments + student_charges + organization_expenses
+    api_use_case: organization-financial-report.get
+    permission: student_finance.view and organization_expenses.view with organization scope
+    ui: deferred to a separate presentation increment
+    acceptance_test: Tests\\Feature\\OrganizationFinancialReportTest
+    status: IMPLEMENTED
