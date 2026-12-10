@@ -26,6 +26,41 @@ final class AvailabilitySlotCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_absence_excludes_second_database_session_until_commit(): void
+    {
+        $fixture = $this->fixture();
+        $session = $fixture['actor']['session_id'];
+        $id = $fixture['instructor']['id'];
+        $organization = $fixture['actor']['organization_id'];
+        $key = 'calendar-resource|'.$organization.'|instructor|'.$id;
+        $interval = ['starts_at' => '2026-09-14T07:00:00+00:00', 'ends_at' => '2026-09-14T10:00:00+00:00'];
+        $connectionName = DB::getDefaultConnection();
+        config(['database.connections.absence_competitor' => config('database.connections.'.$connectionName)]);
+        $competitor = DB::connection('absence_competitor');
+
+        try {
+            $this->assertNotSame(DB::selectOne('SELECT pg_backend_pid() AS pid')->pid, $competitor->selectOne('SELECT pg_backend_pid() AS pid')->pid);
+            DB::transaction(function () use ($session, $id, $interval, $competitor, $key): void {
+                app(InstructorAbsenceService::class)->replace($session, $id, [$interval], (string) Str::uuid7());
+                $competitor->transaction(function () use ($competitor, $key): void {
+                    $lock = $competitor->selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$key]);
+                    $this->assertFalse($lock->acquired);
+                });
+            });
+            $competitor->transaction(function () use ($competitor, $key): void {
+                $lock = $competitor->selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$key]);
+                $this->assertTrue($lock->acquired);
+            });
+            DB::setDefaultConnection('absence_competitor');
+            $conflict = $this->captureDomainException(fn () => $this->slots()->create($session, ['instructor_id' => $id, ...$interval], (string) Str::uuid7()));
+            $this->assertSame('CALENDAR_RESOURCE_CONFLICT', $conflict->machineCode);
+            $this->assertDatabaseCount('availability_slots', 0);
+        } finally {
+            DB::setDefaultConnection($connectionName);
+            DB::purge('absence_competitor');
+        }
+    }
+
     public function test_absence_holds_shared_resource_lock_and_rejects_calendar_and_slot_changes(): void
     {
         $fixture = $this->fixture();
