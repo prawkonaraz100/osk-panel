@@ -25,6 +25,26 @@ final class AvailabilitySlotCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_weekly_template_is_persisted_without_creating_slots_and_rejects_overlap(): void
+    {
+        $fixture = $this->fixture();
+        $path = '/api/v1/instructors/'.$fixture['instructor']['id'].'/weekly-template';
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+        $this->getJson($path)->assertOk()->assertExactJson(['intervals' => []]);
+        $intervals = [
+            ['day' => 1, 'start' => '09:00', 'end' => '11:00'],
+            ['day' => 1, 'start' => '11:00', 'end' => '13:00'],
+            ['day' => 5, 'start' => '10:00', 'end' => '12:00'],
+        ];
+        $this->putJson($path, ['intervals' => $intervals])->assertOk()->assertExactJson(['intervals' => $intervals]);
+        $this->getJson($path)->assertOk()->assertExactJson(['intervals' => $intervals]);
+        $this->putJson($path, ['intervals' => [...$intervals, ['day' => 1, 'start' => '10:00', 'end' => '12:00']]])->assertStatus(422);
+        $this->getJson($path)->assertOk()->assertExactJson(['intervals' => $intervals]);
+        $this->assertDatabaseCount('availability_slots', 0);
+        $this->assertDatabaseCount('calendar_resource_claims', 0);
+        $this->putJson($path, ['intervals' => []])->assertOk()->assertExactJson(['intervals' => []]);
+    }
+
     public function test_weekly_generation_skips_existing_slots_and_is_idempotent(): void
     {
         $fixture = $this->fixture();
