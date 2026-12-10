@@ -37,6 +37,7 @@ const locations = ref<Location[]>([])
 const selected = ref<Slot | null>(null)
 const mode = ref<'create' | 'edit' | 'detail' | ''>('')
 const form = ref<SlotForm>(emptyForm())
+const repeatWeeks = ref(1)
 const studentId = ref('')
 const courseId = ref('')
 const courses = ref<Course[]>([])
@@ -165,6 +166,7 @@ function beginCreate(): void {
   notice.value = ''
   error.value = ''
   form.value = emptyForm()
+  repeatWeeks.value = 1
   mode.value = 'create'
 }
 function selectSlot(slot: Slot): void {
@@ -272,6 +274,37 @@ async function saveSlot(): Promise<void> {
   const payload = {
     instructor_id: form.value.instructor_id, vehicle_id: form.value.vehicle_id || null, location_id: form.value.location_id || null,
     starts_at: start, ends_at: end,
+  }
+  if (!slot && repeatWeeks.value !== 1) {
+    if (!Number.isInteger(repeatWeeks.value) || repeatWeeks.value < 2 || repeatWeeks.value > 12
+      || form.value.starts_at.slice(0, 10) !== form.value.ends_at.slice(0, 10)) {
+      error.value = 'Wybierz od 2 do 12 tygodni oraz przedział w obrębie jednego dnia.'
+      return
+    }
+    if (!current.value || busy.value || referencesLoading.value) return
+    if (!window.confirm('Utworzyć serię tygodniowych terminów bez automatycznego udostępniania kursantom?')) return
+    slotBusy.value = true
+    error.value = ''
+    notice.value = ''
+    let succeeded = false
+    try {
+      const { data } = await api<{ created: Slot[]; skipped: number }>(root + '/generate-weekly', {
+        method: 'POST',
+        idempotent: true,
+        body: JSON.stringify({ ...payload, weeks: repeatWeeks.value }),
+      })
+      notice.value = 'Utworzono: ' + data.created.length + '. Pominięto z powodu kolizji: ' + data.skipped + '.'
+      succeeded = true
+    } catch (caught: unknown) {
+      handleFailure(caught)
+    } finally {
+      slotBusy.value = false
+    }
+    if (succeeded) {
+      emit('changed')
+      await refresh()
+    }
+    return
   }
   await mutate(slot ? root + '/' + slot.id : root, slot ? 'PATCH' : 'POST', payload, slot ? 'Termin zmieniony.' : 'Termin opublikowany.', slot ?? undefined)
 }
@@ -516,11 +549,26 @@ onMounted(() => {
               required
             >
           </label>
+          <label v-if="mode === 'create'">
+            Liczba tygodni (co tydzień)
+            <input
+              v-model.number="repeatWeeks"
+              type="number"
+              min="1"
+              max="12"
+              step="1"
+              required
+            >
+          </label>
+          <p v-if="mode === 'create' && repeatWeeks > 1">
+            Seria obejmuje ten sam dzień tygodnia i godziny. Terminy kolidujące zostaną pominięte.
+            Nowe terminy nie będą automatycznie udostępnione kursantom.
+          </p>
           <button
             class="button primary"
             type="submit"
           >
-            Zapisz termin
+            {{ mode === 'create' && repeatWeeks > 1 ? 'Generuj terminy tygodniowe' : 'Zapisz termin' }}
           </button>
         </fieldset>
       </form>

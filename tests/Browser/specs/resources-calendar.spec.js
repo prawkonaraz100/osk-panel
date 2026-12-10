@@ -1250,3 +1250,43 @@ test('staff calendar publishes replaces and withdraws a real learner offer', asy
   expect((await getJson(page, '/api/v1/course-enrollments/' + fixture.courseId + '/training-hours')).current_osk.practical_minutes).toBe(0)
   expect(providerCalls).toEqual([])
 })
+
+
+test('staff generates weekly availability from the calendar without publishing learner offers', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-availability-ui')
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(Date.now() + 2 * 86400000))
+  await page.clock.setFixedTime(new Date(day + 'T09:00:00Z'))
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  const detail = panel.getByTestId('availability-detail')
+  const root = '/api/v1/availability-slots'
+  async function generate() {
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Pojazd terminu').selectOption(fixture.vehicle.id)
+    await detail.getByLabel('Początek terminu').fill(day + 'T10:00')
+    await detail.getByLabel('Koniec terminu').fill(day + 'T11:00')
+    await detail.getByLabel('Liczba tygodni (co tydzień)').fill('3')
+    page.once('dialog', dialog => dialog.accept())
+    const pending = responseFor(page, root + '/generate-weekly', 'POST')
+    await detail.getByRole('button', { name: 'Generuj terminy tygodniowe' }).click()
+    const result = await pending
+    expect(result.status()).toBe(201)
+    expect(result.request().headers()['idempotency-key']).toBeTruthy()
+    await expect(detail).toHaveCount(0)
+    return result.json()
+  }
+  const first = await generate()
+  expect(first.created).toHaveLength(3)
+  expect(first.skipped).toBe(0)
+  await expect(panel.getByRole('status')).toContainText('Utworzono: 3')
+  expect(first.created.every(slot => slot.status === 'available' && !slot.booked_student_id)).toBe(true)
+  const second = await generate()
+  expect(second).toEqual({ created: [], skipped: 3 })
+  await expect(panel.getByRole('status')).toContainText('Pominięto z powodu kolizji: 3')
+  const persisted = await getJson(page, root)
+  expect(persisted.filter(slot => first.created.some(created => created.id === slot.id))).toHaveLength(3)
+})
