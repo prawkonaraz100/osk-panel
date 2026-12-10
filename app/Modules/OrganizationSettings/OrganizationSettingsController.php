@@ -150,6 +150,23 @@ final class OrganizationSettingsController
         return response()->json($result['body'], $result['status']);
     }
 
+    public function financeRemindersGet(Request $request): JsonResponse
+    {
+        return response()->json($this->settings->financeReminderSettings($this->sessionId($request)))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function financeRemindersUpdate(Request $request): JsonResponse
+    {
+        $input = $this->validateOnly($request->all(), ['enabled' => ['required', 'boolean']]);
+
+        return response()->json($this->settings->updateFinanceReminders(
+            $this->sessionId($request),
+            $this->expectedVersion($request, 'organization settings'),
+            (bool) $input['enabled'],
+            $this->requestId($request),
+        ))->header('Cache-Control', 'private, no-store');
+    }
+
     public function acceptedTermsGet(Request $request): JsonResponse
     {
         return response()->json(

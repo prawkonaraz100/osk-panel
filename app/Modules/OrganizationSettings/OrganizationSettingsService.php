@@ -151,6 +151,77 @@ final class OrganizationSettingsService
         });
     }
 
+    /** @return array{version:int,enabled:bool} */
+    public function financeReminderSettings(string $sessionId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $this->authorizer->requireOrganizationPermission(
+            $sessionId, $membership['organization_id'], 'organization.settings.manage',
+        );
+        $settings = DB::table('organization_settings')->where('organization_id', $membership['organization_id'])->firstOrFail();
+        $preferences = json_decode((string) ($settings->preferences ?? '{}'), true);
+
+        return [
+            'version' => (int) $settings->version,
+            'enabled' => is_array($preferences) && (($preferences['finance_reminders']['enabled'] ?? false) === true),
+        ];
+    }
+
+    /** @return array{version:int,enabled:bool} */
+    public function updateFinanceReminders(string $sessionId, int $expectedVersion, bool $enabled, string $requestId): array
+    {
+        return DB::transaction(function () use ($sessionId, $expectedVersion, $enabled, $requestId): array {
+            $snapshot = $this->authorizer->activeMembershipForSession($sessionId);
+            $organizationId = $snapshot['organization_id'];
+
+            if (DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->first() === null) {
+                throw ResourceDomainException::notFound('Organization not found.');
+            }
+            if (DB::table('organization_memberships')->where('id', $snapshot['id'])
+                ->where('organization_id', $organizationId)->lockForUpdate()->first() === null) {
+                throw ResourceDomainException::conflict('Actor membership disappeared during finance reminder settings mutation.');
+            }
+
+            $actor = $this->authorizer->requireOrganizationPermission(
+                $sessionId, $organizationId, 'organization.settings.manage',
+            );
+            $settings = DB::table('organization_settings')
+                ->where('organization_id', $organizationId)->lockForUpdate()->first();
+            if ($settings === null) {
+                throw ResourceDomainException::conflict('Organization settings aggregate missing.');
+            }
+            $this->assertVersion((int) $settings->version, $expectedVersion);
+
+            $preferences = json_decode((string) ($settings->preferences ?? '{}'), true);
+            if (! is_array($preferences)) {
+                $preferences = [];
+            }
+            $financeReminders = is_array($preferences['finance_reminders'] ?? null)
+                ? $preferences['finance_reminders'] : [];
+            $beforeEnabled = ($financeReminders['enabled'] ?? false) === true;
+            if ($beforeEnabled !== $enabled) {
+                $preferences['finance_reminders'] = ['enabled' => $enabled];
+                $newVersion = (int) $settings->version + 1;
+                DB::table('organization_settings')->where('organization_id', $organizationId)->update([
+                    'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
+                    'version' => $newVersion,
+                    'updated_at' => now(),
+                ]);
+                $this->auditOutbox->recordOrganizationEvent(
+                    $organizationId, $actor['id'], $actor['user_id'],
+                    'organization.settings.updated', 'organization', $organizationId, $requestId,
+                    ['fields' => ['finance_reminders_enabled='.($beforeEnabled ? 'true' : 'false')], 'version' => (int) $settings->version],
+                    ['fields' => ['finance_reminders_enabled='.($enabled ? 'true' : 'false')], 'version' => $newVersion],
+                );
+            }
+
+            return [
+                'version' => (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
+                'enabled' => $enabled,
+            ];
+        });
+    }
+
     /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool} */
     private function learnerBookingSettingsProjection(string $organizationId, string $membershipId, ?bool $knownEnabled = null): array
     {
