@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "fd04d982513c2157d89c465be3642bee8a16e4f8",
+  "stage5_root": "database/migrations/stage5/organization-expenses",
+  "helper_git_blob": "e21edc81a6553c84a78eea30b7ea263ef9f8d5d5",
+  "implemented_steps": [
+    {
+      "node_id": "S5EXP-TBL-ORGANIZATION-EXPENSES",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/organization-expenses/preflight/S5EXP-TBL-ORGANIZATION-EXPENSES/2026_12_10_00010_preflight_organization_expenses.php",
+      "migration_name": "2026_12_10_00010_preflight_organization_expenses",
+      "file_git_blob": "37cebad43c399c06ffeb75de692f43e808cb645d",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5EXP-TBL-ORGANIZATION-EXPENSES",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/organization-expenses/expand/S5EXP-TBL-ORGANIZATION-EXPENSES/2026_12_10_00020_expand_organization_expenses.php",
+      "migration_name": "2026_12_10_00020_expand_organization_expenses",
+      "file_git_blob": "cefd40263b935e2e754c699b1d82650fe2eebf0a",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5EXP-TBL-ORGANIZATION-EXPENSES",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/organization-expenses/validate/S5EXP-TBL-ORGANIZATION-EXPENSES/2026_12_10_00030_validate_organization_expenses.php",
+      "migration_name": "2026_12_10_00030_validate_organization_expenses",
+      "file_git_blob": "f4876fcf3342be1038d79b7eefed4d61cb87655c",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "extension_id": "organization_expenses_v1",
+  "source": {
+    "authority_path": "specs/database/organization-expenses-extension.yml",
+    "authority_git_blob": "5cd502b231e0844097281ef1c24996ef6ff529a8"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5EXP-TBL-ORGANIZATION-EXPENSES",
+      "type": "table",
+      "object_name": "organization_expenses",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
