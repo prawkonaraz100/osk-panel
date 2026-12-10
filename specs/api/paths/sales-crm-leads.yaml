@@ -240,3 +240,35 @@ paths:
       responses:
         '200': { description: Advisory minimal duplicate candidates from the active organization only }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            tasks: { type: array, items: { type: object } }
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
