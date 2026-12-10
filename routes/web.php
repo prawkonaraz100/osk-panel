@@ -165,6 +165,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw', [LearnerSlotPublicationController::class, 'withdraw']);
 
     Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
+    Route::get('/instructors/{instructorId}/absences', [AvailabilitySlotController::class, 'instructorAbsences'])->whereUuid('instructorId');
+    Route::put('/instructors/{instructorId}/absences', [AvailabilitySlotController::class, 'replaceInstructorAbsences'])->whereUuid('instructorId');
     Route::get('/instructors/{instructorId}/weekly-template', [AvailabilitySlotController::class, 'weeklyTemplate'])->whereUuid('instructorId');
     Route::put('/instructors/{instructorId}/weekly-template', [AvailabilitySlotController::class, 'replaceWeeklyTemplate'])->whereUuid('instructorId');
     Route::post('/instructors/{instructorId}/weekly-template/generate', [AvailabilitySlotController::class, 'generateFromTemplate'])->whereUuid('instructorId');

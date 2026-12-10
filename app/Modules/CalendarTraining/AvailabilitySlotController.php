@@ -57,6 +57,24 @@ final class AvailabilitySlotController
             ->header('ETag', $this->slots->etag($result['body']));
     }
 
+    public function instructorAbsences(Request $request, string $instructorId, InstructorAbsenceService $absences): JsonResponse
+    {
+        return response()->json($absences->read($this->sessionId($request), $instructorId));
+    }
+
+    public function replaceInstructorAbsences(Request $request, string $instructorId, InstructorAbsenceService $absences): JsonResponse
+    {
+        /** @var array{intervals:list<array{starts_at:string,ends_at:string}>} $input */
+        $input = $this->validatedInput($request->all(), [
+            'intervals' => ['present', 'array', 'list', 'max:100'],
+            'intervals.*' => ['required', 'array:starts_at,ends_at'],
+            'intervals.*.starts_at' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
+            'intervals.*.ends_at' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
+        ]);
+
+        return response()->json($absences->replace($this->sessionId($request), $instructorId, $input['intervals'], $this->requestId($request)));
+    }
+
     public function weeklyTemplate(Request $request, string $instructorId, InstructorWeeklyTemplateService $templates): JsonResponse
     {
         return response()->json($templates->read($this->sessionId($request), $instructorId));
