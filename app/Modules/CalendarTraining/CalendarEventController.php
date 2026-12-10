@@ -7,6 +7,7 @@ use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,22 @@ final class CalendarEventController
         ]);
 
         return response()->json($this->calendar->list($this->sessionId($request), $filters));
+    }
+
+    public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response
+    {
+        /** @var array{from:string,to:string,staff_id?:?string} $input */
+        $input = $this->validatedInput($request->query(), [
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d'],
+            'staff_id' => ['sometimes', 'nullable', 'uuid'],
+        ]);
+
+        return response($exporter->export($this->sessionId($request), $input['from'], $input['to'], $input['staff_id'] ?? null), 200, [
+            'Content-Type' => 'text/calendar; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="osk-calendar.ics"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     public function create(Request $request): JsonResponse

@@ -22,6 +22,31 @@ final class CalendarEventCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_ics_export_is_scoped_redacted_and_bounded(): void
+    {
+        $fixture = $this->fixture();
+        $event = $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            [...$this->payload($fixture['instructor']['id']), 'name' => 'Private student name', 'custom_meeting_place' => 'Private address'],
+            (string) Str::uuid7(),
+        );
+        $path = '/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11';
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])->get($path);
+        $response->assertOk()->assertHeader('Content-Type', 'text/calendar; charset=UTF-8');
+        $body = (string) $response->getContent();
+        $this->assertStringContainsString("BEGIN:VCALENDAR\r\n", $body);
+        $this->assertStringContainsString('SUMMARY:Wydarzenie OSK', $body);
+        $this->assertStringNotContainsString('Private student name', $body);
+        $this->assertStringNotContainsString('Private address', $body);
+        $this->assertStringNotContainsString((string) $event['id'], $body);
+        $this->assertSame(1, substr_count($body, 'BEGIN:VEVENT'));
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'calendar.view', ['organization']);
+        $empty = $this->withSession(['auth_session_id' => $foreign['session_id']])->get($path)->assertOk();
+        $this->assertStringNotContainsString('BEGIN:VEVENT', (string) $empty->getContent());
+        $this->getJson('/api/v1/calendar/export.ics?from=2026-01-01&to=2026-12-31')->assertStatus(422);
+    }
+
     public function test_general_event_uses_shared_claim_boundary_and_formal_driving_lesson_row_is_rejected(): void
     {
         $fixture = $this->fixture(true);
