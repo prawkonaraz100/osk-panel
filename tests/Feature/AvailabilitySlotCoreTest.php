@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarEventService;
+use App\Modules\CalendarTraining\InstructorAbsenceService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationPreflight;
 use App\Modules\CalendarTraining\ScheduleClaimService;
 use App\Modules\ResourcesCore\ResourceDomainException;
@@ -31,7 +32,7 @@ final class AvailabilitySlotCoreTest extends TestCase
         $session = $fixture['actor']['session_id'];
         $id = $fixture['instructor']['id'];
         $organization = $fixture['actor']['organization_id'];
-        $absence = app(\App\Modules\CalendarTraining\InstructorAbsenceService::class);
+        $absence = app(InstructorAbsenceService::class);
         $interval = ['starts_at' => '2026-09-14T07:00:00+00:00', 'ends_at' => '2026-09-14T10:00:00+00:00'];
         DB::transaction(function () use ($absence, $session, $id, $organization, $interval): void {
             $absence->replace($session, $id, [$interval], (string) Str::uuid7());
