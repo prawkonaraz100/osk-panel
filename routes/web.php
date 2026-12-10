@@ -180,6 +180,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
     Route::get('/calendar/driving-lessons/{sessionId}', [CalendarDrivingLessonController::class, 'get']);
 
+    Route::get('/calendar/export.ics', [CalendarEventController::class, 'exportIcs']);
     Route::get('/calendar/events', [CalendarEventController::class, 'list']);
     Route::post('/calendar/events', [CalendarEventController::class, 'create']);
     Route::get('/calendar/events/{eventId}', [CalendarEventController::class, 'get']);

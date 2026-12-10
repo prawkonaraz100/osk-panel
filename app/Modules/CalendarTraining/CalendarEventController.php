@@ -36,6 +36,22 @@ final class CalendarEventController
         return response()->json($this->calendar->list($this->sessionId($request), $filters));
     }
 
+    public function exportIcs(Request $request, CalendarIcsExporter $exporter): \Illuminate\Http\Response
+    {
+        /** @var array{from:string,to:string,staff_id?:?string} $input */
+        $input = $this->validatedInput($request->query(), [
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d'],
+            'staff_id' => ['sometimes', 'nullable', 'uuid'],
+        ]);
+
+        return response($exporter->export($this->sessionId($request), $input['from'], $input['to'], $input['staff_id'] ?? null), 200, [
+            'Content-Type' => 'text/calendar; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="osk-calendar.ics"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     public function create(Request $request): JsonResponse
     {
         /** @var array{event_type:string,name?:?string,starts_at:string,ends_at:string,student_id?:?string,instructor_id?:?string,vehicle_id?:?string,location_id?:?string,custom_meeting_place?:?string} $input */
