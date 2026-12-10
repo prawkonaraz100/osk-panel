@@ -178,6 +178,10 @@ permission_groups:
     - student_finance.record_payment
     - student_finance.reverse_payment
 
+  organization_expenses:
+    - organization_expenses.view
+    - organization_expenses.manage
+
   platform_purchases:
     - purchases.view
     - purchases.create
@@ -326,6 +330,9 @@ permission_scope_profile_by_code:
   student_finance.cancel_charge: student_scoped
   student_finance.record_payment: student_scoped
   student_finance.reverse_payment: student_scoped
+
+  organization_expenses.view: organization_only
+  organization_expenses.manage: organization_only
 
   purchases.view: organization_only
   purchases.create: organization_only
