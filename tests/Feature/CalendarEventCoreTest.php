@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarEventService;
+use App\Modules\CalendarTraining\CalendarIcsExporter;
+use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\TrainingSessionService;
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -110,11 +114,11 @@ final class CalendarEventCoreTest extends TestCase
         $instructor = $fixture['instructor']['id'];
         $path = '/calendar/subscriptions/'.$organization.'/'.$instructor.'.ics';
         $token = str_repeat('a', 64);
-        $request = \Illuminate\Http\Request::create($path.'?token='.$token);
-        $response = app(\App\Modules\CalendarTraining\CalendarSubscriptionFeedController::class)(
+        $request = Request::create($path.'?token='.$token);
+        $response = app(CalendarSubscriptionFeedController::class)(
             $request, $organization, $instructor,
-            app(\App\Modules\IdentityTenant\TenantAuthorizer::class),
-            app(\App\Modules\CalendarTraining\CalendarIcsExporter::class),
+            app(TenantAuthorizer::class),
+            app(CalendarIcsExporter::class),
         );
         $this->assertSame(404, $response->getStatusCode());
         $this->assertNull($request->query('token'));
