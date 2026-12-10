@@ -2,13 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Modules\OrganizationExpenses\OrganizationExpenseService;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Auth\Access\AuthorizationException;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
@@ -76,14 +78,12 @@ final class OrganizationExpenseSchemaTest extends TestCase
             $plan = app(Stage5OrganizationExpensesMigrationPlan::class);
             $plan->validate();
             foreach (['preflight', 'expand', 'validate'] as $phase) {
-                ControlledMigrationContext::enter($phase, 'S5EXP-TBL-ORGANIZATION-EXPENSES', $plan->executionIdentity());
-                try {
-                    $step = $plan->phaseSteps($phase)[0];
-                    $migration = require base_path($step['migration_file']);
-                    $migration->up();
-                } finally {
-                    ControlledMigrationContext::leave();
-                }
+                $this->assertSame(0, Artisan::call('migration:stage5:organization-expenses:controlled', [
+                    '--plan' => $plan->identity(),
+                    '--execution' => $plan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
             }
             $owner = FoundationSchema::actor();
             FoundationSchema::grant($owner['membership_id'], 'organization_expenses.view', ['organization']);
@@ -95,6 +95,21 @@ final class OrganizationExpenseSchemaTest extends TestCase
             ], (string) Str::uuid7());
             $this->assertSame(24500, $created['amount']['amount_minor']);
             $this->assertCount(1, $service->list($owner['session_id']));
+
+            $viewer = FoundationSchema::actor();
+            FoundationSchema::grant($viewer['membership_id'], 'organization_expenses.view', ['organization']);
+            try {
+                $service->create($viewer['session_id'], [
+                    'category' => 'fuel',
+                    'description' => 'Brak uprawnienia',
+                    'amount_minor' => 1000,
+                    'incurred_on' => '2026-12-10',
+                ], (string) Str::uuid7());
+                $this->fail('Viewing expenses must not grant permission to create them.');
+            } catch (AuthorizationException) {
+                $this->assertCount(1, $service->list($owner['session_id']));
+            }
+
             $foreign = FoundationSchema::actor();
             FoundationSchema::grant($foreign['membership_id'], 'organization_expenses.view', ['organization']);
             $this->assertCount(0, $service->list($foreign['session_id']));

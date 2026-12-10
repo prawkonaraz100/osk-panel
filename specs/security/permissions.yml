@@ -325,6 +325,8 @@ permission_scope_profile_by_code:
   exams.inventory.adjust: organization_only
   exams.attempt.invalidate: student_scoped
 
+  organization_expenses.view: organization_only
+  organization_expenses.manage: organization_only
   student_finance.view: student_scoped
   student_finance.create_charge: student_scoped
   student_finance.cancel_charge: student_scoped
