@@ -1,0 +1,85 @@
+meta:
+  id: organization_expenses_ui_v1
+  scope: admin_osk
+  status: OWN_PRODUCT_DESIGN_DECISION
+  decided_at: 2026-12-10
+  route: /wydatki
+  component: resources/js/modules/OrganizationExpenses/OrganizationExpensesWorkspace.vue
+  backend_contract: existing organization-expenses API introduced by PR #210
+
+principles:
+  organization_scope_enforced_by_backend: true
+  permission_absence_defaults_to_denied: true
+  money_unit: PLN_minor_units
+  no_browser_owned_organization_id: true
+  no_hard_delete: true
+  immutable_after_create_except_reasoned_cancellation: true
+  cancellation_reason_required: true
+
+navigation:
+  dashboard_entry: FinanceSummaryCard -> /wydatki
+  sidebar_entry: true
+
+list:
+  source: GET /api/v1/organization-expenses
+  server_filters: [from, to, category]
+  server_result_limit: 500
+  client_search_fields: [description, category_label]
+  columns: [incurred_on, category, description, amount, actions]
+  summary: [active_expense_count_in_current_result, active_expense_total_in_current_result]
+  categories:
+    fuel: Paliwo
+    vehicle_service: Serwis pojazdów
+    payroll: Wynagrodzenia
+    leasing: Leasing
+    insurance: Ubezpieczenia
+    rent: Czynsz i media
+    marketing: Marketing
+    other: Pozostałe
+  cancelled_rows: excluded_by_API_but_preserved_in_audit
+
+create:
+  action: Dodaj wydatek
+  endpoint: POST /api/v1/organization-expenses
+  fields:
+    category: { required: true, values: [fuel, vehicle_service, payroll, leasing, insurance, rent, marketing, other] }
+    description: { required: true, max_length: 255 }
+    amount: { required: true, representation: integer_amount_minor, currency: PLN, min_minor: 1, max_minor: 2147483647, decimal_places: 2 }
+    incurred_on: { required: true, representation: YYYY-MM-DD }
+  idempotency_key: required
+  browser_price_or_total_authority: forbidden
+
+cancel:
+  action: Anuluj
+  endpoint: POST /api/v1/organization-expenses/{expenseId}/cancel
+  reason: { required: true, max_length: 255 }
+  idempotency_key: required
+  result: remove_from_active_list_and_reload
+  hard_delete: forbidden
+
+permissions:
+  view: organization_expenses.view
+  manage: organization_expenses.manage
+  enforcement: backend_authoritative_membership_permission_and_organization_scope
+  forbidden_behavior: show_access_error_and_do_not_bypass_permission
+
+explicit_v1_boundaries:
+  - editing_an_existing_expense
+  - hard_delete
+  - receipts_and_file_attachments
+  - supplier_and_invoice_fields
+  - VAT_and_tax_classification
+  - export
+  - cancelled_record_history_screen
+  - profit_and_loss_aggregation
+  - accounting_or_tax_advice
+
+acceptance:
+  - owner_can_list_and_create_expenses_for_active_organization
+  - amount_is_sent_as_integer_minor_units_and_displayed_as_pln
+  - date_and_category_filters_use_existing_server_query_contract
+  - description_search_filters_current_server_result_only
+  - cancellation_requires_reason_and_uses_idempotent_API
+  - cancelled_expense_disappears_from_active_list_without_hard_delete
+  - non_authorized_members_cannot_gain_access_from_UI_visibility
+  - no_PKK_PWPW_or_production_configuration_is_changed

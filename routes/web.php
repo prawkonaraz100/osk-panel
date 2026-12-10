@@ -308,6 +308,7 @@ Route::get('/learner-sw.js', function (Request $request, LearnerBookingFeatureAc
 });
 
 Route::view('/historia-zakupow', 'app');
+Route::view('/wydatki', 'app');
 Route::view('/ustawienia', 'app');
 Route::view('/licencje/wykup', 'app');
 Route::view('/licencje/panel', 'app');

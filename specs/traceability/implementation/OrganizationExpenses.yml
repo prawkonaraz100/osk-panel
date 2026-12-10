@@ -7,6 +7,10 @@ changed_scope:
     domain_data: organization_expenses
     api_use_case: organization-expenses.list/create/cancel
     permission: organization_expenses.view/manage with organization scope
-    ui: deferred to next stage
-    acceptance_test: Tests\\Feature\\OrganizationExpenseSchemaTest
+    ui: /wydatki list, filters, create drawer and reasoned cancellation
+    ui_design: specs/design/organization-expenses-ui.yml
+    ui_component: resources/js/modules/OrganizationExpenses/OrganizationExpensesWorkspace.vue
+    dashboard_entry: resources/js/modules/CommerceDashboard/FinanceSummaryCard.vue
+    acceptance_test: tests/Browser/specs/organization-expenses.spec.js
+    integration_test: Tests\\Feature\\OrganizationExpenseSchemaTest
     status: IMPLEMENTED

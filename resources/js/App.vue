@@ -3,6 +3,7 @@ import LearnerBookingWorkspace from './modules/CalendarTraining/LearnerBookingWo
 import CalendarWorkspace from './modules/CalendarTraining/CalendarWorkspace.vue'
 import DashboardWorkspace from './modules/CommerceDashboard/DashboardWorkspace.vue'
 import PurchaseHistoryWorkspace from './modules/CommerceDashboard/PurchaseHistoryWorkspace.vue'
+import OrganizationExpensesWorkspace from './modules/OrganizationExpenses/OrganizationExpensesWorkspace.vue'
 import AuthWorkspace from './modules/IdentityTenant/AuthWorkspace.vue'
 import RegistrationWorkspace from './modules/IdentityTenant/RegistrationWorkspace.vue'
 import InternalExamPurchaseWorkspace from './modules/InternalExams/InternalExamPurchaseWorkspace.vue'
@@ -17,6 +18,7 @@ const isAuthRoute = ['/login', '/forgot-password', '/reset-password'].includes(w
 const isRegistrationRoute = window.location.pathname === '/register'
 const isDashboardRoute = window.location.pathname === '/'
 const isPurchaseHistoryRoute = window.location.pathname === '/historia-zakupow'
+const isOrganizationExpensesRoute = window.location.pathname === '/wydatki'
 const isLearnerRoute = window.location.pathname === '/moje-jazdy'
 const isCalendarRoute = window.location.pathname === '/kalendarz'
 const isStudentCourseRoute = window.location.pathname === '/kursanci'
@@ -34,6 +36,7 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
   <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
   <DashboardWorkspace v-else-if="isDashboardRoute" />
   <PurchaseHistoryWorkspace v-else-if="isPurchaseHistoryRoute" />
+  <OrganizationExpensesWorkspace v-else-if="isOrganizationExpensesRoute" />
   <CalendarWorkspace v-else-if="isCalendarRoute" />
   <InternalExamPurchaseWorkspace v-else-if="isInternalExamPurchaseRoute" />
   <InternalExamWorkspace v-else-if="isInternalExamRoute" />
