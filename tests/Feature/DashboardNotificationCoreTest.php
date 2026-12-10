@@ -196,6 +196,22 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->assertTrue($preferences->allows($foreign['organization_id'], $foreign['membership_id'], 'learner_booking.booked'));
     }
 
+    public function test_notification_preferences_api_only_changes_current_membership(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $this->getJson('/api/v1/notifications/preferences')->assertOk()
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
+        $values = ['booked' => false, 'cancelled' => true, 'reminder' => false];
+        $this->putJson('/api/v1/notifications/preferences', [...$values, 'membership_id' => $other['membership_id']])->assertUnprocessable();
+        $this->putJson('/api/v1/notifications/preferences', $values)->assertOk()->assertExactJson($values);
+        $this->getJson('/api/v1/notifications/preferences')->assertOk()->assertExactJson($values);
+        $this->withSession(['auth_session_id' => $other['session_id']])
+            ->getJson('/api/v1/notifications/preferences')->assertOk()
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
+    }
+
     private function sourceEvent(string $organizationId, string $eventType): string
     {
         $id = (string) Str::uuid7();

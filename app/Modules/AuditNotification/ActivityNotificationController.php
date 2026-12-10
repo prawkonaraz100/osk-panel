@@ -2,6 +2,7 @@
 
 namespace App\Modules\AuditNotification;
 
+use App\Modules\CalendarTraining\InstructorNotificationPreferences;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
@@ -17,6 +18,28 @@ final class ActivityNotificationController
         private readonly ResourceIdempotency $idempotency,
         private readonly TenantAuthorizer $tenantAuthorizer,
     ) {}
+
+    public function preferencesGet(Request $request, InstructorNotificationPreferences $preferences): JsonResponse
+    {
+        return response()->json($preferences->current($this->sessionId($request)));
+    }
+
+    public function preferencesUpdate(Request $request, InstructorNotificationPreferences $preferences): JsonResponse
+    {
+        $values = [];
+        foreach (['booked', 'cancelled', 'reminder'] as $key) {
+            $value = $request->input($key);
+            if (! is_bool($value)) {
+                throw ValidationException::withMessages([$key => ['A boolean value is required.']]);
+            }
+            $values[$key] = $value;
+        }
+        if (array_diff(array_keys($request->all()), array_keys($values)) !== []) {
+            throw ValidationException::withMessages(['preferences' => ['Unknown preference field.']]);
+        }
+
+        return response()->json($preferences->update($this->sessionId($request), $values, (string) Str::uuid7()));
+    }
 
     public function activityList(Request $request): JsonResponse
     {
