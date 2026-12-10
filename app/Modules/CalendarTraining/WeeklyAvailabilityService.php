@@ -49,11 +49,12 @@ final class WeeklyAvailabilityService
                 $to = $end->addWeeks($week)->toIso8601String();
                 $occupied = false;
                 foreach ($resources as $column => $id) {
-                    if (DB::table('calendar_resource_claims')->where('organization_id', $organizationId)
-                        ->where($column, $id)->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists()
-                        || DB::table('availability_slots')->where('organization_id', $organizationId)
-                            ->where($column, $id)->whereIn('status', ['available', 'booked'])
-                            ->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists()) {
+                    $claimed = DB::table('calendar_resource_claims')->where('organization_id', $organizationId)
+                        ->where($column, $id)->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists();
+                    $overlapping = DB::table('availability_slots')->where('organization_id', $organizationId)
+                        ->where($column, $id)->whereIn('status', ['available', 'booked'])
+                        ->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists();
+                    if ($claimed || $overlapping) {
                         $occupied = true;
                         break;
                     }
