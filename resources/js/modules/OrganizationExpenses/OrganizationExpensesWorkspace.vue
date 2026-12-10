@@ -79,7 +79,11 @@ async function cancelExpense(expense: Expense): Promise<void> {
   finally { cancellingId.value = null }
 }
 function categoryLabel(value: ExpenseCategory): string { return categories.find(item => item.value === value)?.label ?? 'Pozostałe' }
-function money(minor: number): string { return new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', useGrouping: 'always' }).format(minor / 100) }
+function money(minor: number): string {
+  const whole = Math.floor(minor / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')
+  const fraction = String(minor % 100).padStart(2, '0')
+  return `${whole},${fraction}\u00a0zł`
+}
 function date(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Warsaw' }).format(new Date(value + 'T12:00:00'))
 }
