@@ -36,6 +36,10 @@ final class AvailabilitySlotCoreTest extends TestCase
         $this->getJson($path)->assertOk()->assertExactJson(['intervals' => [$interval]]);
         $payload = ['instructor_id' => $id, 'starts_at' => '2026-09-14T09:00:00+02:00', 'ends_at' => '2026-09-14T10:00:00+02:00', 'weeks' => 2];
         $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/availability-slots', array_diff_key($payload, ['weeks' => true]))
+            ->assertStatus(409)->assertJsonPath('error.code', 'CALENDAR_RESOURCE_CONFLICT');
+        $this->assertDatabaseCount('availability_slots', 0);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/availability-slots/generate-weekly', $payload)
             ->assertCreated()->assertJsonCount(1, 'created')->assertJsonPath('skipped', 1);
         $conflict = ['starts_at' => '2026-09-21T07:00:00+00:00', 'ends_at' => '2026-09-21T10:00:00+00:00'];

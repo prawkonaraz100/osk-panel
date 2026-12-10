@@ -73,6 +73,7 @@ final class InstructorAbsenceService
                 throw ResourceDomainException::notFound();
             }
             $this->assertInstructor($organizationId, $instructorId);
+            app(ScheduleClaimService::class)->lockAvailabilityPublicationResources($organizationId, $instructorId, null, null);
             $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->lockForUpdate()->firstOrFail();
             $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
             $before = $preferences['instructor_absences'][$instructorId] ?? [];
