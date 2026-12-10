@@ -22,7 +22,7 @@ final class OrganizationFinancialReportsUiContractTest extends TestCase
         $this->assertStringContainsString("Route::view('/raporty-finansowe', 'app');", $routes);
 
         $this->assertStringContainsString("api<Report>('/api/v1/organization/financial-report?'", $workspace);
-        $this->assertStringContainsString("from: period.value.from, to: period.value.to", $workspace);
+        $this->assertStringContainsString('from: period.value.from, to: period.value.to', $workspace);
         $this->assertStringContainsString('Zakres raportu nie może przekraczać 731 dni.', $workspace);
         $this->assertStringContainsString('Nie masz uprawnień do wyświetlenia raportów finansowych tej szkoły.', $workspace);
         $this->assertStringContainsString('data-testid="report-received"', $workspace);
