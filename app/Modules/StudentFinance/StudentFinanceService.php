@@ -5,6 +5,7 @@ namespace App\Modules\StudentFinance;
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -366,6 +367,44 @@ final class StudentFinanceService
             'total_charged' => ['amount_minor' => $totalDue, 'currency' => 'PLN'],
             'total_paid' => ['amount_minor' => $totalPaid, 'currency' => 'PLN'],
             'balance' => ['amount_minor' => $totalDue - $totalPaid, 'currency' => 'PLN'],
+        ];
+    }
+
+    /** @return array{currency:string,total_charged_minor:int,total_paid_minor:int,balance_minor:int,overdue_minor:int,students_with_balance:int} */
+    public function organizationSummary(string $sessionId): array
+    {
+        $visibility = $this->scopeAuthorizer->visibility($sessionId, 'student_finance.view');
+        if (! $visibility['unrestricted']) {
+            throw new AuthorizationException('Organization finance scope required.');
+        }
+
+        $organizationId = $visibility['membership']['organization_id'];
+        $today = now('Europe/Warsaw')->toDateString();
+        $payments = DB::table('student_payments')
+            ->where('organization_id', $organizationId)
+            ->whereNull('reversed_at')
+            ->groupBy('organization_id', 'charge_id')
+            ->selectRaw('organization_id, charge_id, SUM(amount_minor) AS paid_minor');
+        $totals = DB::table('student_charges as c')
+            ->leftJoinSub($payments, 'p', function ($join): void {
+                $join->on('p.organization_id', '=', 'c.organization_id')
+                    ->on('p.charge_id', '=', 'c.id');
+            })
+            ->where('c.organization_id', $organizationId)
+            ->whereNull('c.cancelled_at')
+            ->selectRaw('COALESCE(SUM(c.amount_minor), 0) AS charged')
+            ->selectRaw('COALESCE(SUM(COALESCE(p.paid_minor, 0)), 0) AS paid')
+            ->selectRaw('COALESCE(SUM(CASE WHEN c.due_at < ? THEN c.amount_minor - COALESCE(p.paid_minor, 0) ELSE 0 END), 0) AS overdue', [$today])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN c.amount_minor > COALESCE(p.paid_minor, 0) THEN c.student_id END) AS students_with_balance')
+            ->firstOrFail();
+
+        return [
+            'currency' => 'PLN',
+            'total_charged_minor' => (int) $totals->charged,
+            'total_paid_minor' => (int) $totals->paid,
+            'balance_minor' => (int) $totals->charged - (int) $totals->paid,
+            'overdue_minor' => (int) $totals->overdue,
+            'students_with_balance' => (int) $totals->students_with_balance,
         ];
     }
 
