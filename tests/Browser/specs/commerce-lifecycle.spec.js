@@ -560,7 +560,7 @@ test('student finance installment editor preserves balance and persists dated in
 
 
 test('finance reminders appear on dashboard, persist read state and disappear on opt-out', async ({ page }) => {
-  await registerOwner(page, 'finance-notifications-' + randomUUID())
+  await registerOwner(page, 'fin-notice-' + randomUUID().slice(0, 12))
   const student = await createStudent(page, 'Przypomnienia')
   const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const created = await page.request.post('/api/v1/students/' + student + '/charges', {
