@@ -12,8 +12,7 @@ final class WeeklyAvailabilityService
         private readonly AvailabilityScopeAuthorizer $scope,
         private readonly AvailabilitySlotService $slots,
         private readonly ScheduleClaimService $claims,
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array{instructor_id:string,vehicle_id?:?string,location_id?:?string,starts_at:string,ends_at:string,weeks:int}  $input
@@ -57,11 +56,13 @@ final class WeeklyAvailabilityService
                         ->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists();
                     if ($claimed || $overlapping) {
                         $occupied = true;
+
                         break;
                     }
                 }
                 if ($occupied) {
                     $skipped++;
+
                     continue;
                 }
 
