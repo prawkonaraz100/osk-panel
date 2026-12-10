@@ -1370,3 +1370,54 @@ test('staff generates individual availability slots from a saved instructor temp
   expect(await generate()).toEqual({ created: [], skipped: 2 })
   await expect(editor.getByRole('status')).toContainText('Pominięto z powodu kolizji: 2')
 })
+
+
+test('staff manages instructor absences and cannot create overlapping availability', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'absence-editor')
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(Date.now() + 2 * 86400000))
+  await page.clock.setFixedTime(new Date(day + 'T09:00:00Z'))
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  const editor = page.getByTestId('instructor-absence-editor')
+  const path = '/api/v1/instructors/' + fixture.instructor.id + '/absences'
+  async function open() {
+    await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+    await editor.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+  }
+  async function save() {
+    page.once('dialog', dialog => dialog.accept())
+    const pending = responseFor(page, path, 'PUT')
+    await editor.getByRole('button', { name: 'Zapisz nieobecności' }).click()
+    expect((await pending).status()).toBe(200)
+    await expect(editor.getByRole('status')).toContainText('Nieobecności zapisane')
+  }
+  await open()
+  await editor.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+  const row = editor.getByTestId('absence-interval')
+  await row.getByLabel('Początek nieobecności').fill(day + 'T09:00')
+  await row.getByLabel('Koniec nieobecności').fill(day + 'T12:00')
+  await save()
+  await page.reload()
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  await open()
+  await expect(row.getByLabel('Początek nieobecności')).toHaveValue(day + 'T09:00')
+  await expect(row.getByLabel('Koniec nieobecności')).toHaveValue(day + 'T12:00')
+  await panel.getByRole('button', { name: 'Zamknij nieobecności' }).click()
+  await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+  const detail = panel.getByTestId('availability-detail')
+  await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+  await detail.getByLabel('Początek terminu').fill(day + 'T10:00')
+  await detail.getByLabel('Koniec terminu').fill(day + 'T11:00')
+  const rejected = responseFor(page, '/api/v1/availability-slots', 'POST')
+  await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+  expect((await rejected).status()).toBe(409)
+  await expect(panel.getByRole('alert')).toBeVisible()
+  await panel.getByRole('button', { name: 'Odśwież terminy' }).click()
+  await open()
+  await row.getByRole('button', { name: 'Usuń nieobecność' }).click()
+  await save()
+  expect(await getJson(page, path)).toEqual({ intervals: [] })
+})
