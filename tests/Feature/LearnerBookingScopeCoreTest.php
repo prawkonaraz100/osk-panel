@@ -1193,6 +1193,16 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
+    public function test_global_booking_switch_fails_closed_when_configuration_is_missing(): void
+    {
+        config(['learner_booking.enabled' => null]);
+
+        $this->assertFalse(app(LearnerBookingFeatureAccess::class)->globalEnabled());
+
+        config(['learner_booking.enabled' => false]);
+        $this->assertFalse(app(LearnerBookingFeatureAccess::class)->globalEnabled());
+    }
+
     public function test_global_booking_switch_is_an_emergency_kill_switch_over_the_default_off_tenant_preference(): void
     {
         $this->assertTrue(config('learner_booking.enabled'));
