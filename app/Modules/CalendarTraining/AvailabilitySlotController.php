@@ -57,6 +57,30 @@ final class AvailabilitySlotController
             ->header('ETag', $this->slots->etag($result['body']));
     }
 
+    public function weeklyTemplate(Request $request, string $instructorId, InstructorWeeklyTemplateService $templates): JsonResponse
+    {
+        return response()->json($templates->read($this->sessionId($request), $instructorId));
+    }
+
+    public function replaceWeeklyTemplate(Request $request, string $instructorId, InstructorWeeklyTemplateService $templates): JsonResponse
+    {
+        /** @var array{intervals:list<array{day:int,start:string,end:string}>} $input */
+        $input = $this->validatedInput($request->all(), [
+            'intervals' => ['present', 'array', 'list', 'max:28'],
+            'intervals.*' => ['required', 'array:day,start,end'],
+            'intervals.*.day' => ['required', 'integer', 'min:1', 'max:7'],
+            'intervals.*.start' => ['required', 'date_format:H:i'],
+            'intervals.*.end' => ['required', 'date_format:H:i'],
+        ]);
+        $intervals = array_map(static fn (array $interval): array => [
+            'day' => (int) $interval['day'],
+            'start' => $interval['start'],
+            'end' => $interval['end'],
+        ], $input['intervals']);
+
+        return response()->json($templates->replace($this->sessionId($request), $instructorId, $intervals, $this->requestId($request)));
+    }
+
     public function generateWeekly(Request $request, WeeklyAvailabilityService $weekly): JsonResponse
     {
         /** @var array{instructor_id:string,vehicle_id?:?string,location_id?:?string,starts_at:string,ends_at:string,weeks:int} $input */
