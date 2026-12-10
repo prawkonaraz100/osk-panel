@@ -32,6 +32,6 @@ final class OrganizationFinancialReportsUiContractTest extends TestCase
         $this->assertStringContainsString('data-testid="category-breakdown"', $workspace);
         $this->assertStringContainsString('function exportCsv(): void', $workspace);
         $this->assertStringContainsString('anchor.download = \'raport-finansowy-osk-\'', $workspace);
-        $this->assertStringContainsString('not accounting profit', $workspace);
+        $this->assertStringContainsString('nie rachunek zysków i strat', $workspace);
     }
 }
