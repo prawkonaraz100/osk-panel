@@ -266,3 +266,71 @@ paths:
                   data: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/AuditLogEntry' } }
                   meta: { $ref: '../openapi-components-v1.yaml#/components/schemas/PaginationMeta' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /organization/financial-report:
+    get:
+      tags: [Dashboard]
+      operationId: organizationFinancialReportGet
+      x-requirement-id: organization_financial_report.get
+      x-permission: student_finance.view + organization_expenses.view
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Organization cash movement summary, based on received student payments and incurred OSK expenses; not an accounting profit statement
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [period, currency, received, expenses, net_cash_flow, monthly, expenses_by_category, definitions]
+                properties:
+                  period:
+                    type: object
+                    required: [from, to, timezone]
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date }
+                      timezone: { type: string, const: Europe/Warsaw }
+                  currency: { type: string, const: PLN }
+                  received:
+                    type: object
+                    properties:
+                      amount_minor: { type: integer, minimum: 0 }
+                  expenses:
+                    type: object
+                    properties:
+                      amount_minor: { type: integer, minimum: 0 }
+                  net_cash_flow:
+                    type: object
+                    properties:
+                      amount_minor: { type: integer }
+                  monthly:
+                    type: array
+                    items:
+                      type: object
+                      required: [month, received_minor, expenses_minor, net_cash_flow_minor]
+                      properties:
+                        month: { type: string, pattern: '^\\d{4}-\\d{2}$' }
+                        received_minor: { type: integer, minimum: 0 }
+                        expenses_minor: { type: integer, minimum: 0 }
+                        net_cash_flow_minor: { type: integer }
+                  expenses_by_category:
+                    type: array
+                    items:
+                      type: object
+                      required: [category, amount_minor, entries]
+                      properties:
+                        category: { type: string }
+                        amount_minor: { type: integer, minimum: 0 }
+                        entries: { type: integer, minimum: 0 }
+                  definitions:
+                    type: object
+                    additionalProperties: { type: string }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

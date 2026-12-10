@@ -1,0 +1,41 @@
+# Organization financial reporting — cash movement
+
+Date: 2026-12-10
+
+Status: implementation candidate.
+
+## Purpose
+
+Provide an organization-wide, read-only view of cash movement from two existing ledgers. This is an operational management report, not a bookkeeping, tax, invoice, or statutory profit-and-loss product.
+
+## Source-of-truth and date semantics
+
+- Received: non-reversed records from `student_payments`, grouped and filtered by `paid_at` in `Europe/Warsaw`.
+- Exclude payments whose parent charge is cancelled. The normal ledger lifecycle already requires active payments to be reversed before charge cancellation; the report also fails closed by excluding cancelled parent charges.
+- Expenses: non-cancelled `organization_expenses`, grouped and filtered by `incurred_on`.
+- Include period boundaries (`from` and `to`) inclusively.
+- Return monthly zero-filled series and expense category totals.
+- Currency is PLN, matching both currently supported OSK ledgers.
+- Amounts remain integer grosze. No floating-point money arithmetic.
+
+## Authorization
+
+The report requires both organization-scoped permissions:
+- `student_finance.view`
+- `organization_expenses.view`
+
+Both permissions are checked server-side against the active membership and its organization scope. A user with only one permission cannot infer the other ledger's totals.
+
+## Output semantics
+
+- `received`: sum of included payments.
+- `expenses`: sum of included expense records.
+- `net_cash_flow`: received minus expenses.
+- `monthly`: month-level received, expenses and net cash flow.
+- `expenses_by_category`: amount and record count per category.
+
+The response explicitly labels net cash flow as not accounting profit or a statutory financial statement. It does not infer revenue from charges created, does not include platform purchase history, and does not treat course receivables as cash received.
+
+## Boundaries
+
+Deferred: invoices, VAT, accrual accounting, payroll obligations, depreciation, supplier balances, bank reconciliation, export and accounting-grade P&L. These require separate domain decisions and must not be approximated by this report.

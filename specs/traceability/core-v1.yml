@@ -54,6 +54,19 @@ modules:
   organization_expenses:
     domain: OSK expense ledger
     authority: organization_expenses
+  organization_financial_reports:
+    domain: OSK financial reporting projection
+    authority: student_payments + organization_expenses
+    api_requirements:
+      - organization_financial_report.get
+    permissions:
+      - student_finance.view
+      - organization_expenses.view
+    invariants:
+      - received_amounts_use_paid_at_and_exclude_reversed_payments
+      - expenses_use_incurred_on_and_exclude_cancelled_expenses
+      - report_net_cash_flow_is_not_accounting_profit
+      - tenant_scope_and_both_view_permissions_are_required
   auth_identity:
     documentation_status: CONTRACT_READY
     evidence:

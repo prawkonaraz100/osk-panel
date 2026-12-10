@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Modules\OrganizationFinancialReports;
+
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
+
+final class OrganizationFinancialReportService
+{
+    public function __construct(private readonly TenantAuthorizer $authorizer) {}
+
+    /** @return array<string,mixed> */
+    public function report(string $sessionId, string $from, string $to): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'student_finance.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
+
+        $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+        $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+        if ($start === false || $end === false || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
+            throw new \InvalidArgumentException('A valid inclusive report date range is required.');
+        }
+
+        $payments = DB::table('student_payments as p')
+            ->join('student_charges as c', function ($join): void {
+                $join->on('c.organization_id', '=', 'p.organization_id')
+                    ->on('c.id', '=', 'p.charge_id')
+                    ->on('c.student_id', '=', 'p.student_id');
+            })
+            ->where('p.organization_id', $organizationId)
+            ->whereNull('p.reversed_at')
+            ->whereNull('c.cancelled_at')
+            ->whereRaw("(p.paid_at AT TIME ZONE 'Europe/Warsaw')::date >= ?", [$from])
+            ->whereRaw("(p.paid_at AT TIME ZONE 'Europe/Warsaw')::date <= ?", [$to]);
+
+        $received = (int) (clone $payments)->sum('p.amount_minor');
+
+        $expenses = DB::table('organization_expenses')
+            ->where('organization_id', $organizationId)
+            ->whereNull('cancelled_at')
+            ->whereBetween('incurred_on', [$from, $to]);
+
+        $spent = (int) (clone $expenses)->sum('amount_minor');
+
+        $receivedByMonth = (clone $payments)
+            ->selectRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor")
+            ->groupByRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM')")
+            ->pluck('amount_minor', 'month');
+
+        $expensesByMonth = (clone $expenses)
+            ->selectRaw("to_char(incurred_on, 'YYYY-MM') AS month, SUM(amount_minor) AS amount_minor")
+            ->groupByRaw("to_char(incurred_on, 'YYYY-MM')")
+            ->pluck('amount_minor', 'month');
+
+        $byCategory = (clone $expenses)
+            ->selectRaw('category, SUM(amount_minor) AS amount_minor, COUNT(*) AS entries')
+            ->groupBy('category')
+            ->orderBy('category')
+            ->get()
+            ->map(static fn (object $row): array => [
+                'category' => (string) $row->category,
+                'amount_minor' => (int) $row->amount_minor,
+                'entries' => (int) $row->entries,
+            ])->all();
+
+        $monthly = [];
+        $cursor = $start->modify('first day of this month');
+        $last = $end->modify('first day of this month');
+        while ($cursor <= $last) {
+            $month = $cursor->format('Y-m');
+            $monthReceived = (int) ($receivedByMonth[$month] ?? 0);
+            $monthExpenses = (int) ($expensesByMonth[$month] ?? 0);
+            $monthly[] = [
+                'month' => $month,
+                'received_minor' => $monthReceived,
+                'expenses_minor' => $monthExpenses,
+                'net_cash_flow_minor' => $monthReceived - $monthExpenses,
+            ];
+            $cursor = $cursor->modify('+1 month');
+        }
+
+        return [
+            'period' => ['from' => $from, 'to' => $to, 'timezone' => 'Europe/Warsaw'],
+            'currency' => 'PLN',
+            'received' => ['amount_minor' => $received],
+            'expenses' => ['amount_minor' => $spent],
+            'net_cash_flow' => ['amount_minor' => $received - $spent],
+            'monthly' => $monthly,
+            'expenses_by_category' => $byCategory,
+            'definitions' => [
+                'received' => 'Non-reversed student payments grouped by paid_at; cancelled charges are excluded.',
+                'expenses' => 'Non-cancelled organization expenses grouped by incurred_on.',
+                'net_cash_flow' => 'Received student payments minus recorded organization expenses; this is not accounting profit or a statutory financial statement.',
+            ],
+        ];
+    }
+}
