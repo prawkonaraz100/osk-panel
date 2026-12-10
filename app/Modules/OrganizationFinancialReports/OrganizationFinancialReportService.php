@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Modules\\OrganizationFinancialReports;
+namespace App\Modules\OrganizationFinancialReports;
 
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use DateTimeImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use Illuminate\Support\Facades\DB;
 
 final class OrganizationFinancialReportService
 {
@@ -21,7 +21,7 @@ final class OrganizationFinancialReportService
         $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
         $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
         if ($start === false || $end === false || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
-            throw new \\InvalidArgumentException('A valid inclusive report date range is required.');
+            throw new \InvalidArgumentException('A valid inclusive report date range is required.');
         }
 
         $payments = DB::table('student_payments as p')
@@ -33,8 +33,8 @@ final class OrganizationFinancialReportService
             ->where('p.organization_id', $organizationId)
             ->whereNull('p.reversed_at')
             ->whereNull('c.cancelled_at')
-            ->whereDate('p.paid_at', '>=', $from)
-            ->whereDate('p.paid_at', '<=', $to);
+            ->whereRaw("(p.paid_at AT TIME ZONE 'Europe/Warsaw')::date >= ?", [$from])
+            ->whereRaw("(p.paid_at AT TIME ZONE 'Europe/Warsaw')::date <= ?", [$to]);
 
         $received = (int) (clone $payments)->sum('p.amount_minor');
 
@@ -46,8 +46,8 @@ final class OrganizationFinancialReportService
         $spent = (int) (clone $expenses)->sum('amount_minor');
 
         $receivedByMonth = (clone $payments)
-            ->selectRaw("to_char(p.paid_at, 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor")
-            ->groupByRaw("to_char(p.paid_at, 'YYYY-MM')")
+            ->selectRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor")
+            ->groupByRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM')")
             ->pluck('amount_minor', 'month');
 
         $expensesByMonth = (clone $expenses)
