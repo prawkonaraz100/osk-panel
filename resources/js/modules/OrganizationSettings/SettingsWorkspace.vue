@@ -78,6 +78,54 @@ async function saveNotificationPreferences(): Promise<void> {
   }
 }
 
+type FinanceReminderSettings = { version: number; enabled: boolean }
+const financeReminders = ref<FinanceReminderSettings | null>(null)
+const financeReminderError = ref('')
+const financeReminderLoading = ref(false)
+
+async function loadFinanceReminders(): Promise<void> {
+  financeReminderLoading.value = true
+  financeReminderError.value = ''
+  financeReminders.value = null
+  try {
+    financeReminders.value = (await api<FinanceReminderSettings>('/api/v1/organization/settings/finance-reminders')).data
+  } catch (cause) {
+    if (!(cause instanceof ApiError && [401, 403, 404].includes(cause.status))) {
+      financeReminderError.value = describeError(cause)
+    }
+  } finally {
+    financeReminderLoading.value = false
+  }
+}
+
+async function updateFinanceReminders(): Promise<void> {
+  const current = financeReminders.value
+  if (!current || saving.value || financeReminderLoading.value) return
+  const enabled = !current.enabled
+  if (!window.confirm(enabled
+    ? 'Włączyć ustawienie przypomnień finansowych dla tej szkoły? Nie uruchamia to jeszcze wysyłki wiadomości.'
+    : 'Wyłączyć przypomnienia finansowe dla tej szkoły?')) return
+  saving.value = true
+  financeReminderError.value = ''
+  notice.value = ''
+  try {
+    const response = await api<FinanceReminderSettings>('/api/v1/organization/settings/finance-reminders', {
+      method: 'PUT',
+      headers: { 'If-Match': `"v${current.version}"` },
+      body: JSON.stringify({ enabled }),
+    })
+    financeReminders.value = response.data
+    // Do not advance a stale profile form's version: only advance when both
+    // projections originally described the same organization settings revision.
+    if (version.value === current.version) version.value = response.data.version
+    notice.value = enabled ? 'Ustawienie przypomnień finansowych zostało włączone.' : 'Przypomnienia finansowe zostały wyłączone.'
+  } catch (cause) {
+    financeReminderError.value = describeError(cause)
+  } finally {
+    saving.value = false
+  }
+}
+
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -152,6 +200,7 @@ async function loadSettings(): Promise<void> {
   try {
     const response = await api<SettingsProjection>('/api/v1/organization/settings')
     applyProjection(response.data)
+    await loadFinanceReminders()
   } catch (cause) {
     error.value = describeError(cause)
   } finally {
@@ -225,6 +274,7 @@ async function saveSettings(): Promise<void> {
       body: JSON.stringify(payload),
     })
     applyProjection(response.data)
+    await loadFinanceReminders()
     notice.value = 'Ustawienia zostały zapisane.'
   } catch (cause) {
     error.value = describeError(cause)
@@ -255,6 +305,7 @@ async function updateLearnerBooking(): Promise<void> {
     })
     version.value = response.data.version
     learnerBooking.value = response.data.learner_booking
+    await loadFinanceReminders()
     notice.value = nextEnabled
       ? 'Rezerwacje kursantów zostały włączone dla tej szkoły.'
       : 'Rezerwacje kursantów zostały wyłączone dla tej szkoły.'
@@ -416,6 +467,56 @@ onMounted(loadNotificationPreferences)
             Zapisz preferencje
           </button>
         </section>
+        <section
+          v-if="financeReminders || financeReminderError"
+          class="settings-card"
+          data-testid="finance-reminder-settings"
+        >
+          <header class="settings-card-head">
+            <div>
+              <span>Finanse OSK</span>
+              <h2>Przypomnienia o płatnościach</h2>
+            </div>
+            <span
+              v-if="financeReminders"
+              class="status-pill"
+              :class="financeReminders.enabled ? 'success' : 'muted'"
+            >
+              {{ financeReminders.enabled ? 'Włączone' : 'Wyłączone' }}
+            </span>
+          </header>
+          <p class="settings-explanation">
+            Ustawienie dotyczy tylko tej szkoły i domyślnie jest wyłączone.
+            Mechanizm dostarczania przypomnień nie jest jeszcze dostępny.
+            Ten przełącznik nie wysyła wiadomości SMS ani e-mail.
+          </p>
+          <p
+            v-if="financeReminderError"
+            role="alert"
+          >
+            {{ financeReminderError }}
+          </p>
+          <button
+            v-if="financeReminders"
+            class="button"
+            :class="financeReminders.enabled ? 'ghost' : 'primary'"
+            type="button"
+            :disabled="saving || financeReminderLoading || !!financeReminderError"
+            @click="updateFinanceReminders"
+          >
+            {{ financeReminders.enabled ? 'Wyłącz przypomnienia finansowe' : 'Włącz przypomnienia finansowe' }}
+          </button>
+          <button
+            v-if="financeReminderError"
+            class="button ghost"
+            type="button"
+            :disabled="saving || financeReminderLoading"
+            @click="loadFinanceReminders"
+          >
+            Wczytaj ustawienie przypomnień ponownie
+          </button>
+        </section>
+
         <section class="settings-card settings-booking-card">
           <header class="settings-card-head">
             <div>
