@@ -91,5 +91,5 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   expect(cancelled.request().headers()['idempotency-key']).toBeTruthy()
   expect(cancelled.request().postDataJSON()).toEqual({ reason: 'Błędnie wprowadzony koszt' })
   await expect(page.getByTestId('expense-row-' + expense.id)).toHaveCount(0)
-  await expect(page.getByRole('status')).toContainText('Wydatek został anulowany')
+  await expect(page.locator('.notice.success')).toContainText('Wydatek został anulowany')
 })
