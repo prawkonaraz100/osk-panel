@@ -182,6 +182,17 @@ permission_groups:
     - organization_expenses.view
     - organization_expenses.manage
 
+  sales_crm:
+    - sales_leads.view
+    - sales_leads.create
+    - sales_leads.edit
+    - sales_leads.assign
+    - sales_leads.transition
+    - sales_leads.convert
+    - sales_leads.archive
+    - sales_lead_tasks.view
+    - sales_lead_tasks.manage
+
   platform_purchases:
     - purchases.view
     - purchases.create
@@ -332,6 +343,16 @@ permission_scope_profile_by_code:
   student_finance.cancel_charge: student_scoped
   student_finance.record_payment: student_scoped
   student_finance.reverse_payment: student_scoped
+
+  sales_leads.view: organization_only
+  sales_leads.create: organization_only
+  sales_leads.edit: organization_only
+  sales_leads.assign: organization_only
+  sales_leads.transition: organization_only
+  sales_leads.convert: organization_only
+  sales_leads.archive: organization_only
+  sales_lead_tasks.view: organization_only
+  sales_lead_tasks.manage: organization_only
 
   purchases.view: organization_only
   purchases.create: organization_only
