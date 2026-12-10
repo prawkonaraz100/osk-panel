@@ -51,6 +51,9 @@ global_rules:
       - contract_policy_integration_and_representative_e2e_tests
 
 modules:
+  organization_expenses:
+    domain: OSK expense ledger
+    authority: organization_expenses
   auth_identity:
     documentation_status: CONTRACT_READY
     evidence:

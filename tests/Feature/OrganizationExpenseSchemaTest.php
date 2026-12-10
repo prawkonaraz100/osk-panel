@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Modules\OrganizationExpenses\OrganizationExpenseService;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -61,6 +64,64 @@ final class OrganizationExpenseSchemaTest extends TestCase
             ]);
             $this->assertSame(15000, (int) DB::table('organization_expenses')->where('id', $id)->value('amount_minor'));
             $this->reject(fn () => DB::table('organization_expenses')->where('id', $id)->update(['cancellation_reason' => 'Zmiana']));
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_expense_service_is_tenant_scoped_audited_and_requires_separate_permissions(): void
+    {
+        FoundationSchema::reset();
+        DB::beginTransaction();
+        try {
+            $plan = app(Stage5OrganizationExpensesMigrationPlan::class);
+            $plan->validate();
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:organization-expenses:controlled', [
+                    '--plan' => $plan->identity(),
+                    '--execution' => $plan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+            }
+            $owner = FoundationSchema::actor();
+            FoundationSchema::grant($owner['membership_id'], 'organization_expenses.view', ['organization']);
+            FoundationSchema::grant($owner['membership_id'], 'organization_expenses.manage', ['organization']);
+            $service = app(OrganizationExpenseService::class);
+            $created = $service->create($owner['session_id'], [
+                'category' => 'fuel', 'description' => 'Tankowanie pojazdu',
+                'amount_minor' => 24500, 'incurred_on' => '2026-12-10',
+            ], (string) Str::uuid7());
+            $this->assertSame(24500, $created['amount']['amount_minor']);
+            $this->assertCount(1, $service->list($owner['session_id']));
+
+            $viewer = FoundationSchema::actor();
+            FoundationSchema::grant($viewer['membership_id'], 'organization_expenses.view', ['organization']);
+            try {
+                $service->create($viewer['session_id'], [
+                    'category' => 'fuel',
+                    'description' => 'Brak uprawnienia',
+                    'amount_minor' => 1000,
+                    'incurred_on' => '2026-12-10',
+                ], (string) Str::uuid7());
+                $this->fail('Viewing expenses must not grant permission to create them.');
+            } catch (AuthorizationException) {
+                $this->assertCount(1, $service->list($owner['session_id']));
+            }
+
+            $foreign = FoundationSchema::actor();
+            FoundationSchema::grant($foreign['membership_id'], 'organization_expenses.view', ['organization']);
+            FoundationSchema::grant($foreign['membership_id'], 'organization_expenses.manage', ['organization']);
+            $this->assertCount(0, $service->list($foreign['session_id']));
+            $cancelled = $service->cancel($owner['session_id'], $created['id'], 'Błędny wpis', (string) Str::uuid7());
+            $this->assertSame($created['id'], $cancelled['id']);
+            $this->assertCount(0, $service->list($owner['session_id']));
+            try {
+                $service->cancel($foreign['session_id'], $created['id'], 'Próba obca', (string) Str::uuid7());
+                $this->fail('Cross-tenant expense cancellation must fail.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame('RESOURCE_NOT_FOUND', $exception->machineCode);
+            }
         } finally {
             DB::rollBack();
         }

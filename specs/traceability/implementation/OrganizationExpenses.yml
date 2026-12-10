@@ -1,0 +1,12 @@
+module: OrganizationExpenses
+core_traceability_modules:
+  - organization_expenses
+changed_scope:
+  - evidence: specs/database/organization-expenses-extension.yml
+    requirement: OSK expense entries are organization-scoped, PLN-only, audited and immutable except for one reasoned cancellation
+    domain_data: organization_expenses
+    api_use_case: organization-expenses.list/create/cancel
+    permission: organization_expenses.view/manage with organization scope
+    ui: deferred to next stage
+    acceptance_test: Tests\\Feature\\OrganizationExpenseSchemaTest
+    status: IMPLEMENTED
