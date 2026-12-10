@@ -98,6 +98,7 @@ test('learner books and cancels a published slot through the real self-service U
   const ownerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await ownerLogin).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
   await page.goto('/ustawienia')
   page.once('dialog', dialog => dialog.accept())
   const reenablement = responseFor(page, '/api/v1/organization/settings', 'PATCH')
