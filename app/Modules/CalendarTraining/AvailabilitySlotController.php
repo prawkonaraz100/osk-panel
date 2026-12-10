@@ -59,6 +59,7 @@ final class AvailabilitySlotController
 
     public function generateWeekly(Request $request, WeeklyAvailabilityService $weekly): JsonResponse
     {
+        /** @var array{instructor_id:string,vehicle_id?:?string,location_id?:?string,starts_at:string,ends_at:string,weeks:int} $input */
         $input = $this->validatedInput($request->all(), [
             'instructor_id' => ['required', 'uuid'],
             'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
