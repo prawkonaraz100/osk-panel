@@ -57,6 +57,33 @@ final class AvailabilitySlotController
             ->header('ETag', $this->slots->etag($result['body']));
     }
 
+    public function generateWeekly(Request $request, WeeklyAvailabilityService $weekly): JsonResponse
+    {
+        $input = $this->validatedInput($request->all(), [
+            'instructor_id' => ['required', 'uuid'],
+            'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'location_id' => ['sometimes', 'nullable', 'uuid'],
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date'],
+            'weeks' => ['required', 'integer', 'min:1', 'max:12'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $actor = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $result = $this->idempotency->execute(
+            $actor['organization_id'],
+            'availability.generate_weekly',
+            $this->idempotencyKey($request),
+            ['membership_id' => $actor['id'], ...$input],
+            function () use ($sessionId, $input, $request, $weekly, $actor): array {
+                $body = $weekly->generate($sessionId, $input, $this->requestId($request));
+
+                return ['status' => 201, 'resource_type' => 'organization', 'resource_id' => $actor['organization_id'], 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function update(Request $request, string $slotId): JsonResponse
     {
         /** @var array{instructor_id?:?string,vehicle_id?:?string,location_id?:?string,starts_at?:string,ends_at?:string} $input */

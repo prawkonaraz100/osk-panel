@@ -25,6 +25,26 @@ final class AvailabilitySlotCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_weekly_generation_skips_existing_slots_and_is_idempotent(): void
+    {
+        $fixture = $this->fixture();
+        $payload = [...$this->slotPayload($fixture['instructor']['id']), 'weeks' => 3];
+        $this->slots()->create($fixture['actor']['session_id'], $this->slotPayload($fixture['instructor']['id']), (string) Str::uuid7());
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+        $key = (string) Str::uuid7();
+        $response = $this->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/availability-slots/generate-weekly', $payload)
+            ->assertCreated()->assertJsonCount(2, 'created')->assertJsonPath('skipped', 1);
+        $this->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/availability-slots/generate-weekly', $payload)
+            ->assertCreated()->assertExactJson($response->json());
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/availability-slots/generate-weekly', $payload)
+            ->assertCreated()->assertJsonCount(0, 'created')->assertJsonPath('skipped', 3);
+        $this->assertDatabaseCount('availability_slots', 3);
+        $this->assertDatabaseCount('calendar_resource_claims', 0);
+    }
+
     public function test_learner_booking_resource_locks_require_transaction_and_do_not_create_claims(): void
     {
         $fixture = $this->fixture();
