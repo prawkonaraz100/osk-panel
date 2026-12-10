@@ -9,6 +9,9 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * @phpstan-type ExpenseRow object{id:string,category:string,description:string,amount_minor:int|string,currency:string,incurred_on:string,created_at:string}
+ */
 final class OrganizationExpenseService
 {
     private const CATEGORIES = [
@@ -59,10 +62,10 @@ final class OrganizationExpenseService
             $query->where('category', $category);
         }
 
-        return $query->limit(500)
-            ->get()
-            ->map(fn (object $row): array => $this->present($row))
-            ->all();
+        /** @var Collection<int, ExpenseRow> $rows */
+        $rows = $query->limit(500)->get();
+
+        return array_values($rows->map(fn (object $row): array => $this->present($row))->all());
     }
 
     /**
@@ -124,7 +127,10 @@ final class OrganizationExpenseService
                 ['fields' => ['category', 'amount_minor', 'currency', 'incurred_on'], 'state' => 'active'],
             );
 
-            return $this->present(DB::table('organization_expenses')->where('id', $id)->firstOrFail());
+            /** @var ExpenseRow $row */
+            $row = DB::table('organization_expenses')->where('id', $id)->firstOrFail();
+
+            return $this->present($row);
         });
     }
 
@@ -181,11 +187,17 @@ final class OrganizationExpenseService
                 $reason,
             );
 
-            return $this->present(DB::table('organization_expenses')->where('id', $expenseId)->firstOrFail());
+            /** @var ExpenseRow $row */
+            $row = DB::table('organization_expenses')->where('id', $expenseId)->firstOrFail();
+
+            return $this->present($row);
         });
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @param  ExpenseRow  $row
+     * @return array<string,mixed>
+     */
     private function present(object $row): array
     {
         return [
