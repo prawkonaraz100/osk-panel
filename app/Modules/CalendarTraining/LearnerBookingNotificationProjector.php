@@ -10,7 +10,10 @@ final class LearnerBookingNotificationProjector
 {
     public const TYPES = ['learner_booking.booked', 'learner_booking.cancelled', 'learner_booking.reminder'];
 
-    public function __construct(private readonly LearnerBookingFeatureAccess $access) {}
+    public function __construct(
+        private readonly LearnerBookingFeatureAccess $access,
+        private readonly InstructorNotificationPreferences $preferences,
+    ) {}
 
     public function project(string $organizationId, string $eventId, string $slotId): void
     {
@@ -57,7 +60,7 @@ final class LearnerBookingNotificationProjector
             ->whereNull('l.unlinked_at')->whereNull('s.archived_at')
             ->where('m.status', 'active')->where('u.status', 'active')
             ->first(['m.id', 'm.user_id']);
-        if ($recipient === null) {
+        if ($recipient === null || ! $this->preferences->allows($organizationId, (string) $recipient->id, $type)) {
             return;
         }
 

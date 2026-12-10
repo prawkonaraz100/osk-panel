@@ -173,6 +173,29 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->assertNotNull(DB::table('notifications')->where('id', $notice)->value('read_at'));
     }
 
+    public function test_instructor_preferences_are_independent_per_membership_and_notice_type(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::member($actor['organization_id']);
+        $foreign = FoundationSchema::actor();
+        $preferences = app(\App\Modules\CalendarTraining\InstructorNotificationPreferences::class);
+        $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
+
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->update([
+            'preferences' => json_encode([
+                'instructor_notifications' => [
+                    $actor['membership_id'] => ['booked' => false, 'reminder' => false],
+                ],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.booked'));
+        $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
+        $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.cancelled'));
+        $this->assertTrue($preferences->allows($actor['organization_id'], $other, 'learner_booking.booked'));
+        $this->assertTrue($preferences->allows($foreign['organization_id'], $foreign['membership_id'], 'learner_booking.booked'));
+    }
+
     private function sourceEvent(string $organizationId, string $eventType): string
     {
         $id = (string) Str::uuid7();
