@@ -12,6 +12,7 @@ final class WeeklyAvailabilityService
         private readonly AvailabilityScopeAuthorizer $scope,
         private readonly AvailabilitySlotService $slots,
         private readonly ScheduleClaimService $claims,
+        private readonly InstructorAbsenceService $absences,
     ) {}
 
     /**
@@ -47,7 +48,7 @@ final class WeeklyAvailabilityService
             for ($week = 0; $week < $input['weeks']; $week++) {
                 $from = $start->addWeeks($week)->toIso8601String();
                 $to = $end->addWeeks($week)->toIso8601String();
-                $occupied = false;
+                $occupied = $this->absences->overlaps($organizationId, $input['instructor_id'], $from, $to);
                 foreach ($resources as $column => $id) {
                     $claimed = DB::table('calendar_resource_claims')->where('organization_id', $organizationId)
                         ->where($column, $id)->where('starts_at', '<', $to)->where('ends_at', '>', $from)->exists();

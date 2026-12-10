@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Modules\CalendarTraining;
+
+use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+final class InstructorAbsenceService
+{
+    public function __construct(
+        private readonly AvailabilityScopeAuthorizer $scope,
+        private readonly AtomicAuditOutbox $audit,
+    ) {}
+
+    /** @return array{intervals:list<array{starts_at:string,ends_at:string}>} */
+    public function read(string $sessionId, string $instructorId): array
+    {
+        $actor = $this->scope->requireCreate($sessionId, $instructorId);
+        $this->assertInstructor($actor['organization_id'], $instructorId);
+
+        return ['intervals' => $this->intervals($actor['organization_id'], $instructorId)];
+    }
+
+    /** @return list<array{starts_at:string,ends_at:string}> */
+    private function intervals(string $organizationId, string $instructorId): array
+    {
+        $raw = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
+        $preferences = json_decode((string) ($raw ?? '{}'), true);
+
+        return $preferences['instructor_absences'][$instructorId] ?? [];
+    }
+
+    public function overlaps(string $organizationId, string $instructorId, string $from, string $to): bool
+    {
+        foreach ($this->intervals($organizationId, $instructorId) as $interval) {
+            if (CarbonImmutable::parse($interval['starts_at']) < CarbonImmutable::parse($to)
+                && CarbonImmutable::parse($interval['ends_at']) > CarbonImmutable::parse($from)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<array{starts_at:string,ends_at:string}>  $intervals
+     * @return array{intervals:list<array{starts_at:string,ends_at:string}>}
+     */
+    public function replace(string $sessionId, string $instructorId, array $intervals, string $requestId): array
+    {
+        $snapshot = $this->scope->requireCreate($sessionId, $instructorId);
+        if (count($intervals) > 100) {
+            throw ResourceDomainException::rule('At most 100 absence intervals are allowed.');
+        }
+        foreach ($intervals as &$interval) {
+            $start = CarbonImmutable::parse($interval['starts_at'])->utc();
+            $end = CarbonImmutable::parse($interval['ends_at'])->utc();
+            if ($start >= $end) {
+                throw ResourceDomainException::rule('An absence requires a positive interval.');
+            }
+            $interval = ['starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String()];
+        }
+        unset($interval);
+        usort($intervals, static fn (array $a, array $b): int => $a['starts_at'] <=> $b['starts_at']);
+
+        return DB::transaction(function () use ($sessionId, $instructorId, $intervals, $requestId, $snapshot): array {
+            $organizationId = $snapshot['organization_id'];
+            DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
+            $actor = $this->scope->requireCreate($sessionId, $instructorId);
+            if ($actor['organization_id'] !== $organizationId || $actor['id'] !== $snapshot['id']) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertInstructor($organizationId, $instructorId);
+            $settings = DB::table('organization_settings')->where('organization_id', $organizationId)->lockForUpdate()->firstOrFail();
+            $preferences = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
+            $before = $preferences['instructor_absences'][$instructorId] ?? [];
+            if ($before === $intervals) {
+                return ['intervals' => $intervals];
+            }
+            foreach ($intervals as $interval) {
+                foreach (['availability_slots', 'calendar_resource_claims'] as $table) {
+                    $query = DB::table($table)->where('organization_id', $organizationId)
+                        ->where('instructor_id', $instructorId)
+                        ->where('starts_at', '<', $interval['ends_at'])->where('ends_at', '>', $interval['starts_at']);
+                    if ($table === 'availability_slots') {
+                        $query->whereIn('status', ['available', 'booked']);
+                    }
+                    if ($query->exists()) {
+                        throw ResourceDomainException::rule('Resolve existing availability or calendar conflicts before saving an absence.');
+                    }
+                }
+            }
+            $preferences['instructor_absences'][$instructorId] = $intervals;
+            $version = (int) $settings->version + 1;
+            DB::table('organization_settings')->where('organization_id', $organizationId)->update([
+                'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
+                'version' => $version,
+                'updated_at' => now(),
+            ]);
+            $this->audit->recordOrganizationEvent(
+                $organizationId, $actor['id'], $actor['user_id'],
+                'organization.settings.updated', 'organization', $organizationId, $requestId,
+                ['fields' => ['instructor_absences'], 'version' => (int) $settings->version],
+                ['fields' => ['instructor_absences'], 'version' => $version],
+            );
+
+            return ['intervals' => $intervals];
+        });
+    }
+
+    private function assertInstructor(string $organizationId, string $instructorId): void
+    {
+        if (! DB::table('staff_profiles')->where('organization_id', $organizationId)
+            ->where('id', $instructorId)->whereNull('archived_at')->exists()) {
+            throw ResourceDomainException::notFound();
+        }
+    }
+}

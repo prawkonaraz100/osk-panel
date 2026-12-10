@@ -25,6 +25,25 @@ final class AvailabilitySlotCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_absence_blocks_generation_and_rejects_existing_slot_conflicts(): void
+    {
+        $fixture = $this->fixture();
+        $id = $fixture['instructor']['id'];
+        $path = '/api/v1/instructors/'.$id.'/absences';
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+        $interval = ['starts_at' => '2026-09-14T07:00:00+00:00', 'ends_at' => '2026-09-14T10:00:00+00:00'];
+        $this->putJson($path, ['intervals' => [$interval]])->assertOk()->assertExactJson(['intervals' => [$interval]]);
+        $this->getJson($path)->assertOk()->assertExactJson(['intervals' => [$interval]]);
+        $payload = ['instructor_id' => $id, 'starts_at' => '2026-09-14T09:00:00+02:00', 'ends_at' => '2026-09-14T10:00:00+02:00', 'weeks' => 2];
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/availability-slots/generate-weekly', $payload)
+            ->assertCreated()->assertJsonCount(1, 'created')->assertJsonPath('skipped', 1);
+        $conflict = ['starts_at' => '2026-09-21T07:00:00+00:00', 'ends_at' => '2026-09-21T10:00:00+00:00'];
+        $this->putJson($path, ['intervals' => [$interval, $conflict]])->assertStatus(422);
+        $this->getJson($path)->assertOk()->assertExactJson(['intervals' => [$interval]]);
+        $this->assertDatabaseCount('availability_slots', 1);
+    }
+
     public function test_saved_template_generates_individual_slots_and_skips_duplicates(): void
     {
         $fixture = $this->fixture();
