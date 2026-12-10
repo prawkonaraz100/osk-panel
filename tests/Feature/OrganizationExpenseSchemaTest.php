@@ -69,7 +69,6 @@ final class OrganizationExpenseSchemaTest extends TestCase
         }
     }
 
-
     public function test_expense_service_is_tenant_scoped_audited_and_requires_separate_permissions(): void
     {
         FoundationSchema::reset();
