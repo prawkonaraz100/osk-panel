@@ -6,6 +6,8 @@ use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerBookingNotificationProjector;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Modules\StudentFinance\FinanceReminderService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 final class ActivityNotificationService
@@ -53,6 +55,10 @@ final class ActivityNotificationService
 
         if (! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
             $query->whereNotIn('type', LearnerBookingNotificationProjector::TYPES);
+        }
+
+        if (! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
+            $query->whereNotIn('type', FinanceReminderService::TYPES);
         }
 
         if ($unreadOnly) {
@@ -139,7 +145,7 @@ final class ActivityNotificationService
     {
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
 
-        return DB::transaction(function () use ($membership, $notificationId): array {
+        return DB::transaction(function () use ($membership, $notificationId, $sessionId): array {
             $row = DB::table('notifications')
                 ->where('id', $notificationId)
                 ->where('organization_id', $membership['organization_id'])
@@ -153,6 +159,11 @@ final class ActivityNotificationService
             }
             if (in_array((string) $row->type, LearnerBookingNotificationProjector::TYPES, true)
                 && ! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
+                throw ResourceDomainException::notFound();
+            }
+
+            if (in_array((string) $row->type, FinanceReminderService::TYPES, true)
+                && ! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
                 throw ResourceDomainException::notFound();
             }
 
@@ -180,6 +191,20 @@ final class ActivityNotificationService
 
             return $this->presentNotification($current);
         });
+    }
+
+    private function canReadFinanceReminders(string $sessionId, string $organizationId): bool
+    {
+        try {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'student_finance.view');
+        } catch (AuthorizationException) {
+            return false;
+        }
+
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $organizationId)->value('preferences'), true);
+
+        return is_array($preferences) && ($preferences['finance_reminders']['enabled'] ?? false) === true;
     }
 
     /** @return array<string,mixed> */

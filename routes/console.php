@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\CalendarTraining\LearnerBookingReminderService;
+use App\Modules\StudentFinance\FinanceReminderService;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationExecutionJournal;
 use App\Support\Migrations\MigrationPlan;
@@ -1991,3 +1992,13 @@ Artisan::command('booking:reminders', function (LearnerBookingReminderService $r
 Schedule::command('booking:reminders')
     ->everyFifteenMinutes()
     ->withoutOverlapping(30);
+
+Artisan::command('finance:reminders', function (FinanceReminderService $reminders): int {
+    $this->info('FINANCE_REMINDERS_CREATED='.$reminders->run());
+
+    return Command::SUCCESS;
+})->purpose('Project opt-in internal payment reminders for authorized OSK staff.');
+
+Schedule::command('finance:reminders')
+    ->hourly()
+    ->withoutOverlapping(60);
