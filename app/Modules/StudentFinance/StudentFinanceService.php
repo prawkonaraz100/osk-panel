@@ -432,6 +432,7 @@ final class StudentFinanceService
             ->whereNull('reversed_at')
             ->groupBy('organization_id', 'charge_id')
             ->selectRaw('organization_id, charge_id, SUM(amount_minor) AS paid_minor');
+
         return DB::table('student_charges as c')
             ->leftJoinSub($payments, 'p', function ($join): void {
                 $join->on('p.organization_id', '=', 'c.organization_id')

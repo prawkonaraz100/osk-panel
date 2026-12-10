@@ -153,12 +153,18 @@ onMounted(load)
       <h3>Kursanci z zaległościami</h3>
       <label>
         Filtruj kursantów
-        <input v-model="filter" type="search">
+        <input
+          v-model="filter"
+          type="search"
+        >
       </label>
       <p v-if="overdueLoading">
         Ładowanie zaległości…
       </p>
-      <p v-else-if="overdueError" role="alert">
+      <p
+        v-else-if="overdueError"
+        role="alert"
+      >
         Nie udało się pobrać zaległości.
       </p>
       <p v-else-if="!visibleRows.length">
@@ -174,7 +180,10 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in visibleRows" :key="row.student_id">
+          <tr
+            v-for="row in visibleRows"
+            :key="row.student_id"
+          >
             <td>{{ row.first_name }} {{ row.last_name }}</td>
             <td>{{ money(row.overdue_minor, 'PLN') }}</td>
             <td>{{ row.oldest_due_at }}</td>
