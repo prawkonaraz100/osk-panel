@@ -163,6 +163,10 @@ async function refresh(): Promise<void> {
     loading.value = false
   }
 }
+async function refreshAfterTemplateGeneration(): Promise<void> {
+  emit('changed')
+  await refresh()
+}
 function beginCreate(): void {
   if (busy.value) return
   resetSelection()
@@ -367,7 +371,10 @@ onMounted(() => {
     <WeeklyTemplateEditor
       v-if="templateOpen"
       :instructors="instructors"
+      :vehicles="vehicles"
+      :locations="locations"
       @busy="templateBusy = $event"
+      @changed="refreshAfterTemplateGeneration"
     />
     <p class="availability-note">
       Publikacja nie blokuje zasobów. Kolizje są sprawdzane przy rezerwacji. Anulowany termin nie wraca automatycznie do puli.

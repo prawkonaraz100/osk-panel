@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Interval = { day: number; start: string; end: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 
-defineProps<{ instructors: Instructor[] }>()
-const emit = defineEmits<{ busy: [value: boolean] }>()
+type Vehicle = { id: string; make: string; model: string; registration_number: string }
+type Location = { id: string; name: string }
+
+defineProps<{ instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[] }>()
+const emit = defineEmits<{ busy: [value: boolean]; changed: [] }>()
 const instructorId = ref('')
 const loadedId = ref('')
 const intervals = ref<Interval[]>([])
+const savedSnapshot = ref('')
+const dirty = computed(() => JSON.stringify(intervals.value) !== savedSnapshot.value)
+const from = ref('')
+const to = ref('')
+const duration = ref(60)
+const vehicleId = ref('')
+const locationId = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -31,6 +41,9 @@ async function load(): Promise<void> {
   if (busy.value) return
   loadedId.value = ''
   intervals.value = []
+  savedSnapshot.value = ''
+  vehicleId.value = ''
+  locationId.value = ''
   error.value = ''
   notice.value = ''
   if (!instructorId.value) return
@@ -38,6 +51,7 @@ async function load(): Promise<void> {
   try {
     const { data } = await api<{ intervals: Interval[] }>(path())
     intervals.value = data.intervals
+    savedSnapshot.value = JSON.stringify(data.intervals)
     loadedId.value = instructorId.value
   } catch (cause) {
     failure(cause)
@@ -65,12 +79,44 @@ async function save(): Promise<void> {
       body: JSON.stringify({ intervals: sorted }),
     })
     intervals.value = data.intervals
+    savedSnapshot.value = JSON.stringify(data.intervals)
     notice.value = 'Grafik tygodniowy zapisany.'
   } catch (cause) {
     failure(cause)
   } finally {
     setBusy(false)
   }
+}
+async function generate(): Promise<void> {
+  if (busy.value || dirty.value || !intervals.value.length || loadedId.value !== instructorId.value) return
+  error.value = ''
+  notice.value = ''
+  if (!from.value || !to.value || from.value > to.value
+    || (Date.parse(to.value) - Date.parse(from.value)) / 86400000 > 13
+    || !Number.isInteger(duration.value) || duration.value < 30 || duration.value > 180) {
+    error.value = 'Wybierz zakres do 14 dni i długość terminu od 30 do 180 minut.'
+    return
+  }
+  if (!window.confirm('Utworzyć terminy z zapisanego grafiku? Nie zostaną automatycznie udostępnione kursantom.')) return
+  setBusy(true)
+  let changed = false
+  try {
+    const { data } = await api<{ created: unknown[]; skipped: number }>(path() + '/generate', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({
+        from: from.value, to: to.value, duration_minutes: duration.value,
+        vehicle_id: vehicleId.value || null, location_id: locationId.value || null,
+      }),
+    })
+    notice.value = 'Utworzono: ' + data.created.length + '. Pominięto z powodu kolizji: ' + data.skipped + '.'
+    changed = data.created.length > 0
+  } catch (cause) {
+    failure(cause)
+  } finally {
+    setBusy(false)
+  }
+  if (changed) emit('changed')
 }
 </script>
 
@@ -170,6 +216,82 @@ async function save(): Promise<void> {
           type="submit"
         >
           Zapisz grafik
+        </button>
+      </fieldset>
+    </form>
+    <form
+      v-if="loadedId && loadedId === instructorId && intervals.length"
+      data-testid="template-generator"
+      @submit.prevent="generate"
+    >
+      <h3>Generowanie terminów z grafiku</h3>
+      <p v-if="dirty">
+        Najpierw zapisz zmiany grafiku.
+      </p>
+      <p>Zakres do 14 dni. Niepełne przedziały i kolizje są pomijane. Terminy nie są automatycznie udostępniane kursantom.</p>
+      <fieldset :disabled="busy || dirty">
+        <label>
+          Data od
+          <input
+            v-model="from"
+            type="date"
+            required
+          >
+        </label>
+        <label>
+          Data do
+          <input
+            v-model="to"
+            type="date"
+            required
+          >
+        </label>
+        <label>
+          Długość terminu (minuty)
+          <input
+            v-model.number="duration"
+            type="number"
+            min="30"
+            max="180"
+            step="1"
+            required
+          >
+        </label>
+        <label>
+          Pojazd generatora
+          <select v-model="vehicleId">
+            <option value="">
+              Bez pojazdu
+            </option>
+            <option
+              v-for="item in vehicles"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.make }} {{ item.model }} · {{ item.registration_number }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Lokalizacja generatora
+          <select v-model="locationId">
+            <option value="">
+              Bez lokalizacji
+            </option>
+            <option
+              v-for="item in locations"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.name }}
+            </option>
+          </select>
+        </label>
+        <button
+          class="button primary"
+          type="submit"
+        >
+          Generuj z grafiku
         </button>
       </fieldset>
     </form>
