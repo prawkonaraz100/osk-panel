@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\CalendarTraining\InstructorNotificationPreferences;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -171,6 +172,45 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson("/api/v1/notifications/{$notice}/read")->assertOk();
         $this->assertNotNull(DB::table('notifications')->where('id', $notice)->value('read_at'));
+    }
+
+    public function test_instructor_preferences_are_independent_per_membership_and_notice_type(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::member($actor['organization_id']);
+        $foreign = FoundationSchema::actor();
+        $preferences = app(InstructorNotificationPreferences::class);
+        $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
+
+        DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->update([
+            'preferences' => json_encode([
+                'instructor_notifications' => [
+                    $actor['membership_id'] => ['booked' => false, 'reminder' => false],
+                ],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.booked'));
+        $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
+        $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.cancelled'));
+        $this->assertTrue($preferences->allows($actor['organization_id'], $other, 'learner_booking.booked'));
+        $this->assertTrue($preferences->allows($foreign['organization_id'], $foreign['membership_id'], 'learner_booking.booked'));
+    }
+
+    public function test_notification_preferences_api_only_changes_current_membership(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $this->getJson('/api/v1/notifications/preferences')->assertOk()
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
+        $values = ['booked' => false, 'cancelled' => true, 'reminder' => false];
+        $this->putJson('/api/v1/notifications/preferences', [...$values, 'membership_id' => $other['membership_id']])->assertUnprocessable();
+        $this->putJson('/api/v1/notifications/preferences', $values)->assertOk()->assertExactJson($values);
+        $this->getJson('/api/v1/notifications/preferences')->assertOk()->assertExactJson($values);
+        $this->withSession(['auth_session_id' => $other['session_id']])
+            ->getJson('/api/v1/notifications/preferences')->assertOk()
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
     }
 
     private function sourceEvent(string $organizationId, string $eventType): string

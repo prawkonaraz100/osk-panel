@@ -48,6 +48,36 @@ type SettingsForm = {
   phone: string
 }
 
+type NotificationPreferences = { booked: boolean; cancelled: boolean; reminder: boolean }
+const notificationPreferences = ref<NotificationPreferences | null>(null)
+const preferenceError = ref('')
+const preferenceSaving = ref(false)
+
+async function loadNotificationPreferences(): Promise<void> {
+  try {
+    notificationPreferences.value = (await api<NotificationPreferences>('/api/v1/notifications/preferences')).data
+  } catch (cause) {
+    preferenceError.value = describeError(cause)
+  }
+}
+
+async function saveNotificationPreferences(): Promise<void> {
+  if (notificationPreferences.value === null || preferenceSaving.value) return
+  preferenceSaving.value = true
+  preferenceError.value = ''
+  try {
+    notificationPreferences.value = (await api<NotificationPreferences>('/api/v1/notifications/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(notificationPreferences.value),
+    })).data
+    notice.value = 'Preferencje powiadomień zostały zapisane.'
+  } catch (cause) {
+    preferenceError.value = describeError(cause)
+  } finally {
+    preferenceSaving.value = false
+  }
+}
+
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -257,6 +287,7 @@ function acceptedAt(value: string): string {
 }
 
 onMounted(loadSettings)
+onMounted(loadNotificationPreferences)
 </script>
 
 <template>
@@ -350,6 +381,41 @@ onMounted(loadSettings)
         v-else
         class="settings-grid"
       >
+        <section
+          v-if="notificationPreferences"
+          class="settings-card"
+        >
+          <h2>Moje powiadomienia o jazdach</h2>
+          <p>Preferencje dotyczą wyłącznie bieżącego OSK i nowych powiadomień.</p>
+          <fieldset :disabled="preferenceSaving">
+            <label><input
+              v-model="notificationPreferences.booked"
+              type="checkbox"
+            > Nowe rezerwacje</label>
+            <label><input
+              v-model="notificationPreferences.cancelled"
+              type="checkbox"
+            > Anulowane rezerwacje</label>
+            <label><input
+              v-model="notificationPreferences.reminder"
+              type="checkbox"
+            > Przypomnienia</label>
+          </fieldset>
+          <p
+            v-if="preferenceError"
+            role="alert"
+          >
+            {{ preferenceError }}
+          </p>
+          <button
+            class="button primary"
+            type="button"
+            :disabled="preferenceSaving"
+            @click="saveNotificationPreferences"
+          >
+            Zapisz preferencje
+          </button>
+        </section>
         <section class="settings-card settings-booking-card">
           <header class="settings-card-head">
             <div>

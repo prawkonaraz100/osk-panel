@@ -192,6 +192,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
 
     Route::get('/audit-logs', [ActivityNotificationController::class, 'auditLogsList']);
     Route::get('/activity', [ActivityNotificationController::class, 'activityList']);
+    Route::get('/notifications/preferences', [ActivityNotificationController::class, 'preferencesGet']);
+    Route::put('/notifications/preferences', [ActivityNotificationController::class, 'preferencesUpdate']);
     Route::get('/notifications', [ActivityNotificationController::class, 'notificationsList']);
     Route::post('/notifications/{notificationId}/read', [ActivityNotificationController::class, 'notificationsMarkRead']);
 
