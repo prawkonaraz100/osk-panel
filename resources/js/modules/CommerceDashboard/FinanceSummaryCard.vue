@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type FinanceSummary = {
@@ -12,6 +12,41 @@ type FinanceSummary = {
 }
 
 const summary = ref<FinanceSummary | null>(null)
+type OverdueStudent = {
+  student_id: string
+  first_name: string
+  last_name: string
+  overdue_minor: number
+  oldest_due_at: string
+}
+
+const overdueOpen = ref(false)
+const overdueLoading = ref(false)
+const overdueError = ref(false)
+const overdueRows = ref<OverdueStudent[]>([])
+const filter = ref('')
+const visibleRows = computed(() => overdueRows.value.filter(row =>
+  (row.first_name + ' ' + row.last_name + ' ' + row.last_name + ' ' + row.first_name)
+    .toLocaleLowerCase('pl-PL').includes(filter.value.trim().toLocaleLowerCase('pl-PL')),
+))
+async function loadOverdue(): Promise<void> {
+  overdueLoading.value = true
+  overdueError.value = false
+  overdueRows.value = []
+  try {
+    overdueRows.value = (await api<OverdueStudent[]>('/api/v1/finance/overdue-students')).data
+  } catch {
+    overdueError.value = true
+  } finally {
+    overdueLoading.value = false
+  }
+}
+
+async function toggleOverdue(): Promise<void> {
+  overdueOpen.value = !overdueOpen.value
+  if (overdueOpen.value) await loadOverdue()
+}
+
 const loading = ref(true)
 const denied = ref(false)
 const error = ref(false)
@@ -25,6 +60,7 @@ async function load(): Promise<void> {
   denied.value = false
   try {
     summary.value = (await api<FinanceSummary>('/api/v1/finance/summary')).data
+    if (overdueOpen.value) await loadOverdue()
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [401, 403, 404].includes(caught.status)) {
       denied.value = true
@@ -89,7 +125,16 @@ onMounted(load)
         </dd>
       </div>
       <div>
-        <dt>Po terminie płatności</dt>
+        <dt>
+          <button
+            type="button"
+            :aria-expanded="overdueOpen"
+            :disabled="overdueLoading"
+            @click="toggleOverdue"
+          >
+            Po terminie płatności
+          </button>
+        </dt>
         <dd data-testid="finance-overdue">
           {{ money(summary.overdue_minor, summary.currency) }}
         </dd>
@@ -101,6 +146,45 @@ onMounted(load)
         </dd>
       </div>
     </dl>
+    <section
+      v-if="summary && overdueOpen"
+      data-testid="finance-overdue-list"
+    >
+      <h3>Kursanci z zaległościami</h3>
+      <label>
+        Filtruj kursantów
+        <input v-model="filter" type="search">
+      </label>
+      <p v-if="overdueLoading">
+        Ładowanie zaległości…
+      </p>
+      <p v-else-if="overdueError" role="alert">
+        Nie udało się pobrać zaległości.
+      </p>
+      <p v-else-if="!visibleRows.length">
+        Brak pasujących kursantów.
+      </p>
+      <table v-else>
+        <thead>
+          <tr>
+            <th>Kursant</th>
+            <th>Zaległość</th>
+            <th>Najstarszy termin</th>
+            <th>Rozliczenia</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in visibleRows" :key="row.student_id">
+            <td>{{ row.first_name }} {{ row.last_name }}</td>
+            <td>{{ money(row.overdue_minor, 'PLN') }}</td>
+            <td>{{ row.oldest_due_at }}</td>
+            <td>
+              <a :href="'/kursanci/' + encodeURIComponent(row.student_id) + '#rozliczenia'">Rozliczenia</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
     <a
       v-if="summary"
       href="/kursanci"

@@ -21,6 +21,50 @@ final class StudentFinanceCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_overdue_students_matches_dashboard_and_warsaw_civil_date(): void
+    {
+        $this->travelTo(now('UTC')->setDate(2026, 12, 9)->setTime(23, 30));
+        $actor = $this->financeActor();
+        $a = $this->student($actor, ['first_name' => 'A']);
+        $b = $this->student($actor, ['first_name' => 'B', 'pesel' => null, 'no_pesel' => true, 'birth_date' => '1992-03-14']);
+        $c = $this->student($actor, ['first_name' => 'C', 'pesel' => null, 'no_pesel' => true, 'birth_date' => '1993-03-14']);
+        $finance = app(StudentFinanceService::class);
+        $charge = fn (array $student, int $amount, ?string $due): array => $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Rata',
+            'amount' => ['amount_minor' => $amount, 'currency' => 'PLN'],
+            'due_at' => $due,
+        ], (string) Str::uuid7());
+        $first = $charge($a, 10000, '2026-12-08');
+        $charge($a, 4000, '2026-12-09');
+        $charge($b, 8000, '2026-12-10');
+        $charge($c, 12000, null);
+        $cancelled = $charge($a, 9000, '2026-12-01');
+        $finance->cancelCharge($actor['session_id'], $a['id'], $cancelled['id'], 'Korekta', (string) Str::uuid7());
+        $payment = $finance->recordPayment($actor['session_id'], $a['id'], [
+            'charge_id' => $first['id'],
+            'amount' => ['amount_minor' => 3000, 'currency' => 'PLN'],
+            'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+        $path = '/api/v1/finance/overdue-students';
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($path)->assertOk()->assertExactJson([[
+            'student_id' => $a['id'],
+            'first_name' => 'A',
+            'last_name' => 'Nowak',
+            'overdue_minor' => 11000,
+            'oldest_due_at' => '2026-12-08',
+        ]]);
+        $this->getJson('/api/v1/finance/summary')->assertOk()->assertJsonPath('overdue_minor', 11000)->assertJsonPath('balance_minor', 31000)->assertJsonPath('total_charged_minor', 34000);
+        $finance->reversePayment($actor['session_id'], $a['id'], $payment['id'], 'Korekta', (string) Str::uuid7());
+        $this->getJson($path)->assertOk()->assertJsonPath('0.overdue_minor', 14000);
+        $this->getJson('/api/v1/finance/summary')->assertOk()->assertJsonPath('overdue_minor', 14000);
+        $foreign = $this->financeActor();
+        $this->withSession(['auth_session_id' => $foreign['session_id']])->getJson($path)->assertOk()->assertExactJson([]);
+        $denied = $this->courseActorWithoutFinance();
+        $this->withSession(['auth_session_id' => $denied['session_id']])->getJson($path)->assertForbidden();
+        FoundationSchema::grant($denied['membership_id'], 'student_finance.view', ['assigned_students']);
+        $this->getJson($path)->assertForbidden();
+    }
+
     public function test_organization_summary_counts_only_current_ledger_and_isolates_tenants(): void
     {
         $actor = $this->financeActor();

@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -373,25 +374,8 @@ final class StudentFinanceService
     /** @return array{currency:string,total_charged_minor:int,total_paid_minor:int,balance_minor:int,overdue_minor:int,students_with_balance:int} */
     public function organizationSummary(string $sessionId): array
     {
-        $visibility = $this->scopeAuthorizer->visibility($sessionId, 'student_finance.view');
-        if (! $visibility['unrestricted']) {
-            throw new AuthorizationException('Organization finance scope required.');
-        }
-
-        $organizationId = $visibility['membership']['organization_id'];
         $today = now('Europe/Warsaw')->toDateString();
-        $payments = DB::table('student_payments')
-            ->where('organization_id', $organizationId)
-            ->whereNull('reversed_at')
-            ->groupBy('organization_id', 'charge_id')
-            ->selectRaw('organization_id, charge_id, SUM(amount_minor) AS paid_minor');
-        $totals = DB::table('student_charges as c')
-            ->leftJoinSub($payments, 'p', function ($join): void {
-                $join->on('p.organization_id', '=', 'c.organization_id')
-                    ->on('p.charge_id', '=', 'c.id');
-            })
-            ->where('c.organization_id', $organizationId)
-            ->whereNull('c.cancelled_at')
+        $totals = $this->organizationLedger($sessionId)
             ->selectRaw('COALESCE(SUM(c.amount_minor), 0) AS charged')
             ->selectRaw('COALESCE(SUM(COALESCE(p.paid_minor, 0)), 0) AS paid')
             ->selectRaw('COALESCE(SUM(CASE WHEN c.due_at < ? THEN c.amount_minor - COALESCE(p.paid_minor, 0) ELSE 0 END), 0) AS overdue', [$today])
@@ -406,6 +390,55 @@ final class StudentFinanceService
             'overdue_minor' => (int) $totals->overdue,
             'students_with_balance' => (int) $totals->students_with_balance,
         ];
+    }
+
+    /** @return list<array{student_id:string,first_name:string,last_name:string,overdue_minor:int,oldest_due_at:string}> */
+    public function overdueStudents(string $sessionId): array
+    {
+        $today = now('Europe/Warsaw')->toDateString();
+
+        return $this->organizationLedger($sessionId)
+            ->join('students as s', function ($join): void {
+                $join->on('s.organization_id', '=', 'c.organization_id')
+                    ->on('s.id', '=', 'c.student_id');
+            })
+            ->where('c.due_at', '<', $today)
+            ->whereRaw('c.amount_minor > COALESCE(p.paid_minor, 0)')
+            ->groupBy('s.id', 's.first_name', 's.last_name')
+            ->selectRaw('s.id AS student_id, s.first_name, s.last_name, SUM(c.amount_minor - COALESCE(p.paid_minor, 0)) AS overdue_minor, MIN(c.due_at) AS oldest_due_at')
+            ->orderBy('s.last_name')
+            ->orderBy('s.first_name')
+            ->orderBy('s.id')
+            ->get()
+            ->map(static fn (object $row): array => [
+                'student_id' => (string) $row->student_id,
+                'first_name' => (string) $row->first_name,
+                'last_name' => (string) $row->last_name,
+                'overdue_minor' => (int) $row->overdue_minor,
+                'oldest_due_at' => (string) $row->oldest_due_at,
+            ])->all();
+    }
+
+    private function organizationLedger(string $sessionId): Builder
+    {
+        $visibility = $this->scopeAuthorizer->visibility($sessionId, 'student_finance.view');
+        if (! $visibility['unrestricted']) {
+            throw new AuthorizationException('Organization finance scope required.');
+        }
+
+        $organizationId = $visibility['membership']['organization_id'];
+        $payments = DB::table('student_payments')
+            ->where('organization_id', $organizationId)
+            ->whereNull('reversed_at')
+            ->groupBy('organization_id', 'charge_id')
+            ->selectRaw('organization_id, charge_id, SUM(amount_minor) AS paid_minor');
+        return DB::table('student_charges as c')
+            ->leftJoinSub($payments, 'p', function ($join): void {
+                $join->on('p.organization_id', '=', 'c.organization_id')
+                    ->on('p.charge_id', '=', 'c.id');
+            })
+            ->where('c.organization_id', $organizationId)
+            ->whereNull('c.cancelled_at');
     }
 
     /** @return array<string,mixed>|null */

@@ -336,7 +336,7 @@ function handleError(caught: unknown): void {
 </script>
 
 <template>
-  <section class="detail-card finance-panel">
+  <section id="rozliczenia" class="detail-card finance-panel">
     <div class="card-heading split">
       <div>
         <span class="section-kicker">Płatności</span>
