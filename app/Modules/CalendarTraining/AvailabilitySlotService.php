@@ -94,6 +94,7 @@ final class AvailabilitySlotService
                 throw ResourceDomainException::notFound();
             }
             $this->assertResources($actor['organization_id'], $instructorId, $vehicleId, $locationId);
+            $this->assertInstructorPresent($actor['organization_id'], $instructorId, $startsAt, $endsAt);
 
             $id = (string) Str::uuid7();
             $now = now();
@@ -176,6 +177,7 @@ final class AvailabilitySlotService
             [$startsAt, $endsAt] = $this->interval($rawStart, $rawEnd);
 
             $this->assertResources($actor['organization_id'], $instructorId, $vehicleId, $locationId);
+            $this->assertInstructorPresent($actor['organization_id'], $instructorId, $startsAt, $endsAt);
 
             $changed = [];
             if (! $this->sameInstant((string) $row->starts_at, $startsAt)) {
@@ -448,6 +450,17 @@ final class AvailabilitySlotService
             return CarbonImmutable::parse($left)->equalTo(CarbonImmutable::parse($right));
         } catch (\Throwable) {
             return false;
+        }
+    }
+
+    private function assertInstructorPresent(string $organizationId, ?string $instructorId, string $startsAt, string $endsAt): void
+    {
+        if ($instructorId === null) {
+            return;
+        }
+        $this->claims->lockAvailabilityPublicationResources($organizationId, $instructorId, null, null);
+        if (app(InstructorAbsenceService::class)->overlaps($organizationId, $instructorId, $startsAt, $endsAt)) {
+            throw new ResourceDomainException('CALENDAR_RESOURCE_CONFLICT', 409, 'Instructor is absent in the requested time range.');
         }
     }
 

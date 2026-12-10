@@ -209,6 +209,9 @@ final class ScheduleClaimService
         $this->lockResources($organizationId, [...$existing, ...$desired]);
 
         foreach ($desired as $resource) {
+            if ($resource['kind'] === 'instructor' && app(InstructorAbsenceService::class)->overlaps($organizationId, $resource['id'], $startsAt, $endsAt)) {
+                throw new ResourceDomainException('CALENDAR_RESOURCE_CONFLICT', 409, 'Instructor is absent in the requested time range.');
+            }
             $column = self::RESOURCE_COLUMNS[$resource['kind']];
             $conflict = DB::table('calendar_resource_claims')
                 ->where('organization_id', $organizationId)
