@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentFinance\FinanceReminderService;
 use App\Modules\StudentFinance\StudentFinanceService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
@@ -19,6 +20,49 @@ final class StudentFinanceCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_finance_reminders_are_opt_in_and_deduplicated(): void
+    {
+        $this->travelTo(now('Europe/Warsaw')->setDate(2026, 12, 10)->setTime(12, 0));
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        $finance = app(StudentFinanceService::class);
+        $reminders = app(FinanceReminderService::class);
+        $charge = fn (?string $due): array => $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Rata',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            'due_at' => $due,
+        ], (string) Str::uuid7());
+        $overdue = $charge('2026-12-09');
+        $charge('2026-12-13');
+        $charge('2026-12-14');
+        $charge(null);
+        $cancelled = $charge('2026-12-08');
+        $finance->cancelCharge($actor['session_id'], $student['id'], $cancelled['id'], 'Korekta', (string) Str::uuid7());
+        $paid = $charge('2026-12-08');
+        foreach ([[$paid, 10000], [$overdue, 3000]] as [$item, $amount]) {
+            $finance->recordPayment($actor['session_id'], $student['id'], [
+                'charge_id' => $item['id'],
+                'amount' => ['amount_minor' => $amount, 'currency' => 'PLN'],
+                'paid_at' => now()->toIso8601String(),
+            ], (string) Str::uuid7());
+        }
+        $this->assertSame(0, $reminders->run());
+        app(\App\Modules\OrganizationSettings\OrganizationSettingsService::class)->updateFinanceReminders(
+            $actor['session_id'], 1, true, (string) Str::uuid7(),
+        );
+        $this->assertSame(2, $reminders->run());
+        $this->assertSame(0, $reminders->run());
+        $this->assertSame(1, DB::table('notifications')->where('organization_id', $actor['organization_id'])
+            ->where('type', 'finance.payment_overdue')->where('organization_membership_id', $actor['membership_id'])->count());
+        $this->assertSame(1, DB::table('notifications')->where('organization_id', $actor['organization_id'])
+            ->where('type', 'finance.payment_due')->where('organization_membership_id', $actor['membership_id'])->count());
+        app(\App\Modules\OrganizationSettings\OrganizationSettingsService::class)->updateFinanceReminders(
+            $actor['session_id'], 2, false, (string) Str::uuid7(),
+        );
+        $charge('2026-12-07');
+        $this->assertSame(0, $reminders->run());
     }
 
     public function test_installment_split_preserves_total_and_history_and_replays_once(): void
