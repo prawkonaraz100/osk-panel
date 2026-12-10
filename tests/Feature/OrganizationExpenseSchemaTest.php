@@ -112,6 +112,7 @@ final class OrganizationExpenseSchemaTest extends TestCase
 
             $foreign = FoundationSchema::actor();
             FoundationSchema::grant($foreign['membership_id'], 'organization_expenses.view', ['organization']);
+            FoundationSchema::grant($foreign['membership_id'], 'organization_expenses.manage', ['organization']);
             $this->assertCount(0, $service->list($foreign['session_id']));
             $cancelled = $service->cancel($owner['session_id'], $created['id'], 'Błędny wpis', (string) Str::uuid7());
             $this->assertSame($created['id'], $cancelled['id']);
