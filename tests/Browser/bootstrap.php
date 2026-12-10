@@ -6,6 +6,7 @@ use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
+use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -95,12 +96,28 @@ try {
         }
     }
 
+    // The expense workspace exercises the same explicit Stage-5 migration
+    // contract as production deployments. Apply it only to this empty,
+    // isolated browser database; never rely on Laravel's default discovery.
+    $expensePlan = app(Stage5OrganizationExpensesMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:organization-expenses:controlled', [
+            '--plan' => $expensePlan->identity(),
+            '--execution' => $expensePlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser organization expenses schema migration failed: '.Artisan::output());
+        }
+    }
+
     // Fail at bootstrap rather than letting the learner UI collapse a missing
     // schema into a generic HTTP 503 several steps later in Chromium.
     foreach ([
         'learner_slot_publications' => Schema::hasTable('learner_slot_publications'),
         'learner_booking_course_bindings' => Schema::hasTable('learner_booking_course_bindings'),
         'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
+        'organization_expenses' => Schema::hasTable('organization_expenses'),
     ] as $object => $present) {
         if ($present === false) {
             throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');
