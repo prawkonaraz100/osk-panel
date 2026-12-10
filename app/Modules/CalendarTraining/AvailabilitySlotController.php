@@ -81,6 +81,33 @@ final class AvailabilitySlotController
         return response()->json($templates->replace($this->sessionId($request), $instructorId, $intervals, $this->requestId($request)));
     }
 
+    public function generateFromTemplate(Request $request, string $instructorId, TemplateAvailabilityGenerator $generator): JsonResponse
+    {
+        /** @var array{from:string,to:string,duration_minutes:int,vehicle_id?:?string,location_id?:?string} $input */
+        $input = $this->validatedInput($request->all(), [
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d'],
+            'duration_minutes' => ['required', 'integer', 'min:30', 'max:180'],
+            'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'location_id' => ['sometimes', 'nullable', 'uuid'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $actor = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $result = $this->idempotency->execute(
+            $actor['organization_id'],
+            'availability.generate_from_template',
+            $this->idempotencyKey($request),
+            ['membership_id' => $actor['id'], 'instructor_id' => $instructorId, ...$input],
+            function () use ($sessionId, $instructorId, $input, $request, $generator, $actor): array {
+                $body = $generator->generate($sessionId, $instructorId, $input, $this->requestId($request));
+
+                return ['status' => 201, 'resource_type' => 'organization', 'resource_id' => $actor['organization_id'], 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function generateWeekly(Request $request, WeeklyAvailabilityService $weekly): JsonResponse
     {
         /** @var array{instructor_id:string,vehicle_id?:?string,location_id?:?string,starts_at:string,ends_at:string,weeks:int} $input */
