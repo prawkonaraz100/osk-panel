@@ -53,6 +53,33 @@ final class CalendarEventCoreTest extends TestCase
         $this->assertStringNotContainsString(hash('sha256', $next), (string) DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->value('preferences'));
     }
 
+    public function test_subscription_feed_is_scoped_and_revocable(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        $id = $fixture['instructor']['id'];
+        $other = $this->instructor($actor);
+        $start = now()->addDay()->startOfHour();
+        $end = $start->copy()->addHour();
+        $this->calendar()->create($actor['session_id'], [...$this->payload($id, $start->toIso8601String(), $end->toIso8601String()), 'name' => 'Private name'], (string) Str::uuid7());
+        $this->calendar()->create($actor['session_id'], $this->payload($other['id'], $start->toIso8601String(), $end->toIso8601String()), (string) Str::uuid7());
+        $manage = '/api/v1/calendar/instructors/'.$id.'/subscription';
+        $feed = '/calendar/subscriptions/'.$actor['organization_id'].'/'.$id.'.ics?token=';
+        $this->get($feed.str_repeat('a', 64))->assertNotFound();
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $token = (string) $this->putJson($manage, ['enabled' => true])->assertOk()->json('token');
+        $this->flushSession();
+        $body = (string) $this->get($feed.$token)->assertOk()->assertHeader('Content-Type', 'text/calendar; charset=UTF-8')->getContent();
+        $this->assertSame(1, substr_count($body, 'BEGIN:VEVENT'));
+        $this->assertStringNotContainsString('Private name', $body);
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $next = (string) $this->putJson($manage, ['enabled' => true])->assertOk()->json('token');
+        $this->get($feed.$token)->assertNotFound();
+        $this->get($feed.$next)->assertOk();
+        $this->putJson($manage, ['enabled' => false])->assertOk();
+        $this->get($feed.$next)->assertNotFound();
+    }
+
     public function test_ics_export_is_scoped_redacted_and_bounded(): void
     {
         $fixture = $this->fixture();

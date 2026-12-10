@@ -4,6 +4,7 @@ use App\Modules\AuditNotification\ActivityNotificationController;
 use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
+use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
@@ -27,6 +28,9 @@ use App\Modules\UploadsAssets\UploadAssetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/calendar/subscriptions/{organizationId}/{instructorId}.ics', CalendarSubscriptionFeedController::class)
+    ->whereUuid('organizationId')->whereUuid('instructorId')->middleware('throttle:30,1');
 
 Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(function (): void {
     Route::get('/development/sample/legal/terms/current', [SampleLegalDocumentController::class, 'currentTerms']);

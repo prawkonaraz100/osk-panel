@@ -22,6 +22,13 @@ final class CalendarIcsExporter
             'staff_id' => $staffId,
             'event_type' => ['general_event', 'driving_lesson'],
         ]);
+
+        return $this->render($events);
+    }
+
+    /** @param  list<array<string,mixed>>  $events */
+    public function render(array $events): string
+    {
         $lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OSK Panel//Calendar Export//PL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
         $stamp = CarbonImmutable::now('UTC')->format('Ymd\\THis\\Z');
         foreach ($events as $event) {
@@ -39,8 +46,6 @@ final class CalendarIcsExporter
         }
         $lines[] = 'END:VCALENDAR';
 
-        return implode("\r\n", array_map(static function (string $line): string {
-            return strlen($line) <= 75 ? $line : substr($line, 0, 75)."\r\n ".substr($line, 75);
-        }, $lines))."\r\n";
+        return implode("\r\n", array_map(static fn (string $line): string => strlen($line) <= 75 ? $line : substr($line, 0, 75)."\r\n ".substr($line, 75), $lines))."\r\n";
     }
 }
