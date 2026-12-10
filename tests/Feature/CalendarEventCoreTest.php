@@ -22,6 +22,37 @@ final class CalendarEventCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_subscription_credentials_are_opt_in_rotatable_and_never_returned_by_status(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        $id = $fixture['instructor']['id'];
+        $path = '/api/v1/calendar/instructors/'.$id.'/subscription';
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $this->getJson($path)->assertOk()->assertExactJson(['enabled' => false]);
+        $first = $this->putJson($path, ['enabled' => true])->assertOk();
+        $token = (string) $first->json('token');
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $token);
+        $stored = (string) DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->value('preferences');
+        $this->assertStringNotContainsString($token, $stored);
+        $this->assertStringContainsString(hash('sha256', $token), $stored);
+        $this->getJson($path)->assertOk()->assertExactJson(['enabled' => true]);
+        $next = (string) $this->putJson($path, ['enabled' => true])->assertOk()->json('token');
+        $this->assertNotSame($token, $next);
+        $stored = (string) DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->value('preferences');
+        $this->assertStringNotContainsString(hash('sha256', $token), $stored);
+        $this->assertStringContainsString(hash('sha256', $next), $stored);
+        $foreign = FoundationSchema::actor();
+        foreach (['calendar.view', 'calendar.manage.organization'] as $permission) {
+            FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
+        }
+        $this->withSession(['auth_session_id' => $foreign['session_id']])->getJson($path)->assertNotFound();
+        $this->putJson($path, ['enabled' => false])->assertNotFound();
+        $this->withSession(['auth_session_id' => $actor['session_id']])->putJson($path, ['enabled' => false])->assertOk()->assertExactJson(['enabled' => false]);
+        $this->getJson($path)->assertOk()->assertExactJson(['enabled' => false]);
+        $this->assertStringNotContainsString(hash('sha256', $next), (string) DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->value('preferences'));
+    }
+
     public function test_ics_export_is_scoped_redacted_and_bounded(): void
     {
         $fixture = $this->fixture();

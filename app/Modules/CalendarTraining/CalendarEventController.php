@@ -37,6 +37,21 @@ final class CalendarEventController
         return response()->json($this->calendar->list($this->sessionId($request), $filters));
     }
 
+    public function subscriptionStatus(Request $request, string $instructorId, CalendarSubscriptionService $subscriptions): JsonResponse
+    {
+        $this->validatedInput($request->query(), []);
+
+        return response()->json($subscriptions->status($this->sessionId($request), $instructorId))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function changeSubscription(Request $request, string $instructorId, CalendarSubscriptionService $subscriptions): JsonResponse
+    {
+        /** @var array{enabled:bool} $input */
+        $input = $this->validatedInput($request->all(), ['enabled' => ['required', 'boolean']]);
+
+        return response()->json($subscriptions->change($this->sessionId($request), $instructorId, (bool) $input['enabled'], $this->requestId($request)))->header('Cache-Control', 'private, no-store');
+    }
+
     public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response
     {
         /** @var array{from:string,to:string,staff_id?:?string} $input */
