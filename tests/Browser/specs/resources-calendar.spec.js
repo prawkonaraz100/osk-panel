@@ -1421,3 +1421,31 @@ test('staff manages instructor absences and cannot create overlapping availabili
   await save()
   expect(await getJson(page, path)).toEqual({ intervals: [] })
 })
+
+
+test('calendar ICS export downloads scoped redacted events from real backend', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-ics-export')
+  await createLesson(page, fixture, 'Prywatna nazwa jazdy')
+  await page.getByRole('button', { name: 'Eksportuj kalendarz (ICS)', exact: true }).click()
+  const editor = page.getByTestId('calendar-export')
+  await editor.getByLabel('Eksport od', { exact: true }).fill('2026-09-15')
+  await editor.getByLabel('Eksport do (włącznie)', { exact: true }).fill('2026-09-14')
+  await editor.getByRole('button', { name: 'Pobierz plik ICS' }).click()
+  await expect(editor.getByRole('alert')).toContainText('93 dni')
+  await editor.getByLabel('Eksport do (włącznie)', { exact: true }).fill('2026-09-15')
+  await editor.getByLabel('Pracownik eksportu').selectOption(fixture.instructor.id)
+  const pending = page.waitForEvent('download')
+  const response = responseFor(page, '/api/v1/calendar/export.ics')
+  await editor.getByRole('button', { name: 'Pobierz plik ICS' }).click()
+  const exported = await response
+  expect(exported.status()).toBe(200)
+  expect(new URL(exported.url()).searchParams.get('staff_id')).toBe(fixture.instructor.id)
+  const download = await pending
+  expect(download.suggestedFilename()).toBe('osk-calendar.ics')
+  const body = await readFile(await download.path(), 'utf8')
+  expect(body).toContain('BEGIN:VCALENDAR\r\n')
+  expect(body).toContain('SUMMARY:Jazda szkoleniowa')
+  expect(body).not.toContain('Prywatna nazwa jazdy')
+  expect(body.match(/BEGIN:VEVENT/g)).toHaveLength(1)
+  await expect(editor).toHaveCount(0)
+})

@@ -89,6 +89,12 @@ const view = ref<CalendarView>('month')
 const cursor = ref(startOfDay(new Date()))
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
+const exportOpen = ref(false)
+const exportBusy = ref(false)
+const exportError = ref('')
+const exportFrom = ref('')
+const exportTo = ref('')
+const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
 const customMeetingPlaceMode = ref(false)
 
@@ -242,6 +248,50 @@ async function loadEvents(): Promise<void> {
     handleError(caught)
   } finally {
     loading.value = false
+  }
+}
+
+function openExport(): void {
+  exportFrom.value = dateKey(period.value.start)
+  exportTo.value = dateKey(addDays(period.value.end, -1))
+  exportStaff.value = selectedStaff.value.length === 1 ? selectedStaff.value[0] ?? '' : ''
+  exportError.value = ''
+  exportOpen.value = true
+}
+
+async function downloadCalendar(): Promise<void> {
+  if (exportBusy.value) return
+  exportError.value = ''
+  const days = (Date.parse(exportTo.value) - Date.parse(exportFrom.value)) / 86400000
+  if (!Number.isFinite(days) || days < 0 || days > 92) {
+    exportError.value = 'Wybierz zakres od 1 do 93 dni.'
+    return
+  }
+  exportBusy.value = true
+  try {
+    const params = new URLSearchParams({ from: exportFrom.value, to: exportTo.value })
+    if (exportStaff.value) params.set('staff_id', exportStaff.value)
+    const response = await fetch('/api/v1/calendar/export.ics?' + params.toString(), {
+      credentials: 'same-origin',
+      headers: { Accept: 'text/calendar, application/json' },
+      cache: 'no-store',
+    })
+    if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().startsWith('text/calendar')) {
+      throw new Error('Export failed')
+    }
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'osk-calendar.ics'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    exportOpen.value = false
+  } catch {
+    exportError.value = 'Nie udało się pobrać kalendarza. Sprawdź uprawnienia lub zaloguj się ponownie.'
+  } finally {
+    exportBusy.value = false
   }
 }
 
@@ -585,6 +635,14 @@ function handleError(caught: unknown): void {
         <button
           class="button ghost"
           type="button"
+          :disabled="exportOpen || !referencesLoaded"
+          @click="openExport"
+        >
+          Eksportuj kalendarz (ICS)
+        </button>
+        <button
+          class="button ghost"
+          type="button"
           :disabled="availabilityOpen"
           @click="availabilityOpen = true"
         >
@@ -613,6 +671,69 @@ function handleError(caught: unknown): void {
     >
       {{ notice }}
     </p>
+
+    <section
+      v-if="exportOpen"
+      class="calendar-card"
+      data-testid="calendar-export"
+    >
+      <h2>Eksport kalendarza</h2>
+      <p>Plik zawiera jazdy i wydarzenia, bez nazwisk kursantów i adresów. Import nie zapewnia automatycznej synchronizacji.</p>
+      <form @submit.prevent="downloadCalendar">
+        <fieldset :disabled="exportBusy">
+          <label>
+            Eksport od
+            <input
+              v-model="exportFrom"
+              type="date"
+              required
+            >
+          </label>
+          <label>
+            Eksport do (włącznie)
+            <input
+              v-model="exportTo"
+              type="date"
+              required
+            >
+          </label>
+          <label>
+            Pracownik eksportu
+            <select v-model="exportStaff">
+              <option value="">
+                Wszystkie dostępne wydarzenia
+              </option>
+              <option
+                v-for="item in activeStaff"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.first_name }} {{ item.last_name }}
+              </option>
+            </select>
+          </label>
+          <button
+            class="button primary"
+            type="submit"
+          >
+            Pobierz plik ICS
+          </button>
+          <button
+            class="button ghost"
+            type="button"
+            @click="exportOpen = false"
+          >
+            Anuluj eksport
+          </button>
+        </fieldset>
+        <p
+          v-if="exportError"
+          role="alert"
+        >
+          {{ exportError }}
+        </p>
+      </form>
+    </section>
 
     <AvailabilityPanel
       v-if="availabilityOpen"
