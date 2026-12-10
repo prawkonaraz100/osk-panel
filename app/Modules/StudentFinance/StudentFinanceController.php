@@ -69,10 +69,10 @@ final class StudentFinanceController
         ]);
         $sessionId = $this->sessionId($request);
         $this->finance->authorizeSplit($sessionId, $studentId);
-        $installments = array_map(static fn (array $row): array => [
+        $installments = array_values(array_map(static fn (array $row): array => [
             'amount_minor' => (int) $row['amount_minor'],
             'due_at' => (string) $row['due_at'],
-        ], $input['installments']);
+        ], $input['installments']));
 
         return $this->command(
             $request,
