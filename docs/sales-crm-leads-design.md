@@ -1,6 +1,6 @@
 # Sales CRM — lead acquisition and conversion design
 
-Status: proposed implementation contract for the first Sales CRM vertical slice. Product direction: build a strong OSK CRM first; AI, predictive scoring and automated marketing remain out of scope. This design does not authorize deployment or change production/legal/PKK/PWPW boundaries.
+Status: implementation contract and active schema authority for the first Sales CRM vertical slice. Database authority: `specs/database/sales-crm-leads-extension.yml`. API contract: `specs/api/paths/sales-crm-leads.yaml`, registered in `specs/api/openapi-v1.yaml`. New permissions are catalogued in `specs/security/permissions.yml` and remain default-deny for existing memberships. Product direction: build a strong OSK CRM first; AI, predictive scoring and automated marketing remain out of scope. This design does not authorize deployment or change production/legal/PKK/PWPW boundaries.
 
 ## Goal
 
