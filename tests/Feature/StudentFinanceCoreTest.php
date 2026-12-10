@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\AuditNotification\ActivityNotificationService;
 use App\Modules\OrganizationSettings\OrganizationSettingsService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
@@ -64,6 +65,43 @@ final class StudentFinanceCoreTest extends TestCase
         );
         $charge('2026-12-07');
         $this->assertSame(0, $reminders->run());
+    }
+
+    public function test_finance_reminder_command_and_read_authorization(): void
+    {
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        app(StudentFinanceService::class)->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Rata',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            'due_at' => now('Europe/Warsaw')->subDay()->toDateString(),
+        ], (string) Str::uuid7());
+        $this->artisan('finance:reminders')->expectsOutput('FINANCE_REMINDERS_CREATED=0')->assertSuccessful();
+        app(OrganizationSettingsService::class)->updateFinanceReminders($actor['session_id'], 1, true, (string) Str::uuid7());
+        $this->artisan('finance:reminders')->expectsOutput('FINANCE_REMINDERS_CREATED=1')->assertSuccessful();
+        $this->artisan('finance:reminders')->expectsOutput('FINANCE_REMINDERS_CREATED=0')->assertSuccessful();
+        $notifications = app(ActivityNotificationService::class);
+        $items = $notifications->listNotifications($actor['session_id'], 1, 100, false)['data'];
+        $financeItems = array_values(array_filter($items, fn (array $item): bool => $item['type'] === 'finance.payment_overdue'));
+        $this->assertCount(1, $financeItems);
+        $id = (string) $financeItems[0]['id'];
+        $this->assertNotNull($notifications->markRead($actor['session_id'], $id)['read_at']);
+        $foreign = $this->financeActor();
+        $this->assertSame('RESOURCE_NOT_FOUND', $this->captureDomainException(
+            fn () => $notifications->markRead($foreign['session_id'], $id),
+        )->machineCode);
+        app(OrganizationSettingsService::class)->updateFinanceReminders($actor['session_id'], 2, false, (string) Str::uuid7());
+        $this->assertNotContains('finance.payment_overdue', array_column($notifications->listNotifications($actor['session_id'], 1, 100, false)['data'], 'type'));
+        $this->assertSame('RESOURCE_NOT_FOUND', $this->captureDomainException(
+            fn () => $notifications->markRead($actor['session_id'], $id),
+        )->machineCode);
+        app(OrganizationSettingsService::class)->updateFinanceReminders($actor['session_id'], 3, true, (string) Str::uuid7());
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'student_finance.view')->update(['granted' => false]);
+        $this->assertNotContains('finance.payment_overdue', array_column($notifications->listNotifications($actor['session_id'], 1, 100, false)['data'], 'type'));
+        $this->assertSame('RESOURCE_NOT_FOUND', $this->captureDomainException(
+            fn () => $notifications->markRead($actor['session_id'], $id),
+        )->machineCode);
     }
 
     public function test_installment_split_preserves_total_and_history_and_replays_once(): void

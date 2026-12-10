@@ -7,6 +7,8 @@ use Illuminate\Support\Str;
 
 final class FinanceReminderService
 {
+    public const TYPES = ['finance.payment_due', 'finance.payment_overdue'];
+
     public function run(): int
     {
         $today = now('Europe/Warsaw')->toDateString();

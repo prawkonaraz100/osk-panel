@@ -103,7 +103,7 @@ async function updateFinanceReminders(): Promise<void> {
   if (!current || saving.value || financeReminderLoading.value) return
   const enabled = !current.enabled
   if (!window.confirm(enabled
-    ? 'Włączyć ustawienie przypomnień finansowych dla tej szkoły? Nie uruchamia to jeszcze wysyłki wiadomości.'
+    ? 'Włączyć ustawienie przypomnień finansowych dla tej szkoły? Uprawnieni pracownicy otrzymają powiadomienia wewnętrzne o terminach płatności i zaległościach.'
     : 'Wyłączyć przypomnienia finansowe dla tej szkoły?')) return
   saving.value = true
   financeReminderError.value = ''
@@ -487,8 +487,8 @@ onMounted(loadNotificationPreferences)
           </header>
           <p class="settings-explanation">
             Ustawienie dotyczy tylko tej szkoły i domyślnie jest wyłączone.
-            Mechanizm dostarczania przypomnień nie jest jeszcze dostępny.
-            Ten przełącznik nie wysyła wiadomości SMS ani e-mail.
+            Powiadomienia wewnętrzne dotyczą należności z terminem w ciągu najbliższych trzech dni oraz zaległości.
+            Nie są wysyłane wiadomości SMS ani e-mail.
           </p>
           <p
             v-if="financeReminderError"
