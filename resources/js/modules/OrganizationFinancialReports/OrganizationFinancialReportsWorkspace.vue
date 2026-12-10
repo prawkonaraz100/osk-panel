@@ -105,76 +105,289 @@ function exportCsv(): void {
 <template>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/">OSK <strong>Panel</strong></a>
-      <nav class="main-nav" aria-label="Główna nawigacja">
+      <a
+        class="brand"
+        href="/"
+      >
+        OSK
+        <strong>
+          Panel
+        </strong>
+      </a>
+      <nav
+        class="main-nav"
+        aria-label="Główna nawigacja"
+      >
         <a href="/">Panel główny</a>
         <a href="/kursanci">Kursanci</a>
         <a href="/licencje/panel">Licencje</a>
         <a href="/egzamin-wewnetrzny/panel">Egzaminy</a>
         <a href="/kalendarz">Kalendarz</a>
         <a href="/wydatki">Wydatki OSK</a>
-        <a class="active" href="/raporty-finansowe" aria-current="page">Raporty finansowe</a>
+        <a
+          class="active"
+          href="/raporty-finansowe"
+          aria-current="page"
+        >
+          Raporty finansowe
+        </a>
         <a href="/historia-zakupow">Historia zakupów</a>
         <a href="/ustawienia">Ustawienia</a>
       </nav>
-      <div class="sidebar-foot">Stage 5 · Core v1</div>
+      <div class="sidebar-foot">
+        Stage 5 · Core v1
+      </div>
     </aside>
     <main class="workspace finance-report-workspace">
       <header class="workspace-header">
         <div>
-          <div class="eyebrow">PrawkoNaRaz · OSK</div>
-          <h1>Raporty finansowe</h1>
-          <p class="report-intro">Zestawienie rzeczywistych wpłat kursantów i zarejestrowanych wydatków szkoły.</p>
+          <div class="eyebrow">
+            PrawkoNaRaz · OSK
+          </div>
+          <h1>
+            Raporty finansowe
+          </h1>
+          <p class="report-intro">
+            Zestawienie rzeczywistych wpłat kursantów i zarejestrowanych wydatków szkoły.
+          </p>
         </div>
-        <button class="button ghost" type="button" :disabled="loading || !report" @click="exportCsv">Eksportuj CSV</button>
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="loading || !report"
+          @click="exportCsv"
+        >
+          Eksportuj CSV
+        </button>
       </header>
 
-      <section class="report-period" aria-label="Okres raportu">
-        <label>Od dnia<input v-model="period.from" type="date" data-testid="report-from"></label>
-        <label>Do dnia<input v-model="period.to" type="date" data-testid="report-to"></label>
-        <button class="button primary" type="button" :disabled="loading" @click="loadReport">{{ loading ? 'Pobieranie…' : 'Pokaż raport' }}</button>
+      <section
+        class="report-period"
+        aria-label="Okres raportu"
+      >
+        <label>
+          Od dnia
+          <input
+            v-model="period.from"
+            type="date"
+            data-testid="report-from"
+          >
+        </label>
+        <label>
+          Do dnia
+          <input
+            v-model="period.to"
+            type="date"
+            data-testid="report-to"
+          >
+        </label>
+        <button
+          class="button primary"
+          type="button"
+          :disabled="loading"
+          @click="loadReport"
+        >
+          {{ loading ? 'Pobieranie…' : 'Pokaż raport' }}
+        </button>
       </section>
 
-      <p v-if="notice" class="report-notice" role="status">{{ notice }}</p>
-      <p v-if="error" class="report-error" role="alert">{{ error }}</p>
-      <section v-if="loading && !report" class="report-panel" role="status">Ładowanie raportu finansowego…</section>
-      <section v-else-if="!report && !error" class="report-panel">Wybierz okres, aby wyświetlić raport.</section>
+      <p
+        v-if="notice"
+        class="report-notice"
+        role="status"
+      >
+        {{ notice }}
+      </p>
+      <p
+        v-if="error"
+        class="report-error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <section
+        v-if="loading && !report"
+        class="report-panel"
+        role="status"
+      >
+        Ładowanie raportu finansowego…
+      </section>
+      <section
+        v-else-if="!report && !error"
+        class="report-panel"
+      >
+        Wybierz okres, aby wyświetlić raport.
+      </section>
       <template v-if="report">
-        <div class="report-meta">Okres {{ report.period.from }} – {{ report.period.to }} · strefa {{ report.period.timezone }}</div>
-        <section class="report-kpis" aria-label="Podsumowanie finansowe">
-          <article><span>Otrzymane wpłaty</span><strong data-testid="report-received">{{ money(report.received.amount_minor) }}</strong><small>Faktycznie zarejestrowane wpłaty</small></article>
-          <article><span>Wydatki OSK</span><strong data-testid="report-expenses">{{ money(report.expenses.amount_minor) }}</strong><small>Aktywne wpisy ewidencji wydatków</small></article>
-          <article :class="netPositive ? 'positive' : 'negative'"><span>Przepływ pieniężny netto</span><strong data-testid="report-net">{{ money(report.net_cash_flow.amount_minor) }}</strong><small>Wpłaty pomniejszone o wydatki</small></article>
+        <div class="report-meta">
+          Okres {{ report.period.from }} – {{ report.period.to }} · strefa {{ report.period.timezone }}
+        </div>
+        <section
+          class="report-kpis"
+          aria-label="Podsumowanie finansowe"
+        >
+          <article>
+            <span>
+              Otrzymane wpłaty
+            </span>
+            <strong data-testid="report-received">
+              {{ money(report.received.amount_minor) }}
+            </strong>
+            <small>
+              Faktycznie zarejestrowane wpłaty
+            </small>
+          </article>
+          <article>
+            <span>
+              Wydatki OSK
+            </span>
+            <strong data-testid="report-expenses">
+              {{ money(report.expenses.amount_minor) }}
+            </strong>
+            <small>
+              Aktywne wpisy ewidencji wydatków
+            </small>
+          </article>
+          <article :class="netPositive ? 'positive' : 'negative'">
+            <span>
+              Przepływ pieniężny netto
+            </span>
+            <strong data-testid="report-net">
+              {{ money(report.net_cash_flow.amount_minor) }}
+            </strong>
+            <small>
+              Wpłaty pomniejszone o wydatki
+            </small>
+          </article>
         </section>
 
         <section class="report-panel">
-          <header class="report-section-heading"><div><span class="section-kicker">Trend w czasie</span><h2>Wpłaty i wydatki miesięcznie</h2></div><span class="report-unit">PLN</span></header>
-          <p v-if="!report.monthly.length" class="report-empty">Brak danych w wybranym okresie.</p>
-          <div v-else class="monthly-chart" data-testid="monthly-chart">
-            <div v-for="row in report.monthly" :key="row.month" class="month-column">
+          <header class="report-section-heading">
+            <div>
+              <span class="section-kicker">
+                Trend w czasie
+              </span>
+              <h2>
+                Wpłaty i wydatki miesięcznie
+              </h2>
+            </div>
+            <span class="report-unit">
+              PLN
+            </span>
+          </header>
+          <p
+            v-if="!report.monthly.length"
+            class="report-empty"
+          >
+            Brak danych w wybranym okresie.
+          </p>
+          <div
+            v-else
+            class="monthly-chart"
+            data-testid="monthly-chart"
+          >
+            <div
+              v-for="row in report.monthly"
+              :key="row.month"
+              class="month-column"
+            >
               <div class="bar-pair">
-                <div class="bar-track" :title="'Wpłaty: ' + money(row.received_minor)"><span class="bar received" :style="{ height: (row.received_minor / maxMonthly * 100) + '%' }"></span></div>
-                <div class="bar-track" :title="'Wydatki: ' + money(row.expenses_minor)"><span class="bar spent" :style="{ height: (row.expenses_minor / maxMonthly * 100) + '%' }"></span></div>
+                <div
+                  class="bar-track"
+                  :title="'Wpłaty: ' + money(row.received_minor)"
+                >
+                  <span
+                    class="bar received"
+                    :style="{ height: (row.received_minor / maxMonthly * 100) + '%' }"
+                  />
+                </div>
+                <div
+                  class="bar-track"
+                  :title="'Wydatki: ' + money(row.expenses_minor)"
+                >
+                  <span
+                    class="bar spent"
+                    :style="{ height: (row.expenses_minor / maxMonthly * 100) + '%' }"
+                  />
+                </div>
               </div>
-              <strong>{{ monthLabel(row.month) }}</strong>
-              <small>Netto {{ money(row.net_cash_flow_minor) }}</small>
+              <strong>
+                {{ monthLabel(row.month) }}
+              </strong>
+              <small>
+                Netto {{ money(row.net_cash_flow_minor) }}
+              </small>
             </div>
           </div>
-          <div class="chart-legend"><span><i class="legend-dot received-dot"></i>Wpłaty</span><span><i class="legend-dot spent-dot"></i>Wydatki</span></div>
+          <div class="chart-legend">
+            <span>
+              <i class="legend-dot received-dot" />
+              Wpłaty
+            </span>
+            <span>
+              <i class="legend-dot spent-dot" />
+              Wydatki
+            </span>
+          </div>
         </section>
 
         <section class="report-panel">
-          <header class="report-section-heading"><div><span class="section-kicker">Struktura kosztów</span><h2>Wydatki według kategorii</h2></div><span class="report-unit">PLN</span></header>
-          <p v-if="!report.expenses_by_category.length" class="report-empty">Brak aktywnych wydatków w wybranym okresie.</p>
-          <div v-else class="category-list" data-testid="category-breakdown">
-            <div v-for="row in report.expenses_by_category" :key="row.category" class="category-row">
-              <div class="category-label"><strong>{{ categoryLabel(row.category) }}</strong><span>{{ row.entries }} {{ row.entries === 1 ? 'wpis' : 'wpisów' }}</span><b>{{ money(row.amount_minor) }}</b></div>
-              <div class="category-track"><span :style="{ width: (row.amount_minor / maxCategory * 100) + '%' }"></span></div>
+          <header class="report-section-heading">
+            <div>
+              <span class="section-kicker">
+                Struktura kosztów
+              </span>
+              <h2>
+                Wydatki według kategorii
+              </h2>
+            </div>
+            <span class="report-unit">
+              PLN
+            </span>
+          </header>
+          <p
+            v-if="!report.expenses_by_category.length"
+            class="report-empty"
+          >
+            Brak aktywnych wydatków w wybranym okresie.
+          </p>
+          <div
+            v-else
+            class="category-list"
+            data-testid="category-breakdown"
+          >
+            <div
+              v-for="row in report.expenses_by_category"
+              :key="row.category"
+              class="category-row"
+            >
+              <div class="category-label">
+                <strong>
+                  {{ categoryLabel(row.category) }}
+                </strong>
+                <span>
+                  {{ row.entries }} {{ row.entries === 1 ? 'wpis' : 'wpisów' }}
+                </span>
+                <b>
+                  {{ money(row.amount_minor) }}
+                </b>
+              </div>
+              <div class="category-track">
+                <span :style="{ width: (row.amount_minor / maxCategory * 100) + '%' }" />
+              </div>
             </div>
           </div>
         </section>
-        <p class="report-disclaimer"><strong>Ważne:</strong> {{ report.definitions.net_cash_flow }} Dane odzwierciedlają ewidencję w systemie i nie zastępują księgowości.</p>
+        <p class="report-disclaimer">
+          <strong>
+            Ważne:
+          </strong>
+          {{ report.definitions.net_cash_flow }} Dane odzwierciedlają ewidencję w systemie i nie zastępują księgowości.
+        </p>
       </template>
+    </main>
+  </div>
+</template>
     </main>
   </div>
 </template>
