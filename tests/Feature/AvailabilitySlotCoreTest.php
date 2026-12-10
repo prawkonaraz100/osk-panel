@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarEventService;
+use App\Modules\CalendarTraining\InstructorAbsenceService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationPreflight;
 use App\Modules\CalendarTraining\ScheduleClaimService;
 use App\Modules\ResourcesCore\ResourceDomainException;
@@ -23,6 +24,51 @@ final class AvailabilitySlotCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_absence_write_holds_shared_resource_lock_and_calendar_rejects_overlap(): void
+    {
+        $fixture = $this->fixture();
+        $organizationId = $fixture['actor']['organization_id'];
+        $sessionId = $fixture['actor']['session_id'];
+        $instructorId = $fixture['instructor']['id'];
+        $key = 'calendar-resource|'.$organizationId.'|instructor|'.$instructorId;
+        $interval = ['starts_at' => '2026-09-14T07:00:00+00:00', 'ends_at' => '2026-09-14T10:00:00+00:00'];
+        $connection = config('database.default');
+        config(['database.connections.absence_probe' => config('database.connections.'.$connection)]);
+        $probe = DB::connection('absence_probe');
+        try {
+            DB::transaction(function () use ($probe, $key, $sessionId, $instructorId, $interval): void {
+                app(InstructorAbsenceService::class)->replace($sessionId, $instructorId, [$interval], (string) Str::uuid7());
+                $probe->transaction(function () use ($probe, $key): void {
+                    $result = $probe->selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$key]);
+                    $this->assertFalse($result->acquired);
+                });
+            });
+            $probe->transaction(function () use ($probe, $key): void {
+                $result = $probe->selectOne('SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0)) AS acquired', [$key]);
+                $this->assertTrue($result->acquired);
+            });
+        } finally {
+            DB::purge('absence_probe');
+        }
+
+        $event = [
+            'event_type' => 'general_event',
+            'name' => 'Conflicting event',
+            'starts_at' => '2026-09-14T09:00:00+02:00',
+            'ends_at' => '2026-09-14T10:00:00+02:00',
+            'instructor_id' => $instructorId,
+        ];
+        $error = $this->captureDomainException(fn () => app(CalendarEventService::class)->create($sessionId, $event, (string) Str::uuid7()));
+        $this->assertSame('CALENDAR_RESOURCE_CONFLICT', $error->machineCode);
+        $this->assertDatabaseCount('calendar_resource_claims', 0);
+        app(CalendarEventService::class)->create($sessionId, [
+            ...$event,
+            'starts_at' => '2026-09-14T12:00:00+02:00',
+            'ends_at' => '2026-09-14T13:00:00+02:00',
+        ], (string) Str::uuid7());
+        $this->assertDatabaseCount('calendar_resource_claims', 1);
     }
 
     public function test_absence_blocks_generation_and_rejects_existing_slot_conflicts(): void
