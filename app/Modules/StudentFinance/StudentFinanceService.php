@@ -397,7 +397,7 @@ final class StudentFinanceService
     {
         $today = now('Europe/Warsaw')->toDateString();
 
-        return $this->organizationLedger($sessionId)
+        return array_values($this->organizationLedger($sessionId)
             ->join('students as s', function ($join): void {
                 $join->on('s.organization_id', '=', 'c.organization_id')
                     ->on('s.id', '=', 'c.student_id');
@@ -416,7 +416,7 @@ final class StudentFinanceService
                 'last_name' => (string) $row->last_name,
                 'overdue_minor' => (int) $row->overdue_minor,
                 'oldest_due_at' => (string) $row->oldest_due_at,
-            ])->all();
+            ])->all());
     }
 
     private function organizationLedger(string $sessionId): Builder
