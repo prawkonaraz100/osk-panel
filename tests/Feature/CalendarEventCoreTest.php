@@ -3,12 +3,16 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarEventService;
+use App\Modules\CalendarTraining\CalendarIcsExporter;
+use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\TrainingSessionService;
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -101,6 +105,25 @@ final class CalendarEventCoreTest extends TestCase
         $this->get($feed.$next)->assertOk();
         DB::table('staff_profiles')->where('id', $id)->update(['archived_at' => now()]);
         $this->get($feed.$next)->assertNotFound();
+    }
+
+    public function test_subscription_controller_removes_credentials_from_request_before_processing(): void
+    {
+        $fixture = $this->fixture();
+        $organization = $fixture['actor']['organization_id'];
+        $instructor = $fixture['instructor']['id'];
+        $path = '/calendar/subscriptions/'.$organization.'/'.$instructor.'.ics';
+        $token = str_repeat('a', 64);
+        $request = Request::create($path.'?token='.$token);
+        $response = app(CalendarSubscriptionFeedController::class)(
+            $request, $organization, $instructor,
+            app(TenantAuthorizer::class),
+            app(CalendarIcsExporter::class),
+        );
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertNull($request->query('token'));
+        $this->assertSame('', $request->server->get('QUERY_STRING'));
+        $this->assertSame($path, $request->server->get('REQUEST_URI'));
     }
 
     public function test_ics_export_is_scoped_redacted_and_bounded(): void

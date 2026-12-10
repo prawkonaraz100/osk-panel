@@ -14,6 +14,10 @@ final class CalendarSubscriptionFeedController
     {
         $headers = ['Cache-Control' => 'private, no-store', 'Referrer-Policy' => 'no-referrer', 'X-Robots-Tag' => 'noindex, nofollow'];
         $token = $request->query('token');
+        // Remove the credential from request data before database work or exception reporting.
+        $request->query->remove('token');
+        $request->server->set('QUERY_STRING', '');
+        $request->server->set('REQUEST_URI', '/calendar/subscriptions/'.$organizationId.'/'.$instructorId.'.ics');
         if (! is_string($token) || ! preg_match('/^[a-f0-9]{64}$/D', $token)) {
             return response('', 404, $headers);
         }
