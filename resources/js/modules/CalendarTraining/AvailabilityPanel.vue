@@ -4,6 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, warsawInstant } from './warsawTime'
 import LearnerPublicationPanel from './LearnerPublicationPanel.vue'
 import WeeklyTemplateEditor from './WeeklyTemplateEditor.vue'
+import InstructorAbsenceEditor from './InstructorAbsenceEditor.vue'
 
 type Slot = {
   id: string
@@ -51,7 +52,9 @@ const slotBusy = ref(false)
 const publicationBusy = ref(false)
 const templateOpen = ref(false)
 const templateBusy = ref(false)
-const busy = computed(() => slotBusy.value || publicationBusy.value || templateBusy.value)
+const absenceOpen = ref(false)
+const absenceBusy = ref(false)
+const busy = computed(() => slotBusy.value || publicationBusy.value || templateBusy.value || absenceBusy.value)
 const learnerBookingEnabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
 const blocked = ref(false)
 const error = ref('')
@@ -375,6 +378,20 @@ onMounted(() => {
       :locations="locations"
       @busy="templateBusy = $event"
       @changed="refreshAfterTemplateGeneration"
+    />
+    <button
+      class="button ghost"
+      type="button"
+      :disabled="busy || referencesLoading || !instructors.length"
+      @click="absenceOpen = !absenceOpen"
+    >
+      {{ absenceOpen ? 'Zamknij nieobecności' : 'Urlopy i nieobecności instruktorów' }}
+    </button>
+    <InstructorAbsenceEditor
+      v-if="absenceOpen"
+      :instructors="instructors"
+      :disabled="slotBusy || publicationBusy || templateBusy"
+      @busy="absenceBusy = $event"
     />
     <p class="availability-note">
       Publikacja nie blokuje zasobów. Kolizje są sprawdzane przy rezerwacji. Anulowany termin nie wraca automatycznie do puli.
