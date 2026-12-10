@@ -19,6 +19,13 @@ final class StudentFinanceController
         private readonly TenantAuthorizer $tenantAuthorizer,
     ) {}
 
+    public function organizationSummary(Request $request): JsonResponse
+    {
+        $this->validated($request, []);
+
+        return response()->json($this->finance->organizationSummary($this->sessionId($request)))->header('Cache-Control', 'private, no-store');
+    }
+
     public function chargesList(Request $request, string $studentId): JsonResponse
     {
         return response()->json($this->finance->listCharges($this->sessionId($request), $studentId));

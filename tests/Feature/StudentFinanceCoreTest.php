@@ -21,6 +21,45 @@ final class StudentFinanceCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_organization_summary_counts_only_current_ledger_and_isolates_tenants(): void
+    {
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        $finance = app(StudentFinanceService::class);
+        $charge = $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Rata',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            'due_at' => now('Europe/Warsaw')->subDay()->toDateString(),
+        ], (string) Str::uuid7());
+        $payment = $finance->recordPayment($actor['session_id'], $student['id'], [
+            'charge_id' => $charge['id'],
+            'amount' => ['amount_minor' => 3000, 'currency' => 'PLN'],
+            'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+        $cancelled = $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Anulowana',
+            'amount' => ['amount_minor' => 9000, 'currency' => 'PLN'],
+        ], (string) Str::uuid7());
+        $finance->cancelCharge($actor['session_id'], $student['id'], $cancelled['id'], 'Korekta', (string) Str::uuid7());
+        $path = '/api/v1/finance/summary';
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($path)->assertOk()->assertExactJson([
+            'currency' => 'PLN',
+            'total_charged_minor' => 10000,
+            'total_paid_minor' => 3000,
+            'balance_minor' => 7000,
+            'overdue_minor' => 7000,
+            'students_with_balance' => 1,
+        ]);
+        $finance->reversePayment($actor['session_id'], $student['id'], $payment['id'], 'Korekta', (string) Str::uuid7());
+        $this->getJson($path)->assertOk()->assertJsonPath('balance_minor', 10000)->assertJsonPath('overdue_minor', 10000);
+        $foreign = $this->financeActor();
+        $this->withSession(['auth_session_id' => $foreign['session_id']])->getJson($path)->assertOk()->assertJsonPath('total_charged_minor', 0)->assertJsonPath('students_with_balance', 0);
+        $denied = $this->courseActorWithoutFinance();
+        $this->withSession(['auth_session_id' => $denied['session_id']])->getJson($path)->assertForbidden();
+        FoundationSchema::grant($denied['membership_id'], 'student_finance.view', ['assigned_students']);
+        $this->getJson($path)->assertForbidden();
+    }
+
     public function test_partial_payments_and_reversal_drive_finance_projection_without_mutable_balance(): void
     {
         $actor = $this->financeActor();
