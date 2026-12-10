@@ -1,0 +1,184 @@
+meta:
+  id: sales_crm_leads_v1
+  status: ACTIVE_IMPLEMENTATION_AUTHORITY
+  database: PostgreSQL
+  migration_strategy: controlled_additive_expand_backfill_validate
+  no_historical_migration_edits: true
+  tenant_isolation: organization_id_on_every_row_and_composite_foreign_keys
+  source_design: docs/sales-crm-leads-design.md
+
+principles:
+  lead_is_not_student: true
+  conversion_is_explicit_atomic_and_idempotent: true
+  no_automatic_merge: true
+  no_implicit_course_or_learning_access_creation: true
+  no_marketing_consent_by_default: true
+  no_sensitive_identity_data_on_lead: true
+  append_only_lifecycle_and_consent_evidence: true
+  audit_and_outbox_share_business_transaction: true
+  no_cross_tenant_contact_matching: true
+
+tables:
+  sales_leads:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    versioned: true
+    columns:
+      - id
+      - organization_id
+      - first_name
+      - last_name
+      - phone_display_nullable
+      - phone_normalized_nullable
+      - email_display_nullable
+      - email_normalized_nullable
+      - preferred_contact_channel_nullable
+      - requested_category_id_nullable
+      - preferred_location_id_nullable
+      - source_code_nullable
+      - status
+      - assigned_membership_id_nullable
+      - next_follow_up_at_nullable
+      - lost_reason_code_nullable
+      - converted_student_id_nullable
+      - created_by_membership_id
+      - version
+      - created_at
+      - updated_at
+      - archived_at_nullable
+    constraints:
+      - at_least_one_contact_channel
+      - normalized_phone_and_email_are_optional_and_bounded
+      - status_is_from_controlled_lifecycle
+      - lost_requires_reason_code
+      - enrolled_requires_converted_student
+      - converted_student_is_same_organization
+      - assignee_and_creator_are_same_organization_memberships
+      - preferred_location_is_same_organization
+      - requested_category_references_catalog
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, status, created_at, id]
+      - [organization_id, assigned_membership_id, status, next_follow_up_at]
+      - [organization_id, next_follow_up_at, id]
+      - [organization_id, phone_normalized]
+      - [organization_id, email_normalized]
+    uniqueness:
+      phone_and_email_are_not_unique: true
+      no_cross_tenant_deduplication: true
+
+  sales_lead_tasks:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    versioned: true
+    columns:
+      - id
+      - organization_id
+      - sales_lead_id
+      - title
+      - due_at
+      - status
+      - assigned_membership_id
+      - created_by_membership_id
+      - completed_at_nullable
+      - version
+      - created_at
+      - updated_at
+    constraints:
+      - task_lead_same_organization
+      - task_assignee_and_creator_same_organization
+      - completion_timestamp_matches_status
+      - withdrawn_or_lost_lead_blocks_new_nonessential_tasks
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, status, due_at, id]
+      - [organization_id, sales_lead_id, status, due_at]
+      - [organization_id, assigned_membership_id, status, due_at]
+
+  sales_lead_contact_consents:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    append_only: true
+    columns:
+      - id
+      - organization_id
+      - sales_lead_id
+      - purpose_code
+      - channel_code
+      - status
+      - wording_version
+      - source_code
+      - evidence_recorded_at
+      - actor_membership_id_nullable
+      - revoked_at_nullable
+    constraints:
+      - consent_lead_same_organization
+      - only_explicit_grant_creates_granted_record
+      - revocation_is_append_only_event_or_new_revision
+      - no_implicit_marketing_consent
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, sales_lead_id, purpose_code, channel_code, evidence_recorded_at]
+
+  sales_lead_lifecycle_events:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    append_only: true
+    columns:
+      - id
+      - organization_id
+      - sales_lead_id
+      - event_type
+      - from_status_nullable
+      - to_status_nullable
+      - actor_membership_id
+      - reason_code_nullable
+      - request_id
+      - occurred_at
+    constraints:
+      - event_lead_same_organization
+      - actor_membership_same_organization
+      - immutable_after_insert
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, sales_lead_id, occurred_at, id]
+
+cross_table_rules:
+  - every_tenant_reference_includes_organization_id
+  - lead_conversion_exactly_once
+  - task_cannot_cross_lead_or_tenant
+  - audit_domain_event_and_outbox_commit_with_mutation
+  - duplicate_candidates_are_advisory_and_tenant_local
+  - no_unique_constraint_on_phone_or_email
+  - no_automatic_student_creation_except_explicit_conversion
+  - no_learning_account_license_exam_payment_or_pkk_side_effect_on_conversion
+  - marketing_consent_absent_or_false_until_explicit_grant
+  - retention_period_requires_approved_legal_policy
+  - no_pesel_pkk_health_data_or_identity_documents
+
+lifecycle:
+  statuses: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn]
+  transitions_are_explicit_commands: true
+  enrolled_requires_successful_conversion: true
+  lost_requires_reason_code: true
+  withdrawn_suppresses_nonessential_followup: true
+  reopen_requires_explicit_permission_and_audit_reason: true
+
+conversion:
+  command_is_atomic: true
+  idempotency_key_required: true
+  optimistic_version_required: true
+  explicit_choice: [create_student, attach_existing_student]
+  optional_course_requires_separate_course_permission: true
+  one_student_binding_per_lead: true
+  replay_returns_same_safe_result: true
+  same_key_different_payload_conflicts: true
+
+retention:
+  retention_period: pending_legal_policy
+  automatic_erasure_jobs: forbidden_until_policy_approved
+  anonymization_requires_legal_hold_and_formal_student_link_review: true
