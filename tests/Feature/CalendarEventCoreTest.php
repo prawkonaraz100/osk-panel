@@ -80,6 +80,29 @@ final class CalendarEventCoreTest extends TestCase
         $this->get($feed.$next)->assertNotFound();
     }
 
+    public function test_subscription_feed_denies_stale_authorization_archived_staff_and_foreign_tenant(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        $id = $fixture['instructor']['id'];
+        $manage = '/api/v1/calendar/instructors/'.$id.'/subscription';
+        $feed = '/calendar/subscriptions/'.$actor['organization_id'].'/'.$id.'.ics?token=';
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $token = (string) $this->putJson($manage, ['enabled' => true])->assertOk()->json('token');
+        $this->get($feed.$token)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        $foreign = FoundationSchema::actor();
+        $this->get('/calendar/subscriptions/'.$foreign['organization_id'].'/'.$id.'.ics?token='.$token)->assertNotFound();
+        $this->get($feed.'invalid')->assertNotFound();
+
+        DB::table('organization_memberships')->where('id', $actor['membership_id'])->increment('authorization_version');
+        $this->get($feed.$token)->assertNotFound();
+
+        $next = (string) $this->putJson($manage, ['enabled' => true])->assertOk()->json('token');
+        $this->get($feed.$next)->assertOk();
+        DB::table('staff_profiles')->where('id', $id)->update(['archived_at' => now()]);
+        $this->get($feed.$next)->assertNotFound();
+    }
+
     public function test_ics_export_is_scoped_redacted_and_bounded(): void
     {
         $fixture = $this->fixture();
