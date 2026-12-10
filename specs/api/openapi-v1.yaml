@@ -27,6 +27,7 @@ tags:
   - { name: Auth }
   - { name: Organization }
   - { name: Students }
+  - { name: SalesCRM }
   - { name: StudentAccess }
   - { name: Courses }
   - { name: Training }
@@ -65,6 +66,13 @@ paths:
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }
   /organization/integrations/pkk/test-connection: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1test-connection' }
 
+  /sales/leads: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads' }
+  /sales/leads/{leadId}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}' }
+  /sales/leads/{leadId}/assign: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1assign' }
+  /sales/leads/{leadId}/transitions: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1transitions' }
+  /sales/leads/{leadId}/convert: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1convert' }
+  /sales/leads/{leadId}/tasks: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1tasks' }
+  /sales/leads/{leadId}/duplicate-candidates: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1duplicate-candidates' }
   /students: { $ref: './paths/students-courses.yaml#/paths/~1students' }
   /students/{studentId}: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}' }
   /students/{studentId}/preview: { $ref: './paths/students-courses.yaml#/paths/~1students~1{studentId}~1preview' }
@@ -239,6 +247,7 @@ x-contract-files:
     - ./paths/formal-documents.yaml
     - ./paths/pkk-calendar.yaml
     - ./paths/learner-booking.yaml
+    - ./paths/sales-crm-leads.yaml
     - ./paths/resources.yaml
     - ./paths/licenses.yaml
     - ./paths/internal-exams.yaml
