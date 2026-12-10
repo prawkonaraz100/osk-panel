@@ -1322,3 +1322,51 @@ test('staff edits and reloads a persistent weekly instructor template', async ({
   expect((await cleared).status()).toBe(200)
   expect(await getJson(page, path)).toEqual({ intervals: [] })
 })
+
+
+test('staff generates individual availability slots from a saved instructor template', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'template-generation-ui')
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(Date.now() + 2 * 86400000))
+  const weekday = new Date(day + 'T12:00:00Z').getUTCDay() || 7
+  await page.clock.setFixedTime(new Date(day + 'T09:00:00Z'))
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  await panel.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+  const editor = page.getByTestId('weekly-template-editor')
+  await editor.getByLabel('Instruktor grafiku').selectOption(fixture.instructor.id)
+  await editor.getByRole('button', { name: 'Dodaj przedział' }).click()
+  const row = editor.getByTestId('weekly-interval')
+  await row.getByLabel('Dzień tygodnia').selectOption(String(weekday))
+  await row.getByLabel('Od', { exact: true }).fill('09:00')
+  await row.getByLabel('Do', { exact: true }).fill('11:30')
+  const generator = editor.getByTestId('template-generator')
+  await expect(generator.getByRole('button', { name: 'Generuj z grafiku' })).toBeDisabled()
+  await editor.getByRole('button', { name: 'Zapisz grafik' }).click()
+  await expect(editor.getByRole('status')).toContainText('Grafik tygodniowy zapisany')
+  await generator.getByLabel('Data od').fill(day)
+  await generator.getByLabel('Data do').fill(day)
+  await generator.getByLabel('Długość terminu (minuty)').fill('60')
+  await generator.getByLabel('Pojazd generatora').selectOption(fixture.vehicle.id)
+  await generator.getByLabel('Lokalizacja generatora').selectOption(fixture.location.id)
+  const path = '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template/generate'
+  async function generate() {
+    page.once('dialog', dialog => dialog.accept())
+    const pending = responseFor(page, path, 'POST')
+    await generator.getByRole('button', { name: 'Generuj z grafiku' }).click()
+    const result = await pending
+    expect(result.status()).toBe(201)
+    expect(result.request().headers()['idempotency-key']).toBeTruthy()
+    return result.json()
+  }
+  const first = await generate()
+  expect(first.created).toHaveLength(2)
+  expect(first.skipped).toBe(0)
+  await expect(editor.getByRole('status')).toContainText('Utworzono: 2')
+  await expect(panel.locator('[data-slot-id="' + first.created[0].id + '"]')).toBeVisible()
+  expect(first.created.every(slot => slot.status === 'available' && !slot.booked_student_id)).toBe(true)
+  expect(await generate()).toEqual({ created: [], skipped: 2 })
+  await expect(editor.getByRole('status')).toContainText('Pominięto z powodu kolizji: 2')
+})
