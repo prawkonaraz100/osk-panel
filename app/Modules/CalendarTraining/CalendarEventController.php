@@ -7,6 +7,7 @@ use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +37,7 @@ final class CalendarEventController
         return response()->json($this->calendar->list($this->sessionId($request), $filters));
     }
 
-    public function exportIcs(Request $request, CalendarIcsExporter $exporter): \Illuminate\Http\Response
+    public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response
     {
         /** @var array{from:string,to:string,staff_id?:?string} $input */
         $input = $this->validatedInput($request->query(), [
