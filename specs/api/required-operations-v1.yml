@@ -253,6 +253,12 @@ operations:
       type: invariant
       requirement: student_course_payments_are_not_platform_purchase_history
 
+  organization_financial_reports:
+    - id: organization_financial_report.get
+      method: GET
+      path: /organization/financial-report
+      requirement: organization_cash_movement_report_uses_received_student_payments_and_incurred_non_cancelled_expenses_with_distinct_date_semantics
+
   licenses:
     - { id: license_products.list, method: GET, path: /license-products }
     - { id: license_products.languages, method: GET, path: '/license-products/{productId}/languages' }
