@@ -388,9 +388,6 @@ function exportCsv(): void {
     </main>
   </div>
 </template>
-    </main>
-  </div>
-</template>
 
 <style scoped>
 .finance-report-workspace { width: min(1540px, 100%); }
