@@ -61,7 +61,74 @@ const summary = ref<FinanceSummary>({
   total_paid: { amount_minor: 0, currency: 'PLN' },
   balance: { amount_minor: 0, currency: 'PLN' },
 })
-const drawer = ref<'charge' | 'payment' | 'history' | null>(null)
+const drawer = ref<'charge' | 'payment' | 'history' | 'installments' | null>(null)
+
+const splitTarget = ref<Charge | null>(null)
+const installmentRows = ref<{ amount: string; due: string }[]>([])
+const splitConfirmed = ref(false)
+
+function canSplit(charge: Charge): boolean {
+  return charge.status === 'open' && charge.original_amount.amount_minor >= 2 &&
+    !payments.value.some(payment => payment.charge_id === charge.id)
+}
+
+function openInstallments(charge: Charge): void {
+  if (!canSplit(charge)) return
+  splitTarget.value = charge
+  const first = Math.floor(charge.original_amount.amount_minor / 2)
+  installmentRows.value = [
+    { amount: minorToInput(first), due: '' },
+    { amount: minorToInput(charge.original_amount.amount_minor - first), due: '' },
+  ]
+  splitConfirmed.value = false
+  error.value = ''
+  drawer.value = 'installments'
+}
+
+function addInstallment(): void {
+  if (installmentRows.value.length < 24) {
+    installmentRows.value.push({ amount: '', due: '' })
+    splitConfirmed.value = false
+  }
+}
+
+function removeInstallment(index: number): void {
+  if (installmentRows.value.length > 2) {
+    installmentRows.value.splice(index, 1)
+    splitConfirmed.value = false
+  }
+}
+
+async function saveInstallments(): Promise<void> {
+  const target = splitTarget.value
+  if (saving.value || !target || !splitConfirmed.value) return
+  error.value = ''
+  try {
+    const installments = installmentRows.value.map(row => ({
+      amount_minor: plnToMinor(row.amount, false),
+      due_at: row.due,
+    }))
+    if (installments.some((row, i) => !row.due_at || (i > 0 && row.due_at <= (installments[i - 1]?.due_at ?? '')))) {
+      throw new Error('Podaj kolejne, rosnące terminy płatności.')
+    }
+    if (installments.reduce((sum, row) => sum + row.amount_minor, 0) !== target.original_amount.amount_minor) {
+      throw new Error('Suma rat musi być równa pierwotnej należności.')
+    }
+    saving.value = true
+    await api(`/api/v1/students/${props.studentId}/charges/${target.id}/split`, {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({ installments }),
+    })
+    notice.value = 'Należność została rozłożona na raty.'
+    closeDrawer()
+    await loadFinance()
+  } catch (caught: unknown) {
+    handleError(caught)
+  } finally {
+    saving.value = false
+  }
+}
 
 const chargeTitle = ref('')
 const chargeAmount = ref('')
@@ -120,6 +187,8 @@ function openHistory(): void {
 }
 
 function closeDrawer(): void {
+  splitTarget.value = null
+  splitConfirmed.value = false
   drawer.value = null
   error.value = ''
 }
@@ -437,6 +506,7 @@ function handleError(caught: unknown): void {
               <th>Pozostało</th>
               <th>Wpłaty</th>
               <th>Data dodania</th>
+              <th>Termin płatności</th>
               <th>Status</th>
               <th>Akcje</th>
             </tr>
@@ -455,6 +525,7 @@ function handleError(caught: unknown): void {
               <td><strong>{{ money(charge.remaining_amount) }}</strong></td>
               <td>{{ paymentsForCharge(charge.id) }} · {{ money(charge.paid_amount) }}</td>
               <td>{{ formatDate(charge.created_at) }}</td>
+              <td>{{ charge.due_at ?? '—' }}</td>
               <td>
                 <span
                   class="status-pill"
@@ -471,6 +542,15 @@ function handleError(caught: unknown): void {
                     @click="openPayment(charge)"
                   >
                     Dodaj wpłatę
+                  </button>
+                  <button
+                    v-if="canSplit(charge)"
+                    class="text-button"
+                    type="button"
+                    :disabled="archived || saving"
+                    @click="openInstallments(charge)"
+                  >
+                    Rozłóż na raty
                   </button>
                   <button
                     v-if="charge.status === 'open'"
@@ -502,7 +582,7 @@ function handleError(caught: unknown): void {
         <header class="drawer-header">
           <div>
             <span class="section-kicker">Finanse kursanta</span>
-            <h2>{{ drawer === 'charge' ? 'Dodaj należność' : drawer === 'payment' ? 'Dodaj wpłatę' : 'Historia wpłat' }}</h2>
+            <h2>{{ drawer === 'charge' ? 'Dodaj należność' : drawer === 'payment' ? 'Dodaj wpłatę' : drawer === 'installments' ? 'Rozłóż na raty' : 'Historia wpłat' }}</h2>
           </div>
           <button
             class="icon-button"
@@ -649,6 +729,83 @@ function handleError(caught: unknown): void {
               :disabled="saving"
             >
               {{ saving ? 'Zapisywanie…' : 'Zapisz wpłatę' }}
+            </button>
+          </div>
+        </form>
+
+        <form
+          v-else-if="drawer === 'installments' && splitTarget"
+          class="form-grid"
+          @submit.prevent="saveInstallments"
+        >
+          <p class="full">
+            {{ splitTarget.title }} · {{ money(splitTarget.original_amount) }}.
+            Pierwotna należność zostanie anulowana, a raty zachowają jej łączną kwotę.
+          </p>
+          <div
+            v-for="(row, index) in installmentRows"
+            :key="index"
+            class="full form-grid"
+          >
+            <label>Kwota raty {{ index + 1 }}
+              <input
+                v-model="row.amount"
+                inputmode="decimal"
+                required
+                :disabled="saving"
+                @input="splitConfirmed = false"
+              >
+            </label>
+            <label>Termin raty {{ index + 1 }}
+              <input
+                v-model="row.due"
+                type="date"
+                required
+                :disabled="saving"
+                @input="splitConfirmed = false"
+              >
+            </label>
+            <button
+              v-if="installmentRows.length > 2"
+              class="text-button danger"
+              type="button"
+              :disabled="saving"
+              @click="removeInstallment(index)"
+            >
+              Usuń ratę {{ index + 1 }}
+            </button>
+          </div>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="saving || installmentRows.length >= 24"
+            @click="addInstallment"
+          >
+            Dodaj ratę
+          </button>
+          <label class="full">
+            <input
+              v-model="splitConfirmed"
+              type="checkbox"
+              :disabled="saving"
+            >
+            Potwierdzam zastąpienie pierwotnej należności ratami.
+          </label>
+          <div class="form-actions full">
+            <button
+              class="button ghost"
+              type="button"
+              :disabled="saving"
+              @click="closeDrawer"
+            >
+              Anuluj
+            </button>
+            <button
+              class="button primary"
+              type="submit"
+              :disabled="saving || !splitConfirmed"
+            >
+              Zapisz harmonogram rat
             </button>
           </div>
         </form>
