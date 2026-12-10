@@ -21,6 +21,61 @@ final class StudentFinanceCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_installment_split_preserves_total_and_history_and_replays_once(): void
+    {
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        $finance = app(StudentFinanceService::class);
+        $charge = $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Kurs',
+            'amount' => ['amount_minor' => 100001, 'currency' => 'PLN'],
+        ], (string) Str::uuid7());
+        $path = "/api/v1/students/{$student['id']}/charges/{$charge['id']}/split";
+        $payload = ['installments' => [
+            ['amount_minor' => 40000, 'due_at' => '2026-01-01'],
+            ['amount_minor' => 60001, 'due_at' => '2099-01-01'],
+        ]];
+        $this->withSession(['auth_session_id' => $actor['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson($path, ['installments' => [
+                ['amount_minor' => 40000, 'due_at' => '2026-01-01'],
+                ['amount_minor' => 60000, 'due_at' => '2099-01-01'],
+            ]])->assertStatus(422);
+        $this->assertSame(1, DB::table('student_charges')->where('student_id', $student['id'])->count());
+        $key = (string) Str::uuid7();
+        $first = $this->withHeader('Idempotency-Key', $key)->postJson($path, $payload)->assertCreated()
+            ->assertJsonCount(2, 'installments');
+        $this->postJson($path, $payload)->assertCreated()->assertExactJson($first->json());
+        $this->assertSame(3, DB::table('student_charges')->where('student_id', $student['id'])->count());
+        $this->assertNotNull(DB::table('student_charges')->where('id', $charge['id'])->value('cancelled_at'));
+        $this->getJson('/api/v1/finance/summary')->assertOk()->assertJsonPath('balance_minor', 100001)->assertJsonPath('overdue_minor', 40000);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())->postJson($path, $payload)->assertConflict();
+        $foreign = $this->financeActor();
+        $this->withSession(['auth_session_id' => $foreign['session_id']])->postJson($path, $payload)->assertNotFound();
+    }
+
+    public function test_installment_split_rejects_charge_with_payment_history(): void
+    {
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        $finance = app(StudentFinanceService::class);
+        $charge = $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Kurs',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+        ], (string) Str::uuid7());
+        $payment = $finance->recordPayment($actor['session_id'], $student['id'], [
+            'charge_id' => $charge['id'],
+            'amount' => ['amount_minor' => 1000, 'currency' => 'PLN'],
+            'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+        $finance->reversePayment($actor['session_id'], $student['id'], $payment['id'], 'Korekta', (string) Str::uuid7());
+        $this->withSession(['auth_session_id' => $actor['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/students/{$student['id']}/charges/{$charge['id']}/split", ['installments' => [
+                ['amount_minor' => 5000, 'due_at' => '2026-01-01'],
+                ['amount_minor' => 5000, 'due_at' => '2099-01-01'],
+            ]])->assertConflict();
+        $this->assertSame(1, DB::table('student_charges')->where('student_id', $student['id'])->count());
+    }
+
     public function test_overdue_students_matches_dashboard_and_warsaw_civil_date(): void
     {
         $this->travelTo(now('UTC')->setDate(2026, 12, 9)->setTime(23, 30));
