@@ -18,6 +18,35 @@ final class OrganizationSettingsFoundationTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_finance_reminder_switch_is_opt_in_versioned_audited_and_tenant_scoped(): void
+    {
+        $actor = FoundationSchema::actor();
+        $foreign = FoundationSchema::actor();
+        $path = '/api/v1/organization/settings/finance-reminders';
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($path)
+            ->assertOk()->assertExactJson(['version' => 1, 'enabled' => false]);
+        $this->putJson($path, ['enabled' => true])->assertStatus(428);
+        $this->withHeader('If-Match', '1')->putJson($path, ['enabled' => true])
+            ->assertOk()->assertExactJson(['version' => 2, 'enabled' => true]);
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->putJson($path, ['enabled' => false])->assertConflict();
+        $this->withHeader('If-Match', '2')->putJson($path, ['enabled' => true])
+            ->assertOk()->assertExactJson(['version' => 2, 'enabled' => true]);
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->withSession(['auth_session_id' => $foreign['session_id']])->getJson($path)
+            ->assertOk()->assertExactJson(['version' => 1, 'enabled' => false]);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->withHeader('If-Match', '2')
+            ->putJson($path, ['enabled' => false])->assertOk()->assertExactJson(['version' => 3, 'enabled' => false]);
+        $this->assertDatabaseCount('audit_logs', 2);
+        DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'organization.settings.manage')->update(['granted' => false]);
+        DB::table('membership_permission_scopes')->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'organization.settings.manage')->delete();
+        $this->getJson($path)->assertForbidden();
+        $this->withHeader('If-Match', '3')->putJson($path, ['enabled' => true])->assertForbidden();
+        $this->assertDatabaseCount('audit_logs', 2);
+    }
+
     public function test_dbt_iam_005_settings_version_increments_once_per_successful_atomic_write(): void
     {
         $actor = FoundationSchema::actor();
