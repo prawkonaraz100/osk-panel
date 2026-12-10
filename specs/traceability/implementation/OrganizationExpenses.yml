@@ -11,7 +11,6 @@ changed_scope:
     ui_design: specs/design/organization-expenses-ui.yml
     ui_component: resources/js/modules/OrganizationExpenses/OrganizationExpensesWorkspace.vue
     dashboard_entry: resources/js/modules/CommerceDashboard/FinanceSummaryCard.vue
-    acceptance_test:
-      - Tests\\Feature\\OrganizationExpenseSchemaTest
-      - tests/Browser/specs/organization-expenses.spec.js
+    acceptance_test: tests/Browser/specs/organization-expenses.spec.js
+    integration_test: Tests\\Feature\\OrganizationExpenseSchemaTest
     status: IMPLEMENTED
