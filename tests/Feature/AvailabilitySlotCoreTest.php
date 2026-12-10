@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarEventService;
+use App\Modules\CalendarTraining\InstructorAbsenceService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationPreflight;
 use App\Modules\CalendarTraining\ScheduleClaimService;
 use App\Modules\ResourcesCore\ResourceDomainException;
@@ -23,6 +24,51 @@ final class AvailabilitySlotCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_absence_holds_shared_resource_lock_and_rejects_calendar_and_slot_changes(): void
+    {
+        $fixture = $this->fixture();
+        $session = $fixture['actor']['session_id'];
+        $id = $fixture['instructor']['id'];
+        $organization = $fixture['actor']['organization_id'];
+        $absence = app(InstructorAbsenceService::class);
+        $interval = ['starts_at' => '2026-09-14T07:00:00+00:00', 'ends_at' => '2026-09-14T10:00:00+00:00'];
+        DB::transaction(function () use ($absence, $session, $id, $organization, $interval): void {
+            $absence->replace($session, $id, [$interval], (string) Str::uuid7());
+            $key = 'calendar-resource|'.$organization.'|instructor|'.$id;
+            $this->assertTrue(DB::table('pg_locks')
+                ->whereRaw('pid = pg_backend_pid()')
+                ->where('locktype', 'advisory')
+                ->where('granted', true)
+                ->whereRaw('classid::bigint = ((hashtextextended(?, 0) >> 32) & 4294967295)', [$key])
+                ->whereRaw('objid::bigint = (hashtextextended(?, 0) & 4294967295)', [$key])
+                ->where('objsubid', 1)->exists());
+        });
+        $slot = $this->slots()->create($session, $this->slotPayload($id), (string) Str::uuid7());
+        $conflict = $this->captureDomainException(fn () => $this->slots()->update($session, $slot['id'], $interval, (string) Str::uuid7(), '"v1"'));
+        $this->assertSame('CALENDAR_RESOURCE_CONFLICT', $conflict->machineCode);
+        $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'version' => 1]);
+        $this->assertDatabaseCount('availability_slot_lifecycle_events', 1);
+        $event = [
+            'event_type' => 'general_event',
+            'name' => 'Absence conflict',
+            'instructor_id' => $id,
+            ...$interval,
+        ];
+        $conflict = $this->captureDomainException(fn () => app(CalendarEventService::class)->create($session, $event, (string) Str::uuid7()));
+        $this->assertSame('CALENDAR_RESOURCE_CONFLICT', $conflict->machineCode);
+        $this->assertDatabaseCount('calendar_events', 0);
+        $this->assertDatabaseCount('calendar_resource_claims', 0);
+        app(CalendarEventService::class)->create($session, [
+            ...$event,
+            'starts_at' => $interval['ends_at'],
+            'ends_at' => '2026-09-14T11:00:00+00:00',
+        ], (string) Str::uuid7());
+        $this->assertDatabaseCount('calendar_events', 1);
+        $absence->replace($session, $id, [], (string) Str::uuid7());
+        $updated = $this->slots()->update($session, $slot['id'], $interval, (string) Str::uuid7(), '"v1"');
+        $this->assertSame(2, $updated['version']);
     }
 
     public function test_absence_blocks_generation_and_rejects_existing_slot_conflicts(): void
