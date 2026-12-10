@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\CalendarTraining\InstructorNotificationPreferences;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -178,7 +179,7 @@ final class DashboardNotificationCoreTest extends TestCase
         $actor = FoundationSchema::actor();
         $other = FoundationSchema::member($actor['organization_id']);
         $foreign = FoundationSchema::actor();
-        $preferences = app(\App\Modules\CalendarTraining\InstructorNotificationPreferences::class);
+        $preferences = app(InstructorNotificationPreferences::class);
         $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
 
         DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->update([

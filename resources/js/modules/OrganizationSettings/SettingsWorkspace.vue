@@ -388,12 +388,31 @@ onMounted(loadNotificationPreferences)
           <h2>Moje powiadomienia o jazdach</h2>
           <p>Preferencje dotyczą wyłącznie bieżącego OSK i nowych powiadomień.</p>
           <fieldset :disabled="preferenceSaving">
-            <label><input v-model="notificationPreferences.booked" type="checkbox"> Nowe rezerwacje</label>
-            <label><input v-model="notificationPreferences.cancelled" type="checkbox"> Anulowane rezerwacje</label>
-            <label><input v-model="notificationPreferences.reminder" type="checkbox"> Przypomnienia</label>
+            <label><input
+              v-model="notificationPreferences.booked"
+              type="checkbox"
+            > Nowe rezerwacje</label>
+            <label><input
+              v-model="notificationPreferences.cancelled"
+              type="checkbox"
+            > Anulowane rezerwacje</label>
+            <label><input
+              v-model="notificationPreferences.reminder"
+              type="checkbox"
+            > Przypomnienia</label>
           </fieldset>
-          <p v-if="preferenceError" role="alert">{{ preferenceError }}</p>
-          <button class="button primary" type="button" :disabled="preferenceSaving" @click="saveNotificationPreferences">
+          <p
+            v-if="preferenceError"
+            role="alert"
+          >
+            {{ preferenceError }}
+          </p>
+          <button
+            class="button primary"
+            type="button"
+            :disabled="preferenceSaving"
+            @click="saveNotificationPreferences"
+          >
             Zapisz preferencje
           </button>
         </section>
