@@ -6,6 +6,7 @@ use App\Modules\OrganizationFinancialReports\OrganizationFinancialReportService;
 use App\Modules\StudentFinance\StudentFinanceService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -132,7 +133,7 @@ final class OrganizationFinancialReportTest extends TestCase
                     $actor['session_id'], '2027-01-01', '2027-01-31',
                 );
                 $this->fail('Financial reporting must require organization expense visibility too.');
-            } catch (\Illuminate\Auth\Access\AuthorizationException) {
+            } catch (AuthorizationException) {
                 $this->assertTrue(true);
             }
         } finally {
