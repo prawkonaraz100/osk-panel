@@ -25,6 +25,26 @@ final class AvailabilitySlotCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_saved_template_generates_individual_slots_and_skips_duplicates(): void
+    {
+        $fixture = $this->fixture();
+        $path = '/api/v1/instructors/'.$fixture['instructor']['id'].'/weekly-template';
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+        $this->putJson($path, ['intervals' => [
+            ['day' => 1, 'start' => '09:00', 'end' => '11:30'],
+            ['day' => 3, 'start' => '10:00', 'end' => '11:00'],
+        ]])->assertOk();
+        $payload = ['from' => '2026-09-14', 'to' => '2026-09-20', 'duration_minutes' => 60];
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson($path.'/generate', $payload)
+            ->assertCreated()->assertJsonCount(3, 'created')->assertJsonPath('skipped', 0);
+        $this->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson($path.'/generate', $payload)
+            ->assertCreated()->assertJsonCount(0, 'created')->assertJsonPath('skipped', 3);
+        $this->assertDatabaseCount('availability_slots', 3);
+        $this->assertDatabaseCount('calendar_resource_claims', 0);
+    }
+
     public function test_weekly_template_is_persisted_without_creating_slots_and_rejects_overlap(): void
     {
         $fixture = $this->fixture();
