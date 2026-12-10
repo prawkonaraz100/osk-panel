@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\OrganizationSettings\OrganizationSettingsService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentFinance\FinanceReminderService;
@@ -49,7 +50,7 @@ final class StudentFinanceCoreTest extends TestCase
             ], (string) Str::uuid7());
         }
         $this->assertSame(0, $reminders->run());
-        app(\App\Modules\OrganizationSettings\OrganizationSettingsService::class)->updateFinanceReminders(
+        app(OrganizationSettingsService::class)->updateFinanceReminders(
             $actor['session_id'], 1, true, (string) Str::uuid7(),
         );
         $this->assertSame(2, $reminders->run());
@@ -58,7 +59,7 @@ final class StudentFinanceCoreTest extends TestCase
             ->where('type', 'finance.payment_overdue')->where('organization_membership_id', $actor['membership_id'])->count());
         $this->assertSame(1, DB::table('notifications')->where('organization_id', $actor['organization_id'])
             ->where('type', 'finance.payment_due')->where('organization_membership_id', $actor['membership_id'])->count());
-        app(\App\Modules\OrganizationSettings\OrganizationSettingsService::class)->updateFinanceReminders(
+        app(OrganizationSettingsService::class)->updateFinanceReminders(
             $actor['session_id'], 2, false, (string) Str::uuid7(),
         );
         $charge('2026-12-07');
