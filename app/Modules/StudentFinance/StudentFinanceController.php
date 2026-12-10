@@ -59,6 +59,31 @@ final class StudentFinanceController
         );
     }
 
+    public function chargesSplit(Request $request, string $studentId, string $chargeId): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'installments' => ['required', 'array', 'list', 'min:2', 'max:24'],
+            'installments.*' => ['required', 'array:amount_minor,due_at'],
+            'installments.*.amount_minor' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'installments.*.due_at' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $this->finance->authorizeSplit($sessionId, $studentId);
+        $installments = array_values(array_map(static fn (array $row): array => [
+            'amount_minor' => (int) $row['amount_minor'],
+            'due_at' => (string) $row['due_at'],
+        ], $input['installments']));
+
+        return $this->command(
+            $request,
+            'student_finance.charge.split',
+            ['student_id' => $studentId, 'charge_id' => $chargeId, 'installments' => $installments],
+            201,
+            'student_charge',
+            fn (string $sessionId): array => $this->finance->splitCharge($sessionId, $studentId, $chargeId, $installments, $this->requestId($request)),
+        );
+    }
+
     public function chargesCancel(Request $request, string $studentId, string $chargeId): JsonResponse
     {
         $input = $this->validated($request, ['reason' => ['required', 'string', 'max:1000']]);

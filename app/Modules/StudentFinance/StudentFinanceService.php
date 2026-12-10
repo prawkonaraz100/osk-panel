@@ -191,6 +191,60 @@ final class StudentFinanceService
         });
     }
 
+    public function authorizeSplit(string $sessionId, string $studentId): void
+    {
+        $this->scopeAuthorizer->requireStudentTarget($sessionId, 'student_finance.create_charge', $studentId);
+        $this->scopeAuthorizer->requireStudentTarget($sessionId, 'student_finance.cancel_charge', $studentId);
+    }
+
+    /**
+     * @param  list<array{amount_minor:int,due_at:string}>  $installments
+     * @return array<string,mixed>
+     */
+    public function splitCharge(string $sessionId, string $studentId, string $chargeId, array $installments, string $requestId): array
+    {
+        $actor = $this->scopeAuthorizer->requireStudentTarget($sessionId, 'student_finance.create_charge', $studentId);
+        $this->scopeAuthorizer->requireStudentTarget($sessionId, 'student_finance.cancel_charge', $studentId);
+
+        return DB::transaction(function () use ($sessionId, $studentId, $chargeId, $installments, $requestId, $actor): array {
+            DB::table('students')->where('organization_id', $actor['organization_id'])->where('id', $studentId)->lockForUpdate()->firstOrFail();
+            $charge = $this->lockedCharge($actor['organization_id'], $studentId, $chargeId);
+            if ($charge->cancelled_at !== null || DB::table('student_payments')->where('organization_id', $actor['organization_id'])->where('charge_id', $chargeId)->exists()) {
+                throw ResourceDomainException::conflict('Only active charges without any payment history can be split.');
+            }
+            if (count($installments) < 2 || count($installments) > 24) {
+                throw ResourceDomainException::rule('An installment schedule requires 2 to 24 installments.');
+            }
+            $total = 0;
+            $previous = null;
+            foreach ($installments as $installment) {
+                $date = $installment['due_at'];
+                $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+                if ($installment['amount_minor'] <= 0 || $parsed === false || $parsed->format('Y-m-d') !== $date || ($previous !== null && $date <= $previous)) {
+                    throw ResourceDomainException::rule('Installments require positive amounts and strictly increasing valid due dates.');
+                }
+                $total += $installment['amount_minor'];
+                $previous = $date;
+            }
+            if ($total !== (int) $charge->amount_minor) {
+                throw ResourceDomainException::rule('Installments must sum exactly to the original charge.');
+            }
+
+            $this->cancelCharge($sessionId, $studentId, $chargeId, 'Rozłożenie należności na raty', $requestId);
+            $created = [];
+            foreach ($installments as $index => $installment) {
+                $created[] = $this->createCharge($sessionId, $studentId, [
+                    'title' => mb_substr((string) $charge->title, 0, 220).' — rata '.($index + 1).'/'.count($installments),
+                    'amount' => ['amount_minor' => $installment['amount_minor'], 'currency' => (string) $charge->currency],
+                    'course_enrollment_id' => $charge->course_enrollment_id,
+                    'due_at' => $installment['due_at'],
+                ], $requestId);
+            }
+
+            return ['id' => $chargeId, 'installments' => $created];
+        });
+    }
+
     /** @return array<string,mixed> */
     public function cancelCharge(string $sessionId, string $studentId, string $chargeId, string $reason, string $requestId): array
     {
