@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
+import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 
 type CalendarView = 'month' | 'week' | 'day'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -90,6 +91,7 @@ const cursor = ref(startOfDay(new Date()))
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
 const exportOpen = ref(false)
+const subscriptionOpen = ref(false)
 const exportBusy = ref(false)
 const exportError = ref('')
 const exportFrom = ref('')
@@ -635,6 +637,14 @@ function handleError(caught: unknown): void {
         <button
           class="button ghost"
           type="button"
+          :disabled="subscriptionOpen || !referencesLoaded"
+          @click="subscriptionOpen = true"
+        >
+          Subskrypcje kalendarza
+        </button>
+        <button
+          class="button ghost"
+          type="button"
           :disabled="exportOpen || !referencesLoaded"
           @click="openExport"
         >
@@ -734,6 +744,12 @@ function handleError(caught: unknown): void {
         </p>
       </form>
     </section>
+
+    <CalendarSubscriptionPanel
+      v-if="subscriptionOpen"
+      :staff="activeStaff"
+      @close="subscriptionOpen = false"
+    />
 
     <AvailabilityPanel
       v-if="availabilityOpen"
