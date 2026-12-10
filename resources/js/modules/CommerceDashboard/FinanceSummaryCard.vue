@@ -200,6 +200,13 @@ onMounted(load)
     >
       Przejdź do kursantów
     </a>
+    <a
+      v-if="summary"
+      class="expense-navigation-link"
+      href="/wydatki"
+    >
+      Zarządzaj wydatkami OSK
+    </a>
   </section>
 </template>
 
@@ -209,4 +216,5 @@ onMounted(load)
 .finance-summary dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
 .finance-summary dt { font-size: .875rem; }
 .finance-summary dd { margin: .35rem 0 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.expense-navigation-link { display: inline-block; margin-left: 1rem; }
 </style>
