@@ -394,6 +394,18 @@ operations:
     - { id: notifications.list, method: GET, path: /notifications }
     - { id: notifications.mark_read, method: POST, path: '/notifications/{notificationId}/read' }
 
+  sales_crm:
+    - { id: sales.leads.list, method: GET, path: /sales/leads }
+    - { id: sales.leads.create, method: POST, path: /sales/leads }
+    - { id: sales.leads.get, method: GET, path: '/sales/leads/{leadId}' }
+    - { id: sales.leads.update, method: PATCH, path: '/sales/leads/{leadId}' }
+    - { id: sales.leads.assign, method: POST, path: '/sales/leads/{leadId}/assign' }
+    - { id: sales.leads.transition, method: POST, path: '/sales/leads/{leadId}/transitions' }
+    - { id: sales.leads.convert, method: POST, path: '/sales/leads/{leadId}/convert' }
+    - { id: sales.lead_tasks.list, method: GET, path: '/sales/leads/{leadId}/tasks' }
+    - { id: sales.lead_tasks.create, method: POST, path: '/sales/leads/{leadId}/tasks' }
+    - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
+
   audit:
     - { id: audit_logs.list, method: GET, path: /audit-logs }
     - id: audit.append_only
@@ -405,10 +417,10 @@ coverage_status:
   frozen_at: 2026-09-05
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 197
-  unique_openapi_path_method_operations_required: 183
+  http_requirement_rows: 207
+  unique_openapi_path_method_operations_required: 193
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 197
+  direct_and_shared_http_requirements_with_operationId_mapping: 207
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
@@ -437,6 +449,7 @@ coverage_status:
     - specs/api/paths/formal-documents.yaml
     - specs/api/paths/pkk-calendar.yaml
     - specs/api/paths/learner-booking.yaml
+    - specs/api/paths/sales-crm-leads.yaml
     - specs/api/paths/resources.yaml
     - specs/api/paths/licenses.yaml
     - specs/api/paths/internal-exams.yaml
