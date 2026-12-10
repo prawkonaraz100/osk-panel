@@ -3,15 +3,43 @@
 namespace App\Support\Migrations;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use LogicException;
 
 final class OrganizationExpenseSchema
 {
+    private const NODE = 'S5EXP-TBL-ORGANIZATION-EXPENSES';
+
+    public static function preflight(): void
+    {
+        self::assertContext('preflight');
+        if (Schema::hasTable('organization_expenses')) {
+            throw new LogicException('Expense table already exists before migration.');
+        }
+    }
+
+    public static function validate(): void
+    {
+        self::assertContext('validate');
+        DB::statement('LOCK TABLE organization_expenses IN ACCESS EXCLUSIVE MODE');
+        if (DB::selectOne("SELECT 1 FROM pg_trigger WHERE tgrelid = 'organization_expenses'::regclass AND tgname = 'organization_expenses_preserve_history_trigger' AND tgenabled = 'O'") === null
+            || DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid = 'organization_expenses'::regclass AND conname = 'organization_expenses_cancellation_complete' AND convalidated") === null) {
+            throw new LogicException('Expense history protection is missing.');
+        }
+    }
+
+    private static function assertContext(string $phase): void
+    {
+        ControlledMigrationContext::assertActive($phase, self::NODE);
+        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1
+            || ! Schema::hasTable('organizations') || ! Schema::hasTable('users')) {
+            throw new LogicException('Expense migration requires PostgreSQL transaction and identity tables.');
+        }
+    }
+
     public static function expand(): void
     {
-        if (DB::connection()->getDriverName() !== 'pgsql') {
-            throw new LogicException('Organization expenses require PostgreSQL.');
-        }
+        self::assertContext('expand');
 
         DB::statement(<<<'SQL'
             CREATE TABLE organization_expenses (

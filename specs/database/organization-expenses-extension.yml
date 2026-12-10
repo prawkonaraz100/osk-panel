@@ -1,0 +1,8 @@
+extension_id: organization_expenses_v1
+table: organization_expenses
+scope: organization
+currency: PLN
+history: immutable_except_first_cancellation
+phases: [preflight, expand, validate]
+automatic_destructive_down: false
+default_laravel_migrate_discovery: false

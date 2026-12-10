@@ -2,7 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Support\Migrations\OrganizationExpenseSchema;
+use App\Support\Migrations\ControlledMigrationContext;
+use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,7 +18,18 @@ final class OrganizationExpenseSchemaTest extends TestCase
         $actor = FoundationSchema::actor();
         DB::beginTransaction();
         try {
-            OrganizationExpenseSchema::expand();
+            $plan = app(Stage5OrganizationExpensesMigrationPlan::class);
+            $plan->validate();
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                ControlledMigrationContext::enter($phase, 'S5EXP-TBL-ORGANIZATION-EXPENSES', $plan->executionIdentity());
+                try {
+                    $step = $plan->phaseSteps($phase)[0];
+                    $migration = require base_path($step['migration_file']);
+                    $migration->up();
+                } finally {
+                    ControlledMigrationContext::leave();
+                }
+            }
             $id = (string) Str::uuid7();
             $row = [
                 'id' => $id,
