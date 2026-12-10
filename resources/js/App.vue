@@ -4,6 +4,7 @@ import CalendarWorkspace from './modules/CalendarTraining/CalendarWorkspace.vue'
 import DashboardWorkspace from './modules/CommerceDashboard/DashboardWorkspace.vue'
 import PurchaseHistoryWorkspace from './modules/CommerceDashboard/PurchaseHistoryWorkspace.vue'
 import OrganizationExpensesWorkspace from './modules/OrganizationExpenses/OrganizationExpensesWorkspace.vue'
+import OrganizationFinancialReportsWorkspace from './modules/OrganizationFinancialReports/OrganizationFinancialReportsWorkspace.vue'
 import AuthWorkspace from './modules/IdentityTenant/AuthWorkspace.vue'
 import RegistrationWorkspace from './modules/IdentityTenant/RegistrationWorkspace.vue'
 import InternalExamPurchaseWorkspace from './modules/InternalExams/InternalExamPurchaseWorkspace.vue'
@@ -19,6 +20,7 @@ const isRegistrationRoute = window.location.pathname === '/register'
 const isDashboardRoute = window.location.pathname === '/'
 const isPurchaseHistoryRoute = window.location.pathname === '/historia-zakupow'
 const isOrganizationExpensesRoute = window.location.pathname === '/wydatki'
+const isOrganizationFinancialReportsRoute = window.location.pathname === '/raporty-finansowe'
 const isLearnerRoute = window.location.pathname === '/moje-jazdy'
 const isCalendarRoute = window.location.pathname === '/kalendarz'
 const isStudentCourseRoute = window.location.pathname === '/kursanci'
@@ -37,6 +39,7 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
   <DashboardWorkspace v-else-if="isDashboardRoute" />
   <PurchaseHistoryWorkspace v-else-if="isPurchaseHistoryRoute" />
   <OrganizationExpensesWorkspace v-else-if="isOrganizationExpensesRoute" />
+  <OrganizationFinancialReportsWorkspace v-else-if="isOrganizationFinancialReportsRoute" />
   <CalendarWorkspace v-else-if="isCalendarRoute" />
   <InternalExamPurchaseWorkspace v-else-if="isInternalExamPurchaseRoute" />
   <InternalExamWorkspace v-else-if="isInternalExamRoute" />

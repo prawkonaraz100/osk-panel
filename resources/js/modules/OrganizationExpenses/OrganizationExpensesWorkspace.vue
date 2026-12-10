@@ -125,6 +125,7 @@ function messageFor(caught: unknown, fallback: string): string {
         >
           Wydatki OSK
         </a>
+        <a href="/raporty-finansowe">Raporty finansowe</a>
         <a href="/historia-zakupow">Historia zakupów</a>
         <a href="/ustawienia">Ustawienia</a>
       </nav>

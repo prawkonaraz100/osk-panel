@@ -207,6 +207,13 @@ onMounted(load)
     >
       Zarządzaj wydatkami OSK
     </a>
+    <a
+      v-if="summary"
+      class="expense-navigation-link"
+      href="/raporty-finansowe"
+    >
+      Raporty finansowe
+    </a>
   </section>
 </template>
 
