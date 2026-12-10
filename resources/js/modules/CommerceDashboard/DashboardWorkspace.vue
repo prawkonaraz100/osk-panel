@@ -144,6 +144,8 @@ async function markNotificationRead(item: NotificationItem): Promise<void> {
 
 function notificationTitle(item: NotificationItem): string {
   const labels: Record<string, string> = {
+    'finance.payment_due': 'Zbliża się termin płatności',
+    'finance.payment_overdue': 'Należność po terminie płatności',
     'availability.slot.booked': 'Zarezerwowano termin jazdy',
     'availability.slot.cancelled': 'Anulowano termin jazdy',
     'availability.slot.rescheduled': 'Zmieniono termin jazdy',
@@ -584,6 +586,9 @@ function messageFor(caught: unknown, fallback: string): string {
                 >
                   <div class="notification-copy">
                     <strong>{{ notificationTitle(item) }}</strong>
+                    <p v-if="item.type === 'finance.payment_due' || item.type === 'finance.payment_overdue'">
+                      Sprawdź aktualne rozliczenia w sekcji Finanse OSK.
+                    </p>
                     <p>{{ activityDate(item.created_at) }}</p>
                   </div>
                   <button
