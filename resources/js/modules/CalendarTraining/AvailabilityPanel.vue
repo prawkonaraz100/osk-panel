@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, warsawInstant } from './warsawTime'
 import LearnerPublicationPanel from './LearnerPublicationPanel.vue'
+import WeeklyTemplateEditor from './WeeklyTemplateEditor.vue'
 
 type Slot = {
   id: string
@@ -48,7 +49,9 @@ const referencesLoading = ref(true)
 const coursesLoading = ref(false)
 const slotBusy = ref(false)
 const publicationBusy = ref(false)
-const busy = computed(() => slotBusy.value || publicationBusy.value)
+const templateOpen = ref(false)
+const templateBusy = ref(false)
+const busy = computed(() => slotBusy.value || publicationBusy.value || templateBusy.value)
 const learnerBookingEnabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
 const blocked = ref(false)
 const error = ref('')
@@ -353,6 +356,19 @@ onMounted(() => {
         Zamknij dostępność
       </button>
     </header>
+    <button
+      class="button ghost"
+      type="button"
+      :disabled="busy || referencesLoading || !instructors.length"
+      @click="templateOpen = !templateOpen"
+    >
+      {{ templateOpen ? 'Zamknij grafiki tygodniowe' : 'Grafiki tygodniowe instruktorów' }}
+    </button>
+    <WeeklyTemplateEditor
+      v-if="templateOpen"
+      :instructors="instructors"
+      @busy="templateBusy = $event"
+    />
     <p class="availability-note">
       Publikacja nie blokuje zasobów. Kolizje są sprawdzane przy rezerwacji. Anulowany termin nie wraca automatycznie do puli.
     </p>
