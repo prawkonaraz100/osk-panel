@@ -103,6 +103,25 @@ final class CalendarEventCoreTest extends TestCase
         $this->get($feed.$next)->assertNotFound();
     }
 
+    public function test_subscription_controller_removes_credentials_from_request_before_processing(): void
+    {
+        $fixture = $this->fixture();
+        $organization = $fixture['actor']['organization_id'];
+        $instructor = $fixture['instructor']['id'];
+        $path = '/calendar/subscriptions/'.$organization.'/'.$instructor.'.ics';
+        $token = str_repeat('a', 64);
+        $request = \Illuminate\Http\Request::create($path.'?token='.$token);
+        $response = app(\App\Modules\CalendarTraining\CalendarSubscriptionFeedController::class)(
+            $request, $organization, $instructor,
+            app(\App\Modules\IdentityTenant\TenantAuthorizer::class),
+            app(\App\Modules\CalendarTraining\CalendarIcsExporter::class),
+        );
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertNull($request->query('token'));
+        $this->assertSame('', $request->server->get('QUERY_STRING'));
+        $this->assertSame($path, $request->server->get('REQUEST_URI'));
+    }
+
     public function test_ics_export_is_scoped_redacted_and_bounded(): void
     {
         $fixture = $this->fixture();
