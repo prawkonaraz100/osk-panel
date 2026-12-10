@@ -5,12 +5,12 @@ namespace Tests\Feature;
 use App\Modules\OrganizationExpenses\OrganizationExpenseService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Illuminate\Auth\Access\AuthorizationException;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
@@ -120,7 +120,7 @@ final class OrganizationExpenseSchemaTest extends TestCase
             try {
                 $service->cancel($foreign['session_id'], $created['id'], 'Próba obca', (string) Str::uuid7());
                 $this->fail('Cross-tenant expense cancellation must fail.');
-            } catch (\\App\\Modules\\ResourcesCore\\ResourceDomainException $exception) {
+            } catch (ResourceDomainException $exception) {
                 $this->assertSame('RESOURCE_NOT_FOUND', $exception->machineCode);
             }
         } finally {
