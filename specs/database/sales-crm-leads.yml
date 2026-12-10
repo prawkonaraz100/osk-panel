@@ -1,0 +1,42 @@
+meta:
+  id: sales_crm_leads_v1
+  status: PROPOSED
+  database: PostgreSQL
+  migration_strategy: controlled_additive_expand_backfill_validate
+  no_historical_migration_edits: true
+tables:
+  sales_leads:
+    primary_key: UUIDv7
+    tenant_key: organization_id
+    versioned: true
+    columns: [id, organization_id, first_name, last_name, phone_display_nullable, phone_normalized_nullable, email_display_nullable, email_normalized_nullable, preferred_contact_channel_nullable, requested_category_id_nullable, preferred_location_id_nullable, source_code_nullable, status, assigned_membership_id_nullable, next_follow_up_at_nullable, lost_reason_code_nullable, converted_student_id_nullable, created_by_membership_id, version, created_at, updated_at, archived_at_nullable]
+    constraints: [at_least_one_contact_channel, same_organization_membership_assignment, same_organization_location, category_reference_is_valid, one_conversion_binding_per_lead, enrolled_requires_converted_student, lost_requires_reason_code, tenant_composite_foreign_keys]
+    indexes: [organization_status_created_at_id, organization_assigned_status_next_follow_up, organization_next_follow_up_at, organization_phone_normalized, organization_email_normalized]
+    uniqueness: {phone_and_email_are_not_unique: true, no_cross_tenant_deduplication: true}
+  sales_lead_tasks:
+    primary_key: UUIDv7
+    tenant_key: organization_id
+    columns: [id, organization_id, sales_lead_id, title, due_at, status, assigned_membership_id, created_by_membership_id, completed_at_nullable, version, created_at, updated_at]
+    constraints: [task_lead_same_organization, task_assignee_same_organization, completion_timestamp_matches_status]
+    indexes: [organization_status_due_at, organization_lead_status_due_at, organization_assignee_status_due_at]
+  sales_lead_contact_consents:
+    primary_key: UUIDv7
+    tenant_key: organization_id
+    append_only: true
+    columns: [id, organization_id, sales_lead_id, purpose_code, channel_code, status, wording_version, source_code, evidence_recorded_at, actor_membership_id_nullable, revoked_at_nullable]
+    constraints: [consent_lead_same_organization, only_explicit_grant_creates_granted_record, revocation_is_append_only_event_or_new_revision]
+    notes: [no_implicit_marketing_consent, no_mass_messaging_in_initial_slice, legal_retention_policy_must_be_approved_before_erasure_jobs]
+  sales_lead_lifecycle_events:
+    primary_key: UUIDv7
+    tenant_key: organization_id
+    append_only: true
+    columns: [id, organization_id, sales_lead_id, event_type, from_status_nullable, to_status_nullable, actor_membership_id, reason_code_nullable, request_id, occurred_at]
+cross_table_rules:
+  - no_foreign_key_without_organization_scope
+  - every_mutation_and_audit_outbox_same_transaction
+  - lead_conversion_exactly_once
+  - tasks_cannot_cross_lead_or_tenant
+  - no_automatic_merge
+  - no_automatic_student_or_course_creation_except_explicit_conversion_command
+  - no_sensitive_identity_data_on_lead
+  - consent_default_false_and_separate_from_enquiry_response
