@@ -2,10 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -20,16 +21,20 @@ final class OrganizationExpenseSchemaTest extends TestCase
         try {
             $plan = app(Stage5OrganizationExpensesMigrationPlan::class);
             $plan->validate();
+            $options = [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--force' => true,
+            ];
+            $command = 'migration:stage5:organization-expenses:controlled';
+            $this->assertSame(1, Artisan::call($command, [...$options, '--plan' => 'invalid', '--phase' => 'preflight']));
+            $this->assertFalse(Schema::hasTable('organization_expenses'));
             foreach (['preflight', 'expand', 'validate'] as $phase) {
-                ControlledMigrationContext::enter($phase, 'S5EXP-TBL-ORGANIZATION-EXPENSES', $plan->executionIdentity());
-                try {
-                    $step = $plan->phaseSteps($phase)[0];
-                    $migration = require base_path($step['migration_file']);
-                    $migration->up();
-                } finally {
-                    ControlledMigrationContext::leave();
-                }
+                $this->assertSame(0, Artisan::call($command, [...$options, '--phase' => $phase]), Artisan::output());
+                $this->assertDatabaseHas('migrations', ['migration' => $plan->phaseSteps($phase)[0]['migration_name']]);
             }
+            $this->assertTrue(Schema::hasTable('organization_expenses'));
+            $this->assertSame(0, Artisan::call($command, [...$options, '--phase' => 'expand']), Artisan::output());
             $id = (string) Str::uuid7();
             $row = [
                 'id' => $id,
