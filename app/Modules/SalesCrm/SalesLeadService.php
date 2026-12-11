@@ -224,6 +224,88 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
+    public function transition(string $sessionId, string $leadId, string $targetStatus, ?string $reasonCode, string $requestId, ?string $expectedTag): array
+    {
+        $statuses = ['contacted', 'qualified', 'offer_sent', 'lost', 'withdrawn', 'new'];
+        if (! in_array($targetStatus, $statuses, true)) {
+            throw ResourceDomainException::rule('Unsupported sales lead target status.');
+        }
+
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $leadId, $targetStatus, $reasonCode, $requestId, $expectedTag): array {
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.transition');
+            $row = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])
+                ->where('id', $leadId)->whereNull('archived_at')->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+
+            $fromStatus = (string) $row->status;
+            $transitions = [
+                'new' => ['contacted', 'qualified', 'lost', 'withdrawn'],
+                'contacted' => ['qualified', 'offer_sent', 'lost', 'withdrawn'],
+                'qualified' => ['contacted', 'offer_sent', 'lost', 'withdrawn'],
+                'offer_sent' => ['qualified', 'lost', 'withdrawn'],
+                'lost' => ['new'],
+                'withdrawn' => ['new'],
+                'enrolled' => [],
+            ];
+            if (! in_array($targetStatus, $transitions[$fromStatus] ?? [], true)) {
+                throw ResourceDomainException::conflict('The requested sales lead lifecycle transition is not allowed.');
+            }
+
+            $allowedReasons = match ($targetStatus) {
+                'lost' => ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'],
+                'withdrawn' => ['duplicate_enquiry', 'other', 'requested_no_contact'],
+                'new' => ['new_information', 'operator_reopened', 'other'],
+                default => [],
+            };
+            $reasonRequired = in_array($targetStatus, ['lost', 'withdrawn'], true)
+                || ($targetStatus === 'new' && in_array($fromStatus, ['lost', 'withdrawn'], true));
+            if ($reasonRequired && ($reasonCode === null || ! in_array($reasonCode, $allowedReasons, true))) {
+                throw ResourceDomainException::rule('A valid reason code is required for this sales lead transition.');
+            }
+            if (! $reasonRequired && $reasonCode !== null) {
+                throw ResourceDomainException::rule('A reason code is not accepted for this sales lead transition.');
+            }
+
+            $now = now();
+            $lostReasonCode = $targetStatus === 'lost' ? $reasonCode : null;
+            DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->update([
+                'status' => $targetStatus,
+                'lost_reason_code' => $lostReasonCode,
+                'version' => (int) $row->version + 1,
+                'updated_at' => $now,
+            ]);
+
+            $this->auditOutbox->recordOrganizationEvent(
+                $actor['organization_id'], $actor['id'], $actor['user_id'],
+                'sales_lead.transitioned', 'sales_lead', $leadId, $requestId,
+                ['fields' => ['status' => $fromStatus, 'lost_reason_code' => $row->lost_reason_code], 'state' => $fromStatus, 'archived' => false],
+                ['fields' => ['status' => $targetStatus, 'lost_reason_code' => $lostReasonCode], 'state' => $targetStatus, 'archived' => false],
+            );
+            DB::table('sales_lead_lifecycle_events')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $actor['organization_id'],
+                'sales_lead_id' => $leadId,
+                'event_type' => 'status_transitioned',
+                'from_status' => $fromStatus,
+                'to_status' => $targetStatus,
+                'actor_membership_id' => $actor['id'],
+                'reason_code' => $reasonCode,
+                'request_id' => $requestId,
+                'occurred_at' => $now,
+            ]);
+
+            return $this->present(DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->firstOrFail());
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function assign(string $sessionId, string $leadId, string $membershipId, string $requestId, ?string $expectedTag): array
     {
 

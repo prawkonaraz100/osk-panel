@@ -27,10 +27,10 @@ changed_scope:
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest
     status: IMPLEMENTED
   - evidence: specs/api/paths/sales-crm-leads.yaml
-    requirement: lifecycle transitions, conversion and duplicate-candidate projection remain explicitly proposed until their runtime commands are implemented
-    domain_data: sales_leads + sales_lead_tasks + sales_lead_contact_consents
-    api_use_case: sales.leads.transition/convert + sales.leads.duplicate_candidates
-    permission: sales_leads.transition/convert
-    ui: deferred to subsequent implementation slices
-    acceptance_test: pending runtime implementation
-    status: DEFERRED_OUTSIDE_CORE_WITH_EXPLICIT_DECISION
+    requirement: explicit tenant-scoped lead lifecycle transitions enforce allowed state changes, required loss/withdrawal/reopen reasons, optimistic concurrency and immutable audit/outbox evidence; conversion and duplicate-candidate projection remain deferred
+    domain_data: sales_leads + sales_lead_lifecycle_events + audit_logs + domain_events + outbox_messages
+    api_use_case: POST /sales/leads/{leadId}/transitions
+    permission: sales_leads.transition with organization scope; absent grants deny
+    ui: API foundation only; Vue pipeline workspace remains a subsequent slice
+    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence
+    status: IMPLEMENTED

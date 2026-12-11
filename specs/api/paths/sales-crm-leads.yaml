@@ -142,7 +142,7 @@ paths:
       operationId: salesLeadsTransition
       x-requirement-id: sales.leads.transition
       x-permission: sales_leads.transition
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
@@ -156,8 +156,7 @@ paths:
               required: [target_status]
               properties:
                 target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
-                reason_code: { type: string, maxLength: 40 }
-                reason_note: { type: string, maxLength: 255 }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
       responses:
         '200': { description: Explicit lifecycle transition recorded }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

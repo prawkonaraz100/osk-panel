@@ -183,6 +183,122 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ola',
+            'last_name' => 'Zainteresowana',
+            'phone' => '+48 500 222 333',
+        ], (string) Str::uuid7());
+
+        $contacted = $service->transition($actor['session_id'], $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v1"');
+        $this->assertSame('contacted', $contacted['status']);
+        $this->assertSame(2, $contacted['version']);
+
+        try {
+            $service->transition($actor['session_id'], $lead['id'], 'lost', null, (string) Str::uuid7(), '"v2"');
+            $this->fail('A lost lead must include a controlled reason code.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+
+        $lost = $service->transition($actor['session_id'], $lead['id'], 'lost', 'price', (string) Str::uuid7(), '"v2"');
+        $this->assertSame('lost', $lost['status']);
+        $this->assertSame('price', $lost['lost_reason_code']);
+        $this->assertSame(3, $lost['version']);
+
+        $reopened = $service->transition($actor['session_id'], $lead['id'], 'new', 'new_information', (string) Str::uuid7(), '"v3"');
+        $this->assertSame('new', $reopened['status']);
+        $this->assertNull($reopened['lost_reason_code']);
+        $this->assertSame(4, $reopened['version']);
+
+        $events = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])
+            ->where('sales_lead_id', $lead['id'])->orderBy('occurred_at')->get();
+        $this->assertCount(3, $events);
+        $this->assertSame(['new', 'contacted', 'lost'], [$events[0]->from_status, $events[0]->to_status, $events[1]->to_status]);
+        $this->assertSame('price', $events[1]->reason_code);
+        $this->assertSame('new_information', $events[2]->reason_code);
+        $this->assertSame(3, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.transitioned')->count());
+        $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->where('event_type', 'sales_lead.transitioned')->count());
+    }
+
+    public function test_lead_lifecycle_transitions_enforce_permissions_tenant_scope_and_state_graph(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.create', ['organization']);
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Piotr',
+            'last_name' => 'Kandydat',
+            'email' => 'piotr.candidate@example.test',
+        ], (string) Str::uuid7());
+
+        try {
+            $service->transition($actor['session_id'], $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v1"');
+            $this->fail('Lead transition must require sales_leads.transition.');
+        } catch (AuthorizationException) {
+            $this->assertSame('new', DB::table('sales_leads')->where('id', $lead['id'])->value('status'));
+        }
+
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.transition', ['organization']);
+        try {
+            $service->transition($actor['session_id'], $lead['id'], 'offer_sent', null, (string) Str::uuid7(), '"v1"');
+            $this->fail('A new lead cannot skip directly to offer_sent.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+
+        try {
+            $service->transition($other['session_id'], $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v1"');
+            $this->fail('A foreign tenant must not transition this lead.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(404, $exception->httpStatus);
+        }
+
+        try {
+            $service->transition($actor['session_id'], $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v9"');
+            $this->fail('A stale lead version must be rejected.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+    }
+
+    public function test_withdrawn_lead_requires_reason_and_blocks_new_follow_up_tasks(): void
+    {
+        $actor = FoundationSchema::actor();
+        $assigneeId = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Maja',
+            'last_name' => 'Testowa',
+            'phone' => '+48 500 444 555',
+        ], (string) Str::uuid7());
+
+        $withdrawn = $service->transition($actor['session_id'], $lead['id'], 'withdrawn', 'requested_no_contact', (string) Str::uuid7(), '"v1"');
+        $this->assertSame('withdrawn', $withdrawn['status']);
+
+        try {
+            $service->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Oddzwonić',
+                'due_at' => now()->addDay()->toISOString(),
+                'assigned_membership_id' => $assigneeId,
+            ], (string) Str::uuid7());
+            $this->fail('A withdrawn lead must not receive new non-essential follow-up tasks.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+    }
+
     public function test_new_sales_permissions_are_default_deny(): void
     {
         $actor = FoundationSchema::actor(false);

@@ -90,6 +90,36 @@ final class SalesLeadController
         return response()->json($body)->header('ETag', $this->leads->etag($body));
     }
 
+    public function transition(Request $request, string $leadId): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'target_status' => ['required', 'in:contacted,qualified,offer_sent,lost,withdrawn,new'],
+            'reason_code' => ['sometimes', 'nullable', 'string', 'max:40'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_leads.transition',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($sessionId, $leadId, $input, $request): array {
+                $body = $this->leads->transition(
+                    $sessionId,
+                    $leadId,
+                    $input['target_status'],
+                    $input['reason_code'] ?? null,
+                    $this->requestId($request),
+                    $request->header('If-Match'),
+                );
+
+                return ['status' => 200, 'resource_type' => 'sales_lead', 'resource_id' => $leadId, 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
     public function assign(Request $request, string $leadId): JsonResponse
     {
         $input = $this->validated($request, ['assigned_membership_id' => ['required', 'uuid']]);
