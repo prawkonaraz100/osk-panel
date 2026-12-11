@@ -58,6 +58,12 @@ operations:
       type: projection_capability
       requirement: activity_feed_uses_allowlisted_safe_projection_not_raw_audit_before_after_payloads
 
+  sales_crm:
+    - { id: sales.leads.list, method: GET, path: /sales/leads }
+    - { id: sales.leads.create, method: POST, path: /sales/leads }
+    - { id: sales.leads.get, method: GET, path: '/sales/leads/{leadId}' }
+    - { id: sales.leads.update, method: PATCH, path: '/sales/leads/{leadId}' }
+
   students:
     - { id: students.list, method: GET, path: /students }
     - { id: students.create, method: POST, path: /students }
