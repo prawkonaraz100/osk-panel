@@ -325,7 +325,11 @@ onMounted(() => {
             Preferowana lokalizacja
             <select v-model="form.preferred_location_id">
               <option value="">Bez preferencji</option>
-              <option v-for="location in locations" :key="location.id" :value="location.id">
+              <option
+                v-for="location in locations"
+                :key="location.id"
+                :value="location.id"
+              >
                 {{ location.name }}
               </option>
             </select>
