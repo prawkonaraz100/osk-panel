@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -106,7 +107,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         try {
             app(SalesLeadService::class)->list($actor['session_id'], 1, 25, null, [], null, null, null, 'desc');
             $this->fail('Sales lead access must be denied without an explicit permission grant.');
-        } catch (\Illuminate\Auth\Access\AuthorizationException) {
+        } catch (AuthorizationException) {
             $this->assertSame(0, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
         }
     }
