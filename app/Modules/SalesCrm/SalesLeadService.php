@@ -388,7 +388,7 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
-    private function presentTask(\\stdClass $task): array
+    private function presentTask(\stdClass $task): array
     {
         return [
             'id' => (string) $task->id,
