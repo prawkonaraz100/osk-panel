@@ -456,6 +456,116 @@ final class SalesLeadService
         });
     }
 
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function convert(string $sessionId, string $leadId, string $mode, ?string $studentId, bool $confirmDuplicate, string $requestId, ?string $expectedTag): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $leadId, $mode, $studentId, $confirmDuplicate, $requestId, $expectedTag): array {
+            $organizationId = $snapshot['organization_id'];
+            DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.convert');
+            $row = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->whereNull('archived_at')->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            if ($row->converted_student_id !== null || ! in_array($row->status, ['new', 'contacted', 'qualified', 'offer_sent'], true)) {
+                throw ResourceDomainException::conflict('Lead is not eligible for conversion.');
+            }
+            $students = app(\App\Modules\StudentsCourses\StudentService::class);
+            if ($mode === 'create_student' && $studentId === null) {
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.create');
+                if (! $confirmDuplicate && $this->matchingStudents($organizationId, $row)->isNotEmpty()) {
+                    throw ResourceDomainException::conflict('Possible duplicate student. Select an existing student or explicitly confirm creation of a distinct person.');
+                }
+                $student = $students->create($sessionId, [
+                    'first_name' => $row->first_name,
+                    'last_name' => $row->last_name,
+                    'phone' => $row->phone_display,
+                    'contact_email' => $row->email_normalized,
+                ], $requestId);
+                $studentId = (string) $student['id'];
+            } elseif ($mode === 'attach_existing_student' && $studentId !== null) {
+                $target = DB::table('students')->where('organization_id', $organizationId)->where('id', $studentId)->whereNull('archived_at')->lockForUpdate()->first();
+                if ($target === null) {
+                    throw ResourceDomainException::notFound();
+                }
+                $scope = app(\App\Modules\StudentsCourses\StudentCourseScopeAuthorizer::class);
+                $scope->requireStudentTarget($sessionId, 'students.view', $studentId);
+                $scope->requireStudentTarget($sessionId, 'students.edit', $studentId);
+            } else {
+                throw ResourceDomainException::rule('Explicit create or attach mode is required.');
+            }
+            $now = now();
+            DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->update([
+                'converted_student_id' => $studentId,
+                'status' => 'enrolled',
+                'version' => (int) $row->version + 1,
+                'updated_at' => $now,
+            ]);
+            $this->auditOutbox->recordOrganizationEvent(
+                $organizationId, $actor['id'], $actor['user_id'],
+                'sales_lead.converted', 'sales_lead', $leadId, $requestId,
+                ['fields' => ['converted_student_id' => null], 'state' => (string) $row->status, 'archived' => false],
+                ['fields' => ['converted_student_id' => $studentId, 'mode' => $mode], 'state' => 'enrolled', 'archived' => false],
+            );
+            DB::table('sales_lead_lifecycle_events')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $organizationId,
+                'sales_lead_id' => $leadId,
+                'event_type' => 'status_transitioned',
+                'from_status' => $row->status,
+                'to_status' => 'enrolled',
+                'actor_membership_id' => $actor['id'],
+                'request_id' => $requestId,
+                'occurred_at' => $now,
+            ]);
+
+            return $this->present(DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->firstOrFail());
+        });
+    }
+
+    /** @return \Illuminate\Support\Collection<int, \stdClass> */
+    private function matchingStudents(string $organizationId, \stdClass $lead): \Illuminate\Support\Collection
+    {
+        $phone = preg_replace('/\D+/', '', (string) $lead->phone_normalized) ?? '';
+        $email = $this->normalizeEmail($lead->email_normalized);
+
+        return DB::table('students')->where('organization_id', $organizationId)
+            ->orderBy('id')->get(['id', 'first_name', 'last_name', 'phone', 'contact_email_normalized', 'archived_at'])
+            ->filter(function ($student) use ($phone, $email): bool {
+                $studentPhone = preg_replace('/\D+/', '', (string) $student->phone) ?? '';
+
+                return ($phone !== '' && $phone === $studentPhone)
+                    || ($email !== null && $email === $this->normalizeEmail($student->contact_email_normalized));
+            })->values();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function duplicateCandidates(string $sessionId, string $leadId): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.view');
+        $visibility = app(\App\Modules\StudentsCourses\StudentCourseScopeAuthorizer::class)->visibility($sessionId, 'students.view');
+        $lead = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->whereNull('archived_at')->first();
+        if ($lead === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return array_values($this->matchingStudents($actor['organization_id'], $lead)
+            ->filter(static fn ($student): bool => $visibility['unrestricted'] || in_array((string) $student->id, $visibility['student_ids'], true))
+            ->map(static fn ($student): array => [
+                'id' => (string) $student->id,
+                'first_name' => (string) $student->first_name,
+                'last_name' => (string) $student->last_name,
+                'archived' => $student->archived_at !== null,
+            ])->all());
+    }
+
     private function recordLifecycleEvent(string $organizationId, string $leadId, string $eventType, string $actorMembershipId, string $requestId): void
     {
 
