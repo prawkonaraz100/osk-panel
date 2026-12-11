@@ -2283,13 +2283,15 @@ Artisan::command(
             return Command::FAILURE;
         }
 
-        if ($this->option('plan') !== $migrationPlan->identity()) {
+        $planMatches = $this->option('plan') === $migrationPlan->identity();
+        if ($planMatches === false) {
             $this->error('Stage-5 Sales CRM migration plan identity mismatch; refusing execution.');
 
             return Command::FAILURE;
         }
 
-        if ($this->option('execution') !== $migrationPlan->executionIdentity()) {
+        $executionMatches = $this->option('execution') === $migrationPlan->executionIdentity();
+        if ($executionMatches === false) {
             $this->error('Stage-5 Sales CRM migration execution identity mismatch; refusing execution.');
 
             return Command::FAILURE;
@@ -2343,7 +2345,7 @@ Artisan::command(
             $reviewedResumeValues = is_array($reviewedResumeOption) ? $reviewedResumeOption : [];
             $reviewedResume = array_values(array_unique(array_filter(
                 $reviewedResumeValues,
-                static fn ($value): bool => is_string($value) && $value !== '',
+                static fn ($value): bool => is_string($value) && strlen($value) > 0,
             )));
             /** @var list<string> $reviewedResume */
             $phaseNodeIds = array_column($phaseSteps, 'node_id');
@@ -2411,7 +2413,8 @@ Artisan::command(
                     ControlledMigrationContext::leave();
                 }
 
-                if ($exit !== Command::SUCCESS) {
+                $migrationSucceeded = $exit === Command::SUCCESS;
+                if ($migrationSucceeded === false) {
                     $journal->append([
                         'event' => 'migration_node_failed',
                         'plan_scope' => 'stage5_sales_crm_leads',
@@ -2451,7 +2454,7 @@ Artisan::command(
 
             return Command::SUCCESS;
         } catch (Throwable $exception) {
-            if ($activeNode !== null) {
+            if (is_string($activeNode)) {
                 try {
                     $journal->append([
                         'event' => 'migration_node_failed',
