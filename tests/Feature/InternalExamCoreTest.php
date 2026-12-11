@@ -14,6 +14,7 @@ use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use App\Modules\StudentsCourses\TrainingRequirementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
