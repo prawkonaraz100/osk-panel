@@ -16,7 +16,7 @@ final class SalesLeadService
     ) {}
 
     /**
-     * @param list<string> $statuses
+     * @param  list<string>  $statuses
      * @return array{data: list<array<string, mixed>>, meta: array{page: int, per_page: int, total: int, last_page: int}}
      */
     public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction): array
@@ -70,7 +70,7 @@ final class SalesLeadService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function create(string $sessionId, array $input, string $requestId): array
