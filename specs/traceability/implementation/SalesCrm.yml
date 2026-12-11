@@ -42,3 +42,11 @@ changed_scope:
     ui: API only
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_conversion_is_explicit_atomic_and_tenant_scoped
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml
+    requirement: permission-gated sales workspace supports list, contact edits, assignments, follow-up, lifecycle and explicit student conversion
+    domain_data: sales_leads + sales_lead_tasks + sales_lead_lifecycle_events + students
+    api_use_case: sales.leads.list/get/create/update/assign/transition/convert
+    permission: sales_leads.view plus explicit per-command grants; no automatic enablement
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED
