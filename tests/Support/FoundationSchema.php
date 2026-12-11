@@ -239,6 +239,33 @@ final class FoundationSchema
             $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
         }
 
+        $salesCrmPlan = app(Stage5SalesCrmLeadsMigrationPlan::class);
+        $salesCrmPlan->validate();
+        $appliedMigrations = Schema::hasTable('migrations')
+            ? DB::table('migrations')->pluck('migration')->all()
+            : [];
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $salesCrmPlan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+            );
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:sales-crm:controlled', [
+                '--plan' => $salesCrmPlan->identity(),
+                '--execution' => $salesCrmPlan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 Sales CRM controlled migration failed: '.Artisan::output());
+            }
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
     }
 
     public static function ensureStudentProgressMigrated(): void
