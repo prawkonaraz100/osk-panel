@@ -224,8 +224,14 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
-    public function assign(string $sessionId, string $leadId, string $membershipId, string $requestId, ?string $expectedTag): array
-    {
+    public function assign(
+        string $sessionId,
+        string $leadId,
+        string $membershipId,
+        string $requestId,
+        ?string $expectedTag,
+    ): array {
+
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
 
         return DB::transaction(function () use ($sessionId, $snapshot, $leadId, $membershipId, $requestId, $expectedTag): array {
@@ -330,9 +336,16 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
-    public function changeTaskStatus(string $sessionId, string $leadId, string $taskId, string $status, string $requestId, ?string $expectedTag): array
-    {
-        if (!in_array($status, ['completed', 'cancelled'], true)) {
+    public function changeTaskStatus(
+        string $sessionId,
+        string $leadId,
+        string $taskId,
+        string $status,
+        string $requestId,
+        ?string $expectedTag,
+    ): array {
+
+        if (! in_array($status, ['completed', 'cancelled'], true)) {
             throw ResourceDomainException::rule('Unsupported follow-up task status.');
         }
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
@@ -372,8 +385,14 @@ final class SalesLeadService
         });
     }
 
-    private function recordLifecycleEvent(string $organizationId, string $leadId, string $eventType, string $actorMembershipId, string $requestId): void
-    {
+    private function recordLifecycleEvent(
+        string $organizationId,
+        string $leadId,
+        string $eventType,
+        string $actorMembershipId,
+        string $requestId,
+    ): void {
+
         DB::table('sales_lead_lifecycle_events')->insert([
             'id' => (string) Str::uuid7(),
             'organization_id' => $organizationId,
