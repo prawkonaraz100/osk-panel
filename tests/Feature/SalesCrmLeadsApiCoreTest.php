@@ -322,12 +322,30 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
         }
         FoundationSchema::grant($other['membership_id'], 'sales_leads.convert', ['organization']);
+        $locationId = (string) Str::uuid7();
+        DB::table('locations')->insert([
+            'id' => $locationId,
+            'organization_id' => $actor['organization_id'],
+            'type_code' => 'branch',
+            'name' => 'Oddział CRM',
+            'street_and_number' => 'Testowa 1',
+            'postal_code' => '00-001',
+            'city_reference' => null,
+            'city_name' => 'Warszawa',
+            'voivodeship_name' => null,
+            'archived_at' => null,
+            'archived_by_user_id' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $service = app(SalesLeadService::class);
         $lead = $service->create($actor['session_id'], [
             'first_name' => 'Anna',
             'last_name' => 'Testowa',
             'phone' => '+48 500 111 222',
             'email' => 'anna@example.test',
+            'preferred_location_id' => $locationId,
         ], (string) Str::uuid7());
 
         try {
@@ -346,6 +364,10 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
         $this->assertSame('enrolled', $converted['status']);
         $this->assertNotNull($converted['converted_student_id']);
+        $this->assertSame($locationId, DB::table('students')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('id', $converted['converted_student_id'])
+            ->value('default_location_id'));
         try {
             $service->convert($actor['session_id'], $lead['id'], 'create_student', null, true, (string) Str::uuid7(), '"v2"');
             $this->fail('A converted lead must not be converted twice.');
