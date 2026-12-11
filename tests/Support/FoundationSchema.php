@@ -21,6 +21,10 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_lead_contact_consents',
+        'sales_lead_lifecycle_events',
+        'sales_lead_tasks',
+        'sales_leads',
         'data_retention_execution_runs',
         'event_projection_migration_cases',
         'terms_acceptances',
