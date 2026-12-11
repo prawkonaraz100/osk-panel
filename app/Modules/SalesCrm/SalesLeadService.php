@@ -489,6 +489,9 @@ final class SalesLeadService
                     'last_name' => $row->last_name,
                     'phone' => $row->phone_display,
                     'contact_email' => $row->email_normalized,
+                    // Carry the lead's active OSK location into the new Student profile.
+                    // StudentService revalidates that it belongs to this tenant and is active.
+                    'location_id' => $row->preferred_location_id,
                 ], $requestId);
                 $studentId = (string) $student['id'];
             } elseif ($mode === 'attach_existing_student' && $studentId !== null) {
