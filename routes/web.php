@@ -55,6 +55,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/settings', [OrganizationSettingsController::class, 'settingsGet']);
     Route::patch('/organization/settings', [OrganizationSettingsController::class, 'settingsUpdate']);
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
+    Route::get('/sales/members', [SalesLeadController::class, 'members']);
     Route::get('/sales/leads', [SalesLeadController::class, 'index']);
     Route::post('/sales/leads', [SalesLeadController::class, 'store']);
     Route::get('/sales/leads/{leadId}', [SalesLeadController::class, 'show'])->whereUuid('leadId');
@@ -266,6 +267,7 @@ Route::view('/register', 'app');
 Route::view('/forgot-password', 'app');
 Route::view('/reset-password', 'app');
 Route::view('/', 'app');
+Route::view('/sprzedaz', 'app');
 Route::view('/kursanci', 'app');
 Route::view('/kursanci/{studentId}', 'app');
 Route::view('/lokalizacje', 'app');
