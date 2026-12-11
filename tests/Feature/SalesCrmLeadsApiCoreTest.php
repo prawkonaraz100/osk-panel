@@ -15,7 +15,6 @@ use Tests\TestCase;
 
 final class SalesCrmLeadsApiCoreTest extends TestCase
 {
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -425,5 +424,4 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
         $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
     }
-
 }
