@@ -106,7 +106,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         try {
             app(SalesLeadService::class)->list($actor['session_id'], 1, 25, null, [], null, null, null, 'desc');
             $this->fail('Sales lead access must be denied without an explicit permission grant.');
-        } catch (\Illuminate\\Auth\\Access\\AuthorizationException) {
+        } catch (\Illuminate\Auth\Access\AuthorizationException) {
             $this->assertSame(0, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
         }
     }
