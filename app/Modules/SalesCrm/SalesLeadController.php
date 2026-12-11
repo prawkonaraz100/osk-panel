@@ -120,6 +120,46 @@ final class SalesLeadController
         return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
     }
 
+    public function convert(Request $request, string $leadId): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'mode' => ['required', 'in:create_student,attach_existing_student'],
+            'student_id' => ['required_if:mode,attach_existing_student', 'prohibited_if:mode,create_student', 'uuid'],
+            'confirm_duplicate' => ['sometimes', 'boolean'],
+            'create_course' => ['prohibited'],
+            'course' => ['prohibited'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.convert');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        if ($input['mode'] === 'create_student') {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.create');
+        } else {
+            $scope = app(\App\Modules\StudentsCourses\StudentCourseScopeAuthorizer::class);
+            $scope->requireStudentTarget($sessionId, 'students.view', $input['student_id']);
+            $scope->requireStudentTarget($sessionId, 'students.edit', $input['student_id']);
+        }
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_leads.convert',
+            $this->idempotencyKey($request),
+            ['lead_id' => $leadId, 'if_match' => $request->header('If-Match'), ...$input],
+            function () use ($sessionId, $leadId, $input, $request): array {
+                $body = $this->leads->convert($sessionId, $leadId, $input['mode'], $input['student_id'] ?? null, (bool) ($input['confirm_duplicate'] ?? false), $this->requestId($request), $request->header('If-Match'));
+
+                return ['status' => 200, 'resource_type' => 'sales_lead', 'resource_id' => $leadId, 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
+    public function duplicateCandidates(Request $request, string $leadId): JsonResponse
+    {
+        return response()->json(['data' => $this->leads->duplicateCandidates($this->sessionId($request), $leadId)]);
+    }
+
     public function assign(Request $request, string $leadId): JsonResponse
     {
         $input = $this->validated($request, ['assigned_membership_id' => ['required', 'uuid']]);
