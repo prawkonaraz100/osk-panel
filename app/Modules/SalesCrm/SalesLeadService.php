@@ -151,7 +151,10 @@ final class SalesLeadService
         ];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     public function update(string $sessionId, string $leadId, array $input, string $requestId, ?string $expectedTag): array
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
