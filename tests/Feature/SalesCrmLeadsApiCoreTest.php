@@ -425,4 +425,3 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
     }
 }
-
