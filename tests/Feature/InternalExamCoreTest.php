@@ -304,24 +304,6 @@ final class InternalExamCoreTest extends TestCase
         $this->assertFalse($practicalFail['passed']);
         $this->assertSame('failed', DB::table('internal_exam_attempts')->where('id', $practicalFirst['id'])->value('status'));
 
-        $this->grantInventory($actor);
-        $practicalRetry = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
-        $practicalRetryAccess = $service->createAccess($actor['session_id'], $practicalRetry['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
-        $service->startLocal($actor['session_id'], $practicalRetryAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
-        $practicalPass = $service->submitAsStaff($actor['session_id'], $practicalRetry['id'], [
-            ['ordinal' => 1, 'answer' => 'A'], ['ordinal' => 2, 'answer' => true],
-        ], (string) Str::uuid7());
-        $this->assertTrue($practicalPass['passed']);
-        $this->assertSame('passed', DB::table('internal_exam_attempts')->where('id', $practicalRetry['id'])->value('status'));
-
-        $persistedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
-        $this->assertSame(
-            [$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']],
-            array_column($persistedHistory, 'id'),
-        );
-        $this->assertSame(['passed', 'failed', 'passed', 'failed'], array_column($persistedHistory, 'status'));
-        $this->assertSame(['practical', 'practical', 'theory', 'theory'], array_column($persistedHistory, 'exam_part'));
-
         $updatedProfiles = DB::table('training_requirement_profiles')
             ->where('organization_id', $actor['organization_id'])
             ->where('course_enrollment_id', $course['id'])
@@ -355,6 +337,26 @@ final class InternalExamCoreTest extends TestCase
             $this->assertSame(409, $exception->status);
             $this->assertStringContainsString('passed theory internal exam', $exception->getMessage());
         }
+
+
+
+        $this->grantInventory($actor);
+        $practicalRetry = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
+        $practicalRetryAccess = $service->createAccess($actor['session_id'], $practicalRetry['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+        $service->startLocal($actor['session_id'], $practicalRetryAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+        $practicalPass = $service->submitAsStaff($actor['session_id'], $practicalRetry['id'], [
+            ['ordinal' => 1, 'answer' => 'A'], ['ordinal' => 2, 'answer' => true],
+        ], (string) Str::uuid7());
+        $this->assertTrue($practicalPass['passed']);
+        $this->assertSame('passed', DB::table('internal_exam_attempts')->where('id', $practicalRetry['id'])->value('status'));
+
+        $persistedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
+        $this->assertSame(
+            [$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']],
+            array_column($persistedHistory, 'id'),
+        );
+        $this->assertSame(['passed', 'failed', 'passed', 'failed'], array_column($persistedHistory, 'status'));
+        $this->assertSame(['practical', 'practical', 'theory', 'theory'], array_column($persistedHistory, 'exam_part'));
 
         $refreshedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
         $this->assertSame(array_column($persistedHistory, 'id'), array_column($refreshedHistory, 'id'));
