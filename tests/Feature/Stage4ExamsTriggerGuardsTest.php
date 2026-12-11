@@ -74,6 +74,8 @@ final class Stage4ExamsTriggerGuardsTest extends TestCase
                 'pl',
                 (string) Str::uuid7(),
             );
+            $this->assertSame('created', DB::table('internal_exam_attempts')->where('id', $attempt['id'])->value('status'));
+            $this->assertSame(0, DB::table('internal_exam_results')->where('internal_exam_attempt_id', $attempt['id'])->count());
             $this->forceDeferredChecks();
 
             $ledgerId = (string) DB::table('internal_exam_inventory_ledger_entries')
