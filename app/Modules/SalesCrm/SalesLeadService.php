@@ -15,7 +15,10 @@ final class SalesLeadService
         private readonly AtomicAuditOutbox $auditOutbox,
     ) {}
 
-    /** @param list<string> $statuses @return array{data:list<array<string,mixed>>,meta:array<string,int>} */
+    /**
+     * @param list<string> $statuses
+     * @return array{data: list<array<string, mixed>>, meta: array{page: int, per_page: int, total: int, last_page: int}}
+     */
     public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction): array
     {
         $actor = $this->tenantAuthorizer->requireOrganizationPermission(
@@ -66,7 +69,10 @@ final class SalesLeadService
         ];
     }
 
-    /** @param array<string,mixed> $input @return array<string,mixed> */
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     public function create(string $sessionId, array $input, string $requestId): array
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
@@ -221,7 +227,7 @@ final class SalesLeadService
         return '"v'.(int) $lead['version'].'"';
     }
 
-    private function assertExpectedVersion(object $row, ?string $tag): void
+    private function assertExpectedVersion(\\stdClass $row, ?string $tag): void
     {
         if ($tag === null || ! preg_match('/^"v([1-9][0-9]*)"$/', trim($tag), $matches)) {
             throw ResourceDomainException::conflict('A current If-Match version is required.');
@@ -269,7 +275,10 @@ final class SalesLeadService
         return trim($value);
     }
 
-    /** @param array<string,mixed> $input @return list<string> */
+    /**
+     * @param array<string, mixed> $input
+     * @return list<string>
+     */
     private function auditFields(array $input): array
     {
         return array_values(array_intersect(array_keys($input), [
@@ -279,8 +288,11 @@ final class SalesLeadService
         ]));
     }
 
-    /** @return array<string,mixed> */
-    private function present(object $row): array
+    /**
+     * @param \\stdClass $row
+     * @return array<string, mixed>
+     */
+    private function present(\\stdClass $row): array
     {
         return [
             'id' => (string) $row->id,
