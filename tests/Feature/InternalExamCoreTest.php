@@ -332,13 +332,11 @@ final class InternalExamCoreTest extends TestCase
                 $actor['session_id'], $course['id'], 'training_completed', 'egzaminy wymagane', (string) Str::uuid7(),
                 '"v'.(int) $courseState->version.'"',
             );
-            $this->fail('Course completion must remain blocked while mandatory training hours are incomplete.');
+            $this->fail('Course completion must remain blocked while the practical internal exam is not passed.');
         } catch (ResourceDomainException $exception) {
-            $this->assertSame(409, $exception->status);
+            $this->assertSame(409, $exception->httpStatus);
             $this->assertStringContainsString('passed practical internal exam', $exception->getMessage());
         }
-
-
 
         $this->grantInventory($actor);
         $practicalRetry = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
