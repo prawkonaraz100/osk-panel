@@ -25,9 +25,6 @@ final class SalesLeadController
         if (is_string($statuses)) {
             $statuses = [$statuses];
         }
-        if (! is_array($statuses)) {
-            throw ValidationException::withMessages(['status' => ['Status filter must be an array.']]);
-        }
         Validator::make(['status' => $statuses], [
             'status' => ['array', 'max:7'],
             'status.*' => ['string', 'distinct', 'in:new,contacted,qualified,offer_sent,enrolled,lost,withdrawn'],
@@ -112,7 +109,10 @@ final class SalesLeadController
         ];
     }
 
-    /** @param array<string, array<int, string>> $rules @return array<string, mixed> */
+    /**
+     * @param array<string, array<int, string>> $rules
+     * @return array<string, mixed>
+     */
     private function validated(Request $request, array $rules): array
     {
         return Validator::make($request->all(), $rules)->validate();
