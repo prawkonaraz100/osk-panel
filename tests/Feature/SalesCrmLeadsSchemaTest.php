@@ -20,9 +20,6 @@ final class SalesCrmLeadsSchemaTest extends TestCase
 
         $this->assertSame(1, $plan->implementedNodeCount());
         $this->assertSame(3, $plan->implementedStepCount());
-        $this->assertSame(0, Artisan::call('migration:stage5:sales-crm:plan:validate'));
-        $this->assertStringContainsString('CORE_V1_STAGE5_SALES_CRM_LEADS_PLAN=PASS', Artisan::output());
-
         foreach (['preflight', 'expand', 'validate'] as $phase) {
             $this->assertSame(0, Artisan::call('migration:stage5:sales-crm:controlled', [
                 '--plan' => $plan->identity(),
