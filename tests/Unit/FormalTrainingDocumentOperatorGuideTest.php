@@ -25,7 +25,7 @@ final class FormalTrainingDocumentOperatorGuideTest extends TestCase
             'signed_scan_attached',
             'electronic_presented',
             'SHA-256',
-            'nie oznacza podpisu kwalifikowanego',
+            'Nie oznacza podpisu kwalifikowanego',
             'PKK/PWPW',
         ] as $requiredSectionOrContract) {
             $this->assertStringContainsString($requiredSectionOrContract, $guide);
