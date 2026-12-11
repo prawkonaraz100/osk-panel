@@ -47,10 +47,12 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'last_name' => 'Testowa',
             'phone' => '+48 500 100 200',
             'email' => 'Anna.Testowa@example.test',
+            'preferred_contact_channel' => 'phone',
             'source_code' => 'phone',
         ], (string) Str::uuid7());
 
         $this->assertSame('new', $lead['status']);
+        $this->assertSame('phone', $lead['preferred_contact_channel']);
         $this->assertSame(1, $lead['version']);
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.created')->count());
         $this->assertSame(1, DB::table('domain_events')->where('organization_id', $actor['organization_id'])->where('event_type', 'sales_lead.created')->count());
@@ -63,9 +65,12 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
         $updated = $service->update($actor['session_id'], $lead['id'], [
             'phone' => '+48 600 700 800',
+            'preferred_contact_channel' => 'email',
             'next_follow_up_at' => now()->addDay()->toISOString(),
         ], (string) Str::uuid7(), '"v1"');
         $this->assertSame(2, $updated['version']);
+        $this->assertSame('email', $updated['preferred_contact_channel']);
+        $this->assertSame('email', DB::table('sales_leads')->where('id', $lead['id'])->value('preferred_contact_channel'));
         $this->assertSame('+48600700800', DB::table('sales_leads')->where('id', $lead['id'])->value('phone_normalized'));
 
         $this->expectException(ResourceDomainException::class);
