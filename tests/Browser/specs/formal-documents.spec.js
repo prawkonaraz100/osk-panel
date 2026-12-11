@@ -158,7 +158,7 @@ async function calendarFixture(page, name, secondStudent = false) {
   return { location, instructor, vehicle, ...student, other }
 }
 
-test('formal training card: source drift creates immutable R2 while historical R1 PDF and print history remain unchanged', async ({ page }) => {
+test('formal training card: signed scan is revision-bound, recoverable and leaves canonical R1 immutable through R2', async ({ page }) => {
   const fixture = await calendarFixture(page, 'formal-documents-paper')
   await page.goto('/kursanci/' + fixture.studentId)
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
