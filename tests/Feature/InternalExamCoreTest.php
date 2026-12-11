@@ -368,10 +368,10 @@ final class InternalExamCoreTest extends TestCase
             ->getJson('/api/v1/internal-exam/subjects?q=anna.exam.login&sort=latest_exam_at&direction=asc');
         $management->assertOk()
             ->assertJsonPath('meta.total', 2)
-            ->assertJsonPath('meta.statistics.exam_count', 2)
-            ->assertJsonPath('meta.statistics.passed_count', 1)
-            ->assertJsonPath('meta.statistics.failed_count', 1)
-            ->assertJsonPath('meta.statistics.valid_conducted_count', 2)
+            ->assertJsonPath('meta.statistics.exam_count', 4)
+            ->assertJsonPath('meta.statistics.passed_count', 2)
+            ->assertJsonPath('meta.statistics.failed_count', 2)
+            ->assertJsonPath('meta.statistics.valid_conducted_count', 4)
             ->assertJsonPath('meta.statistics.pass_rate', 0.5);
 
         $theory = collect($management->json('data'))->firstWhere('exam_part', 'theory');
