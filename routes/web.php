@@ -60,7 +60,6 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/sales/leads/{leadId}', [SalesLeadController::class, 'show'])->whereUuid('leadId');
     Route::patch('/sales/leads/{leadId}', [SalesLeadController::class, 'update'])->whereUuid('leadId');
 
-
     Route::get('/locations', [ResourceController::class, 'locationsList']);
     Route::post('/locations', [ResourceController::class, 'locationsCreate']);
     Route::get('/locations/{locationId}', [ResourceController::class, 'locationsGet']);
