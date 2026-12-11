@@ -227,7 +227,7 @@ final class SalesLeadService
         return '"v'.(int) $lead['version'].'"';
     }
 
-    private function assertExpectedVersion(\\stdClass $row, ?string $tag): void
+    private function assertExpectedVersion(\stdClass $row, ?string $tag): void
     {
         if ($tag === null || ! preg_match('/^"v([1-9][0-9]*)"$/', trim($tag), $matches)) {
             throw ResourceDomainException::conflict('A current If-Match version is required.');
@@ -289,10 +289,10 @@ final class SalesLeadService
     }
 
     /**
-     * @param \\stdClass $row
+     * @param \stdClass $row
      * @return array<string, mixed>
      */
-    private function present(\\stdClass $row): array
+    private function present(\stdClass $row): array
     {
         return [
             'id' => (string) $row->id,
