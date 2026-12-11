@@ -254,7 +254,7 @@ test('formal training card: signed scan is revision-bound, recoverable and leave
   const presignPending = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/v1/uploads/presign' && response.request().method() === 'POST',
   )
-  const completionPending = page.waitForResponse(response =>
+  const uploadCompletionPending = page.waitForResponse(response =>
     /\/api\/v1\/uploads\/[^/]+\/complete$/.test(new URL(response.url()).pathname)
       && response.request().method() === 'POST',
   )
