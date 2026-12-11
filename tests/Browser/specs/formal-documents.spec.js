@@ -165,7 +165,6 @@ test('formal training card: approve first paper revision, download PDF and persi
 
   const courseId = fixture.courseId
   const listPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
-  const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview?document_type=training_record_card'
   const list = responseFor(page, listPath)
   const preview = responseFor(page, '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview')
   await page.getByRole('button', { name: 'Odśwież status' }).click()
