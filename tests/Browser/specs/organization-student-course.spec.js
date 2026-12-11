@@ -311,4 +311,7 @@ test('student finance golden path records a charge, partial payment and immutabl
   await expect(page.getByRole('heading', { name: 'Finanse kursanta' })).toBeVisible()
   await expect(page.getByRole('row').filter({ hasText: 'Kurs kat. B' })).toContainText('Częściowo opłacona')
   await expect(page.locator('.finance-summary-grid')).toContainText('1 750,00')
+  await page.getByRole('button', { name: 'Historia wpłat' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Wpłata testowa')
+  await expect(page.getByRole('dialog')).toContainText('Przelew')
 })
