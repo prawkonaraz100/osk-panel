@@ -9,6 +9,7 @@ use RecursiveIteratorIterator;
 final class Stage5SalesCrmLeadsMigrationPlan
 {
     public const PLAN_IDENTITY = 'f7f08877c2509d131f4d810c6b5e3a7c904a4283';
+
     public const EXECUTION_IDENTITY = 'sales-crm-leads-v1-2026-12-11';
 
     private const PLAN_FILE = 'database/migration-plan/stage5-sales-crm-leads-plan.json';
