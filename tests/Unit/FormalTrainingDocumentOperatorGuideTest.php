@@ -1,8 +1,8 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use PHPUnit\\Framework\\TestCase;
+use PHPUnit\Framework\TestCase;
 
 final class FormalTrainingDocumentOperatorGuideTest extends TestCase
 {
