@@ -158,7 +158,7 @@ async function calendarFixture(page, name, secondStudent = false) {
   return { location, instructor, vehicle, ...student, other }
 }
 
-test('formal training card: approve first paper revision, download PDF and persist print history', async ({ page }) => {
+test('formal training card: source drift creates immutable R2 while historical R1 PDF and print history remain unchanged', async ({ page }) => {
   const fixture = await calendarFixture(page, 'formal-documents-paper')
   await page.goto('/kursanci/' + fixture.studentId)
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
@@ -172,7 +172,8 @@ test('formal training card: approve first paper revision, download PDF and persi
   const previewResponse = await preview
   expect(previewResponse.status()).toBe(200)
   expect(new URL(previewResponse.url()).searchParams.get('document_type')).toBe('training_record_card')
-  expect(await previewResponse.json()).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
+  const initialPreview = await previewResponse.json()
+  expect(initialPreview).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
 
   const trainingCard = page.locator('article.formal-doc-card').filter({
     has: page.getByRole('heading', { name: 'Karta szkolenia', exact: true }),
@@ -230,5 +231,135 @@ test('formal training card: approve first paper revision, download PDF and persi
   const persistedHistory = responseFor(page, historyPath)
   await historyButton.click()
   expect((await persistedHistory).status()).toBe(200)
+  await expect(page.getByText('Wydrukowano')).toBeVisible()
+  const r1HistoryBefore = await (await page.request.get(historyPath)).json()
+
+  // Create and complete a real practical lesson through the calendar UI.
+  await page.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const lessonDialog = page.getByRole('dialog')
+  await lessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await lessonDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda zmieniająca kartę')
+  await lessonDialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await lessonDialog.getByLabel('Godzina *').fill('10:00')
+  await lessonDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await lessonDialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await lessonDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await lessonDialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await lessonDialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
+  const lessonPending = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await lessonDialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const lessonResponse = await lessonPending
+  expect(lessonResponse.status()).toBe(201)
+  expect(lessonResponse.request().headers()['idempotency-key']).toBeTruthy()
+  const lesson = await lessonResponse.json()
+  expect(lesson).toMatchObject({
+    event_type: 'driving_lesson',
+    source_kind: 'training_session',
+    course_enrollment_id: courseId,
+    student_id: fixture.studentId,
+    status: 'planned',
+    version: 1,
+  })
+
+  await page.locator('.calendar-chip').filter({ hasText: 'Jazda zmieniająca kartę' }).click()
+  const lessonDetails = page.getByRole('dialog')
+  const sessionPath = '/api/v1/training-sessions/' + lesson.source_id
+  await lessonDetails.getByRole('radio', { name: 'Obecny', exact: true }).check()
+  const attendancePending = responseFor(page, sessionPath + '/attendance', 'PUT')
+  await lessonDetails.getByRole('button', { name: 'Potwierdź obecność', exact: true }).click()
+  const attendance = await attendancePending
+  expect(attendance.status()).toBe(200)
+  expect(attendance.request().headers()['if-match']).toBe('"v1"')
+  expect(attendance.request().postDataJSON()).toEqual({ status: 'present' })
+  const attendanceTag = attendance.headers()['etag']
+  expect(attendanceTag).toBe('"v2"')
+  const completionPending = responseFor(page, sessionPath + '/complete', 'POST')
+  await lessonDetails.getByRole('button', { name: 'Zakończ jazdę', exact: true }).click()
+  const completion = await completionPending
+  expect(completion.status()).toBe(200)
+  expect(completion.request().headers()['if-match']).toBe(attendanceTag)
+  expect(completion.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await completion.json()).toMatchObject({ status: 'completed', duration_minutes: 60, version: 3 })
+
+  await page.goto('/kursanci/' + fixture.studentId)
+  await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
+  const freshnessPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/freshness'
+  const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
+  const refreshedList = responseFor(page, listPath)
+  const refreshedFreshness = responseFor(page, freshnessPath)
+  const refreshedPreview = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === previewPath
+      && url.searchParams.get('document_type') === 'training_record_card'
+      && response.request().method() === 'GET'
+  })
+  await page.getByRole('button', { name: 'Odśwież status' }).click()
+  expect((await refreshedList).status()).toBe(200)
+  const freshnessResponse = await refreshedFreshness
+  expect(freshnessResponse.status()).toBe(200)
+  const freshness = await freshnessResponse.json()
+  expect(freshness.documents.find(item => item.document_type === 'training_record_card').freshness)
+    .toBe('regeneration_required')
+  const stalePreviewResponse = await refreshedPreview
+  expect(stalePreviewResponse.status()).toBe(200)
+  const stalePreview = await stalePreviewResponse.json()
+  expect(stalePreview.evidence_bundle_hash).not.toBe(initialPreview.evidence_bundle_hash)
+  await expect(trainingCard.getByText('Wymaga regeneracji')).toBeVisible()
+  await expect(trainingCard.getByRole('button', { name: 'Zatwierdź nową rewizję' })).toBeEnabled()
+  await expect(trainingCard.getByRole('button', { name: 'Potwierdź wydruk' })).toBeDisabled()
+
+  page.once('dialog', dialog => dialog.accept())
+  const approvedR2 = responseFor(page, approvePath, 'POST')
+  await trainingCard.getByRole('button', { name: 'Zatwierdź nową rewizję' }).click()
+  const r2Response = await approvedR2
+  expect(r2Response.status()).toBe(201)
+  const r2 = await r2Response.json()
+  expect(r2).toMatchObject({
+    course_enrollment_id: courseId,
+    document_type: 'training_record_card',
+    revision: 2,
+    document_mode_snapshot: 'paper',
+  })
+  expect(r2.id).not.toBe(document.id)
+  expect(r2.content_hash).not.toBe(document.content_hash)
+  expect(r2.evidence_bundle_hash).not.toBe(document.evidence_bundle_hash)
+  await expect(trainingCard.getByText('R2', { exact: true })).toBeVisible()
+  const historicalR1 = trainingCard.locator('.formal-doc-revision-row').filter({ hasText: 'R1' })
+  await expect(historicalR1).toHaveCount(1)
+
+  const historicalFilePending = responseFor(
+    page,
+    '/api/v1/formal-training-documents/' + document.id + '/file',
+  )
+  const historicalDownload = page.waitForEvent('download')
+  await historicalR1.getByRole('button', { name: 'Pobierz', exact: true }).click()
+  const [historicalFile, historicalDownloaded] = await Promise.all([historicalFilePending, historicalDownload])
+  expect(historicalFile.status()).toBe(200)
+  expect(historicalFile.headers()['etag']).toContain(document.content_hash)
+  const historicalPath = await historicalDownloaded.path()
+  expect(historicalPath).toBeTruthy()
+  const historicalBytes = await readFile(historicalPath)
+  expect(historicalBytes.equals(bytes)).toBe(true)
+  expect(historicalBytes.subarray(0, 5).toString()).toBe('%PDF-')
+
+  const r1HistoryAfter = await (await page.request.get(historyPath)).json()
+  expect(r1HistoryAfter).toEqual(r1HistoryBefore)
+  const r2HistoryPath = '/api/v1/formal-training-documents/' + r2.id + '/events'
+  const r2History = await getJson(page, r2HistoryPath)
+  expect(r2History).toEqual(expect.arrayContaining([
+    expect.objectContaining({ event_type: 'generated', formal_training_document_id: r2.id }),
+    expect.objectContaining({ event_type: 'approved', formal_training_document_id: r2.id }),
+  ]))
+
+  const reloadedList = responseFor(page, listPath)
+  await page.reload()
+  expect((await reloadedList).status()).toBe(200)
+  await expect(trainingCard.getByText('R2', { exact: true })).toBeVisible()
+  const historicalHistoryPending = responseFor(page, historyPath)
+  await historicalR1.getByRole('button', { name: 'Historia', exact: true }).click()
+  expect((await historicalHistoryPending).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Karta szkolenia · R1' })).toBeVisible()
   await expect(page.getByText('Wydrukowano')).toBeVisible()
 })
