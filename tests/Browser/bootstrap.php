@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Tests\Support\FoundationSchema;
 
 require __DIR__.'/../../vendor/autoload.php';
@@ -39,7 +38,7 @@ try {
     // than allowing real browser uploads to fail with NoSuchBucket.
     $storageEndpoint = (string) config('filesystems.disks.s3.endpoint');
     $storageEndpointHost = parse_url($storageEndpoint, PHP_URL_HOST);
-    if (! in_array($storageEndpointHost, ['localhost', '127.0.0.1', '::1'], true)) {
+    if (in_array($storageEndpointHost, ['localhost', '127.0.0.1', '::1'], true) === false) {
         throw new RuntimeException('Browser upload storage must use the local isolated S3 endpoint.');
     }
 
@@ -48,7 +47,7 @@ try {
         throw new RuntimeException('Browser upload storage bucket is not configured.');
     }
 
-    $s3Client = new \Aws\S3\S3Client([
+    $s3Client = new S3Client([
         'version' => 'latest',
         'region' => config('filesystems.disks.s3.region'),
         'credentials' => [
