@@ -315,3 +315,91 @@ test('student finance golden path records a charge, partial payment and immutabl
   await expect(page.getByRole('dialog')).toContainText('Wpłata testowa')
   await expect(page.getByRole('dialog')).toContainText('Przelew')
 })
+
+
+test('student course training lifecycle records attendance and credits practical hours', async ({ page }) => {
+  await registerOwner(page, 'course-training-lifecycle')
+  const instructor = await instructorFixture(page, 'course-training-lifecycle')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'PelnyProces')
+  await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+  const pkk = 'BROWSER-TRAINING-PKK-4271'
+  await courseFields(dialog, instructor, pkk)
+  const pending = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const studentResponse = await pending
+  expect(studentResponse.status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const coursesResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments')
+  expect(coursesResponse.status()).toBe(200)
+  const courses = await coursesResponse.json()
+  expect(courses).toHaveLength(1)
+  const courseId = courses[0].id
+  const created = await page.evaluate(async ({ courseId, instructorId }) => {
+    const response = await fetch('/api/v1/course-enrollments/' + courseId + '/training-sessions', {
+      method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Request-Id': crypto.randomUUID(), 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ session_type: 'practical', starts_at: '2026-09-12T10:00:00+02:00',
+        ends_at: '2026-09-12T11:00:00+02:00', instructor_id: instructorId, display_name: 'Jazda szkoleniowa E2E' }),
+    })
+    return { status: response.status, data: await response.json() }
+  }, { courseId, instructorId: instructor })
+  expect(created.status).toBe(201)
+  expect(created.data).toMatchObject({ course_enrollment_id: courseId, session_type: 'practical', status: 'planned', duration_minutes: 60, version: 1 })
+  const sessionId = created.data.id
+  const attendance = await page.evaluate(async ({ sessionId }) => {
+    const response = await fetch('/api/v1/training-sessions/' + sessionId + '/attendance', {
+      method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Request-Id': crypto.randomUUID(), 'If-Match': '"v1"' },
+      body: JSON.stringify({ status: 'present' }),
+    })
+    return { status: response.status, data: await response.json() }
+  }, { sessionId })
+  expect(attendance.status).toBe(200)
+  expect(attendance.data).toMatchObject({ status: 'present', session_version: 2 })
+  const completionKey = crypto.randomUUID()
+  const completed = await page.evaluate(async ({ sessionId, completionKey }) => {
+    const response = await fetch('/api/v1/training-sessions/' + sessionId + '/complete', {
+      method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Request-Id': crypto.randomUUID(), 'Idempotency-Key': completionKey, 'If-Match': '"v2"' },
+      body: JSON.stringify({}),
+    })
+    return { status: response.status, data: await response.json() }
+  }, { sessionId, completionKey })
+  expect(completed.status).toBe(200)
+  expect(completed.data).toMatchObject({ id: sessionId, status: 'completed', version: 3 })
+  const hoursResponse = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
+  expect(hoursResponse.status()).toBe(200)
+  const hours = await hoursResponse.json()
+  expect(hours.current_osk.practical_minutes).toBe(60)
+  expect(hours.current_osk.theory_minutes).toBe(0)
+  expect(hours.totals.practical_minutes).toBe(60)
+  const repeatedCompletion = await page.evaluate(async ({ sessionId, completionKey }) => {
+    const response = await fetch('/api/v1/training-sessions/' + sessionId + '/complete', {
+      method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Request-Id': crypto.randomUUID(), 'Idempotency-Key': completionKey, 'If-Match': '"v2"' },
+      body: JSON.stringify({}),
+    })
+    return { status: response.status, data: await response.json() }
+  }, { sessionId, completionKey })
+  expect(repeatedCompletion.status).toBe(200)
+  expect(repeatedCompletion.data).toMatchObject({ id: sessionId, status: 'completed', version: 3 })
+  const afterRetry = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
+  expect(afterRetry.status()).toBe(200)
+  expect((await afterRetry.json()).current_osk.practical_minutes).toBe(60)
+  const sessionsResponse = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-sessions')
+  expect(sessionsResponse.status()).toBe(200)
+  expect(await sessionsResponse.json()).toMatchObject([{ id: sessionId, session_type: 'practical', status: 'completed', duration_minutes: 60 }])
+  await page.reload()
+  const persisted = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
+  expect(persisted.status()).toBe(200)
+  expect((await persisted.json()).current_osk.practical_minutes).toBe(60)
+
+})
