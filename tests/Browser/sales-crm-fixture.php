@@ -31,9 +31,24 @@ $membership = DB::table('organization_memberships as m')
     ->whereNull('i.revoked_at')
     ->where('m.is_owner', true)
     ->where('m.status', 'active')
-    ->sole(['m.id']);
+    ->sole(['m.id', 'm.organization_id']);
 DB::transaction(function () use ($membership): void {
     foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
+    DB::table('locations')->insert([
+        'id' => (string) Str::uuid7(),
+        'organization_id' => (string) $membership->organization_id,
+        'type_code' => 'branch',
+        'name' => 'Oddział CRM',
+        'street_and_number' => 'Testowa 1',
+        'postal_code' => '00-001',
+        'city_reference' => null,
+        'city_name' => 'Warszawa',
+        'voivodeship_name' => null,
+        'archived_at' => null,
+        'archived_by_user_id' => null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
 });
