@@ -344,7 +344,8 @@ final class SalesLeadService
         string $status,
         string $requestId,
         ?string $expectedTag,
-    ): array {
+    ): array
+    {
 
         if (! in_array($status, ['completed', 'cancelled'], true)) {
             throw ResourceDomainException::rule('Unsupported follow-up task status.');
