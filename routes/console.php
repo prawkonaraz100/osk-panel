@@ -2275,7 +2275,7 @@ Artisan::command(
     ): int {
         $migrationPlan->validate();
         $phase = $this->option('phase');
-        if (! is_string($phase) || $phase === '') {
+        if (is_string($phase) === false || $phase === '') {
             $this->error('Explicit Stage-5 Sales CRM migration phase is required; refusing execution.');
             return Command::FAILURE;
         }
@@ -2290,7 +2290,7 @@ Artisan::command(
             $this->error($exception->getMessage());
             return Command::FAILURE;
         }
-        if ($steps === [] || !$lock->acquire()) {
+        if ($steps === [] || $lock->acquire() === false) {
             $this->error('No registered Sales CRM steps or another migration executor holds the shared PostgreSQL lock.');
             return Command::FAILURE;
         }
@@ -2298,12 +2298,12 @@ Artisan::command(
         $executionIdentity = $migrationPlan->executionIdentity();
         $activeNode = null;
         $loadApplied = static function (): array {
-            if (! Schema::hasTable('migrations')) {
+            if (Schema::hasTable('migrations') === false) {
                 return [];
             }
             $values = DB::table('migrations')->pluck('migration')->all();
             foreach ($values as $value) {
-                if (! is_string($value)) {
+                if (is_string($value) === false) {
                     throw new LogicException('Migration repository contains a non-string migration name.');
                 }
             }
@@ -2325,7 +2325,7 @@ Artisan::command(
             $journal->append(['event' => 'migration_run_started', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase]);
 
             foreach ($steps as $step) {
-                if (in_array($step['migration_name'], $applied, true)) {
+                if (in_array($step['migration_name'], $applied, true) === false) {
                     continue;
                 }
                 $activeNode = $step['node_id'];
