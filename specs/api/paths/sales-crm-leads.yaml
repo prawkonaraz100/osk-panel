@@ -119,7 +119,7 @@ paths:
       operationId: salesLeadsAssign
       x-requirement-id: sales.leads.assign
       x-permission: sales_leads.assign
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
@@ -202,16 +202,16 @@ paths:
       operationId: salesLeadTasksList
       x-requirement-id: sales.lead_tasks.list
       x-permission: sales_lead_tasks.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       responses:
-        '200': { description: Tenant- and lead-scoped follow-up tasks }
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
     post:
       tags: [SalesCRM]
       operationId: salesLeadTasksCreate
       x-requirement-id: sales.lead_tasks.create
       x-permission: sales_lead_tasks.manage
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
@@ -227,6 +227,36 @@ paths:
                 assigned_membership_id: { type: string, format: uuid }
       responses:
         '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks/{taskId}/complete:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTaskComplete
+      x-requirement-id: sales.lead_tasks.complete
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { description: Open follow-up task completed with a new version and immutable activity evidence }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks/{taskId}/cancel:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTaskCancel
+      x-requirement-id: sales.lead_tasks.cancel
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { description: Open follow-up task cancelled with a new version and immutable activity evidence }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads/{leadId}/duplicate-candidates:
     get:
@@ -269,6 +299,5 @@ components:
         - { $ref: '#/components/schemas/SalesLead' }
         - type: object
           properties:
-            tasks: { type: array, items: { type: object } }
             activity: { type: array, items: { type: object } }
             duplicate_candidates: { type: array, items: { type: object } }
