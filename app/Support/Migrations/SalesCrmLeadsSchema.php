@@ -29,6 +29,11 @@ final class SalesCrmLeadsSchema
     {
         self::assertContext('expand');
 
+        // These candidate keys make tenant identity part of every composite foreign key.
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS organization_memberships_org_id_sales_crm_uidx ON organization_memberships (organization_id, id)');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS locations_org_id_sales_crm_uidx ON locations (organization_id, id)');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS students_org_id_sales_crm_uidx ON students (organization_id, id)');
+
         DB::statement(<<<'SQL'
             CREATE TABLE sales_leads (
                 id uuid PRIMARY KEY,
