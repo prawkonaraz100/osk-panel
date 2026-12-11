@@ -19,7 +19,7 @@ final class SalesReportService
         return DB::transaction(function () use ($organizationId): array {
             DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $asOf = now();
-            $leads = DB::table('sales_leads')->where('organization_id', $organizationId)->whereNull('archived_at');
+            $leads = DB::table('sales_leads')->where('sales_leads.organization_id', $organizationId)->whereNull('sales_leads.archived_at');
             $byStatus = (clone $leads)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->orderBy('status')->get()
                 ->map(static fn ($row): array => ['status' => (string) $row->status, 'total' => (int) $row->total])->all();
             $bySource = (clone $leads)->selectRaw('source_code, COUNT(*) AS total')->groupBy('source_code')->orderBy('source_code')->get()
