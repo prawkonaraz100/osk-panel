@@ -32,5 +32,5 @@ changed_scope:
     api_use_case: POST /sales/leads/{leadId}/transitions
     permission: sales_leads.transition with organization scope; absent grants deny
     ui: API foundation only; Vue pipeline workspace remains a subsequent slice
-    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence
+    acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence
     status: IMPLEMENTED
