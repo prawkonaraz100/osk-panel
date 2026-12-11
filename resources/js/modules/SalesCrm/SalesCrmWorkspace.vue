@@ -76,7 +76,7 @@ function search(): void { page.value = 1; void run(load) }
 function changePage(delta: number): void { page.value += delta; void run(load) }
 function openForm(edit: boolean): void {
   editing.value = edit
-  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', source_code: selected.value.source_code ?? '' } : { first_name: '', last_name: '', phone: '', email: '' }
+  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', source_code: selected.value.source_code ?? '' } : { first_name: '', last_name: '', phone: '', email: '', source_code: '' }
   formOpen.value = true
 }
 async function post(path: string, payload: Record<string, unknown>, version?: number): Promise<Lead> {
