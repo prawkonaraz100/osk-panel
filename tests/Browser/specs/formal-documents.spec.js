@@ -218,6 +218,8 @@ test('formal training card: source drift creates immutable R2 while historical R
   expect(printResponse.status()).toBe(201)
   expect(await printResponse.json()).toMatchObject({ event_type: 'printed', formal_training_document_id: document.id })
 
+  const historyPath = '/api/v1/formal-training-documents/' + document.id + '/events'
+
   // Upload a real PDF as the signed scan for this exact R1 revision.
   // Force only the final attachment command to fail once, after storage completion.
   let failFirstAttachment = true
@@ -270,7 +272,7 @@ test('formal training card: source drift creates immutable R2 while historical R
     presignPending,
     completionPending,
     failedAttachmentPending,
-  ]).then(([presign, completion]) => [presign, completion])
+  ])
   expect(presignResponse.status()).toBe(201)
   const presignBody = presignResponse.request().postDataJSON()
   expect(presignBody).toMatchObject({
@@ -285,6 +287,8 @@ test('formal training card: source drift creates immutable R2 while historical R
   const presignData = await presignResponse.json()
   expect(presignData.upload_id).toBeTruthy()
   expect(presignData.upload_url).toBeTruthy()
+  expect(storagePutRequests).toHaveLength(1)
+  expect(storagePutRequests[0].url()).toBe(presignData.upload_url)
   expect(completionResponse.status()).toBe(200)
   const readyAsset = await completionResponse.json()
   expect(readyAsset).toMatchObject({
@@ -342,7 +346,6 @@ test('formal training card: source drift creates immutable R2 while historical R
   expect(canonicalR1AfterScan.headers()['etag']).toContain(document.content_hash)
   expect(Buffer.from(await canonicalR1AfterScan.body()).equals(bytes)).toBe(true)
 
-  const historyPath = '/api/v1/formal-training-documents/' + document.id + '/events'
   const historyButton = trainingCard.getByRole('button', { name: 'Historia', exact: true })
   const history = responseFor(page, historyPath)
   await historyButton.click()
