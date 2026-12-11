@@ -1156,6 +1156,41 @@ modules:
       - audit_access_permission_and_tenant_scope
       - notification_own_scope
 
+
+  sales_leads:
+    documentation_status: CONTRACT_READY
+    evidence:
+      - docs/sales-crm-leads-design.md
+      - specs/screens/sales-crm-leads.yml
+    preserved_capabilities:
+      - tenant_scoped_enquiry_register
+      - explicit_lead_lifecycle_and_follow_up
+      - safe_explicit_conversion_to_student
+    api_requirements:
+      - sales.leads.list
+      - sales.leads.create
+      - sales.leads.get
+      - sales.leads.update
+    database:
+      - sales_leads
+      - sales_lead_tasks
+      - sales_lead_contact_consents
+      - sales_lead_lifecycle_events
+    permissions:
+      - sales_leads.view
+      - sales_leads.create
+      - sales_leads.edit
+      - active_membership
+    invariants:
+      - lead_records_are_tenant_scoped
+      - lead_conversion_is_explicit_and_never_implicit
+      - marketing_consent_is_not_inferred_from_an_enquiry
+      - no_automatic_merge_or_cross_tenant_deduplication
+    test_obligations:
+      - lead_contact_channel_required
+      - lead_list_detail_create_update_tenant_scoping
+      - optimistic_concurrency_and_audit_outbox_atomicity
+
 cross_layer_gaps_after_scan_4:
   resolved:
     - partial_openapi_core_coverage

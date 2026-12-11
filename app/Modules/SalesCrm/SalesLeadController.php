@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Modules\SalesCrm;
+
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceIdempotency;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+final class SalesLeadController
+{
+    public function __construct(
+        private readonly TenantAuthorizer $tenantAuthorizer,
+        private readonly ResourceIdempotency $idempotency,
+        private readonly SalesLeadService $leads,
+    ) {}
+
+    public function index(Request $request): JsonResponse
+    {
+        $statuses = $request->query('status', []);
+        if (is_string($statuses)) {
+            $statuses = [$statuses];
+        }
+        Validator::make(['status' => $statuses], [
+            'status' => ['array', 'max:7'],
+            'status.*' => ['string', 'distinct', 'in:new,contacted,qualified,offer_sent,enrolled,lost,withdrawn'],
+        ])->validate();
+
+        $assigned = $request->query('assigned_membership_id');
+        $overdue = $request->query('overdue');
+        if ($overdue !== null && ! in_array($overdue, [true, false, 0, 1, '0', '1', 'true', 'false'], true)) {
+            throw ValidationException::withMessages(['overdue' => ['Overdue must be a boolean.']]);
+        }
+
+        return response()->json($this->leads->list(
+            $this->sessionId($request),
+            max(1, (int) $request->query('page', 1)),
+            min(100, max(1, (int) $request->query('per_page', 25))),
+            $this->nullableQuery($request, 'q'),
+            array_values($statuses),
+            is_string($assigned) && Str::isUuid($assigned) ? $assigned : null,
+            $overdue === null ? null : filter_var($overdue, FILTER_VALIDATE_BOOL),
+            $this->nullableQuery($request, 'sort'),
+            (string) $request->query('direction', 'desc'),
+        ));
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, $this->rules(true));
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_leads.create',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($sessionId, $input, $request): array {
+                $body = $this->leads->create($sessionId, $input, $this->requestId($request));
+
+                return ['status' => 201, 'resource_type' => 'sales_lead', 'resource_id' => (string) $body['id'], 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'], $result['status'])
+            ->header('ETag', $this->leads->etag($result['body']));
+    }
+
+    public function show(Request $request, string $leadId): JsonResponse
+    {
+        $body = $this->leads->get($this->sessionId($request), $leadId);
+
+        return response()->json($body)->header('ETag', $this->leads->etag($body));
+    }
+
+    public function update(Request $request, string $leadId): JsonResponse
+    {
+        $body = $this->leads->update(
+            $this->sessionId($request),
+            $leadId,
+            $this->validated($request, $this->rules(false)),
+            $this->requestId($request),
+            $request->header('If-Match'),
+        );
+
+        return response()->json($body)->header('ETag', $this->leads->etag($body));
+    }
+
+    /** @return array<string,array<int,string>> */
+    private function rules(bool $create): array
+    {
+        $required = $create ? 'required' : 'sometimes';
+
+        return [
+            'first_name' => [$required, 'string', 'min:1', 'max:100'],
+            'last_name' => [$required, 'string', 'min:1', 'max:100'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:254'],
+            'preferred_contact_channel' => ['sometimes', 'nullable', 'in:phone,email,sms'],
+            'requested_category_id' => ['sometimes', 'nullable', 'uuid'],
+            'preferred_location_id' => ['sometimes', 'nullable', 'uuid'],
+            'source_code' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'assigned_membership_id' => ['sometimes', 'nullable', 'uuid'],
+            'next_follow_up_at' => ['sometimes', 'nullable', 'date'],
+        ];
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $rules
+     * @return array<string, mixed>
+     */
+    private function validated(Request $request, array $rules): array
+    {
+        return Validator::make($request->all(), $rules)->validate();
+    }
+
+    private function sessionId(Request $request): string
+    {
+        $sessionId = $request->session()->get('auth_session_id');
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
+        return $sessionId;
+    }
+
+    private function idempotencyKey(Request $request): string
+    {
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if ($key === '' || ! Str::isUuid($key)) {
+            throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
+        }
+
+        return $key;
+    }
+
+    private function requestId(Request $request): string
+    {
+        return (string) $request->attributes->get('request_id');
+    }
+
+    private function nullableQuery(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+}

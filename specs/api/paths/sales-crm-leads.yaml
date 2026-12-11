@@ -5,7 +5,7 @@ paths:
       operationId: salesLeadsList
       x-requirement-id: sales.leads.list
       x-permission: sales_leads.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/Page' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/PerPage' }
@@ -34,7 +34,7 @@ paths:
       operationId: salesLeadsCreate
       x-requirement-id: sales.leads.create
       x-permission: sales_leads.create
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
@@ -73,7 +73,7 @@ paths:
       operationId: salesLeadsGet
       x-requirement-id: sales.leads.get
       x-permission: sales_leads.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       responses:
         '200':
           description: Lead detail and immutable activity projection
@@ -86,7 +86,7 @@ paths:
       operationId: salesLeadsUpdate
       x-requirement-id: sales.leads.update
       x-permission: sales_leads.edit
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
       requestBody:

@@ -1,0 +1,319 @@
+<?php
+
+namespace App\Modules\SalesCrm;
+
+use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class SalesLeadService
+{
+    public function __construct(
+        private readonly TenantAuthorizer $tenantAuthorizer,
+        private readonly AtomicAuditOutbox $auditOutbox,
+    ) {}
+
+    /**
+     * @param  list<string>  $statuses
+     * @return array{data: list<array<string, mixed>>, meta: array{page: int, per_page: int, total: int, last_page: int}}
+     */
+    public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction): array
+    {
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission(
+            $sessionId,
+            $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'],
+            'sales_leads.view',
+        );
+        $query = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->whereNull('archived_at');
+
+        if ($search !== null) {
+            $needle = '%'.mb_strtolower(trim($search)).'%';
+            $digits = preg_replace('/\D+/', '', $search) ?? '';
+            $query->where(function ($builder) use ($needle, $digits): void {
+                $builder->whereRaw('LOWER(first_name) LIKE ?', [$needle])
+                    ->orWhereRaw('LOWER(last_name) LIKE ?', [$needle])
+                    ->orWhereRaw("LOWER(COALESCE(email_normalized, '')) LIKE ?", [$needle]);
+                if ($digits !== '') {
+                    $builder->orWhere('phone_normalized', 'like', '%'.$digits.'%');
+                }
+            });
+        }
+        if ($statuses !== []) {
+            $query->whereIn('status', $statuses);
+        }
+        if ($assignedMembershipId !== null) {
+            $query->where('assigned_membership_id', $assignedMembershipId);
+        }
+        if ($overdue !== null) {
+            $query->whereNotNull('next_follow_up_at');
+            $query->where('next_follow_up_at', $overdue ? '<' : '>=', now());
+        }
+
+        $sortMap = [
+            'created_at' => 'created_at',
+            'updated_at' => 'updated_at',
+            'next_follow_up_at' => 'next_follow_up_at',
+            'status' => 'status',
+            'last_name' => 'last_name',
+        ];
+        $column = $sortMap[$sort ?? 'created_at'] ?? 'created_at';
+        $direction = $direction === 'asc' ? 'asc' : 'desc';
+        $total = (clone $query)->count();
+        $rows = $query->orderBy($column, $direction)->orderBy('id')->forPage($page, $perPage)->get();
+
+        return [
+            'data' => array_values($rows->map(fn ($row): array => $this->present($row))->all()),
+            'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function create(string $sessionId, array $input, string $requestId): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId): array {
+            DB::table('organizations')->where('id', $snapshot['organization_id'])->lockForUpdate()->firstOrFail();
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.create');
+            $this->assertMembership($actor['organization_id'], $input['assigned_membership_id'] ?? null);
+            $phone = $this->normalizePhone($input['phone'] ?? null);
+            $email = $this->normalizeEmail($input['email'] ?? null);
+            if ($phone === null && $email === null) {
+                throw ResourceDomainException::rule('At least one contact channel (phone or email) is required.');
+            }
+            $id = (string) Str::uuid7();
+            $now = now();
+            DB::table('sales_leads')->insert([
+                'id' => $id,
+                'organization_id' => $actor['organization_id'],
+                'first_name' => trim((string) $input['first_name']),
+                'last_name' => trim((string) $input['last_name']),
+                'phone_display' => $this->nullableText($input['phone'] ?? null),
+                'phone_normalized' => $phone,
+                'email_display' => $this->nullableText($input['email'] ?? null),
+                'email_normalized' => $email,
+                'preferred_contact_channel' => $input['preferred_contact_channel'] ?? null,
+                'requested_category_id' => $input['requested_category_id'] ?? null,
+                'preferred_location_id' => $input['preferred_location_id'] ?? null,
+                'source_code' => $input['source_code'] ?? null,
+                'status' => 'new',
+                'assigned_membership_id' => $input['assigned_membership_id'] ?? null,
+                'next_follow_up_at' => $input['next_follow_up_at'] ?? null,
+                'created_by_membership_id' => $actor['id'],
+                'version' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $this->auditOutbox->recordOrganizationEvent(
+                $actor['organization_id'], $actor['id'], $actor['user_id'],
+                'sales_lead.created', 'sales_lead', $id, $requestId,
+                ['fields' => [], 'state' => 'absent', 'archived' => false],
+                ['fields' => $this->auditFields($input), 'state' => 'new', 'archived' => false],
+            );
+
+            return $this->present(DB::table('sales_leads')->where('id', $id)->firstOrFail());
+        });
+    }
+
+    /** @return array<string,mixed> */
+    public function get(string $sessionId, string $leadId): array
+    {
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission(
+            $sessionId,
+            $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'],
+            'sales_leads.view',
+        );
+        $row = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->whereNull('archived_at')->first();
+        if ($row === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $tasks = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId)->orderBy('due_at')->orderBy('id')->get();
+        $activity = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId)->orderByDesc('occurred_at')->orderByDesc('id')->limit(100)->get();
+
+        return [
+            ...$this->present($row),
+            'tasks' => array_values($tasks->map(static fn ($task): array => [
+                'id' => (string) $task->id, 'title' => (string) $task->title, 'due_at' => (string) $task->due_at,
+                'status' => (string) $task->status, 'assigned_membership_id' => (string) $task->assigned_membership_id,
+                'version' => (int) $task->version, 'completed_at' => $task->completed_at === null ? null : (string) $task->completed_at,
+            ])->all()),
+            'activity' => array_values($activity->map(static fn ($event): array => [
+                'id' => (string) $event->id, 'event_type' => (string) $event->event_type,
+                'from_status' => $event->from_status, 'to_status' => $event->to_status,
+                'reason_code' => $event->reason_code, 'occurred_at' => (string) $event->occurred_at,
+            ])->all()),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function update(string $sessionId, string $leadId, array $input, string $requestId, ?string $expectedTag): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $leadId, $input, $requestId, $expectedTag): array {
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.edit');
+            $row = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->whereNull('archived_at')->lockForUpdate()->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($row, $expectedTag);
+            $nextPhone = array_key_exists('phone', $input) ? $this->normalizePhone($input['phone']) : $row->phone_normalized;
+            $nextEmail = array_key_exists('email', $input) ? $this->normalizeEmail($input['email']) : $row->email_normalized;
+            if ($nextPhone === null && $nextEmail === null) {
+                throw ResourceDomainException::rule('At least one contact channel (phone or email) is required.');
+            }
+            if (array_key_exists('assigned_membership_id', $input)) {
+                $this->assertMembership($actor['organization_id'], $input['assigned_membership_id']);
+            }
+            $map = [
+                'first_name' => 'first_name', 'last_name' => 'last_name',
+                'phone' => 'phone_display', 'email' => 'email_display',
+                'preferred_contact_channel' => 'preferred_contact_channel',
+                'requested_category_id' => 'requested_category_id', 'preferred_location_id' => 'preferred_location_id',
+                'source_code' => 'source_code', 'assigned_membership_id' => 'assigned_membership_id',
+                'next_follow_up_at' => 'next_follow_up_at',
+            ];
+            $updates = [];
+            foreach ($map as $source => $column) {
+                if (! array_key_exists($source, $input)) {
+                    continue;
+                }
+                $value = $input[$source];
+                if (in_array($source, ['first_name', 'last_name'], true)) {
+                    $value = trim((string) $value);
+                } elseif (in_array($source, ['phone', 'email'], true)) {
+                    $value = $this->nullableText($value);
+                }
+                $updates[$column] = $value;
+            }
+            if (array_key_exists('phone', $input)) {
+                $updates['phone_normalized'] = $nextPhone;
+            }
+            if (array_key_exists('email', $input)) {
+                $updates['email_normalized'] = $nextEmail;
+            }
+            $changed = false;
+            foreach ($updates as $column => $value) {
+                if ((string) ($row->{$column} ?? '') !== (string) ($value ?? '')) {
+                    $changed = true;
+                    break;
+                }
+            }
+            if ($changed) {
+                $updates['version'] = (int) $row->version + 1;
+                $updates['updated_at'] = now();
+                DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->update($updates);
+                $this->auditOutbox->recordOrganizationEvent(
+                    $actor['organization_id'], $actor['id'], $actor['user_id'],
+                    'sales_lead.updated', 'sales_lead', $leadId, $requestId,
+                    ['fields' => $this->auditFields($input), 'state' => (string) $row->status, 'archived' => false],
+                    ['fields' => $this->auditFields($input), 'state' => (string) $row->status, 'archived' => false],
+                );
+            }
+
+            return $this->present(DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->firstOrFail());
+        });
+    }
+
+    /** @param array<string,mixed> $lead */
+    public function etag(array $lead): string
+    {
+        return '"v'.(int) $lead['version'].'"';
+    }
+
+    private function assertExpectedVersion(\stdClass $row, ?string $tag): void
+    {
+        if ($tag === null || ! preg_match('/^"v([1-9][0-9]*)"$/', trim($tag), $matches)) {
+            throw ResourceDomainException::conflict('A current If-Match version is required.');
+        }
+        if ((int) $matches[1] !== (int) $row->version) {
+            throw ResourceDomainException::conflict('Lead changed since it was loaded.');
+        }
+    }
+
+    private function assertMembership(string $organizationId, mixed $membershipId): void
+    {
+        if ($membershipId === null) {
+            return;
+        }
+        $exists = DB::table('organization_memberships')->where('organization_id', $organizationId)->where('id', $membershipId)->where('status', 'active')->exists();
+        if (! $exists) {
+            throw ResourceDomainException::rule('Assigned staff membership must be active in this organization.');
+        }
+    }
+
+    private function normalizePhone(mixed $value): ?string
+    {
+        $text = $this->nullableText($value);
+        if ($text === null) {
+            return null;
+        }
+        $normalized = preg_replace('/[^0-9+]/', '', $text) ?? '';
+
+        return $normalized === '' ? null : $normalized;
+    }
+
+    private function normalizeEmail(mixed $value): ?string
+    {
+        $text = $this->nullableText($value);
+
+        return $text === null ? null : mb_strtolower($text);
+    }
+
+    private function nullableText(mixed $value): ?string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        return trim($value);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return list<string>
+     */
+    private function auditFields(array $input): array
+    {
+        return array_values(array_intersect(array_keys($input), [
+            'first_name', 'last_name', 'phone', 'email', 'preferred_contact_channel',
+            'requested_category_id', 'preferred_location_id', 'source_code',
+            'assigned_membership_id', 'next_follow_up_at',
+        ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function present(\stdClass $row): array
+    {
+        return [
+            'id' => (string) $row->id,
+            'first_name' => (string) $row->first_name,
+            'last_name' => (string) $row->last_name,
+            'phone' => $row->phone_display,
+            'email' => $row->email_display,
+            'preferred_contact_channel' => $row->preferred_contact_channel,
+            'requested_category_id' => $row->requested_category_id === null ? null : (string) $row->requested_category_id,
+            'preferred_location_id' => $row->preferred_location_id === null ? null : (string) $row->preferred_location_id,
+            'source_code' => $row->source_code,
+            'status' => (string) $row->status,
+            'assigned_membership_id' => $row->assigned_membership_id === null ? null : (string) $row->assigned_membership_id,
+            'next_follow_up_at' => $row->next_follow_up_at === null ? null : (string) $row->next_follow_up_at,
+            'lost_reason_code' => $row->lost_reason_code,
+            'converted_student_id' => $row->converted_student_id === null ? null : (string) $row->converted_student_id,
+            'version' => (int) $row->version,
+            'created_at' => (string) $row->created_at,
+            'updated_at' => (string) $row->updated_at,
+        ];
+    }
+}
