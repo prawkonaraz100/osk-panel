@@ -47,7 +47,7 @@ try {
         throw new RuntimeException('Browser upload storage bucket is not configured.');
     }
 
-    $s3Client = new \\Aws\\S3\\S3Client([
+    $s3Client = new \Aws\S3\S3Client([
         'version' => 'latest',
         'region' => config('filesystems.disks.s3.region'),
         'credentials' => [
