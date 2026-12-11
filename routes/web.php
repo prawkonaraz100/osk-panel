@@ -60,6 +60,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/sales/leads/{leadId}', [SalesLeadController::class, 'show'])->whereUuid('leadId');
     Route::patch('/sales/leads/{leadId}', [SalesLeadController::class, 'update'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/transitions', [SalesLeadController::class, 'transition'])->whereUuid('leadId');
+    Route::post('/sales/leads/{leadId}/convert', [SalesLeadController::class, 'convert'])->whereUuid('leadId');
+    Route::get('/sales/leads/{leadId}/duplicate-candidates', [SalesLeadController::class, 'duplicateCandidates'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/assign', [SalesLeadController::class, 'assign'])->whereUuid('leadId');
     Route::get('/sales/leads/{leadId}/tasks', [SalesLeadController::class, 'tasksIndex'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/tasks', [SalesLeadController::class, 'tasksStore'])->whereUuid('leadId');

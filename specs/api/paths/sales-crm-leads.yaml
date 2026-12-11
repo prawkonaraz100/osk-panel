@@ -166,7 +166,7 @@ paths:
       operationId: salesLeadsConvert
       x-requirement-id: sales.leads.convert
       x-permission: sales_leads.convert
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
@@ -181,15 +181,12 @@ paths:
                   required: [mode]
                   properties:
                     mode: { const: create_student }
-                    create_course: { type: boolean, default: false }
-                    course: { type: object }
+                    confirm_duplicate: { type: boolean, default: false }
                 - type: object
                   required: [mode, student_id]
                   properties:
                     mode: { const: attach_existing_student }
                     student_id: { type: string, format: uuid }
-                    create_course: { type: boolean, default: false }
-                    course: { type: object }
       responses:
         '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
@@ -241,7 +238,7 @@ paths:
       operationId: salesLeadsDuplicateCandidates
       x-requirement-id: sales.leads.duplicate_candidates
       x-permission: sales_leads.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
