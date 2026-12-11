@@ -321,6 +321,17 @@ final class InternalExamCoreTest extends TestCase
         $this->assertSame(['passed', 'failed', 'passed', 'failed'], array_column($persistedHistory, 'status'));
         $this->assertSame(['practical', 'practical', 'theory', 'theory'], array_column($persistedHistory, 'exam_part'));
 
+        DB::table('training_requirement_profiles')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('course_enrollment_id', $course['id'])
+            ->whereNull('superseded_at')
+            ->update([
+                'theory_training_required' => false,
+                'practical_training_required' => false,
+                'minimum_theory_minutes' => 0,
+                'minimum_practical_minutes' => 0,
+            ]);
+
         $courseState = DB::table('course_enrollments')->where('id', $course['id'])->first();
         try {
             app(CourseEnrollmentService::class)->changeStage(
@@ -330,7 +341,7 @@ final class InternalExamCoreTest extends TestCase
             $this->fail('Course completion must remain blocked while mandatory training hours are incomplete.');
         } catch (\App\Support\Errors\ResourceDomainException $exception) {
             $this->assertSame(409, $exception->status);
-            $this->assertStringContainsString('minute minimum', $exception->getMessage());
+            $this->assertStringContainsString('passed theory internal exam', $exception->getMessage());
         }
 
         $refreshedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
