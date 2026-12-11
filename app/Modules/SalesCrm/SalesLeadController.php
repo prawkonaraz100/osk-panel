@@ -131,7 +131,7 @@ final class SalesLeadController
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
         $result = $this->idempotency->execute(
             $organizationId,
-            'sales_lead_tasks.create',
+            $isTaskStatusCommand ? 'sales_lead_tasks.'.$input['action'] : 'sales_lead_tasks.create',
             $this->idempotencyKey($request),
             $input,
             function () use ($sessionId, $leadId, $input, $request, $isTaskStatusCommand): array {
