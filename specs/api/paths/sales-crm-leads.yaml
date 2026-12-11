@@ -5,7 +5,7 @@ paths:
       operationId: salesLeadsList
       x-requirement-id: sales.leads.list
       x-permission: sales_leads.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/Page' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/PerPage' }
@@ -34,7 +34,7 @@ paths:
       operationId: salesLeadsCreate
       x-requirement-id: sales.leads.create
       x-permission: sales_leads.create
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
@@ -73,7 +73,7 @@ paths:
       operationId: salesLeadsGet
       x-requirement-id: sales.leads.get
       x-permission: sales_leads.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       responses:
         '200':
           description: Lead detail and immutable activity projection
@@ -86,7 +86,7 @@ paths:
       operationId: salesLeadsUpdate
       x-requirement-id: sales.leads.update
       x-permission: sales_leads.edit
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
       requestBody:
@@ -119,7 +119,7 @@ paths:
       operationId: salesLeadsAssign
       x-requirement-id: sales.leads.assign
       x-permission: sales_leads.assign
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
@@ -142,7 +142,7 @@ paths:
       operationId: salesLeadsTransition
       x-requirement-id: sales.leads.transition
       x-permission: sales_leads.transition
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
@@ -167,7 +167,7 @@ paths:
       operationId: salesLeadsConvert
       x-requirement-id: sales.leads.convert
       x-permission: sales_leads.convert
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
@@ -202,7 +202,7 @@ paths:
       operationId: salesLeadTasksList
       x-requirement-id: sales.lead_tasks.list
       x-permission: sales_lead_tasks.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       responses:
         '200': { description: Tenant- and lead-scoped follow-up tasks }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
@@ -211,7 +211,7 @@ paths:
       operationId: salesLeadTasksCreate
       x-requirement-id: sales.lead_tasks.create
       x-permission: sales_lead_tasks.manage
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
@@ -234,7 +234,7 @@ paths:
       operationId: salesLeadsDuplicateCandidates
       x-requirement-id: sales.leads.duplicate_candidates
       x-permission: sales_leads.view
-      x-runtime-status: proposed_not_implemented
+      x-runtime-status: implemented
       parameters:
         - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
