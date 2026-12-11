@@ -2277,7 +2277,7 @@ Artisan::command(
         $migrationPlan->validate();
 
         $phase = $this->option('phase');
-        if (! is_string($phase) || $phase === '') {
+        if (is_string($phase) === false || $phase === '') {
             $this->error('Explicit Stage-5 Sales CRM migration phase is required; refusing execution.');
 
             return Command::FAILURE;
@@ -2309,7 +2309,7 @@ Artisan::command(
             return Command::FAILURE;
         }
 
-        if (! $lock->acquire()) {
+        if ($lock->acquire() === false) {
             $this->error('Another migration executor holds the shared PostgreSQL advisory lock.');
 
             return Command::FAILURE;
@@ -2320,13 +2320,13 @@ Artisan::command(
 
         /** @return list<string> */
         $loadAppliedMigrations = static function (): array {
-            if (! Schema::hasTable('migrations')) {
+            if (Schema::hasTable('migrations') === false) {
                 return [];
             }
 
             $values = DB::table('migrations')->pluck('migration')->all();
             foreach ($values as $value) {
-                if (! is_string($value)) {
+                if (is_string($value) === false) {
                     throw new LogicException('Laravel migration repository contains a non-string migration name.');
                 }
             }
@@ -2349,7 +2349,7 @@ Artisan::command(
             $phaseNodeIds = array_column($phaseSteps, 'node_id');
 
             foreach ($reviewedResume as $nodeId) {
-                if (! in_array($nodeId, $phaseNodeIds, true)) {
+                if (in_array($nodeId, $phaseNodeIds, true) === false) {
                     $this->error("Reviewed-resume node {$nodeId} is not registered in Stage-5 Sales CRM phase {$phase}; refusing execution.");
 
                     return Command::FAILURE;
@@ -2373,7 +2373,7 @@ Artisan::command(
                 $requiresReview = $step['restart_classification'] === 'manual_review'
                     && $journal->requiresReviewedResume($executionIdentity, $activeNode);
 
-                if ($requiresReview && ! in_array($activeNode, $reviewedResume, true)) {
+                if ($requiresReview && in_array($activeNode, $reviewedResume, true) === false) {
                     $this->error("Manual-review node {$activeNode} has interrupted or failed evidence; explicit --reviewed-resume={$activeNode} is required.");
 
                     return Command::FAILURE;
@@ -2426,7 +2426,7 @@ Artisan::command(
                 }
 
                 $applied = $loadAppliedMigrations();
-                if (! in_array($step['migration_name'], $applied, true)) {
+                if (in_array($step['migration_name'], $applied, true) === false) {
                     throw new LogicException("Laravel migration repository did not record {$activeNode}/{$phase} as applied.");
                 }
 
