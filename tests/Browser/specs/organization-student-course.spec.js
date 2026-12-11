@@ -361,4 +361,29 @@ test('student course training lifecycle records attendance and credits practical
   }, { sessionId })
   expect(attendance.status).toBe(200)
   expect(attendance.data).toMatchObject({ status: 'present', session_version: 2 })
+  const completed = await page.evaluate(async ({ sessionId }) => {
+    const response = await fetch('/api/v1/training-sessions/' + sessionId + '/complete', {
+      method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+        'X-Request-Id': crypto.randomUUID(), 'Idempotency-Key': crypto.randomUUID(), 'If-Match': '"v2"' },
+      body: JSON.stringify({}),
+    })
+    return { status: response.status, data: await response.json() }
+  }, { sessionId })
+  expect(completed.status).toBe(200)
+  expect(completed.data).toMatchObject({ id: sessionId, status: 'completed', version: 3 })
+  const hoursResponse = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
+  expect(hoursResponse.status()).toBe(200)
+  const hours = await hoursResponse.json()
+  expect(hours.practical_minutes).toBe(60)
+  expect(hours.theory_minutes).toBe(0)
+  expect(hours.entries.filter(entry => entry.training_session_id === sessionId && entry.entry_type === 'credit')).toHaveLength(1)
+  const sessionsResponse = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-sessions')
+  expect(sessionsResponse.status()).toBe(200)
+  expect(await sessionsResponse.json()).toMatchObject([{ id: sessionId, session_type: 'practical', status: 'completed', duration_minutes: 60 }])
+  await page.reload()
+  const persisted = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
+  expect(persisted.status()).toBe(200)
+  expect((await persisted.json()).practical_minutes).toBe(60)
+
 })
