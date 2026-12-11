@@ -5,6 +5,7 @@ namespace App\Modules\SalesCrm;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,9 @@ final class SalesLeadController
         $sessionId = $this->sessionId($request);
         $actor = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'sales_leads.view');
-        if (! in_array('organization', $this->tenantAuthorizer->grantedScopes($actor['id'], 'sales_leads.assign'), true)) {
+        try {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'sales_leads.assign');
+        } catch (AuthorizationException) {
             $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $actor['organization_id'], 'sales_lead_tasks.manage');
         }
 
@@ -35,8 +38,8 @@ final class SalesLeadController
             ->where('m.organization_id', $actor['organization_id'])
             ->where('m.status', 'active')
             ->orderBy('m.id')
-            ->get(['m.id', 'u.email'])
-            ->map(static fn ($row): array => ['id' => (string) $row->id, 'label' => (string) $row->email]);
+            ->get(['m.id', 'u.first_name', 'u.last_name'])
+            ->map(static fn ($row): array => ['id' => (string) $row->id, 'label' => trim($row->first_name.' '.$row->last_name)]);
 
         return response()->json(['data' => $members]);
     }
