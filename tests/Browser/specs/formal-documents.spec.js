@@ -172,7 +172,8 @@ test('formal training card: source drift creates immutable R2 while historical R
   const previewResponse = await preview
   expect(previewResponse.status()).toBe(200)
   expect(new URL(previewResponse.url()).searchParams.get('document_type')).toBe('training_record_card')
-  expect(await previewResponse.json()).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
+  const initialPreview = await previewResponse.json()
+  expect(initialPreview).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
 
   const trainingCard = page.locator('article.formal-doc-card').filter({
     has: page.getByRole('heading', { name: 'Karta szkolenia', exact: true }),
@@ -304,7 +305,7 @@ test('formal training card: source drift creates immutable R2 while historical R
   const stalePreviewResponse = await refreshedPreview
   expect(stalePreviewResponse.status()).toBe(200)
   const stalePreview = await stalePreviewResponse.json()
-  expect(stalePreview.evidence_bundle_hash).not.toBe((await previewResponse.json()).evidence_bundle_hash)
+  expect(stalePreview.evidence_bundle_hash).not.toBe(initialPreview.evidence_bundle_hash)
   await expect(trainingCard.getByText('Wymaga regeneracji')).toBeVisible()
   await expect(trainingCard.getByRole('button', { name: 'Zatwierdź nową rewizję' })).toBeEnabled()
   await expect(trainingCard.getByRole('button', { name: 'Potwierdź wydruk' })).toBeDisabled()
