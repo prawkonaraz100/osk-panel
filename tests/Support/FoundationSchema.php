@@ -6,6 +6,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
