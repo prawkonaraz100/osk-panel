@@ -3312,7 +3312,7 @@ final class InternalExamCoreTest extends TestCase
     private function stationCredential(string $stationId): string
     {
         $credential = $this->stationCredentialSecrets[$stationId] ?? null;
-        if (!is_string($credential) || $credential === '') {
+        if (! is_string($credential) || $credential === '') {
             $this->fail('Expected provisioned station credential.');
         }
 
