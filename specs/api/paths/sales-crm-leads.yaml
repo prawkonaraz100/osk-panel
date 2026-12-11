@@ -3,7 +3,7 @@ paths:
     get:
       tags: [SalesCRM]
       operationId: salesMembersList
-      x-requirement-id: sales.leads.assign
+      x-requirement-id: sales.members.list
       x-permission: sales_leads.view
       x-runtime-status: implemented
       responses:
