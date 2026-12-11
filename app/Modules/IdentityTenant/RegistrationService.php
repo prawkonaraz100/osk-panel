@@ -345,6 +345,11 @@ final class RegistrationService
         sort($permissionCodes);
 
         foreach ($permissionCodes as $permissionCode) {
+            // Sales CRM is explicitly granted after registration, never enabled by the owner template.
+            if (in_array($permissionCode, $permissionGroups['sales_crm'] ?? [], true)) {
+                continue;
+            }
+
             $profileCode = $profileByPermission[$permissionCode] ?? null;
             if (! is_string($profileCode)) {
                 throw new LogicException("Missing scope profile for {$permissionCode}.");
