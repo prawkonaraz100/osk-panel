@@ -176,7 +176,8 @@ final class Stage4ExamsTriggerGuardsTest extends TestCase
             $this->assertCount(1, $attemptHistory);
             $this->assertSame($attempt['id'], $attemptHistory[0]['id']);
             $this->assertSame('passed', $attemptHistory[0]['status']);
-            $this->assertTrue($attemptHistory[0]['result']['passed']);
+            $this->assertSame('theory', $attemptHistory[0]['exam_part']);
+            $this->assertNotNull($attemptHistory[0]['finished_at']);
             $courseRequirements = app(CourseEnrollmentService::class)->currentRequirements($actor['session_id'], $course['id']);
             $this->assertTrue($courseRequirements['internal_theory_exam_required']);
             $this->assertTrue($courseRequirements['internal_practical_exam_required']);
