@@ -26,7 +26,14 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer validate --strict
-      - run: vendor/bin/pint --test
+      - name: Capture exact Pint formatter diff
+        run: |
+          set +e
+          vendor/bin/pint --test -v
+          status=$?
+          vendor/bin/pint app/Modules/SalesCrm/SalesLeadController.php app/Modules/SalesCrm/SalesLeadService.php
+          git diff -- app/Modules/SalesCrm/SalesLeadController.php app/Modules/SalesCrm/SalesLeadService.php
+          exit $status
       - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
   frontend-quality:
