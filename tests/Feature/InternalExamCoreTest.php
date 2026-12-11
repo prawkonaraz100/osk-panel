@@ -3150,7 +3150,7 @@ final class InternalExamCoreTest extends TestCase
      */
     private function examFixtures(array $actor, array $course, string $examPart = 'theory'): array
     {
-        $base = $this->capabilityAndDefinition($course);
+        $base = $this->capabilityAndDefinition($course, $examPart);
         $inventoryId = (string) Str::uuid7();
         $now = now()->subMinute();
         DB::table('internal_exam_inventory_entries')->insert([
@@ -3185,7 +3185,7 @@ final class InternalExamCoreTest extends TestCase
      * @param  array<string,mixed>  $course
      * @return array{capability_id:string,definition_id:string}
      */
-    private function capabilityAndDefinition(array $course): array
+    private function capabilityAndDefinition(array $course, string $examPart = 'theory'): array
     {
         $categoryId = (string) DB::table('driving_categories')->where('code', $course['driving_category_code'])->value('id');
         $capabilityId = (string) Str::uuid7();
