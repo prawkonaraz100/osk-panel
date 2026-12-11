@@ -27,10 +27,18 @@ changed_scope:
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest
     status: IMPLEMENTED
   - evidence: specs/api/paths/sales-crm-leads.yaml
-    requirement: explicit tenant-scoped lead lifecycle transitions enforce allowed state changes, required loss/withdrawal/reopen reasons, optimistic concurrency and immutable audit/outbox evidence; conversion and duplicate-candidate projection remain deferred
+    requirement: explicit tenant-scoped lead lifecycle transitions enforce allowed state changes, required loss/withdrawal/reopen reasons, optimistic concurrency and immutable audit/outbox evidence
     domain_data: sales_leads + sales_lead_lifecycle_events + audit_logs + domain_events + outbox_messages
     api_use_case: POST /sales/leads/{leadId}/transitions
     permission: sales_leads.transition with organization scope; absent grants deny
     ui: API foundation only; Vue pipeline workspace remains a subsequent slice
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence
+    status: IMPLEMENTED
+  - evidence: specs/api/paths/sales-crm-leads.yaml + docs/sales-crm-leads-design.md
+    requirement: explicit atomic conversion with tenant-local duplicate checks, canonical student creation and immutable history
+    domain_data: sales_leads + students + sales_lead_lifecycle_events + audit_logs + domain_events + outbox_messages
+    api_use_case: POST /sales/leads/{leadId}/convert + GET /sales/leads/{leadId}/duplicate-candidates
+    permission: sales_leads.convert + students.create or students.view/edit; default deny
+    ui: API only
+    acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_conversion_is_explicit_atomic_and_tenant_scoped
     status: IMPLEMENTED
