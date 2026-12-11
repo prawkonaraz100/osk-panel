@@ -148,100 +148,503 @@ onMounted(() => {
       <a
         class="brand"
         href="/"
-      >OSK <strong>Panel</strong></a>
-      <nav class="main-nav" aria-label="Główna nawigacja">
-        <a href="/">Panel główny</a>
-        <a href="/kursanci">Kursanci</a>
-        <a class="active" href="/sprzedaz" aria-current="page">CRM sprzedaży</a>
-        <a href="/kalendarz">Kalendarz</a>
-        <a href="/ustawienia">Ustawienia</a>
+      >
+        OSK
+        <strong>
+          Panel
+        </strong>
+      </a>
+      <nav
+        class="main-nav"
+        aria-label="Główna nawigacja"
+      >
+        <a href="/">
+          Panel główny
+        </a>
+        <a href="/kursanci">
+          Kursanci
+        </a>
+        <a
+          class="active"
+          href="/sprzedaz"
+          aria-current="page"
+        >
+          CRM sprzedaży
+        </a>
+        <a href="/kalendarz">
+          Kalendarz
+        </a>
+        <a href="/ustawienia">
+          Ustawienia
+        </a>
       </nav>
     </aside>
     <main class="workspace sales-workspace">
       <header class="workspace-header">
-        <h1>CRM sprzedaży</h1>
-        <button v-if="can('sales_leads.view') && can('sales_leads.create')" type="button" class="button primary" :disabled="busy" @click="openForm(false)">Dodaj lead</button>
+        <h1>
+          CRM sprzedaży
+        </h1>
+        <button
+          v-if="can('sales_leads.view') && can('sales_leads.create')"
+          type="button"
+          class="button primary"
+          :disabled="busy"
+          @click="openForm(false)"
+        >
+          Dodaj lead
+        </button>
       </header>
-      <p v-if="!can('sales_leads.view')" role="alert">Nie masz uprawnień do CRM tej szkoły.</p>
+      <p
+        v-if="!can('sales_leads.view')"
+        role="alert"
+      >
+        Nie masz uprawnień do CRM tej szkoły.
+      </p>
       <template v-else>
-        <p v-if="error" role="alert" class="notice error">{{ error }}</p>
-        <p v-if="notice" role="status" class="notice success">{{ notice }}</p>
-        <form class="sales-fields" @submit.prevent="search">
-          <label>Szukaj leadów<input v-model="query" type="search"></label>
-          <label>Etap<select v-model="filter"><option value="">Wszystkie</option><option v-for="(label, code) in labels" :key="code" :value="code">{{ label }}</option></select></label>
-          <label><input v-model="overdue" type="checkbox"> Zaległy kontakt</label>
-          <button type="submit" class="button ghost" :disabled="busy">Szukaj</button>
+        <p
+          v-if="error"
+          role="alert"
+          class="notice error"
+        >
+          {{ error }}
+        </p>
+        <p
+          v-if="notice"
+          role="status"
+          class="notice success"
+        >
+          {{ notice }}
+        </p>
+        <form
+          class="sales-fields"
+          @submit.prevent="search"
+        >
+          <label>
+            Szukaj leadów
+            <input
+              v-model="query"
+              type="search"
+            >
+          </label>
+          <label>
+            Etap
+            <select v-model="filter">
+              <option value="">
+                Wszystkie
+              </option>
+              <option
+                v-for="(label, code) in labels"
+                :key="code"
+                :value="code"
+              >
+                {{ label }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <input
+              v-model="overdue"
+              type="checkbox"
+            >
+            Zaległy kontakt
+          </label>
+          <button
+            type="submit"
+            class="button ghost"
+            :disabled="busy"
+          >
+            Szukaj
+          </button>
         </form>
-        <form v-if="formOpen" class="sales-card sales-fields" @submit.prevent="saveLead">
-          <h2>{{ editing ? 'Edytuj lead' : 'Nowy lead' }}</h2>
-          <label>Imię<input v-model="form.first_name" required maxlength="100"></label>
-          <label>Nazwisko<input v-model="form.last_name" required maxlength="100"></label>
-          <label>Telefon<input v-model="form.phone" maxlength="40"></label>
-          <label>E-mail<input v-model="form.email" type="email" maxlength="254"></label>
-          <button type="submit" class="button primary" :disabled="busy">Zapisz lead</button>
-          <button type="button" class="button ghost" :disabled="busy" @click="formOpen = false">Anuluj</button>
+        <form
+          v-if="formOpen"
+          class="sales-card sales-fields"
+          @submit.prevent="saveLead"
+        >
+          <h2>
+            {{ editing ? 'Edytuj lead' : 'Nowy lead' }}
+          </h2>
+          <label>
+            Imię
+            <input
+              v-model="form.first_name"
+              required
+              maxlength="100"
+            >
+          </label>
+          <label>
+            Nazwisko
+            <input
+              v-model="form.last_name"
+              required
+              maxlength="100"
+            >
+          </label>
+          <label>
+            Telefon
+            <input
+              v-model="form.phone"
+              maxlength="40"
+            >
+          </label>
+          <label>
+            E-mail
+            <input
+              v-model="form.email"
+              type="email"
+              maxlength="254"
+            >
+          </label>
+          <button
+            type="submit"
+            class="button primary"
+            :disabled="busy"
+          >
+            Zapisz lead
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="formOpen = false"
+          >
+            Anuluj
+          </button>
         </form>
-        <section class="sales-card" aria-label="Lista leadów">
-          <h2>Leady ({{ total }})</h2>
-          <p v-if="busy" role="status">Ładowanie…</p>
-          <p v-if="!leads.length && !busy">Brak leadów.</p>
+        <section
+          class="sales-card"
+          aria-label="Lista leadów"
+        >
+          <h2>
+            Leady ({{ total }})
+          </h2>
+          <p
+            v-if="busy"
+            role="status"
+          >
+            Ładowanie…
+          </p>
+          <p v-if="!leads.length && !busy">
+            Brak leadów.
+          </p>
           <ul class="sales-list">
-            <li v-for="lead in leads" :key="lead.id">
-              <button type="button" class="button ghost" :disabled="busy" @click="selectLead(lead.id)">{{ lead.first_name }} {{ lead.last_name }}</button>
-              <span>{{ labels[lead.status] }}</span>
-              <span>{{ lead.phone || lead.email }}</span>
+            <li
+              v-for="lead in leads"
+              :key="lead.id"
+            >
+              <button
+                type="button"
+                class="button ghost"
+                :disabled="busy"
+                @click="selectLead(lead.id)"
+              >
+                {{ lead.first_name }} {{ lead.last_name }}
+              </button>
+              <span>
+                {{ labels[lead.status] }}
+              </span>
+              <span>
+                {{ lead.phone || lead.email }}
+              </span>
             </li>
           </ul>
-          <button type="button" class="button ghost" :disabled="busy || page <= 1" @click="changePage(-1)">Poprzednia</button>
-          <span> {{ page }} / {{ lastPage }} </span>
-          <button type="button" class="button ghost" :disabled="busy || page >= lastPage" @click="changePage(1)">Następna</button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page <= 1"
+            @click="changePage(-1)"
+          >
+            Poprzednia
+          </button>
+          <span>
+            {{ page }} / {{ lastPage }}
+          </span>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page >= lastPage"
+            @click="changePage(1)"
+          >
+            Następna
+          </button>
         </section>
-        <section v-if="selected" class="sales-card" aria-label="Szczegóły leada">
-          <h2>{{ selected.first_name }} {{ selected.last_name }}</h2>
-          <p>{{ labels[selected.status] }} · {{ selected.phone }} · {{ selected.email }}</p>
-          <a v-if="selected.converted_student_id && can('students.view')" :href="'/kursanci/' + selected.converted_student_id">Otwórz profil kursanta</a>
-          <button v-if="can('sales_leads.edit')" type="button" class="button ghost" :disabled="busy" @click="openForm(true)">Edytuj dane</button>
-          <form v-if="can('sales_leads.assign')" class="sales-fields" @submit.prevent="mutate('assign', { assigned_membership_id: assignee })">
-            <label>Opiekun<select v-model="assignee" required><option value="">Wybierz pracownika</option><option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option></select></label>
-            <button type="submit" class="button ghost" :disabled="busy || !assignee">Przypisz</button>
+        <section
+          v-if="selected"
+          class="sales-card"
+          aria-label="Szczegóły leada"
+        >
+          <h2>
+            {{ selected.first_name }} {{ selected.last_name }}
+          </h2>
+          <p>
+            {{ labels[selected.status] }} · {{ selected.phone }} · {{ selected.email }}
+          </p>
+          <a
+            v-if="selected.converted_student_id && can('students.view')"
+            :href="'/kursanci/' + selected.converted_student_id"
+          >
+            Otwórz profil kursanta
+          </a>
+          <button
+            v-if="can('sales_leads.edit')"
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="openForm(true)"
+          >
+            Edytuj dane
+          </button>
+          <form
+            v-if="can('sales_leads.assign')"
+            class="sales-fields"
+            @submit.prevent="mutate('assign', { assigned_membership_id: assignee })"
+          >
+            <label>
+              Opiekun
+              <select
+                v-model="assignee"
+                required
+              >
+                <option value="">
+                  Wybierz pracownika
+                </option>
+                <option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              class="button ghost"
+              :disabled="busy || !assignee"
+            >
+              Przypisz
+            </button>
           </form>
-          <form v-if="can('sales_leads.transition') && graph[selected.status]?.length" class="sales-fields" @submit.prevent="mutate('transitions', { target_status: target, reason_code: reasons[target] ? reason : null })">
-            <label>Nowy etap<select v-model="target" required @change="reason = ''"><option value="">Wybierz etap</option><option v-for="code in graph[selected.status]" :key="code" :value="code">{{ labels[code] }}</option></select></label>
-            <label v-if="reasons[target]">Powód<select v-model="reason" required><option value="">Wybierz powód</option><option v-for="code in reasons[target]" :key="code" :value="code">{{ reasonLabels[code] }}</option></select></label>
-            <button type="submit" class="button ghost" :disabled="busy || !target || (!!reasons[target] && !reason)">Zmień etap</button>
+          <form
+            v-if="can('sales_leads.transition') && graph[selected.status]?.length"
+            class="sales-fields"
+            @submit.prevent="mutate('transitions', { target_status: target, reason_code: reasons[target] ? reason : null })"
+          >
+            <label>
+              Nowy etap
+              <select
+                v-model="target"
+                required
+                @change="reason = ''"
+              >
+                <option value="">
+                  Wybierz etap
+                </option>
+                <option
+                  v-for="code in graph[selected.status]"
+                  :key="code"
+                  :value="code"
+                >
+                  {{ labels[code] }}
+                </option>
+              </select>
+            </label>
+            <label v-if="reasons[target]">
+              Powód
+              <select
+                v-model="reason"
+                required
+              >
+                <option value="">
+                  Wybierz powód
+                </option>
+                <option
+                  v-for="code in reasons[target]"
+                  :key="code"
+                  :value="code"
+                >
+                  {{ reasonLabels[code] }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              class="button ghost"
+              :disabled="busy || !target || (!!reasons[target] && !reason)"
+            >
+              Zmień etap
+            </button>
           </form>
-          <h3>Historia aktywności</h3>
-          <ul><li v-for="event in selected.activity ?? []" :key="event.id">{{ event.occurred_at }} — {{ event.to_status ? labels[event.to_status] : event.event_type }}</li></ul>
+          <h3>
+            Historia aktywności
+          </h3>
+          <ul>
+            <li
+              v-for="event in selected.activity ?? []"
+              :key="event.id"
+            >
+              {{ event.occurred_at }} — {{ event.to_status ? labels[event.to_status] : event.event_type }}
+            </li>
+          </ul>
           <template v-if="can('sales_lead_tasks.view')">
-            <h3>Zadania kontaktowe</h3>
-            <p v-if="taskError" role="alert">{{ taskError }}</p>
-            <ul><li v-for="task in tasks" :key="task.id">{{ task.title }} — {{ task.due_at }} — {{ task.status }}
-              <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
-                <button type="button" :disabled="busy" @click="mutate('tasks', { action: 'complete', task_id: task.id, expected_version: task.version })">Zakończ</button>
-                <button type="button" :disabled="busy" @click="mutate('tasks', { action: 'cancel', task_id: task.id, expected_version: task.version })">Anuluj zadanie</button>
-              </template>
-            </li></ul>
+            <h3>
+              Zadania kontaktowe
+            </h3>
+            <p
+              v-if="taskError"
+              role="alert"
+            >
+              {{ taskError }}
+            </p>
+            <ul>
+              <li
+                v-for="task in tasks"
+                :key="task.id"
+              >
+                {{ task.title }} — {{ task.due_at }} — {{ task.status }}
+                <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    @click="mutate('tasks', { action: 'complete', task_id: task.id, expected_version: task.version })"
+                  >
+                    Zakończ
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    @click="mutate('tasks', { action: 'cancel', task_id: task.id, expected_version: task.version })"
+                  >
+                    Anuluj zadanie
+                  </button>
+                </template>
+              </li>
+            </ul>
           </template>
-          <form v-if="can('sales_lead_tasks.manage') && eligible" class="sales-fields" @submit.prevent="addTask">
-            <label>Zadanie<input v-model="taskTitle" required maxlength="160"></label>
-            <label>Termin<input v-model="taskDue" type="datetime-local" required></label>
-            <label>Wykonawca<select v-model="taskAssignee" required><option value="">Wybierz pracownika</option><option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option></select></label>
-            <button type="submit" class="button ghost" :disabled="busy">Dodaj zadanie</button>
+          <form
+            v-if="can('sales_lead_tasks.manage') && eligible"
+            class="sales-fields"
+            @submit.prevent="addTask"
+          >
+            <label>
+              Zadanie
+              <input
+                v-model="taskTitle"
+                required
+                maxlength="160"
+              >
+            </label>
+            <label>
+              Termin
+              <input
+                v-model="taskDue"
+                type="datetime-local"
+                required
+              >
+            </label>
+            <label>
+              Wykonawca
+              <select
+                v-model="taskAssignee"
+                required
+              >
+                <option value="">
+                  Wybierz pracownika
+                </option>
+                <option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              class="button ghost"
+              :disabled="busy"
+            >
+              Dodaj zadanie
+            </button>
           </form>
-          <section v-if="canConvert" class="sales-card">
-            <h3>Konwersja na kursanta</h3>
-            <p>Bez automatycznego kursu, licencji i zgód marketingowych.</p>
-            <button v-if="can('students.view')" type="button" class="button ghost" :disabled="busy" @click="findCandidates">Sprawdź duplikaty</button>
-            <p v-if="candidateError" role="alert">{{ candidateError }}</p>
-            <p v-if="candidatesLoaded && !candidates.length">Brak pasujących kursantów.</p>
-            <ul><li v-for="candidate in candidates" :key="candidate.id">{{ candidate.first_name }} {{ candidate.last_name }} {{ candidate.archived ? '(archiwalny)' : '' }}</li></ul>
+          <section
+            v-if="canConvert"
+            class="sales-card"
+          >
+            <h3>
+              Konwersja na kursanta
+            </h3>
+            <p>
+              Bez automatycznego kursu, licencji i zgód marketingowych.
+            </p>
+            <button
+              v-if="can('students.view')"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="findCandidates"
+            >
+              Sprawdź duplikaty
+            </button>
+            <p
+              v-if="candidateError"
+              role="alert"
+            >
+              {{ candidateError }}
+            </p>
+            <p v-if="candidatesLoaded && !candidates.length">
+              Brak pasujących kursantów.
+            </p>
+            <ul>
+              <li
+                v-for="candidate in candidates"
+                :key="candidate.id"
+              >
+                {{ candidate.first_name }} {{ candidate.last_name }} {{ candidate.archived ? '(archiwalny)' : '' }}
+              </li>
+            </ul>
             <template v-if="can('students.view') && can('students.edit') && candidatesLoaded">
-              <label>Istniejący kursant<select v-model="candidateId"><option value="">Wybierz kursanta</option><option v-for="candidate in candidates.filter(item => !item.archived)" :key="candidate.id" :value="candidate.id">{{ candidate.first_name }} {{ candidate.last_name }}</option></select></label>
-              <button type="button" class="button ghost" :disabled="busy || !candidateId" @click="convert('attach_existing_student')">Powiąż kursanta</button>
+              <label>
+                Istniejący kursant
+                <select v-model="candidateId">
+                  <option value="">
+                    Wybierz kursanta
+                  </option>
+                  <option
+                    v-for="candidate in candidates.filter(item => !item.archived)"
+                    :key="candidate.id"
+                    :value="candidate.id"
+                  >
+                    {{ candidate.first_name }} {{ candidate.last_name }}
+                  </option>
+                </select>
+              </label>
+              <button
+                type="button"
+                class="button ghost"
+                :disabled="busy || !candidateId"
+                @click="convert('attach_existing_student')"
+              >
+                Powiąż kursanta
+              </button>
             </template>
             <template v-if="can('students.create')">
-              <label v-if="candidatesLoaded && candidates.length"><input v-model="confirmDuplicate" type="checkbox"> Potwierdzam, że to inna osoba</label>
-              <button type="button" class="button primary" :disabled="busy || (candidates.length > 0 && !confirmDuplicate)" @click="convert('create_student')">Utwórz kursanta</button>
+              <label v-if="candidatesLoaded && candidates.length">
+                <input
+                  v-model="confirmDuplicate"
+                  type="checkbox"
+                >
+                Potwierdzam, że to inna osoba
+              </label>
+              <button
+                type="button"
+                class="button primary"
+                :disabled="busy || (candidates.length > 0 && !confirmDuplicate)"
+                @click="convert('create_student')"
+              >
+                Utwórz kursanta
+              </button>
             </template>
           </section>
         </section>
