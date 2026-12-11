@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\SalesCrm\SalesReportService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Artisan;
@@ -370,5 +371,57 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('students')->where('organization_id', $actor['organization_id'])->count());
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.converted')->count());
         $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('to_status', 'enrolled')->count());
+    }
+
+    public function test_sales_report_counts_only_current_tenant_and_requires_both_read_permissions(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        $service = app(SalesLeadService::class);
+        $report = app(SalesReportService::class);
+        foreach ([$actor, $other] as $tenant) {
+            foreach (['sales_leads.create', 'sales_leads.assign', 'sales_lead_tasks.manage', 'sales_leads.convert', 'students.create'] as $permission) {
+                FoundationSchema::grant($tenant['membership_id'], $permission, ['organization']);
+            }
+        }
+        foreach (['sales_leads.view', 'sales_lead_tasks.view'] as $permission) {
+            FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
+        }
+        $this->assertSame(0, $report->summary($other['session_id'])['total']);
+        foreach (['sales_leads.view', 'sales_lead_tasks.view'] as $permission) {
+            try {
+                $report->summary($actor['session_id']);
+                $this->fail('Sales report must require both permissions.');
+            } catch (AuthorizationException) {
+                FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+            }
+        }
+
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Maria', 'last_name' => 'Testowa', 'email' => 'report@example.test', 'source_code' => 'web',
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+        $service->create($actor['session_id'], [
+            'first_name' => 'Jan', 'last_name' => 'Testowy', 'email' => 'second@example.test',
+        ], (string) Str::uuid7());
+        $service->create($other['session_id'], [
+            'first_name' => 'Foreign', 'last_name' => 'Tenant', 'email' => 'foreign@example.test', 'source_code' => 'foreign',
+        ], (string) Str::uuid7());
+        $task = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Kontakt', 'due_at' => now()->addDay()->toISOString(), 'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+        DB::table('sales_lead_tasks')->where('id', $task['id'])->update(['due_at' => now()->subDay()]);
+        $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        $summary = $report->summary($actor['session_id']);
+        $this->assertSame(2, $summary['total']);
+        $this->assertSame(1, $summary['converted']);
+        $this->assertSame(50.0, $summary['conversion_rate_percent']);
+        $this->assertSame(1, $summary['overdue_tasks']);
+        $this->assertSame(['enrolled' => 1, 'new' => 1], array_column($summary['by_status'], 'total', 'status'));
+        $this->assertSame(1, array_column($summary['by_source'], 'total', 'source_code')['web']);
+        $this->assertSame(1, array_column($summary['by_assignee'], 'total', 'assigned_membership_id')[$actor['membership_id']]);
+        $this->assertSame(1, $report->summary($other['session_id'])['total']);
+        $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
+        $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
     }
 }
