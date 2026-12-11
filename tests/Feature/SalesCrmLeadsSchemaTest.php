@@ -100,8 +100,9 @@ final class SalesCrmLeadsSchemaTest extends TestCase
             'actor_membership_id' => $owner['membership_id'],
         ]);
         $this->rejectConstraint(fn () => DB::table('sales_lead_contact_consents')->where('id', $consentId)->update(['status' => 'revoked']), '23514');
-        $this->rejectConstraint(fn () => DB::table('sales_lead_lifecycle_events')->insert([
-            'id' => (string) Str::uuid7(),
+        $eventId = (string) Str::uuid7();
+        DB::table('sales_lead_lifecycle_events')->insert([
+            'id' => $eventId,
             'organization_id' => $owner['organization_id'],
             'sales_lead_id' => $leadId,
             'event_type' => 'created',
@@ -109,7 +110,8 @@ final class SalesCrmLeadsSchemaTest extends TestCase
             'actor_membership_id' => $owner['membership_id'],
             'request_id' => (string) Str::uuid7(),
             'occurred_at' => $now,
-        ]), '23514');
+        ]);
+        $this->rejectConstraint(fn () => DB::table('sales_lead_lifecycle_events')->where('id', $eventId)->update(['event_type' => 'edited']), '23514');
     }
 
     /** @param callable():mixed $operation */
