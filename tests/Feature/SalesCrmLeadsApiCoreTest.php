@@ -311,4 +311,64 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $this->assertSame(0, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
         }
     }
+
+    public function test_conversion_is_explicit_atomic_and_tenant_scoped(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.view', 'students.create', 'students.view', 'students.edit'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+            FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
+        }
+        FoundationSchema::grant($other['membership_id'], 'sales_leads.convert', ['organization']);
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Testowa',
+            'phone' => '+48 500 111 222',
+            'email' => 'anna@example.test',
+        ], (string) Str::uuid7());
+
+        try {
+            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+            $this->fail('Missing conversion permission must deny.');
+        } catch (AuthorizationException) {
+            $this->assertSame(0, DB::table('students')->where('organization_id', $actor['organization_id'])->count());
+        }
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.convert', ['organization']);
+        try {
+            $service->convert($other['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+            $this->fail('Foreign lead must not be accessible.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(404, $exception->httpStatus);
+        }
+        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        $this->assertSame('enrolled', $converted['status']);
+        $this->assertNotNull($converted['converted_student_id']);
+        try {
+            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, true, (string) Str::uuid7(), '"v2"');
+            $this->fail('A converted lead must not be converted twice.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+
+        $duplicate = $service->create($actor['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Druga',
+            'phone' => '+48-500-111-222',
+            'email' => 'ANNA@example.test',
+        ], (string) Str::uuid7());
+        $this->assertCount(1, $service->duplicateCandidates($actor['session_id'], $duplicate['id']));
+        try {
+            $service->convert($actor['session_id'], $duplicate['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+            $this->fail('Duplicate requires explicit resolution.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+        $linked = $service->convert($actor['session_id'], $duplicate['id'], 'attach_existing_student', $converted['converted_student_id'], false, (string) Str::uuid7(), '"v1"');
+        $this->assertSame($converted['converted_student_id'], $linked['converted_student_id']);
+        $this->assertSame(1, DB::table('students')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.converted')->count());
+        $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('to_status', 'enrolled')->count());
+    }
 }
