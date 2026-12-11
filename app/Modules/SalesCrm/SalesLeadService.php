@@ -13,7 +13,9 @@ final class SalesLeadService
     public function __construct(
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly AtomicAuditOutbox $auditOutbox,
-    ) {}
+    )
+    {
+    }
 
     /**
      * @param  list<string>  $statuses
