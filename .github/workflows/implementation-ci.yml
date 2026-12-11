@@ -26,7 +26,7 @@ jobs:
           coverage: none
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: composer validate --strict
-      - run: vendor/bin/pint app/Modules/SalesCrm/SalesLeadService.php && git --no-pager diff -- app/Modules/SalesCrm/SalesLeadService.php
+      - run: vendor/bin/pint --test
       - run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
   frontend-quality:
