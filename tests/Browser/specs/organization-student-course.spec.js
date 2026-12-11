@@ -331,6 +331,7 @@ test('student course training lifecycle records attendance and credits practical
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   const studentResponse = await pending
   expect(studentResponse.status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
   const coursesResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments')
   expect(coursesResponse.status()).toBe(200)
