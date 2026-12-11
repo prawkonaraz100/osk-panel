@@ -270,7 +270,7 @@ test('formal training card: signed scan is revision-bound, recoverable and leave
   })
   const [presignResponse, completionResponse] = await Promise.all([
     presignPending,
-    completionPending,
+    uploadCompletionPending,
     failedAttachmentPending,
   ])
   expect(presignResponse.status()).toBe(201)
