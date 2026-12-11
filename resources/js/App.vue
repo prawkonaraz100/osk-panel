@@ -15,6 +15,9 @@ import SettingsWorkspace from './modules/OrganizationSettings/SettingsWorkspace.
 import ResourceWorkspace from './modules/ResourcesCore/ResourceWorkspace.vue'
 import StudentCourseWorkspace from './modules/StudentsCourses/StudentCourseWorkspace.vue'
 
+import SalesCrmWorkspace from './modules/SalesCrm/SalesCrmWorkspace.vue'
+
+const isSalesRoute = window.location.pathname === '/sprzedaz'
 const isAuthRoute = ['/login', '/forgot-password', '/reset-password'].includes(window.location.pathname)
 const isRegistrationRoute = window.location.pathname === '/register'
 const isDashboardRoute = window.location.pathname === '/'
@@ -37,6 +40,7 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
   <AuthWorkspace v-else-if="isAuthRoute" />
   <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
   <DashboardWorkspace v-else-if="isDashboardRoute" />
+  <SalesCrmWorkspace v-else-if="isSalesRoute" />
   <PurchaseHistoryWorkspace v-else-if="isPurchaseHistoryRoute" />
   <OrganizationExpensesWorkspace v-else-if="isOrganizationExpensesRoute" />
   <OrganizationFinancialReportsWorkspace v-else-if="isOrganizationFinancialReportsRoute" />

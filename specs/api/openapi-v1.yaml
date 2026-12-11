@@ -66,6 +66,7 @@ paths:
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }
   /organization/integrations/pkk/test-connection: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1test-connection' }
 
+  /sales/members: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1members' }
   /sales/leads: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads' }
   /sales/leads/{leadId}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}' }
   /sales/leads/{leadId}/assign: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1assign' }

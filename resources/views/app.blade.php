@@ -29,6 +29,23 @@
         <link rel="manifest" href="/learner.webmanifest">
         <link rel="icon" href="/learner-icon.svg" type="image/svg+xml">
     @endif
+    @php
+        $salesPermissions = [];
+        if ($learnerBookingHasSession && $learnerBookingSessionId !== null) {
+            $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
+            try {
+                $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
+                foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit'] as $permission) {
+                    if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
+                        $salesPermissions[] = $permission;
+                    }
+                }
+            } catch (\Illuminate\Auth\Access\AuthorizationException | \Illuminate\Auth\AuthenticationException) {
+                $salesPermissions = [];
+            }
+        }
+    @endphp
+    <meta name="sales-permissions" content="{{ implode(',', $salesPermissions) }}">
     <title>OSK Panel</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
 </head>

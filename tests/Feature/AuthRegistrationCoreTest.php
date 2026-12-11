@@ -85,7 +85,16 @@ final class AuthRegistrationCoreTest extends TestCase
         $this->assertSame('Warszawa', (string) $address->city_name);
         $this->assertSame('PL', (string) $address->country_code);
 
-        $permissionCount = DB::table('permissions')->count();
+        // CRM is an explicit opt-in, not part of the registration grant set.
+        $salesPermissions = DB::table('permissions')->where(function ($query): void {
+            $query->where('code', 'like', 'sales_leads.%')->orWhere('code', 'like', 'sales_lead_tasks.%');
+        })->pluck('code')->all();
+        $this->assertCount(9, $salesPermissions);
+        $expectedPermissions = DB::table('permissions')->whereNotIn('code', $salesPermissions)->orderBy('code')->pluck('code')->all();
+        $this->assertSame($expectedPermissions, DB::table('membership_permissions')->where('membership_id', $membershipId)->where('granted', true)->orderBy('permission_code')->pluck('permission_code')->all());
+        $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
+        $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
+        $permissionCount = count($expectedPermissions);
         $this->assertSame($permissionCount, DB::table('membership_permissions')->where('membership_id', $membershipId)->count());
         $this->assertSame($permissionCount, DB::table('membership_permissions')->where('membership_id', $membershipId)->where('granted', true)->count());
         $this->assertSame($permissionCount, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->count());

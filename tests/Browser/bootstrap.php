@@ -7,6 +7,7 @@ use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -111,6 +112,19 @@ try {
         }
     }
 
+    // CRM browser tests need the real controlled schema, only in this isolated database.
+    $salesPlan = app(Stage5SalesCrmLeadsMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:sales-crm:controlled', [
+            '--plan' => $salesPlan->identity(),
+            '--execution' => $salesPlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser sales CRM schema migration failed: '.Artisan::output());
+        }
+    }
+
     // Fail at bootstrap rather than letting the learner UI collapse a missing
     // schema into a generic HTTP 503 several steps later in Chromium.
     foreach ([
@@ -118,6 +132,9 @@ try {
         'learner_booking_course_bindings' => Schema::hasTable('learner_booking_course_bindings'),
         'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
         'organization_expenses' => Schema::hasTable('organization_expenses'),
+        'sales_leads' => Schema::hasTable('sales_leads'),
+        'sales_lead_tasks' => Schema::hasTable('sales_lead_tasks'),
+        'sales_lead_lifecycle_events' => Schema::hasTable('sales_lead_lifecycle_events'),
     ] as $object => $present) {
         if ($present === false) {
             throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');

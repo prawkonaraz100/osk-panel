@@ -1,0 +1,665 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { api } from '../ResourcesCore/api'
+
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; occurred_at: string }
+type Task = { id: string; title: string; status: string; due_at: string; version: number }
+type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
+type Member = { id: string; label: string }
+const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
+const can = (permission: string) => permissions.has(permission)
+const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
+const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
+const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
+const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
+const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([])
+const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), lastPage = ref(1), total = ref(0)
+const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
+const formOpen = ref(false), editing = ref(false)
+const form = ref({ first_name: '', last_name: '', phone: '', email: '' })
+const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
+const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
+const base = '/api/v1/sales/leads'
+const eligible = computed(() => selected.value !== null && ['new', 'contacted', 'qualified', 'offer_sent'].includes(selected.value.status))
+const canConvert = computed(() => can('sales_leads.convert') && eligible.value)
+let command: { signature: string; key: string } | null = null
+
+function fail(caught: unknown): string {
+  return caught instanceof Error ? caught.message : 'Operacja nie powiodła się.'
+}
+async function load(): Promise<void> {
+  const params = new URLSearchParams({ page: String(page.value), per_page: '25' })
+  if (query.value.trim()) params.set('q', query.value.trim())
+  if (filter.value) params.set('status', filter.value)
+  if (overdue.value) params.set('overdue', 'true')
+  const result = await api<{ data: Lead[]; meta: { last_page: number; total: number } }>(base + '?' + params)
+  leads.value = result.data.data
+  lastPage.value = result.data.meta.last_page
+  total.value = result.data.meta.total
+}
+async function run(action: () => Promise<void>): Promise<void> {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try { await action() } catch (caught: unknown) { error.value = fail(caught) }
+  finally { busy.value = false }
+}
+async function refreshDetail(id: string): Promise<void> {
+  selected.value = (await api<Lead>(base + '/' + id)).data
+  assignee.value = selected.value.assigned_membership_id ?? ''
+  target.value = ''
+  reason.value = ''
+  tasks.value = []
+  taskError.value = ''
+  if (can('sales_lead_tasks.view')) {
+    try { tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data }
+    catch (caught: unknown) { taskError.value = fail(caught) }
+  }
+}
+function selectLead(id: string): void {
+  void run(async () => {
+    selected.value = null
+    candidates.value = []
+    candidatesLoaded.value = false
+    candidateError.value = ''
+    candidateId.value = ''
+    confirmDuplicate.value = false
+    formOpen.value = false
+    await refreshDetail(id)
+  })
+}
+function search(): void { page.value = 1; void run(load) }
+function changePage(delta: number): void { page.value += delta; void run(load) }
+function openForm(edit: boolean): void {
+  editing.value = edit
+  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '' } : { first_name: '', last_name: '', phone: '', email: '' }
+  formOpen.value = true
+}
+async function post(path: string, payload: Record<string, unknown>, version?: number): Promise<Lead> {
+  const body = JSON.stringify(payload)
+  const signature = JSON.stringify([path, body, version])
+  if (command?.signature !== signature) command = { signature, key: crypto.randomUUID() }
+  const headers: Record<string, string> = { 'Idempotency-Key': command.key }
+  if (version !== undefined) headers['If-Match'] = '"v' + version + '"'
+  const result = await api<Lead>(path, { method: 'POST', headers, body })
+  command = null
+  return result.data
+}
+function saveLead(): void {
+  void run(async () => {
+    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null }
+    if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
+    const lead = editing.value && selected.value
+      ? (await api<Lead>(base + '/' + selected.value.id, { method: 'PATCH', headers: { 'If-Match': '"v' + selected.value.version + '"' }, body: JSON.stringify(payload) })).data
+      : await post(base, payload)
+    formOpen.value = false
+    await load()
+    await refreshDetail(lead.id)
+    notice.value = 'Zapisano lead.'
+  })
+}
+function mutate(suffix: string, payload: Record<string, unknown>): void {
+  void run(async () => {
+    const lead = selected.value
+    if (!lead) return
+    await post(base + '/' + lead.id + '/' + suffix, payload, lead.version)
+    await refreshDetail(lead.id)
+    await load()
+    notice.value = 'Zapisano zmianę.'
+  })
+}
+function addTask(): void {
+  mutate('tasks', { title: taskTitle.value, due_at: new Date(taskDue.value).toISOString(), assigned_membership_id: taskAssignee.value })
+}
+function findCandidates(): void {
+  void run(async () => {
+    if (!selected.value) return
+    candidatesLoaded.value = false
+    candidateError.value = ''
+    candidates.value = []
+    candidateId.value = ''
+    try {
+      candidates.value = (await api<{ data: Candidate[] }>(base + '/' + selected.value.id + '/duplicate-candidates')).data.data
+      candidatesLoaded.value = true
+    } catch (caught: unknown) { candidateError.value = fail(caught) }
+  })
+}
+function convert(mode: string): void {
+  if (!window.confirm('Potwierdź konwersję. Nie zostanie przydzielony kurs ani licencja.')) return
+  mutate('convert', mode === 'create_student' ? { mode, confirm_duplicate: confirmDuplicate.value } : { mode, student_id: candidateId.value })
+}
+onMounted(() => {
+  if (!can('sales_leads.view')) return
+  void run(async () => {
+    await load()
+    if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
+      try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
+      catch (caught: unknown) { error.value = fail(caught) }
+    }
+  })
+})
+</script>
+
+<template>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a
+        class="brand"
+        href="/"
+      >
+        OSK
+        <strong>
+          Panel
+        </strong>
+      </a>
+      <nav
+        class="main-nav"
+        aria-label="Główna nawigacja"
+      >
+        <a href="/">
+          Panel główny
+        </a>
+        <a href="/kursanci">
+          Kursanci
+        </a>
+        <a
+          class="active"
+          href="/sprzedaz"
+          aria-current="page"
+        >
+          CRM sprzedaży
+        </a>
+        <a href="/kalendarz">
+          Kalendarz
+        </a>
+        <a href="/ustawienia">
+          Ustawienia
+        </a>
+      </nav>
+    </aside>
+    <main class="workspace sales-workspace">
+      <header class="workspace-header">
+        <h1>
+          CRM sprzedaży
+        </h1>
+        <button
+          v-if="can('sales_leads.view') && can('sales_leads.create')"
+          type="button"
+          class="button primary"
+          :disabled="busy"
+          @click="openForm(false)"
+        >
+          Dodaj lead
+        </button>
+      </header>
+      <p
+        v-if="!can('sales_leads.view')"
+        role="alert"
+      >
+        Nie masz uprawnień do CRM tej szkoły.
+      </p>
+      <template v-else>
+        <p
+          v-if="error"
+          role="alert"
+          class="notice error"
+        >
+          {{ error }}
+        </p>
+        <p
+          v-if="notice"
+          role="status"
+          class="notice success"
+        >
+          {{ notice }}
+        </p>
+        <form
+          class="sales-fields"
+          @submit.prevent="search"
+        >
+          <label>
+            Szukaj leadów
+            <input
+              v-model="query"
+              type="search"
+            >
+          </label>
+          <label>
+            Etap
+            <select v-model="filter">
+              <option value="">
+                Wszystkie
+              </option>
+              <option
+                v-for="(label, code) in labels"
+                :key="code"
+                :value="code"
+              >
+                {{ label }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <input
+              v-model="overdue"
+              type="checkbox"
+            >
+            Zaległy kontakt
+          </label>
+          <button
+            type="submit"
+            class="button ghost"
+            :disabled="busy"
+          >
+            Szukaj
+          </button>
+        </form>
+        <form
+          v-if="formOpen"
+          class="sales-card sales-fields"
+          @submit.prevent="saveLead"
+        >
+          <h2>
+            {{ editing ? 'Edytuj lead' : 'Nowy lead' }}
+          </h2>
+          <label>
+            Imię
+            <input
+              v-model="form.first_name"
+              required
+              maxlength="100"
+            >
+          </label>
+          <label>
+            Nazwisko
+            <input
+              v-model="form.last_name"
+              required
+              maxlength="100"
+            >
+          </label>
+          <label>
+            Telefon
+            <input
+              v-model="form.phone"
+              maxlength="40"
+            >
+          </label>
+          <label>
+            E-mail
+            <input
+              v-model="form.email"
+              type="email"
+              maxlength="254"
+            >
+          </label>
+          <button
+            type="submit"
+            class="button primary"
+            :disabled="busy"
+          >
+            Zapisz lead
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="formOpen = false"
+          >
+            Anuluj
+          </button>
+        </form>
+        <section
+          class="sales-card"
+          aria-label="Lista leadów"
+        >
+          <h2>
+            Leady ({{ total }})
+          </h2>
+          <p
+            v-if="busy"
+            role="status"
+          >
+            Ładowanie…
+          </p>
+          <p v-if="!leads.length && !busy">
+            Brak leadów.
+          </p>
+          <ul class="sales-list">
+            <li
+              v-for="lead in leads"
+              :key="lead.id"
+            >
+              <button
+                type="button"
+                class="button ghost"
+                :disabled="busy"
+                @click="selectLead(lead.id)"
+              >
+                {{ lead.first_name }} {{ lead.last_name }}
+              </button>
+              <span>
+                {{ labels[lead.status] }}
+              </span>
+              <span>
+                {{ lead.phone || lead.email }}
+              </span>
+            </li>
+          </ul>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page <= 1"
+            @click="changePage(-1)"
+          >
+            Poprzednia
+          </button>
+          <span>
+            {{ page }} / {{ lastPage }}
+          </span>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page >= lastPage"
+            @click="changePage(1)"
+          >
+            Następna
+          </button>
+        </section>
+        <section
+          v-if="selected"
+          class="sales-card"
+          aria-label="Szczegóły leada"
+        >
+          <h2>
+            {{ selected.first_name }} {{ selected.last_name }}
+          </h2>
+          <p>
+            {{ labels[selected.status] }} · {{ selected.phone }} · {{ selected.email }}
+          </p>
+          <a
+            v-if="selected.converted_student_id && can('students.view')"
+            :href="'/kursanci/' + selected.converted_student_id"
+          >
+            Otwórz profil kursanta
+          </a>
+          <button
+            v-if="can('sales_leads.edit')"
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="openForm(true)"
+          >
+            Edytuj dane
+          </button>
+          <form
+            v-if="can('sales_leads.assign')"
+            class="sales-fields"
+            @submit.prevent="mutate('assign', { assigned_membership_id: assignee })"
+          >
+            <label>
+              Opiekun
+              <select
+                v-model="assignee"
+                required
+              >
+                <option value="">
+                  Wybierz pracownika
+                </option>
+                <option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              class="button ghost"
+              :disabled="busy || !assignee"
+            >
+              Przypisz
+            </button>
+          </form>
+          <form
+            v-if="can('sales_leads.transition') && graph[selected.status]?.length"
+            class="sales-fields"
+            @submit.prevent="mutate('transitions', { target_status: target, reason_code: reasons[target] ? reason : null })"
+          >
+            <label>
+              Nowy etap
+              <select
+                v-model="target"
+                required
+                @change="reason = ''"
+              >
+                <option value="">
+                  Wybierz etap
+                </option>
+                <option
+                  v-for="code in graph[selected.status]"
+                  :key="code"
+                  :value="code"
+                >
+                  {{ labels[code] }}
+                </option>
+              </select>
+            </label>
+            <label v-if="reasons[target]">
+              Powód
+              <select
+                v-model="reason"
+                required
+              >
+                <option value="">
+                  Wybierz powód
+                </option>
+                <option
+                  v-for="code in reasons[target]"
+                  :key="code"
+                  :value="code"
+                >
+                  {{ reasonLabels[code] }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              class="button ghost"
+              :disabled="busy || !target || (!!reasons[target] && !reason)"
+            >
+              Zmień etap
+            </button>
+          </form>
+          <h3>
+            Historia aktywności
+          </h3>
+          <ul>
+            <li
+              v-for="event in selected.activity ?? []"
+              :key="event.id"
+            >
+              {{ event.occurred_at }} — {{ event.to_status ? labels[event.to_status] : event.event_type }}
+            </li>
+          </ul>
+          <template v-if="can('sales_lead_tasks.view')">
+            <h3>
+              Zadania kontaktowe
+            </h3>
+            <p
+              v-if="taskError"
+              role="alert"
+            >
+              {{ taskError }}
+            </p>
+            <ul>
+              <li
+                v-for="task in tasks"
+                :key="task.id"
+              >
+                {{ task.title }} — {{ task.due_at }} — {{ task.status }}
+                <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    @click="mutate('tasks', { action: 'complete', task_id: task.id, expected_version: task.version })"
+                  >
+                    Zakończ
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    @click="mutate('tasks', { action: 'cancel', task_id: task.id, expected_version: task.version })"
+                  >
+                    Anuluj zadanie
+                  </button>
+                </template>
+              </li>
+            </ul>
+          </template>
+          <form
+            v-if="can('sales_lead_tasks.manage') && eligible"
+            class="sales-fields"
+            @submit.prevent="addTask"
+          >
+            <label>
+              Zadanie
+              <input
+                v-model="taskTitle"
+                required
+                maxlength="160"
+              >
+            </label>
+            <label>
+              Termin
+              <input
+                v-model="taskDue"
+                type="datetime-local"
+                required
+              >
+            </label>
+            <label>
+              Wykonawca
+              <select
+                v-model="taskAssignee"
+                required
+              >
+                <option value="">
+                  Wybierz pracownika
+                </option>
+                <option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              class="button ghost"
+              :disabled="busy"
+            >
+              Dodaj zadanie
+            </button>
+          </form>
+          <section
+            v-if="canConvert"
+            class="sales-card"
+          >
+            <h3>
+              Konwersja na kursanta
+            </h3>
+            <p>
+              Bez automatycznego kursu, licencji i zgód marketingowych.
+            </p>
+            <button
+              v-if="can('students.view')"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="findCandidates"
+            >
+              Sprawdź duplikaty
+            </button>
+            <p
+              v-if="candidateError"
+              role="alert"
+            >
+              {{ candidateError }}
+            </p>
+            <p v-if="candidatesLoaded && !candidates.length">
+              Brak pasujących kursantów.
+            </p>
+            <ul>
+              <li
+                v-for="candidate in candidates"
+                :key="candidate.id"
+              >
+                {{ candidate.first_name }} {{ candidate.last_name }} {{ candidate.archived ? '(archiwalny)' : '' }}
+              </li>
+            </ul>
+            <template v-if="can('students.view') && can('students.edit') && candidatesLoaded">
+              <label>
+                Istniejący kursant
+                <select v-model="candidateId">
+                  <option value="">
+                    Wybierz kursanta
+                  </option>
+                  <option
+                    v-for="candidate in candidates.filter(item => !item.archived)"
+                    :key="candidate.id"
+                    :value="candidate.id"
+                  >
+                    {{ candidate.first_name }} {{ candidate.last_name }}
+                  </option>
+                </select>
+              </label>
+              <button
+                type="button"
+                class="button ghost"
+                :disabled="busy || !candidateId"
+                @click="convert('attach_existing_student')"
+              >
+                Powiąż kursanta
+              </button>
+            </template>
+            <template v-if="can('students.create')">
+              <label v-if="candidatesLoaded && candidates.length">
+                <input
+                  v-model="confirmDuplicate"
+                  type="checkbox"
+                >
+                Potwierdzam, że to inna osoba
+              </label>
+              <button
+                type="button"
+                class="button primary"
+                :disabled="busy || (candidates.length > 0 && !confirmDuplicate)"
+                @click="convert('create_student')"
+              >
+                Utwórz kursanta
+              </button>
+            </template>
+          </section>
+        </section>
+      </template>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.sales-workspace { display: grid; gap: 16px; align-content: start; }
+.sales-card { border: 1px solid #d5d9de; background: white; padding: 18px; border-radius: 8px; }
+.sales-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 12px; }
+.sales-workspace label { display: flex; flex-direction: column; gap: 5px; }
+.sales-workspace input, .sales-workspace select { min-height: 36px; padding: 6px; border: 1px solid #b6bec7; border-radius: 4px; }
+.sales-workspace input[type=checkbox] { min-height: auto; }
+.sales-list { list-style: none; padding: 0; }
+.sales-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e6e8eb; }
+</style>

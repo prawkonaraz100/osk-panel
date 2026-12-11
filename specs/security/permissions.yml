@@ -386,6 +386,7 @@ scope_materialization_rules:
 role_templates:
   Owner:
     strategy: all_core_permissions_known_in_this_catalog_version
+    registration_excludes_groups: [sales_crm]
     scope_strategy:
       organization_when_profile_allows_it: true
       own_when_permission_profile_is_own_only: true
