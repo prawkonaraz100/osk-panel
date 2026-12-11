@@ -52,6 +52,7 @@ type DashboardPayload = {
 type CalendarView = 'month' | 'week' | 'day'
 
 const PRODUCT_TIME_ZONE = 'Europe/Warsaw'
+const salesVisible = (document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(',').includes('sales_leads.view')
 const loading = ref(true)
 const calendarLoading = ref(false)
 const error = ref('')
@@ -312,6 +313,12 @@ function messageFor(caught: unknown, fallback: string): string {
           href="/kursanci"
         >
           Kursanci
+        </a>
+        <a
+          v-if="salesVisible"
+          href="/sprzedaz"
+        >
+          CRM sprzedaży
         </a>
         <a
           href="/licencje/panel"
