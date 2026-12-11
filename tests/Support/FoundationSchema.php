@@ -243,7 +243,6 @@ final class FoundationSchema
             $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
         }
 
-
     }
 
     public static function ensureStudentProgressMigrated(): void
