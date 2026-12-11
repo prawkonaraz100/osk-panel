@@ -233,6 +233,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $other = FoundationSchema::actor();
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.create', ['organization']);
+        FoundationSchema::grant($other['membership_id'], 'sales_leads.transition', ['organization']);
         $service = app(SalesLeadService::class);
         $lead = $service->create($actor['session_id'], [
             'first_name' => 'Piotr',
