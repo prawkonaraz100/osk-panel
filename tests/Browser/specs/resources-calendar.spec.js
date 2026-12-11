@@ -1479,3 +1479,76 @@ test('calendar subscription UI explicitly enables, rotates and revokes private a
   await expect(field).toHaveCount(0)
   expect((await page.request.get(next)).status()).toBe(404)
 })
+
+
+test('theory completion replay with the same idempotency key credits theory minutes only once', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'theory-idempotency')
+  const coursePath = '/api/v1/course-enrollments/' + fixture.courseId
+  const hoursPath = coursePath + '/training-hours'
+  const sessionPath = id => '/api/v1/training-sessions/' + id
+  const item = await dashboardMutation(page, coursePath + '/training-sessions', {
+    session_type: 'theory',
+    starts_at: '2026-09-15T12:00:00+02:00',
+    ends_at: '2026-09-15T12:15:00+02:00',
+    instructor_id: fixture.instructor.id,
+  })
+  expect(item).toMatchObject({ session_type: 'theory', status: 'planned', version: 1, duration_minutes: 15 })
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 0, practical_minutes: 0 })
+
+  await page.goto('/kursanci/' + fixture.studentId)
+  const tab = page.getByRole('tab', { name: 'Sesje teorii', exact: true })
+  await expect(tab).toBeVisible()
+  await tab.click()
+  const panel = page.getByTestId('theory-sessions-panel')
+  const row = panel.getByTestId('theory-session-row').filter({ hasText: '12:00' })
+  await expect(row).toHaveCount(1)
+  const detailResponse = responseFor(page, sessionPath(item.id))
+  await row.getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  expect((await detailResponse).status()).toBe(200)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Obecny', exact: true }).check()
+  const attendanceResponse = responseFor(page, sessionPath(item.id) + '/attendance', 'PUT')
+  await dialog.getByRole('button', { name: 'Potwierdź obecność', exact: true }).click()
+  const attendance = await attendanceResponse
+  expect(attendance.status()).toBe(200)
+  expect(attendance.request().headers()['if-match']).toBe('"v1"')
+  expect(attendance.headers()['etag']).toBe('"v2"')
+
+  const completionResponse = responseFor(page, sessionPath(item.id) + '/complete', 'POST')
+  await dialog.getByRole('button', { name: 'Zakończ sesję teorii', exact: true }).click()
+  const completed = await completionResponse
+  expect(completed.status()).toBe(200)
+  expect(completed.request().headers()['if-match']).toBe('"v2"')
+  const completionRequest = completed.request()
+  const completionKey = completionRequest.headers()['idempotency-key']
+  expect(completionKey).toBeTruthy()
+  const completionBody = completionRequest.postDataJSON()
+  expect(await completed.json()).toMatchObject({ id: item.id, status: 'completed', version: 3, duration_minutes: 15 })
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 15, practical_minutes: 0 })
+
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const replay = await page.request.post(sessionPath(item.id) + '/complete', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrf,
+      'Idempotency-Key': completionKey,
+      'If-Match': completionRequest.headers()['if-match'],
+    },
+    data: completionBody,
+  })
+  expect(replay.status()).toBe(200)
+  expect(await replay.json()).toMatchObject({ id: item.id, status: 'completed', version: 3, duration_minutes: 15 })
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 15, practical_minutes: 0 })
+
+  await page.reload()
+  await tab.click()
+  await expect(panel.getByTestId('theory-session-row')).toHaveCount(1)
+  const persistedDetail = responseFor(page, sessionPath(item.id))
+  await panel.getByTestId('theory-session-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  expect((await persistedDetail).status()).toBe(200)
+  await expect(dialog.getByTestId('training-session-status')).toHaveText('Zakończona')
+  await expect(dialog.getByTestId('current-theory-minutes')).toHaveText('15 min')
+  expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 15, practical_minutes: 0 })
+  expect(providerCalls).toEqual([])
+})
