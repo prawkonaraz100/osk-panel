@@ -12,12 +12,19 @@ final class Stage5SalesCrmLeadsMigrationPlan
 
     public const EXECUTION_IDENTITY = 'sales-crm-leads-v1-2026-12-11';
 
+
     private const PLAN_FILE = 'database/migration-plan/stage5-sales-crm-leads-plan.json';
+
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-leads-implementations.json';
+
     private const AUTHORITY_FILE = 'specs/database/sales-crm-leads.yml';
+
     private const AUTHORITY_BLOB = 'a41647621664fa98047161ceb85a303d3f1b4f85';
+
     private const ROOT = 'database/migrations/stage5/sales-crm-leads';
+
     private const NODE = 'S5CRM-TBL-SALES-LEADS';
+
     private const PHASES = ['preflight', 'expand', 'validate'];
 
     /** @var array{schema_version:int,plan_git_blob:string,helper_git_blob:string,stage5_root:string,implemented_steps:list<array{node_id:string,phase:string,migration_file:string,migration_name:string,file_git_blob:string,restart_classification:string,safe_down:bool}>,claim_any_DDL_implemented:bool} */
