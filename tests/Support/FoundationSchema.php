@@ -20,6 +20,10 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_lead_contact_consents',
+        'sales_lead_lifecycle_events',
+        'sales_lead_tasks',
+        'sales_leads',
         'data_retention_execution_runs',
         'event_projection_migration_cases',
         'terms_acceptances',
@@ -314,6 +318,19 @@ final class FoundationSchema
     {
         self::ensureMigrated();
         foreach (self::TABLES as $table) {
+            if (! Schema::hasTable($table)) {
+                continue;
+            }
+
+            // These evidence tables deliberately reject row-level DELETE through
+            // PostgreSQL append-only triggers. TRUNCATE is reserved for this
+            // isolated synthetic-test reset and leaves the production guards intact.
+            if (in_array($table, ['sales_lead_contact_consents', 'sales_lead_lifecycle_events'], true)) {
+                DB::table($table)->truncate();
+
+                continue;
+            }
+
             DB::table($table)->delete();
         }
 

@@ -1,0 +1,62 @@
+screen:
+  id: sales_crm_leads
+  scope: admin_osk
+  route: /sprzedaz/leady
+  title: Zapytania i potencjalni kursanci
+  status: PROPOSED
+  confidence: OWN_PRODUCT_DECISION
+  current_UI: NOT_IMPLEMENTED
+  canonical_entity: SalesLead
+  separate_from: [Student, CourseEnrollment]
+principles:
+  tenant_scoped: true
+  permission_based_RBAC: true
+  default_deny_new_permissions: true
+  no_automatic_student_creation: true
+  no_automatic_merge: true
+  no_automatic_marketing_consent: true
+  no_AI_or_predictive_scoring: true
+pipeline:
+  statuses: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn]
+  transitions_are_explicit_commands: true
+  enrolled_requires_successful_conversion: true
+  lost_requires_reason_code: true
+  withdrawn_suppresses_nonessential_followup: true
+lead_fields:
+  required: [first_name, last_name]
+  at_least_one_required: [phone, email]
+  optional: [preferred_contact_channel, requested_category_id, preferred_location_id, source_code, assigned_membership_id, next_follow_up_at, note]
+  forbidden: [pesel, pkk, identity_documents, health_data]
+  optimistic_version: true
+list:
+  search: [name, normalized_phone, normalized_email]
+  filters: [status, assigned_membership_id, requested_category_id, overdue, date_range]
+  sorting_whitelist: [created_at, updated_at, next_follow_up_at, status, last_name]
+  stable_tiebreaker: id
+  pagination: standard_page_per_page
+  duplicate_candidates: tenant_local_advisory_only
+detail:
+  sections: [contact, requested_course, assignment, pipeline_status, follow_up_tasks, activity_timeline, consent_evidence]
+  cross_tenant_ids_disclose_existence: false
+tasks:
+  statuses: [open, completed, cancelled]
+  due_time_storage: UTC
+  display_timezone: organization_IANA_timezone
+  tenant_and_lead_scope_required: true
+  withdrawn_or_lost_blocks_new_nonessential_tasks: true
+conversion:
+  explicit_operator_choice: [create_student, attach_existing_student]
+  atomic: true
+  idempotency_required: true
+  optimistic_concurrency_required: true
+  optional_course_command_requires_existing_course_permission: true
+  never_implicitly_create: [learning_account, license_assignment, exam_access, charge_or_payment, PKK_operation]
+  creates_one_student_binding_per_lead: true
+privacy:
+  marketing_consent_default: false
+  operational_enquiry_contact_is_not_marketing_consent: true
+  consent_is_purpose_and_channel_specific: true
+  no_mass_messaging_in_this_slice: true
+  retention_period_requires_approved_policy: true
+permissions: [sales_leads.view, sales_leads.create, sales_leads.edit, sales_leads.assign, sales_leads.transition, sales_leads.convert, sales_leads.archive, sales_lead_tasks.view, sales_lead_tasks.manage]
+acceptance: [tenant_isolation_and_permission_denial, idempotent_create_and_conversion, concurrent_conversion_exactly_once, safe_duplicate_candidate_projection, immutable_audit_outbox, explicit_withdrawal_and_loss_reasons, task_scope_and_overdue_projection, conversion_without_duplicate_learning_or_financial_records, browser_e2e_enquiry_to_student_conversion]
