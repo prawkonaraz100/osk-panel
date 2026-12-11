@@ -8,6 +8,7 @@ use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
+use Aws\S3\S3Client;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ try {
         'endpoint' => $storageEndpoint,
         'use_path_style_endpoint' => (bool) config('filesystems.disks.s3.use_path_style_endpoint'),
     ]);
-    if (! $s3Client->doesBucketExistV2($storageBucket)) {
+    if ($s3Client->doesBucketExistV2($storageBucket) === false) {
         $s3Client->createBucket(['Bucket' => $storageBucket]);
     }
 
