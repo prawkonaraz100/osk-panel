@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 final class SalesCrmLeadsSchemaTest extends TestCase
 {
-    public function test_controlled_plan_materializes_tenant_scoped_tables_and_indexes(): void
+    public function test_controlled_schema_enforces_tenant_boundaries_and_append_only_evidence(): void
     {
         FoundationSchema::reset();
         $plan = app(Stage5SalesCrmLeadsMigrationPlan::class);
@@ -23,15 +23,20 @@ final class SalesCrmLeadsSchemaTest extends TestCase
         $this->assertSame(0, Artisan::call('migration:stage5:sales-crm:plan:validate'));
         $this->assertStringContainsString('CORE_V1_STAGE5_SALES_CRM_LEADS_PLAN=PASS', Artisan::output());
 
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $this->assertSame(0, Artisan::call('migration:stage5:sales-crm:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]), Artisan::output());
+        }
+
         foreach (['sales_leads', 'sales_lead_tasks', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events'] as $table) {
             $this->assertTrue(DB::getSchemaBuilder()->hasTable($table));
         }
         $this->assertDatabaseHas('migrations', ['migration' => '2026_12_11_000030_validate_sales_crm_leads']);
-    }
 
-    public function test_lead_constraints_tenant_composite_foreign_keys_and_append_only_evidence(): void
-    {
-        FoundationSchema::reset();
         $owner = FoundationSchema::actor();
         $other = FoundationSchema::actor();
         $leadId = (string) Str::uuid7();
@@ -71,9 +76,8 @@ final class SalesCrmLeadsSchemaTest extends TestCase
             'status' => 'enrolled',
         ]), '23514');
 
-        $taskId = (string) Str::uuid7();
         DB::table('sales_lead_tasks')->insert([
-            'id' => $taskId,
+            'id' => (string) Str::uuid7(),
             'organization_id' => $owner['organization_id'],
             'sales_lead_id' => $leadId,
             'title' => 'Oddzwonić w sprawie kursu',
@@ -100,6 +104,7 @@ final class SalesCrmLeadsSchemaTest extends TestCase
             'actor_membership_id' => $owner['membership_id'],
         ]);
         $this->rejectConstraint(fn () => DB::table('sales_lead_contact_consents')->where('id', $consentId)->update(['status' => 'revoked']), '23514');
+
         $eventId = (string) Str::uuid7();
         DB::table('sales_lead_lifecycle_events')->insert([
             'id' => $eventId,
@@ -124,6 +129,7 @@ final class SalesCrmLeadsSchemaTest extends TestCase
 
             return;
         }
+
         $this->fail("Expected PostgreSQL constraint violation {$sqlState}.");
     }
 }
