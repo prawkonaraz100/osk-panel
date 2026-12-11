@@ -174,10 +174,15 @@ test('formal training card: approve first paper revision, download PDF and persi
   expect(new URL(previewResponse.url()).searchParams.get('document_type')).toBe('training_record_card')
   expect(await previewResponse.json()).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
 
+  const trainingCard = page.locator('article.formal-doc-card').filter({
+    has: page.getByRole('heading', { name: 'Karta szkolenia', exact: true }),
+  })
+  await expect(trainingCard).toHaveCount(1)
+
   const approvePath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
   page.once('dialog', dialog => dialog.accept())
   const approved = responseFor(page, approvePath, 'POST')
-  await page.getByRole('button', { name: 'Zatwierdź i wygeneruj' }).click()
+  await trainingCard.getByRole('button', { name: 'Zatwierdź i wygeneruj' }).click()
   const approveResponse = await approved
   expect(approveResponse.status()).toBe(201)
   const document = await approveResponse.json()
