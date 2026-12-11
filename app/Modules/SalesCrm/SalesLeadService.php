@@ -289,7 +289,6 @@ final class SalesLeadService
     }
 
     /**
-     * @param \stdClass $row
      * @return array<string, mixed>
      */
     private function present(\stdClass $row): array
