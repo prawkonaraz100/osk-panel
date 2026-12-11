@@ -403,3 +403,58 @@ test('student course training lifecycle records attendance and credits practical
   expect((await persisted.json()).current_osk.practical_minutes).toBe(60)
 
 })
+
+
+test('course completion is blocked by unmet theory and practical requirements and persists the requirement snapshot', async ({ page }) => {
+  await registerOwner(page, 'course-requirements-gate')
+  const instructor = await instructorFixture(page, 'course-requirements-gate')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Wymagania')
+  await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+  await courseFields(dialog, instructor, 'BROWSER-REQ-PKK-4272')
+  const createdPending = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const created = await createdPending
+  expect(created.status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const coursesResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments')
+  expect(coursesResponse.status()).toBe(200)
+  const courses = await coursesResponse.json()
+  expect(courses).toHaveLength(1)
+  const courseId = courses[0].id
+  const requirementsPath = '/api/v1/course-enrollments/' + courseId + '/requirements'
+  const coursePath = '/api/v1/course-enrollments/' + courseId
+  const requirementsResponse = await page.request.get(requirementsPath)
+  expect(requirementsResponse.status()).toBe(200)
+  const requirements = await requirementsResponse.json()
+  expect(requirements).toMatchObject({
+    theory_training_required: true,
+    minimum_theory_minutes: 1350,
+    practical_training_required: true,
+    minimum_practical_minutes: 1800,
+  })
+  const course = await (await page.request.get(coursePath)).json()
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const transition = () => page.request.post(coursePath + '/stage-transitions', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrf,
+      'Idempotency-Key': crypto.randomUUID(),
+      'If-Match': '"v' + course.version + '"',
+    },
+    data: { target_stage: 'training_completed', reason: 'Weryfikacja kompletności E2E' },
+  })
+  const blocked = await transition()
+  expect(blocked.status()).toBe(409)
+  const blockedBody = await blocked.json()
+  expect(blockedBody.error.message).toContain('theory-minute minimum')
+  expect(await (await page.request.get(coursePath)).json()).toMatchObject({ id: courseId, training_stage: 'unassigned', version: course.version })
+  await page.reload()
+  const persistedRequirements = await page.request.get(requirementsPath)
+  expect(persistedRequirements.status()).toBe(200)
+  expect(await persistedRequirements.json()).toEqual(requirements)
+  expect(await (await page.request.get(coursePath)).json()).toMatchObject({ id: courseId, training_stage: 'unassigned', version: course.version })
+})
