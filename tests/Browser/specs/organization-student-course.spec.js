@@ -437,10 +437,11 @@ test('course completion is blocked by unmet theory and practical requirements an
     minimum_practical_minutes: 1800,
   })
   const course = await (await page.request.get(coursePath)).json()
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const transition = () => page.request.post(coursePath + '/stage-transitions', {
     headers: {
       Accept: 'application/json',
-      'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content'),
+      'X-CSRF-TOKEN': csrf,
       'Idempotency-Key': crypto.randomUUID(),
       'If-Match': '"v' + course.version + '"',
     },
