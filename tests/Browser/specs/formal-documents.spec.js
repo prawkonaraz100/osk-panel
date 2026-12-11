@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
 function responseFor(page, path, method = 'GET') {
@@ -33,15 +33,6 @@ async function registerOwner(page, name) {
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Licencje' })).toBeVisible()
   return email
-}
-
-function watchProviderCalls(page) {
-  const calls = []
-  page.on('request', request => {
-    const url = new URL(request.url())
-    if (url.pathname.startsWith('/api/v1/pkk') || /pwpw/i.test(url.hostname)) calls.push(url.pathname)
-  })
-  return calls
 }
 
 async function studentFields(dialog, surname) {
@@ -166,43 +157,6 @@ async function calendarFixture(page, name, secondStudent = false) {
   expect((await pending).status()).toBe(200)
   return { location, instructor, vehicle, ...student, other }
 }
-
-async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
-  await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
-  await dialog.getByLabel('Data rozpoczęcia *').fill(fixture.day ?? '2026-09-15')
-  await dialog.getByLabel('Godzina *').fill(time)
-  await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
-  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
-  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
-  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
-  await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
-  const pending = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
-  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
-  return pending
-}
-
-async function createLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
-  const response = await fillLesson(page, fixture, name, time, studentId)
-  expect(response.status()).toBe(201)
-  expect(response.request().headers()['idempotency-key']).toBeTruthy()
-  const lesson = await response.json()
-  expect(lesson).toMatchObject({
-    name, event_type: 'driving_lesson', source_kind: 'training_session',
-    student_id: studentId, instructor_id: fixture.instructor.id,
-    vehicle_id: fixture.vehicle.id, location_id: fixture.location.id,
-    status: 'planned', version: 1,
-  })
-  expect(lesson.source_id).toBe(lesson.id)
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('.flash.success')).toHaveText('Jazda została zaplanowana.')
-  await expect(page.locator('.calendar-chip').filter({ hasText: name })).toHaveCount(1)
-  return lesson
-}
-
-
 
 test('formal training card: approve first paper revision, download PDF and persist print history', async ({ page }) => {
   const fixture = await calendarFixture(page, 'formal-documents-paper')
