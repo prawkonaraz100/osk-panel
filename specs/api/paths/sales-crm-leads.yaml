@@ -219,44 +219,21 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [title, due_at, assigned_membership_id]
-              properties:
-                title: { type: string, minLength: 1, maxLength: 160 }
-                due_at: { type: string, format: date-time }
-                assigned_membership_id: { type: string, format: uuid }
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at: { type: string, format: date-time }
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
       responses:
         '201': { description: Follow-up task created }
-        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
-  /sales/leads/{leadId}/tasks/{taskId}/complete:
-    post:
-      tags: [SalesCRM]
-      operationId: salesLeadTaskComplete
-      x-requirement-id: sales.lead_tasks.complete
-      x-permission: sales_lead_tasks.manage
-      x-runtime-status: implemented
-      parameters:
-        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
-      responses:
-        '200': { description: Open follow-up task completed with a new version and immutable activity evidence }
-        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
-  /sales/leads/{leadId}/tasks/{taskId}/cancel:
-    post:
-      tags: [SalesCRM]
-      operationId: salesLeadTaskCancel
-      x-requirement-id: sales.lead_tasks.cancel
-      x-permission: sales_lead_tasks.manage
-      x-runtime-status: implemented
-      parameters:
-        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: taskId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
-      responses:
-        '200': { description: Open follow-up task cancelled with a new version and immutable activity evidence }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads/{leadId}/duplicate-candidates:
     get:
