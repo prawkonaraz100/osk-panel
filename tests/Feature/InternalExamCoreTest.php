@@ -3312,11 +3312,11 @@ final class InternalExamCoreTest extends TestCase
     private function stationCredential(string $stationId): string
     {
         $credential = $this->stationCredentialSecrets[$stationId] ?? null;
-        if (! is_string($credential) || $credential === '') {
-            $this->fail('Expected provisioned station credential.');
+        if (is_string($credential) && $credential !== '') {
+            return $credential;
         }
 
-        return $credential;
+        $this->fail('Expected provisioned station credential.');
     }
 
     /** @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor */
@@ -3355,17 +3355,17 @@ final class InternalExamCoreTest extends TestCase
     private function tokenFromOneTimeUrl(string $url): string
     {
         $fragment = parse_url($url, PHP_URL_FRAGMENT);
-        if (! is_string($fragment) || $fragment === '') {
+        if (is_string($fragment) && $fragment !== '') {
+            parse_str($fragment, $parts);
+        } else {
             $this->fail('Expected one-time URL fragment.');
         }
-
-        parse_str($fragment, $parts);
         $token = $parts['exam_access_token'] ?? null;
-        if (! is_string($token) || $token === '') {
-            $this->fail('Expected exam_access_token in one-time URL fragment.');
+        if (is_string($token) && $token !== '') {
+            return $token;
         }
 
-        return $token;
+        $this->fail('Expected exam_access_token in one-time URL fragment.');
     }
 
     /** @param  callable():mixed  $callback */
