@@ -321,16 +321,27 @@ final class InternalExamCoreTest extends TestCase
         $this->assertSame(['passed', 'failed', 'passed', 'failed'], array_column($persistedHistory, 'status'));
         $this->assertSame(['practical', 'practical', 'theory', 'theory'], array_column($persistedHistory, 'exam_part'));
 
-        DB::table('training_requirement_profiles')
+        $updatedProfiles = DB::table('training_requirement_profiles')
             ->where('organization_id', $actor['organization_id'])
             ->where('course_enrollment_id', $course['id'])
+            ->where('requirements_revision', DB::table('course_enrollments')->where('id', $course['id'])->value('requirements_revision'))
             ->whereNull('superseded_at')
             ->update([
                 'theory_training_required' => false,
-                'practical_training_required' => false,
                 'minimum_theory_minutes' => 0,
+                'internal_theory_exam_required' => true,
+                'practical_training_required' => false,
                 'minimum_practical_minutes' => 0,
+                'internal_practical_exam_required' => true,
             ]);
+        $this->assertSame(1, $updatedProfiles);
+        $currentProfile = app(TrainingRequirementService::class)->current($actor['organization_id'], $course['id']);
+        $this->assertFalse($currentProfile['theory_training_required']);
+        $this->assertSame(0, $currentProfile['minimum_theory_minutes']);
+        $this->assertTrue($currentProfile['internal_theory_exam_required']);
+        $this->assertFalse($currentProfile['practical_training_required']);
+        $this->assertSame(0, $currentProfile['minimum_practical_minutes']);
+        $this->assertTrue($currentProfile['internal_practical_exam_required']);
 
         $courseState = DB::table('course_enrollments')->where('id', $course['id'])->first();
         try {
