@@ -226,13 +226,7 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
-    public function assign(
-        string $sessionId,
-        string $leadId,
-        string $membershipId,
-        string $requestId,
-        ?string $expectedTag,
-    ): array
+    public function assign(string $sessionId, string $leadId, string $membershipId, string $requestId, ?string $expectedTag): array
     {
 
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
@@ -339,14 +333,7 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
-    public function changeTaskStatus(
-        string $sessionId,
-        string $leadId,
-        string $taskId,
-        string $status,
-        string $requestId,
-        ?string $expectedTag,
-    ): array
+    public function changeTaskStatus(string $sessionId, string $leadId, string $taskId, string $status, string $requestId, ?string $expectedTag): array
     {
 
         if (! in_array($status, ['completed', 'cancelled'], true)) {
@@ -389,13 +376,7 @@ final class SalesLeadService
         });
     }
 
-    private function recordLifecycleEvent(
-        string $organizationId,
-        string $leadId,
-        string $eventType,
-        string $actorMembershipId,
-        string $requestId,
-    ): void
+    private function recordLifecycleEvent(string $organizationId, string $leadId, string $eventType, string $actorMembershipId, string $requestId): void
     {
 
         DB::table('sales_lead_lifecycle_events')->insert([
