@@ -19,18 +19,18 @@ changed_scope:
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_update_rejects_stale_version_and_create_requires_a_contact_channel
     status: IMPLEMENTED
   - evidence: specs/security/permissions.yml + specs/api/paths/sales-crm-leads.yaml
-    requirement: lead list/detail/create/update are tenant-bound, permission-gated, idempotent on create and concurrency-safe on update; audit, domain event and outbox are committed atomically
+    requirement: lead list/detail/create/update/assign and follow-up task list/create/complete/cancel are tenant-bound, separately permission-gated, idempotent and concurrency-safe; audit, domain event, outbox and immutable lifecycle evidence commit atomically
     domain_data: organization_memberships + membership_permissions + sales_leads + audit_logs + domain_events + outbox_messages
-    api_use_case: GET/POST /sales/leads + GET/PATCH /sales/leads/{leadId}
-    permission: sales_leads.view/create/edit with organization scope; absent grants deny
+    api_use_case: GET/POST /sales/leads + GET/PATCH /sales/leads/{leadId} + POST /sales/leads/{leadId}/assign + GET/POST /sales/leads/{leadId}/tasks + POST task complete/cancel
+    permission: sales_leads.view/create/edit/assign + sales_lead_tasks.view/manage with organization scope; absent grants deny
     ui: authenticated /api/v1/sales/leads endpoints
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest
     status: IMPLEMENTED
   - evidence: specs/api/paths/sales-crm-leads.yaml
-    requirement: lead assignment, lifecycle transitions, conversion, task commands and duplicate-candidate projection remain explicitly proposed until their runtime commands are implemented
+    requirement: lifecycle transitions, conversion and duplicate-candidate projection remain explicitly proposed until their runtime commands are implemented
     domain_data: sales_leads + sales_lead_tasks + sales_lead_contact_consents
-    api_use_case: sales.leads.assign/transition/convert + sales.lead_tasks.list/create + sales.leads.duplicate_candidates
-    permission: sales_leads.assign/transition/convert + sales_lead_tasks.view/manage
+    api_use_case: sales.leads.transition/convert + sales.leads.duplicate_candidates
+    permission: sales_leads.transition/convert
     ui: deferred to subsequent implementation slices
     acceptance_test: pending runtime implementation
     status: DEFERRED_OUTSIDE_CORE_WITH_EXPLICIT_DECISION
