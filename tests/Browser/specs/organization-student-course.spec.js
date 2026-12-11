@@ -294,7 +294,7 @@ test('student finance golden path records a charge, partial payment and immutabl
 
   await page.getByRole('row').filter({ hasText: 'Kurs kat. B' }).getByRole('button', { name: 'Dodaj wpłatę' }).click()
   const paymentDialog = page.getByRole('dialog')
-  await paymentDialog.getByLabel('Kwota wpłaty *').fill('750,00 zł')
+  await paymentDialog.getByLabel('Kwota wpłaty *').fill('750,00')
   await paymentDialog.getByLabel('Metoda płatności').selectOption('bank_transfer')
   await paymentDialog.getByLabel('Notatka').fill('Wpłata testowa')
   const paymentResponse = responseFor(page, `/api/v1/students/${studentId}/payments`, 'POST')
