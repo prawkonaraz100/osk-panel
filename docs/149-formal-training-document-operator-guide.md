@@ -73,6 +73,35 @@ Dla dokumentu w trybie papierowym można odnotować wydruk. Skan podpisanego dok
 
 Dla trybu elektronicznego można odnotować przedstawienie dokumentu. Zdarzenie potwierdza wyłącznie przedstawienie konkretnej rewizji. Nie oznacza podpisu kwalifikowanego ani nie deklaruje zgodności z XAdES.
 
+## Dołączanie podpisanego skanu i odzyskiwanie po błędzie
+
+Skan podpisanego dokumentu jest osobnym, prywatnym załącznikiem do jednej konkretnej rewizji karty szkolenia lub innego obsługiwanego dokumentu. Nie zastępuje wygenerowanego PDF, nie zmienia jego treści i nie przenosi się automatycznie na kolejną rewizję.
+
+### Przed przesłaniem
+
+1. Otwórz dokumentację właściwego kursu i sprawdź, czy wybrana rewizja jest aktualna (**Wydruk / dodanie skanu** jest dostępne tylko dla aktualnej rewizji).
+2. Upewnij się, że skan zawiera wszystkie strony podpisanego dokumentu, jest czytelny i zapisany jako PDF.
+3. Plik musi być niepusty i mieć maksymalnie **25 MB**. Panel odrzuci plik o innym typie MIME niż `application/pdf`.
+4. Przy właściwej rewizji wybierz **Dodaj podpisany skan** i wskaż plik. Nie wybieraj dokumentu z innego kursu ani innej rewizji.
+
+Panel oblicza SHA-256 pliku, przesyła go do prywatnego magazynu i dopiero potem zleca zapis zdarzenia `signed_scan_attached` dla identyfikatora tej rewizji. Po powodzeniu otwórz historię rewizji i sprawdź zdarzenie **Dołączono podpisany skan**.
+
+### Gdy przesłanie lub podpięcie się nie powiedzie
+
+Rozróżnij dwa przypadki widoczne w panelu:
+
+- **Błąd przesłania do magazynu** — panel nie potwierdził zakończenia uploadu. Sprawdź plik i po usunięciu przyczyny ponów przesłanie. Nie zakładaj, że skan został dołączony; potwierdzeniem jest dopiero zdarzenie w historii.
+- **Skan jest już zweryfikowany, ale nie został jeszcze podpięty** — upload zakończył się, plik ma status gotowy, lecz zapis zdarzenia do historii nie powiódł się. Użyj przycisku **Ponów podpięcie**. Ta operacja ponawia wyłącznie zapis zdarzenia dla tego samego gotowego pliku i tej samej rewizji; nie wybieraj pliku ponownie i nie wykonuj ponownego uploadu.
+
+Jeżeli ponowienie nadal się nie powiedzie, pozostaw komunikat w panelu, zanotuj identyfikator kursu i rewizji oraz zgłoś problem administratorowi. Nie próbuj obchodzić błędu przez ręczne dodawanie zdarzeń ani przesyłanie kopii pliku.
+
+### Kontrola po operacji
+
+1. Otwórz historię dokładnie tej rewizji.
+2. Potwierdź obecność zdarzenia `signed_scan_attached`. Brak zdarzenia oznacza, że nie należy traktować skanu jako dołączonego.
+3. Pobierz kanoniczny PDF tej rewizji, jeśli potrzebujesz potwierdzić dokument źródłowy. Skan jest załącznikiem historycznym, a nie zamiennikiem PDF.
+4. Po wystawieniu kolejnej rewizji wróć do historii poprzedniej i nowej rewizji osobno. Załącznik pozostaje związany z rewizją, do której został pierwotnie podpięty.
+
 ## Nieaktualny dokument
 
 Status **Wymaga regeneracji** oznacza, że aktualne dane kursu różnią się od danych użytych przy wystawieniu ostatniej rewizji. Nie oznacza to, że historyczny PDF jest uszkodzony. Zachowaj go w historii, popraw źródłowe dane, wystaw kolejną rewizję i dopiero ją wydaj.
