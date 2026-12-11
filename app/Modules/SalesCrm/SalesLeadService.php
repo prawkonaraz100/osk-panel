@@ -246,8 +246,8 @@ final class SalesLeadService
                 $this->auditOutbox->recordOrganizationEvent(
                     $actor['organization_id'], $actor['id'], $actor['user_id'],
                     'sales_lead.assigned', 'sales_lead', $leadId, $requestId,
-                    ['assigned_membership_id' => $row->assigned_membership_id],
-                    ['assigned_membership_id' => $membershipId],
+                    ['fields' => ['assigned_membership_id' => $row->assigned_membership_id], 'state' => (string) $row->status, 'archived' => false],
+                    ['fields' => ['assigned_membership_id' => $membershipId], 'state' => (string) $row->status, 'archived' => false],
                 );
                 $this->recordLifecycleEvent($actor['organization_id'], $leadId, 'assigned', $actor['id'], $requestId);
             }
@@ -292,6 +292,13 @@ final class SalesLeadService
             if (in_array($lead->status, ['lost', 'withdrawn', 'enrolled'], true)) {
                 throw ResourceDomainException::rule('Follow-up tasks cannot be added to a closed lead.');
             }
+            $title = trim((string) $input['title']);
+            if ($title === '') {
+                throw ResourceDomainException::rule('Follow-up task title is required.');
+            }
+            if (! is_string($input['assigned_membership_id'] ?? null)) {
+                throw ResourceDomainException::rule('A follow-up task assignee is required.');
+            }
             $this->assertMembership($actor['organization_id'], $input['assigned_membership_id']);
             $id = (string) Str::uuid7();
             $now = now();
@@ -299,7 +306,7 @@ final class SalesLeadService
                 'id' => $id,
                 'organization_id' => $actor['organization_id'],
                 'sales_lead_id' => $leadId,
-                'title' => trim($input['title']),
+                'title' => $title,
                 'due_at' => $input['due_at'],
                 'status' => 'open',
                 'assigned_membership_id' => $input['assigned_membership_id'],
@@ -311,8 +318,8 @@ final class SalesLeadService
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
                 'sales_lead_task.created', 'sales_lead_task', $id, $requestId,
-                ['state' => 'absent'],
-                ['sales_lead_id' => $leadId, 'title' => trim($input['title']), 'due_at' => (string) $input['due_at']],
+                ['fields' => [], 'state' => 'absent', 'archived' => false],
+                ['fields' => ['sales_lead_id' => $leadId, 'title' => $title, 'due_at' => (string) $input['due_at']], 'state' => 'open', 'archived' => false],
             );
             $this->recordLifecycleEvent($actor['organization_id'], $leadId, 'task_created', $actor['id'], $requestId);
 
@@ -356,8 +363,8 @@ final class SalesLeadService
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
                 'sales_lead_task.'.$status, 'sales_lead_task', $taskId, $requestId,
-                ['status' => 'open'],
-                ['status' => $status, 'sales_lead_id' => $leadId],
+                ['fields' => ['status' => 'open'], 'state' => 'open', 'archived' => false],
+                ['fields' => ['status' => $status], 'state' => $status, 'archived' => false],
             );
             $this->recordLifecycleEvent($actor['organization_id'], $leadId, 'task_'.$status, $actor['id'], $requestId);
 
