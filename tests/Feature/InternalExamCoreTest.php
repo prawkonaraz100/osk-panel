@@ -293,6 +293,49 @@ final class InternalExamCoreTest extends TestCase
         );
         $this->assertTrue($secondResult['passed']);
 
+        $this->examFixtures($actor, $course, 'practical');
+        $practicalFirst = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
+        $practicalAccess = $service->createAccess($actor['session_id'], $practicalFirst['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+        $service->startLocal($actor['session_id'], $practicalAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+        $practicalFail = $service->submitAsStaff($actor['session_id'], $practicalFirst['id'], [
+            ['ordinal' => 1, 'answer' => 'B'], ['ordinal' => 2, 'answer' => false],
+        ], (string) Str::uuid7());
+        $this->assertFalse($practicalFail['passed']);
+        $this->assertSame('failed', DB::table('internal_exam_attempts')->where('id', $practicalFirst['id'])->value('status'));
+
+        $this->grantInventory($actor);
+        $practicalRetry = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
+        $practicalRetryAccess = $service->createAccess($actor['session_id'], $practicalRetry['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+        $service->startLocal($actor['session_id'], $practicalRetryAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+        $practicalPass = $service->submitAsStaff($actor['session_id'], $practicalRetry['id'], [
+            ['ordinal' => 1, 'answer' => 'A'], ['ordinal' => 2, 'answer' => true],
+        ], (string) Str::uuid7());
+        $this->assertTrue($practicalPass['passed']);
+        $this->assertSame('passed', DB::table('internal_exam_attempts')->where('id', $practicalRetry['id'])->value('status'));
+
+        $persistedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
+        $this->assertSame(
+            [$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']],
+            array_column($persistedHistory, 'id'),
+        );
+        $this->assertSame(['passed', 'failed', 'passed', 'failed'], array_column($persistedHistory, 'status'));
+        $this->assertSame(['practical', 'practical', 'theory', 'theory'], array_column($persistedHistory, 'exam_part'));
+
+        $courseState = DB::table('course_enrollments')->where('id', $course['id'])->first();
+        try {
+            app(CourseEnrollmentService::class)->changeStage(
+                $actor['session_id'], $course['id'], 'training_completed', 'egzaminy wymagane', (string) Str::uuid7(),
+                '"v'.(int) $courseState->version.'"',
+            );
+            $this->fail('Course completion must remain blocked while mandatory training hours are incomplete.');
+        } catch (\\App\\Support\\Errors\\ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->status);
+            $this->assertStringContainsString('minute minimum', $exception->getMessage());
+        }
+
+        $refreshedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
+        $this->assertSame(array_column($persistedHistory, 'id'), array_column($refreshedHistory, 'id'));
+
         $sameCreatedAt = CarbonImmutable::parse('2026-09-11T10:00:00+02:00');
         DB::table('internal_exam_attempts')
             ->whereIn('id', [$first['id'], $second['id']])
@@ -3105,7 +3148,7 @@ final class InternalExamCoreTest extends TestCase
      * @param  array<string,mixed>  $course
      * @return array{inventory_id:string,capability_id:string,definition_id:string}
      */
-    private function examFixtures(array $actor, array $course): array
+    private function examFixtures(array $actor, array $course, string $examPart = 'theory'): array
     {
         $base = $this->capabilityAndDefinition($course);
         $inventoryId = (string) Str::uuid7();
@@ -3152,7 +3195,7 @@ final class InternalExamCoreTest extends TestCase
         DB::table('internal_exam_capabilities')->insert([
             'id' => $capabilityId,
             'driving_category_id' => $categoryId,
-            'exam_part' => 'theory',
+            'exam_part' => $examPart,
             'language_code' => 'pl',
             'enabled_at' => $now,
             'disabled_at' => null,
