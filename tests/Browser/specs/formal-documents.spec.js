@@ -218,8 +218,9 @@ test('formal training card: approve first paper revision, download PDF and persi
   expect(await printResponse.json()).toMatchObject({ event_type: 'printed', formal_training_document_id: document.id })
 
   const historyPath = '/api/v1/formal-training-documents/' + document.id + '/events'
+  const historyButton = trainingCard.getByRole('button', { name: 'Historia', exact: true })
   const history = responseFor(page, historyPath)
-  await page.getByRole('button', { name: 'Historia' }).first().click()
+  await historyButton.click()
   expect((await history).status()).toBe(200)
   await expect(page.getByText('Wydrukowano')).toBeVisible()
 
@@ -227,7 +228,7 @@ test('formal training card: approve first paper revision, download PDF and persi
   await page.reload()
   expect((await reload).status()).toBe(200)
   const persistedHistory = responseFor(page, historyPath)
-  await page.getByRole('button', { name: 'Historia' }).first().click()
+  await historyButton.click()
   expect((await persistedHistory).status()).toBe(200)
   await expect(page.getByText('Wydrukowano')).toBeVisible()
 })
