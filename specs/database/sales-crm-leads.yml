@@ -1,42 +1,110 @@
 meta:
   id: sales_crm_leads_v1
-  status: PROPOSED
+  status: ACTIVE_IMPLEMENTATION_AUTHORITY
   database: PostgreSQL
   migration_strategy: controlled_additive_expand_backfill_validate
   no_historical_migration_edits: true
+  tenant_isolation: organization_id_on_every_row_and_composite_foreign_keys
+  runtime: staged_no_route_until_schema_and_contract_tests_pass
+
 tables:
   sales_leads:
-    primary_key: UUIDv7
+    primary_key: id
+    identity: UUIDv7
     tenant_key: organization_id
     versioned: true
-    columns: [id, organization_id, first_name, last_name, phone_display_nullable, phone_normalized_nullable, email_display_nullable, email_normalized_nullable, preferred_contact_channel_nullable, requested_category_id_nullable, preferred_location_id_nullable, source_code_nullable, status, assigned_membership_id_nullable, next_follow_up_at_nullable, lost_reason_code_nullable, converted_student_id_nullable, created_by_membership_id, version, created_at, updated_at, archived_at_nullable]
-    constraints: [at_least_one_contact_channel, same_organization_membership_assignment, same_organization_location, category_reference_is_valid, one_conversion_binding_per_lead, enrolled_requires_converted_student, lost_requires_reason_code, tenant_composite_foreign_keys]
-    indexes: [organization_status_created_at_id, organization_assigned_status_next_follow_up, organization_next_follow_up_at, organization_phone_normalized, organization_email_normalized]
-    uniqueness: {phone_and_email_are_not_unique: true, no_cross_tenant_deduplication: true}
+    columns:
+      id: uuid
+      organization_id: uuid
+      first_name: varchar(100)
+      last_name: varchar(100)
+      phone_display: nullable varchar(40)
+      phone_normalized: nullable varchar(40)
+      email_display: nullable varchar(254)
+      email_normalized: nullable varchar(254)
+      preferred_contact_channel: nullable enum(phone,email,sms)
+      requested_category_id: nullable uuid
+      preferred_location_id: nullable uuid
+      source_code: nullable varchar(40)
+      status: enum(new,contacted,qualified,offer_sent,enrolled,lost,withdrawn)
+      assigned_membership_id: nullable uuid
+      next_follow_up_at: nullable timestamptz
+      lost_reason_code: nullable varchar(40)
+      converted_student_id: nullable uuid
+      created_by_membership_id: uuid
+      version: positive integer
+      created_at: timestamptz
+      updated_at: timestamptz
+      archived_at: nullable timestamptz
+    constraints:
+      - at_least_one_contact_channel
+      - normalized_phone_and_email_are_optional_and_bounded
+      - enrolled_iff_converted_student_is_bound
+      - lost_requires_reason_code
+      - assigned_and_creator_memberships_same_organization
+      - preferred_location_same_organization
+      - converted_student_same_organization
+      - requested_category_references_catalog
+    indexes:
+      - [organization_id,status,created_at,id]
+      - [organization_id,assigned_membership_id,status,next_follow_up_at]
+      - [organization_id,next_follow_up_at,id]
+      - [organization_id,phone_normalized]
+      - [organization_id,email_normalized]
+    uniqueness:
+      phone_and_email_are_not_unique: true
+      no_cross_tenant_deduplication: true
+
   sales_lead_tasks:
-    primary_key: UUIDv7
+    primary_key: id
+    identity: UUIDv7
     tenant_key: organization_id
-    columns: [id, organization_id, sales_lead_id, title, due_at, status, assigned_membership_id, created_by_membership_id, completed_at_nullable, version, created_at, updated_at]
-    constraints: [task_lead_same_organization, task_assignee_same_organization, completion_timestamp_matches_status]
-    indexes: [organization_status_due_at, organization_lead_status_due_at, organization_assignee_status_due_at]
+    versioned: true
+    columns: [id,organization_id,sales_lead_id,title,due_at,status,assigned_membership_id,created_by_membership_id,completed_at,version,created_at,updated_at]
+    constraints:
+      - task_lead_same_organization
+      - task_assignee_and_creator_same_organization
+      - completed_iff_completed_at_is_set
+      - withdrawn_or_lost_blocks_new_nonessential_tasks
+    indexes:
+      - [organization_id,status,due_at,id]
+      - [organization_id,sales_lead_id,status,due_at]
+      - [organization_id,assigned_membership_id,status,due_at]
+
   sales_lead_contact_consents:
-    primary_key: UUIDv7
+    primary_key: id
+    identity: UUIDv7
     tenant_key: organization_id
     append_only: true
-    columns: [id, organization_id, sales_lead_id, purpose_code, channel_code, status, wording_version, source_code, evidence_recorded_at, actor_membership_id_nullable, revoked_at_nullable]
-    constraints: [consent_lead_same_organization, only_explicit_grant_creates_granted_record, revocation_is_append_only_event_or_new_revision]
-    notes: [no_implicit_marketing_consent, no_mass_messaging_in_initial_slice, legal_retention_policy_must_be_approved_before_erasure_jobs]
+    columns: [id,organization_id,sales_lead_id,purpose_code,channel_code,status,wording_version,source_code,evidence_recorded_at,actor_membership_id,revoked_at]
+    constraints:
+      - consent_lead_same_organization
+      - actor_membership_same_organization
+      - only_explicit_grant_creates_granted_record
+      - revocation_is_append_only_event
+    indexes: [[organization_id,sales_lead_id,purpose_code,channel_code,evidence_recorded_at]]
+
   sales_lead_lifecycle_events:
-    primary_key: UUIDv7
+    primary_key: id
+    identity: UUIDv7
     tenant_key: organization_id
     append_only: true
-    columns: [id, organization_id, sales_lead_id, event_type, from_status_nullable, to_status_nullable, actor_membership_id, reason_code_nullable, request_id, occurred_at]
+    columns: [id,organization_id,sales_lead_id,event_type,from_status,to_status,actor_membership_id,reason_code,request_id,occurred_at]
+    constraints:
+      - event_lead_same_organization
+      - actor_membership_same_organization
+      - immutable_after_insert
+    indexes: [[organization_id,sales_lead_id,occurred_at,id]]
+
 cross_table_rules:
-  - no_foreign_key_without_organization_scope
-  - every_mutation_and_audit_outbox_same_transaction
+  - every_tenant_reference_includes_organization_id
   - lead_conversion_exactly_once
-  - tasks_cannot_cross_lead_or_tenant
-  - no_automatic_merge
-  - no_automatic_student_or_course_creation_except_explicit_conversion_command
-  - no_sensitive_identity_data_on_lead
-  - consent_default_false_and_separate_from_enquiry_response
+  - task_cannot_cross_lead_or_tenant
+  - audit_domain_event_and_outbox_commit_with_mutation
+  - duplicate_candidates_are_advisory_and_tenant_local
+  - no_unique_constraint_on_phone_or_email
+  - no_automatic_student_creation_or_merge
+  - no_learning_account_license_exam_payment_or_pkk_side_effect_on_conversion
+  - marketing_consent_absent_or_false_until_explicit_grant
+  - no_pesel_pkk_health_data_or_identity_documents
+  - retention_period_requires_approved_legal_policy
