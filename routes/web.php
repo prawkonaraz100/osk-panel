@@ -54,6 +54,11 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/settings', [OrganizationSettingsController::class, 'settingsGet']);
     Route::patch('/organization/settings', [OrganizationSettingsController::class, 'settingsUpdate']);
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
+    Route::get('/sales/leads', [SalesLeadController::class, 'index']);
+    Route::post('/sales/leads', [SalesLeadController::class, 'store']);
+    Route::get('/sales/leads/{leadId}', [SalesLeadController::class, 'show'])->whereUuid('leadId');
+    Route::patch('/sales/leads/{leadId}', [SalesLeadController::class, 'update'])->whereUuid('leadId');
+
 
     Route::get('/locations', [ResourceController::class, 'locationsList']);
     Route::post('/locations', [ResourceController::class, 'locationsCreate']);
