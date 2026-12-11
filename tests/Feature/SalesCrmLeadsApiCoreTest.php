@@ -372,6 +372,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.converted')->count());
         $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('to_status', 'enrolled')->count());
     }
+
     public function test_sales_report_counts_only_current_tenant_and_requires_both_read_permissions(): void
     {
         $actor = FoundationSchema::actor();
