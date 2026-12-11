@@ -5,6 +5,9 @@ namespace App\Modules\SalesCrm;
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
+use App\Modules\StudentsCourses\StudentService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -456,7 +459,6 @@ final class SalesLeadService
         });
     }
 
-
     /**
      * @return array<string, mixed>
      */
@@ -476,7 +478,7 @@ final class SalesLeadService
             if ($row->converted_student_id !== null || ! in_array($row->status, ['new', 'contacted', 'qualified', 'offer_sent'], true)) {
                 throw ResourceDomainException::conflict('Lead is not eligible for conversion.');
             }
-            $students = app(\App\Modules\StudentsCourses\StudentService::class);
+            $students = app(StudentService::class);
             if ($mode === 'create_student' && $studentId === null) {
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.create');
                 if (! $confirmDuplicate && $this->matchingStudents($organizationId, $row)->isNotEmpty()) {
@@ -494,7 +496,7 @@ final class SalesLeadService
                 if ($target === null) {
                     throw ResourceDomainException::notFound();
                 }
-                $scope = app(\App\Modules\StudentsCourses\StudentCourseScopeAuthorizer::class);
+                $scope = app(StudentCourseScopeAuthorizer::class);
                 $scope->requireStudentTarget($sessionId, 'students.view', $studentId);
                 $scope->requireStudentTarget($sessionId, 'students.edit', $studentId);
             } else {
@@ -529,8 +531,8 @@ final class SalesLeadService
         });
     }
 
-    /** @return \Illuminate\Support\Collection<int, \stdClass> */
-    private function matchingStudents(string $organizationId, \stdClass $lead): \Illuminate\Support\Collection
+    /** @return Collection<int, \stdClass> */
+    private function matchingStudents(string $organizationId, \stdClass $lead): Collection
     {
         $phone = preg_replace('/\D+/', '', (string) $lead->phone_normalized) ?? '';
         $email = $this->normalizeEmail($lead->email_normalized);
@@ -550,7 +552,7 @@ final class SalesLeadService
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.view');
-        $visibility = app(\App\Modules\StudentsCourses\StudentCourseScopeAuthorizer::class)->visibility($sessionId, 'students.view');
+        $visibility = app(StudentCourseScopeAuthorizer::class)->visibility($sessionId, 'students.view');
         $lead = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->whereNull('archived_at')->first();
         if ($lead === null) {
             throw ResourceDomainException::notFound();
