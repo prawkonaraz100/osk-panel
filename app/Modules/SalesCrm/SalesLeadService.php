@@ -345,7 +345,7 @@ final class SalesLeadService
         ?string $expectedTag,
     ): array {
 
-        if (! in_array($status, ['completed', 'cancelled'], true)) {
+        if (!in_array($status, ['completed', 'cancelled'], true)) {
             throw ResourceDomainException::rule('Unsupported follow-up task status.');
         }
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
