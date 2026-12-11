@@ -230,7 +230,7 @@ test('formal training card: source drift creates immutable R2 while historical R
   page.on('request', request => {
     const url = new URL(request.url())
     if (url.pathname === '/api/v1/uploads/presign' && request.method() === 'POST') presignRequests.push(request)
-    if (/\\/api\\/v1\\/uploads\\/[^/]+\\/complete$/.test(url.pathname) && request.method() === 'POST') completionRequests.push(request)
+    if (/\/api\/v1\/uploads\/[^/]+\/complete$/.test(url.pathname) && request.method() === 'POST') completionRequests.push(request)
     if (request.method() === 'PUT' && url.pathname.includes('/')) storagePutRequests.push(request)
   })
   await page.route('**/api/v1/formal-training-documents/' + document.id + '/delivery-events', async route => {
@@ -255,7 +255,7 @@ test('formal training card: source drift creates immutable R2 while historical R
     new URL(response.url()).pathname === '/api/v1/uploads/presign' && response.request().method() === 'POST',
   )
   const completionPending = page.waitForResponse(response =>
-    /\\/api\\/v1\\/uploads\\/[^/]+\\/complete$/.test(new URL(response.url()).pathname)
+    /\/api\/v1\/uploads\/[^/]+\/complete$/.test(new URL(response.url()).pathname)
       && response.request().method() === 'POST',
   )
   const failedAttachmentPending = page.waitForResponse(response =>
