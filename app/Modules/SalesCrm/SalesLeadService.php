@@ -13,9 +13,7 @@ final class SalesLeadService
     public function __construct(
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly AtomicAuditOutbox $auditOutbox,
-    )
-    {
-    }
+    ) {}
 
     /**
      * @param  list<string>  $statuses
@@ -278,7 +276,7 @@ final class SalesLeadService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
     public function createTask(string $sessionId, string $leadId, array $input, string $requestId): array
