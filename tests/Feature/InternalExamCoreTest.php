@@ -335,7 +335,7 @@ final class InternalExamCoreTest extends TestCase
             $this->fail('Course completion must remain blocked while mandatory training hours are incomplete.');
         } catch (\App\Support\Errors\ResourceDomainException $exception) {
             $this->assertSame(409, $exception->status);
-            $this->assertStringContainsString('passed theory internal exam', $exception->getMessage());
+            $this->assertStringContainsString('passed practical internal exam', $exception->getMessage());
         }
 
 
@@ -3312,7 +3312,7 @@ final class InternalExamCoreTest extends TestCase
     private function stationCredential(string $stationId): string
     {
         $credential = $this->stationCredentialSecrets[$stationId] ?? null;
-        if (! is_string($credential) || $credential === '') {
+        if (!is_string($credential) || $credential === '') {
             $this->fail('Expected provisioned station credential.');
         }
 
