@@ -1,4 +1,51 @@
 paths:
+  /sales/report:
+    get:
+      tags: [SalesCRM]
+      operationId: salesReportGet
+      x-requirement-id: sales.report.get
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Current non-archived tenant pipeline snapshot; requires sales_leads.view AND sales_lead_tasks.view
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [as_of, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_assignee]
+                properties:
+                  as_of: { type: string, format: date-time }
+                  total: { type: integer, minimum: 0 }
+                  converted: { type: integer, minimum: 0 }
+                  conversion_rate_percent: { type: number, minimum: 0, maximum: 100 }
+                  overdue_tasks: { type: integer, minimum: 0 }
+                  by_status:
+                    type: array
+                    items:
+                      type: object
+                      required: [status, total]
+                      properties:
+                        status: { type: string }
+                        total: { type: integer, minimum: 0 }
+                  by_source:
+                    type: array
+                    items:
+                      type: object
+                      required: [source_code, total]
+                      properties:
+                        source_code: { type: [string, 'null'] }
+                        total: { type: integer, minimum: 0 }
+                  by_assignee:
+                    type: array
+                    items:
+                      type: object
+                      required: [assigned_membership_id, label, total]
+                      properties:
+                        assigned_membership_id: { type: [string, 'null'], format: uuid }
+                        label: { type: [string, 'null'] }
+                        total: { type: integer, minimum: 0 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/members:
     get:
       tags: [SalesCRM]
