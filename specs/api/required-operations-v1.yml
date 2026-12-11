@@ -410,6 +410,8 @@ operations:
     - { id: sales.leads.convert, method: POST, path: '/sales/leads/{leadId}/convert' }
     - { id: sales.lead_tasks.list, method: GET, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.create, method: POST, path: '/sales/leads/{leadId}/tasks' }
+    - { id: sales.lead_tasks.complete, method: POST, path: '/sales/leads/{leadId}/tasks/{taskId}/complete' }
+    - { id: sales.lead_tasks.cancel, method: POST, path: '/sales/leads/{leadId}/tasks/{taskId}/cancel' }
     - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
 
   audit:
