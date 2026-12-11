@@ -1,4 +1,14 @@
 paths:
+  /sales/members:
+    get:
+      tags: [SalesCRM]
+      operationId: salesMembersList
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Active tenant assignees; requires assignment or task management permission }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads:
     get:
       tags: [SalesCRM]
