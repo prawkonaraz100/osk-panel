@@ -121,6 +121,7 @@ final class SalesCrmLeadsSchemaTest extends TestCase
             DB::transaction($operation);
         } catch (QueryException $exception) {
             $this->assertSame($sqlState, (string) $exception->getCode());
+
             return;
         }
         $this->fail("Expected PostgreSQL constraint violation {$sqlState}.");
