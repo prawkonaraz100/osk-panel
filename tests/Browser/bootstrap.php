@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\FoundationSchema;
 
 require __DIR__.'/../../vendor/autoload.php';
@@ -32,6 +33,25 @@ if (getenv('OSK_BROWSER_E2E') !== '1'
 }
 
 try {
+    // The browser runtime uses an isolated Moto S3 endpoint. Starting Moto does
+    // not create the configured bucket, so provision it explicitly here rather
+    // than allowing real browser uploads to fail with NoSuchBucket.
+    $storageEndpoint = (string) config('filesystems.disks.s3.endpoint');
+    $storageEndpointHost = parse_url($storageEndpoint, PHP_URL_HOST);
+    if (! in_array($storageEndpointHost, ['localhost', '127.0.0.1', '::1'], true)) {
+        throw new RuntimeException('Browser upload storage must use the local isolated S3 endpoint.');
+    }
+
+    $storageBucket = (string) config('filesystems.disks.s3.bucket');
+    if ($storageBucket === '') {
+        throw new RuntimeException('Browser upload storage bucket is not configured.');
+    }
+
+    $s3Client = Storage::disk('s3')->getAdapter()->getClient();
+    if (! $s3Client->doesBucketExistV2($storageBucket)) {
+        $s3Client->createBucket(['Bucket' => $storageBucket]);
+    }
+
     FoundationSchema::ensureMigrated();
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
