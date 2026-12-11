@@ -12,6 +12,7 @@ use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use App\Support\Operations\CoreReconciliationScanner;
