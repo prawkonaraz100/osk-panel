@@ -387,20 +387,19 @@ final class InternalExamCoreTest extends TestCase
 
         $passedOnly = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/internal-exam/subjects?q=anna.exam.login&status%5B0%5D=passed');
-        $passedOnly->assertOk()->assertJsonPath('meta.total', 1);
-        $this->assertSame('theory', $passedOnly->json('data.0.exam_part'));
+        $passedOnly->assertOk()->assertJsonPath('meta.total', 2);
+        $this->assertEqualsCanonicalizing(['theory', 'practical'], array_column($passedOnly->json('data'), 'exam_part'));
 
         $hideFinished = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/internal-exam/subjects?q=anna.exam.login&hide_finished=true');
-        $hideFinished->assertOk()->assertJsonPath('meta.total', 1);
-        $this->assertSame('practical', $hideFinished->json('data.0.exam_part'));
-        $this->assertSame('not_assigned', $hideFinished->json('data.0.status'));
+        $hideFinished->assertOk()->assertJsonPath('meta.total', 0);
+        $this->assertSame([], $hideFinished->json('data'));
 
         $history = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson("/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts");
         $history->assertOk();
-        $this->assertSame([2, 1], array_column($history->json(), 'course_attempt_sequence'));
-        $this->assertSame([$second['id'], $first['id']], array_column($history->json(), 'id'));
+        $this->assertSame([2, 1, 2, 1], array_column($history->json(), 'course_attempt_sequence'));
+        $this->assertSame([$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']], array_column($history->json(), 'id'));
     }
 
     public function test_attempt_creation_reserves_exactly_one_consistent_inventory_unit_atomically(): void
