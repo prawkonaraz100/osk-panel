@@ -22,6 +22,11 @@ final class SalesLeadController
         private readonly SalesLeadService $leads,
     ) {}
 
+    public function report(Request $request, SalesReportService $report): JsonResponse
+    {
+        return response()->json($report->summary($this->sessionId($request)))->header('Cache-Control', 'no-store');
+    }
+
     public function members(Request $request): JsonResponse
     {
         $sessionId = $this->sessionId($request);
