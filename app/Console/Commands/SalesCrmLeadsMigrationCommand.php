@@ -58,22 +58,22 @@ final class SalesCrmLeadsMigrationCommand extends Command
                 return [];
             }
             $values = DB::table('migrations')->pluck('migration')->all();
+            $names = [];
             foreach ($values as $value) {
                 if (is_string($value) === false) {
                     throw new LogicException('Migration repository contains a non-string migration name.');
                 }
+                $names[] = $value;
             }
 
-            return $values;
+            return $names;
         };
 
         try {
             $applied = $loadApplied();
             $plan->assertPhaseEntry($phase, $applied);
             $resumeOption = $this->option('reviewed-resume');
-            $reviewedResume = is_array($resumeOption)
-                ? array_values(array_unique(array_filter($resumeOption, 'is_string')))
-                : [];
+            $reviewedResume = array_values(array_unique(array_filter($resumeOption, 'is_string')));
             $phaseNodes = array_column($steps, 'node_id');
             foreach ($reviewedResume as $nodeId) {
                 if (in_array($nodeId, $phaseNodes, true) === false) {
