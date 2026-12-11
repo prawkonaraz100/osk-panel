@@ -166,7 +166,13 @@ test('formal training card: signed scan is revision-bound, recoverable and leave
   const courseId = fixture.courseId
   const listPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
   const list = responseFor(page, listPath)
-  const preview = responseFor(page, '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview')
+  const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
+  const preview = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === previewPath
+      && response.request().method() === 'GET'
+      && url.searchParams.get('document_type') === 'training_record_card'
+  })
   await page.getByRole('button', { name: 'Odśwież status' }).click()
   expect((await list).status()).toBe(200)
   const previewResponse = await preview
@@ -413,12 +419,12 @@ test('formal training card: signed scan is revision-bound, recoverable and leave
   await page.goto('/kursanci/' + fixture.studentId)
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
   const freshnessPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/freshness'
-  const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
+  const refreshedPreviewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
   const refreshedList = responseFor(page, listPath)
   const refreshedFreshness = responseFor(page, freshnessPath)
   const refreshedPreview = page.waitForResponse(response => {
     const url = new URL(response.url())
-    return url.pathname === previewPath
+    return url.pathname === refreshedPreviewPath
       && url.searchParams.get('document_type') === 'training_record_card'
       && response.request().method() === 'GET'
   })

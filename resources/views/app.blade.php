@@ -35,7 +35,7 @@
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
             try {
                 $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
-                foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit'] as $permission) {
+                foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'locations.view'] as $permission) {
                     if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
                         $salesPermissions[] = $permission;
                     }

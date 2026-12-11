@@ -3,23 +3,24 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
-type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; source_code: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; source_code: string | null; preferred_location_id: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
 type Member = { id: string; label: string }
+type Location = { id: string; name: string; archived_at: string | null }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
 const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
-const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([])
+const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([])
 const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), lastPage = ref(1), total = ref(0)
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
-const form = ref({ first_name: '', last_name: '', phone: '', email: '', source_code: '' })
+const form = ref({ first_name: '', last_name: '', phone: '', email: '', source_code: '', preferred_location_id: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
 const base = '/api/v1/sales/leads'
@@ -76,7 +77,7 @@ function search(): void { page.value = 1; void run(load) }
 function changePage(delta: number): void { page.value += delta; void run(load) }
 function openForm(edit: boolean): void {
   editing.value = edit
-  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', source_code: selected.value.source_code ?? '' } : { first_name: '', last_name: '', phone: '', email: '', source_code: '' }
+  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '' } : { first_name: '', last_name: '', phone: '', email: '', source_code: '', preferred_location_id: '' }
   formOpen.value = true
 }
 async function post(path: string, payload: Record<string, unknown>, version?: number): Promise<Lead> {
@@ -91,7 +92,7 @@ async function post(path: string, payload: Record<string, unknown>, version?: nu
 }
 function saveLead(): void {
   void run(async () => {
-    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, source_code: form.value.source_code.trim() || null }
+    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
     const lead = editing.value && selected.value
       ? (await api<Lead>(base + '/' + selected.value.id, { method: 'PATCH', headers: { 'If-Match': '"v' + selected.value.version + '"' }, body: JSON.stringify(payload) })).data
@@ -138,6 +139,10 @@ onMounted(() => {
     await load()
     if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
       try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
+      catch (caught: unknown) { error.value = fail(caught) }
+    }
+    if (can('locations.view')) {
+      try { locations.value = (await api<Location[]>('/api/v1/locations')).data.filter(item => !item.archived_at) }
       catch (caught: unknown) { error.value = fail(caught) }
     }
   })
@@ -316,6 +321,19 @@ onMounted(() => {
               maxlength="40"
             >
           </label>
+          <label v-if="can('locations.view')">
+            Preferowana lokalizacja
+            <select v-model="form.preferred_location_id">
+              <option value="">Bez preferencji</option>
+              <option
+                v-for="location in locations"
+                :key="location.id"
+                :value="location.id"
+              >
+                {{ location.name }}
+              </option>
+            </select>
+          </label>
           <button
             type="submit"
             class="button primary"
@@ -399,6 +417,10 @@ onMounted(() => {
           </h2>
           <p>
             {{ labels[selected.status] }} · {{ selected.phone }} · {{ selected.email }}
+          </p>
+          <p v-if="selected.preferred_location_id && can('locations.view')">
+            Preferowana lokalizacja:
+            {{ locations.find(location => location.id === selected?.preferred_location_id)?.name ?? 'Niedostępna' }}
           </p>
           <a
             v-if="selected.converted_student_id && can('students.view')"
