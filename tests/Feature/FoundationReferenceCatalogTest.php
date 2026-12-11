@@ -74,7 +74,24 @@ final class FoundationReferenceCatalogTest extends TestCase
             ->where('permission_code', 'students.view')
             ->where('scope_code', 'assigned_students')
             ->exists());
-        $this->assertSame(86, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(94, DB::table('audit_action_policy_currents')->count());
+        foreach ([
+            'sales_lead.created',
+            'sales_lead.updated',
+            'sales_lead.assigned',
+            'sales_lead.status_changed',
+            'sales_lead.converted',
+            'sales_lead_task.created',
+            'sales_lead_task.completed',
+            'sales_lead_task.cancelled',
+        ] as $action) {
+            $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
+            $policy = DB::table('audit_action_policy_revisions')->where('action', $action)->where('policy_version', 1)->firstOrFail();
+            $this->assertSame('resources.lifecycle.v1', $policy->payload_validator_code);
+            $this->assertSame('required', $policy->before_payload_requirement);
+            $this->assertSame('required', $policy->after_payload_requirement);
+            $this->assertSame(hash('sha256', $action.'|1|resources.lifecycle.v1'), $policy->policy_hash);
+        }
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'auth.account_closure.requested')->exists());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'auth.registration.completed')->exists());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'student.created')->exists());
