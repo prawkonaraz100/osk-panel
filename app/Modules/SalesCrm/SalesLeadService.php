@@ -276,7 +276,7 @@ final class SalesLeadService
     }
 
     /**
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return list<string>
      */
     private function auditFields(array $input): array
