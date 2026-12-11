@@ -2251,22 +2251,23 @@ Artisan::command('migration:stage5:sales-crm:plan:validate {--json}', function (
     if ($this->option('json')) {
         $this->line(json_encode($plan->summary(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
     } else {
-        $this->info('CORE_V1_STAGE5_SALES_CRM_LEADS_PLAN=PASS');
+        $this->info('CORE_V1_STAGE5_ORGANIZATION_EXPENSES_PLAN=PASS');
         $this->line('plan_identity='.$plan->identity());
         $this->line('execution_identity='.$plan->executionIdentity());
         $this->line('nodes='.$plan->nodeCount());
         $this->line('implemented_nodes='.$plan->implementedNodeCount());
         $this->line('implemented_steps='.$plan->implementedStepCount());
     }
+
     return Command::SUCCESS;
-})->purpose('Validate the isolated Stage-5 Sales CRM leads migration authority and registry.');
+})->purpose('Validate the isolated Stage-5 Sales CRM schema extension authority and registry.');
 
 Artisan::command(
     'migration:stage5:sales-crm:controlled
         {--plan= : Exact Stage-5 Sales CRM extension plan identity}
         {--execution= : Exact Stage-5 Sales CRM implementation registry identity}
-        {--phase= : One explicit phase: preflight|expand|validate}
-        {--reviewed-resume=* : Node IDs explicitly reviewed after an interrupted migration}
+        {--phase= : One explicit materialized phase: preflight|expand|validate}
+        {--reviewed-resume=* : Node IDs explicitly reviewed for this invocation after an interrupted manual-review step}
         {--force}',
     function (
         Stage5SalesCrmLeadsMigrationPlan $migrationPlan,
@@ -2274,103 +2275,215 @@ Artisan::command(
         MigrationExecutionJournal $journal,
     ): int {
         $migrationPlan->validate();
+
         $phase = $this->option('phase');
-        if (is_string($phase) === false || $phase === '') {
+        if (! is_string($phase) || $phase === '') {
             $this->error('Explicit Stage-5 Sales CRM migration phase is required; refusing execution.');
+
             return Command::FAILURE;
         }
-        if ($this->option('plan') !== $migrationPlan->identity()
-            || $this->option('execution') !== $migrationPlan->executionIdentity()) {
-            $this->error('Stage-5 Sales CRM migration identity mismatch; refusing execution.');
+
+        if ($this->option('plan') !== $migrationPlan->identity()) {
+            $this->error('Stage-5 Sales CRM migration plan identity mismatch; refusing execution.');
+
             return Command::FAILURE;
         }
+
+        if ($this->option('execution') !== $migrationPlan->executionIdentity()) {
+            $this->error('Stage-5 Sales CRM migration execution identity mismatch; refusing execution.');
+
+            return Command::FAILURE;
+        }
+
         try {
-            $steps = $migrationPlan->phaseSteps($phase);
+            $phaseSteps = $migrationPlan->phaseSteps($phase);
         } catch (LogicException $exception) {
             $this->error($exception->getMessage());
+
             return Command::FAILURE;
         }
-        if ($steps === [] || $lock->acquire() === false) {
-            $this->error('No registered Sales CRM steps or another migration executor holds the shared PostgreSQL lock.');
+
+        if ($phaseSteps === []) {
+            $this->error("No materialized Stage-5 Sales CRM migration steps for phase {$phase}; refusing execution.");
+
+            return Command::FAILURE;
+        }
+
+        if (! $lock->acquire()) {
+            $this->error('Another migration executor holds the shared PostgreSQL advisory lock.');
+
             return Command::FAILURE;
         }
 
         $executionIdentity = $migrationPlan->executionIdentity();
         $activeNode = null;
-        $loadApplied = static function (): array {
-            if (Schema::hasTable('migrations') === false) {
+
+        /** @return list<string> */
+        $loadAppliedMigrations = static function (): array {
+            if (! Schema::hasTable('migrations')) {
                 return [];
             }
+
             $values = DB::table('migrations')->pluck('migration')->all();
             foreach ($values as $value) {
-                if (is_string($value) === false) {
-                    throw new LogicException('Migration repository contains a non-string migration name.');
+                if (! is_string($value)) {
+                    throw new LogicException('Laravel migration repository contains a non-string migration name.');
                 }
             }
+
+            /** @var list<string> $values */
             return $values;
         };
 
         try {
-            $applied = $loadApplied();
+            $applied = $loadAppliedMigrations();
             $migrationPlan->assertPhaseEntry($phase, $applied);
-            $resumeOption = $this->option('reviewed-resume');
-            $reviewedResume = is_array($resumeOption) ? array_values(array_unique(array_filter($resumeOption, 'is_string'))) : [];
-            $phaseNodes = array_column($steps, 'node_id');
+
+            $reviewedResumeOption = $this->option('reviewed-resume');
+            $reviewedResumeValues = is_array($reviewedResumeOption) ? $reviewedResumeOption : [];
+            $reviewedResume = array_values(array_unique(array_filter(
+                $reviewedResumeValues,
+                static fn ($value): bool => is_string($value) && $value !== '',
+            )));
+            /** @var list<string> $reviewedResume */
+            $phaseNodeIds = array_column($phaseSteps, 'node_id');
+
             foreach ($reviewedResume as $nodeId) {
-                if (in_array($nodeId, $phaseNodes, true) === false) {
-                    $this->error('Reviewed-resume node is not registered in this Sales CRM phase.');
+                if (! in_array($nodeId, $phaseNodeIds, true)) {
+                    $this->error("Reviewed-resume node {$nodeId} is not registered in Stage-5 Sales CRM phase {$phase}; refusing execution.");
+
                     return Command::FAILURE;
                 }
             }
-            $journal->append(['event' => 'migration_run_started', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase]);
 
-            foreach ($steps as $step) {
-                if (in_array($step['migration_name'], $applied, true) === false) {
+            $journal->append([
+                'event' => 'migration_run_started',
+                'plan_scope' => 'stage5_sales_crm_leads',
+                'plan_identity' => $migrationPlan->identity(),
+                'execution_identity' => $executionIdentity,
+                'phase' => $phase,
+            ]);
+
+            foreach ($phaseSteps as $step) {
+                if (in_array($step['migration_name'], $applied, true)) {
                     continue;
                 }
+
                 $activeNode = $step['node_id'];
                 $requiresReview = $step['restart_classification'] === 'manual_review'
                     && $journal->requiresReviewedResume($executionIdentity, $activeNode);
-                if ($requiresReview && in_array($activeNode, $reviewedResume, true) === false) {
-                    $this->error("Manual review is required before resuming {$activeNode}.");
+
+                if ($requiresReview && ! in_array($activeNode, $reviewedResume, true)) {
+                    $this->error("Manual-review node {$activeNode} has interrupted or failed evidence; explicit --reviewed-resume={$activeNode} is required.");
+
                     return Command::FAILURE;
                 }
+
                 if ($requiresReview) {
-                    $journal->append(['event' => 'migration_node_resume_authorized', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'node_id' => $activeNode]);
+                    $journal->append([
+                        'event' => 'migration_node_resume_authorized',
+                        'plan_scope' => 'stage5_sales_crm_leads',
+                        'plan_identity' => $migrationPlan->identity(),
+                        'execution_identity' => $executionIdentity,
+                        'phase' => $phase,
+                        'node_id' => $activeNode,
+                    ]);
                 }
-                $journal->append(['event' => 'migration_node_started', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'node_id' => $activeNode, 'restart_classification' => $step['restart_classification']]);
+
+                $journal->append([
+                    'event' => 'migration_node_started',
+                    'plan_scope' => 'stage5_sales_crm_leads',
+                    'plan_identity' => $migrationPlan->identity(),
+                    'execution_identity' => $executionIdentity,
+                    'phase' => $phase,
+                    'node_id' => $activeNode,
+                    'restart_classification' => $step['restart_classification'],
+                ]);
+
                 ControlledMigrationContext::enter($phase, $activeNode, $executionIdentity);
                 try {
-                    $exit = Artisan::call('migrate', ['--path' => dirname($step['migration_file']), '--force' => (bool) $this->option('force')]);
+                    $exit = Artisan::call('migrate', [
+                        '--path' => dirname($step['migration_file']),
+                        '--force' => (bool) $this->option('force'),
+                    ]);
                     $this->output->write(Artisan::output());
                 } finally {
                     ControlledMigrationContext::leave();
                 }
+
                 if ($exit !== Command::SUCCESS) {
-                    $journal->append(['event' => 'migration_node_failed', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'node_id' => $activeNode, 'exit_code' => $exit]);
+                    $journal->append([
+                        'event' => 'migration_node_failed',
+                        'plan_scope' => 'stage5_sales_crm_leads',
+                        'plan_identity' => $migrationPlan->identity(),
+                        'execution_identity' => $executionIdentity,
+                        'phase' => $phase,
+                        'node_id' => $activeNode,
+                        'exit_code' => $exit,
+                    ]);
+
                     return $exit;
                 }
-                $applied = $loadApplied();
-                if (in_array($step['migration_name'], $applied, true) === false) {
-                    throw new LogicException("Migration repository did not record {$activeNode}/{$phase}.");
+
+                $applied = $loadAppliedMigrations();
+                if (! in_array($step['migration_name'], $applied, true)) {
+                    throw new LogicException("Laravel migration repository did not record {$activeNode}/{$phase} as applied.");
                 }
-                $journal->append(['event' => 'migration_node_succeeded', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'node_id' => $activeNode]);
+
+                $journal->append([
+                    'event' => 'migration_node_succeeded',
+                    'plan_scope' => 'stage5_sales_crm_leads',
+                    'plan_identity' => $migrationPlan->identity(),
+                    'execution_identity' => $executionIdentity,
+                    'phase' => $phase,
+                    'node_id' => $activeNode,
+                ]);
                 $activeNode = null;
             }
-            $journal->append(['event' => 'migration_run_succeeded', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase]);
+
+            $journal->append([
+                'event' => 'migration_run_succeeded',
+                'plan_scope' => 'stage5_sales_crm_leads',
+                'plan_identity' => $migrationPlan->identity(),
+                'execution_identity' => $executionIdentity,
+                'phase' => $phase,
+            ]);
+
             return Command::SUCCESS;
         } catch (Throwable $exception) {
             if ($activeNode !== null) {
                 try {
-                    $journal->append(['event' => 'migration_node_failed', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'node_id' => $activeNode, 'exception' => $exception::class]);
+                    $journal->append([
+                        'event' => 'migration_node_failed',
+                        'plan_scope' => 'stage5_sales_crm_leads',
+                        'plan_identity' => $migrationPlan->identity(),
+                        'execution_identity' => $executionIdentity,
+                        'phase' => $phase,
+                        'node_id' => $activeNode,
+                        'exception' => $exception::class,
+                    ]);
                 } catch (Throwable) {
                 }
             }
-            $journal->append(['event' => 'migration_run_failed', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'exception' => $exception::class]);
+
+            try {
+                $journal->append([
+                    'event' => 'migration_run_failed',
+                    'plan_scope' => 'stage5_sales_crm_leads',
+                    'plan_identity' => $migrationPlan->identity(),
+                    'execution_identity' => $executionIdentity,
+                    'phase' => $phase,
+                    'exception' => $exception::class,
+                ]);
+            } catch (Throwable) {
+            }
+
             throw $exception;
         } finally {
             ControlledMigrationContext::leave();
             $lock->release();
         }
     }
-)->purpose('Run a registered Stage-5 Sales CRM migration phase under exact identities and the shared PostgreSQL advisory lock.');
+)->purpose('Run one registered Stage-5 Sales CRM extension phase under exact identities and the shared migration lock.');
+
+
