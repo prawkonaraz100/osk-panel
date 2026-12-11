@@ -233,6 +233,7 @@ paths:
                     task_id: { type: string, format: uuid }
                     expected_version: { type: integer, minimum: 1 }
       responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
         '201': { description: Follow-up task created }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads/{leadId}/duplicate-candidates:
