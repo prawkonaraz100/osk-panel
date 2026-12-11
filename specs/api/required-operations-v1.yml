@@ -59,6 +59,7 @@ operations:
       requirement: activity_feed_uses_allowlisted_safe_projection_not_raw_audit_before_after_payloads
 
   sales_crm:
+    - { id: sales.report.get, method: GET, path: /sales/report }
     - { id: sales.members.list, method: GET, path: /sales/members }
     - { id: sales.leads.list, method: GET, path: /sales/leads }
     - { id: sales.leads.create, method: POST, path: /sales/leads }
@@ -402,6 +403,7 @@ operations:
     - { id: notifications.mark_read, method: POST, path: '/notifications/{notificationId}/read' }
 
   sales_crm:
+    - { id: sales.report.get, method: GET, path: /sales/report }
     - { id: sales.members.list, method: GET, path: /sales/members }
     - { id: sales.leads.list, method: GET, path: /sales/leads }
     - { id: sales.leads.create, method: POST, path: /sales/leads }
@@ -425,10 +427,10 @@ coverage_status:
   frozen_at: 2026-09-05
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 208
-  unique_openapi_path_method_operations_required: 194
+  http_requirement_rows: 209
+  unique_openapi_path_method_operations_required: 195
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 208
+  direct_and_shared_http_requirements_with_operationId_mapping: 209
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
