@@ -23,6 +23,7 @@ use App\Modules\OrganizationFinancialReports\OrganizationFinancialReportControll
 use App\Modules\OrganizationSettings\OrganizationSettingsController;
 use App\Modules\ResourcesCore\ResourceApiMiddleware;
 use App\Modules\ResourcesCore\ResourceController;
+use App\Modules\SalesCrm\SalesLeadController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
 use App\Modules\StudentsCourses\StudentCourseController;
