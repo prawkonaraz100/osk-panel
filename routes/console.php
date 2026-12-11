@@ -2317,7 +2317,7 @@ Artisan::command(
             $reviewedResume = is_array($resumeOption) ? array_values(array_unique(array_filter($resumeOption, 'is_string'))) : [];
             $phaseNodes = array_column($steps, 'node_id');
             foreach ($reviewedResume as $nodeId) {
-                if (!in_array($nodeId, $phaseNodes, true)) {
+                if (in_array($nodeId, $phaseNodes, true) === false) {
                     $this->error('Reviewed-resume node is not registered in this Sales CRM phase.');
                     return Command::FAILURE;
                 }
@@ -2331,7 +2331,7 @@ Artisan::command(
                 $activeNode = $step['node_id'];
                 $requiresReview = $step['restart_classification'] === 'manual_review'
                     && $journal->requiresReviewedResume($executionIdentity, $activeNode);
-                if ($requiresReview && !in_array($activeNode, $reviewedResume, true)) {
+                if ($requiresReview && in_array($activeNode, $reviewedResume, true) === false) {
                     $this->error("Manual review is required before resuming {$activeNode}.");
                     return Command::FAILURE;
                 }
@@ -2351,7 +2351,7 @@ Artisan::command(
                     return $exit;
                 }
                 $applied = $loadApplied();
-                if (!in_array($step['migration_name'], $applied, true)) {
+                if (in_array($step['migration_name'], $applied, true) === false) {
                     throw new LogicException("Migration repository did not record {$activeNode}/{$phase}.");
                 }
                 $journal->append(['event' => 'migration_node_succeeded', 'plan_scope' => 'stage5_sales_crm_leads', 'plan_identity' => $migrationPlan->identity(), 'execution_identity' => $executionIdentity, 'phase' => $phase, 'node_id' => $activeNode]);
