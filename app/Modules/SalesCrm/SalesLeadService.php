@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Modules\\SalesCrm;
+namespace App\Modules\SalesCrm;
 
-use App\\Modules\\AuditNotification\\AtomicAuditOutbox;
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use App\\Modules\\ResourcesCore\\ResourceDomainException;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class SalesLeadService
 {
@@ -27,7 +27,7 @@ final class SalesLeadService
 
         if ($search !== null) {
             $needle = '%'.mb_strtolower(trim($search)).'%';
-            $digits = preg_replace('/\\D+/', '', $search) ?? '';
+            $digits = preg_replace('/\D+/', '', $search) ?? '';
             $query->where(function ($builder) use ($needle, $digits): void {
                 $builder->whereRaw('LOWER(first_name) LIKE ?', [$needle])
                     ->orWhereRaw('LOWER(last_name) LIKE ?', [$needle])
