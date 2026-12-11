@@ -282,7 +282,7 @@ final class SalesLeadService
 
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
-                'sales_lead.transitioned', 'sales_lead', $leadId, $requestId,
+                'sales_lead.status_changed', 'sales_lead', $leadId, $requestId,
                 ['fields' => ['status' => $fromStatus, 'lost_reason_code' => $row->lost_reason_code], 'state' => $fromStatus, 'archived' => false],
                 ['fields' => ['status' => $targetStatus, 'lost_reason_code' => $lostReasonCode], 'state' => $targetStatus, 'archived' => false],
             );

@@ -78,11 +78,13 @@ test('learner books and cancels a published slot through the real self-service U
   await page.goto('/login?return_url=%2Fmoje-jazdy')
   await page.getByLabel('Login lub e-mail').fill(fixture.login)
   await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const blockedWorkspaceResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/moje-jazdy' && response.request().resourceType() === 'document',
+  )
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
-  const blockedWorkspace = await page.goto('/moje-jazdy')
-  expect(blockedWorkspace?.status()).toBe(404)
+  expect((await blockedWorkspaceResponse).status()).toBe(404)
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
   const blockedCourses = await page.request.get('/api/v1/learner/courses')
   expect(blockedCourses.status()).toBe(200)
@@ -108,11 +110,13 @@ test('learner books and cancels a published slot through the real self-service U
   await page.goto('/login?return_url=%2Fmoje-jazdy')
   await page.getByLabel('Login lub e-mail').fill(fixture.login)
   await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const allowedWorkspaceResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/moje-jazdy' && response.request().resourceType() === 'document',
+  )
   const reLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await reLogin).status()).toBe(200)
-  const allowedWorkspace = await page.goto('/moje-jazdy')
-  expect(allowedWorkspace?.status()).toBe(200)
+  expect((await allowedWorkspaceResponse).status()).toBe(200)
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/learner.webmanifest')
   await expect(page.locator('meta[name="learner-booking-enabled"]')).toHaveAttribute('content', 'true')
   expect((await page.request.get('/learner.webmanifest')).status()).toBe(200)
@@ -124,8 +128,6 @@ test('learner books and cancels a published slot through the real self-service U
     data: { learner_booking_enabled: false },
   })
   expect(learnerCannotChangeOskSetting.status()).toBe(403)
-
-  await page.goto('/moje-jazdy')
 
   await expect(page.getByRole('heading', { name: 'Moje jazdy' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dostępne terminy' })).toBeVisible()

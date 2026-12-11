@@ -223,8 +223,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(['new', 'contacted', 'lost'], [$events[0]->from_status, $events[0]->to_status, $events[1]->to_status]);
         $this->assertSame('price', $events[1]->reason_code);
         $this->assertSame('new_information', $events[2]->reason_code);
-        $this->assertSame(3, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.transitioned')->count());
-        $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->where('event_type', 'sales_lead.transitioned')->count());
+        $this->assertSame(3, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.status_changed')->count());
+        $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->where('event_type', 'sales_lead.status_changed')->count());
     }
 
     public function test_lead_lifecycle_transitions_enforce_permissions_tenant_scope_and_state_graph(): void
