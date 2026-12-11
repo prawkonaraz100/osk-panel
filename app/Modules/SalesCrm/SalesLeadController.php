@@ -4,6 +4,7 @@ namespace App\Modules\SalesCrm;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
+use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -136,7 +137,7 @@ final class SalesLeadController
         if ($input['mode'] === 'create_student') {
             $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.create');
         } else {
-            $scope = app(\App\Modules\StudentsCourses\StudentCourseScopeAuthorizer::class);
+            $scope = app(StudentCourseScopeAuthorizer::class);
             $scope->requireStudentTarget($sessionId, 'students.view', $input['student_id']);
             $scope->requireStudentTarget($sessionId, 'students.edit', $input['student_id']);
         }
