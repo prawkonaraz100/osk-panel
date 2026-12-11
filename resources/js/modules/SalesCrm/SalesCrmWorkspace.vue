@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
+import SalesReportPanel from './SalesReportPanel.vue'
 
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; occurred_at: string }
@@ -15,6 +16,7 @@ const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([])
 const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), lastPage = ref(1), total = ref(0)
+const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '' })
@@ -201,6 +203,18 @@ onMounted(() => {
         Nie masz uprawnień do CRM tej szkoły.
       </p>
       <template v-else>
+        <button
+          v-if="can('sales_lead_tasks.view')"
+          type="button"
+          class="button ghost"
+          @click="reportOpen = !reportOpen"
+        >
+          {{ reportOpen ? 'Ukryj raport sprzedaży' : 'Pokaż raport sprzedaży' }}
+        </button>
+        <SalesReportPanel
+          v-if="reportOpen && can('sales_lead_tasks.view')"
+          :labels="labels"
+        />
         <p
           v-if="error"
           role="alert"
