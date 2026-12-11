@@ -158,7 +158,7 @@ async function calendarFixture(page, name, secondStudent = false) {
   return { location, instructor, vehicle, ...student, other }
 }
 
-test('formal training card: source drift creates immutable R2 while historical R1 PDF and print history remain unchanged', async ({ page }) => {
+test('formal training card: signed scan is revision-bound, recoverable and leaves canonical R1 immutable through R2', async ({ page }) => {
   const fixture = await calendarFixture(page, 'formal-documents-paper')
   await page.goto('/kursanci/' + fixture.studentId)
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
@@ -219,6 +219,133 @@ test('formal training card: source drift creates immutable R2 while historical R
   expect(await printResponse.json()).toMatchObject({ event_type: 'printed', formal_training_document_id: document.id })
 
   const historyPath = '/api/v1/formal-training-documents/' + document.id + '/events'
+
+  // Upload a real PDF as the signed scan for this exact R1 revision.
+  // Force only the final attachment command to fail once, after storage completion.
+  let failFirstAttachment = true
+  const attachmentRequests = []
+  const presignRequests = []
+  const completionRequests = []
+  const storagePutRequests = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/uploads/presign' && request.method() === 'POST') presignRequests.push(request)
+    if (/\/api\/v1\/uploads\/[^/]+\/complete$/.test(url.pathname) && request.method() === 'POST') completionRequests.push(request)
+    if (request.method() === 'PUT' && url.pathname.includes('/')) storagePutRequests.push(request)
+  })
+  await page.route('**/api/v1/formal-training-documents/' + document.id + '/delivery-events', async route => {
+    const body = route.request().postDataJSON()
+    if (body.event_type === 'signed_scan_attached') {
+      attachmentRequests.push(body)
+      if (failFirstAttachment) {
+        failFirstAttachment = false
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Synthetic one-time attachment outage' }),
+        })
+        return
+      }
+    }
+    await route.continue()
+  })
+
+  const signedScanInput = trainingCard.locator('input[type="file"]')
+  const presignPending = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/uploads/presign' && response.request().method() === 'POST',
+  )
+  const uploadCompletionPending = page.waitForResponse(response =>
+    /\/api\/v1\/uploads\/[^/]+\/complete$/.test(new URL(response.url()).pathname)
+      && response.request().method() === 'POST',
+  )
+  const failedAttachmentPending = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/formal-training-documents/' + document.id + '/delivery-events'
+      && response.request().method() === 'POST'
+      && response.status() === 503,
+  )
+  await signedScanInput.setInputFiles({
+    name: 'signed-training-card-r1.pdf',
+    mimeType: 'application/pdf',
+    buffer: bytes,
+  })
+  const [presignResponse, completionResponse] = await Promise.all([
+    presignPending,
+    uploadCompletionPending,
+    failedAttachmentPending,
+  ])
+  expect(presignResponse.status()).toBe(201)
+  const presignBody = presignResponse.request().postDataJSON()
+  expect(presignBody).toMatchObject({
+    purpose: 'formal_training_signed_scan',
+    filename: 'signed-training-card-r1.pdf',
+    declared_mime: 'application/pdf',
+    size_bytes: bytes.length,
+    parent_type: 'formal_training_document',
+    parent_id: document.id,
+  })
+  expect(presignBody.sha256).toMatch(/^[a-f0-9]{64}$/)
+  const presignData = await presignResponse.json()
+  expect(presignData.upload_id).toBeTruthy()
+  expect(presignData.upload_url).toBeTruthy()
+  expect(storagePutRequests).toHaveLength(1)
+  expect(storagePutRequests[0].url()).toBe(presignData.upload_url)
+  expect(completionResponse.status()).toBe(200)
+  const readyAsset = await completionResponse.json()
+  expect(readyAsset).toMatchObject({
+    id: presignData.upload_id,
+    purpose: 'formal_training_signed_scan',
+    media_type: 'application/pdf',
+    size_bytes: bytes.length,
+    status: 'ready',
+  })
+  expect(completionResponse.request().postDataJSON()).toEqual({ sha256: presignBody.sha256 })
+  expect(attachmentRequests).toEqual([{ event_type: 'signed_scan_attached', optional_asset_id: readyAsset.id }])
+  await expect(page.getByRole('button', { name: 'Ponów podpięcie' })).toBeVisible()
+  await expect(page.getByText(/nie przesyłaj pliku drugi raz/i)).toBeVisible()
+
+  const failedHistory = await (await page.request.get(historyPath)).json()
+  expect(failedHistory).not.toEqual(expect.arrayContaining([
+    expect.objectContaining({ event_type: 'signed_scan_attached', optional_asset_id: readyAsset.id }),
+  ]))
+
+  const retryAttachment = responseFor(page, '/api/v1/formal-training-documents/' + document.id + '/delivery-events', 'POST')
+  await page.getByRole('button', { name: 'Ponów podpięcie' }).click()
+  const retryResponse = await retryAttachment
+  expect(retryResponse.status()).toBe(201)
+  expect(retryResponse.request().postDataJSON()).toEqual({
+    event_type: 'signed_scan_attached',
+    optional_asset_id: readyAsset.id,
+  })
+  expect(await retryResponse.json()).toMatchObject({
+    event_type: 'signed_scan_attached',
+    formal_training_document_id: document.id,
+    optional_asset_id: readyAsset.id,
+  })
+  expect(presignRequests).toHaveLength(1)
+  expect(completionRequests).toHaveLength(1)
+  expect(attachmentRequests).toEqual([
+    { event_type: 'signed_scan_attached', optional_asset_id: readyAsset.id },
+    { event_type: 'signed_scan_attached', optional_asset_id: readyAsset.id },
+  ])
+  await expect(page.getByRole('button', { name: 'Ponów podpięcie' })).toHaveCount(0)
+  const attachedHistory = await (await page.request.get(historyPath)).json()
+  expect(attachedHistory).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      event_type: 'signed_scan_attached',
+      formal_training_document_id: document.id,
+      optional_asset_id: readyAsset.id,
+    }),
+    expect.objectContaining({ event_type: 'printed', formal_training_document_id: document.id }),
+  ]))
+
+  // The attachment is revision-scoped: R1's canonical PDF remains byte-for-byte unchanged.
+  const canonicalR1AfterScan = await page.request.get('/api/v1/formal-training-documents/' + document.id + '/file', {
+    headers: { Accept: 'application/pdf' },
+  })
+  expect(canonicalR1AfterScan.status()).toBe(200)
+  expect(canonicalR1AfterScan.headers()['etag']).toContain(document.content_hash)
+  expect(Buffer.from(await canonicalR1AfterScan.body()).equals(bytes)).toBe(true)
+
   const historyButton = trainingCard.getByRole('button', { name: 'Historia', exact: true })
   const history = responseFor(page, historyPath)
   await historyButton.click()

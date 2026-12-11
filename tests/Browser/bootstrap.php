@@ -8,6 +8,7 @@ use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
+use Aws\S3\S3Client;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,34 @@ if (getenv('OSK_BROWSER_E2E') !== '1'
 }
 
 try {
+    // The browser runtime uses an isolated Moto S3 endpoint. Starting Moto does
+    // not create the configured bucket, so provision it explicitly here rather
+    // than allowing real browser uploads to fail with NoSuchBucket.
+    $storageEndpoint = (string) config('filesystems.disks.s3.endpoint');
+    $storageEndpointHost = parse_url($storageEndpoint, PHP_URL_HOST);
+    if (in_array($storageEndpointHost, ['localhost', '127.0.0.1', '::1'], true) === false) {
+        throw new RuntimeException('Browser upload storage must use the local isolated S3 endpoint.');
+    }
+
+    $storageBucket = (string) config('filesystems.disks.s3.bucket');
+    if ($storageBucket === '') {
+        throw new RuntimeException('Browser upload storage bucket is not configured.');
+    }
+
+    $s3Client = new S3Client([
+        'version' => 'latest',
+        'region' => config('filesystems.disks.s3.region'),
+        'credentials' => [
+            'key' => config('filesystems.disks.s3.key'),
+            'secret' => config('filesystems.disks.s3.secret'),
+        ],
+        'endpoint' => $storageEndpoint,
+        'use_path_style_endpoint' => (bool) config('filesystems.disks.s3.use_path_style_endpoint'),
+    ]);
+    if ($s3Client->doesBucketExistV2($storageBucket) === false) {
+        $s3Client->createBucket(['Bucket' => $storageBucket]);
+    }
+
     FoundationSchema::ensureMigrated();
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
