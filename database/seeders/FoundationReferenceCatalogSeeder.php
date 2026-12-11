@@ -23,6 +23,14 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'authorization.owner.transferred' => 'foundation.authorization.v1',
         'organization.settings.updated' => 'foundation.settings.v1',
         'auth.account_closure.requested' => 'resources.lifecycle.v1',
+        'sales_lead.created' => 'resources.lifecycle.v1',
+        'sales_lead.updated' => 'resources.lifecycle.v1',
+        'sales_lead.assigned' => 'resources.lifecycle.v1',
+        'sales_lead.status_changed' => 'resources.lifecycle.v1',
+        'sales_lead.converted' => 'resources.lifecycle.v1',
+        'sales_lead_task.created' => 'resources.lifecycle.v1',
+        'sales_lead_task.completed' => 'resources.lifecycle.v1',
+        'sales_lead_task.cancelled' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void
