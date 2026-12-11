@@ -60,7 +60,10 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Preferowany kontakt: SMS')
   await page.getByRole('button', { name: 'Edytuj dane' }).click()
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('email')
-  const updatedLead = responseFor(page, '/api/v1/sales/leads/', 'PATCH')
+  const updatedLead = page.waitForResponse(response =>
+    new URL(response.url()).pathname.startsWith('/api/v1/sales/leads/')
+      && response.request().method() === 'PATCH',
+  )
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   expect((await updatedLead).status()).toBe(200)
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Preferowany kontakt: E-mail')
