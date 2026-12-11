@@ -333,7 +333,7 @@ final class InternalExamCoreTest extends TestCase
                 '"v'.(int) $courseState->version.'"',
             );
             $this->fail('Course completion must remain blocked while mandatory training hours are incomplete.');
-        } catch (\App\Support\Errors\ResourceDomainException $exception) {
+        } catch (ResourceDomainException $exception) {
             $this->assertSame(409, $exception->status);
             $this->assertStringContainsString('passed practical internal exam', $exception->getMessage());
         }
