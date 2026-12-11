@@ -100,6 +100,89 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
     }
 
+    public function test_lead_assignment_and_follow_up_tasks_are_permission_gated_tenant_scoped_and_audited(): void
+    {
+        $actor = FoundationSchema::actor();
+        $assigneeId = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Kandydatka',
+            'phone' => '+48 500 111 222',
+        ], (string) Str::uuid7());
+
+        $assigned = $service->assign($actor['session_id'], $lead['id'], $assigneeId, (string) Str::uuid7(), '"v1"');
+        $this->assertSame($assigneeId, $assigned['assigned_membership_id']);
+        $this->assertSame(2, $assigned['version']);
+
+        $task = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Oddzwonić w sprawie kursu',
+            'due_at' => now()->addDay()->toISOString(),
+            'assigned_membership_id' => $assigneeId,
+        ], (string) Str::uuid7());
+        $this->assertSame('open', $task['status']);
+        $this->assertSame(1, $task['version']);
+        $this->assertCount(1, $service->listTasks($actor['session_id'], $lead['id']));
+
+        $completed = $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
+        $this->assertSame('completed', $completed['status']);
+        $this->assertSame(2, $completed['version']);
+        $this->assertNotNull($completed['completed_at']);
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.assigned')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead_task.created')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead_task.completed')->count());
+        $this->assertSame(3, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->whereIn('event_type', [
+            'sales_lead.assigned', 'sales_lead_task.created', 'sales_lead_task.completed',
+        ])->count());
+    }
+
+    public function test_task_projection_requires_its_own_permission_and_task_mutations_reject_stale_versions(): void
+    {
+        $actor = FoundationSchema::actor();
+        $assigneeId = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Jan',
+            'last_name' => 'Kandydat',
+            'email' => 'jan.candidate@example.test',
+        ], (string) Str::uuid7());
+
+        try {
+            $service->assign($actor['session_id'], $lead['id'], $assigneeId, (string) Str::uuid7(), '"v1"');
+            $this->fail('Lead assignment must require sales_leads.assign.');
+        } catch (AuthorizationException) {
+            $this->assertSame(1, DB::table('sales_leads')->where('id', $lead['id'])->value('version'));
+        }
+
+        $task = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Przygotować ofertę',
+            'due_at' => now()->addDay()->toISOString(),
+            'assigned_membership_id' => $assigneeId,
+        ], (string) Str::uuid7());
+
+        try {
+            $service->listTasks($actor['session_id'], $lead['id']);
+            $this->fail('Task listing must require sales_lead_tasks.view.');
+        } catch (AuthorizationException) {
+            $this->assertSame(1, DB::table('sales_lead_tasks')->where('sales_lead_id', $lead['id'])->count());
+        }
+
+        FoundationSchema::grant($actor['membership_id'], 'sales_lead_tasks.view', ['organization']);
+        try {
+            $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v9"');
+            $this->fail('A stale task ETag must be rejected.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+    }
+
     public function test_new_sales_permissions_are_default_deny(): void
     {
         $actor = FoundationSchema::actor(false);

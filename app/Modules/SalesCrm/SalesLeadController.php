@@ -82,12 +82,80 @@ final class SalesLeadController
         $body = $this->leads->update(
             $this->sessionId($request),
             $leadId,
-            $this->validated($request, $this->rules(false)),
+            $this->validated($request, array_diff_key($this->rules(false), ['assigned_membership_id' => true])),
             $this->requestId($request),
             $request->header('If-Match'),
         );
 
         return response()->json($body)->header('ETag', $this->leads->etag($body));
+    }
+
+    public function assign(Request $request, string $leadId): JsonResponse
+    {
+        $input = $this->validated($request, ['assigned_membership_id' => ['required', 'uuid']]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_leads.assign',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($sessionId, $leadId, $input, $request): array {
+                $body = $this->leads->assign($sessionId, $leadId, $input['assigned_membership_id'], $this->requestId($request), $request->header('If-Match'));
+
+                return ['status' => 200, 'resource_type' => 'sales_lead', 'resource_id' => $leadId, 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
+    public function tasksIndex(Request $request, string $leadId): JsonResponse
+    {
+        return response()->json(['data' => $this->leads->listTasks($this->sessionId($request), $leadId)]);
+    }
+
+    public function tasksStore(Request $request, string $leadId): JsonResponse
+    {
+        $isTaskStatusCommand = $request->has('action');
+        $input = $this->validated($request, $isTaskStatusCommand ? [
+            'action' => ['required', 'in:complete,cancel'],
+            'task_id' => ['required', 'uuid'],
+            'expected_version' => ['required', 'integer', 'min:1'],
+        ] : [
+            'title' => ['required', 'string', 'min:1', 'max:160'],
+            'due_at' => ['required', 'date'],
+            'assigned_membership_id' => ['required', 'uuid'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $result = $this->idempotency->execute(
+            $organizationId,
+            $isTaskStatusCommand ? 'sales_lead_tasks.'.$input['action'] : 'sales_lead_tasks.create',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($sessionId, $leadId, $input, $request, $isTaskStatusCommand): array {
+                if ($isTaskStatusCommand) {
+                    $status = $input['action'] === 'complete' ? 'completed' : 'cancelled';
+                    $taskId = $input['task_id'];
+                    $body = $this->leads->changeTaskStatus(
+                        $sessionId,
+                        $leadId,
+                        $taskId,
+                        $status,
+                        $this->requestId($request),
+                        '"v'.(int) $input['expected_version'].'"',
+                    );
+
+                    return ['status' => 200, 'resource_type' => 'sales_lead_task', 'resource_id' => $taskId, 'body' => $body];
+                }
+                $body = $this->leads->createTask($sessionId, $leadId, $input, $this->requestId($request));
+
+                return ['status' => 201, 'resource_type' => 'sales_lead_task', 'resource_id' => (string) $body['id'], 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'], $result['status'])->header('ETag', $this->leads->etag($result['body']));
     }
 
     /** @return array<string,array<int,string>> */

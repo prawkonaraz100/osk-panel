@@ -59,6 +59,9 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/sales/leads', [SalesLeadController::class, 'store']);
     Route::get('/sales/leads/{leadId}', [SalesLeadController::class, 'show'])->whereUuid('leadId');
     Route::patch('/sales/leads/{leadId}', [SalesLeadController::class, 'update'])->whereUuid('leadId');
+    Route::post('/sales/leads/{leadId}/assign', [SalesLeadController::class, 'assign'])->whereUuid('leadId');
+    Route::get('/sales/leads/{leadId}/tasks', [SalesLeadController::class, 'tasksIndex'])->whereUuid('leadId');
+    Route::post('/sales/leads/{leadId}/tasks', [SalesLeadController::class, 'tasksStore'])->whereUuid('leadId');
 
     Route::get('/locations', [ResourceController::class, 'locationsList']);
     Route::post('/locations', [ResourceController::class, 'locationsCreate']);
