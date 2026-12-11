@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "extension_id": "sales_crm_leads_v1",
+  "source": {
+    "authority_path": "specs/database/sales-crm-leads.yml",
+    "authority_git_blob": "a41647621664fa98047161ceb85a303d3f1b4f85"
+  },
+  "phase_order": ["preflight", "expand", "validate"],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-TBL-SALES-LEADS",
+      "type": "tenant_tables",
+      "object_name": "sales_leads,sales_lead_tasks,sales_lead_contact_consents,sales_lead_lifecycle_events",
+      "phases": ["preflight", "expand", "validate"],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
