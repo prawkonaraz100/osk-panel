@@ -153,6 +153,14 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'last_name' => 'Kandydat',
             'email' => 'jan.candidate@example.test',
         ], (string) Str::uuid7());
+
+        try {
+            $service->assign($actor['session_id'], $lead['id'], $assigneeId, (string) Str::uuid7(), '"v1"');
+            $this->fail('Lead assignment must require sales_leads.assign.');
+        } catch (AuthorizationException) {
+            $this->assertSame(1, DB::table('sales_leads')->where('id', $lead['id'])->value('version'));
+        }
+
         $task = $service->createTask($actor['session_id'], $lead['id'], [
             'title' => 'Przygotować ofertę',
             'due_at' => now()->addDay()->toISOString(),
