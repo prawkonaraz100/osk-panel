@@ -33,4 +33,4 @@ changed_scope:
     permission: sales_leads.assign/transition/convert + sales_lead_tasks.view/manage
     ui: deferred to subsequent implementation slices
     acceptance_test: pending runtime implementation
-    status: DEFERRED_OUTSIDE_CURRENT_SLICE
+    status: DEFERRED_OUTSIDE_CORE_WITH_EXPLICIT_DECISION
