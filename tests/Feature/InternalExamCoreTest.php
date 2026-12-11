@@ -14,6 +14,7 @@ use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use App\Modules\StudentsCourses\TrainingRequirementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -293,6 +294,71 @@ final class InternalExamCoreTest extends TestCase
         );
         $this->assertTrue($secondResult['passed']);
 
+        $this->examFixtures($actor, $course, 'practical');
+        $practicalFirst = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
+        $practicalAccess = $service->createAccess($actor['session_id'], $practicalFirst['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+        $service->startLocal($actor['session_id'], $practicalAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+        $practicalFail = $service->submitAsStaff($actor['session_id'], $practicalFirst['id'], [
+            ['ordinal' => 1, 'answer' => 'B'], ['ordinal' => 2, 'answer' => false],
+        ], (string) Str::uuid7());
+        $this->assertFalse($practicalFail['passed']);
+        $this->assertSame('failed', DB::table('internal_exam_attempts')->where('id', $practicalFirst['id'])->value('status'));
+
+        $updatedProfiles = DB::table('training_requirement_profiles')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('course_enrollment_id', $course['id'])
+            ->where('requirements_revision', DB::table('course_enrollments')->where('id', $course['id'])->value('requirements_revision'))
+            ->whereNull('superseded_at')
+            ->update([
+                'theory_training_required' => false,
+                'minimum_theory_minutes' => 0,
+                'internal_theory_exam_required' => true,
+                'practical_training_required' => false,
+                'minimum_practical_minutes' => 0,
+                'internal_practical_exam_required' => true,
+            ]);
+        $this->assertSame(1, $updatedProfiles);
+        $currentProfile = app(TrainingRequirementService::class)->current($actor['organization_id'], $course['id']);
+        $this->assertFalse($currentProfile['theory_training_required']);
+        $this->assertSame(0, $currentProfile['minimum_theory_minutes']);
+        $this->assertTrue($currentProfile['internal_theory_exam_required']);
+        $this->assertFalse($currentProfile['practical_training_required']);
+        $this->assertSame(0, $currentProfile['minimum_practical_minutes']);
+        $this->assertTrue($currentProfile['internal_practical_exam_required']);
+
+        $courseState = DB::table('course_enrollments')->where('id', $course['id'])->first();
+        try {
+            app(CourseEnrollmentService::class)->changeStage(
+                $actor['session_id'], $course['id'], 'training_completed', 'egzaminy wymagane', (string) Str::uuid7(),
+                '"v'.(int) $courseState->version.'"',
+            );
+            $this->fail('Course completion must remain blocked while the practical internal exam is not passed.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+            $this->assertStringContainsString('passed practical internal exam', $exception->getMessage());
+        }
+
+        $this->grantInventory($actor);
+        $practicalRetry = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
+        $practicalRetryAccess = $service->createAccess($actor['session_id'], $practicalRetry['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+        $service->startLocal($actor['session_id'], $practicalRetryAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+        $practicalPass = $service->submitAsStaff($actor['session_id'], $practicalRetry['id'], [
+            ['ordinal' => 1, 'answer' => 'A'], ['ordinal' => 2, 'answer' => true],
+        ], (string) Str::uuid7());
+        $this->assertTrue($practicalPass['passed']);
+        $this->assertSame('passed', DB::table('internal_exam_attempts')->where('id', $practicalRetry['id'])->value('status'));
+
+        $persistedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
+        $this->assertSame(
+            [$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']],
+            array_column($persistedHistory, 'id'),
+        );
+        $this->assertSame(['passed', 'failed', 'passed', 'failed'], array_column($persistedHistory, 'status'));
+        $this->assertSame(['practical', 'practical', 'theory', 'theory'], array_column($persistedHistory, 'exam_part'));
+
+        $refreshedHistory = app(InternalExamService::class)->attemptsForCourse($actor['session_id'], $course['id']);
+        $this->assertSame(array_column($persistedHistory, 'id'), array_column($refreshedHistory, 'id'));
+
         $sameCreatedAt = CarbonImmutable::parse('2026-09-11T10:00:00+02:00');
         DB::table('internal_exam_attempts')
             ->whereIn('id', [$first['id'], $second['id']])
@@ -302,10 +368,10 @@ final class InternalExamCoreTest extends TestCase
             ->getJson('/api/v1/internal-exam/subjects?q=anna.exam.login&sort=latest_exam_at&direction=asc');
         $management->assertOk()
             ->assertJsonPath('meta.total', 2)
-            ->assertJsonPath('meta.statistics.exam_count', 2)
-            ->assertJsonPath('meta.statistics.passed_count', 1)
-            ->assertJsonPath('meta.statistics.failed_count', 1)
-            ->assertJsonPath('meta.statistics.valid_conducted_count', 2)
+            ->assertJsonPath('meta.statistics.exam_count', 4)
+            ->assertJsonPath('meta.statistics.passed_count', 2)
+            ->assertJsonPath('meta.statistics.failed_count', 2)
+            ->assertJsonPath('meta.statistics.valid_conducted_count', 4)
             ->assertJsonPath('meta.statistics.pass_rate', 0.5);
 
         $theory = collect($management->json('data'))->firstWhere('exam_part', 'theory');
@@ -321,20 +387,19 @@ final class InternalExamCoreTest extends TestCase
 
         $passedOnly = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/internal-exam/subjects?q=anna.exam.login&status%5B0%5D=passed');
-        $passedOnly->assertOk()->assertJsonPath('meta.total', 1);
-        $this->assertSame('theory', $passedOnly->json('data.0.exam_part'));
+        $passedOnly->assertOk()->assertJsonPath('meta.total', 2);
+        $this->assertEqualsCanonicalizing(['theory', 'practical'], array_column($passedOnly->json('data'), 'exam_part'));
 
         $hideFinished = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/internal-exam/subjects?q=anna.exam.login&hide_finished=true');
-        $hideFinished->assertOk()->assertJsonPath('meta.total', 1);
-        $this->assertSame('practical', $hideFinished->json('data.0.exam_part'));
-        $this->assertSame('not_assigned', $hideFinished->json('data.0.status'));
+        $hideFinished->assertOk()->assertJsonPath('meta.total', 0);
+        $this->assertSame([], $hideFinished->json('data'));
 
         $history = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson("/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts");
         $history->assertOk();
-        $this->assertSame([2, 1], array_column($history->json(), 'course_attempt_sequence'));
-        $this->assertSame([$second['id'], $first['id']], array_column($history->json(), 'id'));
+        $this->assertSame([4, 3, 2, 1], array_column($history->json(), 'course_attempt_sequence'));
+        $this->assertSame([$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']], array_column($history->json(), 'id'));
     }
 
     public function test_attempt_creation_reserves_exactly_one_consistent_inventory_unit_atomically(): void
@@ -3105,9 +3170,9 @@ final class InternalExamCoreTest extends TestCase
      * @param  array<string,mixed>  $course
      * @return array{inventory_id:string,capability_id:string,definition_id:string}
      */
-    private function examFixtures(array $actor, array $course): array
+    private function examFixtures(array $actor, array $course, string $examPart = 'theory'): array
     {
-        $base = $this->capabilityAndDefinition($course);
+        $base = $this->capabilityAndDefinition($course, $examPart);
         $inventoryId = (string) Str::uuid7();
         $now = now()->subMinute();
         DB::table('internal_exam_inventory_entries')->insert([
@@ -3142,7 +3207,7 @@ final class InternalExamCoreTest extends TestCase
      * @param  array<string,mixed>  $course
      * @return array{capability_id:string,definition_id:string}
      */
-    private function capabilityAndDefinition(array $course): array
+    private function capabilityAndDefinition(array $course, string $examPart = 'theory'): array
     {
         $categoryId = (string) DB::table('driving_categories')->where('code', $course['driving_category_code'])->value('id');
         $capabilityId = (string) Str::uuid7();
@@ -3152,7 +3217,7 @@ final class InternalExamCoreTest extends TestCase
         DB::table('internal_exam_capabilities')->insert([
             'id' => $capabilityId,
             'driving_category_id' => $categoryId,
-            'exam_part' => 'theory',
+            'exam_part' => $examPart,
             'language_code' => 'pl',
             'enabled_at' => $now,
             'disabled_at' => null,
@@ -3200,7 +3265,7 @@ final class InternalExamCoreTest extends TestCase
         DB::table('internal_exam_definitions')->insert([
             'id' => $definitionId,
             'driving_category_id' => $categoryId,
-            'exam_part' => 'theory',
+            'exam_part' => $examPart,
             'language_code' => 'pl',
             'engine_kind' => 'question_test',
             'definition_version' => 'fixture-v1',
@@ -3244,11 +3309,11 @@ final class InternalExamCoreTest extends TestCase
     private function stationCredential(string $stationId): string
     {
         $credential = $this->stationCredentialSecrets[$stationId] ?? null;
-        if (! is_string($credential) || $credential === '') {
-            $this->fail('Expected provisioned station credential.');
+        if (is_string($credential) && $credential !== '') {
+            return $credential;
         }
 
-        return $credential;
+        $this->fail('Expected provisioned station credential.');
     }
 
     /** @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor */
@@ -3287,17 +3352,17 @@ final class InternalExamCoreTest extends TestCase
     private function tokenFromOneTimeUrl(string $url): string
     {
         $fragment = parse_url($url, PHP_URL_FRAGMENT);
-        if (! is_string($fragment) || $fragment === '') {
+        if (is_string($fragment) && $fragment !== '') {
+            parse_str($fragment, $parts);
+        } else {
             $this->fail('Expected one-time URL fragment.');
         }
-
-        parse_str($fragment, $parts);
         $token = $parts['exam_access_token'] ?? null;
-        if (! is_string($token) || $token === '') {
-            $this->fail('Expected exam_access_token in one-time URL fragment.');
+        if (is_string($token) && $token !== '') {
+            return $token;
         }
 
-        return $token;
+        $this->fail('Expected exam_access_token in one-time URL fragment.');
     }
 
     /** @param  callable():mixed  $callback */
