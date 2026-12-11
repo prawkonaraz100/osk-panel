@@ -167,10 +167,13 @@ test('formal training card: approve first paper revision, download PDF and persi
   const listPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
   const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview?document_type=training_record_card'
   const list = responseFor(page, listPath)
-  const preview = responseFor(page, previewPath)
+  const preview = responseFor(page, '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview')
   await page.getByRole('button', { name: 'Odśwież status' }).click()
   expect((await list).status()).toBe(200)
-  expect((await preview).status()).toBe(200)
+  const previewResponse = await preview
+  expect(previewResponse.status()).toBe(200)
+  expect(new URL(previewResponse.url()).searchParams.get('document_type')).toBe('training_record_card')
+  expect(await previewResponse.json()).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
 
   const approvePath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
   page.once('dialog', dialog => dialog.accept())
