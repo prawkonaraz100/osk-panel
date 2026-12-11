@@ -230,7 +230,8 @@ final class SalesLeadService
         string $membershipId,
         string $requestId,
         ?string $expectedTag,
-    ): array {
+    ):
+        array {
 
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
 
@@ -345,7 +346,7 @@ final class SalesLeadService
         ?string $expectedTag,
     ): array {
 
-        if (!in_array($status, ['completed', 'cancelled'], true)) {
+        if (! in_array($status, ['completed', 'cancelled'], true)) {
             throw ResourceDomainException::rule('Unsupported follow-up task status.');
         }
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
@@ -391,7 +392,8 @@ final class SalesLeadService
         string $eventType,
         string $actorMembershipId,
         string $requestId,
-    ): void {
+    ):
+        void {
 
         DB::table('sales_lead_lifecycle_events')->insert([
             'id' => (string) Str::uuid7(),
