@@ -136,16 +136,10 @@ final class SalesLeadService
             throw ResourceDomainException::notFound();
         }
 
-        $tasks = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId)->orderBy('due_at')->orderBy('id')->get();
         $activity = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId)->orderByDesc('occurred_at')->orderByDesc('id')->limit(100)->get();
 
         return [
             ...$this->present($row),
-            'tasks' => array_values($tasks->map(static fn ($task): array => [
-                'id' => (string) $task->id, 'title' => (string) $task->title, 'due_at' => (string) $task->due_at,
-                'status' => (string) $task->status, 'assigned_membership_id' => (string) $task->assigned_membership_id,
-                'version' => (int) $task->version, 'completed_at' => $task->completed_at === null ? null : (string) $task->completed_at,
-            ])->all()),
             'activity' => array_values($activity->map(static fn ($event): array => [
                 'id' => (string) $event->id, 'event_type' => (string) $event->event_type,
                 'from_status' => $event->from_status, 'to_status' => $event->to_status,
