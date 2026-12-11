@@ -398,7 +398,7 @@ final class InternalExamCoreTest extends TestCase
         $history = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson("/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts");
         $history->assertOk();
-        $this->assertSame([2, 1, 2, 1], array_column($history->json(), 'course_attempt_sequence'));
+        $this->assertSame([4, 3, 2, 1], array_column($history->json(), 'course_attempt_sequence'));
         $this->assertSame([$practicalRetry['id'], $practicalFirst['id'], $second['id'], $first['id']], array_column($history->json(), 'id'));
     }
 
