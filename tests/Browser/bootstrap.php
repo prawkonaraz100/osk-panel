@@ -47,7 +47,16 @@ try {
         throw new RuntimeException('Browser upload storage bucket is not configured.');
     }
 
-    $s3Client = Storage::disk('s3')->getAdapter()->getClient();
+    $s3Client = new \\Aws\\S3\\S3Client([
+        'version' => 'latest',
+        'region' => config('filesystems.disks.s3.region'),
+        'credentials' => [
+            'key' => config('filesystems.disks.s3.key'),
+            'secret' => config('filesystems.disks.s3.secret'),
+        ],
+        'endpoint' => $storageEndpoint,
+        'use_path_style_endpoint' => (bool) config('filesystems.disks.s3.use_path_style_endpoint'),
+    ]);
     if (! $s3Client->doesBucketExistV2($storageBucket)) {
         $s3Client->createBucket(['Bucket' => $storageBucket]);
     }
