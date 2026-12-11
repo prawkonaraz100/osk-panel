@@ -3243,7 +3243,7 @@ final class InternalExamCoreTest extends TestCase
         DB::table('internal_exam_definitions')->insert([
             'id' => $definitionId,
             'driving_category_id' => $categoryId,
-            'exam_part' => 'theory',
+            'exam_part' => $examPart,
             'language_code' => 'pl',
             'engine_kind' => 'question_test',
             'definition_version' => 'fixture-v1',
