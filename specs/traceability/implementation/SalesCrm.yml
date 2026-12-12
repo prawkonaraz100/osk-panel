@@ -194,3 +194,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies direct page 1 to 3 and back, disabled controls and submitted search and sort"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Select 10, 25 or 50 leads per page and return to page one with applied criteria"
+    domain_data: existing list pagination metadata
+    api_use_case: existing GET /sales/leads per_page parameter
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies default size, applied criteria, row counts, last page and reset to page one"
+    status: IMPLEMENTED

@@ -538,4 +538,32 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await expect(rows).toHaveCount(25)
   await expect(first).toBeDisabled()
   await expect(search).toHaveValue('Inna')
+
+  const pageSize = list.getByLabel('Leadów na stronie')
+  await expect(pageSize).toHaveValue('25')
+  async function resize(size) {
+    const response = responseFor(page, '/api/v1/sales/leads')
+    await pageSize.selectOption(String(size))
+    const result = await response
+    expect(result.status()).toBe(200)
+    const params = new URL(result.url()).searchParams
+    expect(params.get('page')).toBe('1')
+    expect(params.get('per_page')).toBe(String(size))
+    expect(params.get('q')).toBe('Testowa')
+    expect(params.get('sort')).toBe('last_name')
+    expect(params.get('direction')).toBe('asc')
+    await expect(range).toHaveText('1–' + size + ' z 51')
+    await expect(rows).toHaveCount(size)
+    await expect(first).toBeDisabled()
+    await expect(pageSize).toHaveValue(String(size))
+  }
+  await resize(10)
+  await jump(last, '6')
+  await expect(range).toHaveText('51–51 z 51')
+  await expect(rows).toHaveCount(1)
+  await resize(50)
+  await jump(last, '2')
+  await expect(range).toHaveText('51–51 z 51')
+  await resize(25)
+  await expect(search).toHaveValue('Inna')
 })
