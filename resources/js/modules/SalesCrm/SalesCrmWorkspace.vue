@@ -20,6 +20,7 @@ const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Ta
 const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
+const sourceCodeFilter = ref('')
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
@@ -50,6 +51,7 @@ async function load(): Promise<void> {
   if (query.value.trim()) params.set('q', query.value.trim())
   if (filter.value) params.set('status', filter.value)
   if (assignedMembershipId.value) params.set('assigned_membership_id', assignedMembershipId.value)
+  if (sourceCodeFilter.value.trim()) params.set('source_code', sourceCodeFilter.value.trim())
   if (overdue.value) params.set('overdue', 'true')
   params.set('sort', sort.value)
   params.set('direction', direction.value)
@@ -289,6 +291,14 @@ onMounted(() => {
                 {{ member.label }}
               </option>
             </select>
+          </label>
+          <label>
+            Filtruj według źródła
+            <input
+              v-model="sourceCodeFilter"
+              type="search"
+              maxlength="40"
+            >
           </label>
           <label>
             Sortuj według
