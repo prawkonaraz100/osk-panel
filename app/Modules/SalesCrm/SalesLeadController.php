@@ -120,6 +120,11 @@ final class SalesLeadController
         $input = $this->validated($request, $this->rules(true));
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        // A completed request skips the service callback, so authorize replays here too.
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.create');
+        if (($input['assigned_membership_id'] ?? null) !== null) {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.assign');
+        }
         $result = $this->idempotency->execute(
             $organizationId,
             'sales_leads.create',
