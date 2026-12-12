@@ -115,6 +115,49 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame('web', $listed['data'][0]['source_code']);
     }
 
+    public function test_lead_list_distinguishes_overdue_and_upcoming_follow_ups_without_leaking_tenants(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach ([$actor, $other] as $member) {
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $overdueLead = $service->create($actor['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Zaległa',
+            'email' => 'anna.overdue@example.test',
+            'next_follow_up_at' => now()->subDay()->toISOString(),
+        ], (string) Str::uuid7());
+        $upcomingLead = $service->create($actor['session_id'], [
+            'first_name' => 'Jan',
+            'last_name' => 'Nadchodzący',
+            'email' => 'jan.upcoming@example.test',
+            'next_follow_up_at' => now()->addDay()->toISOString(),
+        ], (string) Str::uuid7());
+        $service->create($actor['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Bez terminu',
+            'email' => 'ewa.no-date@example.test',
+        ], (string) Str::uuid7());
+        $service->create($other['session_id'], [
+            'first_name' => 'Obca',
+            'last_name' => 'Organizacja',
+            'email' => 'foreign.upcoming@example.test',
+            'next_follow_up_at' => now()->addDay()->toISOString(),
+        ], (string) Str::uuid7());
+
+        $overdue = $service->list($actor['session_id'], 1, 25, null, [], null, true, 'created_at', 'desc');
+        $upcoming = $service->list($actor['session_id'], 1, 25, null, [], null, false, 'created_at', 'desc');
+
+        $this->assertSame([$overdueLead['id']], array_column($overdue['data'], 'id'));
+        $this->assertSame(1, $overdue['meta']['total']);
+        $this->assertSame([$upcomingLead['id']], array_column($upcoming['data'], 'id'));
+        $this->assertSame(1, $upcoming['meta']['total']);
+    }
+
     public function test_update_rejects_stale_version_and_create_requires_a_contact_channel(): void
     {
         $actor = FoundationSchema::actor();

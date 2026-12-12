@@ -158,6 +158,37 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await clearSourceResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  const followUpFilter = page.getByLabel('Termin kontaktu')
+  await followUpFilter.selectOption('upcoming')
+  const upcomingResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('overdue') === 'false'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await upcomingResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await followUpFilter.selectOption('overdue')
+  const overdueResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('overdue') === 'true'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await overdueResponse).status()).toBe(200)
+  await expect(leadRows).toHaveCount(0)
+  await followUpFilter.selectOption('all')
+  const allFollowUpsResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('overdue')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await allFollowUpsResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await page.getByLabel('Sortuj według').selectOption('last_name')
   await page.getByLabel('Kierunek sortowania').selectOption('asc')
   const ascendingResponse = page.waitForResponse(response => {
