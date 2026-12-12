@@ -431,6 +431,10 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await allFollowUpsResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  await page.getByRole('button', { name: 'Pokaż nadchodzące kontakty' }).click()
+  await expect(followUpFilter).toHaveValue('upcoming')
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await followUpFilter.selectOption('all')
   await page.getByLabel('Sortuj według').selectOption('last_name')
   await page.getByLabel('Kierunek sortowania').selectOption('asc')
   const ascendingResponse = page.waitForResponse(response => {
@@ -650,6 +654,19 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await shortcut.click()
   expect((await repeated).status()).toBe(200)
   await expect(shortcut).toBeEnabled()
+  await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 2')
+  const upcomingRequest = responseFor(page, '/api/v1/sales/leads')
+  await list.getByRole('button', { name: 'Pokaż nadchodzące kontakty' }).click()
+  const upcomingResult = await upcomingRequest
+  expect(upcomingResult.status()).toBe(200)
+  const upcoming = new URL(upcomingResult.url()).searchParams
+  expect(upcoming.get('overdue')).toBe('false')
+  expect(upcoming.get('page')).toBe('1')
+  for (const key of ['q', 'per_page', 'sort', 'direction']) {
+    expect(upcoming.get(key)).toBe(applied.get(key))
+  }
+  await expect(page.getByLabel('Termin kontaktu')).toHaveValue('upcoming')
+  await expect(search).toHaveValue('Inna')
   await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 2')
 })
 

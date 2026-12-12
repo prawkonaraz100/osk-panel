@@ -282,3 +282,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks page reset, preserved criteria, unsent edits, selector and filter count"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show upcoming contacts in one click with applied criteria and page size"
+    domain_data: existing list parameters only
+    api_use_case: existing GET /sales/leads with overdue=false
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks upcoming results, preserved query, page reset, selector and count when switching from overdue"
+    status: IMPLEMENTED
