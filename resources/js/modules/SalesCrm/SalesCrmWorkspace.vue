@@ -3,12 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
-type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; reason_code?: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
 type Member = { id: string; label: string }
 type Location = { id: string; name: string; archived_at: string | null }
+type DrivingCategory = { id: string; code: string; label: string; active: boolean }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
@@ -17,16 +18,17 @@ const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
-const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([])
+const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
 const sourceCodeFilter = ref('')
+const categoryFilter = ref('')
 const createdFromFilter = ref(''), createdToFilter = ref('')
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
-const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
+const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
 const base = '/api/v1/sales/leads'
@@ -69,12 +71,16 @@ function leadAssigneeLabel(lead: Lead): string {
   if (!lead.assigned_membership_id) return ''
   return members.value.find(member => member.id === lead.assigned_membership_id)?.label ?? 'Przypisany pracownik'
 }
+function categoryLabel(categoryId: string): string {
+  return categories.value.find(category => category.id === categoryId)?.label ?? 'Nieaktywna kategoria'
+}
 async function load(): Promise<void> {
   const params = new URLSearchParams({ page: String(page.value), per_page: '25' })
   if (query.value.trim()) params.set('q', query.value.trim())
   if (filter.value) params.set('status', filter.value)
   if (assignedMembershipId.value) params.set('assigned_membership_id', assignedMembershipId.value)
   if (sourceCodeFilter.value.trim()) params.set('source_code', sourceCodeFilter.value.trim())
+  if (categoryFilter.value) params.set('requested_category_id', categoryFilter.value)
   if (createdFromFilter.value) params.set('created_from', createdFromFilter.value)
   if (createdToFilter.value) params.set('created_to', createdToFilter.value)
   if (followUpFilter.value === 'overdue') params.set('overdue', 'true')
@@ -122,7 +128,7 @@ function search(): void { page.value = 1; void run(load) }
 function changePage(delta: number): void { page.value += delta; void run(load) }
 function openForm(edit: boolean): void {
   editing.value = edit
-  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '', next_follow_up_at: localDateTimeValue(selected.value.next_follow_up_at) } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' }
+  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', requested_category_id: selected.value.requested_category_id ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '', next_follow_up_at: localDateTimeValue(selected.value.next_follow_up_at) } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' }
   formOpen.value = true
 }
 async function post(path: string, payload: Record<string, unknown>, version?: number): Promise<Lead> {
@@ -137,7 +143,7 @@ async function post(path: string, payload: Record<string, unknown>, version?: nu
 }
 function saveLead(): void {
   void run(async () => {
-    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null }
+    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
     const lead = editing.value && selected.value
       ? (await api<Lead>(base + '/' + selected.value.id, { method: 'PATCH', headers: { 'If-Match': '"v' + selected.value.version + '"' }, body: JSON.stringify(payload) })).data
@@ -182,6 +188,8 @@ onMounted(() => {
   if (!can('sales_leads.view')) return
   void run(async () => {
     await load()
+    try { categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data }
+    catch (caught: unknown) { error.value = fail(caught) }
     if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
       try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
       catch (caught: unknown) { error.value = fail(caught) }
@@ -326,6 +334,19 @@ onMounted(() => {
               maxlength="40"
             >
           </label>
+          <label v-if="categories.length">
+            Filtruj według kategorii
+            <select v-model="categoryFilter">
+              <option value="">Wszystkie kategorie</option>
+              <option
+                v-for="category in categories"
+                :key="category.id"
+                :value="category.id"
+              >
+                {{ category.label }}
+              </option>
+            </select>
+          </label>
           <label>
             Dodano od
             <input
@@ -427,6 +448,19 @@ onMounted(() => {
               v-model="form.source_code"
               maxlength="40"
             >
+          </label>
+          <label v-if="categories.length">
+            Kategoria prawa jazdy
+            <select v-model="form.requested_category_id">
+              <option value="">Nie określono</option>
+              <option
+                v-for="category in categories"
+                :key="category.id"
+                :value="category.id"
+              >
+                {{ category.label }}
+              </option>
+            </select>
           </label>
           <label>
             Następny kontakt
@@ -546,6 +580,9 @@ onMounted(() => {
           </p>
           <p v-if="selected.source_code">
             Źródło zapytania: {{ selected.source_code }}
+          </p>
+          <p v-if="selected.requested_category_id">
+            Kategoria prawa jazdy: {{ categoryLabel(selected.requested_category_id) }}
           </p>
           <p>
             Dodano do CRM: {{ formatDateTime(selected.created_at) }}
