@@ -53,3 +53,25 @@ DB::transaction(function () use ($membership): void {
         'updated_at' => now(),
     ]);
 });
+
+$timestampArguments = array_slice($argv, 2);
+if (count($timestampArguments) % 2 !== 0) {
+    throw new RuntimeException('Lead timestamp fixture requires ID/date pairs.');
+}
+foreach (array_chunk($timestampArguments, 2) as [$leadId, $timestamp]) {
+    if (! Str::isUuid($leadId)) {
+        throw new RuntimeException('Synthetic lead ID required.');
+    }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $timestamp, new DateTimeZone('UTC'));
+    $dateErrors = DateTimeImmutable::getLastErrors();
+    if ($date === false || ($dateErrors !== false && ($dateErrors['warning_count'] > 0 || $dateErrors['error_count'] > 0))) {
+        throw new RuntimeException('Synthetic lead timestamp must use Y-m-d H:i:s.');
+    }
+    $updated = DB::table('sales_leads')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('id', $leadId)
+        ->update(['created_at' => $date->format('Y-m-d H:i:sP')]);
+    if ($updated !== 1) {
+        throw new RuntimeException('Synthetic lead was not found in the owner organization.');
+    }
+}
