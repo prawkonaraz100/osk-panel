@@ -131,6 +131,7 @@ list:
     unresolved: Przypisany pracownik
     source: same_as_lead_details
   row_follow_up:
+    omit_when_withdrawn: true
     field: next_follow_up_at
     label: Następny kontakt
     format: same_as_lead_details
@@ -345,6 +346,7 @@ detail:
     replay_mutations: false
   sections: [contact, requested_course, assignment, pipeline_status, follow_up_tasks, activity_timeline, consent_evidence]
   contact_actions:
+    withdrawn: suppress_contact_links_and_follow_up_controls_keep_history
     phone:
       scheme: tel
       normalization: strip_non_digits_preserve_leading_plus
