@@ -482,3 +482,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks exact query, active filters, generic message exclusion and clearing search"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Filter tasks by assigned employee before applying date, status, title search and order"
+    domain_data: existing task assigned_membership_id and sales member labels
+    api_use_case: existing GET /sales/members and GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks two employees, counts, dates, search, ordering and reset"
+    status: IMPLEMENTED

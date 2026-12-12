@@ -188,10 +188,19 @@ const taskFilter = ref<'all' | 'open' | 'today' | 'tomorrow' | 'next7' | 'overdu
 function isOverdueTask(task: Task): boolean {
   return task.status === 'open' && Date.parse(task.due_at) < now.value
 }
+const taskEmployee = ref('')
+const taskEmployees = computed(() => {
+  const assigned = new Set(tasks.value.map(task => task.assigned_membership_id))
+  return members.value.filter(member => assigned.has(member.id) || member.id === taskEmployee.value)
+})
+const employeeTasks = computed(() => taskEmployee.value
+  ? tasks.value.filter(task => task.assigned_membership_id === taskEmployee.value)
+  : tasks.value)
 const taskSearch = ref('')
 const taskQuery = computed(() => taskSearch.value.trim().toLocaleLowerCase('pl-PL'))
 function showAllTasks() {
   taskFilter.value = 'all'
+  taskEmployee.value = ''
   taskSearch.value = ''
 }
 const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
@@ -202,7 +211,7 @@ const datedTasks = computed(() => {
   const tomorrow = midnight(1)
   const afterTomorrow = midnight(2)
   const end = midnight(7)
-  const next7 = tasks.value.filter(task => {
+  const next7 = employeeTasks.value.filter(task => {
     const due = Date.parse(task.due_at)
     return task.status === 'open' && due >= today.getTime() && due < end
   })
@@ -216,11 +225,11 @@ const datedTasks = computed(() => {
   }
 })
 const tasksByState = computed(() => ({
-  all: tasks.value,
-  open: tasks.value.filter(task => task.status === 'open'),
-  overdue: tasks.value.filter(isOverdueTask),
-  completed: tasks.value.filter(task => task.status === 'completed'),
-  cancelled: tasks.value.filter(task => task.status === 'cancelled'),
+  all: employeeTasks.value,
+  open: employeeTasks.value.filter(task => task.status === 'open'),
+  overdue: employeeTasks.value.filter(isOverdueTask),
+  completed: employeeTasks.value.filter(task => task.status === 'completed'),
+  cancelled: employeeTasks.value.filter(task => task.status === 'cancelled'),
 }))
 const filteredTasks = computed(() => {
   const filter = taskFilter.value
@@ -1238,6 +1247,22 @@ async function retryLookup(key: Lookup): Promise<void> {
             >
               Wyczyść wyszukiwanie
             </button>
+            <label v-if="tasksLoaded && taskEmployees.length">
+              Filtruj według pracownika
+              <select
+                v-model="taskEmployee"
+                :disabled="busy"
+              >
+                <option value="">Wszyscy pracownicy</option>
+                <option
+                  v-for="member in taskEmployees"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
+              </select>
+            </label>
             <label v-if="tasksLoaded">
               Stan zadań
               <select
