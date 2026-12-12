@@ -306,3 +306,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks exclusive pressed state, styling, pending edits, submitted filters, shortcuts and reset"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show new leads in one click and clear only their stage filter"
+    domain_data: existing list parameters only
+    api_use_case: existing GET /sales/leads with optional status
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks mixed stages, filter removal, applied criteria, pagination and count"
+    status: IMPLEMENTED

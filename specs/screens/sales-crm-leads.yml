@@ -166,6 +166,13 @@ list:
     unfiltered: Brak leadów.
     filtered: Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.
     criteria_source: last_successful_list_request
+  new_leads_shortcut:
+    show_label: Pokaż nowe leady
+    clear_label: Pokaż wszystkie etapy
+    status: new
+    resets_page_to: 1
+    preserves: [other_applied_filters, sort, direction, per_page]
+    sync_stage_after_success: true
   active_follow_up_indicator:
     source: last_successful_list_request
     states: [all, overdue, upcoming]
