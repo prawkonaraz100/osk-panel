@@ -189,24 +189,30 @@ function isOverdueTask(task: Task): boolean {
   return task.status === 'open' && Date.parse(task.due_at) < now.value
 }
 const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
-const filteredTasks = computed(() => {
-  if (taskFilter.value === 'all') return tasks.value
-  if (taskFilter.value === 'today' || taskFilter.value === 'tomorrow') {
-    const day = new Date(now.value)
-    if (taskFilter.value === 'tomorrow') day.setDate(day.getDate() + 1)
-    const targetDate = day.toDateString()
-    return tasks.value.filter(task => task.status === 'open' && new Date(task.due_at).toDateString() === targetDate)
-  }
-  if (taskFilter.value === 'next7') {
-    const start = new Date(now.value)
-    start.setHours(0, 0, 0, 0)
-    const end = new Date(start)
-    end.setDate(end.getDate() + 7)
-    return tasks.value.filter(task => {
+const datedTasks = computed(() => {
+  const today = new Date(now.value)
+  today.setHours(0, 0, 0, 0)
+  const midnight = (offset: number) => new Date(today).setDate(today.getDate() + offset)
+  const tomorrow = midnight(1)
+  const afterTomorrow = midnight(2)
+  const end = midnight(7)
+  const next7 = tasks.value.filter(task => {
+    const due = Date.parse(task.due_at)
+    return task.status === 'open' && due >= today.getTime() && due < end
+  })
+  return {
+    today: next7.filter(task => Date.parse(task.due_at) < tomorrow),
+    tomorrow: next7.filter(task => {
       const due = Date.parse(task.due_at)
-      return task.status === 'open' && due >= start.getTime() && due < end.getTime()
-    })
+      return due >= tomorrow && due < afterTomorrow
+    }),
+    next7,
   }
+})
+const filteredTasks = computed(() => {
+  const filter = taskFilter.value
+  if (filter === 'all') return tasks.value
+  if (filter === 'today' || filter === 'tomorrow' || filter === 'next7') return datedTasks.value[filter]
   if (taskFilter.value === 'overdue') return tasks.value.filter(isOverdueTask)
   return tasks.value.filter(task => task.status === taskFilter.value)
 })
@@ -1203,9 +1209,9 @@ async function retryLookup(key: Lookup): Promise<void> {
               >
                 <option value="all">Wszystkie</option>
                 <option value="open">Otwarte</option>
-                <option value="today">Na dziś</option>
-                <option value="tomorrow">Na jutro</option>
-                <option value="next7">Najbliższe 7 dni</option>
+                <option value="today">Na dziś ({{ datedTasks.today.length }})</option>
+                <option value="tomorrow">Na jutro ({{ datedTasks.tomorrow.length }})</option>
+                <option value="next7">Najbliższe 7 dni ({{ datedTasks.next7.length }})</option>
                 <option value="overdue">Zaległe</option>
                 <option value="completed">Wykonane</option>
                 <option value="cancelled">Anulowane</option>
