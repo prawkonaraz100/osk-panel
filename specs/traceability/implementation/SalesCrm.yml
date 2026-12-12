@@ -562,3 +562,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_conversion_is_explicit_atomic_and_tenant_scoped
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
+    requirement: A06 authorize HTTP retries and prevent repeated writes or reuse with different input
+    domain_data: existing sales leads, students and idempotency records
+    api_use_case: sales.leads.create and sales.leads.convert
+    permission: existing creation, assignment and conversion permissions
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_http_create_and_convert_retries_require_current_permissions_and_do_not_repeat_writes
+    status: IMPLEMENTED
