@@ -538,3 +538,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks two consecutive enquiries, successful task creation and repeated duplicate lookup"
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Office journey continues on the same enrollment through attendance, credited theory and practice, and an in-training card PDF"
+    domain_data: existing student, course, sessions, ledger and formal training card
+    api_use_case: existing training and document commands
+    permission: isolated test owner with existing scopes
+    ui: student course, calendar and formal documents
+    acceptance_test: "Chromium verifies the same course after a partial payment, 45 theory minutes, 60 practice minutes and PDF download"
+    status: IMPLEMENTED
