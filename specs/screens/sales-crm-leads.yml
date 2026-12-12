@@ -256,6 +256,12 @@ list:
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
 detail:
+  selection_failure:
+    retry_label: Ponów pobieranie szczegółów
+    target: same_selected_lead_id
+    preserves: [list_rows, applied_filters, pending_edits, sort, page, per_page]
+    clear_on: [new_selection, open_form, successful_retry]
+    replay_mutations: false
   sections: [contact, requested_course, assignment, pipeline_status, follow_up_tasks, activity_timeline, consent_evidence]
   contact_actions:
     phone:
