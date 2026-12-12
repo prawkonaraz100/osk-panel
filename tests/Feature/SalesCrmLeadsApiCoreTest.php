@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Symfony\Component\Process\Process;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
@@ -625,6 +626,93 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
         $this->assertSame('enrolled', $converted['status']);
         $this->assertSame($before[0] + 1, DB::table('students')->count());
+    }
+
+    public function test_two_staff_converting_the_same_lead_concurrently_create_one_student(): void
+    {
+        $first = FoundationSchema::actor(false);
+        $second = FoundationSchema::actor(false);
+        $org = $first['organization_id'];
+        DB::table('organization_memberships')->where('id', $second['membership_id'])->update(['organization_id' => $org]);
+        foreach ([$first, $second] as $staff) {
+            foreach (['sales_leads.view', 'sales_leads.convert', 'students.create'] as $permission) {
+                FoundationSchema::grant($staff['membership_id'], $permission, ['organization']);
+            }
+        }
+        FoundationSchema::grant($first['membership_id'], 'sales_leads.create', ['organization']);
+        $lead = app(SalesLeadService::class)->create($first['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Testowa',
+            'email' => 'race@example.test',
+        ], (string) Str::uuid7());
+
+        $workers = [];
+        $keys = [(string) Str::uuid7(), (string) Str::uuid7()];
+        $this->assertNotSame($keys[0], $keys[1]);
+        try {
+            // Hold the common lock until both commands are demonstrably queued in PostgreSQL.
+            DB::beginTransaction();
+            DB::table('organizations')->where('id', $org)->lockForUpdate()->firstOrFail();
+            foreach ([$first, $second] as $i => $staff) {
+                $worker = new Process([PHP_BINARY, base_path('tests/Support/sales-conversion-worker.php')], base_path(), ['APP_ENV' => 'testing']);
+                $worker->setInput(json_encode([
+                    'connection' => DB::connection()->getConfig(),
+                    'lead' => $lead['id'],
+                    'session' => $staff['session_id'],
+                    'key' => $keys[$i],
+                ], JSON_THROW_ON_ERROR));
+                $worker->start();
+                $workers[] = $worker;
+            }
+            $deadline = microtime(true) + 20;
+            do {
+                foreach ($workers as $worker) {
+                    if (! $worker->isRunning()) {
+                        $this->fail('Worker exited before barrier: '.$worker->getErrorOutput().$worker->getOutput());
+                    }
+                }
+                DB::selectOne('select pg_stat_clear_snapshot()');
+                $waiting = DB::table('pg_stat_activity')->whereIn('application_name', $keys)
+                    ->where('wait_event_type', 'Lock')->where('query', 'like', '%organizations%')
+                    ->distinct()->count('pid');
+                if ($waiting === 2) {
+                    break;
+                }
+                usleep(20000);
+            } while (microtime(true) < $deadline);
+            $this->assertSame(2, $waiting, 'Both staff sessions must overlap before releasing the lock.');
+            DB::commit();
+
+            $results = [];
+            foreach ($workers as $worker) {
+                $this->assertSame(0, $worker->wait(), $worker->getErrorOutput().$worker->getOutput());
+                $results[] = json_decode($worker->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+            }
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            foreach ($workers as $worker) {
+                $worker->stop(1);
+            }
+        }
+
+        $this->assertEqualsCanonicalizing([200, 409], array_column($results, 'status'), json_encode($results, JSON_THROW_ON_ERROR));
+        $responses = array_column($results, 'body', 'status');
+        $this->assertSame('RESOURCE_VERSION_CONFLICT', $responses[409]['error']['code']);
+        $student = DB::table('students')->sole();
+        $row = DB::table('sales_leads')->where('id', $lead['id'])->sole();
+        $this->assertSame($org, $student->organization_id);
+        $this->assertSame($student->id, $responses[200]['converted_student_id']);
+        $this->assertSame($student->id, $row->converted_student_id);
+        $this->assertSame('enrolled', $row->status);
+        $this->assertSame(2, (int) $row->version);
+        $this->assertSame(1, DB::table('sales_lead_lifecycle_events')->where('sales_lead_id', $lead['id'])->where('to_status', 'enrolled')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $org)->where('action', 'sales_lead.converted')->count());
+        foreach (['domain_events', 'outbox_messages'] as $table) {
+            $this->assertSame(1, DB::table($table)->where('organization_id', $org)->where('event_type', 'sales_lead.converted')->count());
+        }
+        $this->assertSame(1, DB::table('idempotency_records')->whereIn('idempotency_key', $keys)->count());
     }
 
     public function test_http_create_and_convert_retries_require_current_permissions_and_do_not_repeat_writes(): void
