@@ -18,6 +18,8 @@ const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
+const pageSizes = [10, 25, 50]
+const leadsPerPage = ref(25)
 const resultOffset = ref(0)
 const appliedFilterCount = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
@@ -92,7 +94,7 @@ async function load(): Promise<void> {
   else if (followUpFilter.value === 'upcoming') params.set('overdue', 'false')
   const filterCount = params.size
   params.set('page', String(page.value))
-  params.set('per_page', '25')
+  params.set('per_page', String(leadsPerPage.value))
   params.set('sort', sort.value)
   params.set('direction', direction.value)
   await fetchList(params, filterCount)
@@ -100,6 +102,7 @@ async function load(): Promise<void> {
 async function fetchList(params: URLSearchParams, filterCount: number): Promise<void> {
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
   const { page: resultPage, per_page: pageSize } = result.data.meta
+  leadsPerPage.value = pageSize
   appliedParams = params
   page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
@@ -159,6 +162,16 @@ function goToPage(targetPage: number): void {
   const params = new URLSearchParams(appliedParams)
   params.set('page', String(targetPage))
   void run(() => fetchList(params, appliedFilterCount.value))
+}
+async function changePageSize(event: Event): Promise<void> {
+  const select = event.target as HTMLSelectElement
+  const size = Number(select.value)
+  if (busy.value || !pageSizes.includes(size) || size === leadsPerPage.value) return
+  const params = new URLSearchParams(appliedParams)
+  params.set('page', '1')
+  params.set('per_page', String(size))
+  await run(() => fetchList(params, appliedFilterCount.value))
+  select.value = String(leadsPerPage.value)
 }
 function openForm(edit: boolean): void {
   editing.value = edit
@@ -592,6 +605,22 @@ onMounted(() => {
               </span>
             </li>
           </ul>
+          <label>
+            Leadów na stronie
+            <select
+              :value="leadsPerPage"
+              :disabled="busy || !appliedParams.has('page')"
+              @change="changePageSize"
+            >
+              <option
+                v-for="size in pageSizes"
+                :key="size"
+                :value="size"
+              >
+                {{ size }}
+              </option>
+            </select>
+          </label>
           <p
             v-if="leads.length && !busy && !error"
             data-testid="sales-lead-range"

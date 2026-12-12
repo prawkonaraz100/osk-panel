@@ -90,6 +90,12 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  page_size:
+    label: Leadów na stronie
+    options: [10, 25, 50]
+    default: 25
+    resets_page_to: 1
+    preserves: [applied_filters, sort, direction]
   page_navigation:
     controls: [Pierwsza strona, Poprzednia, Następna, Ostatnia strona]
     preserve_last_successful_query_except_page: true
