@@ -78,7 +78,8 @@ const categories = ref<Category[]>([])
 const accountId = ref('')
 const categoryCode = ref('')
 const progress = ref<Progress | null>(null)
-const loading = ref(false)
+const loading = ref(true)
+let requestVersion = 0
 const error = ref('')
 
 const basicTopics = computed(() => progress.value?.topics.filter((topic) => topic.group === 'basic') ?? [])
@@ -116,6 +117,8 @@ async function loadSelectors(): Promise<void> {
 
 async function loadProgress(): Promise<void> {
   if (!accountId.value || !categoryCode.value) return
+  const version = ++requestVersion
+  progress.value = null
   loading.value = true
   error.value = ''
   try {
@@ -123,14 +126,19 @@ async function loadProgress(): Promise<void> {
       learning_account_id: accountId.value,
       category: categoryCode.value,
     })
-    progress.value = (
+    const result = (
       await api<Progress>(`/api/v1/students/${props.studentId}/progress?${query.toString()}`)
     ).data
+    if (version !== requestVersion) return
+    if (result.learning_account_id !== accountId.value || result.category_code !== categoryCode.value) {
+      error.value = 'Otrzymano postęp dla innego konta lub kategorii. Odśwież dane.'
+      return
+    }
+    progress.value = result
   } catch (caught: unknown) {
-    progress.value = null
-    handleError(caught)
+    if (version === requestVersion) handleError(caught)
   } finally {
-    loading.value = false
+    if (version === requestVersion) loading.value = false
   }
 }
 
@@ -189,11 +197,27 @@ function handleError(caught: unknown): void {
       </div>
     </div>
 
+    <div v-if="error">
+      <p
+        class="progress-message error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <button
+        type="button"
+        class="button ghost"
+        @click="accountId && categoryCode ? loadProgress() : loadSelectors()"
+      >
+        Ponów pobieranie postępu
+      </button>
+    </div>
     <p
-      v-if="error"
-      class="progress-message error"
+      v-else-if="loading"
+      class="progress-message"
+      role="status"
     >
-      {{ error }}
+      Pobieranie postępu…
     </p>
     <p
       v-else-if="!accounts.length"
@@ -202,10 +226,10 @@ function handleError(caught: unknown): void {
       Kursant nie ma jeszcze aktywnego konta nauki.
     </p>
     <p
-      v-else-if="loading && !progress"
+      v-else-if="!categories.length"
       class="progress-message"
     >
-      Pobieranie postępu…
+      Brak aktywnej kategorii do wyświetlenia postępu.
     </p>
 
     <template v-if="progress">

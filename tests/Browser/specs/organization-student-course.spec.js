@@ -476,3 +476,56 @@ test('course completion is blocked by unmet theory and practical requirements an
   expect(await persistedRequirements.json()).toEqual(requirements)
   expect(await (await page.request.get(coursePath)).json()).toMatchObject({ id: courseId, training_stage: 'unassigned', version: course.version })
 })
+
+test('learning progress ignores a late category response and rejects the wrong account', async ({ page }) => {
+  await registerOwner(page, 'progress-selection')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Postep')
+  const created = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const student = await (await created).json()
+  await expect(page.getByRole('heading', { name: 'Maria Postep' })).toBeVisible()
+  const path = '/api/v1/students/' + student.id
+  const account = '00000000-0000-4000-8000-000000000001'
+  await page.route(url => url.pathname === path + '/learning-accounts', route => route.fulfill({
+    json: [{ id: account, login_identifier: 'postep@example.test', language_code: 'pl', status: 'active' }],
+  }))
+  let release
+  const blocked = new Promise(resolve => { release = resolve })
+  let mismatch = false
+  await page.route(url => url.pathname === path + '/progress', async route => {
+    const category = new URL(route.request().url()).searchParams.get('category')
+    if (category === 'B') await blocked
+    await route.fulfill({ json: {
+      learning_account_id: mismatch ? 'other' : account, category_code: category, projection_state: 'ready',
+      tests: { passed_count: category === 'B' ? 12 : 34, failed_count: 0, passed_percent: 100, failed_percent: 0 },
+      questions: {}, handbook: {}, lectures: {}, topics: [],
+    } })
+  })
+  const isB = request => {
+    const url = new URL(request.url())
+    return url.pathname === path + '/progress' && url.searchParams.get('category') === 'B'
+  }
+  const first = page.waitForRequest(isB)
+  await page.getByRole('tab', { name: 'Postęp', exact: true }).click()
+  await first
+  const panel = page.locator('.progress-panel')
+  const passed = panel.locator('.progress-card').filter({ hasText: 'Zdane testy' }).first().locator('strong')
+  const category = panel.getByLabel('Kategoria', { exact: true })
+  await category.selectOption('C')
+  await expect(passed).toHaveText('34')
+  const finished = page.waitForEvent('requestfinished', isB)
+  release()
+  await finished
+  await expect(category).toHaveValue('C')
+  await expect(passed).toHaveText('34')
+  mismatch = true
+  await category.selectOption('B')
+  await expect(panel.getByRole('alert')).toContainText('innego konta lub kategorii')
+  await expect(passed).toHaveCount(0)
+  mismatch = false
+  await panel.getByRole('button', { name: 'Ponów pobieranie postępu' }).click()
+  await expect(passed).toHaveText('12')
+})

@@ -10,3 +10,11 @@ changed_scope:
     ui: resources/js/modules/StudentProgress/StudentProgressPanel.vue mounted as the Postęp tab on /kursanci/{student_id}
     acceptance_test: Tests\\Feature\\StudentProgressCoreTest + Tests\\Unit\\StudentProgressUiContractTest
     status: IMPLEMENTED
+  - evidence: specs/design/student-progress.yml + specs/screens/student-progress.yml
+    requirement: Reject mismatched account or category and ignore obsolete progress responses
+    domain_data: existing student, account and category projection
+    api_use_case: students.progress
+    permission: students.progress.view
+    ui: resources/js/modules/StudentProgress/StudentProgressPanel.vue
+    acceptance_test: tests/Browser/specs/organization-student-course.spec.js delayed category and mismatched account
+    status: IMPLEMENTED

@@ -179,3 +179,9 @@ remaining_gaps:
   - date_filters
   - exact_lecture_774_unit_semantics
   - multiple_learning_account_behavior
+
+selection_integrity:
+  require_exact_response_account_and_category: true
+  ignore_superseded_requests: true
+  stale_selection_metrics_while_loading: hidden
+  retry: current_selection_only
