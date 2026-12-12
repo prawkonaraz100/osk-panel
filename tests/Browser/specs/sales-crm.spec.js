@@ -1290,4 +1290,56 @@ test.describe('sales CRM local task dates', () => {
     await expect(tasks).toContainText(['Ósmy dzień', 'Siódmy dzień'])
     await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 4 · W tym zaległe: 2')
   })
+
+  test('task employee scopes dates and counts while preserving search and order', async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+    await page.clock.install({ time: new Date('2030-01-15T12:00:00+01:00') })
+    const members = [{ id: 'a', label: 'Anna Testowa' }, { id: 'b', label: 'Jan Testowy' }]
+    await page.route('**/api/v1/sales/members', route => route.fulfill({ json: { data: members } }))
+    const data = [
+      ['a', 'Telefon rano', '15T09:00'],
+      ['a', 'Oferta', '15T15:00'],
+      ['a', 'Spotkanie', '16T10:00'],
+      ['b', 'Telefon wieczorem', '15T18:00'],
+    ].map(([employee, title, due], index) => ({
+      id: String(index), title, due_at: '2030-01-' + due + ':00+01:00',
+      assigned_membership_id: employee, status: 'open', version: 1,
+    }))
+    await page.route('**/api/v1/sales/leads/*/tasks', route => route.fulfill({ json: { data } }))
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Ewa')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Kontaktowa')
+    await page.getByLabel('E-mail', { exact: true }).fill('kontaktowa@example.test')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    const details = page.getByRole('region', { name: 'Szczegóły leada' })
+    const tasks = details.getByRole('listitem').filter({ hasText: 'Opiekun:' })
+    const employee = details.getByLabel('Filtruj według pracownika')
+    const state = details.getByLabel('Stan zadań')
+    const order = details.getByLabel('Kolejność zadań')
+    const search = details.getByRole('searchbox', { name: 'Szukaj w zadaniach' })
+    await expect(tasks).toHaveCount(4)
+    await employee.selectOption('a')
+    await expect(tasks).toHaveCount(3)
+    await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 3 · W tym zaległe: 1')
+    await state.selectOption({ label: 'Na dziś (2)' })
+    await order.selectOption('desc')
+    await expect(tasks).toContainText(['Oferta', 'Telefon rano'])
+    await search.fill('oferta')
+    await expect(details.getByTestId('lead-task-results')).toHaveText('Wyświetlono 1 z 4 zadań')
+    await employee.selectOption('b')
+    await expect(tasks).toHaveCount(0)
+    await expect(state.locator('option[value="today"]')).toHaveText('Na dziś (1)')
+    await details.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click()
+    await expect(employee).toHaveValue('b')
+    await expect(tasks).toHaveCount(1)
+    await expect(tasks).toContainText(['Telefon wieczorem'])
+    await state.selectOption('overdue')
+    await details.getByRole('button', { name: 'Pokaż wszystkie zadania' }).click()
+    await expect(employee).toHaveValue('')
+    await expect(state).toHaveValue('all')
+    await expect(order).toHaveValue('desc')
+    await expect(tasks).toHaveCount(4)
+  })
 })
