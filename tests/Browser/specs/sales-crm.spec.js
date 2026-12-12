@@ -57,6 +57,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   expect((await created).status()).toBe(201)
   await expect(page.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Źródło zapytania: web')
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Preferowany kontakt: SMS')
   await page.getByRole('button', { name: 'Edytuj dane' }).click()
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('email')
