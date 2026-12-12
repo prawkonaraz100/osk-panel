@@ -13,7 +13,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [as_of, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_assignee]
+                required: [as_of, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_category, by_assignee]
                 properties:
                   as_of: { type: string, format: date-time }
                   total: { type: integer, minimum: 0 }
@@ -35,6 +35,16 @@ paths:
                       required: [source_code, total]
                       properties:
                         source_code: { type: [string, 'null'] }
+                        total: { type: integer, minimum: 0 }
+                  by_category:
+                    type: array
+                    items:
+                      type: object
+                      required: [requested_category_id, code, label, total]
+                      properties:
+                        requested_category_id: { type: [string, 'null'], format: uuid }
+                        code: { type: [string, 'null'] }
+                        label: { type: [string, 'null'] }
                         total: { type: integer, minimum: 0 }
                   by_assignee:
                     type: array
