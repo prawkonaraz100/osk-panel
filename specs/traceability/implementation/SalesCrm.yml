@@ -474,3 +474,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks button visibility, blank input, restored results, counts, active filters and descending order"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the original trimmed query beside the clear action when task search has no matches in the current view"
+    domain_data: existing task title, status and due_at
+    api_use_case: existing GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks exact query, active filters, generic message exclusion and clearing search"
+    status: IMPLEMENTED

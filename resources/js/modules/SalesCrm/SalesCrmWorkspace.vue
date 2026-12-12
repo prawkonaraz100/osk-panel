@@ -1222,6 +1222,13 @@ async function retryLookup(key: Lookup): Promise<void> {
                 :disabled="busy"
               >
             </label>
+            <p
+              v-if="tasksLoaded && tasks.length && taskQuery && !visibleTasks.length"
+              role="status"
+              style="overflow-wrap: anywhere"
+            >
+              W tym widoku nie znaleziono zadań dla frazy „{{ taskSearch.trim() }}”.
+            </p>
             <button
               v-if="tasksLoaded && tasks.length && taskQuery"
               type="button"
@@ -1265,7 +1272,7 @@ async function retryLookup(key: Lookup): Promise<void> {
             >
               Wyświetlono {{ visibleTasks.length }} z {{ tasks.length }} {{ tasks.length === 1 ? 'zadania' : 'zadań' }}
             </p>
-            <p v-if="tasksLoaded && !visibleTasks.length">
+            <p v-if="tasksLoaded && !visibleTasks.length && (!tasks.length || !taskQuery)">
               {{ !tasks.length ? 'Brak zadań kontaktowych.' : 'Brak zadań w wybranym widoku.' }}
             </p>
             <button
