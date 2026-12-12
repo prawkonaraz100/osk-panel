@@ -73,6 +73,7 @@ paths:
           style: form
           explode: true
         - { name: assigned_membership_id, in: query, schema: { type: string, format: uuid } }
+        - { name: source_code, in: query, description: Case-insensitive exact match against the lead source code, schema: { type: string, maxLength: 40 } }
         - { name: overdue, in: query, schema: { type: boolean } }
       responses:
         '200':
