@@ -67,7 +67,11 @@ final class SalesLeadController
         Validator::make(['requested_category_id' => $request->query('requested_category_id')], [
             'requested_category_id' => ['sometimes', 'nullable', 'uuid'],
         ])->validate();
+        Validator::make(['preferred_contact_channel' => $request->query('preferred_contact_channel')], [
+            'preferred_contact_channel' => ['sometimes', 'nullable', 'string', 'in:phone,email,sms'],
+        ])->validate();
         $requestedCategoryId = $this->nullableQuery($request, 'requested_category_id');
+        $preferredContactChannel = $this->nullableQuery($request, 'preferred_contact_channel');
         $overdue = $request->query('overdue');
         if ($overdue !== null && ! in_array($overdue, [true, false, 0, 1, '0', '1', 'true', 'false'], true)) {
             throw ValidationException::withMessages(['overdue' => ['Overdue must be a boolean.']]);
@@ -107,6 +111,7 @@ final class SalesLeadController
             $dateFilters['created_from'],
             $dateFilters['created_to'],
             $requestedCategoryId,
+            $preferredContactChannel,
         ));
     }
 

@@ -24,6 +24,7 @@ const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
 const sourceCodeFilter = ref('')
 const categoryFilter = ref('')
+const contactChannelFilter = ref('')
 const createdFromFilter = ref(''), createdToFilter = ref('')
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
@@ -81,6 +82,7 @@ async function load(): Promise<void> {
   if (assignedMembershipId.value) params.set('assigned_membership_id', assignedMembershipId.value)
   if (sourceCodeFilter.value.trim()) params.set('source_code', sourceCodeFilter.value.trim())
   if (categoryFilter.value) params.set('requested_category_id', categoryFilter.value)
+  if (contactChannelFilter.value) params.set('preferred_contact_channel', contactChannelFilter.value)
   if (createdFromFilter.value) params.set('created_from', createdFromFilter.value)
   if (createdToFilter.value) params.set('created_to', createdToFilter.value)
   if (followUpFilter.value === 'overdue') params.set('overdue', 'true')
@@ -345,6 +347,15 @@ onMounted(() => {
               >
                 {{ category.label }}
               </option>
+            </select>
+          </label>
+          <label>
+            Filtruj według kanału kontaktu
+            <select v-model="contactChannelFilter">
+              <option value="">Wszystkie kanały</option>
+              <option value="phone">Telefon</option>
+              <option value="email">E-mail</option>
+              <option value="sms">SMS</option>
             </select>
           </label>
           <label>

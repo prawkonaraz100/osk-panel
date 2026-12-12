@@ -146,3 +146,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
     acceptance_test: "PostgreSQL feature test verifies selected and unselected channel counts and excludes another organization's leads; Chromium verifies E-mail and Nie podano labels in the existing synthetic lead flow"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Sales CRM lead register filters enquiries by the existing preferred contact channel (phone, email or SMS), clears the filter without narrowing results, rejects unsupported values and remains tenant-scoped"
+    domain_data: sales_leads.preferred_contact_channel
+    api_use_case: existing GET /sales/leads?preferred_contact_channel
+    permission: existing sales_leads.view; existing active-organization tenant predicate; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "PostgreSQL feature test verifies phone/email/SMS exact matches and excludes another organization's lead; Chromium verifies email/SMS query parameters, results, clear behavior and 422 for an unsupported value"
+    status: IMPLEMENTED

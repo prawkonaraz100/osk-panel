@@ -115,6 +115,50 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame('web', $listed['data'][0]['source_code']);
     }
 
+    public function test_lead_list_filters_by_preferred_contact_channel_without_cross_tenant_leaks(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach ([$actor, $other] as $member) {
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $phoneLead = $service->create($actor['session_id'], [
+            'first_name' => 'Anna', 'last_name' => 'Telefon', 'email' => 'anna.phone@example.test',
+            'preferred_contact_channel' => 'phone',
+        ], (string) Str::uuid7());
+        $emailLead = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa', 'last_name' => 'E-mail', 'email' => 'ewa.email@example.test',
+            'preferred_contact_channel' => 'email',
+        ], (string) Str::uuid7());
+        $smsLead = $service->create($actor['session_id'], [
+            'first_name' => 'Jan', 'last_name' => 'SMS', 'email' => 'jan.sms@example.test',
+            'preferred_contact_channel' => 'sms',
+        ], (string) Str::uuid7());
+        $service->create($actor['session_id'], [
+            'first_name' => 'Ola', 'last_name' => 'Bez preferencji', 'email' => 'ola.none@example.test',
+        ], (string) Str::uuid7());
+        $service->create($other['session_id'], [
+            'first_name' => 'Obca', 'last_name' => 'Organizacja', 'email' => 'foreign.phone@example.test',
+            'preferred_contact_channel' => 'phone',
+        ], (string) Str::uuid7());
+
+        $phone = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, null, null, 'phone');
+        $email = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, null, null, 'email');
+        $sms = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, null, null, 'sms');
+        $all = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc');
+
+        $this->assertSame([$phoneLead['id']], array_column($phone['data'], 'id'));
+        $this->assertSame(1, $phone['meta']['total']);
+        $this->assertSame([$emailLead['id']], array_column($email['data'], 'id'));
+        $this->assertSame(1, $email['meta']['total']);
+        $this->assertSame([$smsLead['id']], array_column($sms['data'], 'id'));
+        $this->assertSame(1, $sms['meta']['total']);
+        $this->assertSame(4, $all['meta']['total']);
+    }
+
     public function test_lead_list_filters_requested_driving_category_and_updates_it_without_cross_tenant_leaks(): void
     {
         $actor = FoundationSchema::actor();
