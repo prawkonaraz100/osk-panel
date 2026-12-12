@@ -48,7 +48,7 @@ changed_scope:
     api_use_case: GET /sales/leads?overdue=true|false or omitted
     permission: sales_leads.view with active organization membership; existing tenant predicate remains authoritative
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
-    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_list_distinguishes_overdue_and_upcoming_follow_ups_without_leaking_tenants + tests/Browser/specs/sales-crm.spec.js
+    acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_lead_list_distinguishes_overdue_and_upcoming_follow_ups_without_leaking_tenants + tests/Browser/specs/sales-crm.spec.js
     status: IMPLEMENTED
   - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + docs/sales-crm-leads-design.md
     requirement: tenant-scoped lead register can filter by the captured enquiry source without changing lead ownership, lifecycle or permissions
