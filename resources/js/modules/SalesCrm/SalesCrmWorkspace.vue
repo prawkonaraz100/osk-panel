@@ -164,6 +164,16 @@ function clearFilters(): void {
   page.value = 1
   void run(load)
 }
+function showOverdueContacts(): void {
+  void run(async () => {
+    const params = new URLSearchParams(appliedParams)
+    const filterCount = appliedFilterCount.value + (params.has('overdue') ? 0 : 1)
+    params.set('overdue', 'true')
+    params.set('page', '1')
+    await fetchList(params, filterCount)
+    followUpFilter.value = 'overdue'
+  })
+}
 function goToPage(targetPage: number): void {
   if (busy.value || targetPage < 1 || targetPage > lastPage.value || targetPage === page.value) return
   const params = new URLSearchParams(appliedParams)
@@ -583,6 +593,14 @@ onMounted(() => {
           <h2>
             Leady ({{ total }})
           </h2>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || !appliedParams.has('page')"
+            @click="showOverdueContacts"
+          >
+            Pokaż zaległe kontakty
+          </button>
           <p
             v-if="appliedFilterCount > 0"
             data-testid="sales-applied-filter-count"
