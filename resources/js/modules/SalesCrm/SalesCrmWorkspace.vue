@@ -44,7 +44,7 @@ function localDateTimeValue(value: string | null | undefined): string {
 }
 function phoneHref(value: string): string {
   const trimmed = value.trim()
-  const digits = trimmed.replace(/\\D/g, '')
+  const digits = trimmed.replace(/\D/g, '')
   if (!digits) return ''
   return `tel:${trimmed.startsWith('+') ? '+' : ''}${digits}`
 }
