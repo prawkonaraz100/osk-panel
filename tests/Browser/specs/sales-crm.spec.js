@@ -147,7 +147,19 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByLabel('Imię', { exact: true }).fill('Maria')
   await page.getByLabel('Nazwisko', { exact: true }).fill('Ponowne zapytanie')
   await page.getByLabel('Telefon', { exact: true }).fill('+48 500 123 456')
+  const secondCreated = responseFor(page, '/api/v1/sales/leads', 'POST')
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  const secondCreatedResponse = await secondCreated
+  expect(secondCreatedResponse.status()).toBe(201)
+  const secondCreatedBody = await secondCreatedResponse.json()
+  execFileSync('php', [
+    'tests/Browser/sales-crm-fixture.php',
+    owner.email,
+    createdBody.id,
+    '2030-01-10 12:00:00',
+    secondCreatedBody.id,
+    '2030-01-20 12:00:00',
+  ], { cwd: root, env: process.env })
   await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
   const leadRows = page.getByRole('region', { name: 'Lista leadów' }).locator('li button')
   const assigneeFilter = page.getByLabel('Przypisany opiekun')
@@ -194,6 +206,56 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await clearSourceResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  const createdFromFilter = page.getByLabel('Dodano od')
+  const createdToFilter = page.getByLabel('Dodano do')
+  await createdFromFilter.fill('2030-01-15')
+  await createdToFilter.fill('2030-01-31')
+  const boundedDateResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('created_from') === '2030-01-15'
+      && url.searchParams.get('created_to') === '2030-01-31'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await boundedDateResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
+  await createdToFilter.fill('')
+  const lowerBoundResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('created_from') === '2030-01-15'
+      && !url.searchParams.has('created_to')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await lowerBoundResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
+  await createdFromFilter.fill('')
+  await createdToFilter.fill('2030-01-10')
+  const upperBoundResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('created_from')
+      && url.searchParams.get('created_to') === '2030-01-10'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await upperBoundResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await createdToFilter.fill('')
+  const clearedDateResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('created_from')
+      && !url.searchParams.has('created_to')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await clearedDateResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  expect((await page.request.get('/api/v1/sales/leads?created_from=2030-01-31&created_to=2030-01-01')).status()).toBe(422)
+  expect((await page.request.get('/api/v1/sales/leads?created_from=2030-02-30')).status()).toBe(422)
   const followUpFilter = page.getByLabel('Termin kontaktu')
   await followUpFilter.selectOption('upcoming')
   const upcomingResponse = page.waitForResponse(response => {
