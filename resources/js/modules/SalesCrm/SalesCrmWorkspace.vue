@@ -164,14 +164,14 @@ function clearFilters(): void {
   page.value = 1
   void run(load)
 }
-function showOverdueContacts(): void {
+function showContacts(windowFilter: 'overdue' | 'upcoming'): void {
   void run(async () => {
     const params = new URLSearchParams(appliedParams)
     const filterCount = appliedFilterCount.value + (params.has('overdue') ? 0 : 1)
-    params.set('overdue', 'true')
+    params.set('overdue', String(windowFilter === 'overdue'))
     params.set('page', '1')
     await fetchList(params, filterCount)
-    followUpFilter.value = 'overdue'
+    followUpFilter.value = windowFilter
   })
 }
 function goToPage(targetPage: number): void {
@@ -597,9 +597,17 @@ onMounted(() => {
             type="button"
             class="button ghost"
             :disabled="busy || !appliedParams.has('page')"
-            @click="showOverdueContacts"
+            @click="showContacts('overdue')"
           >
             Pokaż zaległe kontakty
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || !appliedParams.has('page')"
+            @click="showContacts('upcoming')"
+          >
+            Pokaż nadchodzące kontakty
           </button>
           <p
             v-if="appliedFilterCount > 0"
