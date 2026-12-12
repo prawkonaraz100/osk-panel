@@ -107,7 +107,9 @@ onMounted(() => {
       </div>
     </div>
     <div v-else-if="hoursError">
-      <p role="alert">{{ hoursError }}</p>
+      <p role="alert">
+        {{ hoursError }}
+      </p>
       <button
         type="button"
         class="button ghost"
@@ -116,7 +118,9 @@ onMounted(() => {
         Ponów pobieranie godzin
       </button>
     </div>
-    <p v-else>Pobieranie godzin…</p>
+    <p v-else>
+      Pobieranie godzin…
+    </p>
     <h4>Egzaminy wewnętrzne</h4>
     <template v-if="attempts">
       <p
@@ -130,7 +134,9 @@ onMounted(() => {
       </p>
     </template>
     <div v-else-if="examError">
-      <p role="alert">{{ examError }}</p>
+      <p role="alert">
+        {{ examError }}
+      </p>
       <button
         type="button"
         class="button ghost"
@@ -139,6 +145,8 @@ onMounted(() => {
         Ponów pobieranie prób
       </button>
     </div>
-    <p v-else>Pobieranie prób…</p>
+    <p v-else>
+      Pobieranie prób…
+    </p>
   </section>
 </template>
