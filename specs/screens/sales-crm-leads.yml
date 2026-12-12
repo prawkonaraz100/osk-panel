@@ -90,6 +90,11 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  row_source:
+    field: source_code
+    label: Źródło zapytania
+    preserve_stored_case: true
+    omit_when_empty: true
   row_category:
     field: requested_category_id
     label: Kategoria prawa jazdy
