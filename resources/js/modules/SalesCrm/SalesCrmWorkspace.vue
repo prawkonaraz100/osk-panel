@@ -226,6 +226,9 @@ function showContacts(windowFilter: 'all' | 'overdue' | 'upcoming'): void {
     followUpFilter.value = windowFilter
   })
 }
+function refreshList(): void {
+  void run(() => fetchList(appliedParams.value))
+}
 function goToPage(targetPage: number): void {
   if (busy.value || targetPage < 1 || targetPage > lastPage.value || targetPage === page.value) return
   const params = new URLSearchParams(appliedParams.value)
@@ -645,6 +648,14 @@ onMounted(() => {
           <h2>
             Leady ({{ total }})
           </h2>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || !appliedParams.has('page')"
+            @click="refreshList"
+          >
+            Odśwież listę
+          </button>
           <button
             type="button"
             class="button ghost"
