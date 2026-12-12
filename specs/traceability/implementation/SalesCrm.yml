@@ -114,3 +114,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "browser verifies localized created_at and updated_at values from the existing API projection"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: "lead register filters enquiries by inclusive creation-date bounds, supports either bound independently, rejects invalid or reversed dates, and preserves tenant isolation"
+    domain_data: sales_leads.created_at
+    api_use_case: GET /sales/leads?created_from&created_to
+    permission: existing sales_leads.view; existing tenant predicate remains authoritative
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "PostgreSQL feature test verifies inclusive and one-sided bounds plus cross-tenant exclusion; Chromium verifies query parameters, results, clearing and invalid range rejection"
+    status: IMPLEMENTED
