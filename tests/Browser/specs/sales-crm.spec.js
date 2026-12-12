@@ -367,6 +367,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(page.getByTestId('sales-report-converted')).toHaveText('2')
   await expect(page.getByTestId('sales-report-overdue')).toHaveText('0')
   await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText('web: 1')
+  await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText('E-mail: 1')
+  await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText('Nie podano: 1')
   await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText(categoryB.label + ': 1')
   await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText(categoryC.label + ': 1')
   await page.getByRole('link', { name: 'Otwórz profil kursanta' }).click()
