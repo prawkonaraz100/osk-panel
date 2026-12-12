@@ -87,6 +87,16 @@ detail:
       accessible_name: "Wyślij e-mail: {email}"
     open_new_window: false
     data_source: existing_tenant_scoped_lead_detail
+  record_metadata:
+    fields:
+      created_at:
+        label: Dodano do CRM
+        source: existing_sales_leads_created_at
+      updated_at:
+        label: Ostatnia zmiana
+        source: existing_sales_leads_updated_at
+    formatting: pl-PL_medium_date_short_time
+    data_source: existing_tenant_scoped_lead_detail
   cross_tenant_ids_disclose_existence: false
 activity_timeline:
   event_labels:
