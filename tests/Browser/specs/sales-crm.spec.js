@@ -391,7 +391,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
 
   await page.getByLabel('Szukaj leadów').fill('brak-takiego-leada')
-  await page.getByLabel('Etap').selectOption('lost')
+  await page.getByLabel('Etap', { exact: true }).selectOption('lost')
   await assigneeFilter.selectOption(assigneeId)
   await sourceFilter.fill('no-such-source')
   await categoryFilter.selectOption(categoryC.id)
@@ -430,7 +430,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await resetFiltersResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await expect(page.getByLabel('Szukaj leadów')).toHaveValue('')
-  await expect(page.getByLabel('Etap')).toHaveValue('')
+  await expect(page.getByLabel('Etap', { exact: true })).toHaveValue('')
   await expect(assigneeFilter).toHaveValue('')
   await expect(sourceFilter).toHaveValue('')
   await expect(categoryFilter).toHaveValue('')
