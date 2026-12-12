@@ -42,7 +42,7 @@ lead_fields:
     member_lookup_requires_existing_assign_or_task_manage_permission: true
 list:
   search: [name, normalized_phone, normalized_email]
-  filters: [status, assigned_membership_id, source_code, requested_category_id, overdue, date_range]
+  filters: [status, assigned_membership_id, source_code, requested_category_id, preferred_contact_channel, overdue, date_range]
   filter_controls:
     assigned_membership_id:
       label: Przypisany opiekun
@@ -65,6 +65,12 @@ list:
       option_label: label
       empty_option: Wszystkie kategorie
       backend_filter: existing_requested_category_id
+    preferred_contact_channel:
+      label: Filtruj według kanału kontaktu
+      visible_when: sales_leads.view
+      options: [all, phone, email, sms]
+      all: omit_query_parameter
+      backend_filter: existing_preferred_contact_channel
     overdue:
       label: Termin kontaktu
       visible_when: sales_leads.view
