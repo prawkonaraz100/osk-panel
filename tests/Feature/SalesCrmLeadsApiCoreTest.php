@@ -70,6 +70,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         ], (string) Str::uuid7(), '"v1"');
         $this->assertSame(2, $updated['version']);
         $this->assertSame('email', $updated['preferred_contact_channel']);
+        $this->assertNotNull($updated['next_follow_up_at']);
+        $this->assertSame($updated['next_follow_up_at'], (string) DB::table('sales_leads')->where('id', $lead['id'])->value('next_follow_up_at'));
         $this->assertSame('email', DB::table('sales_leads')->where('id', $lead['id'])->value('preferred_contact_channel'));
         $this->assertSame('+48600700800', DB::table('sales_leads')->where('id', $lead['id'])->value('phone_normalized'));
 
