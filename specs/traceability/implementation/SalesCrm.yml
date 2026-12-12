@@ -250,3 +250,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies SMS, edit to email, mixed rows, filtered channels and absence without a preference"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the preferred location on a lead row only to users allowed to view locations"
+    domain_data: existing preferred_location_id and active location names
+    api_use_case: existing GET /sales/leads and GET /locations
+    permission: existing sales_leads.view and locations.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies named location, omission for a second lead and category-filtered results"
+    status: IMPLEMENTED

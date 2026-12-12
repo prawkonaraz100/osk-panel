@@ -101,6 +101,13 @@ list:
     label: Źródło zapytania
     preserve_stored_case: true
     omit_when_empty: true
+  row_preferred_location:
+    field: preferred_location_id
+    label: Preferowana lokalizacja
+    requires: locations.view
+    source: existing_active_locations
+    omit_when_null_or_dictionary_unavailable: true
+    unresolved_after_load: Niedostępna
   row_category:
     field: requested_category_id
     label: Kategoria prawa jazdy
