@@ -91,7 +91,7 @@ changed_scope:
     acceptance_test: browser verifies qualified/lost/reopened transition descriptions and reason labels; feature test verifies reason codes in the existing activity projection
     status: IMPLEMENTED
   - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
-    requirement: lead detail identifies its assigned active organization member by name when the existing authorized member projection is available, otherwise shows a neutral fallback
+    requirement: "lead detail identifies its assigned active organization member by name when the existing authorized member projection is available, otherwise shows a neutral fallback"
     domain_data: sales_leads.assigned_membership_id + organization_memberships
     api_use_case: existing GET /sales/leads/{leadId} and GET /sales/members
     permission: existing sales_leads.view; member-name lookup only through existing sales_leads.assign or sales_lead_tasks.manage authorization
