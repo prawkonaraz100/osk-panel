@@ -314,3 +314,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks mixed stages, filter removal, applied criteria, pagination and count"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show applied lead criteria as individually removable labels"
+    domain_data: existing list parameters and permitted display labels
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies nine labels, individual removal, retained criteria and unsent edits, page reset and clearing the last label"
+    status: IMPLEMENTED

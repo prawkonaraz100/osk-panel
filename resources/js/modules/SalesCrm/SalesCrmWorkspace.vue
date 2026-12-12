@@ -22,7 +22,6 @@ const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
 const now = ref(Date.now())
 const resultOffset = ref(0)
-const appliedFilterCount = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
@@ -86,6 +85,44 @@ function categoryLabel(categoryId: string): string {
   return categories.value.find(category => category.id === categoryId)?.label ?? 'Nieaktywna kategoria'
 }
 const appliedParams = shallowRef(new URLSearchParams())
+const filterFields = {
+  q: query,
+  status: filter,
+  assigned_membership_id: assignedMembershipId,
+  source_code: sourceCodeFilter,
+  requested_category_id: categoryFilter,
+  preferred_contact_channel: contactChannelFilter,
+  created_from: createdFromFilter,
+  created_to: createdToFilter,
+  overdue: followUpFilter,
+}
+type FilterKey = keyof typeof filterFields
+function filterLabel(key: FilterKey, value: string): string {
+  switch (key) {
+    case 'q': return 'Fraza: ' + value
+    case 'status': return 'Etap: ' + (labels[value] ?? 'Nieznany')
+    case 'assigned_membership_id': return 'Opiekun: ' + (members.value.find(member => member.id === value)?.label ?? 'Przypisany pracownik')
+    case 'source_code': return 'Źródło: ' + value
+    case 'requested_category_id': return 'Kategoria: ' + categoryLabel(value)
+    case 'preferred_contact_channel': return 'Kontakt: ' + (contactChannelLabels[value] ?? 'Nieznany kanał')
+    case 'created_from': return 'Dodano od: ' + value
+    case 'created_to': return 'Dodano do: ' + value
+    case 'overdue': return value === 'true' ? 'Zaległe kontakty' : 'Nadchodzące kontakty'
+  }
+}
+const appliedFilters = computed(() => (Object.keys(filterFields) as FilterKey[]).flatMap(key => {
+  const value = appliedParams.value.get(key)
+  return value === null ? [] : [{ key, label: filterLabel(key, value) }]
+}))
+function removeFilter(key: FilterKey): void {
+  void run(async () => {
+    const params = new URLSearchParams(appliedParams.value)
+    params.delete(key)
+    params.set('page', '1')
+    await fetchList(params)
+    filterFields[key].value = key === 'overdue' ? 'all' : ''
+  })
+}
 const showingNewLeads = computed(() => appliedParams.value.get('status') === 'new')
 const activeFollowUp = computed(() => {
   const params = appliedParams.value
@@ -105,21 +142,19 @@ async function load(): Promise<void> {
   if (createdToFilter.value) params.set('created_to', createdToFilter.value)
   if (followUpFilter.value === 'overdue') params.set('overdue', 'true')
   else if (followUpFilter.value === 'upcoming') params.set('overdue', 'false')
-  const filterCount = params.size
   params.set('page', String(page.value))
   params.set('per_page', String(leadsPerPage.value))
   params.set('sort', sort.value)
   params.set('direction', direction.value)
-  await fetchList(params, filterCount)
+  await fetchList(params)
 }
-async function fetchList(params: URLSearchParams, filterCount: number): Promise<void> {
+async function fetchList(params: URLSearchParams): Promise<void> {
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
   const { page: resultPage, per_page: pageSize } = result.data.meta
   leadsPerPage.value = pageSize
   appliedParams.value = params
   page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
-  appliedFilterCount.value = filterCount
   now.value = Date.now()
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
@@ -176,9 +211,8 @@ function toggleNewLeads(): void {
     const params = new URLSearchParams(appliedParams.value)
     if (showingNewLeads.value) params.delete('status')
     else params.set('status', 'new')
-    const filterCount = appliedFilterCount.value + (params.size - appliedParams.value.size)
     params.set('page', '1')
-    await fetchList(params, filterCount)
+    await fetchList(params)
     filter.value = params.get('status') ?? ''
   })
 }
@@ -187,9 +221,8 @@ function showContacts(windowFilter: 'all' | 'overdue' | 'upcoming'): void {
     const params = new URLSearchParams(appliedParams.value)
     if (windowFilter === 'all') params.delete('overdue')
     else params.set('overdue', String(windowFilter === 'overdue'))
-    const filterCount = appliedFilterCount.value + (params.size - appliedParams.value.size)
     params.set('page', '1')
-    await fetchList(params, filterCount)
+    await fetchList(params)
     followUpFilter.value = windowFilter
   })
 }
@@ -197,7 +230,7 @@ function goToPage(targetPage: number): void {
   if (busy.value || targetPage < 1 || targetPage > lastPage.value || targetPage === page.value) return
   const params = new URLSearchParams(appliedParams.value)
   params.set('page', String(targetPage))
-  void run(() => fetchList(params, appliedFilterCount.value))
+  void run(() => fetchList(params))
 }
 async function changePageSize(event: Event): Promise<void> {
   const select = event.target as HTMLSelectElement
@@ -206,7 +239,7 @@ async function changePageSize(event: Event): Promise<void> {
   const params = new URLSearchParams(appliedParams.value)
   params.set('page', '1')
   params.set('per_page', String(size))
-  await run(() => fetchList(params, appliedFilterCount.value))
+  await run(() => fetchList(params))
   select.value = String(leadsPerPage.value)
 }
 function openForm(edit: boolean): void {
@@ -648,11 +681,29 @@ onMounted(() => {
             Wszystkie terminy
           </button>
           <p
-            v-if="appliedFilterCount > 0"
+            v-if="appliedFilters.length > 0"
             data-testid="sales-applied-filter-count"
           >
-            Zastosowane filtry: {{ appliedFilterCount }}
+            Zastosowane filtry: {{ appliedFilters.length }}
           </p>
+          <div
+            v-if="appliedFilters.length"
+            class="sales-filter-labels"
+            role="group"
+            aria-label="Aktywne filtry"
+          >
+            <button
+              v-for="item in appliedFilters"
+              :key="item.key"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              :aria-label="'Usuń filtr: ' + item.label"
+              @click="removeFilter(item.key)"
+            >
+              {{ item.label }} <span aria-hidden="true">×</span>
+            </button>
+          </div>
           <p
             v-if="busy"
             role="status"
@@ -660,7 +711,7 @@ onMounted(() => {
             Ładowanie…
           </p>
           <p v-if="!leads.length && !busy && !error">
-            {{ appliedFilterCount > 0 && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
+            {{ appliedFilters.length > 0 && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
           </p>
           <ul class="sales-list">
             <li
@@ -1119,6 +1170,8 @@ onMounted(() => {
 .sales-workspace input, .sales-workspace select { min-height: 36px; padding: 6px; border: 1px solid #b6bec7; border-radius: 4px; }
 .sales-workspace input[type=checkbox] { min-height: auto; }
 .sales-card .button[aria-pressed="true"] { background: #e6f4ee; color: #134c38; box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; opacity: 1; }
+.sales-filter-labels { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.sales-filter-labels .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border: 1px solid #b6bec7; }
 .sales-list { list-style: none; padding: 0; }
 .sales-list button[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .sales-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e6e8eb; }

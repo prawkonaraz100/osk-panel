@@ -351,8 +351,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   })
   await expect(rowCreatedAt).toHaveText([laterDate, earlierDate])
   await expect(rowUpdatedAt).toHaveCount(2)
-  const createdFromFilter = page.getByLabel('Dodano od')
-  const createdToFilter = page.getByLabel('Dodano do')
+  const createdFromFilter = page.getByLabel('Dodano od', { exact: true })
+  const createdToFilter = page.getByLabel('Dodano do', { exact: true })
   await createdFromFilter.fill('2030-01-15')
   await createdToFilter.fill('2030-01-31')
   const boundedDateResponse = page.waitForResponse(response => {
@@ -477,8 +477,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await sourceFilter.fill('no-such-source')
   await categoryFilter.selectOption(categoryC.id)
   await contactChannelFilter.selectOption('sms')
-  await page.getByLabel('Dodano od').fill('2030-01-01')
-  await page.getByLabel('Dodano do').fill('2030-12-31')
+  await page.getByLabel('Dodano od', { exact: true }).fill('2030-01-01')
+  await page.getByLabel('Dodano do', { exact: true }).fill('2030-12-31')
   await followUpFilter.selectOption('overdue')
   await expect(appliedFilters).toHaveCount(0)
   const filteredResponse = page.waitForResponse(response => {
@@ -502,6 +502,11 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(noMatches).toBeVisible()
   await expect(leadRange).toHaveCount(0)
   await expect(appliedFilters).toHaveText('Zastosowane filtry: 9')
+  const filterGroup = page.getByRole('group', { name: 'Aktywne filtry' })
+  await expect(filterGroup.getByRole('button')).toHaveCount(9)
+  for (const label of ['Fraza: brak-takiego-leada', 'Etap: Utracony', 'Opiekun: Anna Testowa', 'Źródło: no-such-source', 'Kategoria: C', 'Kontakt: SMS', 'Dodano od: 2030-01-01', 'Dodano do: 2030-12-31', 'Zaległe kontakty']) {
+    await expect(filterGroup.getByRole('button', { name: 'Usuń filtr: ' + label, exact: true })).toBeVisible()
+  }
   const resetFiltersResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/sales/leads'
@@ -513,6 +518,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   })
   await page.getByRole('button', { name: 'Wyczyść filtry' }).click()
   expect((await resetFiltersResponse).status()).toBe(200)
+  await expect(filterGroup).toHaveCount(0)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await expect(page.getByLabel('Szukaj leadów')).toHaveValue('')
   await expect(noMatches).toHaveCount(0)
@@ -528,8 +534,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(sourceFilter).toHaveValue('')
   await expect(categoryFilter).toHaveValue('')
   await expect(contactChannelFilter).toHaveValue('')
-  await expect(page.getByLabel('Dodano od')).toHaveValue('')
-  await expect(page.getByLabel('Dodano do')).toHaveValue('')
+  await expect(page.getByLabel('Dodano od', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Dodano do', { exact: true })).toHaveValue('')
   await expect(followUpFilter).toHaveValue('all')
   await expect(activeShortcut).toHaveText(['Wszystkie terminy'])
   await expect(page.getByLabel('Sortuj według')).toHaveValue('last_name')
@@ -721,6 +727,31 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
     await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: ' + (status ? 2 : 1))
     await expect(search).toHaveValue('Inna')
   }
+  await list.getByRole('button', { name: 'Pokaż nowe leady' }).click()
+  const chips = list.getByRole('group', { name: 'Aktywne filtry' })
+  const removeStage = chips.getByRole('button', { name: 'Usuń filtr: Etap: Nowy' })
+  await expect(removeStage).toBeVisible()
+  await jump(last, '6')
+  await expect(range).toHaveText('51–51 z 51')
+  const removeRequest = responseFor(page, '/api/v1/sales/leads')
+  await removeStage.click()
+  const removed = await removeRequest
+  expect(removed.status()).toBe(200)
+  const remaining = new URL(removed.url()).searchParams
+  expect(remaining.has('status')).toBe(false)
+  expect(remaining.get('page')).toBe('1')
+  for (const key of ['q', 'per_page', 'sort', 'direction']) {
+    expect(remaining.get(key)).toBe(restored.get(key))
+  }
+  await expect(range).toHaveText('1–10 z 51')
+  await expect(search).toHaveValue('Inna')
+  await expect(chips.getByRole('button')).toHaveCount(1)
+  await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 1')
+  await chips.getByRole('button', { name: 'Usuń filtr: Fraza: Testowa' }).click()
+  await expect(range).toHaveText('1–10 z 52')
+  await expect(search).toHaveValue('')
+  await expect(chips).toHaveCount(0)
+  await expect(list.getByTestId('sales-applied-filter-count')).toHaveCount(0)
 })
 
 test('sales CRM marks an elapsed follow-up in the list without a reload', async ({ page }) => {
