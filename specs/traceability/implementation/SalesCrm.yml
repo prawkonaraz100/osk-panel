@@ -570,3 +570,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_http_create_and_convert_retries_require_current_permissions_and_do_not_repeat_writes
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Support/sales-conversion-worker.php
+    requirement: A07 concurrent conversions by two staff members must produce exactly one linked student
+    domain_data: existing leads, students, lifecycle events, audit and outbox
+    api_use_case: sales.leads.convert
+    permission: existing sales_leads.convert, sales_leads.view and students.create
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_two_staff_converting_the_same_lead_concurrently_create_one_student
+    status: IMPLEMENTED
