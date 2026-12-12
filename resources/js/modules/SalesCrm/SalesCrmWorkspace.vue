@@ -22,6 +22,7 @@ const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
 const now = ref(Date.now())
 const lastListRefresh = ref('')
+const listRefreshFailed = ref(false)
 const resultOffset = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
@@ -151,6 +152,10 @@ async function load(): Promise<void> {
 }
 async function fetchList(params: URLSearchParams): Promise<void> {
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
+    .catch((caught: unknown) => {
+      listRefreshFailed.value = true
+      throw caught
+    })
   const { page: resultPage, per_page: pageSize } = result.data.meta
   leadsPerPage.value = pageSize
   appliedParams.value = params
@@ -161,6 +166,7 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
   lastListRefresh.value = new Date(now.value).toISOString()
+  listRefreshFailed.value = false
 }
 async function run(action: () => Promise<void>): Promise<void> {
   if (busy.value) return
@@ -658,6 +664,23 @@ onMounted(() => {
           >
             Odśwież listę
           </button>
+          <div
+            v-if="listRefreshFailed && lastListRefresh"
+            class="notice error"
+            data-testid="lead-list-stale"
+          >
+            <p role="alert">
+              Nie udało się odświeżyć listy. Wyświetlone dane mogą być nieaktualne.
+            </p>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="refreshList"
+            >
+              Ponów odświeżanie
+            </button>
+          </div>
           <span v-if="lastListRefresh">
             Ostatnie odświeżenie listy:
             <time
