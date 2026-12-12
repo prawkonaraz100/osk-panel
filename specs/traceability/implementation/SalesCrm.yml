@@ -450,3 +450,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks button visibility and one-click return to both tasks in descending order"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Search loaded tasks by title within the selected filter and preserve sort order"
+    domain_data: existing task title, status and due_at
+    api_use_case: existing GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks Polish case matching, whitespace, filter intersection, counts, empty results and reset with descending sort"
+    status: IMPLEMENTED

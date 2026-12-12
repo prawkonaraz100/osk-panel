@@ -188,6 +188,12 @@ const taskFilter = ref<'all' | 'open' | 'today' | 'tomorrow' | 'next7' | 'overdu
 function isOverdueTask(task: Task): boolean {
   return task.status === 'open' && Date.parse(task.due_at) < now.value
 }
+const taskSearch = ref('')
+const taskQuery = computed(() => taskSearch.value.trim().toLocaleLowerCase('pl-PL'))
+function showAllTasks() {
+  taskFilter.value = 'all'
+  taskSearch.value = ''
+}
 const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
 const datedTasks = computed(() => {
   const today = new Date(now.value)
@@ -223,7 +229,11 @@ const filteredTasks = computed(() => {
 })
 const visibleTasks = computed(() => {
   const order = taskOrder.value
-  return [...filteredTasks.value].sort((a, b) => {
+  const query = taskQuery.value
+  const matches = query
+    ? filteredTasks.value.filter(task => task.title.toLocaleLowerCase('pl-PL').includes(query))
+    : [...filteredTasks.value]
+  return matches.sort((a, b) => {
     if (order === 'urgent') {
       const priority = Number(b.status === 'open') - Number(a.status === 'open')
       if (priority) return priority
@@ -235,7 +245,7 @@ const visibleTasks = computed(() => {
 
 async function refreshDetail(id: string): Promise<void> {
   const lead = (await api<Lead>(base + '/' + id)).data
-  if (selected.value?.id !== lead.id) taskFilter.value = 'all'
+  if (selected.value?.id !== lead.id) showAllTasks()
   selected.value = lead
   assignee.value = selected.value.assigned_membership_id ?? ''
   target.value = ''
@@ -1204,6 +1214,14 @@ async function retryLookup(key: Lookup): Promise<void> {
             >
               Otwarte: {{ tasksByState.open.length }} · W tym zaległe: {{ tasksByState.overdue.length }}
             </p>
+            <label v-if="tasksLoaded && tasks.length">
+              Szukaj w zadaniach
+              <input
+                v-model="taskSearch"
+                type="search"
+                :disabled="busy"
+              >
+            </label>
             <label v-if="tasksLoaded">
               Stan zadań
               <select
@@ -1232,14 +1250,14 @@ async function retryLookup(key: Lookup): Promise<void> {
               </select>
             </label>
             <p v-if="tasksLoaded && !visibleTasks.length">
-              {{ taskFilter === 'all' ? 'Brak zadań kontaktowych.' : 'Brak zadań w wybranym widoku.' }}
+              {{ !tasks.length ? 'Brak zadań kontaktowych.' : 'Brak zadań w wybranym widoku.' }}
             </p>
             <button
-              v-if="tasksLoaded && tasks.length && taskFilter !== 'all' && !visibleTasks.length"
+              v-if="tasksLoaded && tasks.length && !visibleTasks.length"
               type="button"
               class="button ghost"
               :disabled="busy"
-              @click="taskFilter = 'all'"
+              @click="showAllTasks"
             >
               Pokaż wszystkie zadania
             </button>
