@@ -256,6 +256,13 @@ list:
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
 detail:
+  task_counts:
+    requires: sales_lead_tasks.view
+    source: successfully_loaded_selected_lead_tasks
+    open: status_open
+    overdue: open_and_due_at_before_browser_time
+    hidden_until_success: true
+    update_on: [task_load, clock_tick, completion, cancellation]
   task_deadline:
     field: due_at
     format: same_as_lead_details

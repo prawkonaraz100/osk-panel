@@ -183,11 +183,19 @@ async function run(action: () => Promise<void>): Promise<void> {
   try { await action() } catch (caught: unknown) { error.value = fail(caught) }
   finally { busy.value = false }
 }
+const tasksLoaded = ref(false)
+function isOverdueTask(task: Task): boolean {
+  return task.status === 'open' && Date.parse(task.due_at) < now.value
+}
+const openTaskCount = computed(() => tasks.value.filter(task => task.status === 'open').length)
+const overdueTaskCount = computed(() => tasks.value.filter(isOverdueTask).length)
+
 async function refreshDetail(id: string): Promise<void> {
   selected.value = (await api<Lead>(base + '/' + id)).data
   assignee.value = selected.value.assigned_membership_id ?? ''
   target.value = ''
   reason.value = ''
+  tasksLoaded.value = false
   tasks.value = []
   taskError.value = ''
   await loadTasks(id)
@@ -196,6 +204,7 @@ async function loadTasks(id: string): Promise<void> {
   if (!can('sales_lead_tasks.view')) return
   try {
     tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
+    tasksLoaded.value = true
     taskError.value = ''
   } catch (caught: unknown) { taskError.value = fail(caught) }
 }
@@ -1143,6 +1152,13 @@ async function retryLookup(key: Lookup): Promise<void> {
             <h3>
               Zadania kontaktowe
             </h3>
+            <p
+              v-if="tasksLoaded"
+              data-testid="lead-task-counts"
+              aria-live="polite"
+            >
+              Otwarte: {{ openTaskCount }} · W tym zaległe: {{ overdueTaskCount }}
+            </p>
             <div v-if="taskError">
               <p role="alert">
                 Nie udało się pobrać zadań kontaktowych. {{ taskError }}
@@ -1163,7 +1179,7 @@ async function retryLookup(key: Lookup): Promise<void> {
               >
                 {{ task.title }} —
                 <time :datetime="task.due_at">{{ formatDateTime(task.due_at) }}</time>
-                <strong v-if="task.status === 'open' && Date.parse(task.due_at) < now">Po terminie</strong>
+                <strong v-if="isOverdueTask(task)">Po terminie</strong>
                 — {{ taskStatusLabels[task.status] ?? task.status }} — Opiekun: {{ taskAssigneeLabel(task) }}
                 <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
                   <button
