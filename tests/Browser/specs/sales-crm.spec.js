@@ -431,7 +431,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await resetFiltersResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await expect(page.getByLabel('Szukaj leadów')).toHaveValue('')
-  await expect(page.getByLabel('Etap', { exact: true })).toHaveValue('')
+  await expect(statusFilter).toHaveValue('')
   await expect(assigneeFilter).toHaveValue('')
   await expect(sourceFilter).toHaveValue('')
   await expect(categoryFilter).toHaveValue('')
