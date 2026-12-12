@@ -258,3 +258,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies named location, omission for a second lead and category-filtered results"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show lead creation date and time in each row using the lead detail formatter"
+    domain_data: existing SalesLead created_at
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks consistency with details, original timestamp and two distinct filtered dates"
+    status: IMPLEMENTED

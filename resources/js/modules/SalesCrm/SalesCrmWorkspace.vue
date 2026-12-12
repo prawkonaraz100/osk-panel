@@ -615,6 +615,10 @@ onMounted(() => {
               <span>
                 {{ labels[lead.status] }}
               </span>
+              <span data-testid="lead-list-created-at">
+                Dodano do CRM:
+                <time :datetime="lead.created_at">{{ formatDateTime(lead.created_at) }}</time>
+              </span>
               <span>
                 {{ lead.phone || lead.email }}
               </span>

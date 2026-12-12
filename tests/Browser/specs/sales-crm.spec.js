@@ -77,6 +77,9 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const contactDetails = page.getByRole('region', { name: 'Szczegóły leada' })
   const createdAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), createdBody.created_at)
   await expect(contactDetails).toContainText('Dodano do CRM: ' + createdAtLabel)
+  const rowCreatedAt = page.getByTestId('lead-list-created-at')
+  await expect(rowCreatedAt).toHaveText('Dodano do CRM: ' + createdAtLabel)
+  await expect(rowCreatedAt.locator('time')).toHaveAttribute('datetime', createdBody.created_at)
   await expect(contactDetails.getByRole('link', { name: 'Zadzwoń: +48 500 123 456' })).toHaveAttribute('href', 'tel:+48500123456')
   await expect(contactDetails.getByRole('link', { name: 'Wyślij e-mail: maria.crm@example.test' })).toHaveAttribute('href', 'mailto:maria.crm@example.test')
   await expect(contactDetails).toContainText('Źródło zapytania: web')
@@ -331,6 +334,11 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await clearedChannelResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   expect((await page.request.get('/api/v1/sales/leads?preferred_contact_channel=carrier')).status()).toBe(422)
+  const [earlierDate, laterDate] = await page.evaluate(() => {
+    const formatter = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' })
+    return ['2030-01-10T12:00:00Z', '2030-01-20T12:00:00Z'].map(value => 'Dodano do CRM: ' + formatter.format(new Date(value)))
+  })
+  await expect(rowCreatedAt).toHaveText([laterDate, earlierDate])
   const createdFromFilter = page.getByLabel('Dodano od')
   const createdToFilter = page.getByLabel('Dodano do')
   await createdFromFilter.fill('2030-01-15')
@@ -345,6 +353,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await boundedDateResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
+  await expect(rowCreatedAt).toHaveText([laterDate])
   await createdToFilter.fill('')
   const lowerBoundResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
@@ -367,6 +376,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   })
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await upperBoundResponse).status()).toBe(200)
+  await expect(rowCreatedAt).toHaveText([earlierDate])
   await expect(leadRows).toHaveText(['Maria CRM Testowa'])
   await createdToFilter.fill('')
   const clearedDateResponse = page.waitForResponse(response => {
