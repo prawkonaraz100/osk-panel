@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import CourseProgressSummary from './CourseProgressSummary.vue'
 import CourseFormFields from './CourseFormFields.vue'
 import StudentFinancePanel from './StudentFinancePanel.vue'
 import StudentLearningAccessPanel from '../LearningAccess/StudentLearningAccessPanel.vue'
@@ -472,7 +473,11 @@ async function openCourseDetail(course: Course): Promise<void> {
   externalEvidence.value = ''
   externalReason.value = ''
   drawer.value = 'course-detail'
-  await refreshSelectedCourse()
+  try {
+    await refreshSelectedCourse()
+  } catch (caught: unknown) {
+    if (selectedCourse.value?.id === course.id) handleError(caught)
+  }
 }
 
 function closeDrawer(): void {
@@ -761,6 +766,7 @@ async function refreshSelectedCourse(): Promise<void> {
     api<RequirementProfile>(`/api/v1/course-enrollments/${id}/requirements`),
     api<ExternalTraining[]>(`/api/v1/course-enrollments/${id}/recognized-external-training`),
   ])
+  if (selectedCourse.value?.id !== id) return
   selectedCourse.value = courseResult.data
   selectedRequirement.value = requirementResult.data
   externalTraining.value = externalResult.data
@@ -1867,6 +1873,13 @@ function handleError(caught: unknown): void {
                 Podstawa zwolnienia: {{ selectedRequirement.exemption_basis_code }}
               </p>
             </section>
+
+            <CourseProgressSummary
+              v-if="selectedRequirement"
+              :key="selectedCourse.id + ':' + selectedCourse.version"
+              :course-id="selectedCourse.id"
+              :requirements="selectedRequirement"
+            />
 
             <section class="drawer-section">
               <span class="section-kicker">Zwolnienie z teorii</span>

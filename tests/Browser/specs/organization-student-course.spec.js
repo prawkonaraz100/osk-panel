@@ -401,6 +401,24 @@ test('student course training lifecycle records attendance and credits practical
   const persisted = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
   expect(persisted.status()).toBe(200)
   expect((await persisted.json()).current_osk.practical_minutes).toBe(60)
+  const hoursPath = '/api/v1/course-enrollments/' + courseId + '/training-hours'
+  const attemptsPath = '/api/v1/course-enrollments/' + courseId + '/internal-exam-attempts'
+  await page.route(url => url.pathname === hoursPath, route => route.abort('failed'), { times: 1 })
+  await page.route(url => url.pathname === attemptsPath, route => route.fulfill({ json: [
+    { exam_part: 'theory', status: 'failed' },
+    { exam_part: 'theory', status: 'passed' },
+    { exam_part: 'practical', status: 'failed' },
+  ] }))
+  await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  const summary = page.getByRole('region', { name: 'Realizacja kursu' })
+  await expect(summary).toContainText('Nie udało się pobrać godzin szkolenia.')
+  await expect(summary).toContainText('Próby: 2 · Zdane: 1 · Niezdane: 1')
+  await expect(summary).toContainText('Próby: 1 · Zdane: 0 · Niezdane: 1')
+  await summary.getByRole('button', { name: 'Ponów pobieranie godzin' }).click()
+  await expect(summary).toContainText('W tej szkole: 1 godz. 0 min')
+  await expect(summary).toContainText('Pozostało: 29 godz. 0 min')
+  await expect(summary).toContainText('Pozostało: 22 godz. 30 min')
+  await expect(summary.getByRole('alert')).toHaveCount(0)
 
 })
 
