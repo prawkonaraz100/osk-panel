@@ -1110,4 +1110,48 @@ test.describe('sales CRM local task dates', () => {
     await expect(tasks).toContainText('Przypomnienie')
     await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 3 · W tym zaległe: 3')
   })
+
+  test('tomorrow follows the Warsaw calendar across a 23-hour day', async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+    await page.clock.install({ time: new Date('2030-03-30T23:57:00+01:00') })
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Anna')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Planowa')
+    await page.getByLabel('E-mail', { exact: true }).fill('jutro@example.test')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    const details = page.getByRole('region', { name: 'Szczegóły leada' })
+    const tasks = details.getByRole('listitem').filter({ hasText: 'Opiekun:' })
+    for (const [title, due] of [
+      ['Dzisiaj', '2030-03-30T23:59'],
+      ['Początek dnia', '2030-03-31T00:00'],
+      ['Koniec dnia', '2030-03-31T23:59'],
+      ['Kwiecień', '2030-04-01T00:00'],
+    ]) {
+      await page.getByLabel('Zadanie', { exact: true }).fill(title)
+      await page.getByLabel('Termin', { exact: true }).fill(due)
+      await page.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })
+      await page.getByRole('button', { name: 'Dodaj zadanie' }).click()
+      await expect(tasks.filter({ hasText: title })).toBeVisible()
+    }
+    const filter = details.getByLabel('Stan zadań')
+    await filter.selectOption({ label: 'Na jutro' })
+    await expect(tasks).toHaveCount(2)
+    await expect(tasks).toContainText(['Początek dnia', 'Koniec dnia'])
+    await details.getByLabel('Kolejność zadań').selectOption('desc')
+    await expect(tasks).toContainText(['Koniec dnia', 'Początek dnia'])
+    await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 4 · W tym zaległe: 0')
+    await tasks.first().getByRole('button', { name: 'Zakończ' }).click()
+    await expect(tasks).toHaveCount(1)
+    await expect(tasks).toContainText('Początek dnia')
+    await tasks.getByRole('button', { name: 'Anuluj zadanie' }).click()
+    await expect(details.getByText('Brak zadań w wybranym widoku.')).toBeVisible()
+    await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 2 · W tym zaległe: 0')
+    await page.clock.fastForward(240_000)
+    await expect(filter).toHaveValue('tomorrow')
+    await expect(tasks).toHaveCount(1)
+    await expect(tasks).toContainText('Kwiecień')
+    await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 2 · W tym zaległe: 1')
+  })
 })
