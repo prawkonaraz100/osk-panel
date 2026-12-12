@@ -156,6 +156,12 @@ list:
     example: "26–50 z 127"
     source: response_page_per_page_row_count_and_filtered_total
     hidden_when: [empty, loading, error]
+  initial_list_failure:
+    message: Nie udało się pobrać listy leadów.
+    retry_label: Ponów pobieranie
+    retry_original_query: true
+    hide_until_success: [total, page_number, empty_state, last_refresh, stale_warning]
+    load_permitted_lookups_on_first_success: true
   stale_list_warning:
     show_after: failed_list_fetch_with_previous_success
     preserve: [rows, last_list_refresh, applied_query]

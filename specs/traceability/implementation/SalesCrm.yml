@@ -346,3 +346,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies offline refresh, retained rows and time, one-click recovery and dismissal only after success"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Retry failed initial lead list loading without reloading the document or displaying a false empty state"
+    domain_data: existing list parameters and permitted lookups
+    api_use_case: existing GET /sales/leads and existing lookups
+    permission: existing sales_leads.view and lookup permissions
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium interrupts the initial request and verifies in-place recovery with permitted categories, members and locations"
+    status: IMPLEMENTED
