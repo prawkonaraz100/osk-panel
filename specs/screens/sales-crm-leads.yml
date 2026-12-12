@@ -31,6 +31,13 @@ lead_fields:
 list:
   search: [name, normalized_phone, normalized_email]
   filters: [status, assigned_membership_id, requested_category_id, overdue, date_range]
+  filter_controls:
+    assigned_membership_id:
+      label: Przypisany opiekun
+      visible_when: sales_leads.assign
+      options_source: active_organization_memberships
+      empty_option: Wszyscy opiekunowie
+      backend_filter: existing_assigned_membership_id
   sorting_whitelist: [created_at, updated_at, next_follow_up_at, status, last_name]
   sorting_controls:
     fields:

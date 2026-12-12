@@ -81,7 +81,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const updatedLeadBody = await leadDetails.json()
   const expectedFollowUp = await page.evaluate(value => new Date(value).toISOString(), '2030-01-16T13:30')
   expect(new Date(updatedLeadBody.next_follow_up_at).toISOString()).toBe(expectedFollowUp)
-  await page.getByLabel('Opiekun').selectOption({ label: 'Anna Testowa' })
+  await page.getByRole('region', { name: 'Szczegóły leada' }).getByLabel('Opiekun').selectOption({ label: 'Anna Testowa' })
   await page.getByRole('button', { name: 'Przypisz', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Zapisano zmianę.')
   await page.getByLabel('Zadanie', { exact: true }).fill('Oddzwonić')
@@ -114,6 +114,29 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
   const leadRows = page.getByRole('region', { name: 'Lista leadów' }).locator('li button')
+  const assigneeFilter = page.getByLabel('Przypisany opiekun')
+  const assigneeId = await assigneeFilter.locator('option', { hasText: 'Anna Testowa' }).getAttribute('value')
+  expect(assigneeId).toBeTruthy()
+  await assigneeFilter.selectOption({ label: 'Anna Testowa' })
+  const assignedResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('assigned_membership_id') === assigneeId
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await assignedResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await assigneeFilter.selectOption('')
+  const unassignedFilterResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('assigned_membership_id')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await unassignedFilterResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await page.getByLabel('Sortuj według').selectOption('last_name')
   await page.getByLabel('Kierunek sortowania').selectOption('asc')
   const ascendingResponse = page.waitForResponse(response => {

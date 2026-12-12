@@ -19,6 +19,7 @@ const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_in
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([])
 const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
+const assignedMembershipId = ref('')
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
@@ -48,6 +49,7 @@ async function load(): Promise<void> {
   const params = new URLSearchParams({ page: String(page.value), per_page: '25' })
   if (query.value.trim()) params.set('q', query.value.trim())
   if (filter.value) params.set('status', filter.value)
+  if (assignedMembershipId.value) params.set('assigned_membership_id', assignedMembershipId.value)
   if (overdue.value) params.set('overdue', 'true')
   params.set('sort', sort.value)
   params.set('direction', direction.value)
@@ -272,6 +274,19 @@ onMounted(() => {
                 :value="code"
               >
                 {{ label }}
+              </option>
+            </select>
+          </label>
+          <label v-if="can('sales_leads.assign')">
+            Przypisany opiekun
+            <select v-model="assignedMembershipId">
+              <option value="">Wszyscy opiekunowie</option>
+              <option
+                v-for="member in members"
+                :key="member.id"
+                :value="member.id"
+              >
+                {{ member.label }}
               </option>
             </select>
           </label>
