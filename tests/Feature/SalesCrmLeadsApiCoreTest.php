@@ -621,13 +621,14 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $lead = $service->create($actor['session_id'], [
             'first_name' => 'Maria', 'last_name' => 'Testowa', 'email' => 'report@example.test', 'source_code' => 'web',
             'assigned_membership_id' => $actor['membership_id'], 'requested_category_id' => $categoryB,
+            'preferred_contact_channel' => 'phone',
         ], (string) Str::uuid7());
         $service->create($actor['session_id'], [
             'first_name' => 'Jan', 'last_name' => 'Testowy', 'email' => 'second@example.test',
         ], (string) Str::uuid7());
         $service->create($other['session_id'], [
             'first_name' => 'Foreign', 'last_name' => 'Tenant', 'email' => 'foreign@example.test', 'source_code' => 'foreign',
-            'requested_category_id' => $categoryB,
+            'requested_category_id' => $categoryB, 'preferred_contact_channel' => 'phone',
         ], (string) Str::uuid7());
         $task = $service->createTask($actor['session_id'], $lead['id'], [
             'title' => 'Kontakt', 'due_at' => now()->addDay()->toISOString(), 'assigned_membership_id' => $actor['membership_id'],
@@ -642,6 +643,14 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(['enrolled' => 1, 'new' => 1], array_column($summary['by_status'], 'total', 'status'));
         $this->assertSame(1, array_column($summary['by_source'], 'total', 'source_code')['web']);
         $this->assertSame(1, array_column($summary['by_assignee'], 'total', 'assigned_membership_id')[$actor['membership_id']]);
+        $contactChannelBreakdown = array_column($summary['by_contact_channel'], 'total', 'preferred_contact_channel');
+        $this->assertSame(1, $contactChannelBreakdown['phone']);
+        $unselectedChannel = array_values(array_filter(
+            $summary['by_contact_channel'],
+            static fn (array $row): bool => $row['preferred_contact_channel'] === null,
+        ));
+        $this->assertCount(1, $unselectedChannel);
+        $this->assertSame(1, $unselectedChannel[0]['total']);
         $categoryBreakdown = array_column($summary['by_category'], 'total', 'code');
         $this->assertSame(1, $categoryBreakdown['B']);
         $unclassified = array_values(array_filter(
@@ -653,6 +662,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $otherSummary = $report->summary($other['session_id']);
         $this->assertSame(1, $otherSummary['total']);
         $this->assertSame(1, $otherSummary['by_category'][0]['total']);
+        $this->assertSame(1, $otherSummary['by_contact_channel'][0]['total']);
         $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
         $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
     }

@@ -138,3 +138,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
     acceptance_test: "PostgreSQL report test verifies classified/unclassified counts and excludes another organization's leads; Chromium verifies B and C breakdowns using the existing synthetic lead flow"
     status: IMPLEMENTED
+  - evidence: specs/api/paths/sales-crm-leads.yaml + specs/screens/sales-crm-leads.yml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Sales report groups current non-archived leads by preferred contact channel, labels phone/email/SMS in Polish, includes unselected leads, and remains scoped to the active organization"
+    domain_data: sales_leads.preferred_contact_channel
+    api_use_case: existing GET /sales/report response by_contact_channel
+    permission: existing sales_leads.view AND sales_lead_tasks.view; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
+    acceptance_test: "PostgreSQL feature test verifies selected and unselected channel counts and excludes another organization's leads; Chromium verifies E-mail and Nie podano labels in the existing synthetic lead flow"
+    status: IMPLEMENTED
