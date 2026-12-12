@@ -274,3 +274,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks timestamps at creation and after editing, consistency with details and unchanged creation time"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show overdue contacts in one click using the applied lead criteria and page size"
+    domain_data: existing list parameters only
+    api_use_case: existing GET /sales/leads with overdue=true
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks page reset, preserved criteria, unsent edits, selector and filter count"
+    status: IMPLEMENTED

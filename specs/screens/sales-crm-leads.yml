@@ -166,6 +166,12 @@ list:
     unfiltered: Brak leadów.
     filtered: Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.
     criteria_source: last_successful_list_request
+  overdue_shortcut:
+    label: Pokaż zaległe kontakty
+    sets: { overdue: true, page: 1 }
+    preserves: [other_applied_filters, sort, direction, per_page]
+    ignores_unsubmitted_edits: true
+    sync_follow_up_selector_after_success: true
   clear_filters:
     label: Wyczyść filtry
     clears: [q, status, assigned_membership_id, source_code, requested_category_id, preferred_contact_channel, created_from, created_to, overdue]
