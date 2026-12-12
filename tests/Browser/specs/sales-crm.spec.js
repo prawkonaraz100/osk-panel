@@ -46,12 +46,21 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   await page.reload()
+  const categoryResponse = await page.request.get('/api/v1/driving-categories')
+  expect(categoryResponse.status()).toBe(200)
+  const drivingCategories = await categoryResponse.json()
+  const categoryB = drivingCategories.find(category => category.code === 'B')
+  const categoryC = drivingCategories.find(category => category.code === 'C')
+  expect(categoryB?.id).toBeTruthy()
+  expect(categoryC?.id).toBeTruthy()
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  await expect(page.getByLabel('Kategoria prawa jazdy')).toBeVisible()
   await page.getByLabel('Imię', { exact: true }).fill('Maria')
   await page.getByLabel('Nazwisko', { exact: true }).fill('CRM Testowa')
   await page.getByLabel('Telefon', { exact: true }).fill('+48 500 123 456')
   await page.getByLabel('E-mail', { exact: true }).fill('maria.crm@example.test')
   await page.getByLabel('Źródło zapytania').fill('web')
+  await page.getByLabel('Kategoria prawa jazdy').selectOption({ label: 'B' })
   await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-15T12:00')
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('sms')
   await page.getByLabel('Preferowana lokalizacja').selectOption({ label: 'Oddział CRM' })
@@ -61,6 +70,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect(createdResponse.status()).toBe(201)
   const createdBody = await createdResponse.json()
   expect(createdBody.next_follow_up_at).not.toBeNull()
+  expect(createdBody.requested_category_id).toBe(categoryB.id)
   expect(createdBody.created_at).toBeTruthy()
   expect(createdBody.updated_at).toBeTruthy()
   await expect(page.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
@@ -70,9 +80,11 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(contactDetails.getByRole('link', { name: 'Zadzwoń: +48 500 123 456' })).toHaveAttribute('href', 'tel:+48500123456')
   await expect(contactDetails.getByRole('link', { name: 'Wyślij e-mail: maria.crm@example.test' })).toHaveAttribute('href', 'mailto:maria.crm@example.test')
   await expect(contactDetails).toContainText('Źródło zapytania: web')
+  await expect(contactDetails).toContainText('Kategoria prawa jazdy: B')
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Następny kontakt:')
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Preferowany kontakt: SMS')
   await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await expect(page.getByLabel('Kategoria prawa jazdy')).toHaveValue(categoryB.id)
   await expect(page.getByRole('textbox', { name: 'Następny kontakt' })).toHaveValue('2030-01-15T12:00')
   await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-16T13:30')
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('email')
@@ -147,11 +159,13 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByLabel('Imię', { exact: true }).fill('Maria')
   await page.getByLabel('Nazwisko', { exact: true }).fill('Ponowne zapytanie')
   await page.getByLabel('Telefon', { exact: true }).fill('+48 500 123 456')
+  await page.getByLabel('Kategoria prawa jazdy').selectOption({ label: 'C' })
   const secondCreated = responseFor(page, '/api/v1/sales/leads', 'POST')
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   const secondCreatedResponse = await secondCreated
   expect(secondCreatedResponse.status()).toBe(201)
   const secondCreatedBody = await secondCreatedResponse.json()
+  expect(secondCreatedBody.requested_category_id).toBe(categoryC.id)
   execFileSync('php', [
     'tests/Browser/sales-crm-fixture.php',
     owner.email,
@@ -206,6 +220,38 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await clearSourceResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  const categoryFilter = page.getByLabel('Filtruj według kategorii')
+  await categoryFilter.selectOption(categoryB.id)
+  const categoryBResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('requested_category_id') === categoryB.id
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await categoryBResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await categoryFilter.selectOption(categoryC.id)
+  const categoryCResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('requested_category_id') === categoryC.id
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await categoryCResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
+  await categoryFilter.selectOption('')
+  const clearedCategoryResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('requested_category_id')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await clearedCategoryResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  expect((await page.request.get('/api/v1/sales/leads?requested_category_id=not-a-uuid')).status()).toBe(422)
   const createdFromFilter = page.getByLabel('Dodano od')
   const createdToFilter = page.getByLabel('Dodano do')
   await createdFromFilter.fill('2030-01-15')

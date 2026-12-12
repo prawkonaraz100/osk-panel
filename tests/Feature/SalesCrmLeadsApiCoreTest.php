@@ -115,6 +115,66 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame('web', $listed['data'][0]['source_code']);
     }
 
+    public function test_lead_list_filters_requested_driving_category_and_updates_it_without_cross_tenant_leaks(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach ([$actor, $other] as $member) {
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.edit', ['organization']);
+        }
+
+        $categoryB = (string) DB::table('driving_categories')->where('code', 'B')->where('active', true)->value('id');
+        $categoryC = (string) DB::table('driving_categories')->where('code', 'C')->where('active', true)->value('id');
+        $this->assertNotSame('', $categoryB);
+        $this->assertNotSame('', $categoryC);
+
+        $service = app(SalesLeadService::class);
+        $leadB = $service->create($actor['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Kategoria B',
+            'email' => 'anna.category-b@example.test',
+            'requested_category_id' => $categoryB,
+        ], (string) Str::uuid7());
+        $leadC = $service->create($actor['session_id'], [
+            'first_name' => 'Jan',
+            'last_name' => 'Kategoria C',
+            'email' => 'jan.category-c@example.test',
+            'requested_category_id' => $categoryC,
+        ], (string) Str::uuid7());
+        $unclassified = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Bez kategorii',
+            'email' => 'ewa.no-category@example.test',
+        ], (string) Str::uuid7());
+        $service->create($other['session_id'], [
+            'first_name' => 'Obca',
+            'last_name' => 'Organizacja',
+            'email' => 'foreign.category-b@example.test',
+            'requested_category_id' => $categoryB,
+        ], (string) Str::uuid7());
+
+        $listedB = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, null, $categoryB);
+        $listedC = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, null, $categoryC);
+        $this->assertSame([$leadB['id']], array_column($listedB['data'], 'id'));
+        $this->assertSame(1, $listedB['meta']['total']);
+        $this->assertSame([$leadC['id']], array_column($listedC['data'], 'id'));
+        $this->assertSame(1, $listedC['meta']['total']);
+
+        $updated = $service->update(
+            $actor['session_id'],
+            $unclassified['id'],
+            ['requested_category_id' => $categoryC],
+            (string) Str::uuid7(),
+            '"v1"',
+        );
+        $this->assertSame($categoryC, $updated['requested_category_id']);
+        $listedC = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, null, $categoryC);
+        $this->assertEqualsCanonicalizing([$leadC['id'], $unclassified['id']], array_column($listedC['data'], 'id'));
+        $this->assertSame(2, $listedC['meta']['total']);
+    }
+
     public function test_lead_list_filters_creation_dates_inclusively_and_remains_tenant_scoped(): void
     {
         $actor = FoundationSchema::actor();

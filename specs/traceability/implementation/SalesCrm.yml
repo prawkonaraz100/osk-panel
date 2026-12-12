@@ -122,3 +122,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "PostgreSQL feature test verifies inclusive and one-sided bounds plus cross-tenant exclusion; Chromium verifies query parameters, results, clearing and invalid range rejection"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Sales CRM captures and edits the requested driving licence category and filters the lead register by that category using the existing reference dictionary"
+    domain_data: sales_leads.requested_category_id + driving_categories
+    api_use_case: GET /sales/leads?requested_category_id + existing GET /driving-categories + existing POST/PATCH /sales/leads
+    permission: existing sales_leads.view/create/edit and active membership for the existing reference dictionary; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "PostgreSQL feature test verifies category capture, update, filtering and cross-tenant exclusion; Chromium verifies create/edit hydration, category display, filter query, clear and invalid UUID rejection"
+    status: IMPLEMENTED

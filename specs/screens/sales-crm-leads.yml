@@ -26,6 +26,12 @@ lead_fields:
   required: [first_name, last_name]
   at_least_one_required: [phone, email]
   optional: [preferred_contact_channel, requested_category_id, preferred_location_id, source_code, assigned_membership_id, next_follow_up_at, note]
+  requested_category:
+    label: Kategoria prawa jazdy
+    source: existing_active_driving_categories_dictionary
+    api_field: requested_category_id
+    empty_value: null
+    editable_on_create_and_edit: true
   forbidden: [pesel, pkk, identity_documents, health_data]
   optimistic_version: true
   assigned_member_display:
@@ -51,6 +57,14 @@ list:
       max_length: 40
       matching: case_insensitive_exact
       backend_filter: existing_source_code
+    requested_category_id:
+      label: Filtruj według kategorii
+      visible_when: sales_leads.view
+      options_source: existing_active_driving_categories_dictionary
+      option_value: id
+      option_label: label
+      empty_option: Wszystkie kategorie
+      backend_filter: existing_requested_category_id
     overdue:
       label: Termin kontaktu
       visible_when: sales_leads.view

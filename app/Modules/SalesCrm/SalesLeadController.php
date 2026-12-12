@@ -64,6 +64,10 @@ final class SalesLeadController
         Validator::make(['source_code' => $request->query('source_code')], [
             'source_code' => ['sometimes', 'nullable', 'string', 'max:40'],
         ])->validate();
+        Validator::make(['requested_category_id' => $request->query('requested_category_id')], [
+            'requested_category_id' => ['sometimes', 'nullable', 'uuid'],
+        ])->validate();
+        $requestedCategoryId = $this->nullableQuery($request, 'requested_category_id');
         $overdue = $request->query('overdue');
         if ($overdue !== null && ! in_array($overdue, [true, false, 0, 1, '0', '1', 'true', 'false'], true)) {
             throw ValidationException::withMessages(['overdue' => ['Overdue must be a boolean.']]);
@@ -102,6 +106,7 @@ final class SalesLeadController
             $this->nullableQuery($request, 'source_code'),
             $dateFilters['created_from'],
             $dateFilters['created_to'],
+            $requestedCategoryId,
         ));
     }
 
