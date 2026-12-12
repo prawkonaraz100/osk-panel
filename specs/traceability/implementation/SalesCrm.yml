@@ -226,3 +226,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks row labels before and after assignment, mixed results and assignee filtering"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the requested driving category in the matching lead row when specified"
+    domain_data: existing requested_category_id and driving category labels
+    api_use_case: existing GET /sales/leads and GET /driving-categories
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies B and C in separate rows, category filters and omission for an unspecified category"
+    status: IMPLEMENTED

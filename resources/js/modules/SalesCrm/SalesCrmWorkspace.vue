@@ -28,6 +28,7 @@ const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
 const sourceCodeFilter = ref('')
+const categoriesLoaded = ref(false)
 const categoryFilter = ref('')
 const contactChannelFilter = ref('')
 const createdFromFilter = ref(''), createdToFilter = ref('')
@@ -240,8 +241,10 @@ onMounted(() => {
   followUpClock = window.setInterval(() => { now.value = Date.now() }, 60_000)
   void run(async () => {
     await load()
-    try { categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data }
-    catch (caught: unknown) { error.value = fail(caught) }
+    try {
+      categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data
+      categoriesLoaded.value = true
+    } catch (caught: unknown) { error.value = fail(caught) }
     if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
       try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
       catch (caught: unknown) { error.value = fail(caught) }
@@ -608,6 +611,12 @@ onMounted(() => {
               </span>
               <span>
                 {{ lead.phone || lead.email }}
+              </span>
+              <span
+                v-if="categoriesLoaded && lead.requested_category_id"
+                data-testid="lead-list-category"
+              >
+                Kategoria prawa jazdy: {{ categoryLabel(lead.requested_category_id) }}
               </span>
               <span data-testid="lead-list-assignee">
                 {{ lead.assigned_membership_id ? 'Opiekun: ' + leadAssigneeLabel(lead) : 'Bez opiekuna' }}

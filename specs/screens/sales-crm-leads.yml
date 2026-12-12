@@ -90,6 +90,12 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  row_category:
+    field: requested_category_id
+    label: Kategoria prawa jazdy
+    source: same_as_lead_details
+    omit_when_null_or_dictionary_unavailable: true
+    unresolved_after_load: Nieaktywna kategoria
   row_assignee:
     field: assigned_membership_id
     label: Opiekun
