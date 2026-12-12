@@ -106,3 +106,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "browser verifies tel:+48500123456 and mailto:maria.crm@example.test links for a synthetic lead"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "lead detail shows when the enquiry entered CRM and when its record was last updated"
+    domain_data: sales_leads.created_at, sales_leads.updated_at
+    api_use_case: existing tenant-scoped GET /sales/leads and GET /sales/leads/{leadId}
+    permission: existing sales_leads.view; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "browser verifies localized created_at and updated_at values from the existing API projection"
+    status: IMPLEMENTED
