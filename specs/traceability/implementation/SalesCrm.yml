@@ -394,3 +394,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks zero, creation, elapsed deadlines, completion, cancellation, loading failure and retry"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Filter selected lead tasks by status or overdue state without changing the total counters"
+    domain_data: existing task status and due_at
+    api_use_case: existing GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks all five views, empty matches, elapsed deadlines, global counters, mutation and lead changes"
+    status: IMPLEMENTED

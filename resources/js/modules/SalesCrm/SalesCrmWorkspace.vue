@@ -184,14 +184,22 @@ async function run(action: () => Promise<void>): Promise<void> {
   finally { busy.value = false }
 }
 const tasksLoaded = ref(false)
+const taskFilter = ref<'all' | 'open' | 'overdue' | 'completed' | 'cancelled'>('all')
 function isOverdueTask(task: Task): boolean {
   return task.status === 'open' && Date.parse(task.due_at) < now.value
 }
+const visibleTasks = computed(() => {
+  if (taskFilter.value === 'all') return tasks.value
+  if (taskFilter.value === 'overdue') return tasks.value.filter(isOverdueTask)
+  return tasks.value.filter(task => task.status === taskFilter.value)
+})
 const openTaskCount = computed(() => tasks.value.filter(task => task.status === 'open').length)
 const overdueTaskCount = computed(() => tasks.value.filter(isOverdueTask).length)
 
 async function refreshDetail(id: string): Promise<void> {
-  selected.value = (await api<Lead>(base + '/' + id)).data
+  const lead = (await api<Lead>(base + '/' + id)).data
+  if (selected.value?.id !== lead.id) taskFilter.value = 'all'
+  selected.value = lead
   assignee.value = selected.value.assigned_membership_id ?? ''
   target.value = ''
   reason.value = ''
@@ -1159,6 +1167,22 @@ async function retryLookup(key: Lookup): Promise<void> {
             >
               Otwarte: {{ openTaskCount }} · W tym zaległe: {{ overdueTaskCount }}
             </p>
+            <label v-if="tasksLoaded">
+              Stan zadań
+              <select
+                v-model="taskFilter"
+                :disabled="busy"
+              >
+                <option value="all">Wszystkie</option>
+                <option value="open">Otwarte</option>
+                <option value="overdue">Zaległe</option>
+                <option value="completed">Wykonane</option>
+                <option value="cancelled">Anulowane</option>
+              </select>
+            </label>
+            <p v-if="tasksLoaded && !visibleTasks.length">
+              {{ taskFilter === 'all' ? 'Brak zadań kontaktowych.' : 'Brak zadań w wybranym widoku.' }}
+            </p>
             <div v-if="taskError">
               <p role="alert">
                 Nie udało się pobrać zadań kontaktowych. {{ taskError }}
@@ -1174,7 +1198,7 @@ async function retryLookup(key: Lookup): Promise<void> {
             </div>
             <ul>
               <li
-                v-for="task in tasks"
+                v-for="task in visibleTasks"
                 :key="task.id"
               >
                 {{ task.title }} —

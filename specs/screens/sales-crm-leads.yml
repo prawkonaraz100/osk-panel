@@ -256,6 +256,15 @@ list:
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
 detail:
+  task_filter:
+    label: Stan zadań
+    options: [all, open, overdue, completed, cancelled]
+    default: all
+    source: locally_loaded_selected_lead_tasks
+    overdue: open_and_due_at_before_browser_time
+    counts_scope: all_selected_lead_tasks
+    reset_on_lead_change: true
+    preserve_on_task_mutation: true
   task_counts:
     requires: sales_lead_tasks.view
     source: successfully_loaded_selected_lead_tasks
