@@ -515,10 +515,16 @@ onMounted(() => {
           <p>
             {{ labels[selected.status] }}
             <template v-if="selected.phone && phoneHref(selected.phone)">
-              · <a :href="phoneHref(selected.phone)" :aria-label="'Zadzwoń: ' + selected.phone">{{ selected.phone }}</a>
+              · <a
+                :href="phoneHref(selected.phone)"
+                :aria-label="'Zadzwoń: ' + selected.phone"
+              >{{ selected.phone }}</a>
             </template>
             <template v-if="selected.email">
-              · <a :href="'mailto:' + selected.email" :aria-label="'Wyślij e-mail: ' + selected.email">{{ selected.email }}</a>
+              · <a
+                :href="'mailto:' + selected.email"
+                :aria-label="'Wyślij e-mail: ' + selected.email"
+              >{{ selected.email }}</a>
             </template>
           </p>
           <p v-if="selected.source_code">
