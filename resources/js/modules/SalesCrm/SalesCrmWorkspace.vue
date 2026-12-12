@@ -22,6 +22,7 @@ const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
 const sourceCodeFilter = ref('')
+const createdFromFilter = ref(''), createdToFilter = ref('')
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
@@ -74,6 +75,8 @@ async function load(): Promise<void> {
   if (filter.value) params.set('status', filter.value)
   if (assignedMembershipId.value) params.set('assigned_membership_id', assignedMembershipId.value)
   if (sourceCodeFilter.value.trim()) params.set('source_code', sourceCodeFilter.value.trim())
+  if (createdFromFilter.value) params.set('created_from', createdFromFilter.value)
+  if (createdToFilter.value) params.set('created_to', createdToFilter.value)
   if (followUpFilter.value === 'overdue') params.set('overdue', 'true')
   else if (followUpFilter.value === 'upcoming') params.set('overdue', 'false')
   params.set('sort', sort.value)
@@ -321,6 +324,20 @@ onMounted(() => {
               v-model="sourceCodeFilter"
               type="search"
               maxlength="40"
+            >
+          </label>
+          <label>
+            Dodano od
+            <input
+              v-model="createdFromFilter"
+              type="date"
+            >
+          </label>
+          <label>
+            Dodano do
+            <input
+              v-model="createdToFilter"
+              type="date"
             >
           </label>
           <label>

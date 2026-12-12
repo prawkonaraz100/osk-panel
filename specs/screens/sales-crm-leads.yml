@@ -59,6 +59,17 @@ list:
       upcoming: next_follow_up_at_at_or_after_now_and_not_null
       all: omit_query_parameter
       backend_filter: existing_overdue_boolean
+    date_range:
+      label: Data dodania
+      visible_when: sales_leads.view
+      inputs:
+        created_from: Dodano od
+        created_to: Dodano do
+      input_type: date
+      source: sales_leads.created_at
+      bounds: inclusive_calendar_dates
+      created_to_must_be_on_or_after_created_from: true
+      empty_bound: omit_corresponding_query_parameter
   sorting_whitelist: [created_at, updated_at, next_follow_up_at, status, last_name]
   sorting_controls:
     fields:

@@ -69,6 +69,26 @@ final class SalesLeadController
             throw ValidationException::withMessages(['overdue' => ['Overdue must be a boolean.']]);
         }
 
+        $dateFilters = [
+            'created_from' => $this->nullableQuery($request, 'created_from'),
+            'created_to' => $this->nullableQuery($request, 'created_to'),
+        ];
+        $dateValidator = Validator::make($dateFilters, [
+            'created_from' => ['nullable', 'date_format:Y-m-d'],
+            'created_to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $dateValidator->after(function ($validator) use ($dateFilters): void {
+            $from = $dateFilters['created_from'];
+            $to = $dateFilters['created_to'];
+            if (is_string($from) && is_string($to)
+                && preg_match('/\\A\\d{4}-\\d{2}-\\d{2}\\z/', $from) === 1
+                && preg_match('/\\A\\d{4}-\\d{2}-\\d{2}\\z/', $to) === 1
+                && $to < $from) {
+                $validator->errors()->add('created_to', 'The end date must be on or after the start date.');
+            }
+        });
+        $dateFilters = $dateValidator->validate();
+
         return response()->json($this->leads->list(
             $this->sessionId($request),
             max(1, (int) $request->query('page', 1)),
@@ -80,6 +100,8 @@ final class SalesLeadController
             $this->nullableQuery($request, 'sort'),
             (string) $request->query('direction', 'desc'),
             $this->nullableQuery($request, 'source_code'),
+            $dateFilters['created_from'],
+            $dateFilters['created_to'],
         ));
     }
 

@@ -115,6 +115,52 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame('web', $listed['data'][0]['source_code']);
     }
 
+    public function test_lead_list_filters_creation_dates_inclusively_and_remains_tenant_scoped(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach ([$actor, $other] as $member) {
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $first = $service->create($actor['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Początek',
+            'email' => 'anna.range-start@example.test',
+        ], (string) Str::uuid7());
+        $last = $service->create($actor['session_id'], [
+            'first_name' => 'Jan',
+            'last_name' => 'Koniec',
+            'email' => 'jan.range-end@example.test',
+        ], (string) Str::uuid7());
+        $outside = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Poza zakresem',
+            'email' => 'ewa.range-outside@example.test',
+        ], (string) Str::uuid7());
+        $foreign = $service->create($other['session_id'], [
+            'first_name' => 'Obca',
+            'last_name' => 'Organizacja',
+            'email' => 'foreign.range@example.test',
+        ], (string) Str::uuid7());
+
+        DB::table('sales_leads')->where('id', $first['id'])->update(['created_at' => '2030-01-15 12:00:00']);
+        DB::table('sales_leads')->where('id', $last['id'])->update(['created_at' => '2030-01-16 12:00:00']);
+        DB::table('sales_leads')->where('id', $outside['id'])->update(['created_at' => '2030-01-17 12:00:00']);
+        DB::table('sales_leads')->where('id', $foreign['id'])->update(['created_at' => '2030-01-15 12:00:00']);
+
+        $range = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, '2030-01-15', '2030-01-16');
+        $fromOnly = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, '2030-01-16');
+        $toOnly = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', null, null, '2030-01-15');
+
+        $this->assertSame(2, $range['meta']['total']);
+        $this->assertEqualsCanonicalizing([$first['id'], $last['id']], array_column($range['data'], 'id'));
+        $this->assertEqualsCanonicalizing([$last['id'], $outside['id']], array_column($fromOnly['data'], 'id'));
+        $this->assertSame([$first['id']], array_column($toOnly['data'], 'id'));
+    }
+
     public function test_lead_list_distinguishes_overdue_and_upcoming_follow_ups_without_leaking_tenants(): void
     {
         $actor = FoundationSchema::actor();
