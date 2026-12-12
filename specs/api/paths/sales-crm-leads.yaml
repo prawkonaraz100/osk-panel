@@ -13,7 +13,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [as_of, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_category, by_assignee]
+                required: [as_of, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_contact_channel, by_category, by_assignee]
                 properties:
                   as_of: { type: string, format: date-time }
                   total: { type: integer, minimum: 0 }
@@ -35,6 +35,14 @@ paths:
                       required: [source_code, total]
                       properties:
                         source_code: { type: [string, 'null'] }
+                        total: { type: integer, minimum: 0 }
+                  by_contact_channel:
+                    type: array
+                    items:
+                      type: object
+                      required: [preferred_contact_channel, total]
+                      properties:
+                        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
                         total: { type: integer, minimum: 0 }
                   by_category:
                     type: array
