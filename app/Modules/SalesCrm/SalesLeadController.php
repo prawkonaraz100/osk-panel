@@ -61,6 +61,9 @@ final class SalesLeadController
         ])->validate();
 
         $assigned = $request->query('assigned_membership_id');
+        Validator::make(['source_code' => $request->query('source_code')], [
+            'source_code' => ['sometimes', 'nullable', 'string', 'max:40'],
+        ])->validate();
         $overdue = $request->query('overdue');
         if ($overdue !== null && ! in_array($overdue, [true, false, 0, 1, '0', '1', 'true', 'false'], true)) {
             throw ValidationException::withMessages(['overdue' => ['Overdue must be a boolean.']]);
@@ -76,6 +79,7 @@ final class SalesLeadController
             $overdue === null ? null : filter_var($overdue, FILTER_VALIDATE_BOOL),
             $this->nullableQuery($request, 'sort'),
             (string) $request->query('direction', 'desc'),
+            $this->nullableQuery($request, 'source_code'),
         ));
     }
 

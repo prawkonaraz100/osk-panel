@@ -22,7 +22,7 @@ final class SalesLeadService
      * @param  list<string>  $statuses
      * @return array{data: list<array<string, mixed>>, meta: array{page: int, per_page: int, total: int, last_page: int}}
      */
-    public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction): array
+    public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction, ?string $sourceCode = null): array
     {
         $actor = $this->tenantAuthorizer->requireOrganizationPermission(
             $sessionId,
@@ -52,6 +52,9 @@ final class SalesLeadService
         if ($overdue !== null) {
             $query->whereNotNull('next_follow_up_at');
             $query->where('next_follow_up_at', $overdue ? '<' : '>=', now());
+        }
+        if ($sourceCode !== null) {
+            $query->whereRaw("LOWER(COALESCE(source_code, '')) = ?", [mb_strtolower(trim($sourceCode))]);
         }
 
         $sortMap = [

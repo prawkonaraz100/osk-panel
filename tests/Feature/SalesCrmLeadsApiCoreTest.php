@@ -79,6 +79,42 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $service->get($other['session_id'], $lead['id']);
     }
 
+    public function test_lead_list_can_filter_by_source_code_case_insensitively_and_remains_tenant_scoped(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach ([$actor, $other] as $member) {
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
+            FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $webLead = $service->create($actor['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Strona',
+            'email' => 'anna.web@example.test',
+            'source_code' => 'web',
+        ], (string) Str::uuid7());
+        $service->create($actor['session_id'], [
+            'first_name' => 'Jan',
+            'last_name' => 'Polecenie',
+            'email' => 'jan.referral@example.test',
+            'source_code' => 'referral',
+        ], (string) Str::uuid7());
+        $service->create($other['session_id'], [
+            'first_name' => 'Obca',
+            'last_name' => 'Organizacja',
+            'email' => 'foreign.web@example.test',
+            'source_code' => 'web',
+        ], (string) Str::uuid7());
+
+        $listed = $service->list($actor['session_id'], 1, 25, null, [], null, null, 'created_at', 'desc', 'WEB');
+
+        $this->assertSame(1, $listed['meta']['total']);
+        $this->assertSame($webLead['id'], $listed['data'][0]['id']);
+        $this->assertSame('web', $listed['data'][0]['source_code']);
+    }
+
     public function test_update_rejects_stale_version_and_create_requires_a_contact_channel(): void
     {
         $actor = FoundationSchema::actor();

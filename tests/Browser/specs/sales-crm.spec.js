@@ -137,6 +137,27 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await unassignedFilterResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  const sourceFilter = page.getByLabel('Filtruj według źródła')
+  await sourceFilter.fill('WEB')
+  const sourceResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('source_code') === 'WEB'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await sourceResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await sourceFilter.fill('')
+  const clearSourceResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('source_code')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await clearSourceResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await page.getByLabel('Sortuj według').selectOption('last_name')
   await page.getByLabel('Kierunek sortowania').selectOption('asc')
   const ascendingResponse = page.waitForResponse(response => {
