@@ -190,8 +190,13 @@ function isOverdueTask(task: Task): boolean {
 }
 const taskEmployee = ref('')
 const taskEmployees = computed(() => {
-  const assigned = new Set(tasks.value.map(task => task.assigned_membership_id))
-  return members.value.filter(member => assigned.has(member.id) || member.id === taskEmployee.value)
+  const counts = new Map<string, number>()
+  for (const { assigned_membership_id: id } of tasks.value) {
+    counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return members.value
+    .filter(member => counts.has(member.id) || member.id === taskEmployee.value)
+    .map(member => ({ ...member, count: counts.get(member.id) ?? 0 }))
 })
 const employeeTasks = computed(() => taskEmployee.value
   ? tasks.value.filter(task => task.assigned_membership_id === taskEmployee.value)
@@ -1259,7 +1264,7 @@ async function retryLookup(key: Lookup): Promise<void> {
                   :key="member.id"
                   :value="member.id"
                 >
-                  {{ member.label }}
+                  {{ member.label }} ({{ member.count }})
                 </option>
               </select>
             </label>

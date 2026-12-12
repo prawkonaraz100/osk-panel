@@ -272,6 +272,7 @@ detail:
       label: Filtruj według pracownika
       field: assigned_membership_id
       options: known_members_assigned_to_loaded_tasks
+      employee_option_count: all_loaded_lead_tasks_per_membership_before_filters_and_search
       default: Wszyscy pracownicy
       scope: [state_counts, date_counts, open_and_overdue_summary, visible_tasks]
       result_denominator: all_loaded_tasks

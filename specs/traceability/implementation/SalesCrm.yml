@@ -490,3 +490,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks two employees, counts, dates, search, ordering and reset"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show total assigned task counts per employee for the selected lead before filtering"
+    domain_data: existing task assigned_membership_id and sales member labels
+    api_use_case: existing GET /sales/members and GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks employee labels and stable counts across date filters, search, zero matches and reset"
+    status: IMPLEMENTED
