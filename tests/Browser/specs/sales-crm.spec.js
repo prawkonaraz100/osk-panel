@@ -751,6 +751,39 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await expect(range).toHaveText('51–51 z 51')
   await expect(search).toHaveValue('Inna')
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
+  const [targetLead] = (await refreshed.json()).data
+  const detailPath = '/api/v1/sales/leads/' + targetLead.id
+  const listRequests = []
+  const detailRequests = []
+  const observeRetry = request => {
+    const path = new URL(request.url()).pathname
+    if (path === '/api/v1/sales/leads') listRequests.push(request.method())
+    if (path === detailPath) detailRequests.push(request.method())
+  }
+  page.on('request', observeRetry)
+  await page.route(url => url.pathname === detailPath, route => route.abort('failed'), { times: 1 })
+  await rows.click()
+  const detailFailure = page.getByRole('region', { name: 'Błąd pobierania szczegółów leada' })
+  const targetName = targetLead.first_name + ' ' + targetLead.last_name
+  await expect(detailFailure.getByRole('alert')).toContainText(targetName)
+  await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toHaveCount(0)
+  await expect(list.getByTestId('lead-list-stale')).toHaveCount(0)
+  const detailRetry = responseFor(page, detailPath)
+  await detailFailure.getByRole('button', { name: 'Ponów pobieranie szczegółów' }).click()
+  const recoveredDetail = await detailRetry
+  expect(recoveredDetail.status()).toBe(200)
+  expect((await recoveredDetail.json()).id).toBe(targetLead.id)
+  await expect(page.getByRole('region', { name: 'Szczegóły leada' }).getByRole('heading', { name: targetName, exact: true })).toBeVisible()
+  await expect(detailFailure).toHaveCount(0)
+  await expect(rows).toHaveAttribute('aria-current', 'true')
+  await expect(refresh).toBeEnabled()
+  await expect(range).toHaveText('51–51 z 51')
+  await expect(search).toHaveValue('Inna')
+  await expect(chips.getByRole('button')).toHaveCount(2)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
+  page.off('request', observeRetry)
+  expect(detailRequests).toEqual(['GET', 'GET'])
+  expect(listRequests).toEqual([])
   const removeRequest = responseFor(page, '/api/v1/sales/leads')
   await removeStage.click()
   const removed = await removeRequest

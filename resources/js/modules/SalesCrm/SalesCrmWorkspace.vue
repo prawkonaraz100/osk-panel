@@ -195,8 +195,11 @@ async function refreshDetail(id: string): Promise<void> {
     catch (caught: unknown) { taskError.value = fail(caught) }
   }
 }
-function selectLead(id: string): void {
+type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
+const failedSelection = ref<LeadSelection | null>(null)
+function selectLead(lead: LeadSelection): void {
   void run(async () => {
+    failedSelection.value = null
     selected.value = null
     candidates.value = []
     candidatesLoaded.value = false
@@ -204,7 +207,12 @@ function selectLead(id: string): void {
     candidateId.value = ''
     confirmDuplicate.value = false
     formOpen.value = false
-    await refreshDetail(id)
+    try {
+      await refreshDetail(lead.id)
+    } catch (caught: unknown) {
+      failedSelection.value = { id: lead.id, first_name: lead.first_name, last_name: lead.last_name }
+      throw caught
+    }
   })
 }
 function search(): void { page.value = 1; void run(load) }
@@ -265,6 +273,7 @@ async function changePageSize(event: Event): Promise<void> {
   select.value = String(leadsPerPage.value)
 }
 function openForm(edit: boolean): void {
+  failedSelection.value = null
   editing.value = edit
   form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', requested_category_id: selected.value.requested_category_id ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '', next_follow_up_at: localDateTimeValue(selected.value.next_follow_up_at) } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' }
   formOpen.value = true
@@ -831,7 +840,7 @@ async function retryLookup(key: Lookup): Promise<void> {
                 class="button ghost"
                 :disabled="busy"
                 :aria-current="selected?.id === lead.id ? 'true' : undefined"
-                @click="selectLead(lead.id)"
+                @click="selectLead(lead)"
               >
                 {{ lead.first_name }} {{ lead.last_name }}
               </button>
@@ -943,6 +952,23 @@ async function retryLookup(key: Lookup): Promise<void> {
             @click="goToPage(lastPage)"
           >
             Ostatnia strona
+          </button>
+        </section>
+        <section
+          v-if="failedSelection"
+          class="sales-card"
+          aria-label="Błąd pobierania szczegółów leada"
+        >
+          <p role="alert">
+            Nie udało się pobrać szczegółów leada {{ failedSelection.first_name }} {{ failedSelection.last_name }}.
+          </p>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="failedSelection && selectLead(failedSelection)"
+          >
+            Ponów pobieranie szczegółów
           </button>
         </section>
         <section

@@ -362,3 +362,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium interrupts lookup requests and checks independent recovery, repeated failure, request counts and preserved form state"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Retry opening the same lead after detail request failure without fetching the list or replaying writes"
+    domain_data: existing selected lead ID and name
+    api_use_case: existing GET /sales/leads/{id} and permitted tasks
+    permission: existing sales_leads.view and sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium interrupts detail loading on filtered page six and verifies the recovered ID, heading, retained filters, draft and zero list reloads"
+    status: IMPLEMENTED
