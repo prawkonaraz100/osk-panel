@@ -426,3 +426,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks Warsaw spring transition, day boundaries, sorting, global counts, completed and cancelled tasks, midnight rollover"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show open tasks due today and the next six local calendar days"
+    domain_data: existing task status and due_at
+    api_use_case: existing GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks both date boundaries across Warsaw DST, midnight rollover, sorting, overall counts and closed task exclusion"
+    status: IMPLEMENTED

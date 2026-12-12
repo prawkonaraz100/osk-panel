@@ -267,7 +267,8 @@ detail:
     persistence: current_workspace
   task_filter:
     label: Stan zadań
-    options: [all, open, today, tomorrow, overdue, completed, cancelled]
+    options: [all, open, today, tomorrow, next7, overdue, completed, cancelled]
+    next7: open_tasks_from_local_midnight_today_until_local_midnight_seven_days_later_exclusive
     tomorrow: open_tasks_due_on_next_browser_local_calendar_date
     today: open_tasks_due_on_browser_local_calendar_date_including_overdue
     default: all

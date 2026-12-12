@@ -184,7 +184,7 @@ async function run(action: () => Promise<void>): Promise<void> {
   finally { busy.value = false }
 }
 const tasksLoaded = ref(false)
-const taskFilter = ref<'all' | 'open' | 'today' | 'tomorrow' | 'overdue' | 'completed' | 'cancelled'>('all')
+const taskFilter = ref<'all' | 'open' | 'today' | 'tomorrow' | 'next7' | 'overdue' | 'completed' | 'cancelled'>('all')
 function isOverdueTask(task: Task): boolean {
   return task.status === 'open' && Date.parse(task.due_at) < now.value
 }
@@ -196,6 +196,16 @@ const filteredTasks = computed(() => {
     if (taskFilter.value === 'tomorrow') day.setDate(day.getDate() + 1)
     const targetDate = day.toDateString()
     return tasks.value.filter(task => task.status === 'open' && new Date(task.due_at).toDateString() === targetDate)
+  }
+  if (taskFilter.value === 'next7') {
+    const start = new Date(now.value)
+    start.setHours(0, 0, 0, 0)
+    const end = new Date(start)
+    end.setDate(end.getDate() + 7)
+    return tasks.value.filter(task => {
+      const due = Date.parse(task.due_at)
+      return task.status === 'open' && due >= start.getTime() && due < end.getTime()
+    })
   }
   if (taskFilter.value === 'overdue') return tasks.value.filter(isOverdueTask)
   return tasks.value.filter(task => task.status === taskFilter.value)
@@ -1195,6 +1205,7 @@ async function retryLookup(key: Lookup): Promise<void> {
                 <option value="open">Otwarte</option>
                 <option value="today">Na dziś</option>
                 <option value="tomorrow">Na jutro</option>
+                <option value="next7">Najbliższe 7 dni</option>
                 <option value="overdue">Zaległe</option>
                 <option value="completed">Wykonane</option>
                 <option value="cancelled">Anulowane</option>
