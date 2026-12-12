@@ -300,9 +300,10 @@ detail:
         label: Wyczyść wyszukiwanie
         visible_when: non_empty_trimmed_query
         preserve: [state_or_date_filter, sort]
-    empty_filtered_view:
-      action: Pokaż wszystkie zadania
-      when: loaded_with_tasks_but_no_matches
+    show_all_tasks:
+      action: Wyczyść wszystkie filtry zadań
+      when_any_active: [trimmed_search, employee_filter, state_or_date_filter]
+      clear: [search, employee_filter, state_or_date_filter]
       reset_filter_to: all
       preserve_sort: true
     state_option_counts: [all, open, overdue, completed, cancelled]
