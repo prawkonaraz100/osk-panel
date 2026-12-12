@@ -58,6 +58,10 @@ function activityDescription(event: Activity): string {
 function taskAssigneeLabel(task: Task): string {
   return members.value.find(member => member.id === task.assigned_membership_id)?.label ?? 'Przypisany pracownik'
 }
+function leadAssigneeLabel(lead: Lead): string {
+  if (!lead.assigned_membership_id) return ''
+  return members.value.find(member => member.id === lead.assigned_membership_id)?.label ?? 'Przypisany pracownik'
+}
 async function load(): Promise<void> {
   const params = new URLSearchParams({ page: String(page.value), per_page: '25' })
   if (query.value.trim()) params.set('q', query.value.trim())
@@ -507,6 +511,9 @@ onMounted(() => {
           </p>
           <p v-if="selected.source_code">
             Źródło zapytania: {{ selected.source_code }}
+          </p>
+          <p v-if="selected.assigned_membership_id">
+            Opiekun: {{ leadAssigneeLabel(selected) }}
           </p>
           <p v-if="selected.next_follow_up_at">
             Następny kontakt: {{ formatDateTime(selected.next_follow_up_at) }}

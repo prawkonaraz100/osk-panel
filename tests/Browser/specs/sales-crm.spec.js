@@ -84,6 +84,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('region', { name: 'Szczegóły leada' }).getByLabel('Opiekun').selectOption({ label: 'Anna Testowa' })
   await page.getByRole('button', { name: 'Przypisz', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Zapisano zmianę.')
+  await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Opiekun: Anna Testowa')
   await page.getByLabel('Zadanie', { exact: true }).fill('Oddzwonić')
   await page.getByLabel('Termin', { exact: true }).fill('2030-01-15T12:00')
   await page.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })

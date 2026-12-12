@@ -28,6 +28,12 @@ lead_fields:
   optional: [preferred_contact_channel, requested_category_id, preferred_location_id, source_code, assigned_membership_id, next_follow_up_at, note]
   forbidden: [pesel, pkk, identity_documents, health_data]
   optimistic_version: true
+  assigned_member_display:
+    label: Opiekun
+    source: existing_active_organization_memberships
+    fallback_when_name_unavailable: Przypisany pracownik
+    visible_when: assigned_membership_id_is_present
+    member_lookup_requires_existing_assign_or_task_manage_permission: true
 list:
   search: [name, normalized_phone, normalized_email]
   filters: [status, assigned_membership_id, source_code, requested_category_id, overdue, date_range]
