@@ -66,3 +66,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: tests/Browser/specs/sales-crm.spec.js
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: contact task lifecycle values are rendered as clear Polish labels without changing their persisted API values or task state transitions
+    domain_data: sales_lead_tasks.status
+    api_use_case: existing GET/POST /sales/leads/{leadId}/tasks and task complete/cancel commands
+    permission: existing sales_lead_tasks.view/manage grants; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js verifies open, completed and cancelled labels after real task commands
+    status: IMPLEMENTED
