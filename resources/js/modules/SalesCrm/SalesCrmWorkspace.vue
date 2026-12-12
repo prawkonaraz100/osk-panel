@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { api } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
@@ -85,7 +85,13 @@ function locationLabel(locationId: string): string {
 function categoryLabel(categoryId: string): string {
   return categories.value.find(category => category.id === categoryId)?.label ?? 'Nieaktywna kategoria'
 }
-let appliedParams = new URLSearchParams()
+const appliedParams = shallowRef(new URLSearchParams())
+const activeFollowUp = computed(() => {
+  const params = appliedParams.value
+  if (!params.has('page')) return null
+  if (!params.has('overdue')) return 'all'
+  return params.get('overdue') === 'true' ? 'overdue' : 'upcoming'
+})
 async function load(): Promise<void> {
   const params = new URLSearchParams()
   if (query.value.trim()) params.set('q', query.value.trim())
@@ -109,7 +115,7 @@ async function fetchList(params: URLSearchParams, filterCount: number): Promise<
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
   const { page: resultPage, per_page: pageSize } = result.data.meta
   leadsPerPage.value = pageSize
-  appliedParams = params
+  appliedParams.value = params
   page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
   appliedFilterCount.value = filterCount
@@ -166,10 +172,10 @@ function clearFilters(): void {
 }
 function showContacts(windowFilter: 'all' | 'overdue' | 'upcoming'): void {
   void run(async () => {
-    const params = new URLSearchParams(appliedParams)
+    const params = new URLSearchParams(appliedParams.value)
     if (windowFilter === 'all') params.delete('overdue')
     else params.set('overdue', String(windowFilter === 'overdue'))
-    const filterCount = appliedFilterCount.value + (params.size - appliedParams.size)
+    const filterCount = appliedFilterCount.value + (params.size - appliedParams.value.size)
     params.set('page', '1')
     await fetchList(params, filterCount)
     followUpFilter.value = windowFilter
@@ -177,7 +183,7 @@ function showContacts(windowFilter: 'all' | 'overdue' | 'upcoming'): void {
 }
 function goToPage(targetPage: number): void {
   if (busy.value || targetPage < 1 || targetPage > lastPage.value || targetPage === page.value) return
-  const params = new URLSearchParams(appliedParams)
+  const params = new URLSearchParams(appliedParams.value)
   params.set('page', String(targetPage))
   void run(() => fetchList(params, appliedFilterCount.value))
 }
@@ -185,7 +191,7 @@ async function changePageSize(event: Event): Promise<void> {
   const select = event.target as HTMLSelectElement
   const size = Number(select.value)
   if (busy.value || !pageSizes.includes(size) || size === leadsPerPage.value) return
-  const params = new URLSearchParams(appliedParams)
+  const params = new URLSearchParams(appliedParams.value)
   params.set('page', '1')
   params.set('per_page', String(size))
   await run(() => fetchList(params, appliedFilterCount.value))
@@ -598,6 +604,7 @@ onMounted(() => {
             type="button"
             class="button ghost"
             :disabled="busy || !appliedParams.has('page')"
+            :aria-pressed="activeFollowUp === 'overdue'"
             @click="showContacts('overdue')"
           >
             Pokaż zaległe kontakty
@@ -606,6 +613,7 @@ onMounted(() => {
             type="button"
             class="button ghost"
             :disabled="busy || !appliedParams.has('page')"
+            :aria-pressed="activeFollowUp === 'upcoming'"
             @click="showContacts('upcoming')"
           >
             Pokaż nadchodzące kontakty
@@ -614,6 +622,7 @@ onMounted(() => {
             type="button"
             class="button ghost"
             :disabled="busy || !appliedParams.has('overdue')"
+            :aria-pressed="activeFollowUp === 'all'"
             @click="showContacts('all')"
           >
             Wszystkie terminy
@@ -1089,6 +1098,7 @@ onMounted(() => {
 .sales-workspace label { display: flex; flex-direction: column; gap: 5px; }
 .sales-workspace input, .sales-workspace select { min-height: 36px; padding: 6px; border: 1px solid #b6bec7; border-radius: 4px; }
 .sales-workspace input[type=checkbox] { min-height: auto; }
+.sales-card .button[aria-pressed="true"] { background: #e6f4ee; color: #134c38; box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; opacity: 1; }
 .sales-list { list-style: none; padding: 0; }
 .sales-list button[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .sales-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e6e8eb; }
