@@ -183,6 +183,10 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const leadItems = page.getByRole('region', { name: 'Lista leadów' }).getByRole('listitem')
   await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-assignee')).toHaveText('Bez opiekuna')
   await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
+  const webSource = leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-source')
+  const missingSource = leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-source')
+  await expect(webSource).toHaveText('Źródło zapytania: web')
+  await expect(missingSource).toHaveCount(0)
   const rowCategories = page.getByTestId('lead-list-category')
   await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-category')).toHaveText('Kategoria prawa jazdy: B')
   await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-category')).toHaveText('Kategoria prawa jazdy: C')
@@ -236,6 +240,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await sourceResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await expect(webSource).toHaveText('Źródło zapytania: web')
   await sourceFilter.fill('')
   const clearSourceResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
@@ -246,6 +251,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await clearSourceResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  await expect(webSource).toHaveText('Źródło zapytania: web')
+  await expect(missingSource).toHaveCount(0)
   const categoryFilter = page.getByLabel('Filtruj według kategorii')
   await categoryFilter.selectOption(categoryB.id)
   const categoryBResponse = page.waitForResponse(response => {

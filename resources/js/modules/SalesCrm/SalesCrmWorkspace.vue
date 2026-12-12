@@ -618,6 +618,12 @@ onMounted(() => {
               >
                 Kategoria prawa jazdy: {{ categoryLabel(lead.requested_category_id) }}
               </span>
+              <span
+                v-if="lead.source_code"
+                data-testid="lead-list-source"
+              >
+                Źródło zapytania: {{ lead.source_code }}
+              </span>
               <span data-testid="lead-list-assignee">
                 {{ lead.assigned_membership_id ? 'Opiekun: ' + leadAssigneeLabel(lead) : 'Bez opiekuna' }}
               </span>

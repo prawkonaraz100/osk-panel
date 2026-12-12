@@ -234,3 +234,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies B and C in separate rows, category filters and omission for an unspecified category"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the stored enquiry source in the corresponding lead row only when supplied"
+    domain_data: existing SalesLead source_code
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies source placement, omission, stored case during filtering and clearing the source filter"
+    status: IMPLEMENTED
