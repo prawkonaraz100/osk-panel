@@ -514,3 +514,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks clearing date and status filters, preserved criteria, visible results, count and button visibility"
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Browser/specs/sales-crm.spec.js
+    requirement: "A13 synthetic office journey through explicit contact, task, qualification and profile"
+    domain_data: existing leads, tasks, lifecycle and student binding
+    api_use_case: existing sales lead commands and student profile
+    permission: existing isolated browser owner fixture only
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium office records contact, completes a task and opens the converted student profile"
+    status: IMPLEMENTED
