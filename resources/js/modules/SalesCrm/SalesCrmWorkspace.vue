@@ -593,6 +593,7 @@ onMounted(() => {
                 type="button"
                 class="button ghost"
                 :disabled="busy"
+                :aria-current="selected?.id === lead.id ? 'true' : undefined"
                 @click="selectLead(lead.id)"
               >
                 {{ lead.first_name }} {{ lead.last_name }}
@@ -996,5 +997,6 @@ onMounted(() => {
 .sales-workspace input, .sales-workspace select { min-height: 36px; padding: 6px; border: 1px solid #b6bec7; border-radius: 4px; }
 .sales-workspace input[type=checkbox] { min-height: auto; }
 .sales-list { list-style: none; padding: 0; }
+.sales-list button[aria-current="true"] { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .sales-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #e6e8eb; }
 </style>

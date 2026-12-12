@@ -202,3 +202,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies default size, applied criteria, row counts, last page and reset to page one"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Identify the visible lead whose details are open, including after filtering or changing selection"
+    domain_data: existing selected lead ID
+    api_use_case: existing GET /sales/leads and lead detail
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies exactly one current row, no marker when filtered out and transfer on selection"
+    status: IMPLEMENTED

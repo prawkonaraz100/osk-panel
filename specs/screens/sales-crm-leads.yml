@@ -90,6 +90,11 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  current_lead:
+    match: selected_lead_id
+    indicator: underlined_bold_name
+    aria_current: "true"
+    hidden_when_selected_lead_absent: true
   page_size:
     label: Leadów na stronie
     options: [10, 25, 50]
