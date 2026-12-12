@@ -1268,6 +1268,15 @@ async function retryLookup(key: Lookup): Promise<void> {
                 </option>
               </select>
             </label>
+            <button
+              v-if="tasksLoaded && taskEmployee"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="taskEmployee = ''"
+            >
+              Wyczyść filtr pracownika
+            </button>
             <label v-if="tasksLoaded">
               Stan zadań
               <select

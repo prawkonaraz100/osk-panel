@@ -498,3 +498,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks employee labels and stable counts across date filters, search, zero matches and reset"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Clear only the task employee filter while keeping search, date or status, and order"
+    domain_data: existing task assigned_membership_id and sales member labels
+    api_use_case: existing GET /sales/members and GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks clearing from zero matches, retained criteria, refreshed counts and button visibility"
+    status: IMPLEMENTED

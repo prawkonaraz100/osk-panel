@@ -274,6 +274,10 @@ detail:
       options: known_members_assigned_to_loaded_tasks
       employee_option_count: all_loaded_lead_tasks_per_membership_before_filters_and_search
       default: Wszyscy pracownicy
+      clear_employee:
+        label: Wyczyść filtr pracownika
+        visible_when: employee_selected
+        preserve: [search, state_or_date_filter, sort]
       scope: [state_counts, date_counts, open_and_overdue_summary, visible_tasks]
       result_denominator: all_loaded_tasks
       reset_on: [lead_change, show_all_tasks]
