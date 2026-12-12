@@ -627,6 +627,68 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame($before[0] + 1, DB::table('students')->count());
     }
 
+    public function test_http_create_and_convert_retries_require_current_permissions_and_do_not_repeat_writes(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.assign', 'sales_leads.view', 'sales_leads.convert', 'students.create'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $counts = static fn (): array => array_map(
+            static fn (string $table): int => DB::table($table)->count(),
+            ['sales_leads', 'students', 'sales_lead_lifecycle_events', 'audit_logs', 'domain_events', 'outbox_messages', 'idempotency_records'],
+        );
+        $url = '/api/v1/sales/leads';
+        $body = [
+            'first_name' => 'Anna',
+            'last_name' => 'Testowa',
+            'email' => 'retry@example.test',
+            'assigned_membership_id' => $actor['membership_id'],
+        ];
+        $headers = ['Idempotency-Key' => (string) Str::uuid7()];
+        foreach ([201, 200] as $status) {
+            $creating = $status === 201;
+            $first = $this->withSession($session)->postJson($url, $body, $headers)->assertStatus($status);
+            $after = $counts();
+
+            // Simulate a lost response: retry the original request, including the original If-Match.
+            $retry = $this->withSession($session)->postJson($url, $body, $headers)
+                ->assertStatus($status)
+                ->assertExactJson($first->json())
+                ->assertHeader('ETag', $creating ? '"v1"' : '"v2"');
+            $this->assertSame($after, $counts());
+            $changed = $creating ? ['last_name' => 'Inna'] : ['confirm_duplicate' => true];
+            $this->withSession($session)->postJson($url, $changed + $body, $headers)
+                ->assertStatus(409)->assertJsonPath('error.code', 'IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD');
+            $this->assertSame($after, $counts());
+
+            $required = $creating
+                ? ['sales_leads.assign', 'sales_leads.create']
+                : ['sales_leads.convert', 'sales_leads.view', 'students.create'];
+            foreach ($required as $permission) {
+                $grant = DB::table('membership_permissions')
+                    ->where('membership_id', $actor['membership_id'])
+                    ->where('permission_code', $permission);
+                $this->assertSame(1, $grant->update(['granted' => false]));
+                $this->withSession($session)->postJson($url, $body, $headers)
+                    ->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN')
+                    ->assertJsonMissingPath('id')->assertJsonMissingPath('converted_student_id');
+                $this->assertSame($after, $counts());
+                $grant->update(['granted' => true]);
+            }
+            if ($creating) {
+                $retry->assertJsonPath('assigned_membership_id', $actor['membership_id']);
+                $url .= '/'.$retry->json('id').'/convert';
+                $body = ['mode' => 'create_student'];
+                $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
+            } else {
+                $retry->assertJsonPath('status', 'enrolled');
+                $this->assertSame(DB::table('students')->sole()->id, $retry->json('converted_student_id'));
+            }
+        }
+        $this->assertSame(1, DB::table('sales_leads')->count());
+    }
+
     public function test_conversion_is_explicit_atomic_and_tenant_scoped(): void
     {
         $actor = FoundationSchema::actor();
