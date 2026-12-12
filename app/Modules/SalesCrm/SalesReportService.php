@@ -24,6 +24,14 @@ final class SalesReportService
                 ->map(static fn ($row): array => ['status' => (string) $row->status, 'total' => (int) $row->total])->all();
             $bySource = (clone $leads)->selectRaw('source_code, COUNT(*) AS total')->groupBy('source_code')->orderBy('source_code')->get()
                 ->map(static fn ($row): array => ['source_code' => $row->source_code, 'total' => (int) $row->total])->all();
+            $byContactChannel = (clone $leads)->selectRaw('preferred_contact_channel, COUNT(*) AS total')
+                ->groupBy('preferred_contact_channel')
+                ->orderBy('preferred_contact_channel')
+                ->get()
+                ->map(static fn ($row): array => [
+                    'preferred_contact_channel' => $row->preferred_contact_channel,
+                    'total' => (int) $row->total,
+                ])->all();
             $byCategory = (clone $leads)->leftJoin('driving_categories as dc', 'dc.id', '=', 'sales_leads.requested_category_id')
                 ->selectRaw('sales_leads.requested_category_id, dc.code, dc.label, COUNT(*) AS total')
                 ->groupBy('sales_leads.requested_category_id', 'dc.code', 'dc.label')
@@ -62,6 +70,7 @@ final class SalesReportService
                 'overdue_tasks' => $overdue,
                 'by_status' => $byStatus,
                 'by_source' => $bySource,
+                'by_contact_channel' => $byContactChannel,
                 'by_category' => $byCategory,
                 'by_assignee' => $byAssignee,
             ];
