@@ -74,7 +74,7 @@ paths:
           explode: true
         - { name: assigned_membership_id, in: query, schema: { type: string, format: uuid } }
         - { name: source_code, in: query, description: Case-insensitive exact match against the lead source code, schema: { type: string, maxLength: 40 } }
-        - { name: overdue, in: query, schema: { type: boolean } }
+        - { name: overdue, in: query, description: true returns leads with a past next_follow_up_at; false returns leads with a non-null next_follow_up_at at or after the current time; omit to include all leads, schema: { type: boolean } }
       responses:
         '200':
           description: Tenant-scoped lead register with stable pagination
