@@ -15,6 +15,7 @@ const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qual
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
 const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
+const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
@@ -629,7 +630,7 @@ onMounted(() => {
                 v-for="task in tasks"
                 :key="task.id"
               >
-                {{ task.title }} — {{ task.due_at }} — {{ task.status }}
+                {{ task.title }} — {{ task.due_at }} — {{ taskStatusLabels[task.status] ?? task.status }}
                 <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
                   <button
                     type="button"
