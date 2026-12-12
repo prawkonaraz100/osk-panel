@@ -256,6 +256,12 @@ list:
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
 detail:
+  task_loading_failure:
+    retry_label: Ponów pobieranie zadań
+    requires: sales_lead_tasks.view
+    target: selected_lead_tasks_only
+    preserves: [lead_details, list_results, pending_task_fields]
+    replay_mutations: false
   selection_failure:
     retry_label: Ponów pobieranie szczegółów
     target: same_selected_lead_id
