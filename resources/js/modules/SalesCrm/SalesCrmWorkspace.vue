@@ -619,6 +619,10 @@ onMounted(() => {
                 Dodano do CRM:
                 <time :datetime="lead.created_at">{{ formatDateTime(lead.created_at) }}</time>
               </span>
+              <span data-testid="lead-list-updated-at">
+                Ostatnia zmiana:
+                <time :datetime="lead.updated_at">{{ formatDateTime(lead.updated_at) }}</time>
+              </span>
               <span>
                 {{ lead.phone || lead.email }}
               </span>
