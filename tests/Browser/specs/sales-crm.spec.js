@@ -357,7 +357,10 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await overdueResponse).status()).toBe(200)
   await expect(leadRows).toHaveCount(0)
+  const noMatches = page.getByRole('region', { name: 'Lista leadów' }).getByText('Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.', { exact: true })
+  await expect(noMatches).toBeVisible()
   await followUpFilter.selectOption('all')
+  await expect(noMatches).toBeVisible()
   const allFollowUpsResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/sales/leads'
@@ -418,6 +421,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await filteredResponse).status()).toBe(200)
   await expect(leadRows).toHaveCount(0)
 
+  await expect(noMatches).toBeVisible()
   const resetFiltersResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/sales/leads'
@@ -431,6 +435,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await resetFiltersResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await expect(page.getByLabel('Szukaj leadów')).toHaveValue('')
+  await expect(noMatches).toHaveCount(0)
   await expect(statusFilter).toHaveValue('')
   await expect(assigneeFilter).toHaveValue('')
   await expect(sourceFilter).toHaveValue('')
