@@ -154,3 +154,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "PostgreSQL feature test verifies phone/email/SMS exact matches and excludes another organization's lead; Chromium verifies email/SMS query parameters, results, clear behavior and 422 for an unsupported value"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Sales CRM lead workspace can clear every active search/filter criterion in one action, return to page one, and preserve the operator's selected sort order"
+    domain_data: existing SalesLead list query only; no data mutation
+    api_use_case: existing GET /sales/leads with omitted filter query parameters
+    permission: existing sales_leads.view; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium applies all supported lead filters simultaneously, verifies the empty result, resets them in one click, verifies all filter query parameters are omitted, verifies the original lead list returns and sort/direction remain unchanged"
+    status: IMPLEMENTED

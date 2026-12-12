@@ -127,6 +127,19 @@ function selectLead(id: string): void {
   })
 }
 function search(): void { page.value = 1; void run(load) }
+function clearFilters(): void {
+  query.value = ''
+  filter.value = ''
+  assignedMembershipId.value = ''
+  sourceCodeFilter.value = ''
+  categoryFilter.value = ''
+  contactChannelFilter.value = ''
+  createdFromFilter.value = ''
+  createdToFilter.value = ''
+  followUpFilter.value = 'all'
+  page.value = 1
+  void run(load)
+}
 function changePage(delta: number): void { page.value += delta; void run(load) }
 function openForm(edit: boolean): void {
   editing.value = edit
@@ -403,6 +416,14 @@ onMounted(() => {
             :disabled="busy"
           >
             Szukaj
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="clearFilters"
+          >
+            Wyczyść filtry
           </button>
         </form>
         <form
