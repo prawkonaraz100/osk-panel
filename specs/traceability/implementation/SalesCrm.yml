@@ -43,6 +43,14 @@ changed_scope:
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_conversion_is_explicit_atomic_and_tenant_scoped
     status: IMPLEMENTED
   - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + docs/sales-crm-leads-design.md
+    requirement: lead register exposes all, overdue and upcoming follow-up windows using the existing boolean overdue query without changing lead data or permissions
+    domain_data: sales_leads.next_follow_up_at
+    api_use_case: GET /sales/leads?overdue=true|false or omitted
+    permission: sales_leads.view with active organization membership; existing tenant predicate remains authoritative
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_list_distinguishes_overdue_and_upcoming_follow_ups_without_leaking_tenants + tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + docs/sales-crm-leads-design.md
     requirement: tenant-scoped lead register can filter by the captured enquiry source without changing lead ownership, lifecycle or permissions
     domain_data: sales_leads.source_code
     api_use_case: GET /sales/leads?source_code
