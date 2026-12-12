@@ -156,6 +156,11 @@ list:
     example: "26–50 z 127"
     source: response_page_per_page_row_count_and_filtered_total
     hidden_when: [empty, loading, error]
+  last_list_refresh:
+    label: Ostatnie odświeżenie listy
+    source: browser_clock_after_successful_list_response
+    hidden_until_first_success: true
+    preserve_on_error: true
   refresh_list:
     label: Odśwież listę
     query: last_successful_list_request
