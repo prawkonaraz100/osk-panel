@@ -42,6 +42,12 @@ function localDateTimeValue(value: string | null | undefined): string {
   if (Number.isNaN(date.getTime())) return ''
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
+function phoneHref(value: string): string {
+  const trimmed = value.trim()
+  const digits = trimmed.replace(/\\D/g, '')
+  if (!digits) return ''
+  return `tel:${trimmed.startsWith('+') ? '+' : ''}${digits}`
+}
 function formatDateTime(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
@@ -507,7 +513,13 @@ onMounted(() => {
             {{ selected.first_name }} {{ selected.last_name }}
           </h2>
           <p>
-            {{ labels[selected.status] }} · {{ selected.phone }} · {{ selected.email }}
+            {{ labels[selected.status] }}
+            <template v-if="selected.phone && phoneHref(selected.phone)">
+              · <a :href="phoneHref(selected.phone)" :aria-label="'Zadzwoń: ' + selected.phone">{{ selected.phone }}</a>
+            </template>
+            <template v-if="selected.email">
+              · <a :href="'mailto:' + selected.email" :aria-label="'Wyślij e-mail: ' + selected.email">{{ selected.email }}</a>
+            </template>
           </p>
           <p v-if="selected.source_code">
             Źródło zapytania: {{ selected.source_code }}
