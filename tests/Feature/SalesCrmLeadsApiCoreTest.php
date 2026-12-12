@@ -662,12 +662,15 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'preferred_location_id' => $locationId,
         ], (string) Str::uuid7());
 
+        $before = $this->downstreamState();
+
         try {
             $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
             $this->fail('Missing conversion permission must deny.');
         } catch (AuthorizationException) {
             $this->assertSame(0, DB::table('students')->where('organization_id', $actor['organization_id'])->count());
         }
+        $this->assertSame($before, $this->downstreamState());
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.convert', ['organization']);
         try {
             $service->convert($other['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
@@ -675,9 +678,11 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         } catch (ResourceDomainException $exception) {
             $this->assertSame(404, $exception->httpStatus);
         }
+        $this->assertSame($before, $this->downstreamState());
         $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
         $this->assertSame('enrolled', $converted['status']);
         $this->assertNotNull($converted['converted_student_id']);
+        $this->assertSame($before, $this->downstreamState());
         $this->assertSame($locationId, DB::table('students')
             ->where('organization_id', $actor['organization_id'])
             ->where('id', $converted['converted_student_id'])
@@ -688,6 +693,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         } catch (ResourceDomainException $exception) {
             $this->assertSame(409, $exception->httpStatus);
         }
+        $this->assertSame($before, $this->downstreamState());
 
         $duplicate = $service->create($actor['session_id'], [
             'first_name' => 'Anna',
@@ -702,8 +708,17 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         } catch (ResourceDomainException $exception) {
             $this->assertSame(409, $exception->httpStatus);
         }
+        $this->assertSame($before, $this->downstreamState());
         $linked = $service->convert($actor['session_id'], $duplicate['id'], 'attach_existing_student', $converted['converted_student_id'], false, (string) Str::uuid7(), '"v1"');
         $this->assertSame($converted['converted_student_id'], $linked['converted_student_id']);
+        $this->assertSame($before, $this->downstreamState());
+        try {
+            $service->convert($actor['session_id'], $duplicate['id'], 'attach_existing_student', $converted['converted_student_id'], false, (string) Str::uuid7(), '"v2"');
+            $this->fail('A linked lead must not be attached twice.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+        $this->assertSame($before, $this->downstreamState());
         $this->assertSame(1, DB::table('students')->where('organization_id', $actor['organization_id'])->count());
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.converted')->count());
         $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('to_status', 'enrolled')->count());
@@ -782,5 +797,30 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, $otherSummary['by_contact_channel'][0]['total']);
         $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
         $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
+    }
+
+    /** @return array<string, list<string>> */
+    private function downstreamState(): array
+    {
+        // Compare complete rows across both schools, including in-place changes and replacements.
+        $state = [];
+        foreach ([
+            'course_enrollments', 'course_enrollment_lifecycle_events', 'training_hour_ledger_entries',
+            'student_learning_accounts', 'student_access_handoffs',
+            'license_assignments', 'license_activations', 'license_inventory_entries',
+            'internal_exam_accesses', 'internal_exam_reservations', 'internal_exam_attempts',
+            'internal_exam_results', 'internal_exam_inventory_ledger_entries',
+            'student_charges', 'course_cost_charge_origins', 'student_payments', 'payments',
+            'pkk_profiles',
+        ] as $table) {
+            $rows = [];
+            foreach (DB::table($table)->get() as $row) {
+                $rows[] = json_encode($row, JSON_THROW_ON_ERROR);
+            }
+            sort($rows, SORT_STRING);
+            $state[$table] = $rows;
+        }
+
+        return $state;
     }
 }
