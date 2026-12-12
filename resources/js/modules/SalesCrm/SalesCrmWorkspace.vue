@@ -1234,6 +1234,15 @@ async function retryLookup(key: Lookup): Promise<void> {
             <p v-if="tasksLoaded && !visibleTasks.length">
               {{ taskFilter === 'all' ? 'Brak zadań kontaktowych.' : 'Brak zadań w wybranym widoku.' }}
             </p>
+            <button
+              v-if="tasksLoaded && tasks.length && taskFilter !== 'all' && !visibleTasks.length"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="taskFilter = 'all'"
+            >
+              Pokaż wszystkie zadania
+            </button>
             <div v-if="taskError">
               <p role="alert">
                 Nie udało się pobrać zadań kontaktowych. {{ taskError }}
