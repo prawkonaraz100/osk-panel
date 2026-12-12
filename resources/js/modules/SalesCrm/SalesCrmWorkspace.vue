@@ -428,6 +428,9 @@ onMounted(() => {
           <p>
             {{ labels[selected.status] }} · {{ selected.phone }} · {{ selected.email }}
           </p>
+          <p v-if="selected.source_code">
+            Źródło zapytania: {{ selected.source_code }}
+          </p>
           <p v-if="selected.preferred_contact_channel">
             Preferowany kontakt:
             {{ contactChannelLabels[selected.preferred_contact_channel] ?? 'Nieznany kanał' }}
