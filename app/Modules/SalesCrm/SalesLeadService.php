@@ -22,7 +22,7 @@ final class SalesLeadService
      * @param  list<string>  $statuses
      * @return array{data: list<array<string, mixed>>, meta: array{page: int, per_page: int, total: int, last_page: int}}
      */
-    public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction, ?string $sourceCode = null, ?string $createdFrom = null, ?string $createdTo = null, ?string $requestedCategoryId = null): array
+    public function list(string $sessionId, int $page, int $perPage, ?string $search, array $statuses, ?string $assignedMembershipId, ?bool $overdue, ?string $sort, string $direction, ?string $sourceCode = null, ?string $createdFrom = null, ?string $createdTo = null, ?string $requestedCategoryId = null, ?string $preferredContactChannel = null): array
     {
         $actor = $this->tenantAuthorizer->requireOrganizationPermission(
             $sessionId,
@@ -64,6 +64,9 @@ final class SalesLeadService
         }
         if ($requestedCategoryId !== null) {
             $query->where('requested_category_id', $requestedCategoryId);
+        }
+        if ($preferredContactChannel !== null) {
+            $query->where('preferred_contact_channel', $preferredContactChannel);
         }
 
         $sortMap = [
