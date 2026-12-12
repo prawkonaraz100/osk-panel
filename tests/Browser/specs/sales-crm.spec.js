@@ -183,6 +183,9 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const leadItems = page.getByRole('region', { name: 'Lista leadów' }).getByRole('listitem')
   await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-assignee')).toHaveText('Bez opiekuna')
   await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
+  const rowCategories = page.getByTestId('lead-list-category')
+  await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-category')).toHaveText('Kategoria prawa jazdy: B')
+  await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-category')).toHaveText('Kategoria prawa jazdy: C')
   const listedFollowUp = page.getByTestId('lead-list-follow-up')
   await expect(listedFollowUp).toHaveCount(1)
   await expect(listedFollowUp.locator('time')).toHaveAttribute('datetime', updatedLeadBody.next_follow_up_at)
@@ -253,6 +256,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   })
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await categoryBResponse).status()).toBe(200)
+  await expect(rowCategories).toHaveText(['Kategoria prawa jazdy: B'])
   await expect(leadRows).toHaveText(['Maria CRM Testowa'])
   await categoryFilter.selectOption(categoryC.id)
   const categoryCResponse = page.waitForResponse(response => {
@@ -263,6 +267,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   })
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await categoryCResponse).status()).toBe(200)
+  await expect(rowCategories).toHaveText(['Kategoria prawa jazdy: C'])
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
   await categoryFilter.selectOption('')
   const clearedCategoryResponse = page.waitForResponse(response => {
@@ -603,6 +608,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   const followUp = page.getByTestId('lead-list-follow-up')
   await expect(followUp).toContainText('12:00')
+  await expect(page.getByTestId('lead-list-category')).toHaveCount(0)
   await expect(followUp).not.toContainText('Po terminie')
   await page.clock.fastForward(180_000)
   await expect(followUp.getByText('Po terminie', { exact: true })).toBeVisible()
