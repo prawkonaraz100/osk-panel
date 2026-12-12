@@ -10,6 +10,7 @@ type Report = {
   overdue_tasks: number
   by_status: { status: string; total: number }[]
   by_source: { source_code: string | null; total: number }[]
+  by_category: { requested_category_id: string | null; code: string | null; label: string | null; total: number }[]
   by_assignee: { assigned_membership_id: string | null; label: string | null; total: number }[]
 }
 const props = defineProps<{ labels: Record<string, string> }>()
@@ -119,6 +120,19 @@ onMounted(refresh)
               :key="row.source_code ?? '__none'"
             >
               {{ row.source_code ?? 'Nie podano' }}: {{ row.total }}
+            </li>
+          </ul>
+        </section>
+        <section>
+          <h3>
+            Według kategorii prawa jazdy
+          </h3>
+          <ul>
+            <li
+              v-for="row in report.by_category"
+              :key="row.requested_category_id ?? '__none'"
+            >
+              {{ row.label ?? row.code ?? 'Nie podano' }}: {{ row.total }}
             </li>
           </ul>
         </section>
