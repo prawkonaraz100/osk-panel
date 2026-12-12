@@ -10,10 +10,12 @@ type Report = {
   overdue_tasks: number
   by_status: { status: string; total: number }[]
   by_source: { source_code: string | null; total: number }[]
+  by_contact_channel: { preferred_contact_channel: string | null; total: number }[]
   by_category: { requested_category_id: string | null; code: string | null; label: string | null; total: number }[]
   by_assignee: { assigned_membership_id: string | null; label: string | null; total: number }[]
 }
 const props = defineProps<{ labels: Record<string, string> }>()
+const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const report = ref<Report | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -120,6 +122,19 @@ onMounted(refresh)
               :key="row.source_code ?? '__none'"
             >
               {{ row.source_code ?? 'Nie podano' }}: {{ row.total }}
+            </li>
+          </ul>
+        </section>
+        <section>
+          <h3>
+            Według preferowanego kanału kontaktu
+          </h3>
+          <ul>
+            <li
+              v-for="row in report.by_contact_channel"
+              :key="row.preferred_contact_channel ?? '__none'"
+            >
+              {{ row.preferred_contact_channel ? (contactChannelLabels[row.preferred_contact_channel] ?? row.preferred_contact_channel) : 'Nie podano' }}: {{ row.total }}
             </li>
           </ul>
         </section>
