@@ -485,9 +485,14 @@ test('learning progress ignores a late category response and rejects the wrong a
   await studentFields(dialog, 'Postep')
   const created = responseFor(page, '/api/v1/students', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
-  const student = await (await created).json()
+  expect((await created).status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Maria Postep' })).toBeVisible()
-  const path = '/api/v1/students/' + student.id
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const path = '/api/v1/students/' + studentId
+  const persisted = await page.request.get(path, { headers: { Accept: 'application/json' } })
+  expect(persisted.status()).toBe(200)
+  expect(await persisted.json()).toMatchObject({ id: studentId, first_name: 'Maria', last_name: 'Postep' })
   const account = '00000000-0000-4000-8000-000000000001'
   await page.route(url => url.pathname === path + '/learning-accounts', route => route.fulfill({
     json: [{ id: account, login_identifier: 'postep@example.test', language_code: 'pl', status: 'active' }],
