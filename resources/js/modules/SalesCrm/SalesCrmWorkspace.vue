@@ -17,7 +17,7 @@ const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([])
-const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), lastPage = ref(1), total = ref(0)
+const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
 const sourceCodeFilter = ref('')
@@ -52,7 +52,8 @@ async function load(): Promise<void> {
   if (filter.value) params.set('status', filter.value)
   if (assignedMembershipId.value) params.set('assigned_membership_id', assignedMembershipId.value)
   if (sourceCodeFilter.value.trim()) params.set('source_code', sourceCodeFilter.value.trim())
-  if (overdue.value) params.set('overdue', 'true')
+  if (followUpFilter.value === 'overdue') params.set('overdue', 'true')
+  else if (followUpFilter.value === 'upcoming') params.set('overdue', 'false')
   params.set('sort', sort.value)
   params.set('direction', direction.value)
   const result = await api<{ data: Lead[]; meta: { last_page: number; total: number } }>(base + '?' + params)
@@ -318,11 +319,12 @@ onMounted(() => {
             </select>
           </label>
           <label>
-            <input
-              v-model="overdue"
-              type="checkbox"
-            >
-            Zaległy kontakt
+            Termin kontaktu
+            <select v-model="followUpFilter">
+              <option value="all">Wszystkie terminy</option>
+              <option value="overdue">Zaległe kontakty</option>
+              <option value="upcoming">Nadchodzące kontakty</option>
+            </select>
           </label>
           <button
             type="submit"
