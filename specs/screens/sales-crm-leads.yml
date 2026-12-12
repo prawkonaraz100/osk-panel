@@ -275,6 +275,7 @@ detail:
       counts: independent_of_search
       result_count: visible_after_search_and_filter_out_of_all_loaded_tasks
       show_result_count_when: loaded_with_tasks
+      no_matches: show_trimmed_original_query_next_to_clear_search_instead_of_generic_empty_message
       clear_on: [lead_change, show_all_tasks, clear_search]
       clear_search:
         label: Wyczyść wyszukiwanie
