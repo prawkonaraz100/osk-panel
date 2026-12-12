@@ -96,6 +96,11 @@ list:
     labels: { phone: Telefon, email: E-mail, sms: SMS }
     omit_when_empty: true
     unknown_label: Nieznany kanał
+  row_created_at:
+    field: created_at
+    label: Dodano do CRM
+    format: same_as_lead_details
+    datetime_attribute: original_timestamp
   row_source:
     field: source_code
     label: Źródło zapytania
