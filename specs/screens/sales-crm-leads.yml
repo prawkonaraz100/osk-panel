@@ -45,6 +45,14 @@ list:
       max_length: 40
       matching: case_insensitive_exact
       backend_filter: existing_source_code
+    overdue:
+      label: Termin kontaktu
+      visible_when: sales_leads.view
+      options: [all, overdue, upcoming]
+      overdue: next_follow_up_at_before_now
+      upcoming: next_follow_up_at_at_or_after_now_and_not_null
+      all: omit_query_parameter
+      backend_filter: existing_overdue_boolean
   sorting_whitelist: [created_at, updated_at, next_follow_up_at, status, last_name]
   sorting_controls:
     fields:
