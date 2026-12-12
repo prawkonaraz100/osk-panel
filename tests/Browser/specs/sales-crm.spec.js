@@ -1007,6 +1007,14 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
     expect(Date.parse(await time.getAttribute('datetime'))).toBe(expected.timestamp)
   }
   const taskFilter = details.getByLabel('Stan zadań')
+  const expectStateCounts = async (open, overdue, completed, cancelled) => {
+    await expect(taskFilter.locator('option[value="all"]')).toHaveText('Wszystkie (2)')
+    await expect(taskFilter.locator('option[value="open"]')).toHaveText(`Otwarte (${open})`)
+    await expect(taskFilter.locator('option[value="overdue"]')).toHaveText(`Zaległe (${overdue})`)
+    await expect(taskFilter.locator('option[value="completed"]')).toHaveText(`Wykonane (${completed})`)
+    await expect(taskFilter.locator('option[value="cancelled"]')).toHaveText(`Anulowane (${cancelled})`)
+  }
+  await expectStateCounts(2, 0, 0, 0)
   const noMatches = details.getByText('Brak zadań w wybranym widoku.', { exact: true })
   await expect(taskFilter).toHaveValue('all')
   await expect(tasks).toHaveCount(2)
@@ -1028,6 +1036,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
   await expect(call).toContainText('Po terminie')
   await expect(counts).toHaveText('Otwarte: 2 · W tym zaległe: 1')
   await expect(offer).toHaveCount(0)
+  await expectStateCounts(2, 1, 0, 0)
   await taskFilter.selectOption('open')
   await expect(tasks).toHaveCount(2)
   await expect(order).toHaveValue('desc')
@@ -1047,6 +1056,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
   await order.selectOption('urgent')
   await expect(tasks).toContainText(['Wysłać ofertę', 'Oddzwonić'])
   await expect(counts).toHaveText('Otwarte: 1 · W tym zaległe: 0')
+  await expectStateCounts(1, 0, 1, 0)
   await taskFilter.selectOption('completed')
   await expect(tasks).toHaveCount(1)
   await expect(call).toContainText('Wykonane')
@@ -1060,6 +1070,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
   await offer.getByRole('button', { name: 'Anuluj zadanie' }).click()
   await expect(noMatches).toBeVisible()
   await expect(taskFilter).toHaveValue('overdue')
+  await expectStateCounts(0, 0, 1, 1)
   await taskFilter.selectOption('cancelled')
   await expect(tasks).toHaveCount(1)
   await expect(offer).toContainText('Anulowane')

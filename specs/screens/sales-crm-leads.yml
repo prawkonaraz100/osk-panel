@@ -268,6 +268,7 @@ detail:
   task_filter:
     label: Stan zadań
     options: [all, open, today, tomorrow, next7, overdue, completed, cancelled]
+    state_option_counts: [all, open, overdue, completed, cancelled]
     date_option_counts: open_tasks_per_local_date_range_independent_of_selected_filter
     next7: open_tasks_from_local_midnight_today_until_local_midnight_seven_days_later_exclusive
     tomorrow: open_tasks_due_on_next_browser_local_calendar_date
