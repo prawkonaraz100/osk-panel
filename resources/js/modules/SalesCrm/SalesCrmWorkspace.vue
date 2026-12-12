@@ -1293,6 +1293,15 @@ async function retryLookup(key: Lookup): Promise<void> {
                 <option value="cancelled">Anulowane ({{ tasksByState.cancelled.length }})</option>
               </select>
             </label>
+            <button
+              v-if="tasksLoaded && taskFilter !== 'all'"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="taskFilter = 'all'"
+            >
+              Wyczyść filtr stanu lub terminu
+            </button>
             <label v-if="tasksLoaded">
               Kolejność zadań
               <select
