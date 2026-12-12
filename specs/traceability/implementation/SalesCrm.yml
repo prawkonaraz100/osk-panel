@@ -266,3 +266,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks consistency with details, original timestamp and two distinct filtered dates"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the last modification time of each lead alongside its creation time"
+    domain_data: existing SalesLead updated_at
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks timestamps at creation and after editing, consistency with details and unchanged creation time"
+    status: IMPLEMENTED
