@@ -90,6 +90,12 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  row_contact_channel:
+    field: preferred_contact_channel
+    label: Preferowany kontakt
+    labels: { phone: Telefon, email: E-mail, sms: SMS }
+    omit_when_empty: true
+    unknown_label: Nieznany kanał
   row_source:
     field: source_code
     label: Źródło zapytania

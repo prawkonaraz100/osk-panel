@@ -613,6 +613,13 @@ onMounted(() => {
                 {{ lead.phone || lead.email }}
               </span>
               <span
+                v-if="lead.preferred_contact_channel"
+                data-testid="lead-list-channel"
+              >
+                Preferowany kontakt:
+                {{ contactChannelLabels[lead.preferred_contact_channel] ?? 'Nieznany kanał' }}
+              </span>
+              <span
                 v-if="categoriesLoaded && lead.requested_category_id"
                 data-testid="lead-list-category"
               >
