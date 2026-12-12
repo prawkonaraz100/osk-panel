@@ -273,6 +273,8 @@ detail:
       match: local_trimmed_case_insensitive_substring
       combine_with: [state_or_date_filter, sort]
       counts: independent_of_search
+      result_count: visible_after_search_and_filter_out_of_all_loaded_tasks
+      show_result_count_when: loaded_with_tasks
       clear_on: [lead_change, show_all_tasks]
     empty_filtered_view:
       action: Pokaż wszystkie zadania
