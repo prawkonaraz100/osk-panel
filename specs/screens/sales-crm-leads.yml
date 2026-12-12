@@ -167,3 +167,17 @@ privacy:
   retention_period_requires_approved_policy: true
 permissions: [sales_leads.view, sales_leads.create, sales_leads.edit, sales_leads.assign, sales_leads.transition, sales_leads.convert, sales_leads.archive, sales_lead_tasks.view, sales_lead_tasks.manage]
 acceptance: [tenant_isolation_and_permission_denial, idempotent_create_and_conversion, concurrent_conversion_exactly_once, safe_duplicate_candidate_projection, immutable_audit_outbox, explicit_withdrawal_and_loss_reasons, task_scope_and_overdue_projection, conversion_without_duplicate_learning_or_financial_records, browser_e2e_enquiry_to_student_conversion]
+
+report:
+  label: Raport sprzedaży
+  scope: current_active_organization_non_archived_leads
+  permission: existing_sales_leads.view_and_sales_lead_tasks.view
+  breakdowns: [status, enquiry_source, requested_driving_category, assigned_member]
+  requested_driving_category:
+    label: Według kategorii prawa jazdy
+    source: existing_sales_leads.requested_category_id_joined_to_driving_categories
+    grouping: category_code_and_label
+    include_unclassified: true
+    unclassified_label: Nie podano
+    tenant_scope: existing_active_organization_only
+    no_category_dictionary_or_permission_changes: true
