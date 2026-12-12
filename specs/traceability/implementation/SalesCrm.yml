@@ -330,3 +330,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies a changed fixture timestamp, identical request on page six, preserved draft and document lifetime"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the local time of the last successful lead list fetch and preserve it on failure"
+    domain_data: browser clock only
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies clock advance, rejected date range and successful manual refresh"
+    status: IMPLEMENTED

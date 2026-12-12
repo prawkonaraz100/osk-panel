@@ -21,6 +21,7 @@ const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_in
 const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
 const now = ref(Date.now())
+const lastListRefresh = ref('')
 const resultOffset = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
@@ -159,6 +160,7 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
+  lastListRefresh.value = new Date(now.value).toISOString()
 }
 async function run(action: () => Promise<void>): Promise<void> {
   if (busy.value) return
@@ -656,6 +658,13 @@ onMounted(() => {
           >
             Odśwież listę
           </button>
+          <span v-if="lastListRefresh">
+            Ostatnie odświeżenie listy:
+            <time
+              data-testid="lead-list-last-refresh"
+              :datetime="lastListRefresh"
+            >{{ formatDateTime(lastListRefresh) }}</time>
+          </span>
           <button
             type="button"
             class="button ghost"
