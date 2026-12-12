@@ -546,3 +546,11 @@ changed_scope:
     ui: student course, calendar and formal documents
     acceptance_test: "Chromium verifies the same course after a partial payment, 45 theory minutes, 60 practice minutes and PDF download"
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-leads-design.md + specs/screens/sales-crm-leads.yml
+    requirement: Suppress nonessential contact actions and scheduling for withdrawn leads without deleting historical data
+    domain_data: existing status and next_follow_up_at
+    api_use_case: sales.leads.list and sales.leads.update
+    permission: existing sales_leads.view and sales_leads.edit
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest and sales-crm.spec.js withdrawal
+    status: IMPLEMENTED

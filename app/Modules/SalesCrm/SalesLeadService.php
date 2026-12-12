@@ -50,7 +50,7 @@ final class SalesLeadService
             $query->where('assigned_membership_id', $assignedMembershipId);
         }
         if ($overdue !== null) {
-            $query->whereNotNull('next_follow_up_at');
+            $query->where('status', '<>', 'withdrawn')->whereNotNull('next_follow_up_at');
             $query->where('next_follow_up_at', $overdue ? '<' : '>=', now());
         }
         if ($sourceCode !== null) {
@@ -181,6 +181,9 @@ final class SalesLeadService
                 throw ResourceDomainException::notFound();
             }
             $this->assertExpectedVersion($row, $expectedTag);
+            if ($row->status === 'withdrawn' && isset($input['next_follow_up_at'])) {
+                throw ResourceDomainException::rule('Reopen the withdrawn enquiry before scheduling another contact.');
+            }
             $nextPhone = array_key_exists('phone', $input) ? $this->normalizePhone($input['phone']) : $row->phone_normalized;
             $nextEmail = array_key_exists('email', $input) ? $this->normalizeEmail($input['email']) : $row->email_normalized;
             if ($nextPhone === null && $nextEmail === null) {

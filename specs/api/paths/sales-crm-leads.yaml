@@ -93,7 +93,7 @@ paths:
         - { name: assigned_membership_id, in: query, schema: { type: string, format: uuid } }
         - { name: source_code, in: query, description: Case-insensitive exact match against the lead source code, schema: { type: string, maxLength: 40 } }
         - { name: preferred_contact_channel, in: query, description: Exact match against the existing preferred contact channel; omit to include all leads, schema: { type: string, enum: [phone, email, sms] } }
-        - { name: overdue, in: query, description: true returns leads with a past next_follow_up_at; false returns leads with a non-null next_follow_up_at at or after the current time; omit to include all leads, schema: { type: boolean } }
+        - { name: overdue, in: query, description: both boolean values exclude withdrawn leads. true returns leads with a past next_follow_up_at; false returns leads with a non-null next_follow_up_at at or after the current time; omit to include all leads, schema: { type: boolean } }
         - { name: requested_category_id, in: query, description: Exact active driving category reference from GET /driving-categories, schema: { type: string, format: uuid } }
         - { name: created_from, in: query, description: Inclusive lower calendar-date bound for sales_leads.created_at in the stored database date, schema: { type: string, format: date } }
         - { name: created_to, in: query, description: Inclusive upper calendar-date bound for sales_leads.created_at in the stored database date; must be on or after created_from when both are supplied, schema: { type: string, format: date } }
@@ -164,6 +164,7 @@ paths:
     patch:
       tags: [SalesCRM]
       operationId: salesLeadsUpdate
+      description: Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
       x-requirement-id: sales.leads.update
       x-permission: sales_leads.edit
       x-runtime-status: implemented

@@ -519,7 +519,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $assigneeId = FoundationSchema::member($actor['organization_id']);
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $service = app(SalesLeadService::class);
@@ -527,10 +527,33 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'first_name' => 'Maja',
             'last_name' => 'Testowa',
             'phone' => '+48 500 444 555',
+            'next_follow_up_at' => now()->addDay()->toISOString(),
         ], (string) Str::uuid7());
 
         $withdrawn = $service->transition($actor['session_id'], $lead['id'], 'withdrawn', 'requested_no_contact', (string) Str::uuid7(), '"v1"');
         $this->assertSame('withdrawn', $withdrawn['status']);
+        $upcoming = $service->list($actor['session_id'], 1, 25, null, [], null, false, 'created_at', 'desc');
+        $this->assertSame([], $upcoming['data']);
+        $past = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Testowa',
+            'email' => 'past@example.test',
+            'next_follow_up_at' => now()->subDay()->toISOString(),
+        ], (string) Str::uuid7());
+        $service->transition($actor['session_id'], $past['id'], 'withdrawn', 'requested_no_contact', (string) Str::uuid7(), '"v1"');
+        $overdue = $service->list($actor['session_id'], 1, 25, null, [], null, true, 'created_at', 'desc');
+        $this->assertSame([], $overdue['data']);
+        $this->assertSame(0, DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count());
+
+        try {
+            $service->update($actor['session_id'], $lead['id'], [
+                'next_follow_up_at' => now()->addDays(2)->toISOString(),
+            ], (string) Str::uuid7(), '"v2"');
+            $this->fail('A withdrawn lead must not receive another scheduled contact.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        $this->assertDatabaseHas('sales_leads', ['id' => $lead['id'], 'version' => 2]);
 
         try {
             $service->createTask($actor['session_id'], $lead['id'], [

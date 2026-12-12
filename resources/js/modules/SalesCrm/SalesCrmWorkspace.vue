@@ -379,7 +379,7 @@ async function post(path: string, payload: Record<string, unknown>, version?: nu
 }
 function saveLead(): void {
   void run(async () => {
-    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null }
+    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: editing.value && selected.value?.status === 'withdrawn' ? undefined : (form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null) }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
     const lead = editing.value && selected.value
       ? (await api<Lead>(base + '/' + selected.value.id, { method: 'PATCH', headers: { 'If-Match': '"v' + selected.value.version + '"' }, body: JSON.stringify(payload) })).data
@@ -769,7 +769,7 @@ async function retryLookup(key: Lookup): Promise<void> {
               </option>
             </select>
           </label>
-          <label>
+          <label v-if="!editing || selected?.status !== 'withdrawn'">
             Następny kontakt
             <input
               v-model="form.next_follow_up_at"
@@ -986,7 +986,7 @@ async function retryLookup(key: Lookup): Promise<void> {
                 {{ lead.assigned_membership_id ? 'Opiekun: ' + leadAssigneeLabel(lead) : 'Bez opiekuna' }}
               </span>
               <span
-                v-if="lead.next_follow_up_at"
+                v-if="lead.status !== 'withdrawn' && lead.next_follow_up_at"
                 data-testid="lead-list-follow-up"
               >
                 Następny kontakt:
@@ -1080,18 +1080,24 @@ async function retryLookup(key: Lookup): Promise<void> {
           </h2>
           <p>
             {{ labels[selected.status] }}
-            <template v-if="selected.phone && phoneHref(selected.phone)">
+            <template v-if="selected.status !== 'withdrawn' && selected.phone && phoneHref(selected.phone)">
               · <a
                 :href="phoneHref(selected.phone)"
                 :aria-label="'Zadzwoń: ' + selected.phone"
               >{{ selected.phone }}</a>
             </template>
-            <template v-if="selected.email">
+            <template v-if="selected.status !== 'withdrawn' && selected.email">
               · <a
                 :href="'mailto:' + selected.email"
                 :aria-label="'Wyślij e-mail: ' + selected.email"
               >{{ selected.email }}</a>
             </template>
+          </p>
+          <p
+            v-if="selected.status === 'withdrawn'"
+            role="status"
+          >
+            Zapytanie wycofane. Nie kontaktuj się w tej sprawie, nawet jeśli pozostały otwarte zadania.
           </p>
           <p v-if="selected.source_code">
             Źródło zapytania: {{ selected.source_code }}
@@ -1108,7 +1114,7 @@ async function retryLookup(key: Lookup): Promise<void> {
           <p v-if="selected.assigned_membership_id">
             Opiekun: {{ leadAssigneeLabel(selected) }}
           </p>
-          <p v-if="selected.next_follow_up_at">
+          <p v-if="selected.status !== 'withdrawn' && selected.next_follow_up_at">
             Następny kontakt: {{ formatDateTime(selected.next_follow_up_at) }}
           </p>
           <p v-if="selected.preferred_contact_channel">
