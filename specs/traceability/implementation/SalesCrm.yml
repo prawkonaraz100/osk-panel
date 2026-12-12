@@ -554,3 +554,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest and sales-crm.spec.js withdrawal
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + docs/sales-crm-release-audit.md
+    requirement: A09 conversion must leave courses, learning accounts, licenses, exams, finance and PKK unchanged
+    domain_data: existing student and enrollment records
+    api_use_case: sales.leads.convert
+    permission: existing sales_leads.convert
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_conversion_is_explicit_atomic_and_tenant_scoped
+    status: IMPLEMENTED
