@@ -522,3 +522,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium office records contact, completes a task and opens the converted student profile"
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Link the converted student, explicit category B course, course charge and partial payment"
+    domain_data: existing student, course enrollment, charge and payment identifiers
+    api_use_case: existing student, course and finance commands
+    permission: isolated test owner
+    ui: SalesCrmWorkspace.vue, StudentCourseWorkspace.vue and StudentFinancePanel.vue
+    acceptance_test: "Chromium office journey verifies identity, formal details, enrollment, charge, payment and balance after reload"
+    status: IMPLEMENTED
