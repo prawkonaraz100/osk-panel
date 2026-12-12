@@ -542,7 +542,10 @@ onMounted(() => {
           <h2>
             Leady ({{ total }})
           </h2>
-          <p v-if="appliedFilterCount > 0">
+          <p
+            v-if="appliedFilterCount > 0"
+            data-testid="sales-applied-filter-count"
+          >
             Zastosowane filtry: {{ appliedFilterCount }}
           </p>
           <p

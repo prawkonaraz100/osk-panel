@@ -191,7 +191,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await assignedResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria CRM Testowa'])
-  const appliedFilters = page.getByRole('region', { name: 'Lista leadów' }).getByText(/^Zastosowane filtry:/)
+  const appliedFilters = page.getByRole('region', { name: 'Lista leadów' }).getByTestId('sales-applied-filter-count')
   await expect(appliedFilters).toHaveText('Zastosowane filtry: 1')
   await assigneeFilter.selectOption('')
   await expect(appliedFilters).toHaveText('Zastosowane filtry: 1')
