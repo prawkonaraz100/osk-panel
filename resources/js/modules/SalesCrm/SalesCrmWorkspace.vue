@@ -23,6 +23,7 @@ const leadsPerPage = ref(25)
 const now = ref(Date.now())
 const lastListRefresh = ref('')
 const listRefreshFailed = ref(false)
+let initialQuery: URLSearchParams | undefined
 const resultOffset = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
@@ -151,6 +152,8 @@ async function load(): Promise<void> {
   await fetchList(params)
 }
 async function fetchList(params: URLSearchParams): Promise<void> {
+  const firstLoad = !lastListRefresh.value
+  if (firstLoad && !initialQuery) initialQuery = params
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
     .catch((caught: unknown) => {
       listRefreshFailed.value = true
@@ -167,6 +170,10 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   total.value = result.data.meta.total
   lastListRefresh.value = new Date(now.value).toISOString()
   listRefreshFailed.value = false
+  if (firstLoad) {
+    initialQuery = undefined
+    await loadLookups()
+  }
 }
 async function run(action: () => Promise<void>): Promise<void> {
   if (busy.value) return
@@ -233,6 +240,10 @@ function showContacts(windowFilter: 'all' | 'overdue' | 'upcoming'): void {
     await fetchList(params)
     followUpFilter.value = windowFilter
   })
+}
+function retryInitialList(): void {
+  const params = initialQuery
+  if (params) void run(() => fetchList(params))
 }
 function refreshList(): void {
   void run(() => fetchList(appliedParams.value))
@@ -316,24 +327,24 @@ onUnmounted(() => window.clearInterval(followUpClock))
 onMounted(() => {
   if (!can('sales_leads.view')) return
   followUpClock = window.setInterval(() => { now.value = Date.now() }, 60_000)
-  void run(async () => {
-    await load()
-    try {
-      categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data
-      categoriesLoaded.value = true
-    } catch (caught: unknown) { error.value = fail(caught) }
-    if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
-      try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
-      catch (caught: unknown) { error.value = fail(caught) }
-    }
-    if (can('locations.view')) {
-      try {
-        locations.value = (await api<Location[]>('/api/v1/locations')).data.filter(item => !item.archived_at)
-        locationsLoaded.value = true
-      } catch (caught: unknown) { error.value = fail(caught) }
-    }
-  })
+  void run(load)
 })
+async function loadLookups(): Promise<void> {
+  try {
+    categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data
+    categoriesLoaded.value = true
+  } catch (caught: unknown) { error.value = fail(caught) }
+  if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
+    try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
+    catch (caught: unknown) { error.value = fail(caught) }
+  }
+  if (can('locations.view')) {
+    try {
+      locations.value = (await api<Location[]>('/api/v1/locations')).data.filter(item => !item.archived_at)
+      locationsLoaded.value = true
+    } catch (caught: unknown) { error.value = fail(caught) }
+  }
+}
 </script>
 
 <template>
@@ -654,7 +665,7 @@ onMounted(() => {
           aria-label="Lista leadów"
         >
           <h2>
-            Leady ({{ total }})
+            Leady <span v-if="lastListRefresh">({{ total }})</span>
           </h2>
           <button
             type="button"
@@ -664,6 +675,23 @@ onMounted(() => {
           >
             Odśwież listę
           </button>
+          <div
+            v-if="listRefreshFailed && !lastListRefresh"
+            class="notice error"
+            data-testid="lead-list-initial-error"
+          >
+            <p role="alert">
+              Nie udało się pobrać listy leadów.
+            </p>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="retryInitialList"
+            >
+              Ponów pobieranie
+            </button>
+          </div>
           <div
             v-if="listRefreshFailed && lastListRefresh"
             class="notice error"
@@ -753,7 +781,7 @@ onMounted(() => {
           >
             Ładowanie…
           </p>
-          <p v-if="!leads.length && !busy && !error">
+          <p v-if="lastListRefresh && !leads.length && !busy && !error">
             {{ appliedFilters.length > 0 && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
           </p>
           <ul class="sales-list">
@@ -860,7 +888,7 @@ onMounted(() => {
           >
             Poprzednia
           </button>
-          <span>
+          <span v-if="lastListRefresh">
             {{ page }} / {{ lastPage }}
           </span>
           <button
