@@ -90,6 +90,10 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  visible_result_range:
+    example: "26–50 z 127"
+    source: response_page_per_page_row_count_and_filtered_total
+    hidden_when: [empty, loading, error]
   applied_filter_count:
     source: last_successful_list_request
     count_each_submitted_filter_once: true
