@@ -96,5 +96,5 @@ changed_scope:
     api_use_case: existing GET /sales/leads/{leadId} and GET /sales/members
     permission: existing sales_leads.view; member-name lookup only through existing sales_leads.assign or sales_lead_tasks.manage authorization
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
-    acceptance_test: browser assigns lead to Anna Testowa and verifies the lead detail shows Opiekun: Anna Testowa
+    acceptance_test: "browser assigns lead to Anna Testowa and verifies the lead detail shows Opiekun: Anna Testowa"
     status: IMPLEMENTED
