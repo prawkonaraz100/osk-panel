@@ -209,12 +209,17 @@ const datedTasks = computed(() => {
     next7,
   }
 })
+const tasksByState = computed(() => ({
+  all: tasks.value,
+  open: tasks.value.filter(task => task.status === 'open'),
+  overdue: tasks.value.filter(isOverdueTask),
+  completed: tasks.value.filter(task => task.status === 'completed'),
+  cancelled: tasks.value.filter(task => task.status === 'cancelled'),
+}))
 const filteredTasks = computed(() => {
   const filter = taskFilter.value
-  if (filter === 'all') return tasks.value
   if (filter === 'today' || filter === 'tomorrow' || filter === 'next7') return datedTasks.value[filter]
-  if (taskFilter.value === 'overdue') return tasks.value.filter(isOverdueTask)
-  return tasks.value.filter(task => task.status === taskFilter.value)
+  return tasksByState.value[filter]
 })
 const visibleTasks = computed(() => {
   const order = taskOrder.value
@@ -227,8 +232,6 @@ const visibleTasks = computed(() => {
     return order === 'desc' ? -difference : difference
   })
 })
-const openTaskCount = computed(() => tasks.value.filter(task => task.status === 'open').length)
-const overdueTaskCount = computed(() => tasks.value.filter(isOverdueTask).length)
 
 async function refreshDetail(id: string): Promise<void> {
   const lead = (await api<Lead>(base + '/' + id)).data
@@ -1199,7 +1202,7 @@ async function retryLookup(key: Lookup): Promise<void> {
               data-testid="lead-task-counts"
               aria-live="polite"
             >
-              Otwarte: {{ openTaskCount }} · W tym zaległe: {{ overdueTaskCount }}
+              Otwarte: {{ tasksByState.open.length }} · W tym zaległe: {{ tasksByState.overdue.length }}
             </p>
             <label v-if="tasksLoaded">
               Stan zadań
@@ -1207,14 +1210,14 @@ async function retryLookup(key: Lookup): Promise<void> {
                 v-model="taskFilter"
                 :disabled="busy"
               >
-                <option value="all">Wszystkie</option>
-                <option value="open">Otwarte</option>
+                <option value="all">Wszystkie ({{ tasksByState.all.length }})</option>
+                <option value="open">Otwarte ({{ tasksByState.open.length }})</option>
                 <option value="today">Na dziś ({{ datedTasks.today.length }})</option>
                 <option value="tomorrow">Na jutro ({{ datedTasks.tomorrow.length }})</option>
                 <option value="next7">Najbliższe 7 dni ({{ datedTasks.next7.length }})</option>
-                <option value="overdue">Zaległe</option>
-                <option value="completed">Wykonane</option>
-                <option value="cancelled">Anulowane</option>
+                <option value="overdue">Zaległe ({{ tasksByState.overdue.length }})</option>
+                <option value="completed">Wykonane ({{ tasksByState.completed.length }})</option>
+                <option value="cancelled">Anulowane ({{ tasksByState.cancelled.length }})</option>
               </select>
             </label>
             <label v-if="tasksLoaded">
