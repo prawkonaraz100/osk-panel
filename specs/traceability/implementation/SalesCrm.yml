@@ -170,3 +170,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks zero matches, pending edits and reset"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the count of applied lead criteria independently of unsent edits, pagination and sorting"
+    domain_data: existing list query only
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks one and nine criteria, pending edits and reset with sorting preserved"
+    status: IMPLEMENTED

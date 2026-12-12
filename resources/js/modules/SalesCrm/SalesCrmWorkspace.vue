@@ -18,7 +18,7 @@ const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
-const filteredResults = ref(false)
+const appliedFilterCount = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
@@ -88,13 +88,13 @@ async function load(): Promise<void> {
   if (createdToFilter.value) params.set('created_to', createdToFilter.value)
   if (followUpFilter.value === 'overdue') params.set('overdue', 'true')
   else if (followUpFilter.value === 'upcoming') params.set('overdue', 'false')
-  const hasFilters = params.toString() !== ''
+  const filterCount = params.size
   params.set('page', String(page.value))
   params.set('per_page', '25')
   params.set('sort', sort.value)
   params.set('direction', direction.value)
   const result = await api<{ data: Lead[]; meta: { last_page: number; total: number } }>(base + '?' + params)
-  filteredResults.value = hasFilters
+  appliedFilterCount.value = filterCount
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
@@ -543,13 +543,19 @@ onMounted(() => {
             Leady ({{ total }})
           </h2>
           <p
+            v-if="appliedFilterCount > 0"
+            data-testid="sales-applied-filter-count"
+          >
+            Zastosowane filtry: {{ appliedFilterCount }}
+          </p>
+          <p
             v-if="busy"
             role="status"
           >
             Ładowanie…
           </p>
           <p v-if="!leads.length && !busy && !error">
-            {{ filteredResults && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
+            {{ appliedFilterCount > 0 && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
           </p>
           <ul class="sales-list">
             <li
