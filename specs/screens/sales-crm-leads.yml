@@ -256,6 +256,15 @@ list:
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
 detail:
+  task_order:
+    label: Kolejność zadań
+    default: urgent
+    urgent: open_first_then_due_at_ascending_within_groups
+    asc: due_at_ascending
+    desc: due_at_descending
+    ties: preserve_response_order
+    scope: filtered_tasks_only
+    persistence: current_workspace
   task_filter:
     label: Stan zadań
     options: [all, open, overdue, completed, cancelled]
