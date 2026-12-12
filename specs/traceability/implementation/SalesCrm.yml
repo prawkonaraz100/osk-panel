@@ -338,3 +338,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies clock advance, rejected date range and successful manual refresh"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Warn when previous lead results may be stale and retry the displayed list in one click"
+    domain_data: existing list parameters and results
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies offline refresh, retained rows and time, one-click recovery and dismissal only after success"
+    status: IMPLEMENTED

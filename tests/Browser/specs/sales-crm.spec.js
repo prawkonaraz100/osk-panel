@@ -812,4 +812,23 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   expect(Date.parse(current)).toBeGreaterThanOrEqual(Date.parse(previous) + 180_000)
   const display = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), current)
   await expect(lastRefresh).toHaveText(display)
+  const stale = page.getByTestId('lead-list-stale')
+  await expect(stale).toHaveCount(0)
+  await page.context().setOffline(true)
+  try {
+    await refresh.click()
+    await expect(stale.getByRole('alert')).toContainText('Wyświetlone dane mogą być nieaktualne.')
+    await expect(followUp).toBeVisible()
+    await expect(lastRefresh).toHaveAttribute('datetime', current)
+  } finally {
+    await page.context().setOffline(false)
+  }
+  await expect(stale).toBeVisible()
+  const recovery = responseFor(page, '/api/v1/sales/leads')
+  await stale.getByRole('button', { name: 'Ponów odświeżanie' }).click()
+  const recovered = await recovery
+  expect(recovered.status()).toBe(200)
+  expect(recovered.url()).toBe((await retry).url())
+  await expect(stale).toHaveCount(0)
+  await expect(followUp).toBeVisible()
 })
