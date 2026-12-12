@@ -1161,7 +1161,10 @@ async function retryLookup(key: Lookup): Promise<void> {
                 v-for="task in tasks"
                 :key="task.id"
               >
-                {{ task.title }} — {{ task.due_at }} — {{ taskStatusLabels[task.status] ?? task.status }} — Opiekun: {{ taskAssigneeLabel(task) }}
+                {{ task.title }} —
+                <time :datetime="task.due_at">{{ formatDateTime(task.due_at) }}</time>
+                <strong v-if="task.status === 'open' && Date.parse(task.due_at) < now">Po terminie</strong>
+                — {{ taskStatusLabels[task.status] ?? task.status }} — Opiekun: {{ taskAssigneeLabel(task) }}
                 <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
                   <button
                     type="button"
