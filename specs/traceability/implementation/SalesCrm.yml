@@ -178,3 +178,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks one and nine criteria, pending edits and reset with sorting preserved"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show one-based visible lead positions within filtered results, including the partial last page"
+    domain_data: existing list response metadata and returned row count
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium covers filtered, empty, reset, full and partial pages with real leads"
+    status: IMPLEMENTED
