@@ -1465,6 +1465,7 @@ function handleError(caught: unknown): void {
 
         <StudentProgressPanel
           v-if="detailTab === 'progress'"
+          :key="currentStudent.id"
           :student-id="currentStudent.id"
         />
 
