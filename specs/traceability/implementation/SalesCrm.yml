@@ -98,3 +98,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "browser assigns lead to Anna Testowa and verifies the lead detail shows Opiekun: Anna Testowa"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "lead detail provides direct phone and email actions using only the existing contact fields"
+    domain_data: sales_leads.phone_display, sales_leads.email_display
+    api_use_case: existing tenant-scoped GET /sales/leads/{leadId}
+    permission: existing sales_leads.view; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "browser verifies tel:+48500123456 and mailto:maria.crm@example.test links for a synthetic lead"
+    status: IMPLEMENTED
