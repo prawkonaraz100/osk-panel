@@ -7,9 +7,11 @@ use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\SalesCrm\SalesReportService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
@@ -552,6 +554,54 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         } catch (AuthorizationException) {
             $this->assertSame(0, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
         }
+    }
+
+    public function test_conversion_rolls_back_student_and_events_on_audit_or_outbox_failure(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Testowa',
+            'phone' => '+48 500 111 222',
+            'email' => 'rollback@example.test',
+        ], (string) Str::uuid7());
+
+        $tables = ['students', 'sales_lead_lifecycle_events', 'audit_logs', 'domain_events', 'outbox_messages'];
+        $counts = static fn (): array => array_map(static fn (string $table): int => DB::table($table)->count(), $tables);
+        $before = $counts();
+        $failAt = null;
+        DB::listen(static function (QueryExecuted $query) use (&$failAt): void {
+            if ($failAt !== null && str_starts_with($query->sql, 'insert into "'.$failAt.'"') && in_array('sales_lead.converted', $query->bindings, true)) {
+                throw new RuntimeException('Simulated failure after '.$failAt);
+            }
+        });
+
+        foreach (['audit_logs', 'outbox_messages'] as $table) {
+            $failAt = $table;
+            try {
+                $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+                $this->fail('The conversion must stop on failure of '.$table);
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Simulated failure after '.$table, $exception->getMessage());
+            } finally {
+                $failAt = null;
+            }
+            $this->assertSame($before, $counts());
+            $this->assertDatabaseHas('sales_leads', [
+                'id' => $lead['id'],
+                'status' => 'new',
+                'version' => 1,
+                'converted_student_id' => null,
+            ]);
+        }
+
+        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        $this->assertSame('enrolled', $converted['status']);
+        $this->assertSame($before[0] + 1, DB::table('students')->count());
     }
 
     public function test_conversion_is_explicit_atomic_and_tenant_scoped(): void
