@@ -130,3 +130,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "PostgreSQL feature test verifies category capture, update, filtering and cross-tenant exclusion; Chromium verifies create/edit hydration, category display, filter query, clear and invalid UUID rejection"
     status: IMPLEMENTED
+  - evidence: specs/api/paths/sales-crm-leads.yaml + specs/screens/sales-crm-leads.yml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Sales report groups current non-archived leads by requested driving category, includes unclassified leads, and remains scoped to the active organization"
+    domain_data: sales_leads.requested_category_id + driving_categories
+    api_use_case: existing GET /sales/report response by_category
+    permission: existing sales_leads.view AND sales_lead_tasks.view; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
+    acceptance_test: "PostgreSQL report test verifies classified/unclassified counts and excludes another organization's leads; Chromium verifies B and C breakdowns using the existing synthetic lead flow"
+    status: IMPLEMENTED
