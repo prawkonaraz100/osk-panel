@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
-type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null; preferred_location_id: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
@@ -21,7 +21,7 @@ const query = ref(''), filter = ref(''), overdue = ref(false), page = ref(1), la
 const reportOpen = ref(false)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
-const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', source_code: '', preferred_location_id: '' })
+const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
 const base = '/api/v1/sales/leads'
@@ -31,6 +31,17 @@ let command: { signature: string; key: string } | null = null
 
 function fail(caught: unknown): string {
   return caught instanceof Error ? caught.message : 'Operacja nie powiodła się.'
+}
+function localDateTimeValue(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+function formatDateTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 async function load(): Promise<void> {
   const params = new URLSearchParams({ page: String(page.value), per_page: '25' })
@@ -78,7 +89,7 @@ function search(): void { page.value = 1; void run(load) }
 function changePage(delta: number): void { page.value += delta; void run(load) }
 function openForm(edit: boolean): void {
   editing.value = edit
-  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '' } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', source_code: '', preferred_location_id: '' }
+  form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '', next_follow_up_at: localDateTimeValue(selected.value.next_follow_up_at) } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' }
   formOpen.value = true
 }
 async function post(path: string, payload: Record<string, unknown>, version?: number): Promise<Lead> {
@@ -93,7 +104,7 @@ async function post(path: string, payload: Record<string, unknown>, version?: nu
 }
 function saveLead(): void {
   void run(async () => {
-    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null }
+    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
     const lead = editing.value && selected.value
       ? (await api<Lead>(base + '/' + selected.value.id, { method: 'PATCH', headers: { 'If-Match': '"v' + selected.value.version + '"' }, body: JSON.stringify(payload) })).data
@@ -331,6 +342,13 @@ onMounted(() => {
               maxlength="40"
             >
           </label>
+          <label>
+            Następny kontakt
+            <input
+              v-model="form.next_follow_up_at"
+              type="datetime-local"
+            >
+          </label>
           <label v-if="can('locations.view')">
             Preferowana lokalizacja
             <select v-model="form.preferred_location_id">
@@ -430,6 +448,9 @@ onMounted(() => {
           </p>
           <p v-if="selected.source_code">
             Źródło zapytania: {{ selected.source_code }}
+          </p>
+          <p v-if="selected.next_follow_up_at">
+            Następny kontakt: {{ formatDateTime(selected.next_follow_up_at) }}
           </p>
           <p v-if="selected.preferred_contact_channel">
             Preferowany kontakt:
