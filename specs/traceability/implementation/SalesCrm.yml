@@ -186,3 +186,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium covers filtered, empty, reset, full and partial pages with real leads"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Jump to first and last lead pages without applying pending filter or sorting edits"
+    domain_data: existing list query and pagination metadata
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies direct page 1 to 3 and back, disabled controls and submitted search and sort"
+    status: IMPLEMENTED
