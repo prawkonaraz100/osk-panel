@@ -42,6 +42,14 @@ changed_scope:
     ui: API only
     acceptance_test: Tests\Feature\SalesCrmLeadsApiCoreTest::test_conversion_is_explicit_atomic_and_tenant_scoped
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + docs/sales-crm-leads-design.md
+    requirement: tenant-scoped lead register can filter by the captured enquiry source without changing lead ownership, lifecycle or permissions
+    domain_data: sales_leads.source_code
+    api_use_case: GET /sales/leads?source_code
+    permission: sales_leads.view with active organization membership; existing tenant predicate remains authoritative
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_list_can_filter_by_source_code_case_insensitively_and_remains_tenant_scoped + tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED
   - evidence: specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml
     requirement: permission-gated sales workspace supports list, contact edits, assignments, follow-up, lifecycle and explicit student conversion
     domain_data: sales_leads + sales_lead_tasks + sales_lead_lifecycle_events + students
