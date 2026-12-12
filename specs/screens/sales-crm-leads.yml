@@ -172,7 +172,16 @@ report:
   label: Raport sprzedaży
   scope: current_active_organization_non_archived_leads
   permission: existing_sales_leads.view_and_sales_lead_tasks.view
-  breakdowns: [status, enquiry_source, requested_driving_category, assigned_member]
+  breakdowns: [status, enquiry_source, preferred_contact_channel, requested_driving_category, assigned_member]
+  preferred_contact_channel:
+    label: Według preferowanego kanału kontaktu
+    source: existing_sales_leads.preferred_contact_channel
+    values: [phone, email, sms]
+    labels: { phone: Telefon, email: E-mail, sms: SMS }
+    include_unselected: true
+    unselected_label: Nie podano
+    tenant_scope: existing_active_organization_only
+    no_schema_or_permission_changes: true
   requested_driving_category:
     label: Według kategorii prawa jazdy
     source: existing_sales_leads.requested_category_id_joined_to_driving_categories
