@@ -129,6 +129,34 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(taskRegion).toContainText('Oddzwonić')
   await expect(taskRegion).toContainText('Otwarte')
   await expect(taskRegion).toContainText('Opiekun: Anna Testowa')
+  const taskPath = '/api/v1/sales/leads/' + createdBody.id + '/tasks'
+  await page.route(url => url.pathname === taskPath, route => route.abort('failed'), { times: 2 })
+  await page.getByRole('region', { name: 'Lista leadów' }).getByRole('button', { name: 'Maria CRM Testowa' }).click()
+  const retryTasks = taskRegion.getByRole('button', { name: 'Ponów pobieranie zadań' })
+  await expect(retryTasks).toBeEnabled()
+  await expect(taskRegion.getByRole('alert')).toContainText('Nie udało się pobrać zadań kontaktowych.')
+  const taskDraft = page.getByLabel('Zadanie', { exact: true })
+  await taskDraft.fill('Zachowany szkic')
+  const taskRequests = []
+  const observeTasks = request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/v1/sales/leads')) taskRequests.push([request.method(), path])
+  }
+  page.on('request', observeTasks)
+  const failedRetry = page.waitForEvent('requestfailed', request => new URL(request.url()).pathname === taskPath)
+  await retryTasks.click()
+  await failedRetry
+  await expect(retryTasks).toBeEnabled()
+  await expect(taskDraft).toHaveValue('Zachowany szkic')
+  const taskRecovery = responseFor(page, taskPath)
+  await retryTasks.click()
+  expect((await taskRecovery).status()).toBe(200)
+  await expect(retryTasks).toHaveCount(0)
+  await expect(taskRegion.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
+  await expect(taskDraft).toHaveValue('Zachowany szkic')
+  await expect(taskRegion.getByRole('listitem').filter({ hasText: 'Oddzwonić' }).filter({ hasText: 'Otwarte' })).toHaveCount(1)
+  page.off('request', observeTasks)
+  expect(taskRequests).toEqual([['GET', taskPath], ['GET', taskPath]])
   await taskRegion.getByRole('button', { name: 'Zakończ' }).click()
   await expect(taskRegion).toContainText('Wykonane')
   await page.getByLabel('Zadanie', { exact: true }).fill('Potwierdzić termin')

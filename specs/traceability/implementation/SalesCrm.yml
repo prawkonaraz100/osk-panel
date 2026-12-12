@@ -370,3 +370,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium interrupts detail loading on filtered page six and verifies the recovered ID, heading, retained filters, draft and zero list reloads"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Retry contact task retrieval independently for the selected lead"
+    domain_data: existing selected lead ID and task list
+    api_use_case: existing GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks repeated failure and recovery with only task GET requests, preserved details and draft, and one existing task"
+    status: IMPLEMENTED

@@ -190,10 +190,20 @@ async function refreshDetail(id: string): Promise<void> {
   reason.value = ''
   tasks.value = []
   taskError.value = ''
-  if (can('sales_lead_tasks.view')) {
-    try { tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data }
-    catch (caught: unknown) { taskError.value = fail(caught) }
-  }
+  await loadTasks(id)
+}
+async function loadTasks(id: string): Promise<void> {
+  if (!can('sales_lead_tasks.view')) return
+  try {
+    tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
+    taskError.value = ''
+  } catch (caught: unknown) { taskError.value = fail(caught) }
+}
+async function retryTasks(): Promise<void> {
+  const lead = selected.value
+  if (busy.value || !lead || !taskError.value) return
+  busy.value = true
+  try { await loadTasks(lead.id) } finally { busy.value = false }
 }
 type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
 const failedSelection = ref<LeadSelection | null>(null)
@@ -1133,12 +1143,19 @@ async function retryLookup(key: Lookup): Promise<void> {
             <h3>
               Zadania kontaktowe
             </h3>
-            <p
-              v-if="taskError"
-              role="alert"
-            >
-              {{ taskError }}
-            </p>
+            <div v-if="taskError">
+              <p role="alert">
+                Nie udało się pobrać zadań kontaktowych. {{ taskError }}
+              </p>
+              <button
+                type="button"
+                class="button ghost"
+                :disabled="busy"
+                @click="retryTasks"
+              >
+                Ponów pobieranie zadań
+              </button>
+            </div>
             <ul>
               <li
                 v-for="task in tasks"
