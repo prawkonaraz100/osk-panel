@@ -298,3 +298,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies omitted overdue, retained criteria and unsent edits, restored rows, selector, count and disabled state"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Highlight only the follow-up shortcut matching the displayed results"
+    domain_data: existing list parameters only
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks exclusive pressed state, styling, pending edits, submitted filters, shortcuts and reset"
+    status: IMPLEMENTED
