@@ -177,6 +177,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   ], { cwd: root, env: process.env })
   await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
   const leadRows = page.getByRole('region', { name: 'Lista leadów' }).locator('li button')
+  const statusFilter = page.locator('form.sales-fields').first().getByRole('combobox').first()
   const assigneeFilter = page.getByLabel('Przypisany opiekun')
   const assigneeId = await assigneeFilter.locator('option', { hasText: 'Anna Testowa' }).getAttribute('value')
   expect(assigneeId).toBeTruthy()
@@ -391,7 +392,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
 
   await page.getByLabel('Szukaj leadów').fill('brak-takiego-leada')
-  await page.getByLabel('Etap', { exact: true }).selectOption('lost')
+  await statusFilter.selectOption('lost')
   await assigneeFilter.selectOption(assigneeId)
   await sourceFilter.fill('no-such-source')
   await categoryFilter.selectOption(categoryC.id)
