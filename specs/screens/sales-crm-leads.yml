@@ -166,6 +166,14 @@ list:
     unfiltered: Brak leadów.
     filtered: Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.
     criteria_source: last_successful_list_request
+  all_follow_ups_shortcut:
+    label: Wszystkie terminy
+    removes: [overdue]
+    resets_page_to: 1
+    disabled_without_applied_follow_up_filter: true
+    preserves: [other_applied_filters, sort, direction, per_page]
+    ignores_unsubmitted_edits: true
+    sync_follow_up_selector_after_success: true
   upcoming_shortcut:
     label: Pokaż nadchodzące kontakty
     sets: { overdue: false, page: 1 }
