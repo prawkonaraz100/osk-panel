@@ -269,6 +269,12 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await expect(webSource).toHaveText('Źródło zapytania: web')
   await expect(missingSource).toHaveCount(0)
+  await page.getByRole('button', { name: 'Pokaż nowe leady' }).click()
+  await expect(statusFilter).toHaveValue('new')
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
+  await page.getByRole('button', { name: 'Pokaż wszystkie etapy' }).click()
+  await expect(statusFilter).toHaveValue('')
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   const categoryFilter = page.getByLabel('Filtruj według kategorii')
   await categoryFilter.selectOption(categoryB.id)
   const categoryBResponse = page.waitForResponse(response => {
@@ -698,6 +704,23 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 1')
   await expect(allDates).toBeDisabled()
   await expect(pressedShortcut).toHaveText(['Wszystkie terminy'])
+  await jump(last, '6')
+  await expect(range).toHaveText('51–51 z 51')
+  for (const [label, status] of [['Pokaż nowe leady', 'new'], ['Pokaż wszystkie etapy', null]]) {
+    const request = responseFor(page, '/api/v1/sales/leads')
+    await list.getByRole('button', { name: label }).click()
+    const result = await request
+    expect(result.status()).toBe(200)
+    const params = new URL(result.url()).searchParams
+    expect(params.get('status')).toBe(status)
+    expect(params.get('page')).toBe('1')
+    for (const key of ['q', 'per_page', 'sort', 'direction']) {
+      expect(params.get(key)).toBe(restored.get(key))
+    }
+    await expect(range).toHaveText('1–10 z 51')
+    await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: ' + (status ? 2 : 1))
+    await expect(search).toHaveValue('Inna')
+  }
 })
 
 test('sales CRM marks an elapsed follow-up in the list without a reload', async ({ page }) => {

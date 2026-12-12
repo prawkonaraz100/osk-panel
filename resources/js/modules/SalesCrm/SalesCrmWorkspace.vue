@@ -86,6 +86,7 @@ function categoryLabel(categoryId: string): string {
   return categories.value.find(category => category.id === categoryId)?.label ?? 'Nieaktywna kategoria'
 }
 const appliedParams = shallowRef(new URLSearchParams())
+const showingNewLeads = computed(() => appliedParams.value.get('status') === 'new')
 const activeFollowUp = computed(() => {
   const params = appliedParams.value
   if (!params.has('page')) return null
@@ -169,6 +170,17 @@ function clearFilters(): void {
   followUpFilter.value = 'all'
   page.value = 1
   void run(load)
+}
+function toggleNewLeads(): void {
+  void run(async () => {
+    const params = new URLSearchParams(appliedParams.value)
+    if (showingNewLeads.value) params.delete('status')
+    else params.set('status', 'new')
+    const filterCount = appliedFilterCount.value + (params.size - appliedParams.value.size)
+    params.set('page', '1')
+    await fetchList(params, filterCount)
+    filter.value = params.get('status') ?? ''
+  })
 }
 function showContacts(windowFilter: 'all' | 'overdue' | 'upcoming'): void {
   void run(async () => {
@@ -600,6 +612,14 @@ onMounted(() => {
           <h2>
             Leady ({{ total }})
           </h2>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || !appliedParams.has('page')"
+            @click="toggleNewLeads"
+          >
+            {{ showingNewLeads ? 'Pokaż wszystkie etapy' : 'Pokaż nowe leady' }}
+          </button>
           <button
             type="button"
             class="button ghost"
