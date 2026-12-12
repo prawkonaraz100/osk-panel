@@ -609,6 +609,9 @@ onMounted(() => {
               <span>
                 {{ lead.phone || lead.email }}
               </span>
+              <span data-testid="lead-list-assignee">
+                {{ lead.assigned_membership_id ? 'Opiekun: ' + leadAssigneeLabel(lead) : 'Bez opiekuna' }}
+              </span>
               <span
                 v-if="lead.next_follow_up_at"
                 data-testid="lead-list-follow-up"

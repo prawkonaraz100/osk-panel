@@ -90,6 +90,12 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  row_assignee:
+    field: assigned_membership_id
+    label: Opiekun
+    unassigned: Bez opiekuna
+    unresolved: Przypisany pracownik
+    source: same_as_lead_details
   row_follow_up:
     field: next_follow_up_at
     label: Następny kontakt
