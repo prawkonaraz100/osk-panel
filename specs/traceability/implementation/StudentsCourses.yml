@@ -120,3 +120,12 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/StudentCourseWorkspace.vue mounts resources/js/modules/StudentProgress/StudentProgressPanel.vue
     acceptance_test: Tests\\Unit\\StudentProgressUiContractTest::test_student_progress_tab_is_enabled_and_truthful_unavailable_states_are_rendered
     status: IMPLEMENTED
+
+  - evidence: specs/screens/student-detail.yml
+    requirement: Course details show clock time credited and remaining by part plus recorded exam attempts, without declaring formal completion
+    domain_data: existing requirement profile, training hours and exam attempts
+    api_use_case: existing course training-hours, requirements and internal-exam-attempts projections
+    permission: existing training_sessions.view and exams.view with independent server scope checks
+    ui: resources/js/modules/StudentsCourses/CourseProgressSummary.vue
+    acceptance_test: tests/Browser/specs/organization-student-course.spec.js real practical credit and synthetic exam projection with hour retry
+    status: IMPLEMENTED

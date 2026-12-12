@@ -344,3 +344,10 @@ remaining_gaps:
   - add_course_post_save_state
   - validations
   - success_error_messages
+
+course_progress_summary:
+  classification: OWN_PRODUCT_DECISION
+  source: [training_hours, course_requirements, course_internal_exam_attempts]
+  display: [credited_local_minutes, recognized_minutes, total_minutes, minimum_minutes, remaining_minutes, registered_attempts_by_part_and_status]
+  errors: independent_retry_without_zero_substitution
+  completion_authority: CourseEnrollmentService
