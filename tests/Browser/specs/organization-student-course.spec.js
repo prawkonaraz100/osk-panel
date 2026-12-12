@@ -518,7 +518,9 @@ test('learning progress ignores a late category response and rejects the wrong a
   await first
   const panel = page.locator('.progress-panel')
   const passed = panel.locator('.progress-card').filter({ hasText: 'Zdane testy' }).first().locator('strong')
-  const category = panel.getByLabel('Kategoria', { exact: true })
+  const category = panel.getByRole('combobox', { name: 'Kategoria', exact: true })
+  await expect(category).toHaveValue('B')
+  await expect(category.locator('option[value="C"]')).toHaveText('C')
   await category.selectOption('C')
   await expect(passed).toHaveText('34')
   const finished = page.waitForEvent('requestfinished', isB)
