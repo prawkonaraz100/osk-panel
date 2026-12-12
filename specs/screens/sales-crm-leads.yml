@@ -268,6 +268,12 @@ detail:
   task_filter:
     label: Stan zadań
     options: [all, open, today, tomorrow, next7, overdue, completed, cancelled]
+    task_search:
+      field: title
+      match: local_trimmed_case_insensitive_substring
+      combine_with: [state_or_date_filter, sort]
+      counts: independent_of_search
+      clear_on: [lead_change, show_all_tasks]
     empty_filtered_view:
       action: Pokaż wszystkie zadania
       when: loaded_with_tasks_but_no_matches
