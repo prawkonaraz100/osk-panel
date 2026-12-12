@@ -1222,6 +1222,15 @@ async function retryLookup(key: Lookup): Promise<void> {
                 :disabled="busy"
               >
             </label>
+            <button
+              v-if="tasksLoaded && tasks.length && taskQuery"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="taskSearch = ''"
+            >
+              Wyczyść wyszukiwanie
+            </button>
             <label v-if="tasksLoaded">
               Stan zadań
               <select

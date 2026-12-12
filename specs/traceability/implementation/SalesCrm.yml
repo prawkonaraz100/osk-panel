@@ -466,3 +466,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks no tasks, full list, partial and zero matches, filter changes, reset and deadline rollover"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Clear only the task search query and retain the active filter and order"
+    domain_data: existing task title, status and due_at
+    api_use_case: existing GET /sales/leads/{id}/tasks
+    permission: existing sales_lead_tasks.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks button visibility, blank input, restored results, counts, active filters and descending order"
+    status: IMPLEMENTED

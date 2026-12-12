@@ -275,7 +275,11 @@ detail:
       counts: independent_of_search
       result_count: visible_after_search_and_filter_out_of_all_loaded_tasks
       show_result_count_when: loaded_with_tasks
-      clear_on: [lead_change, show_all_tasks]
+      clear_on: [lead_change, show_all_tasks, clear_search]
+      clear_search:
+        label: Wyczyść wyszukiwanie
+        visible_when: non_empty_trimmed_query
+        preserve: [state_or_date_filter, sort]
     empty_filtered_view:
       action: Pokaż wszystkie zadania
       when: loaded_with_tasks_but_no_matches
