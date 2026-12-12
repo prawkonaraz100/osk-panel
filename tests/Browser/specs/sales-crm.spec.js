@@ -81,7 +81,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const updatedLeadBody = await leadDetails.json()
   const expectedFollowUp = await page.evaluate(value => new Date(value).toISOString(), '2030-01-16T13:30')
   expect(new Date(updatedLeadBody.next_follow_up_at).toISOString()).toBe(expectedFollowUp)
-  await page.getByLabel('Opiekun', { exact: true }).selectOption({ label: 'Anna Testowa' })
+  await page.getByRole('region', { name: 'Szczegóły leada' }).getByLabel('Opiekun').selectOption({ label: 'Anna Testowa' })
   await page.getByRole('button', { name: 'Przypisz', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Zapisano zmianę.')
   await page.getByLabel('Zadanie', { exact: true }).fill('Oddzwonić')
