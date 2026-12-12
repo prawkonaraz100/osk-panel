@@ -30,7 +30,7 @@ lead_fields:
   optimistic_version: true
 list:
   search: [name, normalized_phone, normalized_email]
-  filters: [status, assigned_membership_id, requested_category_id, overdue, date_range]
+  filters: [status, assigned_membership_id, source_code, requested_category_id, overdue, date_range]
   filter_controls:
     assigned_membership_id:
       label: Przypisany opiekun
@@ -38,6 +38,13 @@ list:
       options_source: active_organization_memberships
       empty_option: Wszyscy opiekunowie
       backend_filter: existing_assigned_membership_id
+    source_code:
+      label: Filtruj według źródła
+      visible_when: sales_leads.view
+      input: free_text
+      max_length: 40
+      matching: case_insensitive_exact
+      backend_filter: existing_source_code
   sorting_whitelist: [created_at, updated_at, next_follow_up_at, status, last_name]
   sorting_controls:
     fields:
