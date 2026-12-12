@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
-type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; reason_code?: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
@@ -529,6 +529,12 @@ onMounted(() => {
           </p>
           <p v-if="selected.source_code">
             Źródło zapytania: {{ selected.source_code }}
+          </p>
+          <p>
+            Dodano do CRM: {{ formatDateTime(selected.created_at) }}
+          </p>
+          <p>
+            Ostatnia zmiana: {{ formatDateTime(selected.updated_at) }}
           </p>
           <p v-if="selected.assigned_membership_id">
             Opiekun: {{ leadAssigneeLabel(selected) }}
