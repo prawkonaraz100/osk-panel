@@ -156,6 +156,13 @@ list:
     example: "26–50 z 127"
     source: response_page_per_page_row_count_and_filtered_total
     hidden_when: [empty, loading, error]
+  removable_filter_labels:
+    source: last_successful_list_request
+    keys: [q, status, assigned_membership_id, source_code, requested_category_id, preferred_contact_channel, created_from, created_to, overdue]
+    removes: one_criterion
+    resets_page_to: 1
+    preserves: [other_applied_filters, other_pending_edits, sort, direction, per_page]
+    sync_removed_field_after_success: true
   applied_filter_count:
     source: last_successful_list_request
     count_each_submitted_filter_once: true
