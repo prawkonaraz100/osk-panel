@@ -354,3 +354,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium interrupts the initial request and verifies in-place recovery with permitted categories, members and locations"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Independently retry unavailable categories, members and locations without reloading leads"
+    domain_data: existing permitted lookups
+    api_use_case: existing GET /driving-categories, /sales/members and /locations
+    permission: existing sales_leads.view, sales_leads.assign or sales_lead_tasks.manage for members, locations.view for locations
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium interrupts lookup requests and checks independent recovery, repeated failure, request counts and preserved form state"
+    status: IMPLEMENTED
