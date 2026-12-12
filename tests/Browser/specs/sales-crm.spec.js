@@ -389,6 +389,58 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await descendingResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+
+  await page.getByLabel('Szukaj leadów').fill('brak-takiego-leada')
+  await page.getByLabel('Etap').selectOption('lost')
+  await assigneeFilter.selectOption(assigneeId)
+  await sourceFilter.fill('no-such-source')
+  await categoryFilter.selectOption(categoryC.id)
+  await contactChannelFilter.selectOption('sms')
+  await page.getByLabel('Dodano od').fill('2030-01-01')
+  await page.getByLabel('Dodano do').fill('2030-12-31')
+  await followUpFilter.selectOption('overdue')
+  const filteredResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('q') === 'brak-takiego-leada'
+      && url.searchParams.get('status') === 'lost'
+      && url.searchParams.get('assigned_membership_id') === assigneeId
+      && url.searchParams.get('source_code') === 'no-such-source'
+      && url.searchParams.get('requested_category_id') === categoryC.id
+      && url.searchParams.get('preferred_contact_channel') === 'sms'
+      && url.searchParams.get('created_from') === '2030-01-01'
+      && url.searchParams.get('created_to') === '2030-12-31'
+      && url.searchParams.get('overdue') === 'true'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await filteredResponse).status()).toBe(200)
+  await expect(leadRows).toHaveCount(0)
+
+  const resetFiltersResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !['q', 'status', 'assigned_membership_id', 'source_code', 'requested_category_id', 'preferred_contact_channel', 'created_from', 'created_to', 'overdue'].some(key => url.searchParams.has(key))
+      && url.searchParams.get('page') === '1'
+      && url.searchParams.get('sort') === 'last_name'
+      && url.searchParams.get('direction') === 'desc'
+  })
+  await page.getByRole('button', { name: 'Wyczyść filtry' }).click()
+  expect((await resetFiltersResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  await expect(page.getByLabel('Szukaj leadów')).toHaveValue('')
+  await expect(page.getByLabel('Etap')).toHaveValue('')
+  await expect(assigneeFilter).toHaveValue('')
+  await expect(sourceFilter).toHaveValue('')
+  await expect(categoryFilter).toHaveValue('')
+  await expect(contactChannelFilter).toHaveValue('')
+  await expect(page.getByLabel('Dodano od')).toHaveValue('')
+  await expect(page.getByLabel('Dodano do')).toHaveValue('')
+  await expect(followUpFilter).toHaveValue('all')
+  await expect(page.getByLabel('Sortuj według')).toHaveValue('last_name')
+  await expect(page.getByLabel('Kierunek sortowania')).toHaveValue('desc')
+
   await page.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
   await expect(page.getByRole('button', { name: 'Utwórz kursanta' })).toBeDisabled()
   await page.getByLabel('Istniejący kursant').selectOption({ label: 'Maria CRM Testowa' })
