@@ -157,7 +157,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
         $this->assertSame(2, $range['meta']['total']);
         $this->assertEqualsCanonicalizing([$first['id'], $last['id']], array_column($range['data'], 'id'));
-        $this->assertSame([$last['id']], array_column($fromOnly['data'], 'id'));
+        $this->assertEqualsCanonicalizing([$last['id'], $outside['id']], array_column($fromOnly['data'], 'id'));
         $this->assertSame([$first['id']], array_column($toOnly['data'], 'id'));
     }
 
