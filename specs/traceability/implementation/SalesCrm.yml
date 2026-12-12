@@ -530,3 +530,11 @@ changed_scope:
     ui: SalesCrmWorkspace.vue, StudentCourseWorkspace.vue and StudentFinancePanel.vue
     acceptance_test: "Chromium office journey verifies identity, formal details, enrollment, charge, payment and balance after reload"
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Browser/specs/sales-crm.spec.js
+    requirement: "A08 A11 A18 isolate task drafts and duplicate checks between enquiries and invalidate prior distinct-person confirmation"
+    domain_data: existing lead identity, version and transient form state
+    api_use_case: existing task creation and duplicate candidate lookup
+    permission: unchanged existing sales permissions
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks two consecutive enquiries, successful task creation and repeated duplicate lookup"
+    status: IMPLEMENTED

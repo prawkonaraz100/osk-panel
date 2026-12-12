@@ -259,7 +259,12 @@ const visibleTasks = computed(() => {
 
 async function refreshDetail(id: string): Promise<void> {
   const lead = (await api<Lead>(base + '/' + id)).data
-  if (selected.value?.id !== lead.id) showAllTasks()
+  const previous = selected.value
+  if (previous?.id !== lead.id) {
+    showAllTasks()
+    clearTaskDraft()
+  }
+  if (previous?.id !== lead.id || previous.version !== lead.version) resetCandidates()
   selected.value = lead
   assignee.value = selected.value.assigned_membership_id ?? ''
   target.value = ''
@@ -289,11 +294,7 @@ function selectLead(lead: LeadSelection): void {
   void run(async () => {
     failedSelection.value = null
     selected.value = null
-    candidates.value = []
-    candidatesLoaded.value = false
-    candidateError.value = ''
-    candidateId.value = ''
-    confirmDuplicate.value = false
+    resetCandidates()
     formOpen.value = false
     try {
       await refreshDetail(lead.id)
@@ -394,21 +395,31 @@ function mutate(suffix: string, payload: Record<string, unknown>): void {
     const lead = selected.value
     if (!lead) return
     await post(base + '/' + lead.id + '/' + suffix, payload, lead.version)
+    if (suffix === 'tasks' && !payload.action) clearTaskDraft()
     await refreshDetail(lead.id)
     await load()
     notice.value = 'Zapisano zmianę.'
   })
 }
+function clearTaskDraft(): void {
+  taskTitle.value = ''
+  taskDue.value = ''
+  taskAssignee.value = ''
+}
 function addTask(): void {
   mutate('tasks', { title: taskTitle.value, due_at: new Date(taskDue.value).toISOString(), assigned_membership_id: taskAssignee.value })
+}
+function resetCandidates(): void {
+  candidatesLoaded.value = false
+  candidateError.value = ''
+  candidates.value = []
+  candidateId.value = ''
+  confirmDuplicate.value = false
 }
 function findCandidates(): void {
   void run(async () => {
     if (!selected.value) return
-    candidatesLoaded.value = false
-    candidateError.value = ''
-    candidates.value = []
-    candidateId.value = ''
+    resetCandidates()
     try {
       candidates.value = (await api<{ data: Candidate[] }>(base + '/' + selected.value.id + '/duplicate-candidates')).data.data
       candidatesLoaded.value = true
