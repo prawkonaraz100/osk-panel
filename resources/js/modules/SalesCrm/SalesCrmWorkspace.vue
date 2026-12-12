@@ -188,10 +188,22 @@ const taskFilter = ref<'all' | 'open' | 'overdue' | 'completed' | 'cancelled'>('
 function isOverdueTask(task: Task): boolean {
   return task.status === 'open' && Date.parse(task.due_at) < now.value
 }
-const visibleTasks = computed(() => {
+const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
+const filteredTasks = computed(() => {
   if (taskFilter.value === 'all') return tasks.value
   if (taskFilter.value === 'overdue') return tasks.value.filter(isOverdueTask)
   return tasks.value.filter(task => task.status === taskFilter.value)
+})
+const visibleTasks = computed(() => {
+  const order = taskOrder.value
+  return [...filteredTasks.value].sort((a, b) => {
+    if (order === 'urgent') {
+      const priority = Number(b.status === 'open') - Number(a.status === 'open')
+      if (priority) return priority
+    }
+    const difference = Date.parse(a.due_at) - Date.parse(b.due_at)
+    return order === 'desc' ? -difference : difference
+  })
 })
 const openTaskCount = computed(() => tasks.value.filter(task => task.status === 'open').length)
 const overdueTaskCount = computed(() => tasks.value.filter(isOverdueTask).length)
@@ -1178,6 +1190,17 @@ async function retryLookup(key: Lookup): Promise<void> {
                 <option value="overdue">Zaległe</option>
                 <option value="completed">Wykonane</option>
                 <option value="cancelled">Anulowane</option>
+              </select>
+            </label>
+            <label v-if="tasksLoaded">
+              Kolejność zadań
+              <select
+                v-model="taskOrder"
+                :disabled="busy"
+              >
+                <option value="urgent">Najpilniejsze najpierw</option>
+                <option value="asc">Od najwcześniejszego terminu</option>
+                <option value="desc">Od najpóźniejszego terminu</option>
               </select>
             </label>
             <p v-if="tasksLoaded && !visibleTasks.length">
