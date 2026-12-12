@@ -191,7 +191,10 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await assignedResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  const appliedFilters = page.getByRole('region', { name: 'Lista leadów' }).getByText(/^Zastosowane filtry:/)
+  await expect(appliedFilters).toHaveText('Zastosowane filtry: 1')
   await assigneeFilter.selectOption('')
+  await expect(appliedFilters).toHaveText('Zastosowane filtry: 1')
   const unassignedFilterResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/sales/leads'
@@ -403,6 +406,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByLabel('Dodano od').fill('2030-01-01')
   await page.getByLabel('Dodano do').fill('2030-12-31')
   await followUpFilter.selectOption('overdue')
+  await expect(appliedFilters).toHaveCount(0)
   const filteredResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/sales/leads'
@@ -422,6 +426,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveCount(0)
 
   await expect(noMatches).toBeVisible()
+  await expect(appliedFilters).toHaveText('Zastosowane filtry: 9')
   const resetFiltersResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/sales/leads'
@@ -436,6 +441,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await expect(page.getByLabel('Szukaj leadów')).toHaveValue('')
   await expect(noMatches).toHaveCount(0)
+  await expect(appliedFilters).toHaveCount(0)
   await expect(statusFilter).toHaveValue('')
   await expect(assigneeFilter).toHaveValue('')
   await expect(sourceFilter).toHaveValue('')

@@ -90,6 +90,12 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  applied_filter_count:
+    source: last_successful_list_request
+    count_each_submitted_filter_once: true
+    includes_search_and_each_date_bound: true
+    excludes: [page, per_page, sort, direction]
+    hide_when_zero: true
   empty_results:
     unfiltered: Brak leadów.
     filtered: Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.
