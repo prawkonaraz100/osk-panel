@@ -1154,4 +1154,48 @@ test.describe('sales CRM local task dates', () => {
     await expect(tasks).toContainText('Kwiecień')
     await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 2 · W tym zaległe: 1')
   })
+
+  test('next seven days includes today and six more local dates across Warsaw DST', async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+    await page.clock.install({ time: new Date('2030-03-30T23:57:00+01:00') })
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Anna')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Tygodniowa')
+    await page.getByLabel('E-mail', { exact: true }).fill('tydzien@example.test')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    const details = page.getByRole('region', { name: 'Szczegóły leada' })
+    const tasks = details.getByRole('listitem').filter({ hasText: 'Opiekun:' })
+    for (const [title, due] of [
+      ['Wczoraj', '2030-03-29T23:59'],
+      ['Dzisiaj', '2030-03-30T00:00'],
+      ['Telefon', '2030-03-31T12:00'],
+      ['Oferta', '2030-04-01T10:00'],
+      ['Siódmy dzień', '2030-04-05T23:59'],
+      ['Ósmy dzień', '2030-04-06T00:00'],
+    ]) {
+      await page.getByLabel('Zadanie', { exact: true }).fill(title)
+      await page.getByLabel('Termin', { exact: true }).fill(due)
+      await page.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })
+      await page.getByRole('button', { name: 'Dodaj zadanie' }).click()
+      await expect(tasks.filter({ hasText: title })).toBeVisible()
+    }
+    const filter = details.getByLabel('Stan zadań')
+    await filter.selectOption({ label: 'Najbliższe 7 dni' })
+    await expect(tasks).toHaveCount(4)
+    await expect(tasks).toContainText(['Dzisiaj', 'Telefon', 'Oferta', 'Siódmy dzień'])
+    await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 6 · W tym zaległe: 2')
+    await tasks.filter({ hasText: 'Telefon' }).getByRole('button', { name: 'Zakończ' }).click()
+    await expect(tasks).toHaveCount(3)
+    await tasks.filter({ hasText: 'Oferta' }).getByRole('button', { name: 'Anuluj zadanie' }).click()
+    await expect(tasks).toHaveCount(2)
+    await details.getByLabel('Kolejność zadań').selectOption('desc')
+    await expect(tasks).toContainText(['Siódmy dzień', 'Dzisiaj'])
+    await page.clock.fastForward(240_000)
+    await expect(filter).toHaveValue('next7')
+    await expect(tasks).toHaveCount(2)
+    await expect(tasks).toContainText(['Ósmy dzień', 'Siódmy dzień'])
+    await expect(details.getByTestId('lead-task-counts')).toHaveText('Otwarte: 4 · W tym zaległe: 2')
+  })
 })
