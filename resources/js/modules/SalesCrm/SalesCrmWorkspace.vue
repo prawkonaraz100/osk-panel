@@ -1249,6 +1249,13 @@ async function retryLookup(key: Lookup): Promise<void> {
                 <option value="desc">Od najpóźniejszego terminu</option>
               </select>
             </label>
+            <p
+              v-if="tasksLoaded && tasks.length"
+              data-testid="lead-task-results"
+              role="status"
+            >
+              Wyświetlono {{ visibleTasks.length }} z {{ tasks.length }} {{ tasks.length === 1 ? 'zadania' : 'zadań' }}
+            </p>
             <p v-if="tasksLoaded && !visibleTasks.length">
               {{ !tasks.length ? 'Brak zadań kontaktowych.' : 'Brak zadań w wybranym widoku.' }}
             </p>
