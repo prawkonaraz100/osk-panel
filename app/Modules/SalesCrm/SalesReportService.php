@@ -24,6 +24,18 @@ final class SalesReportService
                 ->map(static fn ($row): array => ['status' => (string) $row->status, 'total' => (int) $row->total])->all();
             $bySource = (clone $leads)->selectRaw('source_code, COUNT(*) AS total')->groupBy('source_code')->orderBy('source_code')->get()
                 ->map(static fn ($row): array => ['source_code' => $row->source_code, 'total' => (int) $row->total])->all();
+            $byCategory = (clone $leads)->leftJoin('driving_categories as dc', 'dc.id', '=', 'sales_leads.requested_category_id')
+                ->selectRaw('sales_leads.requested_category_id, dc.code, dc.label, COUNT(*) AS total')
+                ->groupBy('sales_leads.requested_category_id', 'dc.code', 'dc.label')
+                ->orderBy('dc.code')
+                ->orderBy('sales_leads.requested_category_id')
+                ->get()
+                ->map(static fn ($row): array => [
+                    'requested_category_id' => $row->requested_category_id,
+                    'code' => $row->code,
+                    'label' => $row->label,
+                    'total' => (int) $row->total,
+                ])->all();
             $byAssignee = (clone $leads)->leftJoin('organization_memberships as m', function ($join): void {
                 $join->on('m.id', '=', 'sales_leads.assigned_membership_id')->on('m.organization_id', '=', 'sales_leads.organization_id');
             })->leftJoin('users as u', 'u.id', '=', 'm.user_id')
@@ -50,6 +62,7 @@ final class SalesReportService
                 'overdue_tasks' => $overdue,
                 'by_status' => $byStatus,
                 'by_source' => $bySource,
+                'by_category' => $byCategory,
                 'by_assignee' => $byAssignee,
             ];
         });
