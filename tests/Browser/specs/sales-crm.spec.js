@@ -634,6 +634,8 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await resize(10)
   await jump(last, '6')
   await expect(range).toHaveText('51–51 z 51')
+  const allDates = list.getByRole('button', { name: 'Wszystkie terminy', exact: true })
+  await expect(allDates).toBeDisabled()
   const shortcut = list.getByRole('button', { name: 'Pokaż zaległe kontakty' })
   const overdueRequest = responseFor(page, '/api/v1/sales/leads')
   await shortcut.click()
@@ -647,6 +649,7 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   expect(applied.get('sort')).toBe('last_name')
   expect(applied.get('direction')).toBe('asc')
   await expect(page.getByLabel('Termin kontaktu')).toHaveValue('overdue')
+  await expect(allDates).toBeEnabled()
   await expect(search).toHaveValue('Inna')
   await expect(rows).toHaveCount(0)
   await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 2')
@@ -668,6 +671,22 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await expect(page.getByLabel('Termin kontaktu')).toHaveValue('upcoming')
   await expect(search).toHaveValue('Inna')
   await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 2')
+  const allDatesRequest = responseFor(page, '/api/v1/sales/leads')
+  await allDates.click()
+  const allDatesResult = await allDatesRequest
+  expect(allDatesResult.status()).toBe(200)
+  const restored = new URL(allDatesResult.url()).searchParams
+  expect(restored.has('overdue')).toBe(false)
+  expect(restored.get('page')).toBe('1')
+  for (const key of ['q', 'per_page', 'sort', 'direction']) {
+    expect(restored.get(key)).toBe(applied.get(key))
+  }
+  await expect(page.getByLabel('Termin kontaktu')).toHaveValue('all')
+  await expect(search).toHaveValue('Inna')
+  await expect(range).toHaveText('1–10 z 51')
+  await expect(rows).toHaveCount(10)
+  await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: 1')
+  await expect(allDates).toBeDisabled()
 })
 
 test('sales CRM marks an elapsed follow-up in the list without a reload', async ({ page }) => {

@@ -290,3 +290,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks upcoming results, preserved query, page reset, selector and count when switching from overdue"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Clear only the applied follow-up filter with one click"
+    domain_data: existing list parameters only
+    api_use_case: existing GET /sales/leads without overdue
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies omitted overdue, retained criteria and unsent edits, restored rows, selector, count and disabled state"
+    status: IMPLEMENTED
