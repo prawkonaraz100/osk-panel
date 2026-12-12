@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -1408,9 +1409,163 @@ test.describe('sales CRM local task dates', () => {
   })
 })
 
+async function prepareOfficeVehicle(page) {
+  await page.goto('/pojazdy')
+  await page.getByRole('button', { name: 'Dodaj pojazd' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Nr rejestracyjny *').fill('WZ 12345')
+  await dialog.getByLabel('Marka *').fill('Toyota')
+  await dialog.getByLabel('Model *').fill('Yaris')
+  await dialog.getByLabel('Rok produkcji').fill('2024')
+  const category = dialog.getByRole('checkbox', { name: 'B', exact: true })
+  await category.check()
+  const categoryId = await category.getAttribute('value')
+  await dialog.getByRole('checkbox', { name: 'Oddział CRM', exact: true }).check()
+  const saved = responseFor(page, '/api/v1/vehicles', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const response = await saved
+  expect(response.status()).toBe(201)
+  const data = await response.json()
+  expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [expect.any(String)] })
+  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' })).toHaveCount(1)
+  return data
+}
+
+async function verifyOfficeTraining(page, studentId, courseId, instructor, vehicle) {
+  const coursePath = '/api/v1/course-enrollments/' + courseId
+  await page.getByRole('tab', { name: 'Sesje teorii', exact: true }).click()
+  const panel = page.getByTestId('theory-sessions-panel')
+  await panel.getByRole('button', { name: 'Zaplanuj sesję teorii', exact: true }).click()
+  const form = panel.getByTestId('theory-plan')
+  await expect(form.getByLabel('Instruktor sesji')).toHaveValue(instructor.id)
+  await form.getByLabel('Lokalizacja sesji').selectOption(vehicle.location_ids[0])
+  await form.getByLabel('Początek sesji').fill('2026-09-14T12:00')
+  await form.getByLabel('Koniec sesji').fill('2026-09-14T12:45')
+  const planned = responseFor(page, coursePath + '/training-sessions', 'POST')
+  await form.getByRole('button', { name: 'Zapisz sesję' }).click()
+  const response = await planned
+  expect(response.status()).toBe(201)
+  const theory = await response.json()
+  expect(theory).toMatchObject({ session_type: 'theory', duration_minutes: 45 })
+  await panel.getByTestId('theory-session-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('radio', { name: 'Obecny', exact: true }).check()
+  const checked = responseFor(page, '/api/v1/training-sessions/' + theory.id + '/attendance', 'PUT')
+  await dialog.getByRole('button', { name: 'Potwierdź obecność', exact: true }).click()
+  expect((await checked).status()).toBe(200)
+  await dialog.getByRole('button', { name: 'Zakończ sesję teorii', exact: true }).click()
+  await expect(dialog.getByTestId('current-theory-minutes')).toHaveText('45 min')
+  await dialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await page.clock.setFixedTime(new Date('2026-09-15T08:00:00+02:00'))
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const lessonDialog = page.getByRole('dialog')
+  await lessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await lessonDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda biurowa')
+  await lessonDialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await lessonDialog.getByLabel('Godzina *').fill('10:00')
+  await lessonDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await lessonDialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
+  await lessonDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(instructor.id)
+  await lessonDialog.getByLabel('Pojazd (opcjonalnie)').selectOption(vehicle.id)
+  await lessonDialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(vehicle.location_ids[0])
+  const lessonPending = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await lessonDialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const lessonResponse = await lessonPending
+  expect(lessonResponse.status()).toBe(201)
+  expect(lessonResponse.request().headers()['idempotency-key']).toBeTruthy()
+  const lesson = await lessonResponse.json()
+  expect(lesson).toMatchObject({
+    event_type: 'driving_lesson',
+    source_kind: 'training_session',
+    course_enrollment_id: courseId,
+    student_id: studentId,
+    status: 'planned',
+    version: 1,
+  })
+
+  await page.locator('.calendar-chip').filter({ hasText: 'Jazda biurowa' }).click()
+  const lessonDetails = page.getByRole('dialog')
+  const sessionPath = '/api/v1/training-sessions/' + lesson.source_id
+  await lessonDetails.getByRole('radio', { name: 'Obecny', exact: true }).check()
+  const attendancePending = responseFor(page, sessionPath + '/attendance', 'PUT')
+  await lessonDetails.getByRole('button', { name: 'Potwierdź obecność', exact: true }).click()
+  const attendance = await attendancePending
+  expect(attendance.status()).toBe(200)
+  expect(attendance.request().headers()['if-match']).toBe('"v1"')
+  expect(attendance.request().postDataJSON()).toEqual({ status: 'present' })
+  const attendanceTag = attendance.headers()['etag']
+  expect(attendanceTag).toBe('"v2"')
+  const completionPending = responseFor(page, sessionPath + '/complete', 'POST')
+  await lessonDetails.getByRole('button', { name: 'Zakończ jazdę', exact: true }).click()
+  const completion = await completionPending
+  expect(completion.status()).toBe(200)
+  expect(completion.request().headers()['if-match']).toBe(attendanceTag)
+  expect(completion.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await completion.json()).toMatchObject({ status: 'completed', duration_minutes: 60, version: 3 })
+
+  const hoursResponse = await page.request.get(coursePath + '/training-hours')
+  expect(hoursResponse.status()).toBe(200)
+  expect((await hoursResponse.json()).current_osk).toEqual({ theory_minutes: 45, practical_minutes: 60 })
+  await page.goto('/kursanci/' + studentId)
+  await expect(page.getByRole('heading', { name: 'Ewa Biurowa' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
+
+
+  const listPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
+  const list = responseFor(page, listPath)
+  const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
+  const preview = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === previewPath
+      && response.request().method() === 'GET'
+      && url.searchParams.get('document_type') === 'training_record_card'
+  })
+  await page.getByRole('button', { name: 'Odśwież status' }).click()
+  expect((await list).status()).toBe(200)
+  const previewResponse = await preview
+  expect(previewResponse.status()).toBe(200)
+  expect(new URL(previewResponse.url()).searchParams.get('document_type')).toBe('training_record_card')
+  const initialPreview = await previewResponse.json()
+  expect(initialPreview).toMatchObject({ course_enrollment_id: courseId, document_type: 'training_record_card' })
+
+  const trainingCard = page.locator('article.formal-doc-card').filter({
+    has: page.getByRole('heading', { name: 'Karta szkolenia', exact: true }),
+  })
+  await expect(trainingCard).toHaveCount(1)
+
+  const approvePath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
+  page.once('dialog', dialog => dialog.accept())
+  const approved = responseFor(page, approvePath, 'POST')
+  await trainingCard.getByRole('button', { name: 'Zatwierdź i wygeneruj' }).click()
+  const approveResponse = await approved
+  expect(approveResponse.status()).toBe(201)
+  const document = await approveResponse.json()
+  expect(document).toMatchObject({
+    course_enrollment_id: courseId,
+    document_type: 'training_record_card',
+    revision: 1,
+    document_mode_snapshot: 'paper',
+  })
+
+  await expect(page.getByText('R1', { exact: true })).toBeVisible()
+  const fileResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/formal-training-documents/' + document.id + '/file'
+    && response.request().method() === 'GET',
+  )
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Pobierz PDF' }).first().click()
+  const [file, downloaded] = await Promise.all([fileResponse, download])
+  expect(file.status()).toBe(200)
+  expect(await downloaded.failure()).toBeNull()
+  expect(file.headers()['content-type']).toContain('application/pdf')
+  expect((await readFile(await downloaded.path())).subarray(0, 5).toString()).toBe('%PDF-')
+}
+
 test('office records contact, completes a task and opens the converted student profile', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  const vehicle = await prepareOfficeVehicle(page)
   await page.goto('/pracownicy')
   await page.getByRole('button', { name: 'Dodaj pracownika' }).click()
   const staff = page.getByRole('dialog')
@@ -1517,6 +1672,7 @@ test('office records contact, completes a task and opens the converted student p
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('Częściowo opłacona')
   await expect(page.locator('.finance-summary-grid')).toContainText('1750,00 zł')
+  await verifyOfficeTraining(page, studentId, course.id, instructor, vehicle)
 })
 
 test('task draft and duplicate check belong only to the current enquiry', async ({ page }) => {
