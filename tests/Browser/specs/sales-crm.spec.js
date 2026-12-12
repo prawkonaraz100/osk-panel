@@ -181,6 +181,9 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect(secondCreatedResponse.status()).toBe(201)
   const secondCreatedBody = await secondCreatedResponse.json()
   expect(secondCreatedBody.requested_category_id).toBe(categoryC.id)
+  await expect(rowCreatedAt).toHaveCount(2)
+  const secondRowTime = page.getByRole('listitem').filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-created-at').locator('time')
+  await expect(secondRowTime).toHaveAttribute('datetime', secondCreatedBody.created_at)
   execFileSync('php', [
     'tests/Browser/sales-crm-fixture.php',
     owner.email,
@@ -189,6 +192,9 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
     secondCreatedBody.id,
     '2030-01-20 12:00:00',
   ], { cwd: root, env: process.env })
+  await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
+  await page.getByRole('button', { name: 'Odśwież listę' }).click()
+  await expect.poll(async () => Date.parse(await secondRowTime.getAttribute('datetime'))).toBe(Date.parse('2030-01-20T12:00:00Z'))
   await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
   const leadRows = page.getByRole('region', { name: 'Lista leadów' }).locator('li button')
   const leadItems = page.getByRole('region', { name: 'Lista leadów' }).getByRole('listitem')
@@ -612,6 +618,7 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
     expect(params.get('q')).toBe('Testowa')
     expect(params.get('sort')).toBe('last_name')
     expect(params.get('direction')).toBe('asc')
+    return result.url()
   }
   await jump(last, '3')
   await expect(range).toHaveText('51–51 z 51')
@@ -731,8 +738,19 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   const chips = list.getByRole('group', { name: 'Aktywne filtry' })
   const removeStage = chips.getByRole('button', { name: 'Usuń filtr: Etap: Nowy' })
   await expect(removeStage).toBeVisible()
-  await jump(last, '6')
+  const sixthPageUrl = await jump(last, '6')
   await expect(range).toHaveText('51–51 z 51')
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+  const refreshResponse = responseFor(page, '/api/v1/sales/leads')
+  const refresh = list.getByRole('button', { name: 'Odśwież listę' })
+  await refresh.click()
+  const refreshed = await refreshResponse
+  expect(refreshed.status()).toBe(200)
+  expect(refreshed.url()).toBe(sixthPageUrl)
+  await expect(refresh).toBeEnabled()
+  await expect(range).toHaveText('51–51 z 51')
+  await expect(search).toHaveValue('Inna')
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
   const removeRequest = responseFor(page, '/api/v1/sales/leads')
   await removeStage.click()
   const removed = await removeRequest

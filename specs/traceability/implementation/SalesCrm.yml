@@ -322,3 +322,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies nine labels, individual removal, retained criteria and unsent edits, page reset and clearing the last label"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Refresh lead rows using the last successful list query without reloading the document"
+    domain_data: existing list parameters and results
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies a changed fixture timestamp, identical request on page six, preserved draft and document lifetime"
+    status: IMPLEMENTED

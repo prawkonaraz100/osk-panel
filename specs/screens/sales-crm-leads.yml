@@ -156,6 +156,12 @@ list:
     example: "26–50 z 127"
     source: response_page_per_page_row_count_and_filtered_total
     hidden_when: [empty, loading, error]
+  refresh_list:
+    label: Odśwież listę
+    query: last_successful_list_request
+    preserves: [applied_filters, sort, direction, page, per_page, pending_form_edits]
+    disabled_while_busy_or_before_first_success: true
+    reload_document: false
   removable_filter_labels:
     source: last_successful_list_request
     keys: [q, status, assigned_membership_id, source_code, requested_category_id, preferred_contact_channel, created_from, created_to, overdue]
