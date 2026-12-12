@@ -218,3 +218,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium checks localized date, missing deadline and elapsed time with a controlled browser clock"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show lead assignee in each row and distinguish unassigned leads from unavailable member names"
+    domain_data: existing assigned_membership_id and permitted member labels
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view and existing member visibility
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks row labels before and after assignment, mixed results and assignee filtering"
+    status: IMPLEMENTED
