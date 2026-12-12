@@ -91,6 +91,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const taskRegion = page.getByRole('region', { name: 'Szczegóły leada' })
   await expect(taskRegion).toContainText('Oddzwonić')
   await expect(taskRegion).toContainText('Otwarte')
+  await expect(taskRegion).toContainText('Opiekun: Anna Testowa')
   await taskRegion.getByRole('button', { name: 'Zakończ' }).click()
   await expect(taskRegion).toContainText('Wykonane')
   await page.getByLabel('Zadanie', { exact: true }).fill('Potwierdzić termin')

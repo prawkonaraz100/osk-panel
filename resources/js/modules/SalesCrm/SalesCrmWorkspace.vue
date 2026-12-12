@@ -5,7 +5,7 @@ import SalesReportPanel from './SalesReportPanel.vue'
 
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; occurred_at: string }
-type Task = { id: string; title: string; status: string; due_at: string; version: number }
+type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
 type Member = { id: string; label: string }
 type Location = { id: string; name: string; archived_at: string | null }
@@ -46,6 +46,9 @@ function formatDateTime(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+function taskAssigneeLabel(task: Task): string {
+  return members.value.find(member => member.id === task.assigned_membership_id)?.label ?? 'Przypisany pracownik'
 }
 async function load(): Promise<void> {
   const params = new URLSearchParams({ page: String(page.value), per_page: '25' })
@@ -630,7 +633,7 @@ onMounted(() => {
                 v-for="task in tasks"
                 :key="task.id"
               >
-                {{ task.title }} — {{ task.due_at }} — {{ taskStatusLabels[task.status] ?? task.status }}
+                {{ task.title }} — {{ task.due_at }} — {{ taskStatusLabels[task.status] ?? task.status }} — Opiekun: {{ taskAssigneeLabel(task) }}
                 <template v-if="can('sales_lead_tasks.manage') && task.status === 'open'">
                   <button
                     type="button"

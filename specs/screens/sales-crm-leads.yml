@@ -81,6 +81,12 @@ tasks:
   display_timezone: organization_IANA_timezone
   tenant_and_lead_scope_required: true
   withdrawn_or_lost_blocks_new_nonessential_tasks: true
+  assignee_display:
+    source: existing_active_organization_memberships
+    label: Opiekun
+    fallback_when_name_unavailable: Przypisany pracownik
+    visible_when: sales_lead_tasks.view
+    member_lookup_requires_existing_assign_or_task_manage_permission: true
   note: keep raw due_at presentation unchanged until the organization IANA timezone is available to this workspace
 conversion:
   explicit_operator_choice: [create_student, attach_existing_student]

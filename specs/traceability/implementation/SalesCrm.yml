@@ -74,3 +74,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: tests/Browser/specs/sales-crm.spec.js verifies open, completed and cancelled labels after real task commands
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: follow-up task list identifies the assigned active organization member by name when the existing authorized member projection is available, otherwise shows a neutral fallback
+    domain_data: sales_lead_tasks.assigned_membership_id + organization_memberships
+    api_use_case: existing GET /sales/leads/{leadId}/tasks and GET /sales/members
+    permission: existing sales_lead_tasks.view plus existing sales_leads.assign or sales_lead_tasks.manage for member-name projection; no permission changes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js asserts the task assignee label for Anna Testowa
+    status: IMPLEMENTED
