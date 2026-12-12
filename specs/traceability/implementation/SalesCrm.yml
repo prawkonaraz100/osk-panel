@@ -242,3 +242,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies source placement, omission, stored case during filtering and clearing the source filter"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show the preferred contact channel in the corresponding lead row when specified"
+    domain_data: existing SalesLead preferred_contact_channel
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium verifies SMS, edit to email, mixed rows, filtered channels and absence without a preference"
+    status: IMPLEMENTED
