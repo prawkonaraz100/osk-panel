@@ -90,6 +90,10 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  page_navigation:
+    controls: [Pierwsza strona, Poprzednia, Następna, Ostatnia strona]
+    preserve_last_successful_query_except_page: true
+    disable_at_boundaries_and_while_busy: true
   visible_result_range:
     example: "26–50 z 127"
     source: response_page_per_page_row_count_and_filtered_total

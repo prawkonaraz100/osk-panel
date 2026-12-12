@@ -77,6 +77,7 @@ function leadAssigneeLabel(lead: Lead): string {
 function categoryLabel(categoryId: string): string {
   return categories.value.find(category => category.id === categoryId)?.label ?? 'Nieaktywna kategoria'
 }
+let appliedParams = new URLSearchParams()
 async function load(): Promise<void> {
   const params = new URLSearchParams()
   if (query.value.trim()) params.set('q', query.value.trim())
@@ -94,8 +95,13 @@ async function load(): Promise<void> {
   params.set('per_page', '25')
   params.set('sort', sort.value)
   params.set('direction', direction.value)
+  await fetchList(params, filterCount)
+}
+async function fetchList(params: URLSearchParams, filterCount: number): Promise<void> {
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
   const { page: resultPage, per_page: pageSize } = result.data.meta
+  appliedParams = params
+  page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
   appliedFilterCount.value = filterCount
   leads.value = result.data.data
@@ -148,7 +154,12 @@ function clearFilters(): void {
   page.value = 1
   void run(load)
 }
-function changePage(delta: number): void { page.value += delta; void run(load) }
+function goToPage(targetPage: number): void {
+  if (busy.value || targetPage < 1 || targetPage > lastPage.value || targetPage === page.value) return
+  const params = new URLSearchParams(appliedParams)
+  params.set('page', String(targetPage))
+  void run(() => fetchList(params, appliedFilterCount.value))
+}
 function openForm(edit: boolean): void {
   editing.value = edit
   form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', requested_category_id: selected.value.requested_category_id ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '', next_follow_up_at: localDateTimeValue(selected.value.next_follow_up_at) } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' }
@@ -591,7 +602,15 @@ onMounted(() => {
             type="button"
             class="button ghost"
             :disabled="busy || page <= 1"
-            @click="changePage(-1)"
+            @click="goToPage(1)"
+          >
+            Pierwsza strona
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page <= 1"
+            @click="goToPage(page - 1)"
           >
             Poprzednia
           </button>
@@ -602,9 +621,17 @@ onMounted(() => {
             type="button"
             class="button ghost"
             :disabled="busy || page >= lastPage"
-            @click="changePage(1)"
+            @click="goToPage(page + 1)"
           >
             Następna
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page >= lastPage"
+            @click="goToPage(lastPage)"
+          >
+            Ostatnia strona
           </button>
         </section>
         <section
