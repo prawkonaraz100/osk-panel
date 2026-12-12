@@ -867,3 +867,45 @@ test('sales CRM retries the first failed lead list request without reloading the
   await expect(page.getByLabel('Preferowana lokalizacja').locator('option', { hasText: 'Oddział CRM' })).toHaveCount(1)
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin)
 })
+
+test('sales CRM retries only the chosen failed lookup and retains the draft', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  const paths = ['/api/v1/driving-categories', '/api/v1/sales/members', '/api/v1/locations']
+  const counts = [0, 0, 0, 0]
+  page.on('request', request => {
+    const index = [...paths, '/api/v1/sales/leads'].indexOf(new URL(request.url()).pathname)
+    if (index >= 0) counts[index]++
+  })
+  for (const path of paths) {
+    await page.route(url => url.pathname === path, route => route.abort('failed'), { times: path === paths[0] ? 2 : 1 })
+  }
+  await page.goto('/sprzedaz')
+  const errors = page.getByTestId('sales-lookup-error')
+  await expect(errors).toHaveCount(3)
+  await expect(page.getByTestId('lead-list-stale')).toHaveCount(0)
+  const timestamp = page.getByTestId('lead-list-last-refresh')
+  const previous = await timestamp.getAttribute('datetime')
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  const draft = page.getByLabel('Imię', { exact: true })
+  await draft.fill('Alicja')
+  const retry = name => page.getByRole('button', { name: 'Ponów pobieranie: ' + name, exact: true })
+  await retry('Kategorie prawa jazdy').click()
+  await expect(retry('Kategorie prawa jazdy')).toBeEnabled()
+  await expect(errors).toHaveCount(3)
+  expect(counts).toEqual([2, 1, 1, 1])
+  await retry('Opiekunowie').click()
+  await expect(errors).toHaveCount(2)
+  await expect(page.getByLabel('Przypisany opiekun').locator('option', { hasText: 'Anna Testowa' })).toHaveCount(1)
+  expect(counts).toEqual([2, 2, 1, 1])
+  await retry('Lokalizacje').click()
+  await expect(errors).toHaveCount(1)
+  await expect(page.getByLabel('Preferowana lokalizacja').locator('option', { hasText: 'Oddział CRM' })).toHaveCount(1)
+  expect(counts).toEqual([2, 2, 2, 1])
+  await retry('Kategorie prawa jazdy').click()
+  await expect(errors).toHaveCount(0)
+  await expect(page.getByLabel('Kategoria prawa jazdy').locator('option', { hasText: /^B$/ })).toHaveCount(1)
+  await expect(draft).toHaveValue('Alicja')
+  await expect(timestamp).toHaveAttribute('datetime', previous)
+  expect(counts).toEqual([3, 2, 2, 1])
+})

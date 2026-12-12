@@ -329,21 +329,41 @@ onMounted(() => {
   followUpClock = window.setInterval(() => { now.value = Date.now() }, 60_000)
   void run(load)
 })
-async function loadLookups(): Promise<void> {
+const lookupNames = {
+  categories: 'Kategorie prawa jazdy',
+  members: 'Opiekunowie',
+  locations: 'Lokalizacje',
+}
+type Lookup = keyof typeof lookupNames
+const failedLookups = ref<Lookup[]>([])
+async function loadLookup(key: Lookup): Promise<void> {
+  if (!can('sales_leads.view')) return
   try {
-    categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data
-    categoriesLoaded.value = true
-  } catch (caught: unknown) { error.value = fail(caught) }
-  if (can('sales_leads.assign') || can('sales_lead_tasks.manage')) {
-    try { members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data }
-    catch (caught: unknown) { error.value = fail(caught) }
-  }
-  if (can('locations.view')) {
-    try {
+    if (key === 'categories') {
+      categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data
+      categoriesLoaded.value = true
+    } else if (key === 'members') {
+      if (!can('sales_leads.assign') && !can('sales_lead_tasks.manage')) return
+      members.value = (await api<{ data: Member[] }>('/api/v1/sales/members')).data.data
+    } else {
+      if (!can('locations.view')) return
       locations.value = (await api<Location[]>('/api/v1/locations')).data.filter(item => !item.archived_at)
       locationsLoaded.value = true
-    } catch (caught: unknown) { error.value = fail(caught) }
+    }
+    failedLookups.value = failedLookups.value.filter(item => item !== key)
+  } catch {
+    if (!failedLookups.value.includes(key)) failedLookups.value.push(key)
   }
+}
+async function loadLookups(): Promise<void> {
+  await loadLookup('categories')
+  await loadLookup('members')
+  await loadLookup('locations')
+}
+async function retryLookup(key: Lookup): Promise<void> {
+  if (busy.value || !failedLookups.value.includes(key)) return
+  busy.value = true
+  try { await loadLookup(key) } finally { busy.value = false }
 }
 </script>
 
@@ -432,6 +452,23 @@ async function loadLookups(): Promise<void> {
         >
           {{ notice }}
         </p>
+        <div
+          v-for="key in failedLookups"
+          :key="key"
+          class="notice error"
+          data-testid="sales-lookup-error"
+        >
+          <span role="alert">{{ lookupNames[key] }} — nie udało się pobrać danych.</span>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            :aria-label="'Ponów pobieranie: ' + lookupNames[key]"
+            @click="retryLookup(key)"
+          >
+            Ponów pobieranie
+          </button>
+        </div>
         <form
           class="sales-fields"
           @submit.prevent="search"
