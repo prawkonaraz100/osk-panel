@@ -160,6 +160,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByLabel('Nazwisko', { exact: true }).fill('Ponowne zapytanie')
   await page.getByLabel('Telefon', { exact: true }).fill('+48 500 123 456')
   await page.getByLabel('Kategoria prawa jazdy').selectOption({ label: 'C' })
+  await page.getByLabel('Preferowany kanał kontaktu').selectOption('sms')
   const secondCreated = responseFor(page, '/api/v1/sales/leads', 'POST')
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   const secondCreatedResponse = await secondCreated
@@ -252,6 +253,38 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await clearedCategoryResponse).status()).toBe(200)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   expect((await page.request.get('/api/v1/sales/leads?requested_category_id=not-a-uuid')).status()).toBe(422)
+  const contactChannelFilter = page.getByLabel('Filtruj według kanału kontaktu')
+  await contactChannelFilter.selectOption('email')
+  const emailChannelResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('preferred_contact_channel') === 'email'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await emailChannelResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa'])
+  await contactChannelFilter.selectOption('sms')
+  const smsChannelResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('preferred_contact_channel') === 'sms'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await smsChannelResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
+  await contactChannelFilter.selectOption('')
+  const clearedChannelResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && !url.searchParams.has('preferred_contact_channel')
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await clearedChannelResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
+  expect((await page.request.get('/api/v1/sales/leads?preferred_contact_channel=carrier')).status()).toBe(422)
   const createdFromFilter = page.getByLabel('Dodano od')
   const createdToFilter = page.getByLabel('Dodano do')
   await createdFromFilter.fill('2030-01-15')
