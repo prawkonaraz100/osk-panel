@@ -90,6 +90,13 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  row_follow_up:
+    field: next_follow_up_at
+    label: Następny kontakt
+    format: same_as_lead_details
+    omit_when_null: true
+    overdue_label: Po terminie
+    refresh_seconds: 60
   current_lead:
     match: selected_lead_id
     indicator: underlined_bold_name

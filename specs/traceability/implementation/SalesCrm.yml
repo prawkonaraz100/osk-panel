@@ -210,3 +210,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium verifies exactly one current row, no marker when filtered out and transfer on selection"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Show next contact in each dated lead row and mark elapsed deadlines without reloading"
+    domain_data: existing next_follow_up_at
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks localized date, missing deadline and elapsed time with a controlled browser clock"
+    status: IMPLEMENTED

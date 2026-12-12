@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
@@ -20,6 +20,7 @@ const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: '
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
+const now = ref(Date.now())
 const resultOffset = ref(0)
 const appliedFilterCount = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
@@ -107,6 +108,7 @@ async function fetchList(params: URLSearchParams, filterCount: number): Promise<
   page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
   appliedFilterCount.value = filterCount
+  now.value = Date.now()
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
@@ -231,8 +233,11 @@ function convert(mode: string): void {
   if (!window.confirm('Potwierdź konwersję. Nie zostanie przydzielony kurs ani licencja.')) return
   mutate('convert', mode === 'create_student' ? { mode, confirm_duplicate: confirmDuplicate.value } : { mode, student_id: candidateId.value })
 }
+let followUpClock: number | undefined
+onUnmounted(() => window.clearInterval(followUpClock))
 onMounted(() => {
   if (!can('sales_leads.view')) return
+  followUpClock = window.setInterval(() => { now.value = Date.now() }, 60_000)
   void run(async () => {
     await load()
     try { categories.value = (await api<DrivingCategory[]>('/api/v1/driving-categories')).data }
@@ -603,6 +608,14 @@ onMounted(() => {
               </span>
               <span>
                 {{ lead.phone || lead.email }}
+              </span>
+              <span
+                v-if="lead.next_follow_up_at"
+                data-testid="lead-list-follow-up"
+              >
+                Następny kontakt:
+                <time :datetime="lead.next_follow_up_at">{{ formatDateTime(lead.next_follow_up_at) }}</time>
+                <strong v-if="Date.parse(lead.next_follow_up_at) < now">Po terminie</strong>
               </span>
             </li>
           </ul>
