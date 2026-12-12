@@ -310,6 +310,11 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(['new', 'contacted', 'lost'], [$events[0]->from_status, $events[0]->to_status, $events[1]->to_status]);
         $this->assertSame('price', $events[1]->reason_code);
         $this->assertSame('new_information', $events[2]->reason_code);
+        $activityProjection = $service->get($actor['session_id'], $lead['id'])['activity'];
+        $this->assertCount(3, $activityProjection);
+        $this->assertContains('price', array_column($activityProjection, 'reason_code'));
+        $this->assertContains('new_information', array_column($activityProjection, 'reason_code'));
+        $this->assertSame(['status_transitioned', 'status_transitioned', 'status_transitioned'], array_column($activityProjection, 'event_type'));
         $this->assertSame(3, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.status_changed')->count());
         $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->where('event_type', 'sales_lead.status_changed')->count());
     }
