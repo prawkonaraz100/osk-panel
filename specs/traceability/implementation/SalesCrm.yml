@@ -162,3 +162,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: "Chromium applies all supported lead filters simultaneously, verifies the empty result, resets them in one click, verifies all filter query parameters are omitted, verifies the original lead list returns and sort/direction remain unchanged"
     status: IMPLEMENTED
+  - evidence: specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js
+    requirement: "Distinguish empty filtered results from an empty lead list using submitted criteria"
+    domain_data: existing list metadata
+    api_use_case: existing GET /sales/leads
+    permission: existing sales_leads.view
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: "Chromium checks zero matches, pending edits and reset"
+    status: IMPLEMENTED

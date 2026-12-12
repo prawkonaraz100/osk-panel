@@ -90,6 +90,10 @@ list:
       bounds: inclusive_calendar_dates
       created_to_must_be_on_or_after_created_from: true
       empty_bound: omit_corresponding_query_parameter
+  empty_results:
+    unfiltered: Brak leadów.
+    filtered: Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.
+    criteria_source: last_successful_list_request
   clear_filters:
     label: Wyczyść filtry
     clears: [q, status, assigned_membership_id, source_code, requested_category_id, preferred_contact_channel, created_from, created_to, overdue]
