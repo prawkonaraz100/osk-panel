@@ -51,7 +51,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByLabel('Nazwisko', { exact: true }).fill('CRM Testowa')
   await page.getByLabel('Telefon', { exact: true }).fill('+48 500 123 456')
   await page.getByLabel('Źródło zapytania').fill('web')
-  await page.getByLabel('Następny kontakt').fill('2030-01-15T12:00')
+  await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-15T12:00')
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('sms')
   await page.getByLabel('Preferowana lokalizacja').selectOption({ label: 'Oddział CRM' })
   const created = responseFor(page, '/api/v1/sales/leads', 'POST')
@@ -65,8 +65,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Następny kontakt:')
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Preferowany kontakt: SMS')
   await page.getByRole('button', { name: 'Edytuj dane' }).click()
-  await expect(page.getByLabel('Następny kontakt')).toHaveValue('2030-01-15T12:00')
-  await page.getByLabel('Następny kontakt').fill('2030-01-16T13:30')
+  await expect(page.getByRole('textbox', { name: 'Następny kontakt' })).toHaveValue('2030-01-15T12:00')
+  await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-16T13:30')
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('email')
   const updatedLead = page.waitForResponse(response =>
     new URL(response.url()).pathname.startsWith('/api/v1/sales/leads/')
@@ -113,6 +113,30 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByLabel('Telefon', { exact: true }).fill('+48 500 123 456')
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
+  const leadRows = page.getByRole('region', { name: 'Lista leadów' }).locator('li button')
+  await page.getByLabel('Sortuj według').selectOption('last_name')
+  await page.getByLabel('Kierunek sortowania').selectOption('asc')
+  const ascendingResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('sort') === 'last_name'
+      && url.searchParams.get('direction') === 'asc'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await ascendingResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria CRM Testowa', 'Maria Ponowne zapytanie'])
+  await page.getByLabel('Kierunek sortowania').selectOption('desc')
+  const descendingResponse = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/sales/leads'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('sort') === 'last_name'
+      && url.searchParams.get('direction') === 'desc'
+  })
+  await page.getByRole('button', { name: 'Szukaj' }).click()
+  expect((await descendingResponse).status()).toBe(200)
+  await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   await page.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
   await expect(page.getByRole('button', { name: 'Utwórz kursanta' })).toBeDisabled()
   await page.getByLabel('Istniejący kursant').selectOption({ label: 'Maria CRM Testowa' })

@@ -3,9 +3,9 @@ screen:
   scope: admin_osk
   route: /sprzedaz/leady
   title: Zapytania i potencjalni kursanci
-  status: PROPOSED
+  status: PARTIALLY_IMPLEMENTED
   confidence: OWN_PRODUCT_DECISION
-  current_UI: NOT_IMPLEMENTED
+  current_UI: PARTIALLY_IMPLEMENTED
   canonical_entity: SalesLead
   separate_from: [Student, CourseEnrollment]
 principles:
@@ -32,6 +32,16 @@ list:
   search: [name, normalized_phone, normalized_email]
   filters: [status, assigned_membership_id, requested_category_id, overdue, date_range]
   sorting_whitelist: [created_at, updated_at, next_follow_up_at, status, last_name]
+  sorting_controls:
+    fields:
+      created_at: Data dodania
+      updated_at: Ostatnia zmiana
+      next_follow_up_at: Następny kontakt
+      status: Etap
+      last_name: Nazwisko
+    directions: [asc, desc]
+    default: created_at_desc
+    server_whitelist_enforced: true
   stable_tiebreaker: id
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
