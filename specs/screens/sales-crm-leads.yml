@@ -256,6 +256,13 @@ list:
   pagination: standard_page_per_page
   duplicate_candidates: tenant_local_advisory_only
 detail:
+  task_deadline:
+    field: due_at
+    format: same_as_lead_details
+    datetime_attribute: original_timestamp
+    overdue_label: Po terminie
+    overdue_when: open_and_due_at_before_browser_time
+    refresh_seconds: 60
   task_loading_failure:
     retry_label: Ponów pobieranie zadań
     requires: sales_lead_tasks.view
