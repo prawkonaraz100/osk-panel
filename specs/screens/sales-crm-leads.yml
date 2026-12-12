@@ -75,6 +75,18 @@ list:
   duplicate_candidates: tenant_local_advisory_only
 detail:
   sections: [contact, requested_course, assignment, pipeline_status, follow_up_tasks, activity_timeline, consent_evidence]
+  contact_actions:
+    phone:
+      scheme: tel
+      normalization: strip_non_digits_preserve_leading_plus
+      visible_when: phone_present_and_contains_digits
+      accessible_name: "Zadzwoń: {phone}"
+    email:
+      scheme: mailto
+      visible_when: email_present
+      accessible_name: "Wyślij e-mail: {email}"
+    open_new_window: false
+    data_source: existing_tenant_scoped_lead_detail
   cross_tenant_ids_disclose_existence: false
 activity_timeline:
   event_labels:
