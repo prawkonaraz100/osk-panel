@@ -28,6 +28,7 @@ const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
 const sourceCodeFilter = ref('')
+const locationsLoaded = ref(false)
 const categoriesLoaded = ref(false)
 const categoryFilter = ref('')
 const contactChannelFilter = ref('')
@@ -77,6 +78,9 @@ function taskAssigneeLabel(task: Task): string {
 function leadAssigneeLabel(lead: Lead): string {
   if (!lead.assigned_membership_id) return ''
   return members.value.find(member => member.id === lead.assigned_membership_id)?.label ?? 'Przypisany pracownik'
+}
+function locationLabel(locationId: string): string {
+  return locations.value.find(location => location.id === locationId)?.name ?? 'Niedostępna'
 }
 function categoryLabel(categoryId: string): string {
   return categories.value.find(category => category.id === categoryId)?.label ?? 'Nieaktywna kategoria'
@@ -250,8 +254,10 @@ onMounted(() => {
       catch (caught: unknown) { error.value = fail(caught) }
     }
     if (can('locations.view')) {
-      try { locations.value = (await api<Location[]>('/api/v1/locations')).data.filter(item => !item.archived_at) }
-      catch (caught: unknown) { error.value = fail(caught) }
+      try {
+        locations.value = (await api<Location[]>('/api/v1/locations')).data.filter(item => !item.archived_at)
+        locationsLoaded.value = true
+      } catch (caught: unknown) { error.value = fail(caught) }
     }
   })
 })
@@ -626,6 +632,12 @@ onMounted(() => {
                 Kategoria prawa jazdy: {{ categoryLabel(lead.requested_category_id) }}
               </span>
               <span
+                v-if="locationsLoaded && can('locations.view') && lead.preferred_location_id"
+                data-testid="lead-list-location"
+              >
+                Preferowana lokalizacja: {{ locationLabel(lead.preferred_location_id) }}
+              </span>
+              <span
                 v-if="lead.source_code"
                 data-testid="lead-list-source"
               >
@@ -749,7 +761,7 @@ onMounted(() => {
           </p>
           <p v-if="selected.preferred_location_id && can('locations.view')">
             Preferowana lokalizacja:
-            {{ locations.find(location => location.id === selected?.preferred_location_id)?.name ?? 'Niedostępna' }}
+            {{ locationLabel(selected.preferred_location_id) }}
           </p>
           <a
             v-if="selected.converted_student_id && can('students.view')"

@@ -188,6 +188,9 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
   await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-channel')).toHaveText('Preferowany kontakt: E-mail')
   await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-channel')).toHaveText('Preferowany kontakt: SMS')
+  const rowLocations = page.getByTestId('lead-list-location')
+  await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-location')).toHaveText('Preferowana lokalizacja: Oddział CRM')
+  await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-location')).toHaveCount(0)
   const webSource = leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-source')
   const missingSource = leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-source')
   await expect(webSource).toHaveText('Źródło zapytania: web')
@@ -269,6 +272,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await categoryBResponse).status()).toBe(200)
   await expect(rowCategories).toHaveText(['Kategoria prawa jazdy: B'])
+  await expect(rowLocations).toHaveText(['Preferowana lokalizacja: Oddział CRM'])
   await expect(leadRows).toHaveText(['Maria CRM Testowa'])
   await categoryFilter.selectOption(categoryC.id)
   const categoryCResponse = page.waitForResponse(response => {
@@ -280,6 +284,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Szukaj' }).click()
   expect((await categoryCResponse).status()).toBe(200)
   await expect(rowCategories).toHaveText(['Kategoria prawa jazdy: C'])
+  await expect(rowLocations).toHaveCount(0)
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
   await categoryFilter.selectOption('')
   const clearedCategoryResponse = page.waitForResponse(response => {
