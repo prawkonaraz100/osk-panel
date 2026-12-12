@@ -70,6 +70,16 @@ list:
 detail:
   sections: [contact, requested_course, assignment, pipeline_status, follow_up_tasks, activity_timeline, consent_evidence]
   cross_tenant_ids_disclose_existence: false
+activity_timeline:
+  event_labels:
+    status_transitioned: Zmiana etapu
+  transition_format: "{from} → {to}"
+  reason_label: Powód
+  reason_labels_source: existing_controlled_reason_codes
+  timestamp_format: pl-PL_medium_date_short_time
+  unknown_event_and_reason_fallback: raw_value
+  order: occurred_at_desc
+  source: existing_tenant_scoped_lifecycle_events
 tasks:
   statuses: [open, completed, cancelled]
   status_labels:
