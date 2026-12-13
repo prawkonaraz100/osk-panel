@@ -112,6 +112,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesLeadsCreate
+      description: Requires current sales_leads.view and command permission even on replay. Assignment also requires sales_leads.assign.
       x-requirement-id: sales.leads.create
       x-permission: sales_leads.create
       x-runtime-status: implemented
@@ -164,7 +165,7 @@ paths:
     patch:
       tags: [SalesCRM]
       operationId: salesLeadsUpdate
-      description: Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
+      description: Requires sales_leads.view in addition to edit. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
       x-requirement-id: sales.leads.update
       x-permission: sales_leads.edit
       x-runtime-status: implemented
@@ -198,6 +199,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
       x-requirement-id: sales.leads.assign
       x-permission: sales_leads.assign
       x-runtime-status: implemented
@@ -221,6 +223,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
       x-requirement-id: sales.leads.transition
       x-permission: sales_leads.transition
       x-runtime-status: implemented
@@ -286,6 +289,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
       x-requirement-id: sales.lead_tasks.create
       x-permission: sales_lead_tasks.manage
       x-runtime-status: implemented
