@@ -21,6 +21,7 @@ final class DrivingScheduleProposalController
 
     public function preview(Request $request): JsonResponse
     {
+        /** @var array{course_enrollment_id:string,instructor_id:string,from:string,to:string,duration_minutes:int,step_minutes:int,vehicle_id?:?string,location_id?:?string} $input */
         $input = $this->validated($request, [
             'course_enrollment_id' => ['required', 'uuid'],
             'instructor_id' => ['required', 'uuid'],
@@ -37,6 +38,7 @@ final class DrivingScheduleProposalController
 
     public function accept(Request $request): JsonResponse
     {
+        /** @var array{proposal_token:string,candidate_ids:list<string>} $input */
         $input = $this->validated($request, [
             'proposal_token' => ['required', 'string', 'max:24000'],
             'candidate_ids' => ['required', 'array', 'min:1', 'max:12'],
