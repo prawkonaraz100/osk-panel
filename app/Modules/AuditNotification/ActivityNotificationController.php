@@ -3,7 +3,6 @@
 namespace App\Modules\AuditNotification;
 
 use App\Modules\CalendarTraining\InstructorNotificationPreferences;
-use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +15,6 @@ final class ActivityNotificationController
     public function __construct(
         private readonly ActivityNotificationService $service,
         private readonly ResourceIdempotency $idempotency,
-        private readonly TenantAuthorizer $tenantAuthorizer,
     ) {}
 
     public function preferencesGet(Request $request, InstructorNotificationPreferences $preferences): JsonResponse
