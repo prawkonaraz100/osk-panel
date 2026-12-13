@@ -244,10 +244,10 @@ changed_scope:
     status: IMPLEMENTED
 
   - evidence: docs/243-calendar-role-focused-views.md
-    requirement: calendar workspace exposes accessible loading retry and empty states, prevents stale navigation responses, bounds explicit date queries to paired ranges no longer than 93 days, and preserves keyboard/mobile operation
+    requirement: calendar workspace provides role-focused authorized views, a mobile month agenda, Alt+Left/Alt+Right period navigation, Escape overlay dismissal, retryable loading/reference errors, date-indexed rendering, stale-response protection, a full seven-day student week and paired date ranges capped at 93 days
     domain_data: existing calendar projections + tenant and instructor/student visibility scopes
     api_use_case: calendar.events.list with bounded from/to filters
     permission: existing calendar.view and own/assigned scopes; no permission escalation or automatic grants
-    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue role-focused views, responsive controls and explicit states
-    acceptance_test: Tests\\Feature\\CalendarEventCoreTest::test_calendar_list_requires_paired_dates_and_caps_requested_window_at_93_days and Browser resources-calendar.spec.js calendar empty state and role views are keyboard operable on mobile
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue role-focused views, responsive mobile agenda, keyboard controls, date-indexed rendering and explicit states
+    acceptance_test: Tests\\Feature\\CalendarEventCoreTest::test_calendar_list_requires_paired_dates_and_caps_requested_window_at_93_days and Browser resources-calendar.spec.js calendar empty state and role views are keyboard operable on mobile + calendar mobile agenda, keyboard period navigation and retryable loading errors
     status: IMPLEMENTED
