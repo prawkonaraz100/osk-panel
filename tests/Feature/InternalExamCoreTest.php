@@ -12,6 +12,7 @@ use App\Modules\LearningAccess\LearningAccountService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentFinance\StudentFinanceService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Modules\StudentsCourses\TrainingRequirementService;
@@ -2715,6 +2716,61 @@ final class InternalExamCoreTest extends TestCase
             $this->withSession($session)->getJson($url)->assertForbidden();
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
+    }
+
+    public function test_case_timeline_is_scoped_by_student_course_department_and_current_permissions(): void
+    {
+        $actor = $this->examActor();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $course = $this->completionCourse($actor, 60, 60);
+        $courses = app(CourseEnrollmentService::class);
+        $second = $courses->create($actor['session_id'], $course['student_id'], [
+            'training_type' => 'supplementary',
+            'driving_category_code' => 'C',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-15T08:00:00+02:00',
+            'declared_theory_minutes' => 60,
+            'declared_practical_minutes' => 0,
+            'lead_instructor_id' => $course['lead_instructor_id'],
+        ], (string) Str::uuid7());
+        foreach (['student_finance.create_charge', 'student_finance.view', 'training_sessions.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        app(StudentFinanceService::class)->createCharge($actor['session_id'], $course['student_id'], [
+            'course_enrollment_id' => $course['id'],
+            'title' => 'Private charge title',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+        ], (string) Str::uuid7());
+        $courses->changeStage($actor['session_id'], $course['id'], 'theory', 'Start theory', (string) Str::uuid7(), '"v1"');
+        $base = "/api/v1/students/{$course['student_id']}";
+        $this->withSession($session)->getJson($base)->assertOk()->assertJsonMissingPath('case_timeline');
+        $url = $base.'?include_case_timeline=true&course_id=';
+        $first = $url.$course['id'];
+        $response = $this->withSession($session)->getJson($first)->assertOk()
+            ->assertJsonPath('case_timeline.stage', 'theory')
+            ->assertJsonPath('case_timeline.sales_visible', false)
+            ->assertJsonPath('case_timeline.open_charges', 1)
+            ->assertJsonCount(4, 'case_timeline.blockers')
+            ->assertJsonCount(3, 'case_timeline.events')
+            ->assertJsonFragment(['from' => 'unassigned', 'to' => 'theory', 'reason' => 'Start theory'])
+            ->assertJsonFragment(['department' => 'finance', 'type' => 'charged']);
+        $this->assertStringNotContainsString('Private charge title', (string) $response->getContent());
+        $this->withSession($session)->getJson($url.$second['id'])->assertOk()
+            ->assertJsonPath('case_timeline.open_charges', 0)
+            ->assertJsonPath('case_timeline.stage', 'unassigned')
+            ->assertJsonCount(1, 'case_timeline.events');
+        $other = $this->examActor();
+        $foreign = $this->completionCourse($other, 60, 0);
+        $this->withSession($session)->getJson($url.$foreign['id'])->assertNotFound();
+        $this->withSession(['auth_session_id' => $other['session_id']])->getJson($first)->assertNotFound();
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
+        $this->withSession($session)->getJson($first)->assertOk()
+            ->assertJsonPath('case_timeline.open_charges', null)
+            ->assertJsonPath('case_timeline.blockers', null)
+            ->assertJsonCount(2, 'case_timeline.events');
+        FoundationSchema::grant($actor['membership_id'], 'courses.view', []);
+        $this->withSession($session)->getJson($first)->assertForbidden();
     }
 
     public function test_course_completion_zero_requirement_is_atomic_and_http_idempotent(): void

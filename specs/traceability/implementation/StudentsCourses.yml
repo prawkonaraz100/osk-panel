@@ -145,3 +145,11 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
     acceptance_test: InternalExamCoreTest and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
+    requirement: Case timeline for an enrolled student or a student waiting for a course
+    domain_data: existing course history, converted lead activity, charges and payments, assessment
+    api_use_case: students.get include_case_timeline
+    permission: students.view and courses.view plus independent visibility for sales, finance and training assessment
+    ui: resources/js/modules/StudentsCourses/StudentCaseTimeline.vue
+    acceptance_test: InternalExamCoreTest, organization-student-course.spec.js and sales-crm.spec.js
+    status: IMPLEMENTED

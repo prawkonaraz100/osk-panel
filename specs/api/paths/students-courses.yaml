@@ -91,6 +91,10 @@ paths:
     get:
       tags: [Students]
       operationId: studentsGet
+      description: Optional timeline requires courses.view. Select a course of this student unless no courses exist. Sales, finance and assessment are independently scoped.
+      parameters:
+        - { name: include_case_timeline, in: query, schema: { type: boolean, default: false } }
+        - { name: course_id, in: query, schema: { type: string, format: uuid } }
       x-requirement-id: students.get
       x-permission: students.view
       responses:

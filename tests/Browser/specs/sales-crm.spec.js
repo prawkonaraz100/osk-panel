@@ -605,6 +605,11 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText(categoryB.label + ': 1')
   await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText(categoryC.label + ': 1')
   await page.getByRole('link', { name: 'Otwórz profil kursanta' }).click()
+  const caseHistory = page.getByRole('region', { name: 'Oś sprawy' })
+  await caseHistory.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
+  await expect(caseHistory).toContainText('Biuro · oczekiwanie na zapis na kurs')
+  await expect(caseHistory).toContainText('Sprzedaż · historia osoby')
+  await expect(caseHistory).toContainText('Zapisany')
   await expect(page.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
 })
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import StudentCaseTimeline from './StudentCaseTimeline.vue'
 import CourseProgressReport from './CourseProgressReport.vue'
 import CourseProgressSummary from './CourseProgressSummary.vue'
 import CourseFormFields from './CourseFormFields.vue'
@@ -1412,6 +1413,13 @@ function handleError(caught: unknown): void {
           >
             <strong>Brak przypisanego kursu.</strong>
             <span>Dodaj kurs, aby ustawić PKK, kategorię i etap szkolenia.</span>
+            <StudentCaseTimeline
+              :key="currentStudent.id"
+              :student-id="currentStudent.id"
+              :instructors="instructorMap"
+              :stage-label="stageLabel"
+              :archived="Boolean(currentStudent.archived_at)"
+            />
           </div>
 
           <div
@@ -1934,6 +1942,15 @@ function handleError(caught: unknown): void {
                 Podstawa zwolnienia: {{ selectedRequirement.exemption_basis_code }}
               </p>
             </section>
+
+            <StudentCaseTimeline
+              :key="'case:' + selectedCourse.id + ':' + selectedCourse.version"
+              :student-id="selectedCourse.student_id"
+              :course-id="selectedCourse.id"
+              :instructors="instructorMap"
+              :stage-label="stageLabel"
+              :archived="Boolean(currentStudent?.archived_at)"
+            />
 
             <CourseProgressSummary
               v-if="selectedRequirement"
