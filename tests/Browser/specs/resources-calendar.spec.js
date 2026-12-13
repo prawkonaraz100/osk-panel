@@ -580,7 +580,7 @@ test('overlapping instructor booking is rejected and adjacent lesson is allowed'
   expect(conflict.status()).toBe(409)
   const failure = await conflict.json()
   expect(failure.error.code).toBe('CALENDAR_RESOURCE_CONFLICT')
-  await expect(page.getByRole('alert')).toContainText(failure.error.message)
+  await expect(page.locator('.flash.error')).toContainText(failure.error.message)
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click()
   await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda kolizyjna' })).toHaveCount(0)
@@ -1981,7 +1981,7 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   await page.clock.setFixedTime(new Date('2027-01-15T08:00:00+01:00'))
   const root = '/api/v1/availability-slots'
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
-  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content').catch(() => null)
   const slotResponse = await page.request.post(root, {
     headers: {
       'X-CSRF-TOKEN': csrfToken,

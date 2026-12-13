@@ -9,6 +9,7 @@ use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
+use App\Support\Migrations\Stage5CalendarInternalWaitlistMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
 use Database\Seeders\ResourceReferenceCatalogSeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -21,6 +22,8 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'calendar_waitlist_events',
+        'calendar_waitlist_entries',
         'sales_lead_contacts',
         'sales_lead_contact_consents',
         'sales_lead_lifecycle_events',
@@ -245,6 +248,35 @@ final class FoundationSchema
             $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
         }
 
+        $calendarWaitlistPlan = app(Stage5CalendarInternalWaitlistMigrationPlan::class);
+        $calendarWaitlistPlan->validate();
+        $appliedMigrations = Schema::hasTable('migrations')
+            ? DB::table('migrations')->pluck('migration')->all()
+            : [];
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $calendarWaitlistPlan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+            );
+
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:calendar-waitlist:controlled', [
+                '--plan' => $calendarWaitlistPlan->identity(),
+                '--execution' => $calendarWaitlistPlan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 calendar waitlist controlled migration failed: '.Artisan::output());
+            }
+
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
     }
 
     public static function ensureStudentProgressMigrated(): void

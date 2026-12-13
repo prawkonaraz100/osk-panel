@@ -17,6 +17,7 @@ type Entry = {
 }
 type Slot = { id: string; starts_at: string; ends_at: string; version: number; instructor_id: string | null }
 
+const authorized = ref(true)
 const entries = ref<Entry[]>([])
 const students = ref<Student[]>([])
 const slots = ref<Slot[]>([])
@@ -52,6 +53,10 @@ async function loadEntries(): Promise<void> {
     const result = await api<{ data: Entry[] }>('/api/v1/calendar/waitlist')
     entries.value = result.data.data
   } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 403) {
+      authorized.value = false
+      return
+    }
     error.value = caught instanceof ApiError ? caught.message : 'Nie udało się pobrać kolejki.'
   } finally {
     loading.value = false
@@ -189,6 +194,7 @@ function statusLabel(status: Entry['status']): string {
 
 <template>
   <section
+    v-if="authorized"
     class="waitlist-panel"
     aria-labelledby="calendar-waitlist-title"
     data-testid="calendar-waitlist"
