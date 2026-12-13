@@ -215,3 +215,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/AvailabilityPanel.vue (date range duration and simultaneous resource search)
     acceptance_test: Tests\\Feature\\AvailabilitySlotCoreTest::test_availability_search_applies_date_range_and_multiple_resource_filters_together and Browser resources-calendar.spec.js availability panel filters published slots against live resource claims for the selected student
     status: IMPLEMENTED
+
+  - evidence: docs/241-calendar-recurring-driving-lessons.md
+    requirement: authorized staff can create 2-12 weekly practical lessons for one active course while preserving Warsaw civil time and atomically rolling back the whole series on any resource conflict
+    domain_data: course_enrollments + training_sessions + training_session_calendar_details + calendar_resource_claims
+    api_use_case: calendar.driving_lessons.create_series
+    permission: training_sessions.create with tenant-scoped active CourseEnrollment and instructor/resource validation
+    ui: resources/js/modules/CalendarTraining/RecurringDrivingLessonSeriesEditor.vue mounted in CalendarWorkspace
+    acceptance_test: Tests\\Feature\\CalendarRecurringDrivingLessonCoreTest and Browser resources-calendar.spec.js recurring lesson series scenario
+    status: IMPLEMENTED
