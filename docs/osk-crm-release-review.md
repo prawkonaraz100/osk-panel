@@ -85,3 +85,12 @@ Stan BLOCKED_EXTERNAL_EVIDENCE z specs/current-project-status.yml pozostaje blok
 - Zebrać dziewięć dowodów z docs/218-production-go-live-evidence-gate.md dla tego samego wydania. Są to kontrola konfiguracji, próba odtworzenia infrastruktury, backup i PITR, wersje i odtworzenie obiektów, bezpieczne dostarczenie sekretów, monitoring i alerty, dyżur z odebranym alarmem, harmonogram uzgodnień z próbnym alarmem oraz test docelowego artefaktu. Zastosować progi i walidator z docs/218. Brak jednego dowodu blokuje wydanie.
 - Na izolowanej kopii sprawdzić odtwarzanie bazy i odpowiadających obiektów, pracę po utracie cache, niespójny plik, powtórkę kolejki, stan licencji, sald, godzin, prób i rewizji. Zapisać czasy i wynik. Po zgodzie wdrażać wyłącznie w wybranym zakresie, bez nadawania grantów wszystkim szkołom.
 - Przy wycieku, błędzie rozliczeń, duplikacji, utracie zdarzeń lub niespójności zatrzymać udostępnienie i zapisy dotkniętego obszaru. Zachować dzienniki i identyfikatory, odizolować kolejki, uruchomić docs/136-incident-response-runbooks.md. Przywrócić poprzedni zgodny kod i konfigurację, bez automatycznego cofania DDL i kasowania danych. Odtworzenie PITR lub obiektów wyłącznie po decyzji DBA z uzgodnieniem późniejszych operacji. Porównać liczniki, powiązania, salda, zdarzenia i skróty plików przed kontrolowanym wznowieniem. Ponowne otwarcie wymaga zgody.
+
+## Calendar — lesson editing and rescheduling (PR in progress)
+
+- Stage 238 adds planned practical lesson editing through the existing versioned TrainingSession PATCH endpoint, with explicit confirmation after drag-and-drop in the instructor-week view.
+- The backend remains the authority for student, instructor, vehicle and location claims. If-Match protects concurrent edits; conflicts roll back the transaction.
+- Safe copy creates a new planned session with an idempotency key and does not copy attendance, ledger entries, completion/cancellation state or audit history.
+- Search/status filters and browser print styling are included. Dedicated daily PDF and a durable waitlist remain open gaps.
+- Waitlist policy must be defined before implementation (eligibility, ordering, expiry, consent, retention, offer/notification behavior and resource reservation). Provider/cost and consent/retention decisions require Tomasz.
+- No migration, grants, external providers, production/demo deployment or automatic activation.
