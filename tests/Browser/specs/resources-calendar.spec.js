@@ -1984,7 +1984,7 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const slotResponse = await page.request.post(root, {
     headers: {
       'X-CSRF-TOKEN': csrfToken,
-      'X-Office-Context': officeContext,
+      ...(officeContext ? { 'X-Office-Context': officeContext } : {}),
       'Idempotency-Key': randomUUID(),
       Accept: 'application/json',
     },
