@@ -343,8 +343,8 @@ final class CalendarWaitlistController
     }
 
     /**
-     * @param array<string, mixed> $rules
-     * @return array<string, mixed>
+     * @param  array<string,mixed>  $rules
+     * @return array<string,mixed>
      */
     private function validate(Request $request, array $rules): array
     {
@@ -356,9 +356,9 @@ final class CalendarWaitlistController
     }
 
     /**
-     * @param array<string, mixed> $membership
-     * @param array<string, mixed> $before
-     * @param array<string, mixed> $after
+     * @param  array<string,mixed>  $membership
+     * @param  array<string,mixed>  $before
+     * @param  array<string,mixed>  $after
      */
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
