@@ -103,7 +103,7 @@ final class CalendarWaitlistController
         $input = $this->validate($request, [
             'student_id' => ['sometimes', 'required', 'uuid'],
             'preferred_from' => ['sometimes', 'nullable', 'date'],
-            'preferred_until' => ['sometimes', 'nullable', 'date', 'after:preferred_from'],
+            'preferred_until' => ['sometimes', 'nullable', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
 
