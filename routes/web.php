@@ -8,6 +8,7 @@ use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
+use App\Modules\CalendarTraining\RecurringDrivingLessonSeriesController;
 use App\Modules\CalendarTraining\TrainingSessionController;
 use App\Modules\CommerceDashboard\CommerceDashboardController;
 use App\Modules\CommerceDashboard\DashboardController;
