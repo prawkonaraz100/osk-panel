@@ -107,6 +107,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
         app(CourseEnrollmentService::class)->create(
             $fixture['actor']['session_id'],
+            $secondStudent['id'],
             [
                 'training_type' => 'basic',
                 'driving_category_code' => 'B',
