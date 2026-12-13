@@ -2100,3 +2100,23 @@ test('office generator previews resource conflicts and saves only explicitly acc
   expect(afterAccept.filter(item => item.event_type === 'driving_lesson')).toHaveLength(3)
   expect(afterAccept.filter(item => item.name === 'Jazda z propozycji grafiku')).toHaveLength(2)
 })
+
+
+test('calendar empty state and role views are keyboard operable on mobile', async ({ page }) => {
+  await calendarFixture(page, 'calendar-mobile-keyboard')
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await expect(page.getByRole('status').filter({ hasText: 'Brak wydarzeń w tym okresie' })).toBeVisible()
+  const views = page.getByRole('group', { name: 'Widok kalendarza' })
+  await expect(views).toBeVisible()
+  const week = views.getByRole('button', { name: 'Tydzień' })
+  await week.focus()
+  await page.keyboard.press('Enter')
+  await expect(week).toHaveAttribute('aria-pressed', 'true')
+
+  const student = views.getByRole('button', { name: 'Kursant' })
+  await student.focus()
+  await page.keyboard.press('Space')
+  await expect(student).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('heading', { name: 'Widok tygodnia kursanta' })).toBeVisible()
+})
