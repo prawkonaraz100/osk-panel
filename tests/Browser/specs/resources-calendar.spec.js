@@ -2062,10 +2062,11 @@ test('office generator previews resource conflicts and saves only explicitly acc
   expect((await templateSave).status()).toBe(200)
 
   const generator = page.getByTestId('driving-schedule-proposals')
-  await generator.getByLabel('Kursant').selectOption(fixture.studentId)
   const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+  await generator.getByLabel('Kursant').selectOption(fixture.studentId)
+  const coursesResponse = await coursesLoaded
+  expect(coursesResponse.status()).toBe(200)
   await expect(generator.getByLabel('Aktywny kurs')).toBeEnabled()
-  await coursesLoaded
   await generator.getByLabel('Aktywny kurs').selectOption(fixture.courseId)
   await generator.getByLabel('Instruktor').selectOption(fixture.instructor.id)
   await generator.getByLabel('Od dnia').fill('2026-09-15')
