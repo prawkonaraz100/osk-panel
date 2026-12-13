@@ -328,7 +328,7 @@ final class FoundationSchema
             $steps = $studentProgressPlan->phaseSteps($phase);
             $missing = array_filter(
                 $steps,
-                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+                static fn (array $step): bool => in_array($step['migration_name'], $appliedMigrations, true) === false,
             );
             if ($missing === []) {
                 continue;
