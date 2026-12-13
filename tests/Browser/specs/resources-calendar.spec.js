@@ -1552,3 +1552,46 @@ test('theory completion replay with the same idempotency key credits theory minu
   expect((await getJson(page, hoursPath)).current_osk).toEqual({ theory_minutes: 15, practical_minutes: 0 })
   expect(providerCalls).toEqual([])
 })
+
+
+test('weekly instructor planner groups lessons by instructor and starts a prefilled quick lesson from a day lane', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'instructor-week-planner')
+  await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+
+  const board = page.getByTestId('instructor-week-board')
+  await expect(board).toBeVisible()
+  const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+  await expect(column).toBeVisible()
+
+  const quickAdd = column.getByRole('button', { name: /Dodaj jazdę: Jan Instruktor · 2026-09-15/ })
+  await expect(quickAdd).toBeEnabled()
+  await quickAdd.click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
+
+  await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda z grafiku instruktora')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
+
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const response = await pending
+  expect(response.status()).toBe(201)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await response.json()).toMatchObject({
+    name: 'Jazda z grafiku instruktora',
+    event_type: 'driving_lesson',
+    instructor_id: fixture.instructor.id,
+    student_id: fixture.studentId,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+    status: 'planned',
+  })
+  await expect(dialog).toHaveCount(0)
+  await expect(column.getByText('Jazda z grafiku instruktora')).toBeVisible()
+})
