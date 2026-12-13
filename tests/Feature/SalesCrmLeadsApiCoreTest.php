@@ -38,6 +38,60 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_contacts_are_versioned_idempotent_append_only_and_scoped(): void
+    {
+        FoundationSchema::ensureContactsMigrated();
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach ([$actor, $other] as $user) {
+            foreach (['sales_leads.create', 'sales_leads.edit', 'sales_leads.view'] as $permission) {
+                FoundationSchema::grant($user['membership_id'], $permission, ['organization']);
+            }
+        }
+        $service = app(SalesLeadService::class);
+        $session = $actor['session_id'];
+        $auth = ['auth_session_id' => $session];
+        $foreign = ['auth_session_id' => $other['session_id']];
+        $lead = $service->create($session, ['first_name' => 'Ewa', 'last_name' => 'Test', 'phone' => '500333222'], (string) Str::uuid7());
+        $url = '/api/v1/sales/leads/'.$lead['id'].'/contacts';
+        $data = [
+            'channel' => 'phone', 'direction' => 'outbound', 'outcome' => 'no_answer',
+            'occurred_at' => '2025-03-10T10:00:00+01:00', 'follow_up_at' => '2030-10-10T10:00:00Z', 'schedule' => true,
+        ];
+        $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"'];
+        $this->withSession($auth)->getJson($url)->assertOk()->assertJsonPath('total', 0);
+        $this->withSession($foreign)->getJson($url)->assertNotFound();
+        $this->withSession($foreign)->postJson($url, $data, $headers)->assertNotFound();
+        $this->withSession($auth)->postJson($url, ['occurred_at' => '2099-01-01T10:00:00Z'] + $data, $headers)->assertStatus(422);
+        $this->withSession($auth)->postJson($url, ['outcome' => 'unknown'] + $data, $headers)->assertStatus(422);
+        $first = $this->withSession($auth)->postJson($url, $data, $headers)->assertOk()->assertJsonPath('version', 2)->json();
+        $this->withSession($auth)->postJson($url, $data, $headers)->assertExactJson($first);
+        $this->withSession($auth)->postJson($url, ['outcome' => 'reached'] + $data, $headers)->assertStatus(409);
+        $current = $service->get($session, $lead['id']);
+        $this->assertSame('new', $current['status']);
+        $this->assertNotNull($current['next_follow_up_at']);
+        $this->assertSame(0, DB::table('sales_lead_tasks')->where('sales_lead_id', $lead['id'])->count());
+        $fix = [
+            'corrects_id' => $first['contact_id'], 'correction_reason' => 'classification',
+            'outcome' => 'message_left', 'schedule' => false, 'follow_up_at' => null,
+        ] + $data;
+        $fresh = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v2"'];
+        $this->withSession($auth)->postJson($url, $fix, ['If-Match' => '"v1"'] + $fresh)->assertStatus(409);
+        $this->withSession($auth)->postJson($url, ['corrects_id' => (string) Str::uuid7()] + $fix, $fresh)->assertNotFound();
+        $revision = $this->withSession($auth)->postJson($url, $fix, $fresh)->assertOk()->assertJsonPath('version', 3)->json();
+        $this->withSession($auth)->postJson($url, $fix, ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v3"'])->assertStatus(409);
+        $this->withSession($auth)->getJson($url)->assertOk()->assertJsonPath('total', 2)
+            ->assertJsonPath('data.0.corrects_id', $first['contact_id'])->assertJsonPath('data.0.is_self', true)
+            ->assertJsonPath('data.1.replaced_by', $revision['contact_id'])->assertJsonPath('data.1.outcome', 'no_answer');
+        $this->assertSame($current['next_follow_up_at'], $service->get($session, $lead['id'])['next_follow_up_at']);
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.edit', []);
+        $this->withSession($auth)->postJson($url, $fix, $fresh)->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', []);
+        $this->withSession($auth)->getJson($url)->assertForbidden();
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        DB::table('sales_lead_contacts')->where('id', $first['contact_id'])->update(['outcome' => 'reached']);
+    }
+
     public function test_person_search_narrows_stably_without_per_row_queries(): void
     {
         $actor = FoundationSchema::actor();

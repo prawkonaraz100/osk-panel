@@ -1,0 +1,14 @@
+schema_version: 1
+table: sales_lead_contacts
+tenant_key: organization_id
+primary_key: id
+identity: UUIDv7
+append_only: true
+columns: [id, organization_id, sales_lead_id, actor_membership_id, occurred_at, channel, direction, outcome, follow_up_at, corrects_id, correction_reason, recorded_at]
+rules:
+  - contact_and_author_belong_to_lead_organization
+  - only_one_successor_per_revision_of_same_lead
+  - no_automatic_contact_from_task_or_link
+  - no_consent_or_provider_side_effect
+  - no_contact_details_or_message_content
+  - no_automatic_retention_decision

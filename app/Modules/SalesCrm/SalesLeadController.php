@@ -278,6 +278,48 @@ final class SalesLeadController
         return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
     }
 
+    public function contacts(Request $request, string $leadId): JsonResponse
+    {
+        $input = $this->validated($request, ['page' => ['sometimes', 'integer', 'min:1', 'max:1000000']]);
+
+        return response()->json($this->leads->contacts($this->sessionId($request), $leadId, (int) ($input['page'] ?? 1)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function recordContact(Request $request, string $leadId): JsonResponse
+    {
+        $instant = 'regex:/T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D';
+        $input = $this->validated($request, [
+            'occurred_at' => ['required', 'string', 'date', $instant, 'before_or_equal:now'],
+            'channel' => ['required', 'string', 'in:phone,email,sms,office,other'],
+            'direction' => ['required', 'string', 'in:inbound,outbound'],
+            'outcome' => ['required', 'string', 'in:reached,no_answer,message_left,declined,attempted'],
+            'follow_up_at' => ['nullable', 'string', 'date', $instant, 'after:occurred_at'],
+            'schedule' => ['required', 'boolean'],
+            'corrects_id' => ['nullable', 'uuid', 'required_with:correction_reason'],
+            'correction_reason' => ['nullable', 'string', 'required_with:corrects_id', 'in:time,classification,follow_up,multiple'],
+        ]);
+        $session = $this->sessionId($request);
+        $actor = $this->tenantAuthorizer->activeMembershipForSession($session);
+        foreach (['sales_leads.view', 'sales_leads.edit'] as $permission) {
+            $this->tenantAuthorizer->requireOrganizationPermission($session, $actor['organization_id'], $permission);
+        }
+        $tag = $request->header('If-Match');
+        $result = $this->idempotency->execute(
+            $actor['organization_id'],
+            'sales_leads.record_contact',
+            $this->idempotencyKey($request),
+            ['lead_id' => $leadId, 'actor' => $actor['id'], 'version' => $tag, ...$input],
+            function () use ($session, $actor, $leadId, $input, $request, $tag): array {
+                $body = $this->leads->recordContact($session, $actor['id'], $leadId, $input, $this->requestId($request), $tag);
+
+                return ['status' => 200, 'resource_type' => 'sales_lead', 'resource_id' => $leadId, 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
     public function tasksIndex(Request $request, string $leadId): JsonResponse
     {
         return response()->json(['data' => $this->leads->listTasks($this->sessionId($request), $leadId)]);

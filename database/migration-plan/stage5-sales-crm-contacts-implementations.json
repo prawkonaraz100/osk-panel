@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "2942afe79e1cfcb9d937bf0ded0aaa8c72f17895",
+  "helper_git_blob": "aea0868a55701da203312635a521e060af4b3170",
+  "stage5_root": "database/migrations/stage5/sales-crm-contacts",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-TBL-SALES-CONTACTS",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/sales-crm-contacts/preflight/S5CRM-TBL-SALES-CONTACTS/2026_12_13_000010_preflight_sales_crm_contacts.php",
+      "migration_name": "2026_12_13_000010_preflight_sales_crm_contacts",
+      "file_git_blob": "2d2a26af621655dea10955c9a06b8cb5fd6a45fd",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-SALES-CONTACTS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/sales-crm-contacts/expand/S5CRM-TBL-SALES-CONTACTS/2026_12_13_000020_expand_sales_crm_contacts.php",
+      "migration_name": "2026_12_13_000020_expand_sales_crm_contacts",
+      "file_git_blob": "c1ecea617fb419406f3ec1840257ff4e7465b683",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-SALES-CONTACTS",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/sales-crm-contacts/validate/S5CRM-TBL-SALES-CONTACTS/2026_12_13_000030_validate_sales_crm_contacts.php",
+      "migration_name": "2026_12_13_000030_validate_sales_crm_contacts",
+      "file_git_blob": "18319467ed05637b7283e9290371a86105d18410",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

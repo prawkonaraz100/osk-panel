@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "extension_id": "sales_crm_contacts_v1",
+  "source": {
+    "authority_path": "specs/database/sales-crm-contacts.yml",
+    "authority_git_blob": "5247330cf330d12806c099f804a7962759c595d7"
+  },
+  "phase_order": ["preflight", "expand", "validate"],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-TBL-SALES-CONTACTS",
+      "type": "tenant_tables",
+      "object_name": "sales_lead_contacts",
+      "phases": ["preflight", "expand", "validate"],
+      "restart_classification": "manual_review"
+    }
+  ]
+}

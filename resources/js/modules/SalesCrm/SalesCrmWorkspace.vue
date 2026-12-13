@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContactHistory from './ContactHistory.vue'
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
@@ -1365,6 +1366,16 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Zmień etap
             </button>
           </form>
+          <ContactHistory
+            :key="selected.id"
+            :lead-id="selected.id"
+            :version="selected.version"
+            :members="members"
+            :busy="busy"
+            :withdrawn="selected.status === 'withdrawn'"
+            :editable="can('sales_leads.edit')"
+            @record="mutate('contacts', $event)"
+          />
           <section aria-label="Historia aktywności">
             <h3>
               Historia aktywności

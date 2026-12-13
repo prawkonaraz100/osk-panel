@@ -338,6 +338,76 @@ paths:
       responses:
         '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads/{leadId}/tasks:
     parameters:
       - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -396,6 +466,17 @@ paths:
 
 components:
   schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
     PrivateViews:
       type: object
       additionalProperties: false

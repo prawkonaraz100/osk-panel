@@ -6,6 +6,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
@@ -20,6 +21,7 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_lead_contacts',
         'sales_lead_contact_consents',
         'sales_lead_lifecycle_events',
         'sales_lead_tasks',
@@ -314,6 +316,26 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureContactsMigrated(): void
+    {
+        $plan = app(Stage5SalesCrmContactsMigrationPlan::class);
+        $plan->validate();
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            if (DB::table('migrations')->where('migration', $plan->phaseSteps($phase)[0]['migration_name'])->exists()) {
+                continue;
+            }
+            $exit = Artisan::call('migration:stage5:sales-crm-contacts:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException(Artisan::output());
+            }
+        }
+    }
+
     public static function reset(): void
     {
         self::ensureMigrated();
@@ -325,7 +347,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['sales_lead_contact_consents', 'sales_lead_lifecycle_events'], true)) {
+            if (in_array($table, ['sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events'], true)) {
                 DB::table($table)->truncate();
 
                 continue;

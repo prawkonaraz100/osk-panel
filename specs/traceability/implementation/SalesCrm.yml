@@ -634,3 +634,11 @@ changed_scope:
     ui: resources/js/modules/ResourcesCore/PrivateViews.vue
     acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/database/sales-crm-contacts.yml
+    requirement: A27 separate contact outcomes from tasks and preserve corrections across conversion
+    domain_data: sales_lead_contacts immutable revisions scoped to one organization and lead
+    api_use_case: sales.contacts.list and sales.contacts.record with current membership and lead version
+    permission: sales_leads.view to read and sales_leads.edit to record, no new grants
+    ui: resources/js/modules/SalesCrm/ContactHistory.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED

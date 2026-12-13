@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { channels, directions, outcomes } from '../SalesCrm/contactLabels'
 import { computed, ref } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 
@@ -15,6 +16,10 @@ type Entry = {
   is_self: boolean
   assignment_from?: string | null
   assignment_to?: string
+  contact_channel?: string
+  contact_direction?: string
+  contact_outcome?: string
+  contact_follow_up?: string | null
   document_type?: string
   revision?: number
   operator_id: string | null
@@ -43,6 +48,7 @@ const busy = ref(false)
 const error = ref('')
 const departments = { documents: 'Dokumenty', sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse' }
 const labels: Record<string, string> = {
+  contact_recorded: 'Wpis kontaktu', contact_corrected: 'Kontakt po korekcie',
   training_record_card: 'Karta szkolenia', theory_delivery_journal: 'Dziennik teorii',
   generated: 'Wygenerowano', approved: 'Zatwierdzono', printed: 'Wydrukowano',
   signed_scan_attached: 'Dołączono podpisany skan', electronic_presented: 'Udostępniono elektronicznie',
@@ -155,6 +161,10 @@ async function load(): Promise<void> {
         >
           <time :datetime="event.at">{{ date.format(new Date(event.at)) }}</time>
           <strong>{{ departments[event.department] }} · {{ label(event.type) }}</strong>
+          <div v-if="event.contact_channel && event.contact_direction && event.contact_outcome">
+            {{ channels[event.contact_channel] }} · {{ directions[event.contact_direction] }} · {{ outcomes[event.contact_outcome] }}
+            <div v-if="event.contact_follow_up">Dalszy termin: {{ date.format(new Date(event.contact_follow_up)) }}</div>
+          </div>
           <div v-if="event.document_type">
             {{ label(event.document_type) }} · R{{ event.revision }}
           </div>
