@@ -464,7 +464,11 @@ onMounted(() => {
         Filtr pojazdu
         <select v-model="vehicleFilter">
           <option value="">Wszystkie pojazdy</option>
-          <option v-for="item in vehicles" :key="item.id" :value="item.id">
+          <option
+            v-for="item in vehicles"
+            :key="item.id"
+            :value="item.id"
+          >
             {{ vehicleLabel(item) }}
           </option>
         </select>
@@ -473,7 +477,11 @@ onMounted(() => {
         Filtr lokalizacji
         <select v-model="locationFilter">
           <option value="">Wszystkie lokalizacje</option>
-          <option v-for="item in locations" :key="item.id" :value="item.id">
+          <option
+            v-for="item in locations"
+            :key="item.id"
+            :value="item.id"
+          >
             {{ item.name }}
           </option>
         </select>
