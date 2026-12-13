@@ -196,6 +196,12 @@ async function refresh(): Promise<void> {
   loading.value = true
   const requested = month.value
   const requestedQuery = searchQueryKey.value
+  const requestedBaseQuery = searchBaseQueryKey.value
+  const requestedResourceFilters = {
+    instructor: instructorFilter.value,
+    vehicle: vehicleFilter.value,
+    location: locationFilter.value,
+  }
   try {
     if (!/^\d{4}-\d{2}$/.test(requested)
       || !/^\d{4}-\d{2}-\d{2}$/.test(rangeFrom.value)
@@ -219,12 +225,8 @@ async function refresh(): Promise<void> {
     const { data } = await api<Slot[]>(root + '?' + params)
     slots.value = data
     loadedQuery.value = requestedQuery
-    loadedBaseQuery.value = searchBaseQueryKey.value
-    loadedResourceFilters.value = {
-      instructor: instructorFilter.value,
-      vehicle: vehicleFilter.value,
-      location: locationFilter.value,
-    }
+    loadedBaseQuery.value = requestedBaseQuery
+    loadedResourceFilters.value = requestedResourceFilters
     blocked.value = false
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 403
