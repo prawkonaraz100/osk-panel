@@ -5,6 +5,7 @@ import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
+import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
 
 type CalendarView = 'month' | 'week' | 'day' | 'instructors'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -1523,6 +1524,14 @@ function handleError(caught: unknown): void {
         Wygenerowano z bieżącego kalendarza OSK. Plan obejmuje wpisy dnia niezależnie od filtrów widoku.
       </footer>
     </section>
+
+    <RecurringDrivingLessonSeriesEditor
+      :students="students"
+      :instructors="staff"
+      :vehicles="vehicles"
+      :locations="locations"
+      @created="loadEvents"
+    />
 
     <CalendarLessonEditor
       v-if="editingLesson"
