@@ -1,0 +1,235 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+
+type Lesson = {
+  id: string
+  source_id: string
+  course_enrollment_id: string | null
+  name: string | null
+  starts_at: string
+  ends_at: string
+  student_id: string | null
+  instructor_id: string | null
+  vehicle_id: string | null
+  location_id: string | null
+  custom_meeting_place: string | null
+  version: number
+  status: string
+}
+type Resource = { id: string; first_name?: string; last_name?: string; make?: string; model?: string; registration_number?: string; name?: string; archived_at: string | null }
+type DropTarget = { date: string; instructorId: string; time: string }
+
+const props = defineProps<{
+  lesson: Lesson
+  students: Resource[]
+  staff: Resource[]
+  vehicles: Resource[]
+  locations: Resource[]
+  dropTarget?: DropTarget | null
+}>()
+const emit = defineEmits<{ close: []; saved: [] }>()
+const busy = ref(false)
+const loading = ref(true)
+const error = ref('')
+const notice = ref('')
+const etag = ref<string | null>(null)
+const startsAt = ref('')
+const endsAt = ref('')
+const instructorId = ref('')
+const vehicleId = ref('')
+const locationId = ref('')
+const name = ref('')
+const customPlace = ref('')
+const original = ref<Record<string, unknown> | null>(null)
+const canUndo = ref(false)
+
+function localInput(value: string): string {
+  const date = new Date(value)
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+function iso(value: string): string | null {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+function message(caught: unknown): string {
+  if (caught instanceof ApiError) {
+    if (caught.status === 409 || caught.status === 412 || caught.status === 428) return 'Grafik lub wersja jazdy zmieniły się. Odśwież dane i sprawdź dostępność zasobów.'
+    return Object.values(caught.fields).flat()[0] ?? caught.message
+  }
+  return 'Nie udało się zapisać zmiany.'
+}
+function assignLesson(data: Lesson): void {
+  startsAt.value = localInput(data.starts_at)
+  endsAt.value = localInput(data.ends_at)
+  instructorId.value = data.instructor_id ?? ''
+  vehicleId.value = data.vehicle_id ?? ''
+  locationId.value = data.location_id ?? ''
+  name.value = data.name ?? ''
+  customPlace.value = data.custom_meeting_place ?? ''
+}
+async function refresh(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await api<Lesson>('/api/v1/calendar/driving-lessons/' + encodeURIComponent(props.lesson.source_id))
+    etag.value = result.etag
+    assignLesson(result.data)
+    if (props.dropTarget) {
+      const start = new Date(`${props.dropTarget.date}T${props.dropTarget.time}:00`)
+      const duration = new Date(result.data.ends_at).getTime() - new Date(result.data.starts_at).getTime()
+      startsAt.value = localInput(start.toISOString())
+      endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
+      instructorId.value = props.dropTarget.instructorId
+    }
+  } catch (caught) {
+    error.value = message(caught)
+  } finally {
+    loading.value = false
+  }
+}
+function payload() {
+  const start = iso(startsAt.value)
+  const end = iso(endsAt.value)
+  if (!start || !end || new Date(end) <= new Date(start)) throw new Error('Podaj poprawny przedział czasu.')
+  return {
+    starts_at: start,
+    ends_at: end,
+    instructor_id: instructorId.value,
+    vehicle_id: vehicleId.value || null,
+    location_id: locationId.value || null,
+    display_name: name.value.trim() || null,
+    custom_meeting_place: customPlace.value.trim() || null,
+  }
+}
+async function save(): Promise<void> {
+  if (busy.value || loading.value || !etag.value || props.lesson.status !== 'planned') return
+  busy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const next = payload()
+    original.value = {
+      starts_at: props.lesson.starts_at,
+      ends_at: props.lesson.ends_at,
+      instructor_id: props.lesson.instructor_id,
+      vehicle_id: props.lesson.vehicle_id,
+      location_id: props.lesson.location_id,
+      display_name: props.lesson.name,
+      custom_meeting_place: props.lesson.custom_meeting_place,
+    }
+    const result = await api<Lesson>('/api/v1/training-sessions/' + encodeURIComponent(props.lesson.source_id), {
+      method: 'PATCH',
+      headers: { 'If-Match': etag.value },
+      body: JSON.stringify(next),
+    })
+    etag.value = result.etag
+    assignLesson({ ...props.lesson, ...result.data, name: name.value })
+    canUndo.value = true
+    notice.value = 'Zmiana grafiku zapisana. Konflikty zasobów zostały zweryfikowane po stronie serwera.'
+    emit('saved')
+  } catch (caught) {
+    error.value = message(caught)
+  } finally {
+    busy.value = false
+  }
+}
+async function undo(): Promise<void> {
+  if (busy.value || !etag.value || !original.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    const result = await api<Lesson>('/api/v1/training-sessions/' + encodeURIComponent(props.lesson.source_id), {
+      method: 'PATCH',
+      headers: { 'If-Match': etag.value },
+      body: JSON.stringify(original.value),
+    })
+    etag.value = result.etag
+    assignLesson({ ...props.lesson, ...result.data, name: String(original.value.display_name ?? '') })
+    canUndo.value = false
+    original.value = null
+    notice.value = 'Ostatnia zmiana została cofnięta.'
+    emit('saved')
+  } catch (caught) {
+    error.value = message(caught)
+  } finally {
+    busy.value = false
+  }
+}
+async function copyLesson(): Promise<void> {
+  if (busy.value || loading.value || !props.lesson.course_enrollment_id) return
+  busy.value = true
+  error.value = ''
+  try {
+    const next = payload()
+    await api<Lesson>('/api/v1/calendar/driving-lessons', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({
+        course_enrollment_id: props.lesson.course_enrollment_id,
+        ...next,
+      }),
+    })
+    notice.value = 'Utworzono kopię jazdy. Historia obecności, rozliczenia i statusy nie zostały skopiowane.'
+    emit('saved')
+  } catch (caught) {
+    error.value = message(caught)
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(refresh)
+</script>
+
+<template>
+  <div class="lesson-editor-backdrop" @click.self="!busy && emit('close')">
+    <section class="lesson-editor" role="dialog" aria-modal="true" aria-labelledby="lesson-editor-title">
+      <header>
+        <div><span>Grafik jazd</span><h2 id="lesson-editor-title">Edytuj / przesuń jazdę</h2></div>
+        <button type="button" :disabled="busy" aria-label="Zamknij" @click="emit('close')">×</button>
+      </header>
+      <p v-if="loading">Wczytywanie aktualnej wersji jazdy…</p>
+      <form v-else @submit.prevent="save">
+        <label>Kursant
+          <input :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'" disabled>
+        </label>
+        <label>Rozpoczęcie <input v-model="startsAt" type="datetime-local" required></label>
+        <label>Zakończenie <input v-model="endsAt" type="datetime-local" required></label>
+        <label>Instruktor
+          <select v-model="instructorId" required><option value="">Wybierz instruktora</option><option v-for="item in staff.filter(value => !value.archived_at)" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option></select>
+        </label>
+        <label>Pojazd
+          <select v-model="vehicleId"><option value="">Bez pojazdu</option><option v-for="item in vehicles.filter(value => !value.archived_at)" :key="item.id" :value="item.id">{{ item.make }} {{ item.model }} · {{ item.registration_number }}</option></select>
+        </label>
+        <label>Lokalizacja
+          <select v-model="locationId"><option value="">Bez zapisanej lokalizacji</option><option v-for="item in locations.filter(value => !value.archived_at)" :key="item.id" :value="item.id">{{ item.name }}</option></select>
+        </label>
+        <label>Nazwa <input v-model="name" maxlength="255"></label>
+        <label>Miejsce niestandardowe <input v-model="customPlace" maxlength="255"></label>
+        <p class="hint">Zapis korzysta z istniejącej wersjonowanej operacji PATCH. Serwer ponownie sprawdza konflikty kursanta, instruktora, pojazdu i lokalizacji; konflikt lub nieaktualna wersja odrzuca całą zmianę.</p>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+        <footer>
+          <button type="button" :disabled="busy" @click="emit('close')">Zamknij</button>
+          <button type="button" :disabled="busy || loading || !canUndo" @click="undo">Cofnij ostatnią zmianę</button>
+          <button type="button" :disabled="busy || loading || !lesson.course_enrollment_id" @click="copyLesson">Kopiuj jazdę</button>
+          <button type="submit" :disabled="busy || loading || lesson.status !== 'planned'">{{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}</button>
+        </footer>
+      </form>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.lesson-editor-backdrop{position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end;background:#11182766}
+.lesson-editor{width:min(100%,560px);height:100%;overflow:auto;padding:24px;background:#fff;color:#1f2937;box-shadow:-8px 0 24px #11182720}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h2{margin:4px 0 18px;font-size:23px}header span,.hint{color:#6b7280;font-size:13px}
+form{display:grid;gap:12px}label{display:grid;gap:5px;font-weight:600;font-size:13px}
+input,select{width:100%;min-height:40px;padding:8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#111827}
+button{padding:9px 12px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-weight:600;cursor:pointer}
+button[type=submit]{background:#efc54f;border-color:#efc54f;color:#292211}
+button:disabled{opacity:.5;cursor:not-allowed}.error{color:#991b1b}.notice{color:#166534}
+.hint{line-height:1.5}
+</style>
