@@ -213,8 +213,8 @@ const unassignedWeekDays = computed(() =>
 
 function instructorStartTime(date: Date, instructorId: string): string | null {
   const dayKey = dateKey(date)
-  const occupied = filteredEvents.value
-    .filter((item) => item.instructor_id === instructorId && eventDateKey(item) === dayKey && item.status !== 'cancelled')
+  const occupied = events.value
+    .filter((item) => item.instructor_id === instructorId && eventDateKey(item) === dayKey && ['scheduled', 'planned', 'booked'].includes(item.status))
     .map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
 
   for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
@@ -288,15 +288,11 @@ async function loadEvents(): Promise<void> {
   error.value = ''
 
   try {
-    if (selectedTypes.value.length === 0) {
-      events.value = []
-      return
-    }
-
     const params = new URLSearchParams()
     params.set('from', period.value.start.toISOString())
     params.set('to', period.value.end.toISOString())
-    selectedTypes.value.forEach((type) => params.append('event_type[]', type))
+    ;(['general_event', 'driving_lesson', 'important_date'] as CalendarEventType[])
+      .forEach((type) => params.append('event_type[]', type))
 
     const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
     events.value = result.data
