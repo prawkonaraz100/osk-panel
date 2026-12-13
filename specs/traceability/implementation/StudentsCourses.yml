@@ -161,3 +161,11 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/StudentCaseTimeline.vue
     acceptance_test: InternalExamCoreTest, sales-crm.spec.js and formal-documents.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
+    requirement: Distinguish course interruption, missing attendance, elapsed unclosed sessions and unavailable requirements without imposing alert thresholds
+    domain_data: existing training sessions, verified presence, current requirements and operator-selected Warsaw dates
+    api_use_case: students.list course_progress filters before pagination
+    permission: same intersection of students.view, courses.view, exams.view and training_sessions.view as course progress
+    ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
+    acceptance_test: InternalExamCoreTest and tests/Browser/specs/organization-student-course.spec.js
+    status: IMPLEMENTED

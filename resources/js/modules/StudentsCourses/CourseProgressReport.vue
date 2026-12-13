@@ -11,6 +11,11 @@ type Row = {
   stage: string
   location_id: string | null
   lead_instructor_id: string | null
+  started_at: string
+  interrupted_at: string | null
+  unfinished_count: number
+  oldest_unfinished_end: string | null
+  unfinished_instructor_id: string | null
   last_attendance: string | null
   next_lesson: string | null
   theory_attempts: number
@@ -34,7 +39,11 @@ const parts = [
   { key: 'theory', label: 'Teoria', minutes: 'theory_minutes', attempts: 'theory_attempts' },
   { key: 'practical', label: 'Praktyka', minutes: 'practical_minutes', attempts: 'practical_attempts' },
 ] as const
-const filters = ref({ location_id: '', lead_instructor_id: '', category: '', training_stage: '', without_next_lesson: false })
+const filters = ref({
+  location_id: '', lead_instructor_id: '', category: '', training_stage: '', without_next_lesson: false,
+  progress_condition: '', no_attendance_since: '', next_lesson_by: '',
+})
+const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date())
 const report = ref<Result | null>(null)
 const error = ref('')
 const loading = ref(false)
@@ -47,6 +56,7 @@ function duration(minutes: number): string {
 async function load(page = 1): Promise<void> {
   const params = new URLSearchParams({ course_progress: 'true', page: String(page), per_page: '10' })
   for (const [key, value] of Object.entries(filters.value)) {
+    if (key === 'next_lesson_by' && filters.value.without_next_lesson) continue
     if (value) params.set(key, String(value))
   }
   error.value = ''
@@ -55,6 +65,10 @@ async function load(page = 1): Promise<void> {
   try {
     report.value = (await api<Result>('/api/v1/students?' + params.toString())).data
   } catch (caught: unknown) {
+    if (caught instanceof ApiError && caught.status === 422) {
+      error.value = 'Sprawdź daty. Początek okresu bez obecności nie może przypadać w przyszłości.'
+      return
+    }
     error.value = caught instanceof ApiError && caught.status === 403
       ? 'Brak dostępu do pełnego raportu postępów.'
       : 'Nie udało się pobrać raportu. Spróbuj ponownie.'
@@ -71,10 +85,11 @@ onMounted(() => { void load() })
     class="table-card progress-report"
     aria-label="Raport postępów"
   >
-    <h3>Postępy na aktywnych kursach</h3>
+    <h3>{{ filters.progress_condition === 'interrupted' ? 'Kursy przerwane' : 'Postępy na aktywnych kursach' }}</h3>
     <p>Godziny zegarowe · terminy według czasu w Polsce · ostatnia obecność na zakończonych zajęciach</p>
     <fieldset
       :disabled="loading"
+      @input="report = null"
       @change="report = null"
     >
       <label>Oddział
@@ -133,6 +148,39 @@ onMounted(() => { void load() })
           </option>
         </select>
       </label>
+      <label>Stan kursu
+        <select v-model="filters.progress_condition">
+          <option value="">
+            Wszystkie aktywne
+          </option>
+          <option value="no_attendance">
+            Bez potwierdzonej obecności
+          </option>
+          <option value="unfinished">
+            Zajęcia po terminie bez zamknięcia
+          </option>
+          <option value="requirements">
+            Wymagania do weryfikacji
+          </option>
+          <option value="interrupted">
+            Kursy przerwane
+          </option>
+        </select>
+      </label>
+      <label>Bez potwierdzonej obecności od
+        <input
+          v-model="filters.no_attendance_since"
+          type="date"
+          :max="today"
+        >
+      </label>
+      <label>Następna jazda do
+        <input
+          v-model="filters.next_lesson_by"
+          type="date"
+          :disabled="filters.without_next_lesson"
+        >
+      </label>
       <label>
         <input
           v-model="filters.without_next_lesson"
@@ -159,7 +207,7 @@ onMounted(() => { void load() })
     </p>
     <template v-if="report">
       <p v-if="!report.data.length">
-        Brak aktywnych kursów dla wybranych filtrów.
+        {{ filters.progress_condition === 'interrupted' ? 'Brak przerwanych kursów dla wybranych filtrów.' : 'Brak aktywnych kursów dla wybranych filtrów.' }}
       </p>
       <div
         v-else
@@ -183,6 +231,8 @@ onMounted(() => { void load() })
               <td>
                 <a :href="`/kursanci/${row.student_id}?progress_course=${row.course_id}`">{{ row.student_name }} · {{ row.category }}</a>
                 <div>{{ stageLabel(row.stage) }}</div>
+                <div>Rozpoczęcie: {{ date.format(new Date(row.started_at)) }}</div>
+                <strong v-if="row.interrupted_at">Przerwano: {{ date.format(new Date(row.interrupted_at)) }}</strong>
               </td>
               <td>
                 {{ row.location_id ? locationMap.get(row.location_id) ?? 'Oddział niedostępny' : 'Bez oddziału' }}
@@ -208,6 +258,11 @@ onMounted(() => { void load() })
                 <strong v-else>Sprawdź profil wymagań kursu</strong>
               </td>
               <td>
+                <div v-if="row.oldest_unfinished_end">
+                  <strong>Zajęcia po terminie bez zamknięcia: {{ row.unfinished_count }}</strong>
+                  <div>Najwcześniejszy planowany koniec: {{ date.format(new Date(row.oldest_unfinished_end)) }}</div>
+                  <div>Instruktor tych zajęć: {{ row.unfinished_instructor_id ? instructorMap.get(row.unfinished_instructor_id) ?? 'Dane niedostępne' : 'Bez prowadzącego' }}</div>
+                </div>
                 Ostatnia obecność: {{ row.last_attendance ? date.format(new Date(row.last_attendance)) : 'brak' }}
                 <div>{{ row.next_lesson ? 'Następna jazda: ' + date.format(new Date(row.next_lesson)) : 'Brak zaplanowanej jazdy' }}</div>
               </td>
@@ -238,7 +293,7 @@ onMounted(() => { void load() })
 <style scoped>
 .progress-report { padding: 1rem; margin-bottom: 1rem; }
 fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; border: 0; padding: 0; }
-select { display: block; max-width: 16rem; padding: .5rem; border: 1px solid #aebac8; border-radius: .4rem; }
+select, input[type='date'] { display: block; max-width: 16rem; padding: .5rem; border: 1px solid #aebac8; border-radius: .4rem; }
 .report-scroll { overflow-x: auto; }
 table { min-width: 850px; }
 caption { padding: .75rem; text-align: left; }

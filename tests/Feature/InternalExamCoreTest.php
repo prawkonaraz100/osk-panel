@@ -2960,6 +2960,77 @@ final class InternalExamCoreTest extends TestCase
         $this->assertCompletionStillOpen($course['id'], 2);
     }
 
+    public function test_progress_facts_are_unique_per_course_and_clear_after_completion_or_cancellation(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 120);
+        foreach (['training_sessions.view', 'training_sessions.create', 'training_sessions.edit', 'training_sessions.cancel'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = ['auth_session_id' => $actor['session_id']];
+        $report = '/api/v1/students?course_progress=true';
+        $unfinished = $report.'&progress_condition=unfinished';
+        $missing = $report.'&progress_condition=no_attendance';
+        $service = app(TrainingSessionService::class);
+        $first = CarbonImmutable::now('Europe/Warsaw')->subWeek()->startOfDay()->addMinutes(15);
+        $ids = [];
+        foreach ([$first, $first->addDay()] as $start) {
+            $lesson = $service->create($actor['session_id'], $course['id'], [
+                'session_type' => 'practical',
+                'starts_at' => $start->toIso8601String(),
+                'ends_at' => $start->addHour()->toIso8601String(),
+                'instructor_id' => $course['lead_instructor_id'],
+                'display_name' => 'Office follow-up',
+            ], (string) Str::uuid7());
+            $ids[] = $lesson['id'];
+        }
+
+        $row = $this->withSession($session)->getJson($unfinished)->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.unfinished_count', 2)
+            ->assertJsonPath('data.0.unfinished_instructor_id', $course['lead_instructor_id']);
+        $this->assertSame($first->addHour()->getTimestamp(), CarbonImmutable::parse($row->json('data.0.oldest_unfinished_end'))->getTimestamp());
+        $this->withSession($session)->getJson($unfinished)->assertOk()->assertJsonPath('data.0.unfinished_count', 2);
+        $service->recordAttendance($actor['session_id'], $ids[0], 'present', (string) Str::uuid7(), '"v1"');
+        $this->withSession($session)->getJson($missing)->assertOk()->assertJsonPath('meta.total', 1);
+        $service->complete($actor['session_id'], $ids[0], (string) Str::uuid7(), '"v2"');
+        $this->withSession($session)->getJson($missing)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&no_attendance_since='.$first->toDateString())->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&no_attendance_since='.$first->addDay()->toDateString())->assertOk()->assertJsonPath('meta.total', 1);
+        $this->withSession($session)->getJson($unfinished)->assertOk()->assertJsonPath('data.0.unfinished_count', 1);
+        $service->cancel($actor['session_id'], $ids[1], 'Duplicate booking', (string) Str::uuid7());
+        $this->withSession($session)->getJson($unfinished)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report)->assertOk()
+            ->assertJsonPath('data.0.unfinished_count', 0)->assertJsonPath('data.0.oldest_unfinished_end', null)
+            ->assertJsonPath('data.0.unfinished_instructor_id', null);
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', []);
+        $this->withSession($session)->getJson($unfinished)->assertForbidden();
+    }
+
+    public function test_progress_report_separates_interruption_and_stale_requirements_from_absence(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 120);
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['organization']);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $report = '/api/v1/students?course_progress=true';
+        $requirements = $report.'&progress_condition=requirements';
+        $interrupted = $report.'&progress_condition=interrupted';
+        $this->withSession($session)->getJson($requirements)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($interrupted)->assertOk()->assertJsonPath('meta.total', 0);
+        DB::table('course_enrollments')->where('id', $course['id'])->increment('requirements_revision');
+        $this->withSession($session)->getJson($requirements)->assertOk()
+            ->assertJsonPath('data.0.course_id', $course['id'])->assertJsonPath('data.0.hours', null);
+        DB::table('course_enrollments')->where('id', $course['id'])->update(['interrupted_at' => now()]);
+        $this->withSession($session)->getJson($report)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&progress_condition=no_attendance')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($interrupted)->assertOk()
+            ->assertJsonPath('data.0.course_id', $course['id'])->assertJsonPath('data.0.hours', null);
+        $this->withSession($session)->getJson($report.'&progress_condition=unknown')->assertUnprocessable();
+        $this->withSession($session)->getJson($report.'&no_attendance_since=2099-02-31')->assertUnprocessable();
+        $this->withSession($session)->getJson($report.'&without_next_lesson=true&next_lesson_by=2030-01-01')->assertUnprocessable();
+    }
+
     public function test_office_report_picks_earliest_future_lesson_and_excludes_planned_courses_from_gap_filter(): void
     {
         $actor = $this->examActor();
@@ -2967,7 +3038,7 @@ final class InternalExamCoreTest extends TestCase
         foreach (['training_sessions.view', 'training_sessions.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
-        $first = CarbonImmutable::now()->addWeek()->startOfDay()->addHours(10);
+        $first = CarbonImmutable::now('Europe/Warsaw')->addWeek()->startOfDay()->addMinutes(15);
         foreach ([$first->addDay(), $first] as $start) {
             app(TrainingSessionService::class)->create($actor['session_id'], $course['id'], [
                 'session_type' => 'practical',
@@ -2984,6 +3055,8 @@ final class InternalExamCoreTest extends TestCase
             ->assertJsonPath('data.0.last_attendance', null)
             ->assertJsonPath('data.0.hours.totals.practical_minutes', 0);
         $this->assertSame($first->getTimestamp(), CarbonImmutable::parse($row->json('data.0.next_lesson'))->getTimestamp());
+        $this->withSession($session)->getJson($report.'&next_lesson_by='.$first->subDay()->toDateString())->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&next_lesson_by='.$first->toDateString())->assertOk()->assertJsonPath('meta.total', 1);
         $this->withSession($session)->getJson($report.'&without_next_lesson=true')->assertOk()->assertJsonPath('meta.total', 0);
     }
 

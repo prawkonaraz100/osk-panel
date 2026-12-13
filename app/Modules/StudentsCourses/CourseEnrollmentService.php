@@ -8,6 +8,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentFinance\StudentFinanceService;
 use App\Support\Security\SensitiveIdentifierCrypto;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -903,6 +904,9 @@ final class CourseEnrollmentService
         ?string $locationId,
         ?string $instructorId,
         bool $withoutNextLesson,
+        ?string $condition = null,
+        ?string $noAttendanceSince = null,
+        ?string $nextLessonBy = null,
     ): array {
         $visibility = $this->scopeAuthorizer->visibility($sessionId, 'students.view');
         $organizationId = $visibility['membership']['organization_id'];
@@ -914,8 +918,12 @@ final class CourseEnrollmentService
             ->where('c.organization_id', $organizationId)
             ->whereNull('s.archived_at')
             ->whereNull('c.cancelled_at')
-            ->whereNull('c.interrupted_at')
             ->whereNull('c.completed_at');
+        if ($condition === 'interrupted') {
+            $query->whereNotNull('c.interrupted_at');
+        } else {
+            $query->whereNull('c.interrupted_at');
+        }
 
         foreach ([$visibility, $this->scopeAuthorizer->visibility($sessionId, 'courses.view'), $this->scopeAuthorizer->visibility($sessionId, 'exams.view')] as $scope) {
             if (! $scope['unrestricted']) {
@@ -942,18 +950,46 @@ final class CourseEnrollmentService
         $sessions = DB::table('training_sessions as t')
             ->whereColumn('t.organization_id', 'c.organization_id')
             ->whereColumn('t.course_enrollment_id', 'c.id');
+        $now = CarbonImmutable::now('UTC')->toIso8601String();
+        $unfinished = (clone $sessions)->where('t.status', 'planned')->where('t.ends_at', '<=', $now);
         $next = (clone $sessions)->where('t.status', 'planned')
-            ->where('t.session_type', 'practical')->where('t.starts_at', '>=', now());
+            ->where('t.session_type', 'practical')->where('t.starts_at', '>=', $now);
         if ($withoutNextLesson) {
             $query->whereNotExists(clone $next);
         }
-        $total = (clone $query)->count();
+        if ($nextLessonBy !== null) {
+            $exclusiveEnd = CarbonImmutable::parse($nextLessonBy, 'Europe/Warsaw')->startOfDay()->addDay();
+            $query->whereExists((clone $next)->where('t.starts_at', '<', $exclusiveEnd->toIso8601String()));
+        }
         $last = $sessions->join('training_session_attendance as a', function ($join): void {
             $join->on('a.organization_id', '=', 't.organization_id')->on('a.training_session_id', '=', 't.id');
         })->where('t.status', 'completed')->where('a.status', 'present')
             ->whereNotNull('a.confirmed_at')->whereNotNull('a.confirmed_by_user_id');
 
+        if ($noAttendanceSince !== null) {
+            $since = CarbonImmutable::parse($noAttendanceSince, 'Europe/Warsaw')->startOfDay();
+            $query->whereNotExists((clone $last)->where('t.starts_at', '>=', $since->toIso8601String()));
+        }
+        if ($condition === 'no_attendance') {
+            $query->whereNotExists(clone $last);
+        } elseif ($condition === 'unfinished') {
+            $query->whereExists(clone $unfinished);
+        } elseif ($condition === 'requirements') {
+            // Mirror all three profile checks in assessTraining before pagination.
+            $profiles = DB::table('training_requirement_profiles as p')
+                ->whereColumn('p.organization_id', 'c.organization_id')
+                ->whereColumn('p.course_enrollment_id', 'c.id')->whereNull('p.superseded_at');
+            $valid = (clone $profiles)->whereColumn('p.requirements_revision', 'c.requirements_revision')
+                ->whereExists(DB::table('training_requirement_rule_sets as r')->whereColumn('r.version', 'p.rule_set_version'));
+            $query->where(function ($missing) use ($profiles, $valid): void {
+                $missing->whereNotExists($valid)->orWhere($profiles->selectRaw('count(*)'), '!=', 1);
+            });
+        }
+        $total = (clone $query)->count();
         $query->select(['c.*', 's.first_name', 's.last_name', 'd.code as category'])
+            ->selectSub((clone $unfinished)->selectRaw('count(*)'), 'unfinished_count')
+            ->selectSub((clone $unfinished)->selectRaw('min(t.ends_at)'), 'oldest_unfinished_end')
+            ->selectSub($unfinished->orderBy('t.ends_at')->orderBy('t.id')->limit(1)->select('t.instructor_id'), 'unfinished_instructor_id')
             ->selectSub($next->selectRaw('min(t.starts_at)'), 'next_lesson')
             ->selectSub($last->selectRaw('max(t.starts_at)'), 'last_attendance');
         foreach (['theory', 'practical'] as $part) {
@@ -981,6 +1017,11 @@ final class CourseEnrollmentService
                 'stage' => $course->training_stage,
                 'location_id' => $course->location_id,
                 'lead_instructor_id' => $course->lead_instructor_id,
+                'started_at' => $course->started_at,
+                'interrupted_at' => $course->interrupted_at,
+                'unfinished_count' => (int) $course->unfinished_count,
+                'oldest_unfinished_end' => $course->oldest_unfinished_end,
+                'unfinished_instructor_id' => $course->unfinished_instructor_id,
                 'last_attendance' => $course->last_attendance,
                 'next_lesson' => $course->next_lesson,
                 'theory_attempts' => (int) $course->theory_attempts,

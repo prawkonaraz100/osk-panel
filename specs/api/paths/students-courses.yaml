@@ -3,7 +3,7 @@ paths:
     get:
       tags: [Students]
       operationId: studentsList
-      description: With course_progress=true return active courses instead of student previews, paginated by course (maximum 10). Requires intersecting students.view, courses.view, exams.view and full training_sessions.view for each student. Uses category, training_stage, location_id, lead_instructor_id and without_next_lesson filters.
+      description: With course_progress=true return active courses (or interrupted only when explicitly selected) instead of student previews, paginated by course (maximum 10). Requires intersecting students.view, courses.view, exams.view and full training_sessions.view for each student. Uses category, training_stage, location_id, lead_instructor_id and without_next_lesson filters.
       x-requirement-id: students.list
       x-permission: students.view
       parameters:
@@ -23,6 +23,15 @@ paths:
           style: form
           explode: true
         - { name: course_progress, in: query, schema: { type: boolean, default: false } }
+        - { name: progress_condition, in: query, schema: { type: string, enum: [no_attendance, unfinished, requirements, interrupted] } }
+        - name: no_attendance_since
+          in: query
+          description: No confirmed presence at completed sessions starting on or after this Warsaw date. Must not be in the future.
+          schema: { type: string, format: date }
+        - name: next_lesson_by
+          in: query
+          description: Next planned practical session starts by this Warsaw date inclusive. Cannot be combined with without_next_lesson=true.
+          schema: { type: string, format: date }
         - { name: without_next_lesson, in: query, schema: { type: boolean, default: false } }
         - { name: location_id, in: query, schema: { type: string, format: uuid } }
         - { name: lead_instructor_id, in: query, schema: { type: string, format: uuid } }
@@ -47,7 +56,7 @@ paths:
                       anyOf:
                         - { $ref: '../openapi-components-v1.yaml#/components/schemas/StudentPreview' }
                         - type: object
-                          required: [course_id, student_id, student_name, category, stage, location_id, lead_instructor_id, last_attendance, next_lesson, theory_attempts, practical_attempts, hours]
+                          required: [course_id, student_id, student_name, category, stage, location_id, lead_instructor_id, started_at, interrupted_at, unfinished_count, oldest_unfinished_end, unfinished_instructor_id, last_attendance, next_lesson, theory_attempts, practical_attempts, hours]
                           properties:
                             course_id: { type: string, format: uuid }
                             student_id: { type: string, format: uuid }
@@ -56,6 +65,11 @@ paths:
                             stage: { type: string }
                             location_id: { type: [string, 'null'], format: uuid }
                             lead_instructor_id: { type: [string, 'null'], format: uuid }
+                            started_at: { type: string }
+                            interrupted_at: { type: [string, 'null'] }
+                            unfinished_count: { type: integer, minimum: 0 }
+                            oldest_unfinished_end: { type: [string, 'null'] }
+                            unfinished_instructor_id: { type: [string, 'null'], format: uuid }
                             last_attendance: { type: [string, 'null'] }
                             next_lesson: { type: [string, 'null'] }
                             theory_attempts: { type: integer, minimum: 0 }
