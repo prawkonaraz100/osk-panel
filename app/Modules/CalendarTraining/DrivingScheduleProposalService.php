@@ -6,7 +6,6 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Throwable;
 
 final class DrivingScheduleProposalService
@@ -105,8 +104,8 @@ final class DrivingScheduleProposalService
                         'available' => $conflicts === [],
                         'conflicts' => $conflicts,
                     ];
-                    if (count($candidates) > 100) {
-                        throw ResourceDomainException::rule('A proposal preview may contain at most 100 candidate times. Narrow the date range or increase the step.');
+                    if (count($candidates) > 60) {
+                        throw ResourceDomainException::rule('A proposal preview may contain at most 60 candidate times. Narrow the date range or increase the step.');
                     }
                 }
             }
@@ -291,6 +290,26 @@ final class DrivingScheduleProposalService
                     'ends_at' => (string) $row->ends_at,
                 ];
             }
+        }
+        $publishedSlots = DB::table('availability_slots')
+            ->where('organization_id', $organizationId)
+            ->where('status', 'available')
+            ->whereNull('booked_student_id')
+            ->whereNull('training_session_id')
+            ->where('starts_at', '<', $endsAt)
+            ->where('ends_at', '>', $startsAt)
+            ->where(function ($query) use ($instructorId, $vehicleId, $locationId): void {
+                $query->where('instructor_id', $instructorId);
+                if ($vehicleId !== null) {
+                    $query->orWhere('vehicle_id', $vehicleId);
+                }
+                if ($locationId !== null) {
+                    $query->orWhere('location_id', $locationId);
+                }
+            })
+            ->exists();
+        if ($publishedSlots) {
+            $conflicts[] = ['resource' => 'published_availability', 'starts_at' => $startsAt, 'ends_at' => $endsAt];
         }
         if ($this->absences->overlaps($organizationId, $instructorId, $startsAt, $endsAt)) {
             $conflicts[] = ['resource' => 'instructor_absence', 'starts_at' => $startsAt, 'ends_at' => $endsAt];
