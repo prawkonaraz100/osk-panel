@@ -356,7 +356,7 @@ final class CalendarWaitlistController
     }
 
     /**
-     * @param array{id:string, organization_id:string, user_id:string, status:string, is_owner:bool, version:int, authorization_version:int} $membership
+     * @param array<string, mixed> $membership
      * @param array<string, mixed> $before
      * @param array<string, mixed> $after
      */
