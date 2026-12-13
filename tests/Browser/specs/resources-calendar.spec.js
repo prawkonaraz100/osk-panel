@@ -1980,9 +1980,11 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const fixture = await calendarFixture(page, 'calendar-office-waitlist')
   const root = '/api/v1/availability-slots'
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
   const slotResponse = await page.request.post(root, {
     headers: {
       'X-CSRF-TOKEN': csrfToken,
+      'X-Office-Context': officeContext,
       'Idempotency-Key': randomUUID(),
       Accept: 'application/json',
     },
@@ -2008,7 +2010,6 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const entry = panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })
   await expect(entry).toContainText('Oczekuje')
 
-  const suggestions = responseFor(page, '/api/v1/calendar/waitlist/' + (await entry.getAttribute('data-entry-id')) + '/suggestions')
   // Locate the new row through the response-backed list rather than relying on its position.
   const listResponse = await getJson(page, '/api/v1/calendar/waitlist')
   const waitlistEntry = listResponse.data.find(item => item.student_id === fixture.studentId)
