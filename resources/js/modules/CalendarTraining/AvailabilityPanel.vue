@@ -668,7 +668,7 @@ onMounted(() => {
       Brak terminów w wybranym zakresie.
     </p>
     <div
-      v-if="loadedQuery === searchQueryKey"
+      v-if="current"
       class="availability-list"
     >
       <article
