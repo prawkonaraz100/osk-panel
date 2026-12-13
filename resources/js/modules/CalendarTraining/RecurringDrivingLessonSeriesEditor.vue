@@ -41,19 +41,32 @@ function reset(): void {
   error.value = ''
   notice.value = ''
 }
-async function loadCourses(): Promise<void> {
+let courseRequestSequence = 0
+
+async function loadCourses(event: Event): Promise<void> {
+  const selectedStudentId = (event.currentTarget as HTMLSelectElement).value
+  const requestSequence = ++courseRequestSequence
+  studentId.value = selectedStudentId
   courseId.value = ''
   courses.value = []
   error.value = ''
-  if (!studentId.value) return
+  if (!selectedStudentId) {
+    loadingCourses.value = false
+    return
+  }
+
   loadingCourses.value = true
   try {
-    courses.value = (await api<Course[]>(`/api/v1/students/${encodeURIComponent(studentId.value)}/course-enrollments`)).data
+    const result = await api<Course[]>(`/api/v1/students/${encodeURIComponent(selectedStudentId)}/course-enrollments`)
+    if (requestSequence !== courseRequestSequence) return
+    courses.value = result.data
     if (activeCourses.value.length === 1) courseId.value = activeCourses.value[0].id
   } catch (cause) {
-    error.value = cause instanceof ApiError ? cause.message : 'Nie udało się pobrać aktywnych kursów.'
+    if (requestSequence === courseRequestSequence) {
+      error.value = cause instanceof ApiError ? cause.message : 'Nie udało się pobrać aktywnych kursów.'
+    }
   } finally {
-    loadingCourses.value = false
+    if (requestSequence === courseRequestSequence) loadingCourses.value = false
   }
 }
 function localEnd(): string | null {
@@ -173,6 +186,7 @@ async function submit(): Promise<void> {
             Kurs
             <select
               v-model="courseId"
+              aria-label="Kurs"
               required
               :disabled="busy || loadingCourses || !studentId"
             >
