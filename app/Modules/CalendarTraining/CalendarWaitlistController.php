@@ -81,6 +81,7 @@ final class CalendarWaitlistController
             ];
             DB::table('calendar_waitlist_entries')->insert($row);
             $this->event($membership, $id, 'created', [], $row, $request);
+
             return response()->json($row, 201);
         });
     }
@@ -266,6 +267,7 @@ final class CalendarWaitlistController
                     ]);
                     $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
                     $this->event($membership, $entryId, 'fulfilled', $before, [...$after, 'booked_slot_id' => (string) $slot->id], request());
+
                     return [
                         'status' => 201,
                         'resource_type' => 'calendar_waitlist_entry',
@@ -335,6 +337,7 @@ final class CalendarWaitlistController
         $membership = $this->tenants->activeMembershipForSession($session);
         $this->tenants->requireOrganizationPermission($session, $membership['organization_id'], 'calendar.manage.organization');
         $this->tenants->requireOrganizationPermission($session, $membership['organization_id'], 'students.view');
+
         return $membership;
     }
 
