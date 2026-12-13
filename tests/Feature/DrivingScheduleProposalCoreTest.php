@@ -124,8 +124,10 @@ final class DrivingScheduleProposalCoreTest extends TestCase
     {
         $fixture = $this->fixture();
         $this->saveTemplate($fixture, [['day' => 5, 'start' => '08:00', 'end' => '12:00']]);
+        $payload = $this->payload($fixture);
+        $payload['step_minutes'] = 30;
         $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
-            ->postJson('/api/v1/calendar/driving-schedule-proposals/preview', $this->payload($fixture));
+            ->postJson('/api/v1/calendar/driving-schedule-proposals/preview', $payload);
         $preview->assertOk();
         $candidates = $preview->json('candidates');
 
