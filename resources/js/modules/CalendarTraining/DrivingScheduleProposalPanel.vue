@@ -149,81 +149,223 @@ async function accept(): Promise<void> {
 </script>
 
 <template>
-  <section class="schedule-proposals" data-testid="driving-schedule-proposals">
+  <section
+    class="schedule-proposals"
+    data-testid="driving-schedule-proposals"
+  >
     <header>
       <div>
         <h2>Generator propozycji grafiku jazd</h2>
-        <p>Wykorzystuje zapisany grafik instruktora oraz zajętość kursanta, instruktora, pojazdu i lokalizacji.</p>
+        <p>
+          Wykorzystuje zapisany grafik instruktora oraz zajętość kursanta, instruktora, pojazdu i lokalizacji.
+        </p>
       </div>
     </header>
-    <p v-if="error" role="alert" class="message error">{{ error }}</p>
-    <p v-if="notice" role="status" class="message">{{ notice }}</p>
-    <form class="proposal-form" @submit.prevent="generatePreview">
+
+    <p
+      v-if="error"
+      role="alert"
+      class="message error"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      role="status"
+      class="message"
+    >
+      {{ notice }}
+    </p>
+
+    <form
+      class="proposal-form"
+      @submit.prevent="generatePreview"
+    >
       <label>
         Kursant
-        <select v-model="studentId" required :disabled="busy || loadingCourses" @change="loadCourses">
+        <select
+          v-model="studentId"
+          required
+          :disabled="busy || loadingCourses"
+          @change="loadCourses"
+        >
           <option value="">Wybierz kursanta</option>
-          <option v-for="student in props.students.filter(item => !item.archived_at)" :key="student.id" :value="student.id">{{ student.first_name }} {{ student.last_name }}</option>
+          <option
+            v-for="student in props.students.filter(item => !item.archived_at)"
+            :key="student.id"
+            :value="student.id"
+          >
+            {{ student.first_name }} {{ student.last_name }}
+          </option>
         </select>
       </label>
       <label>
         Aktywny kurs
-        <select v-model="courseId" required :disabled="busy || loadingCourses || !studentId">
+        <select
+          v-model="courseId"
+          required
+          :disabled="busy || loadingCourses || !studentId"
+        >
           <option value="">Wybierz kurs</option>
-          <option v-for="course in activeCourses" :key="course.id" :value="course.id">{{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.training_stage }}</option>
+          <option
+            v-for="course in activeCourses"
+            :key="course.id"
+            :value="course.id"
+          >
+            {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.training_stage }}
+          </option>
         </select>
       </label>
       <label>
         Instruktor
-        <select v-model="instructorId" required :disabled="busy">
+        <select
+          v-model="instructorId"
+          required
+          :disabled="busy"
+        >
           <option value="">Wybierz instruktora</option>
-          <option v-for="item in props.instructors.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+          <option
+            v-for="item in props.instructors.filter(resource => !resource.archived_at)"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.first_name }} {{ item.last_name }}
+          </option>
         </select>
       </label>
-      <label>Od dnia<input v-model="from" type="date" required :disabled="busy"></label>
-      <label>Do dnia<input v-model="to" type="date" required :disabled="busy"></label>
-      <label>Czas jazdy (min)<input v-model.number="duration" type="number" min="30" max="180" step="15" required :disabled="busy"></label>
-      <label>Krok propozycji (min)<input v-model.number="step" type="number" min="15" max="120" step="15" required :disabled="busy"></label>
+      <label>
+        Od dnia
+        <input
+          v-model="from"
+          type="date"
+          required
+          :disabled="busy"
+        >
+      </label>
+      <label>
+        Do dnia
+        <input
+          v-model="to"
+          type="date"
+          required
+          :disabled="busy"
+        >
+      </label>
+      <label>
+        Czas jazdy (min)
+        <input
+          v-model.number="duration"
+          type="number"
+          min="30"
+          max="180"
+          step="15"
+          required
+          :disabled="busy"
+        >
+      </label>
+      <label>
+        Krok propozycji (min)
+        <input
+          v-model.number="step"
+          type="number"
+          min="15"
+          max="120"
+          step="15"
+          required
+          :disabled="busy"
+        >
+      </label>
       <label>
         Pojazd (opcjonalnie)
-        <select v-model="vehicleId" :disabled="busy">
+        <select
+          v-model="vehicleId"
+          :disabled="busy"
+        >
           <option value="">Bez pojazdu</option>
-          <option v-for="item in props.vehicles.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">{{ item.make }} {{ item.model }} · {{ item.registration_number }}</option>
+          <option
+            v-for="item in props.vehicles.filter(resource => !resource.archived_at)"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.make }} {{ item.model }} · {{ item.registration_number }}
+          </option>
         </select>
       </label>
       <label>
         Lokalizacja (opcjonalnie)
-        <select v-model="locationId" :disabled="busy">
+        <select
+          v-model="locationId"
+          :disabled="busy"
+        >
           <option value="">Bez lokalizacji</option>
-          <option v-for="item in props.locations.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">{{ item.name }}</option>
+          <option
+            v-for="item in props.locations.filter(resource => !resource.archived_at)"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.name }}
+          </option>
         </select>
       </label>
-      <button class="button primary" type="submit" :disabled="busy || loadingCourses || !courseId || !instructorId">
+      <button
+        class="button primary"
+        type="submit"
+        :disabled="busy || loadingCourses || !courseId || !instructorId"
+      >
         {{ busy ? 'Przygotowywanie…' : 'Generuj podgląd propozycji' }}
       </button>
     </form>
-    <section v-if="preview" class="proposal-results" aria-live="polite">
+
+    <section
+      v-if="preview"
+      class="proposal-results"
+      aria-live="polite"
+    >
       <div class="summary">
         <strong>{{ preview.available_count }} wolnych propozycji</strong>
         <span>{{ preview.conflict_count }} z konfliktami</span>
         <span>Wybierz maksymalnie 12 terminów bez nakładania się.</span>
       </div>
-      <p class="safety-note">To wyłącznie podgląd. Nie tworzy jazd, terminów dostępności ani rezerwacji. Zapis następuje dopiero po kliknięciu „Akceptuj i zapisz wybrane”. Serwer ponownie sprawdzi zasoby w jednej transakcji.</p>
+      <p class="safety-note">
+        To wyłącznie podgląd. Nie tworzy jazd, terminów dostępności ani rezerwacji.
+        Zapis następuje dopiero po kliknięciu „Akceptuj i zapisz wybrane”.
+        Serwer ponownie sprawdzi zasoby w jednej transakcji.
+      </p>
       <ul class="candidate-list">
-        <li v-for="candidate in preview.candidates" :key="candidate.id" :class="{ conflicted: !candidate.available }">
+        <li
+          v-for="candidate in preview.candidates"
+          :key="candidate.id"
+          :class="{ conflicted: !candidate.available }"
+        >
           <label>
-            <input type="checkbox" :checked="selectedIds.includes(candidate.id)" :disabled="busy || !candidate.available || (!selectedIds.includes(candidate.id) && selectedIds.length >= 12)" @change="toggleCandidate(candidate.id, ($event.target as HTMLInputElement).checked)">
+            <input
+              type="checkbox"
+              :checked="selectedIds.includes(candidate.id)"
+              :disabled="busy || !candidate.available || (!selectedIds.includes(candidate.id) && selectedIds.length >= 12)"
+              @change="toggleCandidate(candidate.id, ($event.target as HTMLInputElement).checked)"
+            >
             <span>
               <strong>{{ dateTime(candidate.starts_at) }}–{{ time(candidate.ends_at) }}</strong>
-              <small v-if="candidate.available">Wolny według aktualnych danych</small>
-              <small v-else>Konflikt: {{ candidate.conflicts.map(item => resourceLabel(item.resource)).join(', ') }}</small>
+              <small v-if="candidate.available">
+                Wolny według aktualnych danych
+              </small>
+              <small v-else>
+                Konflikt: {{ candidate.conflicts.map(item => resourceLabel(item.resource)).join(', ') }}
+              </small>
             </span>
           </label>
         </li>
       </ul>
       <footer>
         <span>Wybrano {{ selectedIds.length }} / 12</span>
-        <button class="button primary" type="button" :disabled="busy || selectedIds.length === 0" @click="accept">{{ busy ? 'Zapisywanie…' : 'Akceptuj i zapisz wybrane' }}</button>
+        <button
+          class="button primary"
+          type="button"
+          :disabled="busy || selectedIds.length === 0"
+          @click="accept"
+        >
+          {{ busy ? 'Zapisywanie…' : 'Akceptuj i zapisz wybrane' }}
+        </button>
       </footer>
     </section>
   </section>
