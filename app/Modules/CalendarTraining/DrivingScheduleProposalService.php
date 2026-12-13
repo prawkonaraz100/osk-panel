@@ -57,7 +57,7 @@ final class DrivingScheduleProposalService
             ->value('preferences');
         $preferences = json_decode((string) ($settings ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
         $intervals = $preferences['instructor_weekly_templates'][$input['instructor_id']] ?? [];
-        if (! is_array($intervals) || $intervals === []) {
+        if (is_array($intervals) === false || $intervals === []) {
             throw ResourceDomainException::rule('The instructor has no saved weekly availability template. Configure it before generating proposals.');
         }
 
@@ -69,8 +69,8 @@ final class DrivingScheduleProposalService
                 }
                 $startText = (string) ($interval['start'] ?? '');
                 $endText = (string) ($interval['end'] ?? '');
-                if (! preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $startText)
-                    || ! preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $endText)
+                if (preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $startText) === 0
+                    || preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $endText) === 0
                     || $startText >= $endText) {
                     throw ResourceDomainException::conflict('The instructor weekly template contains an invalid interval.');
                 }
@@ -78,12 +78,12 @@ final class DrivingScheduleProposalService
                 $windowStart = CarbonImmutable::parse($day->toDateString().' '.$startText, $zone);
                 $windowEnd = CarbonImmutable::parse($day->toDateString().' '.$endText, $zone);
                 if ($windowStart->format('H:i') !== $startText || $windowEnd->format('H:i') !== $endText
-                    || ! $this->isUniqueWarsawMinute($windowStart) || ! $this->isUniqueWarsawMinute($windowEnd)) {
+                    || $this->isUniqueWarsawMinute($windowStart) === false || $this->isUniqueWarsawMinute($windowEnd) === false) {
                     continue;
                 }
 
                 for ($slot = $windowStart; $slot->addMinutes($duration) <= $windowEnd; $slot = $slot->addMinutes($step)) {
-                    if (! $this->isUniqueWarsawMinute($slot) || ! $this->isUniqueWarsawMinute($slot->addMinutes($duration))) {
+                    if ($this->isUniqueWarsawMinute($slot) === false || $this->isUniqueWarsawMinute($slot->addMinutes($duration)) === false) {
                         continue;
                     }
                     $startsAt = $slot->toIso8601String();
@@ -159,11 +159,11 @@ final class DrivingScheduleProposalService
             throw ResourceDomainException::rule('The proposal has expired or is invalid. Generate a fresh preview.');
         }
         $membership = $this->scope->membership($sessionId);
-        if (! is_array($payload)
+        if (is_array($payload) === false
             || ($payload['session_id'] ?? null) !== $sessionId
             || ($payload['membership_id'] ?? null) !== $membership['id']
             || ($payload['organization_id'] ?? null) !== $membership['organization_id']
-            || ! is_int($payload['expires_at'] ?? null)
+            || is_int($payload['expires_at'] ?? null) === false
             || $payload['expires_at'] < now()->timestamp) {
             throw ResourceDomainException::conflict('The proposal is expired or belongs to a different authenticated organization session.');
         }
@@ -179,13 +179,13 @@ final class DrivingScheduleProposalService
         }
         $selected = [];
         foreach ($candidateIds as $candidateId) {
-            if (! isset($candidateMap[$candidateId])) {
+            if (isset($candidateMap[$candidateId]) === false) {
                 throw ResourceDomainException::rule('Only conflict-free times from the generated preview may be accepted.');
             }
             $selected[] = $candidateMap[$candidateId];
         }
         usort($selected, static fn (array $a, array $b): int => strcmp($a['starts_at'], $b['starts_at']));
-        for ($i = 1; $i < count($selected); $i++) {
+        for ($i = 1; $i < count($selected); $i += 1) {
             if ($selected[$i]['starts_at'] < $selected[$i - 1]['ends_at']) {
                 throw ResourceDomainException::rule('Selected proposals overlap each other. Choose non-overlapping times.');
             }
@@ -246,7 +246,7 @@ final class DrivingScheduleProposalService
             if ($id === null) {
                 continue;
             }
-            if (! DB::table($table)->where('organization_id', $organizationId)->where('id', $id)->whereNull('archived_at')->exists()) {
+            if (DB::table($table)->where('organization_id', $organizationId)->where('id', $id)->whereNull('archived_at')->exists() === false) {
                 throw ResourceDomainException::rule($label.' must be an active resource in the same organization.');
             }
         }
