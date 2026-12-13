@@ -22,13 +22,14 @@ final class AvailabilitySlotController
 
     public function list(Request $request): JsonResponse
     {
-        /** @var array{from?:?string,to?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string} $filters */
+        /** @var array{from?:?string,to?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,student_id?:?string} $filters */
         $filters = $this->validatedInput($request->query(), [
             'from' => ['sometimes', 'nullable', 'date'],
             'to' => ['sometimes', 'nullable', 'date'],
             'staff_id' => ['sometimes', 'nullable', 'uuid'],
             'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
             'location_id' => ['sometimes', 'nullable', 'uuid'],
+            'student_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
 
         return response()->json($this->slots->list($this->sessionId($request), $filters));

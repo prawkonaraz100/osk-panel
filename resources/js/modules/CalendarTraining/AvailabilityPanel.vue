@@ -61,6 +61,7 @@ const error = ref('')
 const notice = ref('')
 const referenceError = ref('')
 const courseError = ref('')
+const studentFilter = ref('')
 const statusFilter = ref('all')
 const instructorFilter = ref('')
 const vehicleFilter = ref('')
@@ -80,13 +81,16 @@ const visibleSlots = computed(() => slots.value.filter(slot =>
   && (!dateFilter.value || dateFilter.value === slotDateKey(slot.starts_at)),
 ))
 const hasActiveFilters = computed(() => statusFilter.value !== 'all'
-  || Boolean(instructorFilter.value || vehicleFilter.value || locationFilter.value || dateFilter.value))
+  || Boolean(studentFilter.value || instructorFilter.value || vehicleFilter.value || locationFilter.value || dateFilter.value))
 function resetFilters(): void {
+  const reloadForStudent = Boolean(studentFilter.value)
+  studentFilter.value = ''
   statusFilter.value = 'all'
   instructorFilter.value = ''
   vehicleFilter.value = ''
   locationFilter.value = ''
   dateFilter.value = ''
+  if (reloadForStudent && loadedMonth.value === month.value) void refresh()
 }
 let courseRequest = 0
 
@@ -174,6 +178,7 @@ async function refresh(): Promise<void> {
     const to = warsawInstant(next.toISOString().slice(0, 7) + '-01T00:00')
     if (!from || !to) throw new Error('Niepoprawny miesiąc')
     const params = new URLSearchParams({ from, to })
+    if (studentFilter.value) params.set('student_id', studentFilter.value)
     const { data } = await api<Slot[]>(root + '?' + params)
     slots.value = data
     loadedMonth.value = requested
@@ -426,6 +431,23 @@ onMounted(() => {
         >
       </label>
       <label>
+        Sprawdź kursanta
+        <select
+          v-model="studentFilter"
+          :disabled="referencesLoading || loading || busy"
+          @change="refresh"
+        >
+          <option value="">Wszyscy kursanci</option>
+          <option
+            v-for="item in students"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ personLabel(item) }}
+          </option>
+        </select>
+      </label>
+      <label>
         Status
         <select v-model="statusFilter">
           <option value="all">
@@ -520,6 +542,13 @@ onMounted(() => {
         Publikuj termin
       </button>
     </div>
+    <p
+      v-if="studentFilter && current"
+      class="availability-note"
+      data-testid="availability-student-filter-note"
+    >
+      Pokazano terminy bez aktualnych kolizji kursanta i przypisanych zasobów. To podgląd, nie rezerwacja — zapis ponownie sprawdza konflikty.
+    </p>
     <p
       v-if="current"
       class="availability-result-count"

@@ -197,3 +197,12 @@ changed_scope:
     ui: resources/js/modules/ResourcesCore/CalendarShell.vue
     acceptance_test: frontend-quality npm_lint_typecheck_build
     status: IMPLEMENTED
+
+  - evidence: docs/239-calendar-resource-availability-preflight.md
+    requirement: staff availability list can be filtered for one authorized student and excludes available slots with current student, instructor, vehicle or location claims while retaining that student's own existing bookings
+    domain_data: availability_slots + calendar_resource_claims + students + calendar visibility scopes
+    api_use_case: availability.list with optional student_id
+    permission: calendar.view with organization scope or explicit assigned-student visibility; cross-tenant and out-of-scope student IDs resolve as not found
+    ui: resources/js/modules/CalendarTraining/AvailabilityPanel.vue (Sprawdź kursanta filter)
+    acceptance_test: Tests\\Feature\\AvailabilitySlotCoreTest::test_student_availability_filter_excludes_slots_with_current_student_or_resource_claims and Browser resources-calendar.spec.js selected-student availability filter
+    status: IMPLEMENTED
