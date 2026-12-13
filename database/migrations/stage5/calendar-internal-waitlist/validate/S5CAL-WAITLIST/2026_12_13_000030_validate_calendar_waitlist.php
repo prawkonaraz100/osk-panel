@@ -32,7 +32,7 @@ return new class extends Migration
         );
         $definitions = [];
         foreach ($constraints as $constraint) {
-            $definitions[(string) $constraint->conname] = strtolower(preg_replace('/\\s+/', ' ', (string) $constraint->definition));
+            $definitions[(string) $constraint->conname] = strtolower(preg_replace('/\s+/', ' ', (string) $constraint->definition));
         }
         if (count($definitions) !== 2
             || ! str_contains($definitions['calendar_waitlist_entries_org_id_id_unique'] ?? '', 'unique (organization_id, id)')
