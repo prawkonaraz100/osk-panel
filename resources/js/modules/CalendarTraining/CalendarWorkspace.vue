@@ -1330,17 +1330,41 @@ function handleError(caught: unknown): void {
             <div>
               <span class="section-kicker">Plan kursanta</span>
               <h2>{{ selectedStudentLabel || 'Wybierz kursanta' }}</h2>
-              <p v-if="selectedStudentLabel">Tydzień · {{ periodLabel }} · Europe/Warsaw</p>
-              <p v-else>Wybierz kursanta z filtra nad kalendarzem, aby zobaczyć jego plan jazd i wydarzeń.</p>
+              <p v-if="selectedStudentLabel">
+                Tydzień · {{ periodLabel }} · Europe/Warsaw
+              </p>
+              <p v-else>
+                Wybierz kursanta z filtra nad kalendarzem, aby zobaczyć jego plan jazd i wydarzeń.
+              </p>
             </div>
-            <div v-if="selectedStudentLabel" class="student-week-metrics" aria-live="polite">
-              <div><strong>{{ studentWeekSummary.total }}</strong><span>Jazdy łącznie</span></div>
-              <div><strong>{{ studentWeekSummary.planned }}</strong><span>Zaplanowane</span></div>
-              <div><strong>{{ studentWeekSummary.completed }}</strong><span>Zakończone</span></div>
-              <div><strong>{{ Math.floor(studentWeekSummary.minutes / 60) }} h {{ studentWeekSummary.minutes % 60 }} min</strong><span>Czas jazd</span></div>
+            <div
+              v-if="selectedStudentLabel"
+              class="student-week-metrics"
+              aria-live="polite"
+            >
+              <div>
+                <strong>{{ studentWeekSummary.total }}</strong>
+                <span>Jazdy łącznie</span>
+              </div>
+              <div>
+                <strong>{{ studentWeekSummary.planned }}</strong>
+                <span>Zaplanowane</span>
+              </div>
+              <div>
+                <strong>{{ studentWeekSummary.completed }}</strong>
+                <span>Zakończone</span>
+              </div>
+              <div>
+                <strong>{{ Math.floor(studentWeekSummary.minutes / 60) }} h {{ studentWeekSummary.minutes % 60 }} min</strong>
+                <span>Czas jazd</span>
+              </div>
             </div>
           </header>
-          <div v-if="!studentFilter" class="calendar-state" data-testid="student-week-empty-selection">
+          <div
+            v-if="!studentFilter"
+            class="calendar-state"
+            data-testid="student-week-empty-selection"
+          >
             Wybierz konkretnego kursanta w filtrze „Kursant”, aby otworzyć jego tygodniowy plan.
           </div>
           <div v-else class="student-week-board">
@@ -1375,7 +1399,12 @@ function handleError(caught: unknown): void {
                   <small>{{ eventDetails(item) }}</small>
                 </div>
               </article>
-              <p v-if="day.items.length === 0" class="instructor-week-empty">Brak wpisów</p>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
             </section>
           </div>
         </section>
