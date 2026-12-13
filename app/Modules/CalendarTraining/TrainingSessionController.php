@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -113,8 +114,12 @@ final class TrainingSessionController
         );
     }
 
-    public function hours(Request $request, string $courseEnrollmentId): JsonResponse
+    public function hours(Request $request, string $courseEnrollmentId, CourseEnrollmentService $courses): JsonResponse
     {
+        if ($request->boolean('include_assessment')) {
+            return response()->json($courses->assessedHours($this->sessionId($request), $courseEnrollmentId));
+        }
+
         return response()->json($this->training->hours($this->sessionId($request), $courseEnrollmentId));
     }
 

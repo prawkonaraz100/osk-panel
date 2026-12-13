@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Minutes = { theory_minutes: number; practical_minutes: number }
-type Hours = { current_osk: Minutes; recognized_external: Minutes; totals: Minutes }
+type PartAssessment = { training_required: boolean; minimum_minutes: number; remaining_minutes: number; exam_required: boolean }
+type Assessment = { theory: PartAssessment; practical: PartAssessment; exemption_basis_code: string | null; blockers: string[] }
+type Hours = { assessment?: Assessment; current_osk: Minutes; recognized_external: Minutes; totals: Minutes }
 type Attempt = { exam_part: 'theory' | 'practical'; status: string; has_passing_evidence?: boolean }
 const props = defineProps<{
   courseId: string
-  requirements: {
+  requirements?: {
     theory_training_required: boolean
     practical_training_required: boolean
     minimum_theory_minutes: number
@@ -21,6 +23,13 @@ const parts = [
   { key: 'practical', label: 'Praktyka', minutes: 'practical_minutes' },
 ] as const
 const hours = ref<Hours | null>(null)
+const assessment = computed(() => hours.value?.assessment)
+const blockerLabels: Record<string, string> = {
+  theory_minutes: 'Brakuje godzin teorii',
+  practical_minutes: 'Brakuje godzin praktyki',
+  theory_exam: 'Brak zaliczenia egzaminu teoretycznego',
+  practical_exam: 'Brak zaliczenia egzaminu praktycznego',
+}
 const attempts = ref<Attempt[] | null>(null)
 const hoursError = ref('')
 const examError = ref('')
@@ -29,7 +38,12 @@ const base = '/api/v1/course-enrollments/' + props.courseId
 async function loadHours(): Promise<void> {
   hoursError.value = ''
   try {
-    hours.value = (await api<Hours>(base + '/training-hours')).data
+    try {
+      hours.value = (await api<Hours>(base + '/training-hours?include_assessment=true')).data
+    } catch (error: unknown) {
+      if (!(error instanceof ApiError) || ![403, 409].includes(error.status)) throw error
+      hours.value = (await api<Hours>(base + '/training-hours')).data
+    }
   } catch (error: unknown) {
     hoursError.value = error instanceof ApiError && error.status === 403
       ? 'Brak dostępu do godzin szkolenia.'
@@ -53,9 +67,8 @@ function minutes(value: number): string {
 }
 
 function minimum(part: Attempt['exam_part']): number | null {
-  const rules = props.requirements
-  if (part === 'theory') return rules.theory_training_required ? rules.minimum_theory_minutes : null
-  return rules.practical_training_required ? rules.minimum_practical_minutes : null
+  const rules = assessment.value?.[part]
+  return rules?.training_required ? rules.minimum_minutes : null
 }
 
 const attemptLabels: Record<string, string> = {
@@ -77,9 +90,9 @@ function attemptLabel(row: Attempt): string {
 }
 
 const exams = computed(() => parts.map(part => {
-  const required = part.key === 'theory'
-    ? props.requirements.internal_theory_exam_required
-    : props.requirements.internal_practical_exam_required
+  const required = assessment.value?.[part.key].exam_required ?? (part.key === 'theory'
+    ? props.requirements?.internal_theory_exam_required
+    : props.requirements?.internal_practical_exam_required)
   // attemptsForCourse returns descending course_attempt_sequence.
   const rows = (attempts.value ?? []).filter(row => row.exam_part === part.key)
   const passed = rows.filter(confirmedPass).length
@@ -98,9 +111,16 @@ const exams = computed(() => parts.map(part => {
 
 const remaining = computed(() => exams.value.filter(part => part.outstanding).map(part => part.label))
 
+const inconsistent = computed(() => {
+  const snapshot = assessment.value
+  return snapshot && attempts.value && exams.value.some(part =>
+    part.outstanding !== snapshot.blockers.includes(part.key + '_exam'),
+  )
+})
+
 onMounted(() => {
   void loadHours()
-  void loadExams()
+  if (props.requirements) void loadExams()
 })
 </script>
 
@@ -125,10 +145,11 @@ onMounted(() => {
         <span>W tej szkole: {{ minutes(hours.current_osk[part.minutes]) }}</span>
         <span>Uznano z innych szkół: {{ minutes(hours.recognized_external[part.minutes]) }}</span>
         <span>Razem: {{ minutes(hours.totals[part.minutes]) }}</span>
-        <span v-if="minimum(part.key) === null">Szkolenie niewymagane</span>
+        <span v-if="!assessment">Ocena wymagań niedostępna</span>
+        <span v-else-if="minimum(part.key) === null">Szkolenie niewymagane</span>
         <template v-else>
           <span>Minimum: {{ minutes(minimum(part.key) ?? 0) }}</span>
-          <strong>Pozostało: {{ minutes(Math.max(0, (minimum(part.key) ?? 0) - hours.totals[part.minutes])) }}</strong>
+          <strong>Pozostało: {{ minutes(assessment[part.key].remaining_minutes) }}</strong>
         </template>
       </div>
     </div>
@@ -147,7 +168,35 @@ onMounted(() => {
     <p v-else>
       Pobieranie godzin…
     </p>
-    <h4>Egzaminy wewnętrzne</h4>
+    <template v-if="assessment">
+      <p v-if="assessment.exemption_basis_code">
+        Podstawa zwolnienia: {{ assessment.exemption_basis_code }}
+      </p>
+      <h4>Wymagania szkolenia i egzaminów</h4>
+      <p v-if="inconsistent">
+        Historia prób i ocena kursu różnią się. Otwórz ponownie szczegóły przed podjęciem decyzji.
+      </p>
+      <ul v-else-if="assessment.blockers.length">
+        <li
+          v-for="code in assessment.blockers"
+          :key="code"
+        >
+          {{ blockerLabels[code] ?? code }}
+        </li>
+      </ul>
+      <p v-else>
+        Spełniono wymagania godzinowe i egzaminacyjne. Zakończenie kursu wymaga osobnej decyzji.
+      </p>
+      <p
+        v-for="part in parts"
+        :key="part.key"
+      >
+        {{ part.label }} — egzamin {{ assessment[part.key].exam_required ? 'wymagany' : 'niewymagany' }}
+      </p>
+    </template>
+    <h4 v-if="requirements">
+      Historia egzaminów wewnętrznych
+    </h4>
     <template v-if="attempts">
       <p
         v-for="part in exams"
@@ -176,7 +225,7 @@ onMounted(() => {
         Ponów pobieranie prób
       </button>
     </div>
-    <p v-else>
+    <p v-else-if="requirements">
       Pobieranie prób…
     </p>
   </section>

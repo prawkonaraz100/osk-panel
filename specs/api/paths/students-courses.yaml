@@ -570,9 +570,11 @@ paths:
     get:
       tags: [Training]
       operationId: trainingHoursGet
+      description: Optional assessment additionally requires courses.view and exams.view scoped to this course. The projection is advisory and never changes the course stage.
       x-requirement-id: training_hours.get
       x-permission: training_sessions.view
       parameters:
+        - { name: include_assessment, in: query, required: false, schema: { type: boolean, default: false } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/CourseEnrollmentId' }
       responses:
         '200':

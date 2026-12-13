@@ -2870,6 +2870,30 @@ final class InternalExamCoreTest extends TestCase
         $this->assertCompletionStillOpen($course['id'], 2);
     }
 
+    public function test_training_assessment_requires_all_three_scopes_and_keeps_plain_hours_independent(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 120);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $hours = "/api/v1/course-enrollments/{$course['id']}/training-hours";
+        $url = $hours.'?include_assessment=true';
+        $this->withSession($session)->getJson($url)->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['organization']);
+        $this->withSession($session)->getJson($url)->assertOk()
+            ->assertJsonPath('assessment.theory.remaining_minutes', 60)
+            ->assertJsonPath('assessment.practical.remaining_minutes', 120)
+            ->assertJsonPath('assessment.blockers', ['theory_minutes', 'practical_minutes', 'theory_exam', 'practical_exam']);
+        foreach (['exams.view', 'courses.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, []);
+            $this->withSession($session)->getJson($url)->assertForbidden();
+            $this->withSession($session)->getJson($hours)->assertOk()->assertJsonMissingPath('assessment');
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $other = $this->examActor();
+        FoundationSchema::grant($other['membership_id'], 'training_sessions.view', ['organization']);
+        $this->withSession(['auth_session_id' => $other['session_id']])->getJson($url)->assertNotFound();
+    }
+
     public function test_failed_theory_retry_reconciles_course_history_filter_completion_and_consumption(): void
     {
         $actor = $this->examActor();
@@ -2890,6 +2914,8 @@ final class InternalExamCoreTest extends TestCase
         $fixtures = $this->examFixtures($actor, $course);
         $station = $this->station($actor);
         $session = ['auth_session_id' => $actor['session_id']];
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['organization']);
+        $assessment = "/api/v1/course-enrollments/{$course['id']}/training-hours?include_assessment=true";
         $filter = '/api/v1/students?internal_exam_not_passed=true';
         $history = "/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts";
         $failed = $this->completeTheoryAttempt($actor, $course, $station, false);
@@ -2897,6 +2923,10 @@ final class InternalExamCoreTest extends TestCase
         $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.id', $failed['attempt_id'])->assertJsonPath('0.status', 'failed');
         $this->withSession($session)->getJson($filter)->assertOk()->assertJsonPath('data.0.id', $course['student_id']);
+        $this->withSession($session)->getJson($assessment)->assertOk()
+            ->assertJsonPath('recognized_external.theory_minutes', 60)
+            ->assertJsonPath('assessment.theory.remaining_minutes', 0)
+            ->assertJsonPath('assessment.blockers', ['theory_exam']);
         $blocked = $this->captureDomainException(fn () => $courses->changeStage(
             $actor['session_id'],
             $course['id'],
@@ -2916,6 +2946,7 @@ final class InternalExamCoreTest extends TestCase
             ->assertJsonPath('0.has_passing_evidence', true)->assertJsonPath('1.has_passing_evidence', false)
             ->assertJsonPath('1.id', $failed['attempt_id'])->assertJsonPath('1.status', 'failed');
         $this->withSession($session)->getJson($filter)->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($assessment)->assertOk()->assertJsonPath('assessment.blockers', []);
         $completed = $courses->changeStage(
             $actor['session_id'],
             $course['id'],
