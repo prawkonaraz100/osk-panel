@@ -145,7 +145,7 @@ async function run(action: 'open' | 'apply' | 'create' | 'update' | 'delete') {
         Zastosowanie widoku czyści wyszukiwanie{{ area === 'leads' ? ' oraz kod źródła' : '' }}.
       </small>
     </fieldset>
-    <span role="status">{{ message }}</span>
+    <span aria-live="polite">{{ message }}</span>
   </section>
 </template>
 
