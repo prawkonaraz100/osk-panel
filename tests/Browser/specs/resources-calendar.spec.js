@@ -2147,4 +2147,9 @@ test('calendar mobile agenda, keyboard period navigation and retryable loading e
   await page.getByTestId('calendar-load-error').getByRole('button', { name: /Ponów ładowanie kalendarza/ }).click()
   expect((await retry).status()).toBe(200)
   await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
