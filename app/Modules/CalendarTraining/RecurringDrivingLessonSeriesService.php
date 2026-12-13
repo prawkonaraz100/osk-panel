@@ -42,6 +42,8 @@ final class RecurringDrivingLessonSeriesService
                 if ($occurrenceStart->format('H:i') !== $start->format('H:i')
                     || $occurrenceEnd->format('H:i') !== $end->format('H:i')
                     || $occurrenceStart->toDateString() !== $occurrenceEnd->toDateString()
+                    || ! $this->isUniqueWarsawMinute($occurrenceStart)
+                    || ! $this->isUniqueWarsawMinute($occurrenceEnd)
                     || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
                     throw ResourceDomainException::rule('A weekly occurrence falls on an invalid local time or daylight-saving boundary; schedule that date separately.');
                 }
@@ -60,4 +62,26 @@ final class RecurringDrivingLessonSeriesService
             return ['created' => $created, 'weeks' => $weeks];
         });
     }
+    private function isUniqueWarsawMinute(CarbonImmutable $instant): bool
+    {
+        $zone = new \\DateTimeZone('Europe/Warsaw');
+        $local = $instant->format('Y-m-d H:i');
+        $wallClock = \\DateTimeImmutable::createFromFormat('!Y-m-d H:i', $local, new \\DateTimeZone('UTC'));
+        if ($wallClock === false) {
+            return false;
+        }
+
+        $transitions = $zone->getTransitions($wallClock->getTimestamp() - 86400, $wallClock->getTimestamp() + 86400) ?: [];
+        $offsets = array_unique(array_map(static fn (array $transition): int => (int) $transition['offset'], $transitions));
+        $matches = 0;
+        foreach ($offsets as $offset) {
+            $candidate = (new \\DateTimeImmutable('@'.($wallClock->getTimestamp() - $offset)))->setTimezone($zone);
+            if ($candidate->format('Y-m-d H:i') === $local) {
+                $matches++;
+            }
+        }
+
+        return $matches === 1;
+    }
+
 }
