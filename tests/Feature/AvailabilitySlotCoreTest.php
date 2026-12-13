@@ -511,6 +511,64 @@ final class AvailabilitySlotCoreTest extends TestCase
             ->assertOk()->assertHeader('ETag', '"v2"');
     }
 
+    public function test_student_availability_filter_excludes_slots_with_current_student_or_resource_claims(): void
+    {
+        $fixture = $this->fixture();
+        $sessionId = $fixture['actor']['session_id'];
+        $organizationId = $fixture['actor']['organization_id'];
+        $otherStudent = app(StudentService::class)->create(
+            $sessionId,
+            ['first_name' => 'Piotr', 'last_name' => 'Wolny', 'pesel' => '99010112345', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        $otherInstructor = app(StaffService::class)->create(
+            $sessionId,
+            [
+                'email' => 'availability.other.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+                'first_name' => 'Adam',
+                'last_name' => 'Drugi',
+                'staff_type_codes' => ['Instructor'],
+                'category_ids' => [],
+                'location_ids' => [],
+            ],
+            (string) Str::uuid7(),
+        );
+
+        $studentConflictSlot = $this->slots()->create($sessionId, [
+            ...$this->slotPayload($otherInstructor['id']),
+            'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00',
+        ], (string) Str::uuid7());
+
+        app(TrainingSessionService::class)->create($sessionId, $fixture['course']['id'], [
+            'session_type' => 'practical',
+            'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00',
+            'instructor_id' => $fixture['instructor']['id'],
+        ], (string) Str::uuid7());
+
+        $studentFiltered = $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-11T00:00:00%2B02:00&to=2026-09-12T00:00:00%2B02:00&student_id='.$fixture['student']['id']);
+        $studentFiltered->assertOk()->assertJsonCount(0);
+
+        $otherStudentFiltered = $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-11T00:00:00%2B02:00&to=2026-09-12T00:00:00%2B02:00&student_id='.$otherStudent['id']);
+        $otherStudentFiltered->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.id', $studentConflictSlot['id']);
+
+        $foreign = FoundationSchema::actor();
+        $foreignStudent = app(StudentService::class)->create(
+            $foreign['session_id'],
+            ['first_name' => 'Obcy', 'last_name' => 'Kursant', 'pesel' => '88010112345', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?student_id='.$foreignStudent['id'])
+            ->assertNotFound();
+
+        $this->assertSame($organizationId, DB::table('availability_slots')->where('id', $studentConflictSlot['id'])->value('organization_id'));
+    }
+
     public function test_learner_publication_preflight_requires_category_and_does_not_mutate_slot(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-09-10T10:00:00+02:00'));
