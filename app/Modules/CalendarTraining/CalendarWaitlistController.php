@@ -65,7 +65,7 @@ final class CalendarWaitlistController
         return DB::transaction(function () use ($membership, $input, $request): JsonResponse {
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
             $existing = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
-                ->where('student_id', $input['student_id'])->whereIn('status', ['waiting','offered'])->exists();
+                ->where('student_id', $input['student_id'])->whereIn('status', ['waiting', 'offered'])->exists();
             if ($existing) {
                 throw ValidationException::withMessages(['student_id' => ['Kursant ma już aktywne zgłoszenie oczekujące.']]);
             }
