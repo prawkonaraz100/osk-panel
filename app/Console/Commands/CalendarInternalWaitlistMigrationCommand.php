@@ -107,12 +107,11 @@ final class CalendarInternalWaitlistMigrationCommand extends Command
                 ]);
                 ControlledMigrationContext::enter($phase, $activeNode, $plan->executionIdentity());
                 try {
-                    $exit = Artisan::call('migrate', [
+                    $exit = $this->call('migrate', [
                         '--path' => dirname($step['migration_file']),
                         '--force' => (bool) $this->option('force'),
                         '-v' => 3,
                     ]);
-                    $this->output->write(Artisan::output());
                 } finally {
                     ControlledMigrationContext::leave();
                 }
