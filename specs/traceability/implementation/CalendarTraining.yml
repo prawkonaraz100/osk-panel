@@ -242,3 +242,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue mounted in CalendarWorkspace
     acceptance_test: Tests\\Feature\\DrivingScheduleProposalCoreTest and Browser resources-calendar.spec.js office generator preview/explicit acceptance scenario
     status: IMPLEMENTED
+
+  - evidence: docs/243-calendar-mobile-accessible-ux.md
+    requirement: calendar supports a readable mobile month agenda, keyboard period navigation, retryable calendar/reference loading errors, explicit empty states, stale-response protection and date-indexed rendering
+    domain_data: calendar events + students + staff + vehicles + locations
+    api_use_case: calendar.events.list + calendar reference lists
+    permission: existing tenant-scoped calendar permissions; no new grants
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue mobile agenda and loading/error states
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js mobile agenda, keyboard navigation, error retry and empty-state scenario
+    status: IMPLEMENTED
