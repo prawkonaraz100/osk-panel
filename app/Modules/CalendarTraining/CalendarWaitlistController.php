@@ -278,6 +278,29 @@ final class CalendarWaitlistController
         return response()->json($result['body'], $result['status']);
     }
 
+    public function close(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        return DB::transaction(function () use ($membership, $entryId, $request): JsonResponse {
+            $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)->lockForUpdate()->first();
+            if ($entry === null) {
+                abort(404);
+            }
+            if (! in_array($entry->status, ['waiting','offered'], true)) {
+                throw ValidationException::withMessages(['status' => ['Zgłoszenie jest już zamknięte.']]);
+            }
+            $before = (array) $entry;
+            DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
+                'status' => 'cancelled', 'assigned_slot_id' => null, 'assigned_by_membership_id' => null,
+                'assigned_at' => null, 'closed_at' => now(), 'updated_at' => now(),
+            ]);
+            $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
+            $this->event($membership, $entryId, 'cancelled', $before, $after, $request);
+
+            return response()->json($after);
+        });
+    }
+
     /**
      * @return \Illuminate\Database\Query\Builder
      */
@@ -302,29 +325,6 @@ final class CalendarWaitlistController
                             ->orWhereColumn('claims.location_id', 'availability_slots.location_id');
                     });
             });
-    }
-
-    public function close(Request $request, string $entryId): JsonResponse
-    {
-        $membership = $this->membership($request);
-        return DB::transaction(function () use ($membership, $entryId, $request): JsonResponse {
-            $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)->lockForUpdate()->first();
-            if ($entry === null) {
-                abort(404);
-            }
-            if (! in_array($entry->status, ['waiting','offered'], true)) {
-                throw ValidationException::withMessages(['status' => ['Zgłoszenie jest już zamknięte.']]);
-            }
-            $before = (array) $entry;
-            DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
-                'status' => 'cancelled', 'assigned_slot_id' => null, 'assigned_by_membership_id' => null,
-                'assigned_at' => null, 'closed_at' => now(), 'updated_at' => now(),
-            ]);
-            $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
-            $this->event($membership, $entryId, 'cancelled', $before, $after, $request);
-
-            return response()->json($after);
-        });
     }
 
     /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */

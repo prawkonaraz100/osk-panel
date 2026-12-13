@@ -9,17 +9,28 @@ use RecursiveIteratorIterator;
 final class Stage5CalendarInternalWaitlistMigrationPlan
 {
     public const PLAN_IDENTITY = 'f3a5a9b5b3f84d5a9e3f2a4d6c8b1e0f7a9c5d3b2e4f6081a3c5e7d9b0f2a4c6';
+
     public const EXECUTION_IDENTITY = 'a1c3e5f7092b4d6f8a0c2e4f6b8d1a3c5e7f902b4d6a8c0e2f4b6d8a1c3e5f70';
 
+
     private const PLAN_FILE = 'database/migration-plan/stage5-calendar-internal-waitlist-plan.json';
+
     private const PLAN_BLOB = 'c41f7b9289fb7bb033559d0ae55799edcbb7472f';
+
     private const REGISTRY_FILE = 'database/migration-plan/stage5-calendar-internal-waitlist-implementations.json';
+
     private const REGISTRY_BLOB = '56f60b284c4fc786226a750f644d641664165a5f';
+
     private const AUTHORITY_FILE = 'specs/database/calendar-internal-waitlist-migration-extension.yml';
+
     private const AUTHORITY_BLOB = '2be02a963340484400798b942fed0fb505aca676';
+
     private const ROOT = 'database/migrations/stage5/calendar-internal-waitlist';
+
     private const NODE = 'S5CAL-WAITLIST';
+
     private const PHASES = ['preflight', 'expand', 'validate'];
+
 
     /** @var array<string,mixed> */
     private array $registry;
