@@ -7,6 +7,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\LearningAccess\LicenseService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Security\SensitiveIdentifierCrypto;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -61,8 +62,22 @@ final class StudentService
             });
         }
 
-        if ($categories !== [] || $stages !== []) {
-            $query->whereExists(function ($sub) use ($categories, $stages): void {
+        if ($internalExamNotPassed) {
+            foreach (['courses.view', 'exams.view'] as $permission) {
+                $scope = $this->scopeAuthorizer->visibility($sessionId, $permission);
+                if (! $scope['unrestricted']) {
+                    $query->whereIn('students.id', $scope['student_ids']);
+                }
+            }
+            foreach (['training_requirement_profiles', 'internal_exam_attempts', 'internal_exam_results'] as $table) {
+                if (! Schema::hasTable($table)) {
+                    throw ResourceDomainException::rule('Internal exam filter unavailable.');
+                }
+            }
+        }
+
+        if ($categories !== [] || $stages !== [] || $internalExamNotPassed) {
+            $query->whereExists(function ($sub) use ($categories, $stages, $internalExamNotPassed): void {
                 $sub->selectRaw('1')
                     ->from('course_enrollments as c')
                     ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
@@ -74,16 +89,9 @@ final class StudentService
                 if ($stages !== []) {
                     $sub->whereIn('c.training_stage', $stages);
                 }
-            });
-        }
-
-        if ($internalExamNotPassed && Schema::hasTable('internal_exam_attempts')) {
-            $query->whereNotExists(function ($sub): void {
-                $sub->selectRaw('1')
-                    ->from('internal_exam_attempts as e')
-                    ->whereColumn('e.student_id', 'students.id')
-                    ->whereColumn('e.organization_id', 'students.organization_id')
-                    ->where('e.status', 'passed');
+                if ($internalExamNotPassed) {
+                    $this->requireExamGap($sub);
+                }
             });
         }
 
@@ -606,5 +614,35 @@ final class StudentService
             'created_at' => (string) ($data['created_at'] ?? ''),
             'version' => (int) ($data['version'] ?? 0),
         ];
+    }
+
+    private function requireExamGap(Builder $courses): void
+    {
+        $courses->join('training_requirement_profiles as p', function ($join): void {
+            $join->on('p.organization_id', '=', 'c.organization_id')
+                ->on('p.course_enrollment_id', '=', 'c.id')
+                ->on('p.requirements_revision', '=', 'c.requirements_revision');
+        })->whereNull('p.superseded_at')
+            ->whereNull('c.cancelled_at')
+            ->whereNull('c.completed_at')
+            ->where(static function (Builder $parts): void {
+                foreach (['theory', 'practical'] as $part) {
+                    $parts->orWhere(static function (Builder $missing) use ($part): void {
+                        $missing->where('p.internal_'.$part.'_exam_required', true)
+                            ->whereNotExists(static function (Builder $passed) use ($part): void {
+                                $passed->selectRaw('1')->from('internal_exam_attempts as a')
+                                    ->join('internal_exam_results as r', function ($join): void {
+                                        $join->on('r.organization_id', '=', 'a.organization_id')
+                                            ->on('r.internal_exam_attempt_id', '=', 'a.id');
+                                    })
+                                    ->whereColumn('a.organization_id', 'c.organization_id')
+                                    ->whereColumn('a.course_enrollment_id', 'c.id')
+                                    ->where('a.exam_part', $part)
+                                    ->where('a.status', 'passed')
+                                    ->where('r.passed', true);
+                            });
+                    });
+                }
+            });
     }
 }
