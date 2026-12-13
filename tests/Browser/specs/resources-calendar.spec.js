@@ -1603,3 +1603,51 @@ test('weekly instructor planner groups lessons by instructor and starts a prefil
   await drivingLessonFilter.check()
   await expect(column.getByText('Jazda z grafiku instruktora')).toBeVisible()
 })
+
+
+test('instructor planner drag-reschedules a planned lesson with versioned conflict validation and copies without history', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-drag-edit-copy')
+  const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia', '10:00')
+  await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+  const board = page.getByTestId('instructor-week-board')
+  const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+  const source = column.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do przesunięcia' })
+  await expect(source).toHaveAttribute('draggable', 'true')
+  const targetDay = column.locator('.instructor-week-day').nth(2)
+  await source.dragTo(targetDay)
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
+  const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const updated = await updatePending
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect(updated.headers()['etag']).toBe('"v2"')
+  expect(await updated.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
+  await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
+
+  await editor.getByLabel('Rozpoczęcie').fill('2026-09-16T13:00')
+  await editor.getByLabel('Zakończenie').fill('2026-09-16T14:00')
+  const copyPending = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await editor.getByRole('button', { name: 'Kopiuj jazdę' }).click()
+  const copied = await copyPending
+  expect(copied.status()).toBe(201)
+  expect(copied.request().headers()['idempotency-key']).toBeTruthy()
+  const copy = await copied.json()
+  expect(copy).toMatchObject({
+    course_enrollment_id: lesson.course_enrollment_id,
+    student_id: lesson.student_id,
+    instructor_id: lesson.instructor_id,
+    vehicle_id: lesson.vehicle_id,
+    location_id: lesson.location_id,
+    status: 'planned',
+    version: 1,
+  })
+  expect(copy.id).not.toBe(lesson.id)
+  await expect(editor.getByRole('status')).toContainText('Historia obecności, rozliczenia i statusy nie zostały skopiowane')
+  await editor.getByRole('button', { name: 'Zamknij' }).click()
+  await page.getByTestId('calendar-search').fill('Jazda do przesunięcia')
+  await expect(board.getByText('Jazda do przesunięcia')).toBeVisible()
+  await expect(board.getByText('Kalendarzowa')).toHaveCount(0)
+})
