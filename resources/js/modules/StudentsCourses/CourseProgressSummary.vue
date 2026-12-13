@@ -4,7 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 
 type Minutes = { theory_minutes: number; practical_minutes: number }
 type Hours = { current_osk: Minutes; recognized_external: Minutes; totals: Minutes }
-type Attempt = { exam_part: 'theory' | 'practical'; status: string }
+type Attempt = { exam_part: 'theory' | 'practical'; status: string; has_passing_evidence?: boolean }
 const props = defineProps<{
   courseId: string
   requirements: {
@@ -67,19 +67,29 @@ const attemptLabels: Record<string, string> = {
   technical_abort: 'Przerwany technicznie',
 }
 
+function confirmedPass(row: Attempt): boolean {
+  return row.status === 'passed' && row.has_passing_evidence === true
+}
+
+function attemptLabel(row: Attempt): string {
+  if (row.status === 'passed' && !confirmedPass(row)) return 'Brak potwierdzenia wyniku'
+  return attemptLabels[row.status] ?? 'Status do sprawdzenia'
+}
+
 const exams = computed(() => parts.map(part => {
   const required = part.key === 'theory'
     ? props.requirements.internal_theory_exam_required
     : props.requirements.internal_practical_exam_required
   // attemptsForCourse returns descending course_attempt_sequence.
   const rows = (attempts.value ?? []).filter(row => row.exam_part === part.key)
-  const passed = rows.filter(row => row.status === 'passed').length
+  const passed = rows.filter(confirmedPass).length
   const failed = rows.filter(row => row.status === 'failed').length
   const latest = rows[0]
-  const lastLabel = latest ? attemptLabels[latest.status] ?? 'Status do sprawdzenia' : 'Brak podejścia'
+  const lastLabel = latest ? attemptLabel(latest) : 'Brak podejścia'
   const status = !required ? 'Niewymagany' : passed > 0 ? 'Zdany' : lastLabel
   return {
     ...part,
+    inconsistent: rows.some(row => row.status === 'passed' && !confirmedPass(row)),
     outstanding: required && passed === 0,
     summary: status + ' · Próby: ' + rows.length + ' · Zdane: ' + passed + ' · Niezdane: ' + failed,
     latest: latest && status !== lastLabel ? lastLabel : null,
@@ -145,12 +155,13 @@ onMounted(() => {
       >
         {{ part.label }} — {{ part.summary }}
         <span v-if="part.latest"> · Ostatnia próba: {{ part.latest }}</span>
+        <span v-if="part.inconsistent"> · Sprawdź zgodność próby z wynikiem przed kolejnym podejściem.</span>
       </p>
       <p>
-        <strong>Do zdania według statusów prób: {{ remaining.join(', ') || 'brak' }}</strong>
+        <strong>Pozostałe wymagane części egzaminu: {{ remaining.join(', ') || 'brak' }}</strong>
       </p>
       <p class="module-note">
-        Zestawienie według statusów prób, w tym prób niezakończonych. Przy zakończeniu kursu system ponownie sprawdzi wymagania i wyniki.
+        Liczba prób obejmuje też próby niezakończone. Zaliczenie wymaga potwierdzonego wyniku. Przy zakończeniu kursu system ponownie sprawdzi wymagania i wyniki.
       </p>
     </template>
     <div v-else-if="examError">
