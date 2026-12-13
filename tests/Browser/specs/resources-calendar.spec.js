@@ -1658,6 +1658,36 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
 })
 
 
+test('driving lesson form previews overlapping student, instructor, vehicle and location claims without reserving them', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'resource-preflight')
+  await createLesson(page, fixture, 'Zajęta jazda', '10:00')
+
+  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Kandydat kolizyjny')
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Godzina *').fill('10:30')
+  await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
+
+  const preview = dialog.getByTestId('calendar-resource-preflight')
+  await expect(preview).toContainText('Wykryto 4 nakładających się zajętości')
+  await expect(preview).toContainText('Kursant')
+  await expect(preview).toContainText('Instruktor')
+  await expect(preview).toContainText('Pojazd')
+  await expect(preview).toContainText('Lokalizacja')
+  await expect(preview).toContainText('nie rezerwacja ani gwarancja dostępności')
+  await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeEnabled()
+
+  const projection = await getJson(page, '/api/v1/calendar/events')
+  expect(projection.filter(item => item.name === 'Zajęta jazda')).toHaveLength(1)
+  expect(projection.filter(item => item.name === 'Kandydat kolizyjny')).toHaveLength(0)
+})
+
 test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'daily-print-plan')
