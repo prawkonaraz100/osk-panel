@@ -972,6 +972,46 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_office_access_matrix_in_existing_school_does_not_infer_crm_access_from_other_duties(): void
+    {
+        $owner = FoundationSchema::actor();
+        $sales = '/api/v1/sales/leads?q=Kowalska';
+        $report = '/api/v1/sales/report';
+        $this->withSession(['auth_session_id' => $owner['session_id']])->getJson($sales)->assertForbidden();
+        FoundationSchema::grant($owner['membership_id'], 'sales_leads.create', ['organization']);
+        app(SalesLeadService::class)->create($owner['session_id'], [
+            'first_name' => 'Ewa', 'last_name' => 'Kowalska', 'phone' => '500333222',
+        ], (string) Str::uuid7());
+        $org = $owner['organization_id'];
+        // Explicit synthetic grants describe test cases, not production role defaults.
+        foreach ([
+            'office' => ['sales_leads.view', 'sales_lead_tasks.view'],
+            'instructor' => ['students.view', 'courses.view'],
+            'accounting' => ['student_finance.view'],
+        ] as $role => $permissions) {
+            $member = FoundationSchema::member($org);
+            $id = (string) Str::uuid7();
+            DB::table('auth_sessions')->insert([
+                'id' => $id, 'organization_membership_id' => $member,
+                'user_id' => DB::table('organization_memberships')->where('id', $member)->value('user_id'),
+                'token_or_framework_session_hash' => hash('sha256', $id), 'created_at' => now(),
+            ]);
+            $session = ['auth_session_id' => $id];
+            $this->withSession($session)->getJson($sales)->assertForbidden();
+            foreach ($permissions as $permission) {
+                FoundationSchema::grant($member, $permission, [$role === 'instructor' ? 'assigned_students' : 'organization']);
+            }
+            if ($role === 'office') {
+                $this->withSession($session)->getJson($sales)->assertOk()->assertJsonPath('meta.total', 1);
+                $this->withSession($session)->getJson($report)->assertOk()->assertJsonPath('total', 1);
+                FoundationSchema::grant($member, 'sales_leads.view', []);
+            }
+            $this->withSession($session)->getJson($sales)->assertForbidden()->assertJsonMissingPath('data');
+            $this->withSession($session)->getJson($report)->assertForbidden()->assertJsonMissingPath('total');
+            $this->withSession($session)->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 0);
+        }
+    }
+
     public function test_new_sales_permissions_are_default_deny(): void
     {
         $actor = FoundationSchema::actor(false);

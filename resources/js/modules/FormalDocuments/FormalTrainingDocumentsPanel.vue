@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ApiError, api } from '../ResourcesCore/api'
+import { ApiError, api, officeContextChanged, officeHeaders } from '../ResourcesCore/api'
 
 type DocumentType = 'training_record_card' | 'theory_delivery_journal'
 type DocumentMode = 'paper' | 'electronic'
@@ -426,7 +426,7 @@ async function downloadPdf(document: FormalDocument | null): Promise<void> {
   try {
     const response = await fetch(`/api/v1/formal-training-documents/${document.id}/file`, {
       credentials: 'same-origin',
-      headers: { Accept: 'application/pdf' },
+      headers: { Accept: 'application/pdf', ...officeHeaders() },
     })
     if (!response.ok) {
       throw new Error(await safeResponseMessage(response))
@@ -459,7 +459,8 @@ async function fileSha256(file: File): Promise<string> {
 
 async function safeResponseMessage(response: Response): Promise<string> {
   try {
-    const payload = await response.json() as { error?: { message?: string } }
+    const payload = await response.json() as { error?: { code?: string; message?: string } }
+    if (payload.error?.code === 'OFFICE_CONTEXT_CHANGED') officeContextChanged.value = true
     if (payload.error?.message) return payload.error.message
   } catch {
     // Keep the safe generic fallback.

@@ -48,6 +48,11 @@ function unauthenticatedLoginUrl(): string | null {
   return '/login?return_url=' + encodeURIComponent(returnUrl)
 }
 
+export function officeHeaders(): Record<string, string> {
+  const context = document.querySelector<HTMLMetaElement>('meta[name="office-context"]')?.content
+  return context ? { 'X-Office-Context': context } : {}
+}
+
 export async function api<T>(
   path: string,
   init: RequestInit & { idempotent?: boolean } = {},
@@ -55,9 +60,8 @@ export async function api<T>(
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   headers.set('X-Request-Id', uuid())
-  const context = document.querySelector<HTMLMetaElement>('meta[name="office-context"]')?.content
-  if (context && path.startsWith('/api/v1/') && !path.startsWith('/api/v1/auth/')) {
-    headers.set('X-Office-Context', context)
+  if (path.startsWith('/api/v1/') && !path.startsWith('/api/v1/auth/')) {
+    for (const [name, value] of Object.entries(officeHeaders())) headers.set(name, value)
   }
 
   if (init.body !== undefined) {

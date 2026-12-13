@@ -47,6 +47,17 @@ final class OrganizationFinancialReportTest extends TestCase
                 FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
             }
 
+            $url = '/api/v1/organization/financial-report?from=2027-01-01&to=2027-01-31';
+            $session = ['auth_session_id' => $actor['session_id']];
+            $this->withSession($session)->getJson($url)->assertOk();
+            $this->withSession($session)->getJson($url, ['X-Office-Context' => str_repeat('0', 64)])
+                ->assertStatus(409)->assertJsonPath('error.code', 'OFFICE_CONTEXT_CHANGED');
+            foreach (['organization_expenses.view', 'student_finance.view'] as $required) {
+                FoundationSchema::grant($actor['membership_id'], $required, []);
+                $this->withSession($session)->getJson($url)->assertForbidden();
+                FoundationSchema::grant($actor['membership_id'], $required, ['organization']);
+            }
+
             $student = app(StudentService::class)->create($actor['session_id'], [
                 'first_name' => 'Anna',
                 'last_name' => 'Raportowa',

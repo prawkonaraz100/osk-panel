@@ -148,6 +148,28 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->assertNull(DB::table('notifications')->where('id', $ownNotification)->value('read_at'));
     }
 
+    public function test_finance_notice_replay_requires_current_permission_and_school_switch(): void
+    {
+        $actor = FoundationSchema::actor(false);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $notice = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.finance'), null, 'finance.payment_due');
+        $settings = DB::table('organization_settings')->where('organization_id', $actor['organization_id']);
+        $settings->update(['preferences' => json_encode(['finance_reminders' => ['enabled' => true]], JSON_THROW_ON_ERROR)]);
+        $url = "/api/v1/notifications/{$notice}/read";
+        $key = ['Idempotency-Key' => (string) Str::uuid7()];
+        $this->withSession($session)->postJson($url, [], $key)->assertNotFound();
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.view', ['organization']);
+        $saved = $this->withSession($session)->postJson($url, [], $key)->assertOk()->json();
+        $this->withSession($session)->postJson($url, [], $key)->assertExactJson($saved);
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
+        $this->withSession($session)->getJson('/api/v1/notifications')->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->postJson($url, [], $key)->assertNotFound()->assertJsonMissingPath('payload');
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.view', ['organization']);
+        $settings->update(['preferences' => '{}']);
+        $this->withSession($session)->postJson($url, [], $key)->assertNotFound()->assertJsonMissingPath('payload');
+        $this->assertSame($saved['read_at'], DB::table('notifications')->where('id', $notice)->value('read_at'));
+    }
+
     public function test_booking_notices_respect_both_switches_without_hiding_other_notifications(): void
     {
         $actor = FoundationSchema::actor();
@@ -172,6 +194,8 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson("/api/v1/notifications/{$notice}/read")->assertOk();
         $this->assertNotNull(DB::table('notifications')->where('id', $notice)->value('read_at'));
+        config(['learner_booking.enabled' => false]);
+        $this->postJson("/api/v1/notifications/{$notice}/read")->assertNotFound()->assertJsonMissingPath('payload');
     }
 
     public function test_instructor_preferences_are_independent_per_membership_and_notice_type(): void

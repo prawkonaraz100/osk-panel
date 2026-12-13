@@ -225,6 +225,7 @@ paths:
     post:
       tags: [Dashboard]
       operationId: notificationsMarkRead
+      description: Recheck recipient and current booking and finance visibility before returning even an idempotent replay.
       x-requirement-id: notifications.mark_read
       x-permission: active_membership_own_notification
       parameters:

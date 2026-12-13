@@ -61,4 +61,11 @@ changed_scope:
     ui: NOT_APPLICABLE_RUNTIME_API_GATE
     acceptance_test: Tests\\Feature\\AuditLogRuntimeTest::test_audit_log_projection_is_tenant_scoped_filtered_and_does_not_serialize_raw_payloads + Tests\\Feature\\AuditLogRuntimeTest::test_audit_log_projection_requires_explicit_organization_audit_permission
     status: IMPLEMENTED
-
+  - evidence: docs/osk-crm-release-review.md + specs/api/paths/commerce-dashboard.yaml
+    requirement: A37 current recipient and feature checks on notification read replay
+    domain_data: existing membership, organization settings and notifications
+    api_use_case: notifications.mark_read
+    permission: exact recipient and current booking visibility or finance scope where applicable
+    ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
+    acceptance_test: DashboardNotificationCoreTest, SalesCrmLeadsApiCoreTest, FormalTrainingDocumentRuntimeTest and OrganizationFinancialReportTest
+    status: IMPLEMENTED

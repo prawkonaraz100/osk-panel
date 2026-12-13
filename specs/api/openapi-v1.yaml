@@ -15,7 +15,7 @@ info:
     frozen pending authoritative PWPW guidance and the provider payment webhook is an
     unimplemented external-provider boundary. Current physical bindings live in
     `routes/web.php`; current status authority lives in `specs/current-project-status.yml`.
-    The sales and student workspaces send X-Office-Context on resource requests.
+    The dashboard, finance report, sales and student workspaces send X-Office-Context on resource requests including formal PDF downloads.
     This optional precondition identifies the membership and authorization version
     at page load. A stale context returns 409, inactive membership returns 403
     (OFFICE_CONTEXT_CHANGED). It never grants access or selects an organization.

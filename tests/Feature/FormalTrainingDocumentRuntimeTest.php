@@ -120,6 +120,14 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
             ->assertOk();
         $this->assertSame('fresh', $fresh->json('freshness'));
         $this->assertSame($documentId, $fresh->json('latest_document.id'));
+
+        $file = "/api/v1/formal-training-documents/{$documentId}/file";
+        $session = ['auth_session_id' => $actor['session_id']];
+        $this->withSession($session)->getJson($file, ['X-Office-Context' => str_repeat('0', 64)])
+            ->assertStatus(409)->assertJsonPath('error.code', 'OFFICE_CONTEXT_CHANGED');
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.download', []);
+        $this->withSession($session)->getJson($file)->assertForbidden();
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'formal_document.downloaded')->count());
     }
 
     public function test_compatibility_initializes_v1_on_a_new_database_and_preserves_issued_pdf(): void
