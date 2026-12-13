@@ -93,6 +93,14 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             ->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/calendar/driving-lessons/series', $dst);
         $invalidDst->assertUnprocessable();
+
+        $autumn = $this->payload($fixture, 2);
+        $autumn['starts_at'] = '2026-10-18T02:30:00+02:00';
+        $autumn['ends_at'] = '2026-10-18T03:30:00+02:00';
+        $invalidAutumn = $this->withSession(['auth_session_id' => $session])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/series', $autumn);
+        $invalidAutumn->assertUnprocessable();
         $this->assertSame(0, DB::table('training_sessions')->count());
         $this->assertSame(0, DB::table('calendar_resource_claims')->count());
     }
