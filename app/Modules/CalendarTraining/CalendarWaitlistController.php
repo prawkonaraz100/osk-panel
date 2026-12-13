@@ -302,9 +302,6 @@ final class CalendarWaitlistController
         });
     }
 
-    /**
-     * @return Builder
-     */
     private function availableSlotsQuery(string $organizationId, string $studentId): Builder
     {
         return DB::table('availability_slots')

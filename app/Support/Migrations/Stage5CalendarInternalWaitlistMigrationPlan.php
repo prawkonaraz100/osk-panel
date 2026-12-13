@@ -134,6 +134,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
     {
         $this->assert(is_file(base_path($path)), 'Missing registered calendar waitlist file: '.$path);
         $bytes = (string) file_get_contents(base_path($path));
+
         return sha1('blob '.strlen($bytes)."\0".$bytes);
     }
 
