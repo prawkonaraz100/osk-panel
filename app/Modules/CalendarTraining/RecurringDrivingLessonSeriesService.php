@@ -84,5 +84,4 @@ final class RecurringDrivingLessonSeriesService
 
         return $matches === 1;
     }
-
 }
