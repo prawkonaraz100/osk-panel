@@ -11,6 +11,8 @@ return new class extends Migration
     {
         ControlledMigrationContext::assertActive('expand', 'S5CAL-WAITLIST');
 
+        try {
+
         if (DB::connection()->getDriverName() !== 'pgsql' || Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events')) {
             throw new LogicException('Calendar waitlist expand requires PostgreSQL and absent target tables.');
         }
@@ -163,6 +165,10 @@ SQL);
 
         if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
             throw new LogicException('Calendar waitlist expand postcondition failed.');
+        }
+        } catch (Throwable $exception) {
+            fwrite(STDERR, 'Stage-5 calendar waitlist expand root cause: '.$exception->getMessage().PHP_EOL);
+            throw $exception;
         }
     }
 
