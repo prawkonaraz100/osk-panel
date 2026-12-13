@@ -189,29 +189,30 @@ function statusLabel(status: Entry['status']): string {
 
 <template>
   <section
-      class="waitlist-panel" aria-labelledby="calendar-waitlist-title"
-      data-testid="calendar-waitlist"
-    >
+    class="waitlist-panel"
+    aria-labelledby="calendar-waitlist-title"
+    data-testid="calendar-waitlist"
+  >
     <header class="waitlist-header">
       <div>
         <span class="waitlist-kicker">
-      Obsługa biura
-    </span>
+          Obsługa biura
+        </span>
         <h2 id="calendar-waitlist-title">
-      Kolejka oczekujących
-    </h2>
+          Kolejka oczekujących
+        </h2>
         <p>
-      FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.
-    </p>
+          FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.
+        </p>
       </div>
       <button
-      class="waitlist-button"
-      type="button"
-      :disabled="loading"
-      @click="loadEntries"
-    >
-      Odśwież
-    </button>
+        class="waitlist-button"
+        type="button"
+        :disabled="loading"
+        @click="loadEntries"
+      >
+        Odśwież
+      </button>
     </header>
 
     <p
@@ -229,65 +230,72 @@ function statusLabel(status: Entry['status']): string {
       {{ notice }}
     </p>
 
-    <form class="waitlist-form" @submit.prevent="saveEntry">
-      <label>Kursant
+    <form
+      class="waitlist-form"
+      @submit.prevent="saveEntry"
+    >
+      <label>
+        Kursant
         <select
-      v-model="studentId"
-      required
-      :disabled="saving || students.length === 0"
-    >
+          v-model="studentId"
+          required
+          :disabled="saving || students.length === 0"
+        >
           <option value="">
-      Wybierz kursanta
-    </option>
+            Wybierz kursanta
+          </option>
           <option
-      v-for="student in students"
-      :key="student.id"
-      :value="student.id"
-    >
+            v-for="student in students"
+            :key="student.id"
+            :value="student.id"
+          >
             {{ student.first_name }} {{ student.last_name }}
           </option>
         </select>
       </label>
-      <label>Preferowany termin od
+      <label>
+        Preferowany termin od
         <input
-      v-model="preferredFrom"
-      type="datetime-local"
-      :disabled="saving"
-    >
+          v-model="preferredFrom"
+          type="datetime-local"
+          :disabled="saving"
+        >
       </label>
-      <label>Preferowany termin do
+      <label>
+        Preferowany termin do
         <input
-      v-model="preferredUntil"
-      type="datetime-local"
-      :disabled="saving"
-    >
+          v-model="preferredUntil"
+          type="datetime-local"
+          :disabled="saving"
+        >
       </label>
-      <label class="waitlist-note">Notatka
+      <label class="waitlist-note">
+        Notatka
         <input
-      v-model="note"
-      type="text"
-      maxlength="1000"
-      :disabled="saving"
-      placeholder="Opcjonalna informacja dla biura"
-    >
+          v-model="note"
+          type="text"
+          maxlength="1000"
+          :disabled="saving"
+          placeholder="Opcjonalna informacja dla biura"
+        >
       </label>
       <div class="waitlist-form-actions">
         <button
-      class="waitlist-button primary"
-      type="submit"
-      :disabled="saving || !studentId"
-    >
+          class="waitlist-button primary"
+          type="submit"
+          :disabled="saving || !studentId"
+        >
           {{ editingId ? 'Zapisz zmiany' : 'Dodaj do kolejki' }}
         </button>
         <button
-      v-if="editingId"
-      class="waitlist-button"
-      type="button"
-      :disabled="saving"
-      @click="resetForm"
-    >
-      Anuluj edycję
-    </button>
+          v-if="editingId"
+          class="waitlist-button"
+          type="button"
+          :disabled="saving"
+          @click="resetForm"
+        >
+          Anuluj edycję
+        </button>
       </div>
     </form>
 
@@ -309,64 +317,64 @@ function statusLabel(status: Entry['status']): string {
       class="waitlist-list"
     >
       <li
-      v-for="entry in entries"
-      :key="entry.id"
-      class="waitlist-entry"
-    >
+        v-for="entry in entries"
+        :key="entry.id"
+        class="waitlist-entry"
+      >
         <div class="waitlist-entry-main">
           <strong>
-      {{ entry.position }}. {{ entry.first_name }} {{ entry.last_name }}
-    </strong>
+            {{ entry.position }}. {{ entry.first_name }} {{ entry.last_name }}
+          </strong>
           <span
-      class="waitlist-status"
-      :class="'status-' + entry.status"
-    >
-      {{ statusLabel(entry.status) }}
-    </span>
+            class="waitlist-status"
+            :class="'status-' + entry.status"
+          >
+            {{ statusLabel(entry.status) }}
+          </span>
           <small>
-      {{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}
-    </small>
+            {{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}
+          </small>
           <small v-if="entry.note">
-      {{ entry.note }}
-    </small>
+            {{ entry.note }}
+          </small>
         </div>
         <div class="waitlist-entry-actions">
           <button
-      v-if="entry.status === 'waiting'"
-      class="waitlist-button"
-      type="button"
-      :disabled="saving"
-      @click="editEntry(entry)"
-    >
-      Edytuj
-    </button>
+            v-if="entry.status === 'waiting'"
+            class="waitlist-button"
+            type="button"
+            :disabled="saving"
+            @click="editEntry(entry)"
+          >
+            Edytuj
+          </button>
           <button
-      v-if="entry.status === 'waiting'"
-      class="waitlist-button"
-      type="button"
-      :disabled="saving"
-      @click="findSuggestions(entry)"
-    >
-      Znajdź termin
-    </button>
+            v-if="entry.status === 'waiting'"
+            class="waitlist-button"
+            type="button"
+            :disabled="saving"
+            @click="findSuggestions(entry)"
+          >
+            Znajdź termin
+          </button>
           <button
-      v-if="entry.status === 'offered'"
-      class="waitlist-button primary"
-      type="button"
-      :disabled="saving"
-      @click="accept(entry)"
-    >
-      Akceptuj i zarezerwuj
-    </button>
+            v-if="entry.status === 'offered'"
+            class="waitlist-button primary"
+            type="button"
+            :disabled="saving"
+            @click="accept(entry)"
+          >
+            Akceptuj i zarezerwuj
+          </button>
           <button
-      v-if="['waiting', 'offered'].includes(entry.status)"
-      class="waitlist-button danger"
-      type="button"
-      :disabled="saving"
-      @click="cancel(entry)"
-    >
-      Anuluj
-    </button>
+            v-if="['waiting', 'offered'].includes(entry.status)"
+            class="waitlist-button danger"
+            type="button"
+            :disabled="saving"
+            @click="cancel(entry)"
+          >
+            Anuluj
+          </button>
         </div>
       </li>
     </ol>
@@ -377,43 +385,43 @@ function statusLabel(status: Entry['status']): string {
       aria-label="Dostępne terminy"
     >
       <h3>
-      Wolne terminy dla wybranego kursanta
-    </h3>
+        Wolne terminy dla wybranego kursanta
+      </h3>
       <p v-if="slots.length === 0">
-      Nie znaleziono pasujących terminów. Możesz ponowić wyszukiwanie.
-    </p>
+        Nie znaleziono pasujących terminów. Możesz ponowić wyszukiwanie.
+      </p>
       <label
-      v-for="slot in slots"
-      :key="slot.id"
-      class="waitlist-slot"
-    >
+        v-for="slot in slots"
+        :key="slot.id"
+        class="waitlist-slot"
+      >
         <input
-      v-model="selectedSlot"
-      type="radio"
-      name="waitlist-slot"
-      :value="slot.id"
-    >
+          v-model="selectedSlot"
+          type="radio"
+          name="waitlist-slot"
+          :value="slot.id"
+        >
         <span>
-      {{ formatDate(slot.starts_at) }} – {{ formatDate(slot.ends_at) }}
-    </span>
+          {{ formatDate(slot.starts_at) }} – {{ formatDate(slot.ends_at) }}
+        </span>
       </label>
       <div class="waitlist-form-actions">
         <button
-      class="waitlist-button primary"
-      type="button"
-      :disabled="saving || !selectedSlot"
-      @click="propose"
-    >
-      Przedstaw propozycję
-    </button>
+          class="waitlist-button primary"
+          type="button"
+          :disabled="saving || !selectedSlot"
+          @click="propose"
+        >
+          Przedstaw propozycję
+        </button>
         <button
-      class="waitlist-button"
-      type="button"
-      :disabled="saving"
-      @click="selectedEntry = null; slots = []; selectedSlot = ''"
-    >
-      Zamknij
-    </button>
+          class="waitlist-button"
+          type="button"
+          :disabled="saving"
+          @click="selectedEntry = null; slots = []; selectedSlot = ''"
+        >
+          Zamknij
+        </button>
       </div>
     </section>
   </section>
