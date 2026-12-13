@@ -6,6 +6,7 @@ import CalendarLessonEditor from './CalendarLessonEditor.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
+import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 
 type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -894,6 +895,8 @@ function handleError(caught: unknown): void {
     >
       {{ notice }}
     </p>
+
+    <CalendarWaitlistPanel />
 
     <section
       v-if="exportOpen"

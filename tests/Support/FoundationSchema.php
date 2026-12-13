@@ -21,6 +21,8 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'calendar_waitlist_events',
+        'calendar_waitlist_entries',
         'sales_lead_contacts',
         'sales_lead_contact_consents',
         'sales_lead_lifecycle_events',
@@ -245,6 +247,7 @@ final class FoundationSchema
             $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
         }
 
+        CalendarWaitlistSchema::ensureMigrated();
     }
 
     public static function ensureStudentProgressMigrated(): void
@@ -347,7 +350,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events'], true)) {
+            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events'], true)) {
                 DB::table($table)->truncate();
 
                 continue;

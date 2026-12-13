@@ -5,6 +5,7 @@ use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
+use App\Modules\CalendarTraining\CalendarWaitlistController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
@@ -197,6 +198,14 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/availability-slots/{slotId}/learner-publication/preview', [LearnerSlotPublicationController::class, 'preview']);
     Route::post('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'publish']);
     Route::post('/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw', [LearnerSlotPublicationController::class, 'withdraw']);
+
+    Route::get('/calendar/waitlist', [CalendarWaitlistController::class, 'index']);
+    Route::post('/calendar/waitlist', [CalendarWaitlistController::class, 'store']);
+    Route::put('/calendar/waitlist/{entryId}', [CalendarWaitlistController::class, 'update'])->whereUuid('entryId');
+    Route::post('/calendar/waitlist/{entryId}/offer', [CalendarWaitlistController::class, 'offer'])->whereUuid('entryId');
+    Route::get('/calendar/waitlist/{entryId}/suggestions', [CalendarWaitlistController::class, 'suggestions'])->whereUuid('entryId');
+    Route::post('/calendar/waitlist/{entryId}/accept', [CalendarWaitlistController::class, 'accept'])->whereUuid('entryId');
+    Route::post('/calendar/waitlist/{entryId}/close', [CalendarWaitlistController::class, 'close'])->whereUuid('entryId');
 
     Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
     Route::get('/instructors/{instructorId}/absences', [AvailabilitySlotController::class, 'instructorAbsences'])->whereUuid('instructorId');

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_identity": "f3a5a9b5b3f84d5a9e3f2a4d6c8b1e0f7a9c5d3b2e4f6081a3c5e7d9b0f2a4c6",
+  "execution_identity": "a1c3e5f7092b4d6f8a0c2e4f6b8d1a3c5e7f902b4d6a8c0e2f4b6d8a1c3e5f70",
+  "stage5_root": "database/migrations/stage5/calendar-internal-waitlist",
+  "implemented_steps": [
+    {
+      "node_id": "S5CAL-WAITLIST",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/calendar-internal-waitlist/preflight/S5CAL-WAITLIST/2026_12_13_000010_preflight_calendar_waitlist.php",
+      "migration_name": "2026_12_13_000010_preflight_calendar_waitlist",
+      "file_git_blob": "90bc1bb04de64ca5fc5396d23970ceb9285378e5",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CAL-WAITLIST",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/calendar-internal-waitlist/expand/S5CAL-WAITLIST/2026_12_13_000020_expand_calendar_waitlist.php",
+      "migration_name": "2026_12_13_000020_expand_calendar_waitlist",
+      "file_git_blob": "9035cb076975186fe16ead48704a10a639498685",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CAL-WAITLIST",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/calendar-internal-waitlist/validate/S5CAL-WAITLIST/2026_12_13_000030_validate_calendar_waitlist.php",
+      "migration_name": "2026_12_13_000030_validate_calendar_waitlist",
+      "file_git_blob": "5850ea8a54bd999500b1bc95ab76ed3020b19f83",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

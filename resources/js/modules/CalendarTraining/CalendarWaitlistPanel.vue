@@ -1,0 +1,492 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+
+type Student = { id: string; first_name: string; last_name: string; archived_at: string | null }
+type Entry = {
+  id: string
+  student_id: string
+  first_name: string
+  last_name: string
+  preferred_from: string | null
+  preferred_until: string | null
+  status: 'waiting' | 'offered' | 'fulfilled' | 'cancelled'
+  position: number
+  note: string | null
+  assigned_slot_id: string | null
+}
+type Slot = { id: string; starts_at: string; ends_at: string; version: number; instructor_id: string | null }
+
+const authorized = ref(true)
+const entries = ref<Entry[]>([])
+const students = ref<Student[]>([])
+const slots = ref<Slot[]>([])
+const loading = ref(false)
+const saving = ref(false)
+const suggestionsLoading = ref(false)
+const error = ref('')
+const notice = ref('')
+const selectedEntry = ref<string | null>(null)
+const selectedSlot = ref('')
+const studentId = ref('')
+const preferredFrom = ref('')
+const preferredUntil = ref('')
+const note = ref('')
+const editingId = ref<string | null>(null)
+
+onMounted(async () => {
+  await Promise.all([loadStudents(), loadEntries()])
+})
+
+async function loadStudents(): Promise<void> {
+  try {
+    const result = await api<{ data: Student[] }>('/api/v1/students?per_page=100')
+    students.value = result.data.data.filter((student) => !student.archived_at)
+  } catch {
+    // The list remains usable for existing entries; the form reports a missing reference.
+  }
+}
+
+async function loadEntries(): Promise<void> {
+  loading.value = true
+  error.value = ''
+  try {
+    const result = await api<{ data: Entry[] }>('/api/v1/calendar/waitlist')
+    entries.value = result.data.data
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 403) {
+      authorized.value = false
+      return
+    }
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się pobrać kolejki.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function resetForm(): void {
+  editingId.value = null
+  studentId.value = ''
+  preferredFrom.value = ''
+  preferredUntil.value = ''
+  note.value = ''
+}
+
+function editEntry(entry: Entry): void {
+  editingId.value = entry.id
+  studentId.value = entry.student_id
+  preferredFrom.value = toLocalInput(entry.preferred_from)
+  preferredUntil.value = toLocalInput(entry.preferred_until)
+  note.value = entry.note ?? ''
+}
+
+async function saveEntry(): Promise<void> {
+  if (!studentId.value || saving.value) return
+  saving.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const payload = {
+      student_id: studentId.value,
+      preferred_from: preferredFrom.value ? new Date(preferredFrom.value).toISOString() : null,
+      preferred_until: preferredUntil.value ? new Date(preferredUntil.value).toISOString() : null,
+      note: note.value.trim() || null,
+    }
+    await api(editingId.value ? `/api/v1/calendar/waitlist/${editingId.value}` : '/api/v1/calendar/waitlist', {
+      method: editingId.value ? 'PUT' : 'POST',
+      idempotent: !editingId.value,
+      body: JSON.stringify(payload),
+    })
+    notice.value = editingId.value ? 'Zgłoszenie zostało zaktualizowane.' : 'Dodano kursanta do kolejki.'
+    resetForm()
+    await loadEntries()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się zapisać zgłoszenia.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function findSuggestions(entry: Entry): Promise<void> {
+  selectedEntry.value = entry.id
+  selectedSlot.value = ''
+  await loadSuggestions(entry.id)
+}
+
+async function loadSuggestions(entryId: string): Promise<void> {
+  suggestionsLoading.value = true
+  slots.value = []
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await api<{ data: Slot[] }>(`/api/v1/calendar/waitlist/${entryId}/suggestions`)
+    slots.value = result.data.data
+    if (slots.value.length === 0) notice.value = 'Brak wolnych terminów pasujących do preferencji.'
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się znaleźć wolnych terminów.'
+  } finally {
+    suggestionsLoading.value = false
+  }
+}
+
+async function propose(): Promise<void> {
+  if (!selectedEntry.value || !selectedSlot.value || saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    await api(`/api/v1/calendar/waitlist/${selectedEntry.value}/offer`, {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({ slot_id: selectedSlot.value }),
+    })
+    notice.value = 'Przedstawiono propozycję terminu. Rezerwacja nie została jeszcze utworzona.'
+    selectedEntry.value = null
+    slots.value = []
+    selectedSlot.value = ''
+    await loadEntries()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Termin nie jest już dostępny.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function accept(entry: Entry): Promise<void> {
+  if (saving.value || !window.confirm('Potwierdzić propozycję i utworzyć rezerwację dla kursanta?')) return
+  saving.value = true
+  error.value = ''
+  try {
+    await api(`/api/v1/calendar/waitlist/${entry.id}/accept`, {
+      method: 'POST',
+      idempotent: true,
+    })
+    notice.value = 'Propozycja została zaakceptowana, a rezerwacja utworzona.'
+    await loadEntries()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się zaakceptować propozycji. Sprawdź dostępność i uprawnienia.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function cancel(entry: Entry): Promise<void> {
+  if (saving.value || !window.confirm('Anulować zgłoszenie oczekujące?')) return
+  saving.value = true
+  error.value = ''
+  try {
+    await api(`/api/v1/calendar/waitlist/${entry.id}/close`, { method: 'POST', idempotent: true })
+    notice.value = 'Zgłoszenie zostało anulowane.'
+    await loadEntries()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się anulować zgłoszenia.'
+  } finally {
+    saving.value = false
+  }
+}
+
+function toLocalInput(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return 'Dowolny termin'
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+}
+
+function statusLabel(status: Entry['status']): string {
+  return ({ waiting: 'Oczekuje', offered: 'Propozycja', fulfilled: 'Zrealizowano', cancelled: 'Anulowano' })[status]
+}
+</script>
+
+<template>
+  <section
+    v-if="authorized"
+    class="waitlist-panel"
+    aria-labelledby="calendar-waitlist-title"
+    data-testid="calendar-waitlist"
+  >
+    <header class="waitlist-header">
+      <div>
+        <span class="waitlist-kicker">
+          Obsługa biura
+        </span>
+        <h2 id="calendar-waitlist-title">
+          Kolejka oczekujących
+        </h2>
+        <p>
+          FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.
+        </p>
+      </div>
+      <button
+        class="waitlist-button"
+        type="button"
+        :disabled="loading"
+        @click="loadEntries"
+      >
+        Odśwież
+      </button>
+    </header>
+
+    <p
+      v-if="error"
+      class="waitlist-error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      class="waitlist-notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
+
+    <form
+      class="waitlist-form"
+      @submit.prevent="saveEntry"
+    >
+      <label>
+        Kursant
+        <select
+          v-model="studentId"
+          required
+          :disabled="saving || students.length === 0"
+        >
+          <option value="">
+            Wybierz kursanta
+          </option>
+          <option
+            v-for="student in students"
+            :key="student.id"
+            :value="student.id"
+          >
+            {{ student.first_name }} {{ student.last_name }}
+          </option>
+        </select>
+      </label>
+      <label>
+        Preferowany termin od
+        <input
+          v-model="preferredFrom"
+          type="datetime-local"
+          :disabled="saving"
+        >
+      </label>
+      <label>
+        Preferowany termin do
+        <input
+          v-model="preferredUntil"
+          type="datetime-local"
+          :disabled="saving"
+        >
+      </label>
+      <label class="waitlist-note">
+        Notatka
+        <input
+          v-model="note"
+          type="text"
+          maxlength="1000"
+          :disabled="saving"
+          placeholder="Opcjonalna informacja dla biura"
+        >
+      </label>
+      <div class="waitlist-form-actions">
+        <button
+          class="waitlist-button primary"
+          type="submit"
+          :disabled="saving || !studentId"
+        >
+          {{ editingId ? 'Zapisz zmiany' : 'Dodaj do kolejki' }}
+        </button>
+        <button
+          v-if="editingId"
+          class="waitlist-button"
+          type="button"
+          :disabled="saving"
+          @click="resetForm"
+        >
+          Anuluj edycję
+        </button>
+      </div>
+    </form>
+
+    <div
+      v-if="loading"
+      class="waitlist-state"
+      role="status"
+    >
+      Ładowanie kolejki…
+    </div>
+    <div
+      v-else-if="entries.length === 0"
+      class="waitlist-state"
+    >
+      Kolejka jest pusta.
+    </div>
+    <ol
+      v-else
+      class="waitlist-list"
+    >
+      <li
+        v-for="entry in entries"
+        :key="entry.id"
+        class="waitlist-entry"
+      >
+        <div class="waitlist-entry-main">
+          <strong>
+            {{ entry.position }}. {{ entry.first_name }} {{ entry.last_name }}
+          </strong>
+          <span
+            class="waitlist-status"
+            :class="'status-' + entry.status"
+          >
+            {{ statusLabel(entry.status) }}
+          </span>
+          <small>
+            {{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}
+          </small>
+          <small v-if="entry.note">
+            {{ entry.note }}
+          </small>
+        </div>
+        <div class="waitlist-entry-actions">
+          <button
+            v-if="entry.status === 'waiting'"
+            class="waitlist-button"
+            type="button"
+            :disabled="saving"
+            @click="editEntry(entry)"
+          >
+            Edytuj
+          </button>
+          <button
+            v-if="entry.status === 'waiting'"
+            class="waitlist-button"
+            type="button"
+            :disabled="saving"
+            @click="findSuggestions(entry)"
+          >
+            Znajdź termin
+          </button>
+          <button
+            v-if="entry.status === 'offered'"
+            class="waitlist-button primary"
+            type="button"
+            :disabled="saving"
+            @click="accept(entry)"
+          >
+            Akceptuj i zarezerwuj
+          </button>
+          <button
+            v-if="['waiting', 'offered'].includes(entry.status)"
+            class="waitlist-button danger"
+            type="button"
+            :disabled="saving"
+            @click="cancel(entry)"
+          >
+            Anuluj
+          </button>
+        </div>
+      </li>
+    </ol>
+
+    <section
+      v-if="selectedEntry"
+      class="waitlist-suggestions"
+      aria-label="Dostępne terminy"
+    >
+      <h3>
+        Wolne terminy dla wybranego kursanta
+      </h3>
+      <p
+        v-if="suggestionsLoading"
+        role="status"
+      >
+        Wyszukiwanie wolnych terminów…
+      </p>
+      <p v-else-if="slots.length === 0">
+        Nie znaleziono pasujących terminów. Możesz ponowić wyszukiwanie.
+      </p>
+      <button
+        v-if="slots.length === 0"
+        class="waitlist-button"
+        type="button"
+        :disabled="saving || suggestionsLoading"
+        @click="loadSuggestions(selectedEntry)"
+      >
+        Ponów wyszukiwanie
+      </button>
+      <label
+        v-for="slot in slots"
+        :key="slot.id"
+        class="waitlist-slot"
+      >
+        <input
+          v-model="selectedSlot"
+          type="radio"
+          name="waitlist-slot"
+          :value="slot.id"
+        >
+        <span>
+          {{ formatDate(slot.starts_at) }} – {{ formatDate(slot.ends_at) }}
+        </span>
+      </label>
+      <div class="waitlist-form-actions">
+        <button
+          class="waitlist-button primary"
+          type="button"
+          :disabled="saving || !selectedSlot"
+          @click="propose"
+        >
+          Przedstaw propozycję
+        </button>
+        <button
+          class="waitlist-button"
+          type="button"
+          :disabled="saving"
+          @click="selectedEntry = null; slots = []; selectedSlot = ''"
+        >
+          Zamknij
+        </button>
+      </div>
+    </section>
+  </section>
+</template>
+
+<style scoped>
+.waitlist-panel{margin:0 0 18px;padding:18px;border:1px solid #e5e7eb;border-radius:16px;background:#fff;box-shadow:0 8px 28px rgb(15 23 42 / 5%)}
+.waitlist-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.waitlist-header h2{margin:0;font-size:20px}
+.waitlist-header p{margin:5px 0 0;color:#6b7280;font-size:12px}
+.waitlist-kicker{color:#8a6a11;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.waitlist-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0;padding:14px;border:1px solid #eef0f2;border-radius:12px;background:#fafafa}
+.waitlist-form label{display:grid;gap:5px;color:#4b5563;font-size:12px;font-weight:700}
+.waitlist-form input,.waitlist-form select{min-width:0;min-height:40px;padding:7px 9px;border:1px solid #dfe2e6;border-radius:8px;background:#fff;color:#1f2937;font:inherit}
+.waitlist-note{grid-column:span 2}
+.waitlist-form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.waitlist-button{min-height:38px;padding:7px 11px;border:1px solid #d1d5db;border-radius:8px;background:#fff;color:#374151;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.waitlist-button.primary{border-color:#efc54f;background:#efc54f;color:#2b2515}
+.waitlist-button.danger{border-color:#fecaca;color:#991b1b}
+.waitlist-button:disabled{opacity:.55;cursor:wait}
+.waitlist-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.waitlist-entry{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #eef0f2;border-radius:10px}
+.waitlist-entry-main{display:grid;gap:4px;min-width:0}
+.waitlist-entry-main small{color:#6b7280;overflow-wrap:anywhere}
+.waitlist-status{width:max-content;padding:3px 7px;border-radius:999px;background:#f3f4f6;color:#4b5563;font-size:11px}
+.status-offered{background:#fff7df;color:#785b0a}
+.status-fulfilled{background:#ecfdf3;color:#166534}
+.status-cancelled{background:#fef2f2;color:#991b1b}
+.waitlist-entry-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.waitlist-suggestions{margin-top:14px;padding:14px;border:1px solid #e5e7eb;border-radius:10px}
+.waitlist-suggestions h3{margin:0 0 8px;font-size:15px}
+.waitlist-slot{display:flex;align-items:center;gap:9px;min-height:38px}
+.waitlist-state{padding:18px;color:#6b7280;text-align:center}
+.waitlist-error,.waitlist-notice{margin:10px 0;padding:10px 12px;border-radius:8px;font-size:12px}
+.waitlist-error{background:#fff1f1;color:#9b2c2c}
+.waitlist-notice{background:#f5f5ef;color:#50622a}
+@media(max-width:760px){.waitlist-form{grid-template-columns:1fr}.waitlist-note{grid-column:auto}.waitlist-entry{align-items:flex-start;flex-direction:column}.waitlist-entry-actions{justify-content:flex-start}}
+</style>

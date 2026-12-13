@@ -438,6 +438,7 @@ modules:
       - specs/screens/calendar-add-event.yml
       - docs/50-own-calendar-event-lifecycle.md
       - docs/51-calendar-important-dates.md
+      - docs/calendar-internal-waitlist.md
     preserved_capabilities:
       - month_week_day_views
       - today_previous_next_navigation
@@ -468,11 +469,20 @@ modules:
       - availability.formalize
       - availability.cancel
       - calendar.server_conflict_detection
+      - calendar.waitlist.list
+      - calendar.waitlist.create
+      - calendar.waitlist.update
+      - calendar.waitlist.suggestions
+      - calendar.waitlist.offer
+      - calendar.waitlist.accept
+      - calendar.waitlist.close
     database:
       - calendar_events
       - training_sessions
       - training_session_calendar_details
       - availability_slots
+      - calendar_waitlist_entries
+      - calendar_waitlist_events
       - staff_documents
       - vehicle_documents
       - students
@@ -483,6 +493,7 @@ modules:
       - calendar.view
       - calendar.manage.own
       - calendar.manage.organization
+      - students.view
       - calendar.publish_student_slots
       - calendar.book_for_student
       - worktime.view.own
@@ -497,6 +508,10 @@ modules:
       - self_booking_is_atomic
       - availability_publication_creates_no_reservation_claim
       - availability_booking_uses_slot_version_and_exact_shared_resource_claim_set
+      - waitlist_is_tenant_scoped_and_fifo
+      - waitlist_slot_offer_creates_no_booking_or_resource_claim
+      - waitlist_acceptance_revalidates_exact_proposed_slot_version_and_resource_conflicts_atomically
+      - waitlist_event_history_is_append_only_and_entry_closure_is_not_hard_delete
       - availability_booking_does_not_create_training_session_or_training_credit
       - formalization_transfers_reservation_owner_atomically_to_one_practical_training_session
       - booked_unformalized_slot_projects_once_as_driving_lesson_from_availability_source
@@ -512,6 +527,7 @@ modules:
       - all_resource_filter_entrypoints
       - overlapping_instructor_vehicle_student_conflicts
       - double_booking_race
+      - waitlist_default_deny_cross_tenant_fifo_edit_offer_accept_cancel_and_audit
       - timezone_boundaries
       - custom_meeting_place_vs_location
 

@@ -58,6 +58,15 @@ operations:
       type: projection_capability
       requirement: activity_feed_uses_allowlisted_safe_projection_not_raw_audit_before_after_payloads
 
+  calendar_internal_waitlist:
+    - { id: calendar.waitlist.list, method: GET, path: /calendar/waitlist }
+    - { id: calendar.waitlist.create, method: POST, path: /calendar/waitlist }
+    - { id: calendar.waitlist.update, method: PUT, path: '/calendar/waitlist/{entryId}' }
+    - { id: calendar.waitlist.suggestions, method: GET, path: '/calendar/waitlist/{entryId}/suggestions' }
+    - { id: calendar.waitlist.offer, method: POST, path: '/calendar/waitlist/{entryId}/offer' }
+    - { id: calendar.waitlist.accept, method: POST, path: '/calendar/waitlist/{entryId}/accept' }
+    - { id: calendar.waitlist.close, method: POST, path: '/calendar/waitlist/{entryId}/close' }
+
   sales_crm:
     - { id: sales.report.get, method: GET, path: /sales/report }
     - { id: sales.members.list, method: GET, path: /sales/members }
@@ -436,10 +445,10 @@ coverage_status:
   frozen_at: 2026-09-05
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 214
-  unique_openapi_path_method_operations_required: 200
+  http_requirement_rows: 221
+  unique_openapi_path_method_operations_required: 207
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 214
+  direct_and_shared_http_requirements_with_operationId_mapping: 221
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
@@ -468,6 +477,7 @@ coverage_status:
     - specs/api/paths/formal-documents.yaml
     - specs/api/paths/pkk-calendar.yaml
     - specs/api/paths/learner-booking.yaml
+    - specs/api/paths/calendar-internal-waitlist.yaml
     - specs/api/paths/sales-crm-leads.yaml
     - specs/api/paths/resources.yaml
     - specs/api/paths/licenses.yaml
