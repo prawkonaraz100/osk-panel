@@ -1817,7 +1817,7 @@ test('instructor planner exposes a keyboard and touch friendly edit-reschedule a
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T10:00')
   await editor.getByLabel('Rozpoczęcie').fill('2026-09-16T11:00')
-  await editor.getByLabel('Zakończenie').fill('2027-01-16T12:00')
+  await editor.getByLabel('Zakończenie').fill('2026-09-16T12:00')
 
   const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
   await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
