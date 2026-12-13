@@ -80,7 +80,7 @@ CREATE TABLE calendar_waitlist_events (
         REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (organization_id, actor_membership_id)
         REFERENCES organization_memberships (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','offered','fulfilled','cancelled','reopened'))
+    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','fulfilled','cancelled','reopened'))
 )
 SQL);
         DB::statement('CREATE INDEX calendar_waitlist_events_history_idx ON calendar_waitlist_events (organization_id, waitlist_entry_id, occurred_at, id)');
