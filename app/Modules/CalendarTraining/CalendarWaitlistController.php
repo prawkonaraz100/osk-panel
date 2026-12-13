@@ -328,17 +328,7 @@ final class CalendarWaitlistController
             });
     }
 
-    /**
-     * @return array{
-     *     id: string,
-     *     organization_id: string,
-     *     user_id: string,
-     *     status: string,
-     *     is_owner: bool,
-     *     version: int,
-     *     authorization_version: int,
-     * }
-     */
+    /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
     private function membership(Request $request): array
     {
         $session = $request->session()->get('auth_session_id');
