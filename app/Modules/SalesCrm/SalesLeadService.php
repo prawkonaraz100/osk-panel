@@ -102,6 +102,7 @@ final class SalesLeadService
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $snapshot['organization_id'], 'sales_leads.assign');
             }
             $this->assertMembership($actor['organization_id'], $input['assigned_membership_id'] ?? null);
+            $this->assertLocation($actor['organization_id'], $input['preferred_location_id'] ?? null);
             $phone = $this->normalizePhone($input['phone'] ?? null);
             $email = $this->normalizeEmail($input['email'] ?? null);
             if ($phone === null && $email === null) {
@@ -192,6 +193,7 @@ final class SalesLeadService
             if (array_key_exists('assigned_membership_id', $input)) {
                 $this->assertMembership($actor['organization_id'], $input['assigned_membership_id']);
             }
+            $this->assertLocation($actor['organization_id'], $input['preferred_location_id'] ?? null);
             $map = [
                 'first_name' => 'first_name', 'last_name' => 'last_name',
                 'phone' => 'phone_display', 'email' => 'email_display',
@@ -645,6 +647,18 @@ final class SalesLeadService
         }
         if ((int) $matches[1] !== (int) $row->version) {
             throw ResourceDomainException::conflict('Lead changed since it was loaded.');
+        }
+    }
+
+    private function assertLocation(string $organizationId, ?string $locationId): void
+    {
+        if ($locationId === null) {
+            return;
+        }
+        $location = DB::table('locations')->where('organization_id', $organizationId)
+            ->where('id', $locationId)->whereNull('archived_at')->sharedLock()->first(['id']);
+        if ($location === null) {
+            throw ResourceDomainException::rule('Preferred location must be active in this organization.');
         }
     }
 
