@@ -2378,5 +2378,5 @@ function handleError(caught: unknown): void {
   }
 }
 @media print { .calendar-sidebar,.page-header .availability-actions,.calendar-toolbar .period-nav,.calendar-toolbar .view-switch,.calendar-search,.calendar-status-filter,.quick-lesson { display:none !important; } .calendar-workspace{max-width:none;padding:0}.calendar-layout{display:block}.calendar-card{border:0;box-shadow:none}.calendar-workspace *{break-inside:avoid} }
-@media print { body * { visibility:hidden !important; } .daily-plan-print,.daily-plan-print * { visibility:visible !important; } .daily-plan-print { display:block !important; position:absolute; inset:0; width:100%; padding:0; background:#fff; color:#111827; } .daily-plan-actions { display:none !important; } .daily-plan-table { font-size:9px; } .daily-plan-table th,.daily-plan-table td { padding:5px; } @page { size:A4 landscape; margin:12mm; } }
+@media print { .calendar-workspace > :not(.daily-plan-print) { display:none !important; } .calendar-workspace > .daily-plan-print { display:block !important; position:static; width:100%; padding:0; background:#fff; color:#111827; } .daily-plan-actions { display:none !important; } .daily-plan-table { font-size:9px; } .daily-plan-table th,.daily-plan-table td { padding:5px; } @page { size:A4 landscape; margin:12mm; } }
 </style>
