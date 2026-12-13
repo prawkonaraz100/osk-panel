@@ -857,7 +857,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
     const start = monthGridStart(value)
     return { start, end: addDays(start, 42) }
   }
-  if (mode === 'week' || mode === 'instructors') {
+  if (mode === 'week' || mode === 'instructors' || mode === 'student') {
     const start = startOfWeek(value)
     return { start, end: addDays(start, 7) }
   }
@@ -1282,7 +1282,7 @@ function handleError(caught: unknown): void {
         <div v-else-if="loading" class="calendar-state" role="status" aria-live="polite" data-testid="calendar-loading">
           Ładowanie kalendarza…
         </div>
-        <div v-else-if="eventsLoaded && filteredEvents.length === 0" class="calendar-state" role="status" data-testid="calendar-empty-state">
+        <div v-else-if="eventsLoaded && filteredEvents.length === 0 && (view !== 'student' || Boolean(studentFilter))" class="calendar-state" role="status" data-testid="calendar-empty-state">
           Brak wpisów w tym okresie. Zmień filtry lub dodaj wydarzenie.
         </div>
 
