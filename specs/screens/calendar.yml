@@ -85,6 +85,23 @@ calendar_navigation:
     - month_view
     - week_view
     - day_view
+    - instructor_week_view
+  instructor_week_view:
+    scope: selected_active_instructors
+    columns: one_per_selected_instructor
+    period: monday_to_sunday
+    content: daily_chronological_calendar_items
+    unassigned_items: separate_column
+    quick_create:
+      action: create_formal_practical_lesson
+      prefilled: [instructor_id, local_date, suggested_start_time]
+      suggested_duration_minutes: 60
+      candidate_step_minutes: 30
+      search_window: ["08:00", "19:00"]
+      suggestion_considers: instructor_calendar_commitments
+      server_conflict_validation_remains_authoritative: true
+      suggestion_is_not_a_resource_reservation: true
+    responsive: horizontal_scroll
   observed_view: month
   observed_period_label: wrzesień 2026
 
@@ -173,6 +190,8 @@ confirmed_actions:
   - calendar_view_month
   - calendar_view_week
   - calendar_view_day
+  - calendar_view_instructor_week
+  - quick_create_lesson_from_instructor_day
   - select_calendar_event_type
   - set_calendar_event_name
   - set_calendar_event_start_date

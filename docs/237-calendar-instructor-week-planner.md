@@ -1,0 +1,48 @@
+# 237. Tygodniowy planer instruktorów
+
+## Cel
+
+Dać biuru szybki obraz obciążenia instruktorów w bieżącym tygodniu i możliwość rozpoczęcia tworzenia formalnej jazdy z kontekstu konkretnego instruktora oraz dnia.
+
+## Widok
+
+- Nowy przełącznik „Instruktorzy” w kalendarzu.
+- Okres tygodniowy od poniedziałku do niedzieli.
+- Osobna kolumna dla każdego zaznaczonego, aktywnego instruktora.
+- W każdej kolumnie dni i przypisane wpisy uporządkowane według początku.
+- Wpisy bez instruktora widoczne w oddzielnej kolumnie.
+- Kolumny można przewijać poziomo, również na wąskim ekranie.
+- Istniejące filtry typów i zasobów nadal sterują widocznością.
+
+## Szybkie rozpoczęcie jazdy
+
+Akcja „Dodaj jazdę” w dniu instruktora ustawia:
+- typ: formalna jazda praktyczna,
+- instruktora,
+- datę dnia,
+- pierwszą godzinę, która nie nakłada się na znane zobowiązania tego instruktora.
+
+Propozycja jest liczona od 08:00 do 19:00 co 30 minut, dla domyślnego czasu trwania 60 minut. Jeśli nie ma pasującego okna, akcja jest wyłączona.
+
+Aby nie ufać filtrom widoku ani ukrytym wpisom, obliczenie propozycji używa kompletu typów zdarzeń pobranych dla tygodnia, niezależnie od filtrów prezentacji. Bieżące filtry wpływają na renderowanie, nie na wykrywanie zajętości instruktora.
+
+## Granice bezpieczeństwa i poprawności
+
+- Propozycja bierze pod uwagę zajętość instruktora, nie jest gwarancją dostępności kursanta, pojazdu ani lokalizacji.
+- Propozycja nie tworzy rezerwacji i nie blokuje zasobów.
+- Zapis używa istniejącego endpointu formalnych jazd, z istniejącą autoryzacją, tenant scoping, idempotency i kontrolą konfliktów.
+- Backend i PostgreSQL pozostają ostatecznym źródłem prawdy dla konfliktów kursanta, instruktora, pojazdu i lokalizacji.
+- Nie zmieniono uprawnień, ustawień aktywacji ani przełączników per OSK.
+
+## Testy
+
+Chromium E2E przechodzi przez rzeczywisty ekran:
+1. tworzy syntetyczną szkołę, instruktora, kursanta, pojazd i lokalizację,
+2. otwiera widok „Instruktorzy”,
+3. weryfikuje kolumnę i kontekstową akcję,
+4. sprawdza prefill typu, daty, instruktora i godziny,
+5. zapisuje formalną jazdę przez istniejące API i sprawdza jej projekcję w kolumnie.
+
+## Otwarta praca
+
+To pierwszy etap programu poprawy kalendarza. Osobne etapy pozostają potrzebne dla drag & drop i zmiany czasu, edycji/kopiowania, szybkiej kontroli wszystkich zasobów, filtrów kursanta/statusu, listy oczekujących, cyklicznych jazd, undo, wydruku oraz pełnej dostępności klawiatury.

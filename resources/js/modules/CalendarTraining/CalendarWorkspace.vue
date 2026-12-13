@@ -5,7 +5,7 @@ import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 
-type CalendarView = 'month' | 'week' | 'day'
+type CalendarView = 'month' | 'week' | 'day' | 'instructors'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
 
 type CalendarItem = {
@@ -190,6 +190,60 @@ const dayEvents = computed(() =>
   filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(cursor.value)),
 )
 
+const instructorWeekColumns = computed(() =>
+  activeStaff.value
+    .filter((person) => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
+    .map((person) => ({
+      ...person,
+      days: weekDays.value.map((day) => ({
+        ...day,
+        items: day.items.filter((item) => item.instructor_id === person.id)
+          .sort((left, right) => left.starts_at.localeCompare(right.starts_at)),
+      })),
+    })),
+)
+
+const unassignedWeekDays = computed(() =>
+  weekDays.value.map((day) => ({
+    ...day,
+    items: day.items.filter((item) => item.instructor_id === null)
+      .sort((left, right) => left.starts_at.localeCompare(right.starts_at)),
+  })),
+)
+
+function instructorStartTime(date: Date, instructorId: string): string | null {
+  const dayKey = dateKey(date)
+  const occupied = events.value
+    .filter((item) => item.instructor_id === instructorId && eventDateKey(item) === dayKey && ['scheduled', 'planned', 'booked'].includes(item.status))
+    .map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
+
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(minute / 60), minute % 60)
+    const end = new Date(start.getTime() + 60 * 60_000)
+    if (!occupied.some((slot) => start.getTime() < slot.end && end.getTime() > slot.start)) {
+      return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+    }
+  }
+
+  return null
+}
+
+function openInstructorLesson(date: Date, instructorId: string): void {
+  const startTime = instructorStartTime(date, instructorId)
+  if (!startTime) return
+
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: startTime,
+    instructor_id: instructorId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
 onMounted(async () => {
   await loadReferences()
   applyInitialSelections()
@@ -234,15 +288,11 @@ async function loadEvents(): Promise<void> {
   error.value = ''
 
   try {
-    if (selectedTypes.value.length === 0) {
-      events.value = []
-      return
-    }
-
     const params = new URLSearchParams()
     params.set('from', period.value.start.toISOString())
     params.set('to', period.value.end.toISOString())
-    selectedTypes.value.forEach((type) => params.append('event_type[]', type))
+    ;(['general_event', 'driving_lesson', 'important_date'] as CalendarEventType[])
+      .forEach((type) => params.append('event_type[]', type))
 
     const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
     events.value = result.data
@@ -305,7 +355,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = new Date(cursor.value.getFullYear(), cursor.value.getMonth() + direction, 1)
-  } else if (view.value === 'week') {
+  } else if (view.value === 'week' || view.value === 'instructors') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -605,7 +655,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
     const start = monthGridStart(value)
     return { start, end: addDays(start, 42) }
   }
-  if (mode === 'week') {
+  if (mode === 'week' || mode === 'instructors') {
     const start = startOfWeek(value)
     return { start, end: addDays(start, 7) }
   }
@@ -949,6 +999,13 @@ function handleError(caught: unknown): void {
             >
               Dzień
             </button>
+            <button
+              type="button"
+              :class="{ active: view === 'instructors' }"
+              @click="switchView('instructors')"
+            >
+              Instruktorzy
+            </button>
           </div>
         </div>
 
@@ -1059,6 +1116,108 @@ function handleError(caught: unknown): void {
             >
               Brak wpisów
             </p>
+          </section>
+        </div>
+
+        <div
+          v-else-if="view === 'instructors'"
+          class="instructor-week-board"
+          data-testid="instructor-week-board"
+        >
+          <section
+            v-for="person in instructorWeekColumns"
+            :key="person.id"
+            class="instructor-week-column"
+            data-testid="instructor-week-column"
+          >
+            <header class="instructor-week-heading">
+              <strong>{{ person.first_name }} {{ person.last_name }}</strong>
+              <span>Grafik tygodniowy</span>
+            </header>
+            <section
+              v-for="day in person.days"
+              :key="day.key"
+              class="instructor-week-day"
+              :class="{ today: day.today }"
+            >
+              <div class="instructor-week-day-heading">
+                <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+                <button
+                  type="button"
+                  class="quick-lesson"
+                  :disabled="!instructorStartTime(day.date, person.id)"
+                  :aria-label="'Dodaj jazdę: ' + person.first_name + ' ' + person.last_name + ' · ' + day.key"
+                  @click="openInstructorLesson(day.date, person.id)"
+                >
+                  {{ instructorStartTime(day.date, person.id) ? '＋ Dodaj jazdę ' + instructorStartTime(day.date, person.id) : 'Brak wolnego okna' }}
+                </button>
+              </div>
+              <article
+                v-for="item in day.items"
+                :key="`${item.source_kind}-${item.source_id}`"
+                class="instructor-week-item"
+                :class="typeClass(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  class="instructor-week-item-trigger"
+                  @click="openLesson(item)"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </button>
+                <div v-else>
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
+              </article>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak jazd
+              </p>
+            </section>
+          </section>
+          <div
+            v-if="instructorWeekColumns.length === 0"
+            class="calendar-state"
+          >
+            Wybierz co najmniej jednego instruktora w filtrach, aby zobaczyć jego grafik.
+          </div>
+          <section class="instructor-week-column unassigned-week-column">
+            <header class="instructor-week-heading">
+              <strong>Bez instruktora</strong>
+              <span>Wpisy nieprzypisane</span>
+            </header>
+            <section
+              v-for="day in unassignedWeekDays"
+              :key="day.key"
+              class="instructor-week-day"
+            >
+              <div class="instructor-week-day-heading">
+                <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+              </div>
+              <article
+                v-for="item in day.items"
+                :key="`${item.source_kind}-${item.source_id}`"
+                class="instructor-week-item"
+                :class="typeClass(item)"
+              >
+                <span>{{ eventMeta(item) }}</span>
+                <strong>{{ eventLabel(item) }}</strong>
+                <small>{{ eventDetails(item) }}</small>
+              </article>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
+            </section>
           </section>
         </div>
 
@@ -1614,6 +1773,119 @@ function handleError(caught: unknown): void {
   min-height: 620px;
 }
 
+.instructor-week-board {
+  display: grid;
+  grid-auto-columns: minmax(250px, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  min-height: 620px;
+  padding: 14px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.instructor-week-column {
+  min-width: 250px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.instructor-week-heading {
+  position: sticky;
+  top: 0;
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fafafa;
+}
+
+.instructor-week-heading span,
+.instructor-week-item small {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.instructor-week-day {
+  padding: 10px;
+  border-bottom: 1px solid #eef0f2;
+}
+
+.instructor-week-day.today {
+  background: #fffdf5;
+}
+
+.instructor-week-day-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
+.quick-lesson {
+  min-height: 30px;
+  border: 1px solid #e7d28b;
+  border-radius: 7px;
+  padding: 3px 7px;
+  background: #fff9e8;
+  color: #6c550b;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.quick-lesson:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+
+.instructor-week-item {
+  margin: 6px 0;
+  padding: 7px 8px;
+  border-left: 3px solid #d3a51f;
+  border-radius: 6px;
+  background: #faf8ef;
+  font-size: 12px;
+}
+
+.instructor-week-item > div,
+.instructor-week-item-trigger {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.instructor-week-item-trigger {
+  cursor: pointer;
+  font: inherit;
+}
+
+.instructor-week-item span {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.instructor-week-empty {
+  margin: 6px 0;
+  color: #9ca3af;
+  font-size: 11px;
+}
+
+.unassigned-week-column {
+  border-style: dashed;
+}
+
 .week-day {
   min-width: 0;
   padding: 8px;
@@ -1873,6 +2145,13 @@ function handleError(caught: unknown): void {
   .week-grid {
     grid-template-columns: 1fr;
     min-height: auto;
+  }
+
+  .instructor-week-board {
+    grid-auto-columns: minmax(240px, 82vw);
+    min-height: auto;
+    margin-right: -4px;
+    padding: 8px;
   }
 
   .week-day {
