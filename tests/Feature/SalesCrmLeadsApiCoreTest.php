@@ -919,6 +919,114 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('idempotency_records')->whereIn('idempotency_key', $keys)->count());
     }
 
+    public function test_sales_http_isolates_schools_even_after_session_membership_changes(): void
+    {
+        $first = FoundationSchema::actor();
+        $second = FoundationSchema::actor();
+        $alternate = (string) Str::uuid7();
+        DB::table('organization_memberships')->insert([
+            'id' => $alternate, 'organization_id' => $second['organization_id'], 'user_id' => $first['user_id'],
+            'status' => 'active', 'is_owner' => false, 'version' => 1, 'authorization_version' => 1,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        foreach ([$first['membership_id'], $second['membership_id'], $alternate] as $member) {
+            foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign',
+                'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage',
+                'students.view', 'students.create', 'students.edit', 'locations.view'] as $permission) {
+                FoundationSchema::grant($member, $permission, ['organization']);
+            }
+        }
+        $session = ['auth_session_id' => $first['session_id']];
+        $base = '/api/v1/sales/leads';
+        $locations = [];
+        $leads = [];
+        $tasks = [];
+        $students = [];
+        $contact = ['first_name' => 'Anna', 'last_name' => 'Testowa', 'phone' => '500600700'];
+        $crm = app(SalesLeadService::class);
+        foreach ([$first, $second] as $i => $school) {
+            $locations[$i] = (string) Str::uuid7();
+            DB::table('locations')->insert([
+                'id' => $locations[$i], 'organization_id' => $school['organization_id'], 'type_code' => 'branch',
+                'name' => 'Oddział '.$i, 'street_and_number' => 'Testowa 1', 'postal_code' => '00-001',
+                'city_name' => 'Warszawa', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $students[$i] = app(StudentService::class)->create($school['session_id'], $contact, (string) Str::uuid7())['id'];
+            $leads[$i] = $crm->create($school['session_id'], $contact + [
+                'source_code' => $i === 0 ? 'web' : 'phone',
+                'preferred_location_id' => $locations[$i],
+                'assigned_membership_id' => $school['membership_id'],
+            ], (string) Str::uuid7())['id'];
+            $tasks[$i] = $crm->createTask($school['session_id'], $leads[$i], [
+                'title' => 'Kontakt '.$i, 'due_at' => now()->addDay()->toIso8601String(),
+                'assigned_membership_id' => $school['membership_id'],
+            ], (string) Str::uuid7())['id'];
+        }
+
+        $snapshot = fn (): array => [
+            $this->lifecycleSnapshot(),
+            DB::table('sales_lead_tasks')->orderBy('id')->get()->toJson(),
+            DB::table('idempotency_records')->count(),
+        ];
+        $before = $snapshot();
+        $local = $base.'/'.$leads[0];
+        $task = ['title' => 'Kontakt', 'assigned_membership_id' => $first['membership_id'], 'due_at' => now()->addDay()->toIso8601String()];
+        $missing = (string) Str::uuid7();
+        $cases = [
+            ['GET', $base.'/%s', [], $leads[1]],
+            ['GET', $base.'/%s/duplicate-candidates', [], $leads[1]],
+            ['GET', $base.'/%s/tasks', [], $leads[1]],
+            ['PATCH', $base.'/%s', ['first_name' => 'Maria'], $leads[1]],
+            ['POST', $base.'/%s/assign', ['assigned_membership_id' => $first['membership_id']], $leads[1]],
+            ['POST', $base.'/%s/transitions', ['target_status' => 'contacted'], $leads[1]],
+            ['POST', $base.'/%s/tasks', $task, $leads[1]],
+            ['POST', $base.'/%s/convert', ['mode' => 'create_student'], $leads[1]],
+            ['POST', $local.'/convert', ['mode' => 'attach_existing_student', 'student_id' => '%s'], $students[1]],
+            ['POST', $local.'/tasks', ['task_id' => '%s', 'action' => 'complete', 'expected_version' => 1], $tasks[1]],
+            ['POST', $local.'/tasks', ['task_id' => '%s', 'action' => 'cancel', 'expected_version' => 1], $tasks[1]],
+            ['POST', $local.'/assign', ['assigned_membership_id' => '%s'], $second['membership_id'], 422],
+            ['POST', $local.'/tasks', ['assigned_membership_id' => '%s'] + $task, $second['membership_id'], 422],
+            ['POST', $base, $contact + ['preferred_location_id' => '%s'], $locations[1], 422],
+            ['PATCH', $local, ['preferred_location_id' => '%s'], $locations[1], 422],
+        ];
+        foreach ($cases as $case) {
+            [$method, $url, $payload, $foreign] = $case;
+            $responses = [];
+            foreach ([$missing, $foreign] as $id) {
+                $body = array_map(static fn ($value) => $value === '%s' ? $id : $value, $payload);
+                $response = $this->withSession($session)->json($method, str_replace('%s', $id, $url), $body, [
+                    'Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v1"',
+                ])->assertStatus($case[4] ?? 404);
+                $json = $response->json();
+                unset($json['error']['request_id']);
+                $responses[] = $json;
+            }
+            $this->assertSame($responses[0], $responses[1], $method.' '.$url);
+            $this->assertSame($before, $snapshot());
+        }
+
+        // Simulate the active membership changing underneath the same authenticated session.
+        foreach ([0, 1, 0] as $i) {
+            DB::table('auth_sessions')->where('id', $first['session_id'])->update([
+                'organization_membership_id' => $i === 0 ? $first['membership_id'] : $alternate,
+            ]);
+            $get = fn (string $url) => $this->withSession($session)->getJson($url)->assertOk()->json();
+            $path = $base.'/'.$leads[$i];
+            $this->assertSame([$leads[$i]], array_column($get($base)['data'], 'id'));
+            $this->assertSame($locations[$i], $get($path)['preferred_location_id']);
+            $this->assertSame([$locations[$i]], array_column($get('/api/v1/locations'), 'id'));
+            $this->assertSame([$tasks[$i]], array_column($get($path.'/tasks')['data'], 'id'));
+            $this->assertSame([$students[$i]], array_column($get($path.'/duplicate-candidates')['data'], 'id'));
+            $members = $i === 0 ? [$first['membership_id']] : [$second['membership_id'], $alternate];
+            $this->assertEqualsCanonicalizing($members, array_column($get('/api/v1/sales/members')['data'], 'id'));
+            $report = $get('/api/v1/sales/report');
+            $this->assertSame(1, $report['total']);
+            $this->assertSame([$members[0]], array_column($report['by_assignee'], 'assigned_membership_id'));
+            $this->assertSame([$i === 0 ? 'web' : 'phone'], array_column($report['by_source'], 'source_code'));
+            $this->withSession($session)->getJson($base.'/'.$leads[1 - $i])->assertNotFound();
+        }
+    }
+
     public function test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership(): void
     {
         $actor = FoundationSchema::actor(false);
