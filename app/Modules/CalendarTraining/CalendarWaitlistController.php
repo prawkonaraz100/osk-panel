@@ -284,6 +284,7 @@ final class CalendarWaitlistController
     public function close(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
+
         return DB::transaction(function () use ($membership, $entryId, $request): JsonResponse {
             $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)->lockForUpdate()->first();
             if ($entry === null) {
