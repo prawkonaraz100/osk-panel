@@ -273,8 +273,14 @@ security_requirements:
   - server_side_critical_compliance_validation
   - audit_event_create_update_cancel
 
+completed_capabilities:
+  calendar_student_week_view:
+    gate: CALENDAR-STUDENT-WEEK-001
+    status: IMPLEMENTED_PENDING_CI
+    component: resources/js/modules/CalendarTraining/CalendarWorkspace.vue
+    acceptance: student_selected_week_view_and_summary_metrics
+
 remaining_gaps:
-  - student_centric_week_view (implemented by CALENDAR-STUDENT-WEEK-001)
   - duration_exact_validation
   - driving_lesson_backend_required_resources
   - warning_vs_hard_block_for_expired_resources
