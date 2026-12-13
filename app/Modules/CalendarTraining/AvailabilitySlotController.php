@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,8 +34,8 @@ final class AvailabilitySlotController
         ]);
 
         if (($filters['from'] ?? null) !== null && ($filters['to'] ?? null) !== null) {
-            $from = \Carbon\CarbonImmutable::parse($filters['from']);
-            $to = \Carbon\CarbonImmutable::parse($filters['to']);
+            $from = CarbonImmutable::parse($filters['from']);
+            $to = CarbonImmutable::parse($filters['to']);
             if (! $to->greaterThan($from) || $from->diffInDays($to) > 90) {
                 throw ValidationException::withMessages([
                     'to' => ['Availability search range must be after its start and no longer than 90 days.'],
