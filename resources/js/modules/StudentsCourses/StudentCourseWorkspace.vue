@@ -1167,7 +1167,9 @@ function handleError(caught: unknown): void {
                 <th>Kursy</th>
                 <th>Telefon</th>
                 <th>Dodano</th>
-                <th v-if="showingMissingExam">Egzamin wewnętrzny</th>
+                <th v-if="showingMissingExam">
+                  Egzamin wewnętrzny
+                </th>
                 <th class="actions-column">
                   Akcje
                 </th>
