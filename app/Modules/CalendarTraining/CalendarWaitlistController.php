@@ -155,6 +155,10 @@ final class CalendarWaitlistController
             if ($entry === null || $entry->status !== 'waiting') {
                 abort(404);
             }
+            $currentCategoryId = $this->activeCourseCategory($membership['organization_id'], (string) $entry->student_id);
+            if ($currentCategoryId !== (string) $entry->driving_category_id) {
+                throw ResourceDomainException::conflict('Kategoria aktywnego kursu zmieniła się od chwili zgłoszenia.');
+            }
             $slot = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id)
                 ->when($entry->preferred_from !== null, fn ($query) => $query->where('availability_slots.starts_at', '>=', $entry->preferred_from))
                 ->when($entry->preferred_until !== null, fn ($query) => $query->where('availability_slots.ends_at', '<=', $entry->preferred_until))
@@ -186,6 +190,10 @@ final class CalendarWaitlistController
             ->first();
         if ($entry === null) {
             abort(404);
+        }
+        $currentCategoryId = $this->activeCourseCategory($membership['organization_id'], (string) $entry->student_id);
+        if ($currentCategoryId !== (string) $entry->driving_category_id) {
+            throw ResourceDomainException::conflict('Kategoria aktywnego kursu zmieniła się od chwili zgłoszenia.');
         }
 
         $slots = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id)
