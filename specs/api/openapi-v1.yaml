@@ -68,6 +68,7 @@ paths:
 
   /sales/report: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1report' }
   /sales/members: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1members' }
+  /private-views/{area}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1private-views~1{area}' }
   /sales/leads: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads' }
   /sales/leads/{leadId}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}' }
   /sales/leads/{leadId}/assign: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1assign' }

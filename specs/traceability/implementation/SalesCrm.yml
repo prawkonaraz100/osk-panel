@@ -626,3 +626,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesContactQueue.vue
     acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/api/paths/sales-crm-leads.yaml
+    requirement: A26 private filter views per active membership with optimistic concurrency
+    domain_data: organization_settings preferences by membership and area
+    api_use_case: private_views.get and private_views.replace
+    permission: Existing permissions for leads, contact queue, students, exam filters and progress
+    ui: resources/js/modules/ResourcesCore/PrivateViews.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED

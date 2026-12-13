@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { onMounted, ref } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 
@@ -78,6 +79,11 @@ async function load(page = 1): Promise<void> {
 }
 
 onMounted(() => { void load() })
+
+function restoreView(value: typeof filters.value) {
+  filters.value = { ...value }
+  void load()
+}
 </script>
 
 <template>
@@ -87,6 +93,13 @@ onMounted(() => { void load() })
   >
     <h3>{{ filters.progress_condition === 'interrupted' ? 'Kursy przerwane' : 'Postępy na aktywnych kursach' }}</h3>
     <p>Godziny zegarowe · terminy według czasu w Polsce · ostatnia obecność na zakończonych zajęciach</p>
+    <PrivateViews
+      area="progress"
+      label="postępy"
+      :filters="filters"
+      :busy="loading"
+      @apply="restoreView"
+    />
     <fieldset
       :disabled="loading"
       @input="report = null"

@@ -26,6 +26,7 @@ use App\Modules\ResourcesCore\ResourceController;
 use App\Modules\SalesCrm\SalesLeadController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
+use App\Modules\StudentsCourses\PrivateViewController;
 use App\Modules\StudentsCourses\StudentCourseController;
 use App\Modules\UploadsAssets\UploadAssetController;
 use Illuminate\Http\Request;
@@ -57,6 +58,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
     Route::get('/sales/report', [SalesLeadController::class, 'report']);
     Route::get('/sales/members', [SalesLeadController::class, 'members']);
+    Route::get('/private-views/{area}', PrivateViewController::class);
+    Route::put('/private-views/{area}', PrivateViewController::class);
     Route::get('/sales/leads', [SalesLeadController::class, 'index']);
     Route::post('/sales/leads', [SalesLeadController::class, 'store']);
     Route::get('/sales/leads/{leadId}', [SalesLeadController::class, 'show'])->whereUuid('leadId');
