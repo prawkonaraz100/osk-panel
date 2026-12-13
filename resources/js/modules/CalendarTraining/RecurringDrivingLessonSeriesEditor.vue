@@ -152,6 +152,7 @@ async function submit(): Promise<void> {
             Kursant
             <select
               v-model="studentId"
+              data-testid="recurring-series-student"
               required
               :disabled="busy"
               @change="loadCourses"
