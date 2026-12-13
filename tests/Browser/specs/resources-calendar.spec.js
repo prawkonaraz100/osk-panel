@@ -1659,6 +1659,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
 
 
 test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'daily-print-plan')
   await createLesson(page, fixture, 'Poranna jazda do druku', '10:00')
   await createLesson(page, fixture, 'Popołudniowa jazda do druku', '12:00')
@@ -1694,5 +1695,5 @@ test('daily print plan lists every calendar entry with complete resource details
   expect(await page.evaluate(() => window.__dailyPlanPrintCalls)).toBe(1)
   await plan.getByRole('button', { name: 'Zamknij', exact: true }).click()
   await expect(plan).toHaveCount(0)
-  expect(watchProviderCalls(page)).toEqual([])
+  expect(providerCalls).toEqual([])
 })
