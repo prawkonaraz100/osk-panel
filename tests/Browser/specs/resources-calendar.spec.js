@@ -1838,3 +1838,42 @@ test('daily print plan lists every calendar entry with complete resource details
   await expect(plan).toHaveCount(0)
   expect(providerCalls).toEqual([])
 })
+
+
+test('availability panel filters published slots against live resource claims for the selected student', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'availability-student-filter')
+  await createLesson(page, fixture, 'Zajęta jazda kursanta', '10:00')
+
+  const root = '/api/v1/availability-slots'
+  for (const [start, end] of [
+    ['2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00'],
+    ['2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00'],
+  ]) {
+    const response = await page.request.post(root, {
+      headers: { 'Idempotency-Key': randomUUID() },
+      data: {
+        instructor_id: fixture.instructor.id,
+        vehicle_id: fixture.vehicle.id,
+        location_id: fixture.location.id,
+        starts_at: start,
+        ends_at: end,
+      },
+    })
+    expect(response.status()).toBe(201)
+  }
+
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
+  const filteredResponse = responseFor(page, root)
+  await panel.getByLabel('Sprawdź kursanta').selectOption(fixture.studentId)
+  const filtered = await filteredResponse
+  expect(new URL(filtered.url()).searchParams.get('student_id')).toBe(fixture.studentId)
+  expect(filtered.status()).toBe(200)
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 1 z 1 terminów')
+  await expect(panel.getByTestId('availability-student-filter-note')).toContainText('To podgląd, nie rezerwacja')
+  await expect(panel.getByText('12:00', { exact: false })).toBeVisible()
+
+  await panel.getByRole('button', { name: 'Wyczyść filtry' }).click()
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
+})
