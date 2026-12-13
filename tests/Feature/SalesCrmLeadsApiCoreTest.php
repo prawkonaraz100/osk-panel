@@ -919,6 +919,91 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('idempotency_records')->whereIn('idempotency_key', $keys)->count());
     }
 
+    public function test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership(): void
+    {
+        $actor = FoundationSchema::actor(false);
+        $member = $actor['membership_id'];
+        $session = ['auth_session_id' => $actor['session_id']];
+        $view = 'sales_leads.view';
+        $tasks = 'sales_lead_tasks.view';
+        $manage = 'sales_lead_tasks.manage';
+        $assign = 'sales_leads.assign';
+        $base = '/api/v1/sales/leads';
+        $members = '/api/v1/sales/members';
+        $this->withSession($session)->getJson($base)->assertForbidden();
+        foreach ([$view, $tasks] as $permission) {
+            FoundationSchema::grant($member, $permission, ['organization']);
+        }
+        $this->withSession($session)->getJson($base)->assertOk();
+        $this->withSession($session)->getJson($members)->assertForbidden();
+        FoundationSchema::grant($member, $manage, ['organization']);
+        $this->withSession($session)->getJson($members)->assertOk();
+        FoundationSchema::grant($member, $manage, []);
+        foreach ([$assign, 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_leads.convert', 'students.create', 'students.view'] as $permission) {
+            FoundationSchema::grant($member, $permission, ['organization']);
+        }
+        $this->withSession($session)->getJson($members)->assertOk();
+        FoundationSchema::grant($member, $manage, ['organization']);
+        $membership = DB::table('organization_memberships')->where('id', $member);
+        $snapshot = fn (): array => [
+            $this->lifecycleSnapshot(),
+            DB::table('sales_lead_tasks')->orderBy('id')->get()->toJson(),
+            DB::table('idempotency_records')->count(),
+        ];
+        $check = function (string $method, string $url, array $body, array $rights, int $status = 200, int $version = 1) use ($session, $membership, $member, $snapshot): array {
+            $headers = ['Idempotency-Key' => (string) Str::uuid7(), 'If-Match' => '"v'.$version.'"'];
+            $send = fn () => $this->withSession($session)->json($method, $url, $body, $headers);
+            $before = $snapshot();
+            foreach ($rights as $permission) {
+                FoundationSchema::grant($member, $permission, []);
+                $send()->assertForbidden();
+                FoundationSchema::grant($member, $permission, ['organization']);
+            }
+            $this->assertSame($before, $snapshot(), $url);
+            $response = $send()->assertStatus($status);
+            $after = $snapshot();
+            if ($method === 'POST') {
+                $send()->assertStatus($status)->assertExactJson($response->json());
+            }
+            foreach ($rights as $permission) {
+                $grant = DB::table('membership_permissions')->where('membership_id', $member)->where('permission_code', $permission);
+                $grant->update(['granted' => false]);
+                $send()->assertForbidden()->assertJsonMissingPath('id')->assertJsonMissingPath('data');
+                $grant->update(['granted' => true]);
+                FoundationSchema::grant($member, $permission, []);
+                $send()->assertForbidden();
+                FoundationSchema::grant($member, $permission, ['organization']);
+            }
+            $membership->update(['status' => 'suspended']);
+            $send()->assertForbidden();
+            $membership->update(['status' => 'active']);
+            $this->assertSame($after, $snapshot(), $url);
+
+            return $response->json();
+        };
+
+        $lead = $check('POST', $base, ['first_name' => 'Anna', 'last_name' => 'Testowa', 'phone' => '500600700'], [$view, 'sales_leads.create'], 201);
+        $path = $base.'/'.$lead['id'];
+        $check('GET', $base, [], [$view]);
+        $check('GET', $path, [], [$view]);
+        $check('GET', $members, [], [$view]);
+        $check('GET', '/api/v1/sales/report', [], [$view, $tasks]);
+        $check('GET', $path.'/duplicate-candidates', [], [$view, 'students.view']);
+        $check('PATCH', $path, ['first_name' => 'Maria'], [$view, 'sales_leads.edit']);
+        $check('POST', $path.'/assign', ['assigned_membership_id' => $member], [$view, $assign], 200, 2);
+        $check('POST', $path.'/transitions', ['target_status' => 'contacted'], [$view, 'sales_leads.transition'], 200, 3);
+        $check('GET', $path.'/tasks', [], [$tasks]);
+        foreach (['complete', 'cancel'] as $action) {
+            $task = $check('POST', $path.'/tasks', [
+                'title' => 'Telefon '.$action,
+                'assigned_membership_id' => $member,
+                'due_at' => now()->addDay()->toIso8601String(),
+            ], [$tasks, $manage], 201);
+            $check('POST', $path.'/tasks', ['task_id' => $task['id'], 'action' => $action, 'expected_version' => 1], [$tasks, $manage]);
+        }
+        $check('POST', $path.'/convert', ['mode' => 'create_student'], [$view, 'sales_leads.convert', 'students.create'], 200, 4);
+    }
+
     public function test_http_create_and_convert_retries_require_current_permissions_and_do_not_repeat_writes(): void
     {
         $actor = FoundationSchema::actor();
