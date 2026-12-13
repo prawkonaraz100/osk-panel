@@ -67,7 +67,18 @@ const instructorFilter = ref('')
 const vehicleFilter = ref('')
 const locationFilter = ref('')
 const dateFilter = ref('')
-const current = computed(() => loadedMonth.value === month.value && !loading.value && !blocked.value)
+function monthEnd(value: string): string {
+  const [year, monthNumber] = value.split('-').map(Number)
+  return value + '-' + String(new Date(year, monthNumber, 0).getDate()).padStart(2, '0')
+}
+const rangeFrom = ref(month.value + '-01')
+const rangeTo = ref(monthEnd(month.value))
+const durationFilter = ref('all')
+const loadedQuery = ref('')
+const searchQueryKey = computed(() => [
+  rangeFrom.value, rangeTo.value, studentFilter.value, instructorFilter.value, vehicleFilter.value, locationFilter.value,
+].join('|'))
+const current = computed(() => loadedQuery.value === searchQueryKey.value && !loading.value && !blocked.value)
 function slotDateKey(value: string): string {
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -78,19 +89,23 @@ const visibleSlots = computed(() => slots.value.filter(slot =>
   && (!instructorFilter.value || instructorFilter.value === slot.instructor_id)
   && (!vehicleFilter.value || vehicleFilter.value === slot.vehicle_id)
   && (!locationFilter.value || locationFilter.value === slot.location_id)
-  && (!dateFilter.value || dateFilter.value === slotDateKey(slot.starts_at)),
+  && (!dateFilter.value || dateFilter.value === slotDateKey(slot.starts_at))
+  && (durationFilter.value === 'all' || Math.round((new Date(slot.ends_at).getTime() - new Date(slot.starts_at).getTime()) / 60000) === Number(durationFilter.value)),
 ))
 const hasActiveFilters = computed(() => statusFilter.value !== 'all'
-  || Boolean(studentFilter.value || instructorFilter.value || vehicleFilter.value || locationFilter.value || dateFilter.value))
+  || Boolean(studentFilter.value || instructorFilter.value || vehicleFilter.value || locationFilter.value || dateFilter.value)
+  || durationFilter.value !== 'all' || rangeFrom.value !== month.value + '-01' || rangeTo.value !== monthEnd(month.value))
 function resetFilters(): void {
-  const reloadForStudent = Boolean(studentFilter.value)
   studentFilter.value = ''
   statusFilter.value = 'all'
   instructorFilter.value = ''
   vehicleFilter.value = ''
   locationFilter.value = ''
   dateFilter.value = ''
-  if (reloadForStudent && loadedMonth.value === month.value) void refresh()
+  durationFilter.value = 'all'
+  rangeFrom.value = month.value + '-01'
+  rangeTo.value = monthEnd(month.value)
+  void refresh()
 }
 let courseRequest = 0
 
@@ -171,17 +186,27 @@ async function refresh(): Promise<void> {
   loading.value = true
   const requested = month.value
   try {
-    if (!/^\d{4}-\d{2}$/.test(requested)) throw new Error('Niepoprawny miesiąc')
-    const next = new Date(requested + '-01T00:00:00Z')
-    next.setUTCMonth(next.getUTCMonth() + 1)
-    const from = warsawInstant(requested + '-01T00:00')
-    const to = warsawInstant(next.toISOString().slice(0, 7) + '-01T00:00')
-    if (!from || !to) throw new Error('Niepoprawny miesiąc')
+    if (!/^\d{4}-\d{2}$/.test(requested)
+      || !/^\d{4}-\d{2}-\d{2}$/.test(rangeFrom.value)
+      || !/^\d{4}-\d{2}-\d{2}$/.test(rangeTo.value)
+      || rangeFrom.value > rangeTo.value) throw new Error('Niepoprawny zakres dat')
+    const first = new Date(rangeFrom.value + 'T00:00:00Z')
+    const last = new Date(rangeTo.value + 'T00:00:00Z')
+    if (!Number.isFinite(first.getTime()) || !Number.isFinite(last.getTime())
+      || (last.getTime() - first.getTime()) / 86400000 > 89) throw new Error('Zakres wyszukiwania nie może przekraczać 90 dni')
+    last.setUTCDate(last.getUTCDate() + 1)
+    const from = warsawInstant(rangeFrom.value + 'T00:00')
+    const to = warsawInstant(last.toISOString().slice(0, 10) + 'T00:00')
+    if (!from || !to) throw new Error('Niepoprawny zakres dat')
     const params = new URLSearchParams({ from, to })
     if (studentFilter.value) params.set('student_id', studentFilter.value)
+    if (instructorFilter.value) params.set('staff_id', instructorFilter.value)
+    if (vehicleFilter.value) params.set('vehicle_id', vehicleFilter.value)
+    if (locationFilter.value) params.set('location_id', locationFilter.value)
     const { data } = await api<Slot[]>(root + '?' + params)
     slots.value = data
     loadedMonth.value = requested
+    loadedQuery.value = searchQueryKey.value
     blocked.value = false
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 403
@@ -361,6 +386,8 @@ function formalize(): void {
 }
 watch(month, () => {
   notice.value = ''
+  rangeFrom.value = month.value + '-01'
+  rangeTo.value = monthEnd(month.value)
   void refresh()
 })
 onMounted(() => {
@@ -429,6 +456,25 @@ onMounted(() => {
           type="month"
           :disabled="busy || loading"
         >
+      </label>
+      <label>
+        Od dnia
+        <input v-model="rangeFrom" type="date" :disabled="busy || loading">
+      </label>
+      <label>
+        Do dnia
+        <input v-model="rangeTo" type="date" :min="rangeFrom" :disabled="busy || loading">
+      </label>
+      <label>
+        Czas terminu
+        <select v-model="durationFilter">
+          <option value="all">Dowolny</option>
+          <option value="30">30 minut</option>
+          <option value="45">45 minut</option>
+          <option value="60">60 minut</option>
+          <option value="90">90 minut</option>
+          <option value="120">120 minut</option>
+        </select>
       </label>
       <label>
         Sprawdź kursanta
@@ -518,6 +564,15 @@ onMounted(() => {
         </select>
       </label>
       <button
+        class="button primary"
+        type="button"
+        :disabled="loading || busy || !rangeFrom || !rangeTo || rangeFrom > rangeTo"
+        data-testid="search-availability"
+        @click="refresh"
+      >
+        Szukaj wolnych terminów
+      </button>
+      <button
         class="button ghost"
         type="button"
         :disabled="!hasActiveFilters || loading || busy"
@@ -577,14 +632,14 @@ onMounted(() => {
     <p v-if="loading || referencesLoading">
       Wczytywanie danych…
     </p>
-    <p v-if="loadedMonth !== month && !loading">
-      Odśwież terminy dla wybranego miesiąca.
+    <p v-if="loadedQuery !== searchQueryKey && !loading">
+      Zmień kryteria i wybierz „Szukaj wolnych terminów”, aby odświeżyć wyniki.
     </p>
     <p v-if="current && !visibleSlots.length">
       Brak terminów w wybranym zakresie.
     </p>
     <div
-      v-if="loadedMonth === month"
+      v-if="loadedQuery === searchQueryKey"
       class="availability-list"
     >
       <article
