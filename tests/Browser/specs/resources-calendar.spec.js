@@ -1258,7 +1258,7 @@ test('staff searches availability slots by Warsaw day and assigned vehicle', asy
   const day = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date(Date.now() + 2 * 86400000))
-  const nextDayDate = new Date(day + 'T12:00:00+02:00')
+  const nextDayDate = new Date(day + 'T12:00:00Z')
   nextDayDate.setDate(nextDayDate.getDate() + 1)
   const nextDay = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
