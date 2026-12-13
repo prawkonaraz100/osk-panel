@@ -5,7 +5,7 @@ paths:
       operationId: calendarWaitlistList
       x-requirement-id: calendar.waitlist.list
       x-permission: calendar.manage.organization
-      description: Tenant-scoped FIFO office queue. Access requires an active membership and an explicit organization-scoped grant; no automatic role grant.
+      description: Tenant-scoped FIFO office queue. Access requires explicit organization-scoped grants for calendar.manage.organization and students.view; no automatic role grant.
       responses:
         '200':
           description: FIFO queue projection
@@ -29,7 +29,7 @@ paths:
       operationId: calendarWaitlistCreate
       x-requirement-id: calendar.waitlist.create
       x-permission: calendar.manage.organization
-      description: Create one tenant-scoped waiting entry. An active duplicate for the same student is rejected.
+      description: Create one tenant-scoped waiting entry. Requires students.view. An active duplicate for the same student is rejected.
       requestBody:
         required: true
         content:
@@ -56,7 +56,7 @@ paths:
       operationId: calendarWaitlistUpdate
       x-requirement-id: calendar.waitlist.update
       x-permission: calendar.manage.organization
-      description: Update only a waiting entry. Student relation and active-duplicate checks are tenant-scoped; the change is audited.
+      description: Update only a waiting entry. Requires students.view. Student relation and active-duplicate checks are tenant-scoped; the change is audited.
       parameters:
         - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -85,7 +85,7 @@ paths:
       operationId: calendarWaitlistSuggestions
       x-requirement-id: calendar.waitlist.suggestions
       x-permission: calendar.manage.organization
-      description: Find future, tenant-scoped available slots matching the entry preference window and current shared-resource conflict projection. Suggestions do not reserve slots.
+      description: Requires students.view. Find future, tenant-scoped available slots matching the entry preference window and current shared-resource conflict projection. Suggestions do not reserve slots.
       parameters:
         - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -122,7 +122,7 @@ paths:
       operationId: calendarWaitlistOffer
       x-requirement-id: calendar.waitlist.offer
       x-permission: calendar.manage.organization
-      description: Propose an available slot to the office queue entry. The current slot version is snapshotted for later compare-and-book; no reservation or resource claim is created.
+      description: Requires students.view. Propose an available slot to the office queue entry. The current slot version is snapshotted for later compare-and-book; no reservation or resource claim is created.
       parameters:
         - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -160,7 +160,7 @@ paths:
       operationId: calendarWaitlistAccept
       x-requirement-id: calendar.waitlist.accept
       x-permission: calendar.manage.organization
-      description: Explicit office confirmation only. Also requires the default-deny calendar.book_for_student scope. Rechecks the exact proposed slot version, current availability and resource conflicts, then creates the booking atomically and marks the entry fulfilled.
+      description: Explicit office confirmation only. Requires students.view and the default-deny calendar.book_for_student scope. Rechecks the exact proposed slot version, current availability and resource conflicts, then creates the booking atomically and marks the entry fulfilled.
       parameters:
         - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
@@ -189,7 +189,7 @@ paths:
       operationId: calendarWaitlistClose
       x-requirement-id: calendar.waitlist.close
       x-permission: calendar.manage.organization
-      description: Cancel a waiting or offered entry. Entries are never physically deleted; the state change is audited.
+      description: Requires students.view. Cancel a waiting or offered entry. Entries are never physically deleted; the state change is audited.
       parameters:
         - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:

@@ -334,6 +334,7 @@ final class CalendarWaitlistController
         }
         $membership = $this->tenants->activeMembershipForSession($session);
         $this->tenants->requireOrganizationPermission($session, $membership['organization_id'], 'calendar.manage.organization');
+        $this->tenants->requireOrganizationPermission($session, $membership['organization_id'], 'students.view');
         return $membership;
     }
 

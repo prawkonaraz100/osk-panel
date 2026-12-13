@@ -493,6 +493,7 @@ modules:
       - calendar.view
       - calendar.manage.own
       - calendar.manage.organization
+      - students.view
       - calendar.publish_student_slots
       - calendar.book_for_student
       - worktime.view.own
