@@ -11,6 +11,20 @@ final class TrainingSessionScopeAuthorizer
 {
     public function __construct(private readonly TenantAuthorizer $tenantAuthorizer) {}
 
+    /** @return list<string>|null Null means organization-wide access. */
+    public function reportStudentIds(string $sessionId): ?array
+    {
+        $context = $this->context($sessionId, 'training_sessions.view');
+        if (in_array('organization', $context['scopes'], true)) {
+            return null;
+        }
+        if (! in_array('assigned_students', $context['scopes'], true)) {
+            throw new AuthorizationException('A report requires visibility of all sessions of the student.');
+        }
+
+        return $context['assigned_student_ids'];
+    }
+
     /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
     public function membership(string $sessionId): array
     {

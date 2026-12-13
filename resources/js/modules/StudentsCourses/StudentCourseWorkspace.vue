@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import CourseProgressReport from './CourseProgressReport.vue'
 import CourseProgressSummary from './CourseProgressSummary.vue'
 import CourseFormFields from './CourseFormFields.vue'
 import StudentFinancePanel from './StudentFinancePanel.vue'
@@ -148,6 +149,7 @@ const direction = ref<'asc' | 'desc'>('asc')
 const includeArchived = ref(false)
 const missingExam = ref(false)
 const showingMissingExam = ref(false)
+const reportOpen = ref(false)
 const filtersOpen = ref(false)
 const selectedCategories = ref<string[]>([])
 const selectedStages = ref<string[]>([])
@@ -232,6 +234,12 @@ const pageTitle = computed(() =>
 
 onMounted(async () => {
   await load()
+  const requested = pageQuery.get('progress_course')
+  if (detailId && requested) {
+    const course = currentCourses.value.find(item => item.id === requested)
+    if (course) await openCourseDetail(course)
+    else error.value = 'Ten kurs nie jest dostępny na profilu kursanta.'
+  }
   if (examHandoff) {
     openStudentCreate()
   }
@@ -1076,8 +1084,27 @@ function handleError(caught: unknown): void {
             >
               {{ filtersOpen ? 'Ukryj filtry' : 'Filtry' }}
             </button>
+            <button
+              class="button ghost"
+              type="button"
+              :aria-expanded="reportOpen"
+              @click="reportOpen = !reportOpen"
+            >
+              Raport postępów
+            </button>
           </form>
         </section>
+
+        <CourseProgressReport
+          v-if="reportOpen"
+          :categories="categories"
+          :stages="stageOptions"
+          :locations="locations"
+          :instructors="staff.filter(person => person.staff_type_codes.includes('Instructor'))"
+          :instructor-map="instructorMap"
+          :location-map="locationMap"
+          :stage-label="stageLabel"
+        />
 
         <section
           v-if="filtersOpen"

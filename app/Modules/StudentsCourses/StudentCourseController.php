@@ -25,6 +25,24 @@ final class StudentCourseController
         $categories = $this->queryList($request, 'category');
         $stages = $this->queryList($request, 'training_stage');
 
+        if ($request->boolean('course_progress')) {
+            Validator::make($request->query(), [
+                'location_id' => ['sometimes', 'uuid'],
+                'lead_instructor_id' => ['sometimes', 'uuid'],
+            ])->validate();
+
+            return response()->json($this->courses->progressReport(
+                $this->sessionId($request),
+                $this->page($request),
+                min(10, $this->perPage($request)),
+                $categories,
+                $stages,
+                $this->nullableQuery($request, 'location_id'),
+                $this->nullableQuery($request, 'lead_instructor_id'),
+                $request->boolean('without_next_lesson'),
+            ));
+        }
+
         return response()->json($this->students->list(
             $this->sessionId($request),
             $this->page($request),

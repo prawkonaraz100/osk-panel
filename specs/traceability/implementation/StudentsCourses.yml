@@ -137,3 +137,11 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/StudentCourseWorkspace.vue
     acceptance_test: InternalExamCoreTest (including test_failed_theory_retry_reconciles_course_history_filter_completion_and_consumption) and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
+    requirement: Office progress report per active course using the formal training assessment
+    domain_data: scoped courses, verified attendance, next planned practical lesson, attempts, assessment
+    api_use_case: students.list course_progress
+    permission: students.view, courses.view, exams.view and training_sessions.view for all sessions of the student
+    ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
+    acceptance_test: InternalExamCoreTest and tests/Browser/specs/organization-student-course.spec.js
+    status: IMPLEMENTED

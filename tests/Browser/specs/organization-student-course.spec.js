@@ -432,7 +432,8 @@ test('student course training lifecycle records attendance and credits practical
     { exam_part: 'theory', status: 'passed', has_passing_evidence: true },
     { exam_part: 'practical', status: 'failed' },
   ]
-  await page.route(url => url.pathname === attemptsPath, route => route.fulfill({ json: examRows }))
+  const matchAttempts = url => url.pathname === attemptsPath
+  await page.route(matchAttempts, route => route.fulfill({ json: examRows }))
   await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
   const summary = page.getByRole('region', { name: 'Realizacja kursu' })
   await expect(summary).toContainText('Nie udało się pobrać godzin szkolenia.')
@@ -479,6 +480,164 @@ test('student course training lifecycle records attendance and credits practical
   ])
   await expect(summary).toContainText('Praktyka — Zdany · Próby: 2 · Zdane: 1 · Niezdane: 1')
   await expect(summary).toContainText('Pozostałe wymagane części egzaminu: brak')
+
+  await page.unroute(matchAttempts)
+  await page.goto('/kursanci')
+  await page.getByRole('button', { name: 'Raport postępów' }).click()
+  const report = page.getByRole('region', { name: 'Raport postępów' })
+  await expect(report).toContainText('Praktyka · 1 godz. 0 min')
+  await expect(report).toContainText('pozostało 29 godz. 0 min')
+  await expect(report).toContainText('Ostatnia obecność: 12')
+  await expect(report).toContainText('Brak zaplanowanej jazdy')
+  await report.getByLabel('Etap').selectOption('practice')
+  await report.getByRole('button', { name: 'Pokaż raport' }).click()
+  await expect(report).toContainText('Brak aktywnych kursów dla wybranych filtrów.')
+  await report.getByLabel('Etap').selectOption('unassigned')
+  await report.getByLabel('Kategoria').selectOption('B')
+  await report.getByLabel('Instruktor prowadzący').selectOption(instructor)
+  await report.getByLabel('Bez zaplanowanej jazdy').check()
+  await report.getByRole('button', { name: 'Pokaż raport' }).click()
+  await report.getByRole('link', { name: /PelnyProces/ }).click()
+  await expect(page).toHaveURL(new RegExp(studentId + '\\?progress_course=' + courseId + '
+})
+
+
+test('course completion is blocked by unmet theory and practical requirements and persists the requirement snapshot', async ({ page }) => {
+  await registerOwner(page, 'course-requirements-gate')
+  const instructor = await instructorFixture(page, 'course-requirements-gate')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Wymagania')
+  await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+  await courseFields(dialog, instructor, 'BROWSER-REQ-PKK-4272')
+  const createdPending = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const created = await createdPending
+  expect(created.status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const coursesResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments')
+  expect(coursesResponse.status()).toBe(200)
+  const courses = await coursesResponse.json()
+  expect(courses).toHaveLength(1)
+  const courseId = courses[0].id
+  const requirementsPath = '/api/v1/course-enrollments/' + courseId + '/requirements'
+  const coursePath = '/api/v1/course-enrollments/' + courseId
+  const requirementsResponse = await page.request.get(requirementsPath)
+  expect(requirementsResponse.status()).toBe(200)
+  const requirements = await requirementsResponse.json()
+  expect(requirements).toMatchObject({
+    theory_training_required: true,
+    minimum_theory_minutes: 1350,
+    practical_training_required: true,
+    minimum_practical_minutes: 1800,
+  })
+  const course = await (await page.request.get(coursePath)).json()
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const transition = () => page.request.post(coursePath + '/stage-transitions', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrf,
+      'Idempotency-Key': crypto.randomUUID(),
+      'If-Match': '"v' + course.version + '"',
+    },
+    data: { target_stage: 'training_completed', reason: 'Weryfikacja kompletności E2E' },
+  })
+  const blocked = await transition()
+  expect(blocked.status()).toBe(409)
+  const blockedBody = await blocked.json()
+  expect(blockedBody.error.message).toContain('theory-minute minimum')
+  expect(await (await page.request.get(coursePath)).json()).toMatchObject({ id: courseId, training_stage: 'unassigned', version: course.version })
+  await page.reload()
+  const persistedRequirements = await page.request.get(requirementsPath)
+  expect(persistedRequirements.status()).toBe(200)
+  expect(await persistedRequirements.json()).toEqual(requirements)
+  expect(await (await page.request.get(coursePath)).json()).toMatchObject({ id: courseId, training_stage: 'unassigned', version: course.version })
+
+  await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  const summary = page.getByRole('region', { name: 'Realizacja kursu' })
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Teoria, Praktyka')
+  await page.getByPlaceholder('Powód decyzji *').fill('Potwierdzony egzamin państwowy przed kursem')
+  const decision = responseFor(page, coursePath + '/exemption-decisions', 'POST')
+  await page.getByRole('button', { name: 'Zapisz decyzję', exact: true }).click()
+  expect((await decision).ok()).toBeTruthy()
+  await expect(summary).toContainText('Teoria — Niewymagany · Próby: 0')
+  await expect(summary).toContainText('Podstawa zwolnienia: art_23a')
+  await expect(summary).toContainText('Brakuje godzin praktyki')
+  await expect(summary).not.toContainText('Brakuje godzin teorii')
+  await expect(summary).not.toContainText('Brak zaliczenia egzaminu teoretycznego')
+  await expect(summary).toContainText('Brak zaliczenia egzaminu praktycznego')
+  await expect(summary).toContainText('Praktyka — Brak podejścia')
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Praktyka')
+  expect(await (await page.request.get(requirementsPath)).json()).toMatchObject({
+    internal_theory_exam_required: false,
+    internal_practical_exam_required: true,
+    exemption_basis_code: 'art_23a',
+  })
+})
+
+test('learning progress ignores a late category response and rejects the wrong account', async ({ page }) => {
+  await registerOwner(page, 'progress-selection')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Postep')
+  const created = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await created).status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('heading', { name: 'Maria Postep' })).toBeVisible()
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const path = '/api/v1/students/' + studentId
+  const persisted = await page.request.get(path, { headers: { Accept: 'application/json' } })
+  expect(persisted.status()).toBe(200)
+  expect(await persisted.json()).toMatchObject({ id: studentId, first_name: 'Maria', last_name: 'Postep' })
+  const account = '00000000-0000-4000-8000-000000000001'
+  await page.route(url => url.pathname === path + '/learning-accounts', route => route.fulfill({
+    json: [{ id: account, login_identifier: 'postep@example.test', language_code: 'pl', status: 'active' }],
+  }))
+  let release
+  const blocked = new Promise(resolve => { release = resolve })
+  let mismatch = false
+  await page.route(url => url.pathname === path + '/progress', async route => {
+    const category = new URL(route.request().url()).searchParams.get('category')
+    if (category === 'B') await blocked
+    await route.fulfill({ json: {
+      learning_account_id: mismatch ? 'other' : account, category_code: category, projection_state: 'ready',
+      tests: { passed_count: category === 'B' ? 12 : 34, failed_count: 0, passed_percent: 100, failed_percent: 0 },
+      questions: {}, handbook: {}, lectures: {}, topics: [],
+    } })
+  })
+  const isB = request => {
+    const url = new URL(request.url())
+    return url.pathname === path + '/progress' && url.searchParams.get('category') === 'B'
+  }
+  const first = page.waitForRequest(isB)
+  await page.getByRole('tab', { name: 'Postęp', exact: true }).click()
+  await first
+  const panel = page.locator('.progress-panel')
+  const passed = panel.locator('.progress-card').filter({ hasText: 'Zdane testy' }).first().locator('strong')
+  const category = panel.getByRole('combobox', { name: 'Kategoria', exact: true })
+  await expect(category).toHaveValue('B')
+  await expect(category.locator('option[value="C"]')).toHaveText('C')
+  await category.selectOption('C')
+  await expect(passed).toHaveText('34')
+  const finished = page.waitForEvent('requestfinished', isB)
+  release()
+  await finished
+  await expect(category).toHaveValue('C')
+  await expect(passed).toHaveText('34')
+  mismatch = true
+  await category.selectOption('B')
+  await expect(panel.getByRole('alert')).toContainText('innego konta lub kategorii')
+  await expect(passed).toHaveCount(0)
+  mismatch = false
+  await panel.getByRole('button', { name: 'Ponów pobieranie postępu' }).click()
+  await expect(passed).toHaveText('12')
+})
+))
+  await expect(summary).toContainText('Brakuje godzin praktyki')
 })
 
 

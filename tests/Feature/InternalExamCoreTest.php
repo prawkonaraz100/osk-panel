@@ -2876,6 +2876,8 @@ final class InternalExamCoreTest extends TestCase
         $course = $this->completionCourse($actor, 60, 120);
         $session = ['auth_session_id' => $actor['session_id']];
         $hours = "/api/v1/course-enrollments/{$course['id']}/training-hours";
+        $report = '/api/v1/students?course_progress=true';
+        $this->withSession($session)->getJson($report)->assertForbidden();
         $url = $hours.'?include_assessment=true';
         $this->withSession($session)->getJson($url)->assertForbidden();
         FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['organization']);
@@ -2883,14 +2885,28 @@ final class InternalExamCoreTest extends TestCase
             ->assertJsonPath('assessment.theory.remaining_minutes', 60)
             ->assertJsonPath('assessment.practical.remaining_minutes', 120)
             ->assertJsonPath('assessment.blockers', ['theory_minutes', 'practical_minutes', 'theory_exam', 'practical_exam']);
-        foreach (['exams.view', 'courses.view'] as $permission) {
+        $profile = $this->withSession($session)->getJson($url)->assertOk()->json();
+        $this->withSession($session)->getJson($report.'&without_next_lesson=true')->assertOk()
+            ->assertJsonPath('data.0.course_id', $course['id'])
+            ->assertJsonPath('data.0.hours', $profile)
+            ->assertJsonPath('data.0.next_lesson', null)
+            ->assertJsonMissingPath('data.0.pesel');
+        $this->withSession($session)->getJson($report.'&location_id='.(string) Str::uuid7())->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&lead_instructor_id='.(string) Str::uuid7())->assertOk()->assertJsonPath('meta.total', 0);
+        foreach (['exams.view', 'courses.view', 'students.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, []);
-            $this->withSession($session)->getJson($url)->assertForbidden();
+            $this->withSession($session)->getJson($report)->assertForbidden();
+            if ($permission !== 'students.view') {
+                $this->withSession($session)->getJson($url)->assertForbidden();
+            }
             $this->withSession($session)->getJson($hours)->assertOk()->assertJsonMissingPath('assessment');
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['own']);
+        $this->withSession($session)->getJson($report)->assertForbidden();
         $other = $this->examActor();
         FoundationSchema::grant($other['membership_id'], 'training_sessions.view', ['organization']);
+        $this->withSession(['auth_session_id' => $other['session_id']])->getJson($report)->assertOk()->assertJsonPath('meta.total', 0);
         $this->withSession(['auth_session_id' => $other['session_id']])->getJson($url)->assertNotFound();
     }
 
@@ -3071,10 +3087,22 @@ final class InternalExamCoreTest extends TestCase
         $session = ['auth_session_id' => $actor['session_id']];
         $this->withSession($session)->getJson($url.'&category=B')->assertOk()->assertJsonPath('meta.total', 0);
         $this->withSession($session)->getJson($url.'&category=C')->assertOk()->assertJsonPath('data.0.id', $course['student_id']);
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['organization']);
+        $report = '/api/v1/students?course_progress=true';
+        $this->withSession($session)->getJson($report.'&per_page=1')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 2)->assertJsonPath('meta.last_page', 2);
+        $this->withSession($session)->getJson($report.'&category=B&training_stage=unassigned&lead_instructor_id='.$course['lead_instructor_id'])
+            ->assertOk()->assertJsonPath('data.0.course_id', $course['id'])
+            ->assertJsonPath('data.0.theory_attempts', 1)->assertJsonPath('data.0.hours.assessment.blockers', []);
+        $this->withSession($session)->getJson($report.'&category=C')->assertOk()
+            ->assertJsonPath('data.0.course_id', $second['id'])->assertJsonPath('data.0.theory_attempts', 0)
+            ->assertJsonPath('data.0.hours.assessment.blockers', ['theory_minutes', 'theory_exam']);
+        $this->withSession($session)->getJson($report.'&category=B&training_stage=practice')->assertOk()->assertJsonPath('meta.total', 0);
         FoundationSchema::grant($actor['membership_id'], 'courses.cancel', ['organization']);
         $courses->cancel($actor['session_id'], $second['id'], 'Second course cancelled', (string) Str::uuid7(), '"v1"');
         $this->withSession($session)->getJson($url)->assertOk()->assertJsonPath('meta.total', 0);
 
+        $this->withSession($session)->getJson($report)->assertOk()->assertJsonPath('meta.total', 1);
         $this->invalidateCompletedAttempt($actor, $passed['attempt_id'], $passed['access_id']);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/students?internal_exam_not_passed=true')->assertOk()->assertJsonPath('meta.total', 1);
