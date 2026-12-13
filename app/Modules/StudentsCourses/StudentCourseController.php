@@ -27,6 +27,9 @@ final class StudentCourseController
 
         if ($request->boolean('course_progress')) {
             Validator::make($request->query(), [
+                'progress_condition' => ['sometimes', 'string', 'in:no_attendance,unfinished,requirements,interrupted'],
+                'no_attendance_since' => ['sometimes', 'date_format:Y-m-d', 'before_or_equal:'.now('Europe/Warsaw')->toDateString()],
+                'next_lesson_by' => ['sometimes', 'date_format:Y-m-d', 'prohibited_if:without_next_lesson,true,1'],
                 'location_id' => ['sometimes', 'uuid'],
                 'lead_instructor_id' => ['sometimes', 'uuid'],
             ])->validate();
@@ -40,6 +43,9 @@ final class StudentCourseController
                 $this->nullableQuery($request, 'location_id'),
                 $this->nullableQuery($request, 'lead_instructor_id'),
                 $request->boolean('without_next_lesson'),
+                $this->nullableQuery($request, 'progress_condition'),
+                $this->nullableQuery($request, 'no_attendance_since'),
+                $this->nullableQuery($request, 'next_lesson_by'),
             ));
         }
 
