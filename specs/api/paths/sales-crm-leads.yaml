@@ -112,7 +112,7 @@ paths:
     post:
       tags: [SalesCRM]
       operationId: salesLeadsCreate
-      description: Requires current sales_leads.view and command permission even on replay. Assignment also requires sales_leads.assign.
+      description: Requires current sales_leads.view and command permission even on replay. Assignment also requires sales_leads.assign. A supplied preferred location must be active in the current school.
       x-requirement-id: sales.leads.create
       x-permission: sales_leads.create
       x-runtime-status: implemented
@@ -165,7 +165,7 @@ paths:
     patch:
       tags: [SalesCRM]
       operationId: salesLeadsUpdate
-      description: Requires sales_leads.view in addition to edit. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
+      description: Requires sales_leads.view in addition to edit. A supplied preferred location must be active in the current school. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
       x-requirement-id: sales.leads.update
       x-permission: sales_leads.edit
       x-runtime-status: implemented
