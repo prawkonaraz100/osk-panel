@@ -170,6 +170,8 @@ operations:
   calendar:
     - { id: calendar.driving_lessons.create, method: POST, path: /calendar/driving-lessons }
     - { id: calendar.driving_lessons.create_series, method: POST, path: /calendar/driving-lessons/series }
+    - { id: calendar.driving_schedule_proposals.preview, method: POST, path: /calendar/driving-schedule-proposals/preview }
+    - { id: calendar.driving_schedule_proposals.accept, method: POST, path: /calendar/driving-schedule-proposals/accept }
     - { id: calendar.driving_lessons.get, method: GET, path: '/calendar/driving-lessons/{sessionId}' }
     - { id: calendar.events.list, method: GET, path: /calendar/events }
     - { id: calendar.events.create, method: POST, path: /calendar/events }
@@ -478,6 +480,7 @@ coverage_status:
     - specs/api/paths/pkk-calendar.yaml
     - specs/api/paths/learner-booking.yaml
     - specs/api/paths/calendar-internal-waitlist.yaml
+    - specs/api/paths/calendar-driving-schedule-proposals.yaml
     - specs/api/paths/sales-crm-leads.yaml
     - specs/api/paths/resources.yaml
     - specs/api/paths/licenses.yaml
