@@ -445,6 +445,82 @@ final class SalesLeadService
         });
     }
 
+    /** @return array<string,mixed> */
+    public function contacts(string $sessionId, string $leadId, int $page): array
+    {
+        $org = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $org, 'sales_leads.view');
+        if (! DB::table('sales_leads')->where('organization_id', $org)->where('id', $leadId)->whereNull('archived_at')->exists()) {
+            throw ResourceDomainException::notFound();
+        }
+        $query = DB::table('sales_lead_contacts as c')->where('c.organization_id', $org)->where('c.sales_lead_id', $leadId);
+        $total = (clone $query)->count();
+        $rows = $query->leftJoin('sales_lead_contacts as revision', function ($join): void {
+            $join->on('revision.corrects_id', 'c.id')->on('revision.organization_id', 'c.organization_id')
+                ->on('revision.sales_lead_id', 'c.sales_lead_id');
+        })->orderByDesc('c.recorded_at')->orderByDesc('c.id')->forPage($page, 20)
+            ->get(['c.id', 'c.occurred_at', 'c.recorded_at', 'c.channel', 'c.direction', 'c.outcome', 'c.follow_up_at',
+                'c.corrects_id', 'c.correction_reason', 'c.actor_membership_id', 'revision.id as replaced_by']);
+        foreach ($rows as $row) {
+            $row->is_self = $row->actor_membership_id === $actor['id'];
+        }
+
+        return ['data' => $rows->all(), 'page' => $page, 'last_page' => max(1, (int) ceil($total / 20)), 'total' => $total];
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     * @return array<string,mixed>
+     */
+    public function recordContact(string $sessionId, string $member, string $leadId, array $input, string $requestId, ?string $tag): array
+    {
+        return DB::transaction(function () use ($sessionId, $member, $leadId, $input, $requestId, $tag): array {
+            $org = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $org, 'sales_leads.view');
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $org, 'sales_leads.edit');
+            $lead = DB::table('sales_leads')->where('organization_id', $org)->where('id', $leadId)->whereNull('archived_at')->lockForUpdate()->first();
+            if ($actor['id'] !== $member || $lead === null) {
+                throw ResourceDomainException::notFound();
+            }
+            $this->assertExpectedVersion($lead, $tag);
+            $previous = $input['corrects_id'] ?? null;
+            if ($previous !== null) {
+                $history = DB::table('sales_lead_contacts')->where('organization_id', $org)->where('sales_lead_id', $leadId);
+                if (! (clone $history)->where('id', $previous)->exists()) {
+                    throw ResourceDomainException::notFound();
+                }
+                if ($history->where('corrects_id', $previous)->exists()) {
+                    throw ResourceDomainException::conflict('Contact already corrected.');
+                }
+            }
+            $next = $input['follow_up_at'] ?? null;
+            $updates = ['version' => (int) $lead->version + 1, 'updated_at' => now()];
+            if ($input['schedule']) {
+                if ($lead->status === 'withdrawn' || $next === null) {
+                    throw ResourceDomainException::rule('An eligible lead and follow-up date are required.');
+                }
+                $updates['next_follow_up_at'] = $next;
+            }
+            $id = (string) Str::uuid7();
+            DB::table('sales_lead_contacts')->insert([
+                'id' => $id, 'organization_id' => $org, 'sales_lead_id' => $leadId,
+                'actor_membership_id' => $member, 'recorded_at' => now(),
+                'occurred_at' => $input['occurred_at'], 'channel' => $input['channel'],
+                'direction' => $input['direction'], 'outcome' => $input['outcome'],
+                'follow_up_at' => $next, 'corrects_id' => $previous,
+                'correction_reason' => $input['correction_reason'] ?? null,
+            ]);
+            DB::table('sales_leads')->where('organization_id', $org)->where('id', $leadId)->update($updates);
+            $fields = $input['schedule'] ? ['contact_id' => $id, 'next_follow_up_at' => true] : ['contact_id' => $id];
+            $this->auditOutbox->recordOrganizationEvent(
+                $org, $member, $actor['user_id'], 'sales_lead.updated', 'sales_lead', $leadId, $requestId,
+                ['fields' => ['corrects_id' => $previous]], ['fields' => $fields],
+            );
+
+            return ['id' => $leadId, 'version' => $updates['version'], 'contact_id' => $id];
+        });
+    }
+
     /**
      * @return list<array<string, mixed>>
      */

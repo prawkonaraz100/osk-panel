@@ -74,6 +74,7 @@ paths:
   /sales/leads/{leadId}/assign: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1assign' }
   /sales/leads/{leadId}/transitions: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1transitions' }
   /sales/leads/{leadId}/convert: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1convert' }
+  /sales/leads/{leadId}/contacts: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1contacts' }
   /sales/leads/{leadId}/tasks: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1tasks' }
   /sales/leads/{leadId}/duplicate-candidates: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1duplicate-candidates' }
   /students: { $ref: './paths/students-courses.yaml#/paths/~1students' }

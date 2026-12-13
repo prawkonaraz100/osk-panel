@@ -127,6 +127,25 @@ final class StudentCaseTimeline
                         }
                     }
                 }
+                if (Schema::hasTable('sales_lead_contacts')) {
+                    $contacts = DB::table('sales_lead_contacts as h')->join('sales_leads as lead', function ($join): void {
+                        $join->on('lead.organization_id', 'h.organization_id')->on('lead.id', 'h.sales_lead_id');
+                    })->where('h.organization_id', $organization)->where('lead.converted_student_id', $studentId)
+                        ->whereNull('lead.archived_at')
+                        ->whereNotExists(DB::table('sales_lead_contacts as newer')->whereColumn('newer.corrects_id', 'h.id')
+                            ->whereColumn('newer.sales_lead_id', 'h.sales_lead_id')->whereColumn('newer.organization_id', 'h.organization_id'))
+                        ->get(['h.*']);
+                    foreach ($contacts as $contact) {
+                        $events[] = $this->event('sales', $contact->id, $contact->occurred_at,
+                            $contact->corrects_id === null ? 'contact_recorded' : 'contact_corrected',
+                            null, null, $contact->actor_membership_id) + [
+                                'contact_channel' => $contact->channel,
+                                'contact_direction' => $contact->direction,
+                                'contact_outcome' => $contact->outcome,
+                                'contact_follow_up' => $contact->follow_up_at,
+                            ];
+                    }
+                }
                 foreach ($sales as $event) {
                     $entry = $this->event('sales', $event->id, $event->occurred_at, $event->event_type,
                         $event->from_status, $event->to_status, $event->actor_membership_id, $event->reason_code);
