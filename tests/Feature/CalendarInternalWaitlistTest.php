@@ -97,6 +97,104 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
     }
 
+    public function test_offers_are_serialized_in_fifo_order_until_earlier_entry_is_closed(): void
+    {
+        $fixture = $this->fixture();
+        $secondStudent = app(StudentService::class)->create(
+            $fixture['actor']['session_id'],
+            ['first_name' => 'Piotr', 'last_name' => 'Nowak', 'pesel' => '03070812344', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        app(CourseEnrollmentService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'training_type' => 'basic',
+                'driving_category_code' => 'B',
+                'pkk_number' => 'WAITLIST-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-10T08:00:00+02:00',
+                'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0,
+                'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0,
+                'lead_instructor_id' => $fixture['instructor']['id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+            ],
+            (string) Str::uuid7(),
+        );
+
+        $first = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated()->json();
+        $second = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $secondStudent['id']])
+            ->assertCreated()->json();
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$second['id']}/offer", ['slot_id' => $slot['id']])
+            ->assertStatus(409);
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$first['id']}/offer", ['slot_id' => $slot['id']])
+            ->assertOk()
+            ->assertJsonPath('booking_created', false);
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$second['id']}/offer", ['slot_id' => $slot['id']])
+            ->assertStatus(409);
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$first['id']}/close")
+            ->assertOk();
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$second['id']}/offer", ['slot_id' => $slot['id']])
+            ->assertOk()
+            ->assertJsonPath('booking_created', false);
+
+        $this->assertDatabaseHas('availability_slots', [
+            'id' => $slot['id'],
+            'status' => 'available',
+            'booked_student_id' => null,
+        ]);
+    }
+
+    public function test_update_revalidates_preference_window_using_persisted_other_boundary(): void
+    {
+        $fixture = $this->fixture();
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', [
+                'student_id' => $fixture['student']['id'],
+                'preferred_from' => '2026-09-11T09:00:00+02:00',
+                'preferred_until' => '2026-09-11T12:00:00+02:00',
+            ])
+            ->assertCreated()
+            ->json();
+
+        $this->office($fixture['actor']['session_id'])
+            ->putJson("/api/v1/calendar/waitlist/{$entry['id']}", [
+                'preferred_from' => '2026-09-11T13:00:00+02:00',
+            ])
+            ->assertUnprocessable();
+
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'],
+            'preferred_from' => '2026-09-11T07:00:00.000000Z',
+            'preferred_until' => '2026-09-11T10:00:00.000000Z',
+            'status' => 'waiting',
+        ]);
+    }
+
     public function test_waitlist_suggestions_reject_instructor_category_mismatch(): void
     {
         $fixture = $this->fixture();
