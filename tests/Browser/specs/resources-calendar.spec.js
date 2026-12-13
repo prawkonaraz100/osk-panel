@@ -2004,7 +2004,7 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   await expect(panel).toBeVisible()
   await panel.getByLabel('Kursant').selectOption(fixture.studentId)
   await panel.getByLabel('Preferowany termin od').fill('2027-01-16T09:00')
-  await panel.getByLabel('Preferowany termin do').fill('2026-09-16T12:00')
+  await panel.getByLabel('Preferowany termin do').fill('2027-01-16T12:00')
   const create = responseFor(page, '/api/v1/calendar/waitlist', 'POST')
   await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
   expect((await create).status()).toBe(201)
