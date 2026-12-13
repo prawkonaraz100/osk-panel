@@ -2214,7 +2214,7 @@ function handleError(caught: unknown): void {
   min-height: 620px;
 }
 
- .student-week-workspace { padding: 18px; }
+.student-week-workspace { padding: 18px; }
 .student-week-summary { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:16px; }
 .student-week-summary h2 { margin:0 0 5px; font-size:22px; }
 .student-week-summary p { margin:0; color:#6b7280; font-size:12px; }
