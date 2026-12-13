@@ -648,8 +648,8 @@ test('availability UI publishes edits books cancels and formalizes with real ver
   await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
   const listed = await initial
   expect(listed.status()).toBe(200)
-  expect(new URL(listed.url()).searchParams.get('from')).toBe('2026-08-31T22:00:00.000Z')
-  expect(new URL(listed.url()).searchParams.get('to')).toBe('2026-09-30T22:00:00.000Z')
+  expect(new URL(listed.url()).searchParams.get('from')).toBe('2026-09-01T00:00:00+02:00')
+  expect(new URL(listed.url()).searchParams.get('to')).toBe('2026-10-01T00:00:00+02:00')
   await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
   const first = await publish('2026-09-15T10:00', '2026-09-15T11:00')
   const second = await publish('2026-09-15T10:30', '2026-09-15T11:30')
@@ -766,7 +766,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
       await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
       await expect(detail).toHaveCount(0)
     }
-    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00')
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
     await detail.getByLabel('Początek terminu').fill('2027-03-28T02:30')
@@ -786,7 +786,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await rows.first().getByRole('button', { name: 'Szczegóły terminu' }).click()
     await expect(detail).toBeVisible()
 
-    await changeMonth('2026-10', '2026-09-30T22:00:00.000Z', '2026-10-31T23:00:00.000Z')
+    await changeMonth('2026-10', '2026-10-01T00:00:00+02:00', '2026-11-01T00:00:00+01:00')
     await expect(rows).toHaveCount(0)
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
