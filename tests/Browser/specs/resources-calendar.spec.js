@@ -1653,5 +1653,6 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   await expect(matchingLessons).toHaveCount(2)
   await expect(matchingLessons.filter({ hasText: '10:00–11:00' })).toHaveCount(1)
   await expect(matchingLessons.filter({ hasText: '13:00–14:00' })).toHaveCount(1)
-  await expect(board.getByText('Kalendarzowa')).toHaveCount(0)
+  // Both the original and the copy remain linked to the same canonical course student.
+  await expect(matchingLessons.filter({ hasText: 'Kalendarzowa' })).toHaveCount(2)
 })
