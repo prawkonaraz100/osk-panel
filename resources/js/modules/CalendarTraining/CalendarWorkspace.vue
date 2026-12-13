@@ -757,8 +757,8 @@ function handleError(caught: unknown): void {
           class="button ghost"
           type="button"
           :disabled="loading"
-          @click="openDailyPlan"
           data-testid="open-daily-plan-print"
+          @click="openDailyPlan"
         >
           Plan dnia do druku
         </button>
@@ -1380,20 +1380,48 @@ function handleError(caught: unknown): void {
       <header class="daily-plan-header">
         <div>
           <p>OSK · plan pracy</p>
-          <h2 id="daily-plan-title">Plan dnia · {{ dailyPlanDateLabel }}</h2>
+          <h2 id="daily-plan-title">
+            Plan dnia · {{ dailyPlanDateLabel }}
+          </h2>
           <small>Strefa czasowa: Europe/Warsaw · {{ dailyPlanEvents.length }} wpisów</small>
         </div>
         <div class="daily-plan-actions">
-          <button type="button" class="button ghost" @click="dailyPlanOpen = false">Zamknij</button>
-          <button type="button" class="button primary" data-testid="print-daily-plan" @click="printDailyPlan">Drukuj / Zapisz PDF</button>
+          <button
+            type="button"
+            class="button ghost"
+            @click="dailyPlanOpen = false"
+          >
+            Zamknij
+          </button>
+          <button
+            type="button"
+            class="button primary"
+            data-testid="print-daily-plan"
+            @click="printDailyPlan"
+          >
+            Drukuj / Zapisz PDF
+          </button>
         </div>
       </header>
       <table class="daily-plan-table">
         <thead>
-          <tr><th>Godzina</th><th>Typ</th><th>Wpis</th><th>Kursant</th><th>Instruktor</th><th>Pojazd</th><th>Miejsce</th><th>Status</th></tr>
+          <tr>
+            <th>Godzina</th>
+            <th>Typ</th>
+            <th>Wpis</th>
+            <th>Kursant</th>
+            <th>Instruktor</th>
+            <th>Pojazd</th>
+            <th>Miejsce</th>
+            <th>Status</th>
+          </tr>
         </thead>
         <tbody>
-          <tr v-for="item in dailyPlanEvents" :key="item.id" data-testid="daily-plan-row">
+          <tr
+            v-for="item in dailyPlanEvents"
+            :key="item.id"
+            data-testid="daily-plan-row"
+          >
             <td>{{ eventMeta(item) }}</td>
             <td>{{ item.event_type === 'driving_lesson' ? 'Jazda' : item.event_type === 'important_date' ? 'Ważna data' : 'Wydarzenie' }}</td>
             <td>{{ eventLabel(item) }}</td>
@@ -1403,10 +1431,19 @@ function handleError(caught: unknown): void {
             <td>{{ item.location_id ? locationMap.get(item.location_id) ?? 'Nieznana lokalizacja' : item.custom_meeting_place ?? '—' }}</td>
             <td>{{ dailyPlanStatus(item) }}</td>
           </tr>
-          <tr v-if="dailyPlanEvents.length === 0"><td colspan="8" class="daily-plan-empty">Brak wpisów w wybranym dniu.</td></tr>
+          <tr v-if="dailyPlanEvents.length === 0">
+            <td
+              colspan="8"
+              class="daily-plan-empty"
+            >
+              Brak wpisów w wybranym dniu.
+            </td>
+          </tr>
         </tbody>
       </table>
-      <footer class="daily-plan-footer">Wygenerowano z bieżącego kalendarza OSK. Plan obejmuje wpisy dnia niezależnie od filtrów widoku.</footer>
+      <footer class="daily-plan-footer">
+        Wygenerowano z bieżącego kalendarza OSK. Plan obejmuje wpisy dnia niezależnie od filtrów widoku.
+      </footer>
     </section>
 
     <CalendarLessonEditor
