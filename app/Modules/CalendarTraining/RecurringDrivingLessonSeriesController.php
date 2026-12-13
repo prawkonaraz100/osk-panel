@@ -54,7 +54,10 @@ final class RecurringDrivingLessonSeriesController
         return response()->json($result['body'], $result['status']);
     }
 
-    /** @param array<string,array<int,string>> $rules */
+    /**
+     * @param  array<string,array<int,string>>  $rules
+     * @return array<string,mixed>
+     */
     private function validated(Request $request, array $rules): array
     {
         $input = $request->all();
