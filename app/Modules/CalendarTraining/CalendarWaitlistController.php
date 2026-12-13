@@ -57,6 +57,7 @@ final class CalendarWaitlistController
             'preferred_until' => ['sometimes', 'nullable', 'date', 'after:preferred_from'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
+
         return DB::transaction(function () use ($membership, $input, $request): JsonResponse {
             $student = DB::table('students')
                 ->where('organization_id', $membership['organization_id'])

@@ -402,7 +402,10 @@ function statusLabel(status: Entry['status']): string {
       <h3>
         Wolne terminy dla wybranego kursanta
       </h3>
-      <p v-if="suggestionsLoading" role="status">
+      <p
+        v-if="suggestionsLoading"
+        role="status"
+      >
         Wyszukiwanie wolnych terminów…
       </p>
       <p v-else-if="slots.length === 0">
