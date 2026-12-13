@@ -144,6 +144,13 @@ paths:
   /availability-slots/{slotId}/learner-publication/preview: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1preview' }
   /availability-slots/{slotId}/learner-publication/{publicationId}/withdraw: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1{publicationId}~1withdraw' }
 
+  /calendar/waitlist: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist' }
+  /calendar/waitlist/{entryId}: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}' }
+  /calendar/waitlist/{entryId}/suggestions: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1suggestions' }
+  /calendar/waitlist/{entryId}/offer: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1offer' }
+  /calendar/waitlist/{entryId}/accept: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1accept' }
+  /calendar/waitlist/{entryId}/close: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1close' }
+
   /availability-slots: { $ref: './paths/pkk-calendar.yaml#/paths/~1availability-slots' }
   /availability-slots/{slotId}: { $ref: './paths/pkk-calendar.yaml#/paths/~1availability-slots~1{slotId}' }
   /availability-slots/{slotId}/book: { $ref: './paths/pkk-calendar.yaml#/paths/~1availability-slots~1{slotId}~1book' }
@@ -256,6 +263,7 @@ x-contract-files:
     - ./paths/formal-documents.yaml
     - ./paths/pkk-calendar.yaml
     - ./paths/learner-booking.yaml
+    - ./paths/calendar-internal-waitlist.yaml
     - ./paths/sales-crm-leads.yaml
     - ./paths/resources.yaml
     - ./paths/licenses.yaml

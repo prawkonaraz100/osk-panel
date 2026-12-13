@@ -1,0 +1,220 @@
+paths:
+  /calendar/waitlist:
+    get:
+      tags: [Calendar]
+      operationId: calendarWaitlistList
+      x-requirement-id: calendar.waitlist.list
+      x-permission: calendar.manage.organization
+      description: Tenant-scoped FIFO office queue. Access requires an active membership and an explicit organization-scoped grant; no automatic role grant.
+      responses:
+        '200':
+          description: FIFO queue projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/WaitlistEntry' }
+                  meta:
+                    type: object
+                    required: [limit]
+                    properties:
+                      limit: { type: integer, const: 250 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistCreate
+      x-requirement-id: calendar.waitlist.create
+      x-permission: calendar.manage.organization
+      description: Create one tenant-scoped waiting entry. An active duplicate for the same student is rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [student_id]
+              properties:
+                student_id: { type: string, format: uuid }
+                preferred_from: { type: string, format: date-time, nullable: true }
+                preferred_until: { type: string, format: date-time, nullable: true }
+                note: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '201':
+          description: Created FIFO waiting entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}:
+    put:
+      tags: [Calendar]
+      operationId: calendarWaitlistUpdate
+      x-requirement-id: calendar.waitlist.update
+      x-permission: calendar.manage.organization
+      description: Update only a waiting entry. Student relation and active-duplicate checks are tenant-scoped; the change is audited.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                student_id: { type: string, format: uuid }
+                preferred_from: { type: string, format: date-time, nullable: true }
+                preferred_until: { type: string, format: date-time, nullable: true }
+                note: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '200':
+          description: Updated waiting entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/suggestions:
+    get:
+      tags: [Calendar]
+      operationId: calendarWaitlistSuggestions
+      x-requirement-id: calendar.waitlist.suggestions
+      x-permission: calendar.manage.organization
+      description: Find future, tenant-scoped available slots matching the entry preference window and current shared-resource conflict projection. Suggestions do not reserve slots.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Bounded candidate slot list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, starts_at, ends_at, version]
+                      properties:
+                        id: { type: string, format: uuid }
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+                        instructor_id: { type: string, format: uuid, nullable: true }
+                        vehicle_id: { type: string, format: uuid, nullable: true }
+                        location_id: { type: string, format: uuid, nullable: true }
+                        version: { type: integer, minimum: 1 }
+                  meta:
+                    type: object
+                    required: [limit]
+                    properties:
+                      limit: { type: integer, const: 100 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/offer:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistOffer
+      x-requirement-id: calendar.waitlist.offer
+      x-permission: calendar.manage.organization
+      description: Propose an available slot to the office queue entry. The current slot version is snapshotted for later compare-and-book; no reservation or resource claim is created.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slot_id]
+              properties:
+                slot_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Office proposal; no booking has been created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry, slot, booking_created]
+                properties:
+                  entry: { $ref: '#/components/schemas/WaitlistEntry' }
+                  slot:
+                    type: object
+                    required: [id, starts_at, ends_at]
+                    properties:
+                      id: { type: string, format: uuid }
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                  booking_created: { type: boolean, const: false }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/accept:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistAccept
+      x-requirement-id: calendar.waitlist.accept
+      x-permission: calendar.manage.organization
+      description: Explicit office confirmation only. Also requires the default-deny calendar.book_for_student scope. Rechecks the exact proposed slot version, current availability and resource conflicts, then creates the booking atomically and marks the entry fulfilled.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      responses:
+        '201':
+          description: Accepted proposal and booking receipt
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry, booking]
+                properties:
+                  entry: { $ref: '#/components/schemas/WaitlistEntry' }
+                  booking:
+                    type: object
+                    required: [id, status, booked_student_id, version]
+                    properties:
+                      id: { type: string, format: uuid }
+                      status: { type: string, const: booked }
+                      booked_student_id: { type: string, format: uuid }
+                      version: { type: integer, minimum: 1 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/close:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistClose
+      x-requirement-id: calendar.waitlist.close
+      x-permission: calendar.manage.organization
+      description: Cancel a waiting or offered entry. Entries are never physically deleted; the state change is audited.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Cancelled queue entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    WaitlistEntry:
+      type: object
+      required: [id, organization_id, student_id, status, position, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        organization_id: { type: string, format: uuid }
+        student_id: { type: string, format: uuid }
+        preferred_from: { type: string, format: date-time, nullable: true }
+        preferred_until: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [waiting, offered, fulfilled, cancelled] }
+        position: { type: integer, minimum: 1 }
+        note: { type: string, maxLength: 1000, nullable: true }
+        assigned_slot_id: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        closed_at: { type: string, format: date-time, nullable: true }
