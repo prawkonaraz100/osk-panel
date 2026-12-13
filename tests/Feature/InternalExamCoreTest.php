@@ -2870,6 +2870,33 @@ final class InternalExamCoreTest extends TestCase
         $this->assertCompletionStillOpen($course['id'], 2);
     }
 
+    public function test_office_report_picks_earliest_future_lesson_and_excludes_planned_courses_from_gap_filter(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 120);
+        foreach (['training_sessions.view', 'training_sessions.create'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $first = CarbonImmutable::now()->addWeek()->startOfDay()->addHours(10);
+        foreach ([$first->addDay(), $first] as $start) {
+            app(TrainingSessionService::class)->create($actor['session_id'], $course['id'], [
+                'session_type' => 'practical',
+                'starts_at' => $start->toIso8601String(),
+                'ends_at' => $start->addHour()->toIso8601String(),
+                'instructor_id' => $course['lead_instructor_id'],
+                'display_name' => 'Report lesson',
+            ], (string) Str::uuid7());
+        }
+
+        $session = ['auth_session_id' => $actor['session_id']];
+        $report = '/api/v1/students?course_progress=true';
+        $row = $this->withSession($session)->getJson($report)->assertOk()
+            ->assertJsonPath('data.0.last_attendance', null)
+            ->assertJsonPath('data.0.hours.totals.practical_minutes', 0);
+        $this->assertSame($first->getTimestamp(), CarbonImmutable::parse($row->json('data.0.next_lesson'))->getTimestamp());
+        $this->withSession($session)->getJson($report.'&without_next_lesson=true')->assertOk()->assertJsonPath('meta.total', 0);
+    }
+
     public function test_training_assessment_requires_all_three_scopes_and_keeps_plain_hours_independent(): void
     {
         $actor = $this->examActor();
