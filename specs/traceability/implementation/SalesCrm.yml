@@ -594,3 +594,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: sales-crm.spec.js two sessions reconcile conflicting lead edits
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-leads-design.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
+    requirement: A04 enforce lifecycle transitions and reason codes without side effects on denial
+    domain_data: existing leads, students, lifecycle events, audit, domain events and outbox
+    api_use_case: sales.leads.transition and sales.leads.convert
+    permission: existing sales_leads.transition and sales_leads.convert
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_complete_lead_transition_matrix_preserves_evidence_on_every_rejection
+    status: IMPLEMENTED
