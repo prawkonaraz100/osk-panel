@@ -232,6 +232,46 @@ final class UploadAssetRuntimeTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_revoked_auth_session_cannot_complete_a_reserved_library_upload(): void
+    {
+        $actor = FoundationSchema::actor();
+        $bytes = $this->pngBytes();
+        $hash = hash('sha256', $bytes);
+
+        $presign = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/uploads/presign', [
+                'purpose' => 'staff_photo',
+                'filename' => 'portrait.png',
+                'declared_mime' => 'image/png',
+                'size_bytes' => strlen($bytes),
+                'sha256' => $hash,
+                'parent_type' => 'organization',
+                'parent_id' => $actor['organization_id'],
+            ])
+            ->assertCreated();
+
+        $uploadId = (string) $presign->json('upload_id');
+        $reservationKey = (string) DB::table('file_assets')->where('id', $uploadId)->value('storage_key');
+        Storage::disk('s3')->put($reservationKey, $bytes);
+
+        DB::table('auth_sessions')->where('id', $actor['session_id'])->update([
+            'revoked_at' => now(),
+            'revoke_reason' => 'security_test',
+        ]);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/uploads/{$uploadId}/complete", ['sha256' => $hash])
+            ->assertUnauthorized();
+
+        $asset = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertSame($reservationKey, $asset->storage_key);
+        $this->assertNull($asset->ready_at);
+        $this->assertTrue(Storage::disk('s3')->exists($reservationKey));
+        $this->assertFalse(Storage::disk('s3')->exists(str_replace('upload-reservations/', 'assets/', $reservationKey)));
+    }
+
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor */
     private function paperFormalDocument(array $actor, string $instructorId): string
     {
