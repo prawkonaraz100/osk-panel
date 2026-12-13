@@ -1324,6 +1324,14 @@ test('staff searches availability slots by Warsaw day and assigned vehicle', asy
   await panel.getByLabel('Dzień', { exact: true }).fill(nextDay)
   await expect(rows).toHaveCount(1)
   await expect(rows.first()).toContainText('Bez pojazdu')
+
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 1 z 2 terminów')
+  await panel.getByRole('button', { name: 'Wyczyść filtry' }).click()
+  await expect(rows).toHaveCount(2)
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
+  await expect(panel.getByLabel('Dzień', { exact: true })).toHaveValue('')
+  await expect(panel.getByLabel('Filtr pojazdu')).toHaveValue('')
+  await expect(panel.getByLabel('Status')).toHaveValue('all')
 })
 
 test('staff generates weekly availability from the calendar without publishing learner offers', async ({ page }) => {
