@@ -192,7 +192,9 @@ async function refresh(): Promise<void> {
     const first = new Date(rangeFrom.value + 'T00:00:00Z')
     const last = new Date(rangeTo.value + 'T00:00:00Z')
     if (!Number.isFinite(first.getTime()) || !Number.isFinite(last.getTime())
-      || (last.getTime() - first.getTime()) / 86400000 > 89) throw new Error('Zakres wyszukiwania nie może przekraczać 90 dni')
+      || first.toISOString().slice(0, 10) !== rangeFrom.value
+      || last.toISOString().slice(0, 10) !== rangeTo.value) throw new Error('Niepoprawna data w zakresie wyszukiwania')
+    if ((last.getTime() - first.getTime()) / 86400000 > 89) throw new Error('Zakres wyszukiwania nie może przekraczać 90 dni')
     last.setUTCDate(last.getUTCDate() + 1)
     const from = warsawInstant(rangeFrom.value + 'T00:00')
     const to = warsawInstant(last.toISOString().slice(0, 10) + 'T00:00')
