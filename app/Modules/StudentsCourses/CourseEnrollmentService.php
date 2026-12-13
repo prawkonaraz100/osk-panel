@@ -364,6 +364,7 @@ final class CourseEnrollmentService
                 null,
                 $actor['user_id'],
                 (int) $row->version,
+                (string) $row->lead_instructor_id,
             );
 
             $this->auditOutbox->recordOrganizationEvent(
@@ -1267,8 +1268,17 @@ final class CourseEnrollmentService
         ?string $reason,
         ?string $actorUserId,
         ?int $versionBefore = null,
+        ?string $previousInstructor = null,
     ): void {
         $data = get_object_vars($course);
+        $instructor = (string) ($data['lead_instructor_id'] ?? '');
+        $assignment = null;
+        if ($instructor !== '' && ($eventType === 'created' || ($previousInstructor !== null && $previousInstructor !== $instructor))) {
+            $assignment = json_encode([
+                'instructor_from' => $previousInstructor,
+                'instructor_to' => $instructor,
+            ], JSON_THROW_ON_ERROR);
+        }
         DB::table('course_enrollment_lifecycle_events')->insert([
             'id' => (string) Str::uuid7(),
             'organization_id' => (string) ($data['organization_id'] ?? ''),
@@ -1283,7 +1293,7 @@ final class CourseEnrollmentService
             'reason' => $reason,
             'actor_user_id' => $actorUserId,
             'correction_of_event_id' => null,
-            'event_payload_redacted' => null,
+            'event_payload_redacted' => $assignment,
             'occurred_at' => now(),
         ]);
     }

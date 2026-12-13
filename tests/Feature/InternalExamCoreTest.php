@@ -2718,6 +2718,40 @@ final class InternalExamCoreTest extends TestCase
         }
     }
 
+    public function test_case_timeline_keeps_instructor_changes_and_rechecks_directory_access(): void
+    {
+        $actor = $this->examActor();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $course = $this->completionCourse($actor, 60, 60);
+        $replacement = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'replacement.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Anna',
+            'last_name' => 'Zastępstwo',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $courses = app(CourseEnrollmentService::class);
+        $courses->update($actor['session_id'], $course['id'], ['lead_instructor_id' => $replacement['id']], (string) Str::uuid7(), '"v1"');
+        $url = "/api/v1/students/{$course['student_id']}?include_case_timeline=true&course_id={$course['id']}";
+        FoundationSchema::grant($actor['membership_id'], 'staff.view', ['organization']);
+        $this->withSession($session)->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.instructor_id', $replacement['id'])
+            ->assertJsonFragment(['assignment_from' => null, 'assignment_to' => 'Jan Instruktor'])
+            ->assertJsonFragment(['assignment_from' => 'Jan Instruktor', 'assignment_to' => 'Anna Zastępstwo', 'is_self' => true]);
+        $courses->update($actor['session_id'], $course['id'], ['lead_instructor_id' => $course['lead_instructor_id']], (string) Str::uuid7(), '"v2"');
+        $this->withSession($session)->getJson($url)->assertOk()
+            ->assertJsonFragment(['assignment_from' => 'Anna Zastępstwo', 'assignment_to' => 'Jan Instruktor'])
+            ->assertJsonFragment(['assignment_from' => 'Jan Instruktor', 'assignment_to' => 'Anna Zastępstwo']);
+        FoundationSchema::grant($actor['membership_id'], 'staff.view', []);
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.view', []);
+        $hidden = $this->withSession($session)->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.documents_visible', false)
+            ->assertJsonFragment(['assignment_from' => 'restricted', 'assignment_to' => 'restricted']);
+        $this->assertStringNotContainsString('Jan Instruktor', (string) $hidden->getContent());
+        $this->assertStringNotContainsString('Zastępstwo', (string) $hidden->getContent());
+    }
+
     public function test_case_timeline_is_scoped_by_student_course_department_and_current_permissions(): void
     {
         $actor = $this->examActor();

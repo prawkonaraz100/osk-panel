@@ -495,4 +495,23 @@ test('formal training card: signed scan is revision-bound, recoverable and leave
   expect((await historicalHistoryPending).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Karta szkolenia · R1' })).toBeVisible()
   await expect(page.getByText('Wydrukowano')).toBeVisible()
+
+  const timelinePath = '/api/v1/students/' + fixture.studentId + '?include_case_timeline=true&course_id=' + courseId
+  const timeline = (await getJson(page, timelinePath)).case_timeline
+  expect(timeline.documents_visible).toBe(true)
+  const documents = timeline.events.filter(event => event.department === 'documents')
+  expect(documents).toEqual(expect.arrayContaining([
+    expect.objectContaining({ type: 'approved', revision: 1, document_type: 'training_record_card' }),
+    expect.objectContaining({ type: 'signed_scan_attached', revision: 1, is_self: true }),
+    expect.objectContaining({ type: 'approved', revision: 2, document_type: 'training_record_card' }),
+  ]))
+  expect(documents.some(event => event.type === 'signed_scan_attached' && event.revision === 2)).toBe(false)
+  expect(JSON.stringify(documents)).not.toContain(readyAsset.id)
+  await page.goto('/kursanci/' + fixture.studentId + '?progress_course=' + courseId)
+  const caseHistory = page.getByRole('region', { name: 'Oś sprawy' })
+  await caseHistory.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
+  const scanEntry = caseHistory.getByRole('listitem').filter({ hasText: 'Dołączono podpisany skan' })
+  await expect(scanEntry).toContainText('Karta szkolenia · R1')
+  await expect(scanEntry).toContainText('Ty')
+  await expect(caseHistory).toContainText('Karta szkolenia · R2')
 })
