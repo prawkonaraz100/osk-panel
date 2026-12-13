@@ -355,13 +355,14 @@ final class CalendarWaitlistController
             ->whereNull('cancelled_at')
             ->lockForUpdate()
             ->get(['driving_category_id']);
-        if ($courses->count() !== 1) {
+        $course = $courses->first();
+        if ($courses->count() !== 1 || $course === null) {
             throw ValidationException::withMessages([
                 'student_id' => ['Kursant musi mieć dokładnie jeden aktywny kurs z kategorią prawa jazdy.'],
             ]);
         }
 
-        $categoryId = (string) $courses->first()->driving_category_id;
+        $categoryId = (string) $course->driving_category_id;
         if (DB::table('driving_categories')->where('id', $categoryId)->where('active', true)->exists() === false) {
             throw ValidationException::withMessages([
                 'student_id' => ['Kategoria aktywnego kursu nie jest dostępna.'],
