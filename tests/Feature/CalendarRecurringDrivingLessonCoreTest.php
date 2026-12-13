@@ -6,7 +6,7 @@ use App\\Modules\\CalendarTraining\\CalendarDrivingLessonService;
 use App\\Modules\\ResourcesCore\\StaffService;
 use App\\Modules\\StudentsCourses\\CourseEnrollmentService;
 use App\\Modules\\StudentsCourses\\StudentService;
-use Illuminate\\Support\\Facades\\DB;
+use Carbon\\CarbonImmutable;\nuse Illuminate\\Support\\Facades\\DB;
 use Illuminate\\Support\\Str;
 use Tests\\Support\\FoundationSchema;
 use Tests\\TestCase;
@@ -30,11 +30,11 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $lessons = $response->json('created');
         $this->assertCount(3, $lessons);
         $this->assertSame(
-            ['2026-09-11T10:00:00+02:00', '2026-09-18T10:00:00+02:00', '2026-09-25T10:00:00+02:00'],
-            array_map(static fn (array $lesson): string => $lesson['starts_at'], $lessons),
+            ['2026-09-11T08:00:00+00:00', '2026-09-18T08:00:00+00:00', '2026-09-25T08:00:00+00:00'],
+            array_map(static fn (array $lesson): string => CarbonImmutable::parse($lesson['starts_at'])->utc()->toIso8601String(), $lessons),
         );
         $this->assertSame(3, DB::table('training_sessions')->where('session_type', 'practical')->count());
-        $this->assertSame(3, DB::table('calendar_resource_claims')->count());
+        $this->assertSame(6, DB::table('calendar_resource_claims')->count());
 
         $calendar = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->getJson('/api/v1/calendar/events?event_type[]=driving_lesson');
@@ -57,7 +57,7 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
 
         $response->assertStatus(409);
         $this->assertSame(1, DB::table('training_sessions')->count());
-        $this->assertSame(1, DB::table('calendar_resource_claims')->count());
+        $this->assertSame(2, DB::table('calendar_resource_claims')->count());
     }
 
     public function test_series_request_is_idempotent_and_does_not_duplicate_lessons(): void
