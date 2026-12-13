@@ -485,3 +485,24 @@ daily_plan_print_own_product:
   does_not_mutate_calendar: true
   server_generated_pdf: deferred
   external_providers: forbidden
+
+
+resource_availability_preflight_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_scope: read_only_calendar_create_form_preview
+  source: already_loaded_unfiltered_calendar_events_for_current_period
+  resources: [student, instructor, vehicle, managed_location]
+  overlap: half_open_interval
+  occupied_statuses: [scheduled, planned, booked, booked_unformalized]
+  exclude: [completed, cancelled, important_date, custom_meeting_place]
+  behavior:
+    - show_each_matching_resource_and_conflicting_event_time
+    - show_unknown_when_candidate_is_outside_loaded_period
+    - never_block_save_based_only_on_client_preview
+    - never_create_reservation_or_claim
+  limitations:
+    - preview_is_not_authoritative
+    - instructor_absence_and_server_only_rules_are_checked_on_write
+    - concurrent_changes_may_invalidate_preview
+  authority: existing_transactional_schedule_claims_and_postgresql_exclusion_constraints
+  acceptance: chromium_resource_preflight_preview_without_mutation
