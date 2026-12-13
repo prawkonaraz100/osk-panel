@@ -1556,6 +1556,8 @@ test('theory completion replay with the same idempotency key credits theory minu
 
 test('weekly instructor planner groups lessons by instructor and starts a prefilled quick lesson from a day lane', async ({ page }) => {
   const fixture = await calendarFixture(page, 'instructor-week-planner')
+  await createLesson(page, fixture, 'Zajęty termin instruktora', '08:00')
+  await page.locator('.filter-section').filter({ hasText: 'Rodzaje' }).getByRole('checkbox').nth(1).uncheck()
   await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
 
   const board = page.getByTestId('instructor-week-board')
@@ -1565,13 +1567,15 @@ test('weekly instructor planner groups lessons by instructor and starts a prefil
 
   const quickAdd = column.getByRole('button', { name: /Dodaj jazdę: Jan Instruktor · 2026-09-15/ })
   await expect(quickAdd).toBeEnabled()
+  await expect(quickAdd).toContainText('09:00')
+  await expect(column.getByText('Zajęty termin instruktora')).toHaveCount(0)
   await quickAdd.click()
 
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
   await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
   await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
-  await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('09:00')
 
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda z grafiku instruktora')
   await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
