@@ -716,7 +716,13 @@ function handleError(caught: unknown): void {
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
       </div>
       <div class="availability-actions">
-        <button class="button ghost" type="button" @click="printPlan">Drukuj plan</button>
+        <button
+          class="button ghost"
+          type="button"
+          @click="printPlan"
+        >
+          Drukuj plan
+        </button>
         <button
           class="button ghost"
           type="button"
@@ -986,10 +992,18 @@ function handleError(caught: unknown): void {
       <section class="calendar-card">
         <div class="calendar-toolbar">
           <label class="calendar-search">Szukaj kursanta / zasobu
-            <input v-model="eventSearch" type="search" placeholder="Nazwisko, instruktor, pojazd…" data-testid="calendar-search">
+            <input
+              v-model="eventSearch"
+              type="search"
+              placeholder="Nazwisko, instruktor, pojazd…"
+              data-testid="calendar-search"
+            >
           </label>
           <label class="calendar-status-filter">Status
-            <select v-model="statusFilter" data-testid="calendar-status-filter">
+            <select
+              v-model="statusFilter"
+              data-testid="calendar-status-filter"
+            >
               <option value="all">Wszystkie</option><option value="planned">Zaplanowane</option><option value="completed">Zakończone</option><option value="cancelled">Anulowane</option>
             </select>
           </label>
