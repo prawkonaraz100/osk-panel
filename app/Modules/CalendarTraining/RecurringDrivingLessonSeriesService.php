@@ -13,7 +13,7 @@ final class RecurringDrivingLessonSeriesService
     }
 
     /**
-     * @param array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string} $input
+     * @param  array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string}  $input
      * @return array{created:list<array<string,mixed>>,weeks:int}
      */
     public function create(string $sessionId, array $input, string $requestId): array
