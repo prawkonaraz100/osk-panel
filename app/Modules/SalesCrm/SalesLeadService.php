@@ -7,7 +7,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use App\Modules\StudentsCourses\StudentService;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -499,7 +499,7 @@ final class SalesLeadService
             $students = app(StudentService::class);
             if ($mode === 'create_student' && $studentId === null) {
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'students.create');
-                if (! $confirmDuplicate && $this->matchingStudents($organizationId, $row)->isNotEmpty()) {
+                if (! $confirmDuplicate && $this->matchingStudents($organizationId, $row)->exists()) {
                     throw ResourceDomainException::conflict('Possible duplicate student. Select an existing student or explicitly confirm creation of a distinct person.');
                 }
                 $student = $students->create($sessionId, [
@@ -520,6 +520,9 @@ final class SalesLeadService
                 $scope = app(StudentCourseScopeAuthorizer::class);
                 $scope->requireStudentTarget($sessionId, 'students.view', $studentId);
                 $scope->requireStudentTarget($sessionId, 'students.edit', $studentId);
+                if (! $this->matchingStudents($organizationId, $row)->where('id', $studentId)->exists()) {
+                    throw ResourceDomainException::conflict('Student contact no longer matches. Refresh duplicate candidates.');
+                }
             } else {
                 throw ResourceDomainException::rule('Explicit create or attach mode is required.');
             }
@@ -552,20 +555,23 @@ final class SalesLeadService
         });
     }
 
-    /** @return Collection<int, \stdClass> */
-    private function matchingStudents(string $organizationId, \stdClass $lead): Collection
+    private function matchingStudents(string $organizationId, \stdClass $lead): Builder
     {
         $phone = preg_replace('/\D+/', '', (string) $lead->phone_normalized) ?? '';
         $email = $this->normalizeEmail($lead->email_normalized);
+        $query = DB::table('students')->where('organization_id', $organizationId);
+        if ($phone === '' && $email === null) {
+            return $query->whereRaw('1 = 0');
+        }
 
-        return DB::table('students')->where('organization_id', $organizationId)
-            ->orderBy('id')->get(['id', 'first_name', 'last_name', 'phone', 'contact_email_normalized', 'archived_at'])
-            ->filter(function ($student) use ($phone, $email): bool {
-                $studentPhone = preg_replace('/\D+/', '', (string) $student->phone) ?? '';
-
-                return ($phone !== '' && $phone === $studentPhone)
-                    || ($email !== null && $email === $this->normalizeEmail($student->contact_email_normalized));
-            })->values();
+        return $query->where(static function (Builder $contacts) use ($phone, $email): void {
+            if ($email !== null) {
+                $contacts->whereRaw('lower(trim(contact_email_normalized)) = ?', [$email]);
+            }
+            if ($phone !== '') {
+                $contacts->orWhereRaw("regexp_replace(phone, '[^0-9]+', '', 'g') = ?", [$phone]);
+            }
+        });
     }
 
     /** @return list<array<string, mixed>> */
@@ -579,8 +585,12 @@ final class SalesLeadService
             throw ResourceDomainException::notFound();
         }
 
-        return array_values($this->matchingStudents($actor['organization_id'], $lead)
-            ->filter(static fn ($student): bool => $visibility['unrestricted'] || in_array((string) $student->id, $visibility['student_ids'], true))
+        $matches = $this->matchingStudents($actor['organization_id'], $lead);
+        if (! $visibility['unrestricted']) {
+            $matches->whereIn('id', $visibility['student_ids']);
+        }
+
+        return array_values($matches->orderBy('id')->get(['id', 'first_name', 'last_name', 'archived_at'])
             ->map(static fn ($student): array => [
                 'id' => (string) $student->id,
                 'first_name' => (string) $student->first_name,

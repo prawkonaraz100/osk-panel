@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\SalesCrm\SalesReportService;
+use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Events\QueryExecuted;
@@ -626,6 +627,103 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
         $this->assertSame('enrolled', $converted['status']);
         $this->assertSame($before[0] + 1, DB::table('students')->count());
+    }
+
+    public function test_duplicate_lookup_scopes_contacts_and_rechecks_candidates_before_linking(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        $session = $actor['session_id'];
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        FoundationSchema::grant($other['membership_id'], 'students.create', ['organization']);
+        $service = app(SalesLeadService::class);
+        $students = app(StudentService::class);
+        $family = ['first_name' => 'Anna', 'last_name' => 'Testowa', 'phone' => '+48 (500) 123-456'];
+        $parent = $students->create($session, $family, (string) Str::uuid7());
+        $mail = ['first_name' => 'Jan', 'last_name' => 'Testowy', 'contact_email' => 'Jan@Example.test'];
+        $archived = $students->create($session, $mail, (string) Str::uuid7());
+        DB::table('students')->where('id', $archived['id'])->update([
+            'archived_at' => now(),
+            'archived_by_user_id' => $actor['user_id'],
+        ]);
+        $foreign = $students->create($other['session_id'], $family + $mail, (string) Str::uuid7());
+        $lead = $service->create($session, [
+            'first_name' => 'Ewa',
+            'last_name' => 'Testowa',
+            'phone' => '+48500123456',
+            'email' => 'JAN@example.test',
+        ], (string) Str::uuid7());
+
+        DB::insert(<<<'SQL'
+            INSERT INTO students (id, organization_id, first_name, last_name, phone, no_pesel_declared, version, created_at, updated_at)
+            SELECT gen_random_uuid(), ?, 'Test', 'Synthetic', '600' || lpad(n::text, 6, '0'), false, 1, now(), now()
+            FROM generate_series(1, 10000) AS n
+            SQL, [$actor['organization_id']]);
+        DB::enableQueryLog();
+        try {
+            $start = hrtime(true);
+            $matches = $service->duplicateCandidates($session, $lead['id']);
+            $elapsed = (hrtime(true) - $start) / 1000000;
+            $queries = collect(DB::getQueryLog())->filter(static fn ($entry): bool => str_contains($entry['query'], 'from "students"'));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        fwrite(STDERR, sprintf("A08 lookup: 10002 local students, %d candidates, %.2f ms\n", count($matches), $elapsed));
+        $this->assertCount(1, $queries);
+        $this->assertStringContainsString('regexp_replace', $queries->first()['query']);
+        $this->assertEqualsCanonicalizing([
+            ['id' => $parent['id'], 'first_name' => 'Anna', 'last_name' => 'Testowa', 'archived' => false],
+            ['id' => $archived['id'], 'first_name' => 'Jan', 'last_name' => 'Testowy', 'archived' => true],
+        ], $matches);
+
+        $attach = fn (string $id) => $service->convert($session, $lead['id'], 'attach_existing_student', $id, false, (string) Str::uuid7(), '"v1"');
+        try {
+            $attach($parent['id']);
+            $this->fail('Read access alone must not permit linking.');
+        } catch (AuthorizationException) {
+            $this->assertNull(DB::table('sales_leads')->where('id', $lead['id'])->value('converted_student_id'));
+        }
+        FoundationSchema::grant($actor['membership_id'], 'students.edit', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'students.view', ['assigned_students']);
+        $this->assertSame([], $service->duplicateCandidates($session, $lead['id']));
+        try {
+            $attach($parent['id']);
+            $this->fail('Unassigned student must be hidden.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(404, $exception->httpStatus);
+        }
+        FoundationSchema::grant($actor['membership_id'], 'students.view', ['organization']);
+        foreach ([$foreign['id'], $archived['id']] as $id) {
+            try {
+                $attach($id);
+                $this->fail('Archived or foreign student must not be linked.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame(404, $exception->httpStatus);
+            }
+        }
+        DB::table('students')->where('id', $parent['id'])->update(['phone' => '700111111']);
+        try {
+            $attach($parent['id']);
+            $this->fail('A stale candidate must be checked again.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+        $this->assertSame(1, DB::table('sales_leads')->where('id', $lead['id'])->value('version'));
+        $this->assertSame(0, DB::table('sales_lead_lifecycle_events')->where('to_status', 'enrolled')->count());
+        $child = $service->create($session, ['first_name' => 'Ewa', 'last_name' => 'Testowa', 'phone' => '700 111 111'], (string) Str::uuid7());
+        try {
+            $service->convert($session, $child['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+            $this->fail('Shared phone requires an explicit decision.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+        $created = $service->convert($session, $child['id'], 'create_student', null, true, (string) Str::uuid7(), '"v1"');
+        $this->assertNotSame($parent['id'], $created['converted_student_id']);
+        $this->assertSame('Ewa', DB::table('students')->where('id', $created['converted_student_id'])->value('first_name'));
+        $this->assertSame('Anna', DB::table('students')->where('id', $parent['id'])->value('first_name'));
     }
 
     public function test_two_staff_converting_the_same_lead_concurrently_create_one_student(): void

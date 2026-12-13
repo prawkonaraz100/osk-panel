@@ -578,3 +578,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_two_staff_converting_the_same_lead_concurrently_create_one_student
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
+    requirement: A08 restrict duplicate projections and reject stale contact matches before linking
+    domain_data: existing student and lead contact fields
+    api_use_case: sales.leads.duplicate_candidates and sales.leads.convert
+    permission: existing students.view and students.edit scopes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_duplicate_lookup_scopes_contacts_and_rechecks_candidates_before_linking
+    status: IMPLEMENTED
