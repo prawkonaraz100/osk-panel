@@ -6,7 +6,7 @@ paths:
       x-requirement-id: private_views.get
       x-permission: [sales_leads.view, sales_lead_tasks.view, students.view, courses.view, exams.view, training_sessions.view]
       x-runtime-status: implemented
-      description: Current membership only. Leads require sales_leads.view, queue also sales_lead_tasks.view. Students require students.view, exam filters also courses.view and exams.view. Progress requires students.view, courses.view and training_sessions.view.
+      description: Current membership only. Leads require sales_leads.view, queue also sales_lead_tasks.view. Students require students.view, exam filters also courses.view and exams.view. Progress requires students.view, courses.view, exams.view and training_sessions.view. Result filtering requires exams.results.view. Balance also requires student_finance.view and contact dates require sales_leads.view.
       parameters:
         - name: area
           in: path
@@ -455,6 +455,9 @@ components:
                       progress_condition: { type: string }
                       no_attendance_since: { type: string }
                       next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
     SalesContactQueueItem:
       type: object
       required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]

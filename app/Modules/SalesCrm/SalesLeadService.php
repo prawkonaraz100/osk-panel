@@ -4,6 +4,7 @@ namespace App\Modules\SalesCrm;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\PersonSearch;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use App\Modules\StudentsCourses\StudentService;
@@ -123,16 +124,7 @@ final class SalesLeadService
         $query = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->whereNull('archived_at');
 
         if ($search !== null) {
-            $needle = '%'.mb_strtolower(trim($search)).'%';
-            $digits = preg_replace('/\D+/', '', $search) ?? '';
-            $query->where(function ($builder) use ($needle, $digits): void {
-                $builder->whereRaw('LOWER(first_name) LIKE ?', [$needle])
-                    ->orWhereRaw('LOWER(last_name) LIKE ?', [$needle])
-                    ->orWhereRaw("LOWER(COALESCE(email_normalized, '')) LIKE ?", [$needle]);
-                if ($digits !== '') {
-                    $builder->orWhere('phone_normalized', 'like', '%'.$digits.'%');
-                }
-            });
+            PersonSearch::apply($query, $search, true);
         }
         if ($statuses !== []) {
             $query->whereIn('status', $statuses);

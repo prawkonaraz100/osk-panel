@@ -9,7 +9,9 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentFinance\StudentFinanceService;
 use App\Support\Security\SensitiveIdentifierCrypto;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 final class CourseEnrollmentService
@@ -907,6 +909,9 @@ final class CourseEnrollmentService
         ?string $condition = null,
         ?string $noAttendanceSince = null,
         ?string $nextLessonBy = null,
+        ?string $examResult = null,
+        ?string $balance = null,
+        ?string $contactOn = null,
     ): array {
         $visibility = $this->scopeAuthorizer->visibility($sessionId, 'students.view');
         $organizationId = $visibility['membership']['organization_id'];
@@ -946,6 +951,8 @@ final class CourseEnrollmentService
         if ($instructorId !== null) {
             $query->where('c.lead_instructor_id', $instructorId);
         }
+
+        $this->filterOfficeSegment($query, $sessionId, $organizationId, $examResult, $balance, $contactOn);
 
         $sessions = DB::table('training_sessions as t')
             ->whereColumn('t.organization_id', 'c.organization_id')
@@ -1500,5 +1507,68 @@ final class CourseEnrollmentService
             'created_at' => (string) ($data['created_at'] ?? ''),
             'revoked_at' => ($data['revoked_at'] ?? null) === null ? null : (string) $data['revoked_at'],
         ];
+    }
+
+    private function filterOfficeSegment(
+        Builder $query,
+        string $sessionId,
+        string $organizationId,
+        ?string $examResult,
+        ?string $balance,
+        ?string $contactOn,
+    ): void {
+        if ($examResult !== null) {
+            $scope = $this->scopeAuthorizer->visibility($sessionId, 'exams.results.view');
+            if (! $scope['unrestricted']) {
+                $query->whereIn('c.student_id', $scope['student_ids']);
+            }
+            [$part, $result] = explode('_', $examResult, 2);
+            $attempts = DB::table('internal_exam_attempts as attempt')
+                ->join('internal_exam_results as evidence', function ($join): void {
+                    $join->on('evidence.organization_id', 'attempt.organization_id')
+                        ->on('evidence.internal_exam_attempt_id', 'attempt.id');
+                })->whereColumn('attempt.organization_id', 'c.organization_id')
+                ->whereColumn('attempt.course_enrollment_id', 'c.id')->where('attempt.exam_part', $part);
+            $passed = (clone $attempts)->where('attempt.status', 'passed')->where('evidence.passed', true);
+            if ($result === 'passed') {
+                $query->whereExists($passed);
+            } else {
+                $query->whereNotExists($passed)
+                    ->whereExists($attempts->where('attempt.status', 'failed')->where('evidence.passed', false));
+            }
+        }
+        if ($balance !== null) {
+            $scope = $this->scopeAuthorizer->visibility($sessionId, 'student_finance.view');
+            if (! $scope['unrestricted']) {
+                $query->whereIn('c.student_id', $scope['student_ids']);
+            }
+            $charges = DB::table('student_charges as ch')->whereNull('ch.cancelled_at')
+                ->whereColumn('ch.organization_id', 'c.organization_id')
+                ->whereColumn('ch.student_id', 'c.student_id')->whereColumn('ch.course_enrollment_id', 'c.id');
+            $paid = DB::table('student_payments as pay')->whereNull('pay.reversed_at')
+                ->whereColumn('pay.organization_id', 'ch.organization_id')->whereColumn('pay.student_id', 'ch.student_id')
+                ->whereColumn('pay.charge_id', 'ch.id')->selectRaw('coalesce(sum(pay.amount_minor), 0)');
+            $open = (clone $charges)->where('ch.amount_minor', '>', $paid);
+            if ($balance === 'outstanding') {
+                $query->whereExists($open);
+            } elseif ($balance === 'settled') {
+                $query->whereExists($charges)->whereNotExists($open);
+            } else {
+                $query->whereNotExists($charges);
+            }
+        }
+        if ($contactOn !== null) {
+            $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+            if (! Schema::hasTable('sales_leads')) {
+                throw ResourceDomainException::rule('Sales follow-up filter unavailable.');
+            }
+            $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
+            $day = CarbonImmutable::parse($contactOn, $timezone)->startOfDay();
+            $query->whereExists(DB::table('sales_leads as lead')
+                ->whereColumn('lead.organization_id', 'c.organization_id')
+                ->whereColumn('lead.converted_student_id', 'c.student_id')->whereNull('lead.archived_at')
+                ->where('lead.next_follow_up_at', '>=', $day->toIso8601String())
+                ->where('lead.next_follow_up_at', '<', $day->addDay()->toIso8601String()));
+        }
     }
 }

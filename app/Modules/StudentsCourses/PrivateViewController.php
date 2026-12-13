@@ -44,18 +44,37 @@ final class PrivateViewController
             }
             $settings = $query->firstOrFail();
             $exams = $this->authorizeArea($session, $org, $area);
+            $blocked = $exams ? [] : ['missingExam'];
+            if ($area === 'progress') {
+                try {
+                    $this->students->visibility($session, 'exams.results.view');
+                } catch (AuthorizationException) {
+                    $blocked[] = 'exam_result';
+                }
+                try {
+                    $this->students->visibility($session, 'student_finance.view');
+                } catch (AuthorizationException) {
+                    $blocked[] = 'course_balance';
+                }
+                try {
+                    $this->tenant->requireOrganizationPermission($session, $org, 'sales_leads.view');
+                } catch (AuthorizationException) {
+                    $blocked[] = 'contact_on';
+                }
+            }
+            $restricted = static fn (array $filters): bool => array_filter(array_intersect_key($filters, array_flip($blocked))) !== [];
             $actor = $this->tenant->activeMembershipForSession($session);
             if ($actor['id'] !== $member || $actor['organization_id'] !== $org) {
                 throw ResourceDomainException::notFound();
             }
             $prefs = json_decode((string) ($settings->preferences ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
             $bucket = $prefs['private_views'][$member][$area] ?? [];
-            $context = implode(':', [$org, $member, $area, $actor['authorization_version'], (int) $exams]);
+            $context = implode(':', [$org, $member, $area, $actor['authorization_version'], implode(',', $blocked)]);
             $revision = hash('sha256', $context.':'.($bucket['version'] ?? '0'));
             $hidden = [];
             $items = [];
             foreach ($bucket['items'] ?? [] as $item) {
-                if (! $exams && ($item['filters']['missingExam'] ?? false)) {
+                if ($restricted($item['filters'])) {
                     $hidden[] = $item;
                 } else {
                     $items[] = $item;
@@ -69,7 +88,7 @@ final class PrivateViewController
                 }
                 $items = $data['items'];
                 foreach ($items as $item) {
-                    if (! $exams && ($item['filters']['missingExam'] ?? false)) {
+                    if ($restricted($item['filters'])) {
                         throw new AuthorizationException;
                     }
                 }
@@ -114,6 +133,7 @@ final class PrivateViewController
         $this->students->visibility($session, 'students.view');
         if ($area === 'progress') {
             $this->students->visibility($session, 'courses.view');
+            $this->students->visibility($session, 'exams.view');
             $this->training->reportStudentIds($session);
 
             return false;
@@ -167,6 +187,9 @@ final class PrivateViewController
                 'location_id' => $uuid, 'lead_instructor_id' => $uuid,
                 'category' => 'nullable|'.$category, 'training_stage' => 'nullable|'.$stage,
                 'without_next_lesson' => $boolean,
+                'exam_result' => 'nullable|string|in:theory_passed,theory_failed,practical_passed,practical_failed',
+                'course_balance' => 'nullable|string|in:outstanding,settled,uncharged',
+                'contact_on' => $date,
                 'progress_condition' => 'nullable|string|in:no_attendance,unfinished,requirements,interrupted',
                 'no_attendance_since' => $date, 'next_lesson_by' => $date,
             ],
@@ -181,7 +204,8 @@ final class PrivateViewController
             'payload.items.*.filters' => 'required|array:'.implode(',', array_keys($fields)),
         ];
         foreach ($fields as $key => $rule) {
-            $rules['payload.items.*.filters.'.$key] = is_string($rule) ? 'present|'.$rule : ['present', $rule];
+            $presence = in_array($key, ['exam_result', 'course_balance', 'contact_on'], true) ? 'sometimes|' : 'present|';
+            $rules['payload.items.*.filters.'.$key] = is_string($rule) ? $presence.$rule : ['present', $rule];
         }
         if ($area === 'students') {
             $rules['payload.items.*.filters.selectedCategories.*'] = $category;

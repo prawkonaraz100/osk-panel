@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\SalesCrm\SalesReportService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -34,6 +36,46 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ]);
             $this->assertSame(0, $exit, Artisan::output());
         }
+    }
+
+    public function test_office_search_and_follow_up_segments_after_conversion(): void
+    {
+        $actor = FoundationSchema::actor();
+        $id = $actor['membership_id'];
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'exams.view'] as $permission) {
+            FoundationSchema::grant($id, $permission, ['organization']);
+        }
+        $session = $actor['session_id'];
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($session, [
+            'first_name' => 'Łucja', 'last_name' => 'Żółć', 'phone' => '+48 500 123 987',
+            'next_follow_up_at' => '2026-03-29T22:00:00Z',
+        ], (string) Str::uuid7());
+        $converted = $service->convert($session, $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        $auth = ['auth_session_id' => $session];
+        foreach (['zolc lucja', 'ŁUCJA ŻÓŁĆ', '500-123 987'] as $term) {
+            $this->assertSame(1, $service->list($session, 1, 25, $term, [], null, null, null, 'asc')['meta']['total']);
+            $this->withSession($auth)->getJson('/api/v1/students?q='.rawurlencode($term))
+                ->assertOk()->assertJsonPath('data.0.id', $converted['converted_student_id']);
+        }
+        $this->withSession($auth)->getJson('/api/v1/students?q=%25')->assertOk()->assertJsonPath('meta.total', 0);
+        $staff = app(StaffService::class)->create($session, [
+            'email' => 'office-segment@example.test', 'first_name' => 'Jan', 'last_name' => 'Instruktor',
+            'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($session, $converted['converted_student_id'], [
+            'training_type' => 'supplementary', 'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-03-28T08:00:00+01:00',
+            'declared_theory_minutes' => 60, 'declared_practical_minutes' => 0,
+            'lead_instructor_id' => $staff['id'],
+        ], (string) Str::uuid7());
+        $url = '/api/v1/students?course_progress=true&category=B&contact_on=';
+        $this->withSession($auth)->getJson($url.'2026-03-29')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($auth)->getJson($url.'2026-03-30')->assertOk()->assertJsonPath('data.0.course_id', $course['id']);
+        FoundationSchema::grant($id, 'sales_leads.view', []);
+        $this->withSession($auth)->getJson($url.'2026-03-30')->assertForbidden();
     }
 
     public function test_private_exam_views_are_hidden_during_revocation_and_survive_other_edits(): void

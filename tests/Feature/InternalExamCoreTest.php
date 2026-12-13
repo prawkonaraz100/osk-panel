@@ -2776,6 +2776,17 @@ final class InternalExamCoreTest extends TestCase
             'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
         ], (string) Str::uuid7());
         $courses->changeStage($actor['session_id'], $course['id'], 'theory', 'Start theory', (string) Str::uuid7(), '"v1"');
+        $report = '/api/v1/students?course_progress=true&per_page=1';
+        $debt = $report.'&course_balance=outstanding';
+        $this->withSession($session)->getJson($debt.'&training_stage=theory&progress_condition=no_attendance')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.course_id', $course['id']);
+        $this->withSession($session)->getJson($debt.'&category=C')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&course_balance=uncharged')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.course_id', $second['id']);
+        $this->withSession($session)->getJson($report.'&course_balance=settled')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&course_balance=unknown')->assertStatus(422);
+        $this->withSession($session)->getJson($report.'&contact_on=2026-09-10')->assertForbidden();
+        $this->withSession($session)->getJson($report.'&exam_result=theory_failed')->assertOk()->assertJsonPath('meta.total', 0);
         $base = "/api/v1/students/{$course['student_id']}";
         $this->withSession($session)->getJson($base)->assertOk()->assertJsonMissingPath('case_timeline');
         $url = $base.'?include_case_timeline=true&course_id=';
@@ -2798,6 +2809,9 @@ final class InternalExamCoreTest extends TestCase
         $this->withSession($session)->getJson($url.$foreign['id'])->assertNotFound();
         $this->withSession(['auth_session_id' => $other['session_id']])->getJson($first)->assertNotFound();
         FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
+        $this->withSession($session)->getJson($debt)->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'exams.results.view', []);
+        $this->withSession($session)->getJson($report.'&exam_result=theory_passed')->assertForbidden();
         FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
         $this->withSession($session)->getJson($first)->assertOk()
             ->assertJsonPath('case_timeline.open_charges', null)
@@ -3126,6 +3140,9 @@ final class InternalExamCoreTest extends TestCase
         $history = "/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts";
         $failed = $this->completeTheoryAttempt($actor, $course, $station, false);
         $this->assertFalse($failed['passed']);
+        $results = '/api/v1/students?course_progress=true&exam_result=';
+        $this->withSession($session)->getJson($results.'theory_failed')->assertOk()->assertJsonPath('data.0.course_id', $course['id']);
+        $this->withSession($session)->getJson($results.'theory_passed')->assertOk()->assertJsonPath('meta.total', 0);
         $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.id', $failed['attempt_id'])->assertJsonPath('0.status', 'failed');
         $this->withSession($session)->getJson($filter)->assertOk()->assertJsonPath('data.0.id', $course['student_id']);
@@ -3147,6 +3164,8 @@ final class InternalExamCoreTest extends TestCase
         $secondUnit = $this->grantInventory($actor);
         $passed = $this->completeTheoryAttempt($actor, $course, $station, true);
         $this->assertTrue($passed['passed']);
+        $this->withSession($session)->getJson($results.'theory_failed')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($results.'theory_passed')->assertOk()->assertJsonPath('data.0.course_id', $course['id']);
         $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(2)
             ->assertJsonPath('0.id', $passed['attempt_id'])->assertJsonPath('0.status', 'passed')
             ->assertJsonPath('0.has_passing_evidence', true)->assertJsonPath('1.has_passing_evidence', false)

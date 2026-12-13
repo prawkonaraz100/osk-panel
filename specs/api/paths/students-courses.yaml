@@ -23,6 +23,9 @@ paths:
           style: form
           explode: true
         - { name: course_progress, in: query, schema: { type: boolean, default: false } }
+        - { name: exam_result, in: query, description: "Course progress only. Requires exams.results.view. Failed requires failed evidence and no documented pass in this part.", schema: { type: string, enum: [theory_passed, theory_failed, practical_passed, practical_failed] } }
+        - { name: course_balance, in: query, description: "Course progress only. Also requires student_finance.view within scope. Excludes cancelled charges and reversed payments.", schema: { type: string, enum: [outstanding, settled, uncharged] } }
+        - { name: contact_on, in: query, description: "Course progress only. Requires sales_leads.view. Scheduled follow-up on a non-archived converted student lead in school time.", schema: { type: string, format: date } }
         - { name: progress_condition, in: query, schema: { type: string, enum: [no_attendance, unfinished, requirements, interrupted] } }
         - name: no_attendance_since
           in: query

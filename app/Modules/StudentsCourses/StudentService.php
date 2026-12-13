@@ -5,6 +5,7 @@ namespace App\Modules\StudentsCourses;
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\LearningAccess\LicenseService;
+use App\Modules\ResourcesCore\PersonSearch;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Security\SensitiveIdentifierCrypto;
 use Illuminate\Database\Query\Builder;
@@ -53,13 +54,7 @@ final class StudentService
             $query->whereNull('archived_at');
         }
         if ($q !== null && trim($q) !== '') {
-            $needle = '%'.mb_strtolower(trim($q)).'%';
-            $query->where(function ($builder) use ($needle): void {
-                $builder->whereRaw('LOWER(first_name) LIKE ?', [$needle])
-                    ->orWhereRaw('LOWER(last_name) LIKE ?', [$needle])
-                    ->orWhereRaw('LOWER(COALESCE(contact_email_normalized, \'\')) LIKE ?', [$needle])
-                    ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$needle]);
-            });
+            PersonSearch::apply($query, $q);
         }
 
         if ($internalExamNotPassed) {
