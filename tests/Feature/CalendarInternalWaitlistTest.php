@@ -51,6 +51,14 @@ final class CalendarInternalWaitlistTest extends TestCase
         $created->assertCreated()->assertJsonPath('status', 'waiting');
         $entryId = (string) $created->json('id');
 
+        $this->office($fixture['actor']['session_id'])
+            ->putJson("/api/v1/calendar/waitlist/{$entryId}", ['note' => 'Zmieniona notatka'])
+            ->assertOk();
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entryId,
+            'event_type' => 'updated',
+        ]);
+
         $suggestions = $this->office($fixture['actor']['session_id'])
             ->getJson("/api/v1/calendar/waitlist/{$entryId}/suggestions");
         $suggestions->assertOk()->assertJsonPath('data.0.id', $slot['id']);
