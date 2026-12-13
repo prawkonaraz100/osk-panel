@@ -14,7 +14,8 @@ final class DrivingScheduleProposalService
         private readonly TrainingSessionScopeAuthorizer $scope,
         private readonly TrainingSessionService $training,
         private readonly InstructorAbsenceService $absences,
-    ) {}
+    ) {
+    }
 
     /**
      * @param array{course_enrollment_id:string,instructor_id:string,from:string,to:string,duration_minutes:int,step_minutes:int,vehicle_id?:?string,location_id?:?string} $input
