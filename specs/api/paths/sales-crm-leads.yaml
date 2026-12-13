@@ -1,4 +1,50 @@
 paths:
+  /private-views/{area}:
+    get:
+      tags: [SalesCRM]
+      operationId: privateViewsGet
+      x-requirement-id: private_views.get
+      x-permission: [sales_leads.view, sales_lead_tasks.view, students.view, courses.view, exams.view, training_sessions.view]
+      x-runtime-status: implemented
+      description: Current membership only. Leads require sales_leads.view, queue also sales_lead_tasks.view. Students require students.view, exam filters also courses.view and exams.view. Progress requires students.view, courses.view and training_sessions.view.
+      parameters:
+        - name: area
+          in: path
+          required: true
+          schema: { type: string, enum: [leads, queue, students, progress] }
+      responses:
+        '200':
+          description: Private collection with current revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrivateViews' }
+        '403': { description: Current access denied }
+    put:
+      tags: [SalesCRM]
+      operationId: privateViewsReplace
+      x-requirement-id: private_views.replace
+      x-permission: [sales_leads.view, sales_lead_tasks.view, students.view, courses.view, exams.view, training_sessions.view]
+      x-runtime-status: implemented
+      description: Current membership only. Leads require sales_leads.view, queue also sales_lead_tasks.view. Students require students.view, exam filters also courses.view and exams.view. Progress requires students.view, courses.view and training_sessions.view.
+      parameters:
+        - name: area
+          in: path
+          required: true
+          schema: { type: string, enum: [leads, queue, students, progress] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrivateViews' }
+      responses:
+        '200':
+          description: Private collection with current revision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrivateViews' }
+        '403': { description: Current access denied }
+        '409': { description: Changed revision or context }
+        '422': { description: Invalid view or filters }
   /sales/report:
     get:
       tags: [SalesCRM]
@@ -350,6 +396,65 @@ paths:
 
 components:
   schemas:
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
     SalesContactQueueItem:
       type: object
       required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { onMounted, ref, watch } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 
@@ -61,6 +62,14 @@ async function load(page = 1): Promise<void> {
 watch([period, owner, date], () => { void load() })
 watch(() => props.revision, () => { void load(result.value?.meta.page ?? 1) })
 onMounted(() => { void load() })
+
+function restoreView(value: { period: typeof period.value; owner: typeof owner.value; date: typeof date.value }) {
+  const unchanged = period.value === value.period && owner.value === value.owner && date.value === value.date
+  period.value = value.period
+  owner.value = value.owner
+  date.value = value.date
+  if (unchanged) void load()
+}
 </script>
 
 <template>
@@ -70,6 +79,13 @@ onMounted(() => { void load() })
   >
     <h2>Kalendarz kontaktów</h2>
     <p>Otwarte zapytania ze wszystkich stron listy. Gdy termin zadania pokrywa się z datą kontaktu, widzisz tylko zadanie.</p>
+    <PrivateViews
+      area="queue"
+      label="kontakty"
+      :filters="{ period, owner, date }"
+      :busy="loading"
+      @apply="restoreView"
+    />
     <div class="queue-controls">
       <label>Termin kontaktu
         <select v-model="period">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
@@ -542,6 +543,21 @@ async function retryLookup(key: Lookup): Promise<void> {
   busy.value = true
   try { await loadLookup(key) } finally { busy.value = false }
 }
+
+function restoreView(value: { filter: typeof filter.value; followUpFilter: typeof followUpFilter.value; assignedMembershipId: typeof assignedMembershipId.value; categoryFilter: typeof categoryFilter.value; contactChannelFilter: typeof contactChannelFilter.value; createdFromFilter: typeof createdFromFilter.value; createdToFilter: typeof createdToFilter.value; sort: typeof sort.value; direction: typeof direction.value }) {
+  filter.value = value.filter
+  followUpFilter.value = value.followUpFilter
+  assignedMembershipId.value = value.assignedMembershipId
+  categoryFilter.value = value.categoryFilter
+  contactChannelFilter.value = value.contactChannelFilter
+  createdFromFilter.value = value.createdFromFilter
+  createdToFilter.value = value.createdToFilter
+  sort.value = value.sort
+  direction.value = value.direction
+  query.value = ''
+  sourceCodeFilter.value = ''
+  search()
+}
 </script>
 
 <template>
@@ -620,6 +636,13 @@ async function retryLookup(key: Lookup): Promise<void> {
         >
           {{ queueOpen ? 'Ukryj kolejkę kontaktów' : 'Kolejka kontaktów' }}
         </button>
+        <PrivateViews
+          area="leads"
+          label="zapytania"
+          :filters="{ filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction }"
+          :busy="busy"
+          @apply="restoreView"
+        />
         <SalesContactQueue
           v-if="queueOpen && can('sales_lead_tasks.view')"
           :members="members"

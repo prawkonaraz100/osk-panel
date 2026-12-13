@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import StudentCaseTimeline from './StudentCaseTimeline.vue'
@@ -957,6 +958,15 @@ function handleError(caught: unknown): void {
   }
   error.value = 'Nie udało się wykonać operacji.'
 }
+
+function restoreView(value: { includeArchived: typeof includeArchived.value; missingExam: typeof missingExam.value; selectedCategories: typeof selectedCategories.value; selectedStages: typeof selectedStages.value }) {
+  includeArchived.value = value.includeArchived
+  missingExam.value = value.missingExam
+  selectedCategories.value = value.selectedCategories
+  selectedStages.value = value.selectedStages
+  search.value = ''
+  void applyListFilters()
+}
 </script>
 
 <template>
@@ -1058,6 +1068,13 @@ function handleError(caught: unknown): void {
       </div>
 
       <template v-else-if="!detailId">
+        <PrivateViews
+          area="students"
+          label="kursanci"
+          :filters="{ includeArchived, missingExam, selectedCategories, selectedStages }"
+          :busy="loading || saving"
+          @apply="restoreView"
+        />
         <section class="student-list-head">
           <div>
             <span class="section-kicker">Twoi kursanci</span>

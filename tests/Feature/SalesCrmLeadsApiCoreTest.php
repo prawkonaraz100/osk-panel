@@ -36,6 +36,70 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_private_exam_views_are_hidden_during_revocation_and_survive_other_edits(): void
+    {
+        $actor = FoundationSchema::actor();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $path = '/api/v1/private-views/students';
+        $this->withSession($session)->getJson('/api/v1/private-views/unknown')->assertNotFound();
+        foreach (['students.view', 'courses.view', 'exams.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $view = ['name' => 'Egzaminy', 'filters' => [
+            'includeArchived' => false, 'missingExam' => true, 'selectedCategories' => ['B'], 'selectedStages' => ['practice'],
+        ]];
+        $data = $this->withSession($session)->getJson($path)->assertOk()->json();
+        $data['items'] = [$view];
+        $this->withSession($session)->putJson($path, $data)->assertOk();
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
+        $limited = $this->withSession($session)->getJson($path)->assertOk()->assertJsonPath('items', [])->json();
+        $limited['items'] = [$view];
+        $this->withSession($session)->putJson($path, $limited)->assertForbidden();
+        $limited['items'][0]['filters']['missingExam'] = false;
+        $limited['items'][0]['name'] = 'Praktyka';
+        $this->withSession($session)->putJson($path, $limited)->assertOk()->assertJsonCount(1, 'items');
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', ['organization']);
+        $this->withSession($session)->getJson($path)->assertJsonCount(2, 'items')->assertJsonFragment(['name' => 'Egzaminy']);
+    }
+
+    public function test_private_views_isolate_memberships_validate_filters_and_recheck_permissions(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        $member = FoundationSchema::member($actor['organization_id']);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $path = '/api/v1/private-views/queue';
+        foreach ([$actor['membership_id'], $member, $other['membership_id']] as $id) {
+            FoundationSchema::grant($id, 'sales_leads.view', ['organization']);
+            FoundationSchema::grant($id, 'sales_lead_tasks.view', ['organization']);
+        }
+        $empty = $this->withSession($session)->getJson($path)->assertOk()->json();
+        $view = ['name' => 'Dzisiaj', 'filters' => ['period' => 'today', 'owner' => 'mine', 'date' => '']];
+        $payload = ['revision' => $empty['revision'], 'items' => [$view]];
+        $saved = $this->withSession($session)->putJson($path, $payload)->assertOk()->assertJsonPath('items.0', $view)->json();
+        $this->withSession($session)->putJson($path, $empty)->assertStatus(409);
+        $invalid = $saved;
+        $invalid['items'][0]['filters']['phone'] = '123';
+        $this->withSession($session)->putJson($path, $invalid)->assertStatus(422);
+        $this->withSession($session)->getJson($path)->assertExactJson($saved);
+        $this->withSession($session)->getJson('/api/v1/private-views/leads')->assertJsonPath('items', []);
+        $this->withSession(['auth_session_id' => $other['session_id']])->getJson($path)->assertJsonPath('items', []);
+        $this->withSession(['auth_session_id' => $other['session_id']])->putJson($path, $payload)->assertStatus(409);
+
+        $auth = DB::table('auth_sessions')->where('id', $actor['session_id']);
+        $auth->update(['organization_membership_id' => $member, 'user_id' => DB::table('organization_memberships')->where('id', $member)->value('user_id')]);
+        $this->withSession($session)->getJson($path)->assertOk()->assertJsonPath('items', []);
+        $this->withSession($session)->putJson($path, $payload)->assertStatus(409);
+        $auth->update(['organization_membership_id' => $actor['membership_id'], 'user_id' => $actor['user_id']]);
+        FoundationSchema::grant($actor['membership_id'], 'sales_lead_tasks.view', []);
+        $this->withSession($session)->getJson($path)->assertForbidden();
+        $this->withSession($session)->putJson($path, $saved)->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'sales_lead_tasks.view', ['organization']);
+        $fresh = $this->withSession($session)->getJson($path)->assertJsonPath('items.0.name', 'Dzisiaj')->json();
+        $fresh['items'] = [];
+        $this->withSession($session)->putJson($path, $fresh)->assertOk()->assertJsonPath('items', []);
+    }
+
     public function test_lead_create_list_detail_and_update_are_tenant_scoped_audited_and_versioned(): void
     {
         $actor = FoundationSchema::actor();
