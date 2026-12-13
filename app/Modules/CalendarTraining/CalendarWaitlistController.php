@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,12 +19,12 @@ final class CalendarWaitlistController
 
     private readonly AvailabilitySlotService $slots;
 
-    private readonly \App\Modules\ResourcesCore\ResourceIdempotency $idempotency;
+    private readonly ResourceIdempotency $idempotency;
 
     public function __construct(
         TenantAuthorizer $tenants,
         AvailabilitySlotService $slots,
-        \App\Modules\ResourcesCore\ResourceIdempotency $idempotency,
+        ResourceIdempotency $idempotency,
     ) {
         $this->tenants = $tenants;
         $this->slots = $slots;

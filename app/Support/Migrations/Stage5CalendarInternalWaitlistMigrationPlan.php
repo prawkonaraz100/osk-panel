@@ -40,7 +40,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     public function validate(): void
     {
-        $prior = new Stage5LearnerSlotPublicationMigrationPlan();
+        $prior = new Stage5LearnerSlotPublicationMigrationPlan;
         $prior->validate();
         $this->assert($prior->identity() === 'd68ed3b481ccbee6e27f6706ff457622827d79e28eea0befd806ad2b2fd75056', 'Learner publication baseline changed.');
         $this->assert($this->gitBlobSha(self::PLAN_FILE) === self::PLAN_BLOB, 'Calendar waitlist plan blob mismatch.');
