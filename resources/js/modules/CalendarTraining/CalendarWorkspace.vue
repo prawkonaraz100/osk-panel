@@ -1315,7 +1315,7 @@ function handleError(caught: unknown): void {
           Ładowanie kalendarza…
         </div>
         <div
-          v-else-if="eventsLoaded && !error && filteredEvents.length === 0"
+          v-if="!loading && eventsLoaded && !error && filteredEvents.length === 0"
           class="calendar-state calendar-empty"
           role="status"
           data-testid="calendar-empty-state"
@@ -1331,7 +1331,7 @@ function handleError(caught: unknown): void {
           </button>
         </div>
 
-        <template v-else-if="view === 'month'">
+        <template v-if="!loading && !error && view === 'month'">
           <div class="weekday-row">
             <span
               v-for="label in WEEKDAY_LABELS"
