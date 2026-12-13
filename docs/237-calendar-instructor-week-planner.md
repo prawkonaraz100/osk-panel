@@ -55,3 +55,11 @@ Kolejne etapy programu poprawy kalendarza pozostają potrzebne dla rozszerzonych
 - Domyślna wartość „Wszystkie” dla zasobów zachowuje dotychczasową listę. Filtr dnia ogranicza wynik do wybranego dnia miesiąca.
 - Widok nadal przedstawia opublikowane terminy, nie wylicza wolnych okien poza zapisanymi slotami i nie zastępuje transakcyjnej kontroli konfliktów przy rezerwacji.
 - Chromium E2E tworzy dwa terminy w różnych dniach (jeden z pojazdem, drugi bez) i weryfikuje filtrowanie dnia oraz pojazdu.
+
+
+## Follow-up — filtr kursanta w kalendarzu
+
+- Pasek narzędzi kalendarza udostępnia jawny filtr kursanta, niezależny od wyszukiwarki tekstowej.
+- Domyślna opcja „Wszyscy kursanci” zachowuje dotychczasową projekcję. Wybór kursanta pokazuje tylko wpisy powiązane z jego identyfikatorem.
+- Filtr współdziała z filtrami typu, pracownika, pojazdu, lokalizacji i statusu; nie zmienia zapytania API ani danych i nie wpływa na kontrole konfliktów.
+- Chromium E2E tworzy dwie jazdy dla różnych kursantów, sprawdza wybór każdego kursanta i przywrócenie pełnej listy.
