@@ -17,6 +17,29 @@ return new class extends Migration
             }
         }
 
+        $categoryColumn = DB::selectOne(
+            "SELECT attnotnull FROM pg_attribute WHERE attrelid = 'calendar_waitlist_entries'::regclass AND attname = 'driving_category_id' AND NOT attisdropped",
+        );
+        if ($categoryColumn === null || $categoryColumn->attnotnull !== true) {
+            throw new LogicException('Calendar waitlist driving category must be non-null.');
+        }
+
+        $constraints = DB::select(
+            "SELECT conname, pg_get_constraintdef(oid) AS definition
+             FROM pg_constraint
+             WHERE conrelid = 'calendar_waitlist_entries'::regclass
+               AND conname IN ('calendar_waitlist_entries_org_id_id_unique', 'calendar_waitlist_entries_category_fk')",
+        );
+        $definitions = [];
+        foreach ($constraints as $constraint) {
+            $definitions[(string) $constraint->conname] = strtolower(preg_replace('/\\s+/', ' ', (string) $constraint->definition));
+        }
+        if (count($definitions) !== 2
+            || ! str_contains($definitions['calendar_waitlist_entries_org_id_id_unique'] ?? '', 'unique (organization_id, id)')
+            || ! str_contains($definitions['calendar_waitlist_entries_category_fk'] ?? '', 'foreign key (driving_category_id) references driving_categories(id)')) {
+            throw new LogicException('Calendar waitlist tenant and course-category constraints are not installed exactly.');
+        }
+
         $triggers = DB::select("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('calendar_waitlist_events_immutable', 'calendar_waitlist_entries_no_delete')");
         $names = array_map(static fn (object $row): string => (string) $row->tgname, $triggers);
         sort($names);
