@@ -1648,6 +1648,10 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   await expect(editor.getByRole('status')).toContainText('Historia obecności, rozliczenia i statusy nie zostały skopiowane')
   await editor.locator('footer').getByRole('button', { name: 'Zamknij', exact: true }).click()
   await page.getByTestId('calendar-search').fill('Jazda do przesunięcia')
-  await expect(board.getByText('Jazda do przesunięcia')).toBeVisible()
+  // The original lesson and its safe copy intentionally share a name; assert both distinct time slots.
+  const matchingLessons = board.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do przesunięcia' })
+  await expect(matchingLessons).toHaveCount(2)
+  await expect(matchingLessons.filter({ hasText: '10:00–11:00' })).toHaveCount(1)
+  await expect(matchingLessons.filter({ hasText: '13:00–14:00' })).toHaveCount(1)
   await expect(board.getByText('Kalendarzowa')).toHaveCount(0)
 })
