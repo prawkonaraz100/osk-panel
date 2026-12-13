@@ -2694,10 +2694,34 @@ final class InternalExamCoreTest extends TestCase
         );
     }
 
+    public function test_student_exam_filter_keeps_missing_practical_after_theory_pass_and_enforces_scope(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 60);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $url = '/api/v1/students?internal_exam_not_passed=true';
+        $this->examFixtures($actor, $course);
+        $station = $this->station($actor);
+        $passed = $this->completeTheoryAttempt($actor, $course, $station, true);
+        $this->assertTrue($passed['passed']);
+        $this->withSession($session)->getJson($url.'&category=B&training_stage=unassigned')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $course['student_id']);
+        $this->withSession($session)->getJson($url.'&category=C')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($url.'&training_stage=training_completed')->assertOk()->assertJsonPath('meta.total', 0);
+        $other = $this->examActor();
+        $this->withSession(['auth_session_id' => $other['session_id']])->getJson($url)->assertOk()->assertJsonPath('meta.total', 0);
+        foreach (['exams.view', 'courses.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, []);
+            $this->withSession($session)->getJson($url)->assertForbidden();
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+    }
+
     public function test_course_completion_zero_requirement_is_atomic_and_http_idempotent(): void
     {
         $actor = $this->examActor();
         $course = $this->completionCourse($actor, 0, 0);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/students?internal_exam_not_passed=true')->assertOk()->assertJsonPath('meta.total', 0);
         $idempotencyKey = (string) Str::uuid7();
 
         $response = $this->withSession(['auth_session_id' => $actor['session_id']])
@@ -2828,6 +2852,7 @@ final class InternalExamCoreTest extends TestCase
         $this->grantInventory($actor);
         $failed = $this->completeTheoryAttempt($actor, $course, $station, false);
 
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/students?internal_exam_not_passed=true')->assertOk()->assertJsonPath('meta.total', 0);
         $this->assertTrue($passed['passed']);
         $this->assertFalse($failed['passed']);
         $this->assertSame(
@@ -2893,8 +2918,30 @@ final class InternalExamCoreTest extends TestCase
         $this->examFixtures($actor, $course);
         $station = $this->station($actor);
         $passed = $this->completeTheoryAttempt($actor, $course, $station, true);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/students?internal_exam_not_passed=true')->assertOk()->assertJsonPath('meta.total', 0);
+
+        // A valid B pass cannot satisfy a separate course, even for the same person.
+        $courses = app(CourseEnrollmentService::class);
+        $second = $courses->create($actor['session_id'], $course['student_id'], [
+            'training_type' => 'supplementary',
+            'driving_category_code' => 'C',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-15T08:00:00+02:00',
+            'declared_theory_minutes' => 60,
+            'declared_practical_minutes' => 0,
+            'lead_instructor_id' => $course['lead_instructor_id'],
+        ], (string) Str::uuid7());
+        $url = '/api/v1/students?internal_exam_not_passed=true';
+        $session = ['auth_session_id' => $actor['session_id']];
+        $this->withSession($session)->getJson($url.'&category=B')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($url.'&category=C')->assertOk()->assertJsonPath('data.0.id', $course['student_id']);
+        FoundationSchema::grant($actor['membership_id'], 'courses.cancel', ['organization']);
+        $courses->cancel($actor['session_id'], $second['id'], 'Second course cancelled', (string) Str::uuid7(), '"v1"');
+        $this->withSession($session)->getJson($url)->assertOk()->assertJsonPath('meta.total', 0);
+
         $this->invalidateCompletedAttempt($actor, $passed['attempt_id'], $passed['access_id']);
 
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/students?internal_exam_not_passed=true')->assertOk()->assertJsonPath('meta.total', 1);
         $blocked = $this->captureDomainException(fn () => app(CourseEnrollmentService::class)->changeStage(
             $actor['session_id'],
             $course['id'],
@@ -2914,6 +2961,7 @@ final class InternalExamCoreTest extends TestCase
         $actor = $this->examActor();
         $course = $this->completionCourse($actor, 0, 60);
 
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson('/api/v1/students?internal_exam_not_passed=true')->assertOk()->assertJsonPath('meta.total', 1);
         app(CourseEnrollmentService::class)->recognizeExternalTraining(
             $actor['session_id'],
             $course['id'],

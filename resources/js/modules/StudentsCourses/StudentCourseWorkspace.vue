@@ -146,6 +146,8 @@ const search = ref('')
 const sort = ref('full_name')
 const direction = ref<'asc' | 'desc'>('asc')
 const includeArchived = ref(false)
+const missingExam = ref(false)
+const showingMissingExam = ref(false)
 const filtersOpen = ref(false)
 const selectedCategories = ref<string[]>([])
 const selectedStages = ref<string[]>([])
@@ -270,11 +272,13 @@ async function loadStudents(): Promise<void> {
   params.set('sort', sort.value)
   params.set('direction', direction.value)
   if (search.value.trim()) params.set('q', search.value.trim())
+  if (missingExam.value) params.set('internal_exam_not_passed', 'true')
   if (includeArchived.value) params.set('include_archived', 'true')
   selectedCategories.value.forEach((value) => params.append('category', value))
   selectedStages.value.forEach((value) => params.append('training_stage', value))
 
   const result = await api<Paginated<StudentPreview>>(`/api/v1/students?${params.toString()}`)
+  showingMissingExam.value = params.has('internal_exam_not_passed')
   students.value = result.data.data
   meta.value = result.data.meta
 }
@@ -497,7 +501,9 @@ async function applyListFilters(): Promise<void> {
   try {
     await loadStudents()
   } catch (caught: unknown) {
-    handleError(caught)
+    if (missingExam.value && caught instanceof ApiError && caught.status === 403) {
+      error.value = 'Filtr wymaga dostępu do kursów i egzaminów. Pozostawiono poprzednie wyniki.'
+    } else handleError(caught)
   } finally {
     loading.value = false
   }
@@ -1117,6 +1123,13 @@ function handleError(caught: unknown): void {
               >
               Pokaż archiwalnych
             </label>
+            <label class="check">
+              <input
+                v-model="missingExam"
+                type="checkbox"
+              >
+              Brak zaliczenia wymaganej części egzaminu wewnętrznego
+            </label>
             <label>
               Sortowanie
               <select v-model="sort">
@@ -1141,7 +1154,7 @@ function handleError(caught: unknown): void {
             </button>
           </div>
           <p class="module-note">
-            Filtr „Egzamin wewnętrzny niezdany” pojawi się razem z modułem Egzaminu wewnętrznego.
+            Filtr obejmuje aktywne kursy z aktualnymi wymaganiami, także przed pierwszym podejściem.
           </p>
         </section>
 
@@ -1154,7 +1167,9 @@ function handleError(caught: unknown): void {
                 <th>Kursy</th>
                 <th>Telefon</th>
                 <th>Dodano</th>
-                <th>Egzamin wewnętrzny</th>
+                <th v-if="showingMissingExam">
+                  Egzamin wewnętrzny
+                </th>
                 <th class="actions-column">
                   Akcje
                 </th>
@@ -1184,7 +1199,9 @@ function handleError(caught: unknown): void {
                 </td>
                 <td>{{ student.phone ?? '—' }}</td>
                 <td>{{ formatDate(student.created_at) }}</td>
-                <td><span class="status-pill muted">Moduł egzaminu</span></td>
+                <td v-if="showingMissingExam">
+                  <span class="status-pill muted">Wymaga zaliczenia</span>
+                </td>
                 <td>
                   <div class="row-actions">
                     <button
@@ -1203,7 +1220,7 @@ function handleError(caught: unknown): void {
               </tr>
               <tr v-if="students.length === 0">
                 <td
-                  colspan="7"
+                  :colspan="showingMissingExam ? 7 : 6"
                   class="empty-cell"
                 >
                   Brak kursantów spełniających kryteria.

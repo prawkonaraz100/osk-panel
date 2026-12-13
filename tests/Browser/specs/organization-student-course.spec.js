@@ -222,6 +222,22 @@ test('create student and first course together through the atomic initial-course
   const data = await courses.json()
   expect(data).toHaveLength(1)
   assertCourse(data[0], student.id, instructor, pkk)
+  await page.goto('/kursanci')
+  await page.getByRole('button', { name: 'Filtry', exact: true }).click()
+  const missing = page.getByRole('checkbox', { name: 'Brak zaliczenia wymaganej części egzaminu wewnętrznego' })
+  await missing.check()
+  const filtered = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/students' && url.searchParams.get('internal_exam_not_passed') === 'true'
+  })
+  await page.getByRole('button', { name: 'Zastosuj', exact: true }).click()
+  expect((await filtered).status()).toBe(200)
+  const row = page.locator('.student-table tbody tr').filter({ hasText: 'Poczatkowa' })
+  await expect(row).toContainText('Wymaga zaliczenia')
+  await missing.uncheck()
+  await page.getByRole('button', { name: 'Zastosuj', exact: true }).click()
+  await expect(row).toContainText('Poczatkowa')
+  await expect(row).not.toContainText('Wymaga zaliczenia')
   expect(providerCalls).toEqual([])
 })
 
