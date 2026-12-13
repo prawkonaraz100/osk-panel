@@ -74,10 +74,22 @@ const rangeFrom = ref(month.value + '-01')
 const rangeTo = ref(monthEnd(month.value))
 const durationFilter = ref('all')
 const loadedQuery = ref('')
+const searchBaseQueryKey = computed(() => [rangeFrom.value, rangeTo.value, studentFilter.value].join('|'))
 const searchQueryKey = computed(() => [
-  rangeFrom.value, rangeTo.value, studentFilter.value, instructorFilter.value, vehicleFilter.value, locationFilter.value,
+  searchBaseQueryKey.value, instructorFilter.value, vehicleFilter.value, locationFilter.value,
 ].join('|'))
-const current = computed(() => loadedQuery.value === searchQueryKey.value && !loading.value && !blocked.value)
+const loadedBaseQuery = ref('')
+const loadedResourceFilters = ref({ instructor: '', vehicle: '', location: '' })
+const current = computed(() => {
+  const hasServerResourceFilters = Object.values(loadedResourceFilters.value).some(Boolean)
+  const resourceFiltersMatch = !hasServerResourceFilters
+    || (loadedResourceFilters.value.instructor === instructorFilter.value
+      && loadedResourceFilters.value.vehicle === vehicleFilter.value
+      && loadedResourceFilters.value.location === locationFilter.value)
+
+  return loadedBaseQuery.value === searchBaseQueryKey.value
+    && resourceFiltersMatch && !loading.value && !blocked.value
+})
 function slotDateKey(value: string): string {
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -207,6 +219,12 @@ async function refresh(): Promise<void> {
     const { data } = await api<Slot[]>(root + '?' + params)
     slots.value = data
     loadedQuery.value = requestedQuery
+    loadedBaseQuery.value = searchBaseQueryKey.value
+    loadedResourceFilters.value = {
+      instructor: instructorFilter.value,
+      vehicle: vehicleFilter.value,
+      location: locationFilter.value,
+    }
     blocked.value = false
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 403
@@ -641,7 +659,7 @@ onMounted(() => {
     <p v-if="loading || referencesLoading">
       Wczytywanie danych…
     </p>
-    <p v-if="loadedQuery !== searchQueryKey && !loading">
+    <p v-if="!current && !loading">
       Zmień kryteria i wybierz „Szukaj wolnych terminów”, aby odświeżyć wyniki.
     </p>
     <p v-if="current && !visibleSlots.length">
