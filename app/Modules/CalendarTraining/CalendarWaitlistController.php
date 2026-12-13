@@ -6,6 +6,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -302,9 +303,9 @@ final class CalendarWaitlistController
     }
 
     /**
-     * @return \Illuminate\Database\Query\Builder
+     * @return Builder
      */
-    private function availableSlotsQuery(string $organizationId, string $studentId): \Illuminate\Database\Query\Builder
+    private function availableSlotsQuery(string $organizationId, string $studentId): Builder
     {
         return DB::table('availability_slots')
             ->where('availability_slots.organization_id', $organizationId)

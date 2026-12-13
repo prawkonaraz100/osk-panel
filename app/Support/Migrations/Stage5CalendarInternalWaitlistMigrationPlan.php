@@ -139,7 +139,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     private function assert(bool $condition, string $message): void
     {
-        if (! $condition) {
+        if ($condition === false) {
             throw new LogicException($message);
         }
     }
