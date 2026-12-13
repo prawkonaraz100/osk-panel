@@ -83,7 +83,6 @@ final class CalendarWaitlistController
         });
     }
 
-
     public function update(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);

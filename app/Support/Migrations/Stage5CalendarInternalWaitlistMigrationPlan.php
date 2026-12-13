@@ -12,7 +12,6 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     public const EXECUTION_IDENTITY = 'a1c3e5f7092b4d6f8a0c2e4f6b8d1a3c5e7f902b4d6a8c0e2f4b6d8a1c3e5f70';
 
-
     private const PLAN_FILE = 'database/migration-plan/stage5-calendar-internal-waitlist-plan.json';
 
     private const PLAN_BLOB = 'c41f7b9289fb7bb033559d0ae55799edcbb7472f';
@@ -30,7 +29,6 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
     private const NODE = 'S5CAL-WAITLIST';
 
     private const PHASES = ['preflight', 'expand', 'validate'];
-
 
     /** @var array<string,mixed> */
     private array $registry;
