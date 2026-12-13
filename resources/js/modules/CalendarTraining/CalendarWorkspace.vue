@@ -1330,6 +1330,15 @@ function handleError(caught: unknown): void {
                   <strong>{{ eventLabel(item) }}</strong>
                   <small>{{ eventDetails(item) }}</small>
                 </div>
+                <button
+                  v-if="isFormalLesson(item) && item.status === 'planned'"
+                  type="button"
+                  class="instructor-week-edit"
+                  :aria-label="'Edytuj / przesuń jazdę: ' + eventLabel(item)"
+                  @click.stop="openLessonEditor(item)"
+                >
+                  Edytuj / przesuń
+                </button>
               </article>
               <p
                 v-if="day.items.length === 0"
@@ -2157,6 +2166,25 @@ function handleError(caught: unknown): void {
   cursor: pointer;
   font: inherit;
 }
+
+.instructor-week-edit {
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.instructor-week-edit:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
 
 .instructor-week-item span {
   font-size: 11px;
