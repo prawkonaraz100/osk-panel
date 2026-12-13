@@ -79,6 +79,15 @@ const visibleSlots = computed(() => slots.value.filter(slot =>
   && (!locationFilter.value || locationFilter.value === slot.location_id)
   && (!dateFilter.value || dateFilter.value === slotDateKey(slot.starts_at)),
 ))
+const hasActiveFilters = computed(() => statusFilter.value !== 'all'
+  || Boolean(instructorFilter.value || vehicleFilter.value || locationFilter.value || dateFilter.value))
+function resetFilters(): void {
+  statusFilter.value = 'all'
+  instructorFilter.value = ''
+  vehicleFilter.value = ''
+  locationFilter.value = ''
+  dateFilter.value = ''
+}
 let courseRequest = 0
 
 function emptyForm(): SlotForm {
@@ -489,6 +498,14 @@ onMounted(() => {
       <button
         class="button ghost"
         type="button"
+        :disabled="!hasActiveFilters || loading || busy"
+        @click="resetFilters"
+      >
+        Wyczyść filtry
+      </button>
+      <button
+        class="button ghost"
+        type="button"
         :disabled="loading || busy"
         @click="refresh"
       >
@@ -503,6 +520,14 @@ onMounted(() => {
         Publikuj termin
       </button>
     </div>
+    <p
+      v-if="current"
+      class="availability-result-count"
+      role="status"
+      data-testid="availability-result-count"
+    >
+      Wyświetlono {{ visibleSlots.length }} z {{ slots.length }} terminów
+    </p>
     <p
       v-if="error"
       class="flash error"
