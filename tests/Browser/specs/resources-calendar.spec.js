@@ -202,6 +202,39 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
+test('calendar creates a complete weekly series of practical driving lessons from the real UI', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-recurring-series')
+  await page.getByTestId('open-recurring-series').click()
+  const dialog = page.getByRole('dialog', { name: 'Cykliczne jazdy kursanta' })
+  await dialog.getByLabel('Kursant').selectOption(fixture.studentId)
+  await expect(dialog.getByLabel('Kurs')).toBeEnabled()
+  await expect(dialog.getByLabel('Kurs').locator('option')).toHaveCount(2)
+  await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-15')
+  await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
+  await dialog.getByLabel('Czas trwania (min)').fill('60')
+  await dialog.getByLabel('Liczba tygodni').fill('3')
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await dialog.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
+  await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
+  const response = await pending
+  expect(response.status()).toBe(201)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.weeks).toBe(3)
+  expect(body.created).toHaveLength(3)
+  expect(body.created.map(item => item.starts_at)).toEqual([
+    '2026-09-15T10:00:00+02:00',
+    '2026-09-22T10:00:00+02:00',
+    '2026-09-29T10:00:00+02:00',
+  ])
+  expect(body.created.every(item => item.session_type === 'practical')).toBeTruthy()
+  await expect(dialog).toHaveCount(0)
+  const calendar = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  expect(calendar.filter(item => body.created.some(created => created.id === item.source_id))).toHaveLength(3)
+})
+
 // Real form regression for the demo report: 3 December, 16:00–17:00.
 test('dashboard demo regression: form events and formal lesson on the third at 16:00 survive reload and Today once', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
