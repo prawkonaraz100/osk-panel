@@ -2211,6 +2211,12 @@ final class InternalExamService
             ->where('a.organization_id', $organizationId)
             ->where('a.id', $attemptId)
             ->select(['a.*', 'c.code as driving_category_code'])
+            ->selectRaw("a.status = 'passed' AND EXISTS (
+                SELECT 1 FROM internal_exam_results r
+                WHERE r.organization_id = a.organization_id
+                  AND r.internal_exam_attempt_id = a.id
+                  AND r.passed = TRUE
+            ) AS has_passing_evidence")
             ->firstOrFail();
 
         return [
@@ -2223,6 +2229,7 @@ final class InternalExamService
             'driving_category_code' => (string) $row->driving_category_code,
             'language_code' => (string) $row->language_code,
             'status' => (string) $row->status,
+            'has_passing_evidence' => (bool) $row->has_passing_evidence,
             'started_at' => $row->started_at === null ? null : (string) $row->started_at,
             'finished_at' => $row->finished_at === null ? null : (string) $row->finished_at,
             'created_at' => (string) $row->created_at,

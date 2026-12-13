@@ -86,6 +86,7 @@ type Attempt = {
   id: string
   student_id: string
   course_enrollment_id: string
+  has_passing_evidence?: boolean
   course_attempt_sequence: number
   candidate_snapshot: CandidateSnapshot
   exam_part: 'theory' | 'practical'
@@ -483,6 +484,11 @@ function coursePkk(subject: Subject | null): string {
   return props.courses.find((course) => course.id === subject.course_enrollment_id)?.pkk_reference_masked ?? '—'
 }
 
+function attemptLabel(attempt: Attempt): string {
+  if (attempt.status === 'passed' && !attempt.has_passing_evidence) return 'Brak potwierdzenia wyniku'
+  return statusLabel(attempt.status)
+}
+
 function statusLabel(value: string): string {
   return {
     not_assigned: 'Brak przypisanego',
@@ -581,7 +587,7 @@ function handleError(caught: unknown): void {
               Ostatni egzamin wewnętrzny
             </span>
             <h2>
-              {{ lastAttempt ? statusLabel(lastAttempt.status) : 'Brak przeprowadzonego egzaminu' }}
+              {{ lastAttempt ? attemptLabel(lastAttempt) : 'Brak przeprowadzonego egzaminu' }}
             </h2>
           </div>
           <button
@@ -703,7 +709,7 @@ function handleError(caught: unknown): void {
               class="status-pill"
               :class="{ muted: !attempt.finished_at }"
             >
-              {{ statusLabel(attempt.status) }}
+              {{ attemptLabel(attempt) }}
             </span>
           </button>
         </div>
@@ -1060,7 +1066,7 @@ function handleError(caught: unknown): void {
           <dl class="details-list">
             <div>
               <dt>Status</dt>
-              <dd>{{ statusLabel(selectedAttempt.status) }}</dd>
+              <dd>{{ attemptLabel(selectedAttempt) }}</dd>
             </div>
             <div>
               <dt>Kategoria</dt>

@@ -422,7 +422,7 @@ test('student course training lifecycle records attendance and credits practical
   await page.route(url => url.pathname === hoursPath, route => route.abort('failed'), { times: 1 })
   let examRows = [
     { exam_part: 'theory', status: 'failed' },
-    { exam_part: 'theory', status: 'passed' },
+    { exam_part: 'theory', status: 'passed', has_passing_evidence: true },
     { exam_part: 'practical', status: 'failed' },
   ]
   await page.route(url => url.pathname === attemptsPath, route => route.fulfill({ json: examRows }))
@@ -439,7 +439,7 @@ test('student course training lifecycle records attendance and credits practical
   await expect(summary).toContainText('Teoria — Zdany · Próby: 2')
   await expect(summary).toContainText('Ostatnia próba: Niezdany')
   await expect(summary).toContainText('Praktyka — Niezdany')
-  await expect(summary).toContainText('Do zdania według statusów prób: Praktyka')
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Praktyka')
 
   async function reopenWith(rows) {
     examRows = rows
@@ -454,17 +454,24 @@ test('student course training lifecycle records attendance and credits practical
   ])
   await expect(summary).toContainText('Teoria — Unieważniony · Próby: 1 · Zdane: 0 · Niezdane: 0')
   await expect(summary).toContainText('Praktyka — W toku · Próby: 2 · Zdane: 0 · Niezdane: 1')
-  await expect(summary).toContainText('Do zdania według statusów prób: Teoria, Praktyka')
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Teoria, Praktyka')
+  await reopenWith([
+    { exam_part: 'theory', status: 'passed', has_passing_evidence: false },
+    { exam_part: 'practical', status: 'passed' },
+  ])
+  await expect(summary).toContainText('Teoria — Brak potwierdzenia wyniku · Próby: 1 · Zdane: 0')
+  await expect(summary).toContainText('Praktyka — Brak potwierdzenia wyniku')
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Teoria, Praktyka')
   await reopenWith([{ exam_part: 'practical', status: 'technical_abort' }])
   await expect(summary).toContainText('Teoria — Brak podejścia · Próby: 0')
   await expect(summary).toContainText('Praktyka — Przerwany technicznie')
   await reopenWith([
-    { exam_part: 'theory', status: 'passed' },
-    { exam_part: 'practical', status: 'passed' },
+    { exam_part: 'theory', status: 'passed', has_passing_evidence: true },
+    { exam_part: 'practical', status: 'passed', has_passing_evidence: true },
     { exam_part: 'practical', status: 'failed' },
   ])
   await expect(summary).toContainText('Praktyka — Zdany · Próby: 2 · Zdane: 1 · Niezdane: 1')
-  await expect(summary).toContainText('Do zdania według statusów prób: brak')
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: brak')
 })
 
 
@@ -520,6 +527,22 @@ test('course completion is blocked by unmet theory and practical requirements an
   expect(persistedRequirements.status()).toBe(200)
   expect(await persistedRequirements.json()).toEqual(requirements)
   expect(await (await page.request.get(coursePath)).json()).toMatchObject({ id: courseId, training_stage: 'unassigned', version: course.version })
+
+  await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  const summary = page.getByRole('region', { name: 'Realizacja kursu' })
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Teoria, Praktyka')
+  await page.getByPlaceholder('Powód decyzji *').fill('Potwierdzony egzamin państwowy przed kursem')
+  const decision = responseFor(page, coursePath + '/exemption-decisions', 'POST')
+  await page.getByRole('button', { name: 'Zapisz decyzję', exact: true }).click()
+  expect((await decision).ok()).toBeTruthy()
+  await expect(summary).toContainText('Teoria — Niewymagany · Próby: 0')
+  await expect(summary).toContainText('Praktyka — Brak podejścia')
+  await expect(summary).toContainText('Pozostałe wymagane części egzaminu: Praktyka')
+  expect(await (await page.request.get(requirementsPath)).json()).toMatchObject({
+    internal_theory_exam_required: false,
+    internal_practical_exam_required: true,
+    exemption_basis_code: 'art_23a',
+  })
 })
 
 test('learning progress ignores a late category response and rejects the wrong account', async ({ page }) => {

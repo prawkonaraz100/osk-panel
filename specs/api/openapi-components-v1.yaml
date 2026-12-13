@@ -1415,6 +1415,9 @@ components:
         driving_category_code: { type: string }
         language_code: { type: string }
         status: { type: string }
+        has_passing_evidence:
+          type: boolean
+          description: True only for a passed attempt with a matching positive result in the same organization. Missing evidence never establishes course credit.
         started_at: { type: [string, 'null'], format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
         created_at: { type: string, format: date-time }
