@@ -3,6 +3,7 @@
 namespace App\Modules\StudentsCourses;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\CalendarTraining\TrainingSessionScopeAuthorizer;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentFinance\StudentFinanceService;
@@ -24,6 +25,7 @@ final class CourseEnrollmentService
     public function __construct(
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly StudentCourseScopeAuthorizer $scopeAuthorizer,
+        private readonly TrainingSessionScopeAuthorizer $trainingScope,
         private readonly TrainingRequirementService $requirements,
         private readonly AtomicAuditOutbox $auditOutbox,
         private readonly StudentFinanceService $studentFinance,
@@ -489,7 +491,7 @@ final class CourseEnrollmentService
                 return $this->present($row);
             }
             if ($targetStage === 'training_completed') {
-                $this->assertCompletionEligible($actor['organization_id'], $row);
+                $this->assessTraining($actor['organization_id'], $row, true);
 
                 $now = now();
                 DB::table('course_enrollments')->where('id', $courseId)->update([
@@ -886,7 +888,26 @@ final class CourseEnrollmentService
         return '"v'.(int) $course['version'].'"';
     }
 
-    private function assertCompletionEligible(string $organizationId, object $course): void
+    /** @return array<string,mixed> */
+    public function assessedHours(string $sessionId, string $courseId): array
+    {
+        $actor = $this->trainingScope->requireCourseProjectionTarget($sessionId, 'training_sessions.view', $courseId);
+        $this->scopeAuthorizer->requireCourseTarget($sessionId, 'courses.view', $courseId);
+        $this->scopeAuthorizer->requireCourseTarget($sessionId, 'exams.view', $courseId);
+
+        return DB::transaction(function () use ($actor, $courseId): array {
+            $course = DB::table('course_enrollments')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('id', $courseId)
+                ->sharedLock()
+                ->firstOrFail();
+
+            return $this->assessTraining($actor['organization_id'], $course, false);
+        });
+    }
+
+    /** @return array<string,mixed> */
+    private function assessTraining(string $organizationId, object $course, bool $enforce): array
     {
         $courseData = get_object_vars($course);
         $courseId = (string) ($courseData['id'] ?? '');
@@ -931,24 +952,50 @@ final class CourseEnrollmentService
         $externalTheory = (int) (clone $external)->where('training_part', 'theory')->sum('recognized_minutes');
         $externalPractical = (int) (clone $external)->where('training_part', 'practical')->sum('recognized_minutes');
 
-        if ((bool) $profile->theory_training_required
-            && $currentOskTheory + $externalTheory < (int) $profile->minimum_theory_minutes) {
-            throw ResourceDomainException::conflict('Course completion requires the current theory-minute minimum.');
-        }
-        if ((bool) $profile->practical_training_required
-            && $currentOskPractical + $externalPractical < (int) $profile->minimum_practical_minutes) {
-            throw ResourceDomainException::conflict('Course completion requires the current practical-minute minimum.');
+        $theory = $currentOskTheory + $externalTheory;
+        $practical = $currentOskPractical + $externalPractical;
+        $assessment = [
+            'requirements_revision' => (int) $profile->requirements_revision,
+            'exemption_basis_code' => $profile->exemption_basis_code,
+        ];
+        $blockers = [];
+        foreach (['theory' => $theory, 'practical' => $practical] as $part => $minutes) {
+            $required = (bool) $profile->{$part.'_training_required'};
+            $minimum = $required ? (int) $profile->{'minimum_'.$part.'_minutes'} : 0;
+            $remaining = max(0, $minimum - $minutes);
+            $assessment[$part] = [
+                'training_required' => $required,
+                'minimum_minutes' => $minimum,
+                'remaining_minutes' => $required ? $remaining : 0,
+                'exam_required' => (bool) $profile->{'internal_'.$part.'_exam_required'},
+            ];
+            if ($required && $remaining > 0) {
+                if ($enforce) {
+                    throw ResourceDomainException::conflict("Course completion requires the current {$part}-minute minimum.");
+                }
+                $blockers[] = $part.'_minutes';
+            }
         }
 
-        if ((bool) $profile->internal_theory_exam_required) {
-            $this->assertCompletionExamPartSatisfied($organizationId, $courseId, 'theory');
+        foreach (['theory', 'practical'] as $part) {
+            if ($assessment[$part]['exam_required'] && ! $this->hasPassingEvidence($organizationId, $courseId, $part)) {
+                if ($enforce) {
+                    throw ResourceDomainException::conflict("Course completion requires a passed {$part} internal exam.");
+                }
+                $blockers[] = $part.'_exam';
+            }
         }
-        if ((bool) $profile->internal_practical_exam_required) {
-            $this->assertCompletionExamPartSatisfied($organizationId, $courseId, 'practical');
-        }
+        $assessment['blockers'] = $blockers;
+
+        return [
+            'current_osk' => ['theory_minutes' => $currentOskTheory, 'practical_minutes' => $currentOskPractical],
+            'recognized_external' => ['theory_minutes' => $externalTheory, 'practical_minutes' => $externalPractical],
+            'totals' => ['theory_minutes' => $theory, 'practical_minutes' => $practical],
+            'assessment' => $assessment,
+        ];
     }
 
-    private function assertCompletionExamPartSatisfied(string $organizationId, string $courseId, string $examPart): void
+    private function hasPassingEvidence(string $organizationId, string $courseId, string $examPart): bool
     {
         $passed = DB::table('internal_exam_attempts as a')
             ->join('internal_exam_results as r', function ($join): void {
@@ -965,9 +1012,7 @@ final class CourseEnrollmentService
             ->sharedLock()
             ->first();
 
-        if ($passed === null) {
-            throw ResourceDomainException::conflict("Course completion requires a passed {$examPart} internal exam.");
-        }
+        return $passed !== null;
     }
 
     private function studentHasFormalIdentity(object $student): bool

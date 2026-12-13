@@ -125,9 +125,9 @@ changed_scope:
     requirement: Course details show clock time credited and remaining by part plus recorded exam attempts, without declaring formal completion
     domain_data: existing requirement profile, training hours and exam attempts
     api_use_case: existing course training-hours, requirements and internal-exam-attempts projections
-    permission: existing training_sessions.view and exams.view with independent server scope checks
+    permission: training_sessions.view for hours, exams.view for attempts, intersection with courses.view for include_assessment
     ui: resources/js/modules/StudentsCourses/CourseProgressSummary.vue
-    acceptance_test: tests/Browser/specs/organization-student-course.spec.js real practical credit, theory exemption, unconfirmed passes, retained pass and hour retry; InternalExamCoreTest checks conflicting result against filter and completion
+    acceptance_test: tests/Browser/specs/organization-student-course.spec.js office preview and profile blockers, real practical credit, theory exemption, unconfirmed passes, retained pass and hour retry; InternalExamCoreTest checks conflicting result against filter and completion
     status: IMPLEMENTED
   - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
     requirement: Filter active courses with a required internal exam part lacking passing evidence

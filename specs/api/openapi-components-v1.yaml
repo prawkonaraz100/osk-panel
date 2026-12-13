@@ -750,6 +750,25 @@ components:
         current_osk: { $ref: '#/components/schemas/GenericObject' }
         recognized_external: { $ref: '#/components/schemas/GenericObject' }
         totals: { $ref: '#/components/schemas/GenericObject' }
+        assessment:
+          type: object
+          required: [requirements_revision, exemption_basis_code, theory, practical, blockers]
+          properties:
+            requirements_revision: { type: integer }
+            exemption_basis_code: { type: [string, 'null'] }
+            theory: { $ref: '#/components/schemas/TrainingPartAssessment' }
+            practical: { $ref: '#/components/schemas/TrainingPartAssessment' }
+            blockers:
+              type: array
+              items: { type: string, enum: [theory_minutes, practical_minutes, theory_exam, practical_exam] }
+    TrainingPartAssessment:
+      type: object
+      required: [training_required, minimum_minutes, remaining_minutes, exam_required]
+      properties:
+        training_required: { type: boolean }
+        minimum_minutes: { type: integer, minimum: 0 }
+        remaining_minutes: { type: integer, minimum: 0 }
+        exam_required: { type: boolean }
     TrainingHourCorrectionRequest:
       type: object
       required: [training_part, minutes, reason]

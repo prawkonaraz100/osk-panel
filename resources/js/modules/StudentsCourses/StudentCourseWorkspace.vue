@@ -166,6 +166,7 @@ const staff = ref<StaffResource[]>([])
 
 const drawer = ref<'student' | 'preview' | 'course' | 'course-detail' | 'pkk-entry' | null>(null)
 const editingStudent = ref(false)
+const previewCourseId = ref<string | null>(null)
 const previewStudent = ref<StudentPreview | null>(null)
 const studentForm = ref<StudentForm>(emptyStudentForm())
 const courseForm = ref<CourseForm>(emptyCourseForm())
@@ -487,6 +488,7 @@ async function openCourseDetail(course: Course): Promise<void> {
 function closeDrawer(): void {
   resetInitialLicense()
   drawer.value = null
+  previewCourseId.value = null
   previewStudent.value = null
   selectedCourse.value = null
   selectedRequirement.value = null
@@ -1761,10 +1763,24 @@ function handleError(caught: unknown): void {
               <div
                 v-for="course in previewStudent.courses_summary"
                 :key="course.id"
-                class="mini-course"
               >
-                <span>{{ course.driving_category_code }}</span>
-                <small>{{ stageLabel(course.training_stage) }}{{ course.cancelled_at ? ' · anulowany' : '' }}</small>
+                <div class="mini-course">
+                  <span>{{ course.driving_category_code }}</span>
+                  <small>{{ stageLabel(course.training_stage) }}{{ course.cancelled_at ? ' · anulowany' : '' }}</small>
+                  <button
+                    v-if="!course.cancelled_at"
+                    class="text-button"
+                    type="button"
+                    :aria-expanded="previewCourseId === course.id"
+                    @click="previewCourseId = previewCourseId === course.id ? null : course.id"
+                  >
+                    Wymagania kursu {{ course.driving_category_code }}
+                  </button>
+                </div>
+                <CourseProgressSummary
+                  v-if="previewCourseId === course.id"
+                  :course-id="course.id"
+                />
               </div>
               <p
                 v-if="previewStudent.courses_summary.length === 0"
