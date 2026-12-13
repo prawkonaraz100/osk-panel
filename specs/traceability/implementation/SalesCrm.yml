@@ -586,3 +586,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_duplicate_lookup_scopes_contacts_and_rechecks_candidates_before_linking
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Browser/specs/sales-crm.spec.js
+    requirement: A05 preserve lead drafts across version conflicts and require explicit resolution
+    domain_data: existing sales lead version and editable fields
+    api_use_case: sales.leads.update
+    permission: existing sales_leads.view and sales_leads.edit
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: sales-crm.spec.js two sessions reconcile conflicting lead edits
+    status: IMPLEMENTED

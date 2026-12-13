@@ -1744,3 +1744,72 @@ test('withdrawal removes contact shortcuts and scheduling without losing the enq
   await expect(details.getByRole('heading', { name: 'Ewa Poprawiona' })).toBeVisible()
   await expect(contactLinks).toHaveCount(0)
 })
+
+test('two sessions reconcile conflicting lead edits without losing the draft or overwriting other fields', async ({ page, browser }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+  const button = (tab, name) => tab.getByRole('button', { name, exact: true })
+  const field = (tab, name) => tab.getByLabel(name, { exact: true })
+  await button(page, 'Dodaj lead').click()
+  await field(page, 'Imię').fill('Ewa')
+  await field(page, 'Nazwisko').fill('Pierwsza')
+  await field(page, 'Telefon').fill('500111222')
+  const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+  await button(page, 'Zapisz lead').click()
+  const path = '/api/v1/sales/leads/' + (await (await created).json()).id
+  await button(page, 'Edytuj dane').click()
+  await field(page, 'Nazwisko').fill('Szkic')
+  await field(page, 'E-mail').fill('draft@example.test')
+
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin })
+  try {
+    const other = await context.newPage()
+    await other.goto('/login')
+    await other.getByLabel('Login lub e-mail').fill(owner.email)
+    await field(other, 'Hasło').fill(owner.password)
+    await button(other, 'Zaloguj się').click()
+    await expect(other.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+    await other.goto('/sprzedaz')
+    await button(other, 'Ewa Pierwsza').click()
+    await button(other, 'Edytuj dane').click()
+    await field(other, 'Nazwisko').fill('Aktualna')
+    await field(other, 'Telefon').fill('600333444')
+    const saved = responseFor(other, path, 'PATCH')
+    await button(other, 'Zapisz lead').click()
+    expect((await saved).status()).toBe(200)
+  } finally {
+    await context.close()
+  }
+
+  const missing = await page.request.patch(path, {
+    headers: { 'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content') },
+    data: { last_name: 'BezWersji' },
+  })
+  expect(missing.status()).toBe(409)
+  expect((await missing.json()).error.code).toBe('RESOURCE_VERSION_CONFLICT')
+  const save = button(page, 'Zapisz lead')
+  const stale = responseFor(page, path, 'PATCH')
+  await save.click()
+  expect((await stale).status()).toBe(409)
+  await expect(save).toBeDisabled()
+  await expect(field(page, 'Nazwisko')).toHaveValue('Szkic')
+  await button(page, 'Porównaj z aktualnymi danymi').click()
+  const keep = button(page, 'Zachowaj aktualną wartość (Aktualna)')
+  await expect(keep).toBeVisible()
+  await expect(button(page, 'Użyj mojej wartości (Szkic)')).toBeVisible()
+  await expect(save).toBeDisabled()
+  await expect(field(page, 'Telefon')).toHaveValue('600333444')
+  await expect(field(page, 'E-mail')).toHaveValue('draft@example.test')
+  expect(await (await page.request.get(path)).json()).toMatchObject({ version: 2, last_name: 'Aktualna', email: null })
+  await keep.click()
+  const retry = responseFor(page, path, 'PATCH')
+  await save.click()
+  const success = await retry
+  expect(success.status()).toBe(200)
+  expect(success.request().headers()['if-match']).toBe('"v2"')
+  expect(success.request().postDataJSON()).toEqual({ email: 'draft@example.test' })
+  expect(await (await page.request.get(path)).json()).toMatchObject({
+    version: 3, last_name: 'Aktualna', phone: '600333444', email: 'draft@example.test',
+  })
+})

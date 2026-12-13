@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { api } from '../ResourcesCore/api'
+import { api, ApiError } from '../ResourcesCore/api'
 import SalesReportPanel from './SalesReportPanel.vue'
 
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
@@ -361,10 +361,52 @@ async function changePageSize(event: Event): Promise<void> {
   await run(() => fetchList(params))
   select.value = String(leadsPerPage.value)
 }
+type Fields = typeof form.value
+type Field = keyof Fields
+const fieldNames: Record<Field, string> = {
+  first_name: 'Imię', last_name: 'Nazwisko', phone: 'Telefon', email: 'E-mail',
+  preferred_contact_channel: 'Kanał kontaktu', requested_category_id: 'Kategoria',
+  source_code: 'Źródło', preferred_location_id: 'Lokalizacja', next_follow_up_at: 'Następny kontakt',
+}
+let editBase: { id: string; version: number; fields: Fields } | null = null
+const stale = ref(false)
+const conflicts = ref<{ key: Field; mine: string; current: string }[]>([])
+function displayField(key: Field, value: string): string {
+  if (!value) return 'brak'
+  if (key === 'preferred_location_id') return locationLabel(value)
+  if (key === 'requested_category_id') return categoryLabel(value)
+  if (key === 'preferred_contact_channel') return contactChannelLabels[value] ?? value
+  return value
+}
+function resolveField(key: Field, value: string): void {
+  form.value[key] = value
+  conflicts.value = conflicts.value.filter(item => item.key !== key)
+}
+function compareDraft(): void {
+  void run(async () => {
+    const original = editBase
+    if (!original || original.id !== selected.value?.id) return
+    await refreshDetail(original.id)
+    const draft = { ...form.value }
+    openForm(true)
+    for (const key of Object.keys(fieldNames) as Field[]) {
+      const current = form.value[key]
+      const mine = draft[key]
+      if (mine === original.fields[key] || mine === current) continue
+      if (key === 'next_follow_up_at' && selected.value?.status === 'withdrawn') continue
+      if (current === original.fields[key]) form.value[key] = mine
+      else conflicts.value.push({ key, mine, current })
+    }
+    notice.value = 'Pobrano aktualne dane. Sprawdź formularz przed zapisaniem.'
+  })
+}
 function openForm(edit: boolean): void {
   failedSelection.value = null
   editing.value = edit
   form.value = edit && selected.value ? { first_name: selected.value.first_name, last_name: selected.value.last_name, phone: selected.value.phone ?? '', email: selected.value.email ?? '', preferred_contact_channel: selected.value.preferred_contact_channel ?? '', requested_category_id: selected.value.requested_category_id ?? '', source_code: selected.value.source_code ?? '', preferred_location_id: selected.value.preferred_location_id ?? '', next_follow_up_at: localDateTimeValue(selected.value.next_follow_up_at) } : { first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' }
+  editBase = edit && selected.value ? { id: selected.value.id, version: selected.value.version, fields: { ...form.value } } : null
+  stale.value = false
+  conflicts.value = []
   formOpen.value = true
 }
 async function post(path: string, payload: Record<string, unknown>, version?: number): Promise<Lead> {
@@ -381,9 +423,22 @@ function saveLead(): void {
   void run(async () => {
     const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: editing.value && selected.value?.status === 'withdrawn' ? undefined : (form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null) }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
-    const lead = editing.value && selected.value
-      ? (await api<Lead>(base + '/' + selected.value.id, { method: 'PATCH', headers: { 'If-Match': '"v' + selected.value.version + '"' }, body: JSON.stringify(payload) })).data
-      : await post(base, payload)
+    if (stale.value || conflicts.value.length) return
+    let lead: Lead
+    if (editing.value) {
+      const original = editBase
+      if (!original || selected.value?.id !== original.id) return
+      const changes = Object.fromEntries(Object.entries(payload).filter(([key]) => form.value[key as Field] !== original.fields[key as Field]))
+      try {
+        lead = (await api<Lead>(base + '/' + original.id, { method: 'PATCH', headers: { 'If-Match': '"v' + original.version + '"' }, body: JSON.stringify(changes) })).data
+      } catch (caught: unknown) {
+        if (!(caught instanceof ApiError) || caught.status !== 409 || caught.code !== 'RESOURCE_VERSION_CONFLICT') throw caught
+        stale.value = true
+        return
+      }
+    } else {
+      lead = await post(base, payload)
+    }
     formOpen.value = false
     await load()
     await refreshDetail(lead.id)
@@ -789,10 +844,44 @@ async function retryLookup(key: Lookup): Promise<void> {
               </option>
             </select>
           </label>
+          <div
+            v-if="stale"
+            role="alert"
+          >
+            Dane leada zmieniły się podczas edycji. Twój szkic nie został zapisany.
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="compareDraft"
+            >
+              Porównaj z aktualnymi danymi
+            </button>
+          </div>
+          <fieldset
+            v-for="item in conflicts"
+            :key="item.key"
+          >
+            <legend>Wybierz wartość pola „{{ fieldNames[item.key] }}”</legend>
+            <button
+              type="button"
+              class="button ghost"
+              @click="resolveField(item.key, item.current)"
+            >
+              Zachowaj aktualną wartość ({{ displayField(item.key, item.current) }})
+            </button>
+            <button
+              type="button"
+              class="button ghost"
+              @click="resolveField(item.key, item.mine)"
+            >
+              Użyj mojej wartości ({{ displayField(item.key, item.mine) }})
+            </button>
+          </fieldset>
           <button
             type="submit"
             class="button primary"
-            :disabled="busy"
+            :disabled="busy || stale || conflicts.length > 0"
           >
             Zapisz lead
           </button>
