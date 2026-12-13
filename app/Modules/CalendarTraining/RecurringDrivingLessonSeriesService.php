@@ -64,9 +64,9 @@ final class RecurringDrivingLessonSeriesService
     }
     private function isUniqueWarsawMinute(CarbonImmutable $instant): bool
     {
-        $zone = new \\DateTimeZone('Europe/Warsaw');
+        $zone = new \DateTimeZone('Europe/Warsaw');
         $local = $instant->format('Y-m-d H:i');
-        $wallClock = \\DateTimeImmutable::createFromFormat('!Y-m-d H:i', $local, new \\DateTimeZone('UTC'));
+        $wallClock = \DateTimeImmutable::createFromFormat('!Y-m-d H:i', $local, new \DateTimeZone('UTC'));
         if ($wallClock === false) {
             return false;
         }
@@ -75,7 +75,7 @@ final class RecurringDrivingLessonSeriesService
         $offsets = array_unique(array_map(static fn (array $transition): int => (int) $transition['offset'], $transitions));
         $matches = 0;
         foreach ($offsets as $offset) {
-            $candidate = (new \\DateTimeImmutable('@'.($wallClock->getTimestamp() - $offset)))->setTimezone($zone);
+            $candidate = (new \DateTimeImmutable('@'.($wallClock->getTimestamp() - $offset)))->setTimezone($zone);
             if ($candidate->format('Y-m-d H:i') === $local) {
                 $matches++;
             }
