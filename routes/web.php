@@ -198,7 +198,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'publish']);
     Route::post('/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw', [LearnerSlotPublicationController::class, 'withdraw']);
 
-    Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
+    Route::get('/calendar/waitlist', [CalendarWaitlistController::class, 'index']);\n    Route::post('/calendar/waitlist', [CalendarWaitlistController::class, 'store']);\n    Route::post('/calendar/waitlist/{entryId}/offer', [CalendarWaitlistController::class, 'offer'])->whereUuid('entryId');\n    Route::post('/calendar/waitlist/{entryId}/close', [CalendarWaitlistController::class, 'close'])->whereUuid('entryId');\n\n    Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
     Route::get('/instructors/{instructorId}/absences', [AvailabilitySlotController::class, 'instructorAbsences'])->whereUuid('instructorId');
     Route::put('/instructors/{instructorId}/absences', [AvailabilitySlotController::class, 'replaceInstructorAbsences'])->whereUuid('instructorId');
     Route::get('/instructors/{instructorId}/weekly-template', [AvailabilitySlotController::class, 'weeklyTemplate'])->whereUuid('instructorId');
