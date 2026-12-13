@@ -1817,7 +1817,7 @@ test('instructor planner exposes a keyboard and touch friendly edit-reschedule a
   await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T10:00')
   await editor.getByLabel('Rozpoczęcie').fill('2026-09-16T11:00')
-  await editor.getByLabel('Zakończenie').fill('2026-09-16T12:00')
+  await editor.getByLabel('Zakończenie').fill('2027-01-16T12:00')
 
   const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
   await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
@@ -1978,6 +1978,7 @@ test('calendar provides a student-centric weekly plan with workload summary', as
 
 test('office waitlist proposes a free slot and books only after explicit acceptance', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-office-waitlist')
+  await page.clock.setFixedTime(new Date('2027-01-15T08:00:00+01:00'))
   const root = '/api/v1/availability-slots'
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content')
@@ -1992,8 +1993,8 @@ test('office waitlist proposes a free slot and books only after explicit accepta
       instructor_id: fixture.instructor.id,
       vehicle_id: fixture.vehicle.id,
       location_id: fixture.location.id,
-      starts_at: '2026-09-16T10:00:00+02:00',
-      ends_at: '2026-09-16T11:00:00+02:00',
+      starts_at: '2027-01-16T10:00:00+01:00',
+      ends_at: '2027-01-16T11:00:00+01:00',
     },
   })
   expect(slotResponse.status()).toBe(201)
@@ -2002,7 +2003,7 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const panel = page.getByTestId('calendar-waitlist')
   await expect(panel).toBeVisible()
   await panel.getByLabel('Kursant').selectOption(fixture.studentId)
-  await panel.getByLabel('Preferowany termin od').fill('2026-09-16T09:00')
+  await panel.getByLabel('Preferowany termin od').fill('2027-01-16T09:00')
   await panel.getByLabel('Preferowany termin do').fill('2026-09-16T12:00')
   const create = responseFor(page, '/api/v1/calendar/waitlist', 'POST')
   await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
