@@ -71,3 +71,13 @@ Kolejne etapy programu poprawy kalendarza pozostają potrzebne dla rozszerzonych
 - Akcja „Wyczyść filtry” resetuje status, dzień, instruktora, pojazd i lokalizację bez ponownego żądania API.
 - Akcja jest nieaktywna, gdy nie ma filtrów do wyczyszczenia; wybór miesiąca i odświeżanie danych pozostają niezależnymi operacjami.
 - Chromium E2E sprawdza licznik po filtrowaniu oraz przywrócenie wszystkich terminów i wartości domyślnych jednym działaniem.
+
+
+## Follow-up — serwerowe filtrowanie dostępności względem kursanta
+
+- Panel dostępności pozwala wskazać kursanta, dla którego biuro porównuje opublikowane terminy.
+- GET /api/v1/availability-slots przyjmuje opcjonalny student_id. Serwer sprawdza tenant i zakres widoczności kursanta; identyfikatory obce lub poza zakresem zwracają not found.
+- Dla wskazanego kursanta odpowiedź zawiera jego własne istniejące rezerwacje oraz wyłącznie wolne sloty bez aktualnych nakładających się claims kursanta, instruktora, pojazdu lub lokalizacji.
+- Porównanie używa półotwartego przedziału czasu i bieżącej projekcji calendar_resource_claims. Nie tworzy claimów ani rezerwacji; finalne book/create nadal przechodzą przez istniejący ScheduleClaimService i PostgreSQL.
+- Publikacja nadal nie rezerwuje zasobów. Wynik może się zdezaktualizować po odczycie, dlatego operacja zapisu ponownie waliduje wszystkie zasoby.
+- Testy Feature obejmują konflikt kursanta, wynik dla innego kursanta i izolację tenantów. Chromium E2E sprawdza wysłanie student_id, zawężenie listy i powrót do pełnej listy po wyczyszczeniu filtrów.
