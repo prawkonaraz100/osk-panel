@@ -2135,7 +2135,7 @@ function handleError(caught: unknown): void {
   font-size: 12px;
 }
 
-.daily-plan-print { display:none; }
+/* The panel is conditionally rendered with v-if; keep it visible while mounted. */
 .daily-plan-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:22px; }
 .daily-plan-header p { margin:0 0 5px; color:#6b7280; font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
 .daily-plan-header h2 { margin:0 0 6px; font-size:24px; }
