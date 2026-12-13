@@ -1,0 +1,92 @@
+<?php
+
+namespace App\\Modules\\CalendarTraining;
+
+use App\\Modules\\IdentityTenant\\TenantAuthorizer;
+use App\\Modules\\ResourcesCore\\ResourceIdempotency;
+use Illuminate\\Auth\\AuthenticationException;
+use Illuminate\\Http\\JsonResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\Validator;
+use Illuminate\\Support\\Str;
+use Illuminate\\Validation\\ValidationException;
+
+final class RecurringDrivingLessonSeriesController
+{
+    public function __construct(
+        private readonly TenantAuthorizer $tenantAuthorizer,
+        private readonly ResourceIdempotency $idempotency,
+        private readonly RecurringDrivingLessonSeriesService $series,
+    ) {}
+
+    public function create(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'course_enrollment_id' => ['required', 'uuid'],
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date'],
+            'weeks' => ['required', 'integer', 'min:2', 'max:12'],
+            'instructor_id' => ['required', 'uuid'],
+            'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'location_id' => ['sometimes', 'nullable', 'uuid'],
+            'display_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'calendar.driving_lessons.create_series',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($sessionId, $input, $request): array {
+                $body = $this->series->create($sessionId, $input, $this->requestId($request));
+
+                return [
+                    'status' => 201,
+                    'resource_type' => 'training_session_series',
+                    'resource_id' => (string) $body['created'][0]['id'],
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
+    /** @param array<string,array<int,string>> $rules */
+    private function validated(Request $request, array $rules): array
+    {
+        $input = $request->all();
+        $unknown = array_values(array_diff(array_keys($input), array_keys($rules)));
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['request' => ['Unknown fields: '.implode(', ', $unknown)]]);
+        }
+
+        return Validator::make($input, $rules)->validate();
+    }
+
+    private function sessionId(Request $request): string
+    {
+        $sessionId = $request->session()->get('auth_session_id');
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
+        return $sessionId;
+    }
+
+    private function idempotencyKey(Request $request): string
+    {
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if ($key === '' || ! Str::isUuid($key)) {
+            throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
+        }
+
+        return $key;
+    }
+
+    private function requestId(Request $request): string
+    {
+        return (string) $request->attributes->get('request_id');
+    }
+}
