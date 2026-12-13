@@ -224,10 +224,10 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   const body = await response.json()
   expect(body.weeks).toBe(3)
   expect(body.created).toHaveLength(3)
-  expect(body.created.map(item => item.starts_at)).toEqual([
-    '2026-09-15T10:00:00+02:00',
-    '2026-09-22T10:00:00+02:00',
-    '2026-09-29T10:00:00+02:00',
+  expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
+    '2026-09-15T08:00:00.000Z',
+    '2026-09-22T08:00:00.000Z',
+    '2026-09-29T08:00:00.000Z',
   ])
   expect(body.created.every(item => item.session_type === 'practical')).toBeTruthy()
   await expect(dialog).toHaveCount(0)
