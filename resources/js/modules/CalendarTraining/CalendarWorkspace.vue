@@ -7,7 +7,7 @@ import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
 
-type CalendarView = 'month' | 'week' | 'day' | 'instructors'
+type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
 
 type CalendarItem = {
@@ -282,6 +282,29 @@ const unassignedWeekDays = computed(() =>
   })),
 )
 
+const studentWeekDays = computed(() =>
+  weekDays.value.map((day) => ({
+    ...day,
+    items: day.items.filter((item) => item.student_id === studentFilter.value)
+      .sort((left, right) => left.starts_at.localeCompare(right.starts_at)),
+  })),
+)
+
+const studentWeekSummary = computed(() => {
+  const items = studentWeekDays.value.flatMap((day) => day.items)
+  const lessons = items.filter(isFormalLesson)
+  const completed = lessons.filter((item) => item.status === 'completed').length
+  const planned = lessons.filter((item) => ['planned', 'scheduled', 'booked', 'booked_unformalized'].includes(item.status))
+  const minutes = lessons.reduce((total, item) => total + Math.max(0, (new Date(item.ends_at).getTime() - new Date(item.starts_at).getTime()) / 60_000), 0)
+
+  return { total: lessons.length, completed, planned: planned.length, minutes }
+})
+
+const selectedStudentLabel = computed(() => {
+  const student = activeStudents.value.find((item) => item.id === studentFilter.value)
+  return student ? `${student.first_name} ${student.last_name}` : ''
+})
+
 function instructorStartTime(date: Date, instructorId: string): string | null {
   const dayKey = dateKey(date)
   const occupied = events.value
@@ -441,7 +464,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = new Date(cursor.value.getFullYear(), cursor.value.getMonth() + direction, 1)
-  } else if (view.value === 'week' || view.value === 'instructors') {
+  } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'student') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -1177,6 +1200,14 @@ function handleError(caught: unknown): void {
             >
               Instruktorzy
             </button>
+            <button
+              type="button"
+              data-testid="calendar-student-view-button"
+              :class="{ active: view === 'student' }"
+              @click="switchView('student')"
+            >
+              Kursant
+            </button>
           </div>
         </div>
 
@@ -1289,6 +1320,65 @@ function handleError(caught: unknown): void {
             </p>
           </section>
         </div>
+
+        <section
+          v-else-if="view === 'student'"
+          class="student-week-workspace"
+          data-testid="student-week-workspace"
+        >
+          <header class="student-week-summary">
+            <div>
+              <span class="section-kicker">Plan kursanta</span>
+              <h2>{{ selectedStudentLabel || 'Wybierz kursanta' }}</h2>
+              <p v-if="selectedStudentLabel">Tydzień · {{ periodLabel }} · Europe/Warsaw</p>
+              <p v-else>Wybierz kursanta z filtra nad kalendarzem, aby zobaczyć jego plan jazd i wydarzeń.</p>
+            </div>
+            <div v-if="selectedStudentLabel" class="student-week-metrics" aria-live="polite">
+              <div><strong>{{ studentWeekSummary.total }}</strong><span>Jazdy łącznie</span></div>
+              <div><strong>{{ studentWeekSummary.planned }}</strong><span>Zaplanowane</span></div>
+              <div><strong>{{ studentWeekSummary.completed }}</strong><span>Zakończone</span></div>
+              <div><strong>{{ Math.floor(studentWeekSummary.minutes / 60) }} h {{ studentWeekSummary.minutes % 60 }} min</strong><span>Czas jazd</span></div>
+            </div>
+          </header>
+          <div v-if="!studentFilter" class="calendar-state" data-testid="student-week-empty-selection">
+            Wybierz konkretnego kursanta w filtrze „Kursant”, aby otworzyć jego tygodniowy plan.
+          </div>
+          <div v-else class="student-week-board">
+            <section
+              v-for="(day, index) in studentWeekDays"
+              :key="day.key"
+              class="student-week-day"
+              :class="{ today: day.today }"
+            >
+              <header>
+                <strong>{{ WEEKDAY_LABELS[index] }} · {{ formatDayNumber(day.date) }}</strong>
+                <span>{{ day.items.filter(isFormalLesson).length }} jazd</span>
+              </header>
+              <article
+                v-for="item in day.items"
+                :key="`${item.source_kind}-${item.source_id}`"
+                class="student-week-item"
+                :class="typeClass(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  @click="openLesson(item)"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </button>
+                <div v-else>
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
+              </article>
+              <p v-if="day.items.length === 0" class="instructor-week-empty">Brak wpisów</p>
+            </section>
+          </div>
+        </section>
 
         <div
           v-else-if="view === 'instructors'"
@@ -2095,6 +2185,23 @@ function handleError(caught: unknown): void {
   min-height: 620px;
 }
 
+ .student-week-workspace { padding: 18px; }
+.student-week-summary { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:16px; }
+.student-week-summary h2 { margin:0 0 5px; font-size:22px; }
+.student-week-summary p { margin:0; color:#6b7280; font-size:12px; }
+.student-week-metrics { display:flex; flex-wrap:wrap; gap:8px; }
+.student-week-metrics div { display:grid; gap:3px; min-width:90px; padding:9px 12px; border:1px solid #e5e7eb; border-radius:9px; background:#fafafa; }
+.student-week-metrics strong { font-size:18px; }
+.student-week-metrics span { color:#6b7280; font-size:11px; }
+.student-week-board { display:grid; grid-template-columns:repeat(7,minmax(150px,1fr)); gap:8px; overflow-x:auto; }
+.student-week-day { min-width:150px; min-height:240px; padding:10px; border:1px solid #e5e7eb; border-radius:10px; background:#fff; }
+.student-week-day.today { background:#fffdf5; }
+.student-week-day > header { display:flex; justify-content:space-between; gap:6px; margin-bottom:10px; font-size:12px; }
+.student-week-day > header span { color:#6b7280; white-space:nowrap; }
+.student-week-item { margin:6px 0; padding:8px; border-left:3px solid #d3a51f; border-radius:7px; background:#faf8ef; font-size:12px; }
+.student-week-item > button,.student-week-item > div { display:grid; gap:4px; width:100%; border:0; padding:0; background:transparent; color:inherit; text-align:left; }
+.student-week-item > button { cursor:pointer; font:inherit; }
+.student-week-item span,.student-week-item small { color:#6b7280; font-size:11px; }
 .instructor-week-board {
   display: grid;
   grid-auto-columns: minmax(250px, 1fr);
