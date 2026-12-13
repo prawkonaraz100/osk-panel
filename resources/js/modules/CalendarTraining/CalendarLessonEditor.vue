@@ -168,7 +168,13 @@ async function copyLesson(): Promise<void> {
       idempotent: true,
       body: JSON.stringify({
         course_enrollment_id: props.lesson.course_enrollment_id,
-        ...next,
+        starts_at: next.starts_at,
+        ends_at: next.ends_at,
+        instructor_id: next.instructor_id,
+        vehicle_id: next.vehicle_id,
+        location_id: next.location_id,
+        name: next.display_name,
+        custom_meeting_place: next.custom_meeting_place,
       }),
     })
     notice.value = 'Utworzono kopię jazdy. Historia obecności, rozliczenia i statusy nie zostały skopiowane.'
