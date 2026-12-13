@@ -404,10 +404,40 @@ components:
         accepted_at: { type: string, format: date-time }
         accepted_by_user_id: { type: string, format: uuid }
 
+    StudentCaseTimeline:
+      type: object
+      required: [course_id, stage, state, instructor_id, blockers, sales_visible, open_charges, events]
+      properties:
+        course_id: { type: [string, 'null'], format: uuid }
+        stage: { type: [string, 'null'] }
+        state: { type: [string, 'null'] }
+        instructor_id: { type: [string, 'null'], format: uuid }
+        blockers:
+          type: [array, 'null']
+          items: { type: string }
+        sales_visible: { type: boolean }
+        open_charges: { type: [integer, 'null'], minimum: 0 }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, at, department, type, from, to, from_state, to_state, operator_id, reason]
+            properties:
+              id: { type: string }
+              at: { type: string, format: date-time }
+              department: { type: string, enum: [sales, training, finance] }
+              type: { type: string }
+              from: { type: [string, 'null'] }
+              to: { type: [string, 'null'] }
+              from_state: { type: [string, 'null'] }
+              to_state: { type: [string, 'null'] }
+              operator_id: { type: [string, 'null'], format: uuid, description: Membership ID for sales and user ID for other departments }
+              reason: { type: [string, 'null'] }
     Student:
       type: object
       required: [id, first_name, last_name, no_pesel, created_at, version]
       properties:
+        case_timeline: { $ref: '#/components/schemas/StudentCaseTimeline' }
         id: { type: string, format: uuid }
         first_name: { type: string }
         last_name: { type: string }

@@ -324,6 +324,11 @@ test('student finance golden path records a charge, partial payment and immutabl
   await paymentDialog.getByRole('button', { name: 'Zapisz wpłatę' }).click()
   expect((await paymentResponse).status()).toBe(201)
   await expect(page.getByRole('row').filter({ hasText: 'Kurs kat. B' })).toContainText('Częściowo opłacona')
+  const timeline = page.getByRole('region', { name: 'Oś sprawy' })
+  await timeline.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
+  await expect(timeline).toContainText('otwarte należności: 1')
+  await expect(timeline).toContainText('Finanse · Wpłata')
+  await expect(timeline).not.toContainText('Wpłata testowa')
   await expect(page.locator('.finance-summary-grid')).toContainText('750,00 zł')
   await expect(page.locator('.finance-summary-grid')).toContainText('1750,00 zł')
 
@@ -500,6 +505,12 @@ test('student course training lifecycle records attendance and credits practical
   await report.getByRole('link', { name: /PelnyProces/ }).click()
   await expect(page).toHaveURL(new RegExp(studentId + '\\?progress_course=' + courseId + '$'))
   await expect(summary).toContainText('Brakuje godzin praktyki')
+  const timeline = page.getByRole('region', { name: 'Oś sprawy' })
+  await timeline.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
+  await expect(timeline).toContainText('Szkolenie · Nieprzypisany · Aktywny')
+  await expect(timeline).toContainText('Zaplanuj brakujące jazdy')
+  await expect(timeline).toContainText('Szkolenie · Utworzenie')
+  await expect(timeline).toContainText('Historia sprzedaży niedostępna.')
 })
 
 

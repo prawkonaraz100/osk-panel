@@ -79,9 +79,16 @@ final class StudentCourseController
             ->header('ETag', $this->students->etag($result['body']));
     }
 
-    public function studentsGet(Request $request, string $studentId): JsonResponse
+    public function studentsGet(Request $request, string $studentId, StudentCaseTimeline $timeline): JsonResponse
     {
         $body = $this->students->get($this->sessionId($request), $studentId);
+
+        if ($request->boolean('include_case_timeline')) {
+            Validator::make($request->query(), ['course_id' => ['sometimes', 'uuid']])->validate();
+            $body['case_timeline'] = $timeline->read($this->sessionId($request), $studentId, $this->nullableQuery($request, 'course_id'));
+
+            return response()->json($body)->header('Cache-Control', 'private, no-store');
+        }
 
         return response()->json($body)->header('ETag', $this->students->etag($body));
     }

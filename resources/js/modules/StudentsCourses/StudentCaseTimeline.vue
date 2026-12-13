@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { api, ApiError } from '../ResourcesCore/api'
+
+type Entry = {
+  id: string
+  department: 'sales' | 'finance' | 'training'
+  at: string
+  type: string
+  from: string | null
+  to: string | null
+  from_state: string | null
+  to_state: string | null
+  operator_id: string | null
+  reason: string | null
+}
+type Timeline = {
+  course_id: string | null
+  instructor_id: string | null
+  stage: string | null
+  state: string | null
+  blockers: string[] | null
+  sales_visible: boolean
+  open_charges: number | null
+  events: Entry[]
+}
+const props = defineProps<{
+  studentId: string
+  courseId?: string
+  instructors: Map<string, string>
+  stageLabel: (value: string) => string
+  archived: boolean
+}>()
+const timeline = ref<Timeline | null>(null)
+const busy = ref(false)
+const error = ref('')
+const departments = { sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse' }
+const labels: Record<string, string> = {
+  new: 'Nowe zapytanie', contacted: 'Po kontakcie', qualified: 'Zakwalifikowany', offer_sent: 'Wysłano ofertę',
+  enrolled: 'Zapisany', lost: 'Utracony', status_transitioned: 'Zmiana statusu', assigned: 'Przypisanie',
+  task_created: 'Dodanie zadania', task_completed: 'Wykonanie zadania', task_cancelled: 'Anulowanie zadania',
+  active: 'Aktywny', created: 'Utworzenie', updated: 'Aktualizacja', cancelled: 'Anulowany',
+  restored: 'Przywrócenie', completed: 'Zakończony', interrupted: 'Przerwany', stage_changed: 'Zmiana etapu',
+  charged: 'Dodanie należności', open: 'Otwarta', payment: 'Wpłata', recorded: 'Zarejestrowana',
+  reversal: 'Cofnięcie wpłaty', reversed: 'Cofnięta', charge_cancelled: 'Anulowanie należności',
+}
+const steps: Record<string, string> = {
+  theory_minutes: 'Uzupełnij godziny teorii',
+  practical_minutes: 'Zaplanuj brakujące jazdy',
+  theory_exam: 'Sprawdź podejścia i zaplanuj egzamin teoretyczny',
+  practical_exam: 'Sprawdź podejścia i zaplanuj egzamin praktyczny',
+}
+const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+function label(value: string | null): string {
+  return value ? labels[value] ?? props.stageLabel(value) : '—'
+}
+const next = computed(() => {
+  const data = timeline.value
+  if (!data) return ''
+  if (props.archived) return 'Profil archiwalny'
+  if (!data.course_id) return 'Ustal kategorię i dodaj kurs'
+  if (data.state !== 'active') return 'Sprawdź dokumentację i historię kursu'
+  if (!data.blockers) return 'Zweryfikuj wymagania i dostęp do danych szkolenia'
+  return data.blockers.length ? steps[data.blockers[0]] ?? 'Sprawdź wymagania' : 'Zweryfikuj dokumenty przed zakończeniem kursu'
+})
+async function load(): Promise<void> {
+  busy.value = true
+  timeline.value = null
+  error.value = ''
+  const query = new URLSearchParams({ include_case_timeline: 'true' })
+  if (props.courseId) query.set('course_id', props.courseId)
+  try {
+    const { data } = await api<{ id: string; case_timeline: Timeline }>('/api/v1/students/' + props.studentId + '?' + query.toString())
+    if (data.id !== props.studentId || data.case_timeline.course_id !== (props.courseId ?? null)) {
+      throw new Error('Niezgodny profil sprawy')
+    }
+    timeline.value = data.case_timeline
+  } catch (caught: unknown) {
+    error.value = caught instanceof ApiError && caught.status === 403
+      ? 'Brak dostępu do osi sprawy.'
+      : 'Nie udało się odczytać osi sprawy. Odśwież profil i spróbuj ponownie.'
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <section
+    class="drawer-section case-history"
+    aria-label="Oś sprawy"
+  >
+    <button
+      type="button"
+      class="button ghost"
+      :disabled="busy"
+      @click="load"
+    >
+      {{ busy ? 'Pobieranie historii…' : timeline ? 'Odśwież oś sprawy' : 'Pokaż oś sprawy' }}
+    </button>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <template v-if="timeline">
+      <h3>{{ courseId ? 'Szkolenie · ' + label(timeline.stage) + ' · ' + label(timeline.state) : 'Biuro · oczekiwanie na zapis na kurs' }}</h3>
+      <p v-if="timeline.instructor_id">
+        Prowadzący: {{ instructors.get(timeline.instructor_id) ?? 'Dane niedostępne' }}
+      </p>
+      <p><strong>Następny krok:</strong> {{ next }}</p>
+      <ul v-if="timeline.blockers?.length">
+        <li
+          v-for="code in timeline.blockers"
+          :key="code"
+        >
+          {{ steps[code] ?? code }}
+        </li>
+      </ul>
+      <p>
+        Finanse {{ courseId ? 'kursu' : 'poza kursem' }} ·
+        {{ timeline.open_charges === null ? 'brak dostępu' : 'otwarte należności: ' + timeline.open_charges }}
+      </p>
+      <p v-if="!timeline.sales_visible">
+        Historia sprzedaży niedostępna.
+      </p>
+      <p v-else>
+        Sprzedaż obejmuje zapytania powiązane z osobą, niezależnie od kursu.
+      </p>
+      <p v-if="!timeline.events.length">
+        Brak widocznych zdarzeń.
+      </p>
+      <ol v-else>
+        <li
+          v-for="event in timeline.events"
+          :key="event.id"
+        >
+          <time :datetime="event.at">{{ date.format(new Date(event.at)) }}</time>
+          <strong>{{ departments[event.department] }} · {{ label(event.type) }}</strong>
+          <div v-if="event.from || event.to">
+            {{ label(event.from) }} → {{ label(event.to) }}
+          </div>
+          <div v-if="event.to_state && event.from_state !== event.to_state">
+            {{ label(event.from_state) }} → {{ label(event.to_state) }}
+          </div>
+          <div v-if="event.reason">
+            Powód: {{ event.reason }}
+          </div>
+          <small v-if="event.operator_id">Operator ({{ event.department === 'sales' ? 'ID członkostwa' : 'ID użytkownika' }}): {{ event.operator_id }}</small>
+        </li>
+      </ol>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.case-history { text-align: left; overflow-wrap: anywhere; }
+ol { padding-left: 1.2rem; max-height: 28rem; overflow: auto; }
+ol li { padding: .6rem 0; border-bottom: 1px solid #dae2eb; }
+time, strong { display: block; }
+time, small { font-size: .82rem; }
+</style>
