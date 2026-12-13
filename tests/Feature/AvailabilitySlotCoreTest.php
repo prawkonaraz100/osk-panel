@@ -766,6 +766,22 @@ final class AvailabilitySlotCoreTest extends TestCase
         $response->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $matching['id']);
     }
 
+    public function test_availability_search_rejects_reversed_or_overlong_date_ranges(): void
+    {
+        $fixture = $this->fixture();
+        $sessionId = $fixture['actor']['session_id'];
+
+        $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-16T00:00:00%2B02:00&to=2026-09-15T00:00:00%2B02:00')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['to']);
+
+        $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-01T00:00:00%2B02:00&to=2026-12-01T00:00:00%2B01:00')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['to']);
+    }
+
     private function slots(): AvailabilitySlotService
     {
         return app(AvailabilitySlotService::class);
