@@ -266,6 +266,7 @@ x-contract-files:
     - ./paths/pkk-calendar.yaml
     - ./paths/learner-booking.yaml
     - ./paths/calendar-internal-waitlist.yaml
+    - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
     - ./paths/resources.yaml
     - ./paths/licenses.yaml
