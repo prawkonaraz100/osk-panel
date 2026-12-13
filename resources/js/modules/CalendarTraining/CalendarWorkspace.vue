@@ -310,6 +310,10 @@ async function loadEvents(): Promise<void> {
   }
 }
 
+function printPlan(): void {
+  window.print()
+}
+
 function openExport(): void {
   exportFrom.value = dateKey(period.value.start)
   exportTo.value = dateKey(addDays(period.value.end, -1))
@@ -712,7 +716,7 @@ function handleError(caught: unknown): void {
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
       </div>
       <div class="availability-actions">
-        <button class="button ghost" type="button" @click="window.print()">Drukuj plan</button>
+        <button class="button ghost" type="button" @click="printPlan">Drukuj plan</button>
         <button
           class="button ghost"
           type="button"
