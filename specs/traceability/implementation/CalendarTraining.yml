@@ -242,3 +242,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue mounted in CalendarWorkspace
     acceptance_test: Tests\\Feature\\DrivingScheduleProposalCoreTest and Browser resources-calendar.spec.js office generator preview/explicit acceptance scenario
     status: IMPLEMENTED
+
+  - evidence: docs/243-calendar-role-focused-views.md
+    requirement: calendar workspace exposes accessible loading retry and empty states, prevents stale navigation responses, bounds explicit date queries to paired ranges no longer than 93 days, and preserves keyboard/mobile operation
+    domain_data: existing calendar projections + tenant and instructor/student visibility scopes
+    api_use_case: calendar.events.list with bounded from/to filters
+    permission: existing calendar.view and own/assigned scopes; no permission escalation or automatic grants
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue role-focused views, responsive controls and explicit states
+    acceptance_test: Tests\\Feature\\CalendarEventCoreTest::test_calendar_list_requires_paired_dates_and_caps_requested_window_at_93_days and Browser resources-calendar.spec.js calendar empty state and role views are keyboard operable on mobile
+    status: IMPLEMENTED
