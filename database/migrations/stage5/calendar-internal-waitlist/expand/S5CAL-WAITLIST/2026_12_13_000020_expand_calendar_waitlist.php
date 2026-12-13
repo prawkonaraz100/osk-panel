@@ -11,13 +11,11 @@ return new class extends Migration
     {
         ControlledMigrationContext::assertActive('expand', 'S5CAL-WAITLIST');
 
-        try {
+        if (DB::connection()->getDriverName() !== 'pgsql' || Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events')) {
+            throw new LogicException('Calendar waitlist expand requires PostgreSQL and absent target tables.');
+        }
 
-            if (DB::connection()->getDriverName() !== 'pgsql' || Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events')) {
-                throw new LogicException('Calendar waitlist expand requires PostgreSQL and absent target tables.');
-            }
-
-            DB::statement(<<<'SQL'
+        DB::statement(<<<'SQL'
 CREATE TABLE calendar_waitlist_entries (
     id uuid NOT NULL,
     organization_id uuid NOT NULL,
@@ -60,10 +58,10 @@ CREATE TABLE calendar_waitlist_entries (
     )
 )
 SQL);
-            DB::statement('CREATE INDEX calendar_waitlist_fifo_idx ON calendar_waitlist_entries (organization_id, status, position, created_at, id)');
-            DB::statement('CREATE UNIQUE INDEX calendar_waitlist_active_student_idx ON calendar_waitlist_entries (organization_id, student_id) WHERE status IN (\'waiting\', \'offered\')');
+        DB::statement('CREATE INDEX calendar_waitlist_fifo_idx ON calendar_waitlist_entries (organization_id, status, position, created_at, id)');
+        DB::statement('CREATE UNIQUE INDEX calendar_waitlist_active_student_idx ON calendar_waitlist_entries (organization_id, student_id) WHERE status IN (\'waiting\', \'offered\')');
 
-            DB::statement(<<<'SQL'
+        DB::statement(<<<'SQL'
 CREATE TABLE calendar_waitlist_events (
     id uuid NOT NULL PRIMARY KEY,
     organization_id uuid NOT NULL,
@@ -81,9 +79,9 @@ CREATE TABLE calendar_waitlist_events (
     CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','fulfilled','cancelled','reopened'))
 )
 SQL);
-            DB::statement('CREATE INDEX calendar_waitlist_events_history_idx ON calendar_waitlist_events (organization_id, waitlist_entry_id, occurred_at, id)');
+        DB::statement('CREATE INDEX calendar_waitlist_events_history_idx ON calendar_waitlist_events (organization_id, waitlist_entry_id, occurred_at, id)');
 
-            DB::unprepared(<<<'SQL'
+        DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_events_immutable_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -95,7 +93,7 @@ BEFORE UPDATE OR DELETE ON calendar_waitlist_events
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_immutable_guard()
 SQL);
 
-            DB::unprepared(<<<'SQL'
+        DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_entries_delete_guard() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -107,9 +105,9 @@ BEFORE DELETE ON calendar_waitlist_entries
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_entries_delete_guard()
 SQL);
 
-            DB::unprepared(<<<'SQL'
+        DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_entries_tenant_guard() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $waitlist_guard$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM students
@@ -138,15 +136,15 @@ BEGIN
 
     RETURN NEW;
 END;
-$;
+$waitlist_guard$;
 CREATE TRIGGER calendar_waitlist_entries_tenant_guard
 BEFORE INSERT OR UPDATE ON calendar_waitlist_entries
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_entries_tenant_guard()
 SQL);
 
-            DB::unprepared(<<<'SQL'
+        DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_events_tenant_guard() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $waitlist_guard$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM organization_memberships
@@ -157,18 +155,14 @@ BEGIN
 
     RETURN NEW;
 END;
-$;
+$waitlist_guard$;
 CREATE TRIGGER calendar_waitlist_events_tenant_guard
 BEFORE INSERT ON calendar_waitlist_events
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_tenant_guard()
 SQL);
 
-            if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
-                throw new LogicException('Calendar waitlist expand postcondition failed.');
-            }
-        } catch (Throwable $exception) {
-            fwrite(STDERR, 'Stage-5 calendar waitlist expand root cause: '.$exception->getMessage().PHP_EOL);
-            throw $exception;
+        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
+            throw new LogicException('Calendar waitlist expand postcondition failed.');
         }
     }
 
