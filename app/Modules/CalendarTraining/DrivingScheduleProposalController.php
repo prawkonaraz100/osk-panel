@@ -17,7 +17,8 @@ final class DrivingScheduleProposalController
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceIdempotency $idempotency,
         private readonly DrivingScheduleProposalService $proposals,
-    ) {}
+    ) {
+    }
 
     public function preview(Request $request): JsonResponse
     {
