@@ -27,7 +27,7 @@ CREATE TABLE calendar_waitlist_entries (
     id uuid NOT NULL,
     organization_id uuid NOT NULL,
     student_id uuid NOT NULL,
-    driving_category_id uuid NULL,
+    driving_category_id uuid NOT NULL,
     preferred_from timestamptz NULL,
     preferred_until timestamptz NULL,
     status varchar(16) NOT NULL DEFAULT 'waiting',
@@ -42,6 +42,8 @@ CREATE TABLE calendar_waitlist_entries (
     closed_at timestamptz NULL,
     CONSTRAINT calendar_waitlist_entries_pkey PRIMARY KEY (id),
     CONSTRAINT calendar_waitlist_entries_org_id_id_unique UNIQUE (organization_id, id),
+    CONSTRAINT calendar_waitlist_entries_category_fk FOREIGN KEY (driving_category_id)
+        REFERENCES driving_categories (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_org_student_fk FOREIGN KEY (organization_id, student_id)
         REFERENCES students (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_creator_fk FOREIGN KEY (organization_id, created_by_membership_id)

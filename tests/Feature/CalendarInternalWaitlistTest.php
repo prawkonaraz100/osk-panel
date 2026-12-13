@@ -7,6 +7,7 @@ use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -186,7 +187,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 'first_name' => 'Jan',
                 'last_name' => 'Instruktor',
                 'staff_type_codes' => ['Instructor'],
-                'category_ids' => [],
+                'category_ids' => [(string) DB::table('driving_categories')->where('code', 'B')->value('id')],
                 'location_ids' => [],
             ],
             (string) Str::uuid7(),

@@ -57,12 +57,17 @@ final class CalendarWaitlistController
             'preferred_until' => ['sometimes', 'nullable', 'date', 'after:preferred_from'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
-        $studentExists = DB::table('students')->where('organization_id', $membership['organization_id'])->where('id', $input['student_id'])->exists();
-        if ($studentExists === false) {
-            throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
-        }
-
         return DB::transaction(function () use ($membership, $input, $request): JsonResponse {
+            $student = DB::table('students')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $input['student_id'])
+                ->whereNull('archived_at')
+                ->lockForUpdate()
+                ->first();
+            if ($student === null) {
+                throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
+            }
+            $categoryId = $this->activeCourseCategory($membership['organization_id'], (string) $input['student_id']);
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
             $existing = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
                 ->where('student_id', $input['student_id'])->whereIn('status', ['waiting', 'offered'])->exists();
@@ -74,6 +79,7 @@ final class CalendarWaitlistController
             $now = now();
             $row = [
                 'id' => $id, 'organization_id' => $membership['organization_id'], 'student_id' => $input['student_id'],
+                'driving_category_id' => $categoryId,
                 'preferred_from' => $input['preferred_from'] ?? null, 'preferred_until' => $input['preferred_until'] ?? null,
                 'status' => 'waiting', 'position' => $position, 'note' => $input['note'] ?? null,
                 'assigned_slot_id' => null, 'assigned_by_membership_id' => null, 'assigned_at' => null,
@@ -106,24 +112,30 @@ final class CalendarWaitlistController
             if ($entry->status !== 'waiting') {
                 throw ValidationException::withMessages(['status' => ['Można edytować wyłącznie zgłoszenie oczekujące.']]);
             }
+            $studentId = (string) ($input['student_id'] ?? $entry->student_id);
+            $studentExists = DB::table('students')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $studentId)
+                ->whereNull('archived_at')
+                ->lockForUpdate()
+                ->exists();
+            if ($studentExists === false) {
+                throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
+            }
             if (isset($input['student_id'])) {
-                $studentExists = DB::table('students')
-                    ->where('organization_id', $membership['organization_id'])
-                    ->where('id', $input['student_id'])->exists();
-                if ($studentExists === false) {
-                    throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
-                }
                 $duplicate = DB::table('calendar_waitlist_entries')
                     ->where('organization_id', $membership['organization_id'])
-                    ->where('student_id', $input['student_id'])
+                    ->where('student_id', $studentId)
                     ->where('id', '!=', $entryId)->whereIn('status', ['waiting', 'offered'])->exists();
                 if ($duplicate) {
                     throw ValidationException::withMessages(['student_id' => ['Kursant ma już aktywne zgłoszenie oczekujące.']]);
                 }
             }
+            $categoryId = $this->activeCourseCategory($membership['organization_id'], $studentId);
 
             $before = (array) $entry;
             $changes = array_intersect_key($input, array_flip(['student_id', 'preferred_from', 'preferred_until', 'note']));
+            $changes['driving_category_id'] = $categoryId;
             $changes['updated_at'] = now();
             DB::table('calendar_waitlist_entries')->where('id', $entryId)->update($changes);
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
@@ -143,7 +155,9 @@ final class CalendarWaitlistController
             if ($entry === null || $entry->status !== 'waiting') {
                 abort(404);
             }
-            $slot = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id)
+            $slot = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id)
+                ->when($entry->preferred_from !== null, fn ($query) => $query->where('availability_slots.starts_at', '>=', $entry->preferred_from))
+                ->when($entry->preferred_until !== null, fn ($query) => $query->where('availability_slots.ends_at', '<=', $entry->preferred_until))
                 ->where('availability_slots.id', $input['slot_id'])
                 ->lockForUpdate()
                 ->first();
@@ -174,7 +188,7 @@ final class CalendarWaitlistController
             abort(404);
         }
 
-        $slots = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id)
+        $slots = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id)
             ->when($entry->preferred_from !== null, fn ($query) => $query->where('availability_slots.starts_at', '>=', $entry->preferred_from))
             ->when($entry->preferred_until !== null, fn ($query) => $query->where('availability_slots.ends_at', '<=', $entry->preferred_until))
             ->orderBy('availability_slots.starts_at')
@@ -233,9 +247,16 @@ final class CalendarWaitlistController
                         throw ResourceDomainException::conflict('Brak wersji slotu z chwili przedstawienia propozycji.');
                     }
 
-                    $slot = DB::table('availability_slots')
-                        ->where('organization_id', $membership['organization_id'])
-                        ->where('id', $entry->assigned_slot_id)
+                    $currentCategoryId = $this->activeCourseCategory($membership['organization_id'], (string) $entry->student_id);
+                    if ($currentCategoryId !== (string) $entry->driving_category_id) {
+                        throw ResourceDomainException::conflict('Kategoria aktywnego kursu zmieniła się od chwili zgłoszenia.');
+                    }
+                    $slot = $this->availableSlotsQuery(
+                        $membership['organization_id'],
+                        (string) $entry->student_id,
+                        (string) $entry->driving_category_id,
+                    )
+                        ->where('availability_slots.id', $entry->assigned_slot_id)
                         ->lockForUpdate()
                         ->first();
                     if ($slot === null || (int) $slot->version !== $expectedVersion
@@ -305,7 +326,33 @@ final class CalendarWaitlistController
         });
     }
 
-    private function availableSlotsQuery(string $organizationId, string $studentId): Builder
+    private function activeCourseCategory(string $organizationId, string $studentId): string
+    {
+        $courses = DB::table('course_enrollments')
+            ->where('organization_id', $organizationId)
+            ->where('student_id', $studentId)
+            ->whereNull('completed_at')
+            ->whereNull('interrupted_at')
+            ->whereNull('cancelled_at')
+            ->lockForUpdate()
+            ->get(['driving_category_id']);
+        if ($courses->count() !== 1) {
+            throw ValidationException::withMessages([
+                'student_id' => ['Kursant musi mieć dokładnie jeden aktywny kurs z kategorią prawa jazdy.'],
+            ]);
+        }
+
+        $categoryId = (string) $courses->first()->driving_category_id;
+        if (DB::table('driving_categories')->where('id', $categoryId)->where('active', true)->exists() === false) {
+            throw ValidationException::withMessages([
+                'student_id' => ['Kategoria aktywnego kursu nie jest dostępna.'],
+            ]);
+        }
+
+        return $categoryId;
+    }
+
+    private function availableSlotsQuery(string $organizationId, string $studentId, string $categoryId): Builder
     {
         return DB::table('availability_slots')
             ->where('availability_slots.organization_id', $organizationId)
@@ -313,7 +360,49 @@ final class CalendarWaitlistController
             ->whereNull('availability_slots.booked_student_id')
             ->whereNull('availability_slots.booked_at')
             ->whereNull('availability_slots.training_session_id')
+            ->whereNotNull('availability_slots.instructor_id')
             ->where('availability_slots.starts_at', '>', now())
+            ->whereExists(function ($category) use ($categoryId): void {
+                $category->selectRaw('1')
+                    ->from('driving_categories')
+                    ->where('driving_categories.id', $categoryId)
+                    ->where('driving_categories.active', true)
+                    ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date")
+                    ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date");
+            })
+            ->whereExists(function ($instructor) use ($organizationId, $categoryId): void {
+                $instructor->selectRaw('1')
+                    ->from('staff_profiles as staff')
+                    ->join('staff_type_assignments as staff_type', 'staff_type.staff_profile_id', '=', 'staff.id')
+                    ->join('staff_category_assignments as staff_category', 'staff_category.staff_profile_id', '=', 'staff.id')
+                    ->whereColumn('staff.organization_id', 'availability_slots.organization_id')
+                    ->whereColumn('staff.id', 'availability_slots.instructor_id')
+                    ->whereNull('staff.archived_at')
+                    ->where('staff_type.staff_type_code', 'Instructor')
+                    ->where('staff_category.driving_category_id', $categoryId);
+            })
+            ->where(function ($vehicle) use ($categoryId): void {
+                $vehicle->whereNull('availability_slots.vehicle_id')
+                    ->orWhereExists(function ($assignedVehicle) use ($categoryId): void {
+                        $assignedVehicle->selectRaw('1')
+                            ->from('vehicles')
+                            ->join('vehicle_category_assignments as vehicle_category', 'vehicle_category.vehicle_id', '=', 'vehicles.id')
+                            ->whereColumn('vehicles.organization_id', 'availability_slots.organization_id')
+                            ->whereColumn('vehicles.id', 'availability_slots.vehicle_id')
+                            ->whereNull('vehicles.archived_at')
+                            ->where('vehicle_category.driving_category_id', $categoryId);
+                    });
+            })
+            ->where(function ($location): void {
+                $location->whereNull('availability_slots.location_id')
+                    ->orWhereExists(function ($assignedLocation): void {
+                        $assignedLocation->selectRaw('1')
+                            ->from('locations')
+                            ->whereColumn('locations.organization_id', 'availability_slots.organization_id')
+                            ->whereColumn('locations.id', 'availability_slots.location_id')
+                            ->whereNull('locations.archived_at');
+                    });
+            })
             ->whereNotExists(function ($claims) use ($studentId): void {
                 $claims->selectRaw('1')
                     ->from('calendar_resource_claims as claims')
