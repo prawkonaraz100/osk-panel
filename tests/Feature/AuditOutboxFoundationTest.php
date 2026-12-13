@@ -116,7 +116,7 @@ final class AuditOutboxFoundationTest extends TestCase
                     $actor['organization_id'],
                     $requestId,
                     ['fields' => ['phone'], 'version' => 1],
-                    ['fields' => ['phone', 'password_reset_token'], 'version' => 2],
+                    ['fields' => ['phone' => true, 'password_reset_token' => 'synthetic-secret-marker'], 'version' => 2],
                 );
             });
             $this->fail('Expected nested sensitive audit payload rejection.');
