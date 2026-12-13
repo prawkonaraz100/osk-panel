@@ -135,5 +135,5 @@ changed_scope:
     api_use_case: existing students list internal_exam_not_passed
     permission: students.view, courses.view and exams.view with intersecting visibility
     ui: resources/js/modules/StudentsCourses/StudentCourseWorkspace.vue
-    acceptance_test: InternalExamCoreTest and tests/Browser/specs/organization-student-course.spec.js
+    acceptance_test: InternalExamCoreTest (including test_failed_theory_retry_reconciles_course_history_filter_completion_and_consumption) and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED
