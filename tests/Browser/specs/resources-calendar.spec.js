@@ -1849,8 +1849,9 @@ test('availability panel filters published slots against live resource claims fo
     ['2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00'],
     ['2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00'],
   ]) {
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
     const response = await page.request.post(root, {
-      headers: { 'Idempotency-Key': randomUUID() },
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
       data: {
         instructor_id: fixture.instructor.id,
         vehicle_id: fixture.vehicle.id,
