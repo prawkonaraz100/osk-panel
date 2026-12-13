@@ -122,7 +122,7 @@ async function submit(): Promise<void> {
           <label>Kursant
             <select v-model="studentId" required :disabled="busy" @change="loadCourses">
               <option value="">Wybierz kursanta</option>
-              <option v-for="student in students.filter(item => !item.archived_at)" :key="student.id" :value="student.id">
+              <option v-for="student in props.students.filter(item => !item.archived_at)" :key="student.id" :value="student.id">
                 {{ student.first_name }} {{ student.last_name }}
               </option>
             </select>
@@ -138,7 +138,7 @@ async function submit(): Promise<void> {
           <label>Instruktor
             <select v-model="instructorId" required :disabled="busy">
               <option value="">Wybierz instruktora</option>
-              <option v-for="item in instructors.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
+              <option v-for="item in props.instructors.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
                 {{ item.first_name }} {{ item.last_name }}
               </option>
             </select>
@@ -158,7 +158,7 @@ async function submit(): Promise<void> {
           <label>Pojazd (opcjonalnie)
             <select v-model="vehicleId" :disabled="busy">
               <option value="">Bez przypisanego pojazdu</option>
-              <option v-for="item in vehicles.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
+              <option v-for="item in props.vehicles.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
                 {{ item.make }} {{ item.model }} · {{ item.registration_number }}
               </option>
             </select>
@@ -166,7 +166,7 @@ async function submit(): Promise<void> {
           <label>Lokalizacja (opcjonalnie)
             <select v-model="locationId" :disabled="busy">
               <option value="">Bez przypisanej lokalizacji</option>
-              <option v-for="item in locations.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
+              <option v-for="item in props.locations.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
                 {{ item.name }}
               </option>
             </select>
