@@ -1646,7 +1646,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   })
   expect(copy.id).not.toBe(lesson.id)
   await expect(editor.getByRole('status')).toContainText('Historia obecności, rozliczenia i statusy nie zostały skopiowane')
-  await editor.getByRole('button', { name: 'Zamknij' }).click()
+  await editor.locator('footer').getByRole('button', { name: 'Zamknij', exact: true }).click()
   await page.getByTestId('calendar-search').fill('Jazda do przesunięcia')
   await expect(board.getByText('Jazda do przesunięcia')).toBeVisible()
   await expect(board.getByText('Kalendarzowa')).toHaveCount(0)
