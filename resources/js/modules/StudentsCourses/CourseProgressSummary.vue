@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Minutes = { theory_minutes: number; practical_minutes: number }
@@ -58,19 +58,35 @@ function minimum(part: Attempt['exam_part']): number | null {
   return rules.practical_training_required ? rules.minimum_practical_minutes : null
 }
 
-function examSummary(part: Attempt['exam_part']): string {
-  const required = part === 'theory'
+const attemptLabels: Record<string, string> = {
+  created: 'Utworzony, jeszcze nierozpoczęty',
+  in_progress: 'W toku',
+  failed: 'Niezdany',
+  passed: 'Zdany',
+  invalidated: 'Unieważniony',
+  technical_abort: 'Przerwany technicznie',
+}
+
+const exams = computed(() => parts.map(part => {
+  const required = part.key === 'theory'
     ? props.requirements.internal_theory_exam_required
     : props.requirements.internal_practical_exam_required
-  const rows = (attempts.value ?? []).filter(row => row.exam_part === part)
+  // attemptsForCourse returns descending course_attempt_sequence.
+  const rows = (attempts.value ?? []).filter(row => row.exam_part === part.key)
   const passed = rows.filter(row => row.status === 'passed').length
   const failed = rows.filter(row => row.status === 'failed').length
-  let status = required ? 'Brak zaliczenia' : 'Niewymagany'
-  if (required && !rows.length) status = 'Brak prób'
-  if (required && failed) status = 'Niezdany'
-  if (required && passed) status = 'Zdany'
-  return status + ' · Próby: ' + rows.length + ' · Zdane: ' + passed + ' · Niezdane: ' + failed
-}
+  const latest = rows[0]
+  const lastLabel = latest ? attemptLabels[latest.status] ?? 'Status do sprawdzenia' : 'Brak podejścia'
+  const status = !required ? 'Niewymagany' : passed > 0 ? 'Zdany' : lastLabel
+  return {
+    ...part,
+    outstanding: required && passed === 0,
+    summary: status + ' · Próby: ' + rows.length + ' · Zdane: ' + passed + ' · Niezdane: ' + failed,
+    latest: latest && status !== lastLabel ? lastLabel : null,
+  }
+}))
+
+const remaining = computed(() => exams.value.filter(part => part.outstanding).map(part => part.label))
 
 onMounted(() => {
   void loadHours()
@@ -124,10 +140,14 @@ onMounted(() => {
     <h4>Egzaminy wewnętrzne</h4>
     <template v-if="attempts">
       <p
-        v-for="part in parts"
+        v-for="part in exams"
         :key="part.key"
       >
-        {{ part.label }} — {{ examSummary(part.key) }}
+        {{ part.label }} — {{ part.summary }}
+        <span v-if="part.latest"> · Ostatnia próba: {{ part.latest }}</span>
+      </p>
+      <p>
+        <strong>Do zdania według statusów prób: {{ remaining.join(', ') || 'brak' }}</strong>
       </p>
       <p class="module-note">
         Zestawienie według statusów prób, w tym prób niezakończonych. Przy zakończeniu kursu system ponownie sprawdzi wymagania i wyniki.
