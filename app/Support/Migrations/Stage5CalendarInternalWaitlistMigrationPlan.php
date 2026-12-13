@@ -102,6 +102,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
     public function phaseSteps(string $phase): array
     {
         $this->assert(in_array($phase, self::PHASES, true), 'Unknown calendar waitlist migration phase.');
+
         return array_values(array_filter($this->registry['implemented_steps'], static fn (array $step): bool => $step['phase'] === $phase));
     }
 
