@@ -427,3 +427,41 @@ learner_booking_resource_locking_own_product:
   shared_claim_lock_order: [student, instructor, vehicle, location]
   reserves_resources: false
   acceptance: AvailabilitySlotCoreTest
+
+lesson_management_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  entrypoint: planned_formal_practical_lesson_details_and_instructor_week_lane
+  editable_statuses: [planned]
+  edit:
+    endpoint: PATCH /api/v1/training-sessions/{sessionId}
+    concurrency: If-Match_required
+    editable_fields: [starts_at, ends_at, instructor_id, vehicle_id, location_id, display_name, custom_meeting_place]
+    student_and_course_reassignment: forbidden_in_this_flow
+    server_conflict_authority: schedule_claims_transactional
+  drag_and_drop:
+    scope: instructor_week_view
+    target: instructor_and_local_day_lane
+    persistence: explicit_confirmation_in_editor
+    completed_or_cancelled: forbidden
+    client_preview_is_reservation: false
+  copy:
+    endpoint: POST /api/v1/calendar/driving-lessons
+    idempotency: required
+    copies: [course_enrollment_id, schedule, instructor, vehicle, location, display_name, custom_meeting_place]
+    excludes: [attendance, training_hour_ledger, lifecycle_status, audit_history, source_version]
+    initial_status: planned
+  undo:
+    scope: last_successful_edit_in_current_editor
+    endpoint: PATCH /api/v1/training-sessions/{sessionId}
+    concurrency: latest_If-Match_required
+    conflict_or_stale_version: reject_and_refresh
+  search:
+    fields: [student, instructor, vehicle, location, display_name, custom_meeting_place]
+    status_filter: [all, planned, completed, cancelled]
+  print:
+    behavior: browser_print_current_calendar_view
+    dedicated_daily_pdf: deferred
+  deferred:
+    - waitlist_requires_durable_model_and_policy_decisions
+    - simultaneous_multi_resource_availability_preflight
+    - dedicated_daily_plan_pdf
