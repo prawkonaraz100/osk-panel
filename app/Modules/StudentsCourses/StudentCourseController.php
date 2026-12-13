@@ -27,6 +27,9 @@ final class StudentCourseController
 
         if ($request->boolean('course_progress')) {
             Validator::make($request->query(), [
+                'exam_result' => ['sometimes', 'string', 'in:theory_passed,theory_failed,practical_passed,practical_failed'],
+                'course_balance' => ['sometimes', 'string', 'in:outstanding,settled,uncharged'],
+                'contact_on' => ['sometimes', 'date_format:Y-m-d'],
                 'progress_condition' => ['sometimes', 'string', 'in:no_attendance,unfinished,requirements,interrupted'],
                 'no_attendance_since' => ['sometimes', 'date_format:Y-m-d', 'before_or_equal:'.now('Europe/Warsaw')->toDateString()],
                 'next_lesson_by' => ['sometimes', 'date_format:Y-m-d', 'prohibited_if:without_next_lesson,true,1'],
@@ -46,6 +49,9 @@ final class StudentCourseController
                 $this->nullableQuery($request, 'progress_condition'),
                 $this->nullableQuery($request, 'no_attendance_since'),
                 $this->nullableQuery($request, 'next_lesson_by'),
+                $this->nullableQuery($request, 'exam_result'),
+                $this->nullableQuery($request, 'course_balance'),
+                $this->nullableQuery($request, 'contact_on'),
             ));
         }
 

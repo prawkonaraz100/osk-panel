@@ -169,3 +169,11 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
     acceptance_test: InternalExamCoreTest and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/api/paths/students-courses.yaml
+    requirement: A25 combine office segments before pagination with literal Polish person and phone search
+    domain_data: same course exam evidence and active charges net of reversals plus student follow-up in school time
+    api_use_case: students.list course_progress, sales.leads.list and private_views.replace
+    permission: progress intersection plus exams.results.view, student_finance.view and sales_leads.view for respective filters
+    ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
+    acceptance_test: InternalExamCoreTest, SalesCrmLeadsApiCoreTest and organization-student-course.spec.js
+    status: IMPLEMENTED

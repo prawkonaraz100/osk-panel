@@ -40,7 +40,9 @@ const parts = [
   { key: 'theory', label: 'Teoria', minutes: 'theory_minutes', attempts: 'theory_attempts' },
   { key: 'practical', label: 'Praktyka', minutes: 'practical_minutes', attempts: 'practical_attempts' },
 ] as const
+const segmentDefaults = { exam_result: '', course_balance: '', contact_on: '' }
 const filters = ref({
+  ...segmentDefaults,
   location_id: '', lead_instructor_id: '', category: '', training_stage: '', without_next_lesson: false,
   progress_condition: '', no_attendance_since: '', next_lesson_by: '',
 })
@@ -71,7 +73,7 @@ async function load(page = 1): Promise<void> {
       return
     }
     error.value = caught instanceof ApiError && caught.status === 403
-      ? 'Brak dostępu do pełnego raportu postępów.'
+      ? 'Brak dostępu do pełnego raportu postępów. Sprawdź uprawnienia do wyników egzaminów, finansów i zapytań dla wybranych filtrów.'
       : 'Nie udało się pobrać raportu. Spróbuj ponownie.'
   } finally {
     loading.value = false
@@ -81,7 +83,7 @@ async function load(page = 1): Promise<void> {
 onMounted(() => { void load() })
 
 function restoreView(value: typeof filters.value) {
-  filters.value = { ...value }
+  filters.value = { ...segmentDefaults, ...value }
   void load()
 }
 </script>
@@ -179,6 +181,29 @@ function restoreView(value: typeof filters.value) {
             Kursy przerwane
           </option>
         </select>
+      </label>
+      <label>Wynik egzaminu wewnętrznego
+        <select v-model="filters.exam_result">
+          <option value="">Dowolny</option>
+          <option value="theory_passed">Teoria zdana</option>
+          <option value="theory_failed">Teoria niezdana bez zdanej poprawki</option>
+          <option value="practical_passed">Praktyka zdana</option>
+          <option value="practical_failed">Praktyka niezdana bez zdanej poprawki</option>
+        </select>
+      </label>
+      <label>Saldo kursu
+        <select v-model="filters.course_balance">
+          <option value="">Dowolne</option>
+          <option value="outstanding">Pozostało do zapłaty</option>
+          <option value="settled">Rozliczony</option>
+          <option value="uncharged">Bez aktywnych naliczeń</option>
+        </select>
+      </label>
+      <label>Planowany kontakt z zapytania kursanta (czas szkoły)
+        <input
+          v-model="filters.contact_on"
+          type="date"
+        >
       </label>
       <label>Bez potwierdzonej obecności od
         <input

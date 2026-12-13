@@ -2752,6 +2752,46 @@ final class InternalExamCoreTest extends TestCase
         $this->assertStringNotContainsString('Zastępstwo', (string) $hidden->getContent());
     }
 
+    public function test_saved_balance_segment_tracks_payments_reversal_cancellation_and_access(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 60);
+        foreach (['student_finance.create_charge', 'student_finance.view', 'student_finance.record_payment', 'student_finance.reverse_payment', 'student_finance.cancel_charge', 'training_sessions.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = $actor['session_id'];
+        $auth = ['auth_session_id' => $session];
+        $student = $course['student_id'];
+        $finance = app(StudentFinanceService::class);
+        $amount = ['amount_minor' => 10000, 'currency' => 'PLN'];
+        $charge = $finance->createCharge($session, $student, [
+            'course_enrollment_id' => $course['id'], 'title' => 'Course', 'amount' => $amount,
+        ], (string) Str::uuid7());
+        $report = '/api/v1/students?course_progress=true&course_balance=';
+        $views = '/api/v1/private-views/progress';
+        $snapshot = $this->withSession($auth)->getJson($views)->assertOk()->json();
+        $filters = [
+            'location_id' => '', 'lead_instructor_id' => '', 'category' => '', 'training_stage' => '',
+            'progress_condition' => '', 'without_next_lesson' => false, 'no_attendance_since' => '', 'next_lesson_by' => '',
+        ];
+        $snapshot['items'] = [
+            ['name' => 'Legacy', 'filters' => $filters],
+            ['name' => 'Debt', 'filters' => $filters + ['course_balance' => 'outstanding']],
+        ];
+        $this->withSession($auth)->putJson($views, $snapshot)->assertOk()->assertJsonCount(2, 'items');
+        $payment = $finance->recordPayment($session, $student, [
+            'charge_id' => $charge['id'], 'amount' => $amount, 'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+        $this->withSession($auth)->getJson($report.'settled')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->withSession($auth)->getJson($report.'outstanding')->assertOk()->assertJsonPath('meta.total', 0);
+        $finance->reversePayment($session, $student, $payment['id'], 'Correction', (string) Str::uuid7());
+        $this->withSession($auth)->getJson($report.'outstanding')->assertOk()->assertJsonPath('meta.total', 1);
+        $finance->cancelCharge($session, $student, $charge['id'], 'Correction', (string) Str::uuid7());
+        $this->withSession($auth)->getJson($report.'uncharged')->assertOk()->assertJsonPath('meta.total', 1);
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
+        $this->withSession($auth)->getJson($views)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.name', 'Legacy');
+    }
+
     public function test_case_timeline_is_scoped_by_student_course_department_and_current_permissions(): void
     {
         $actor = $this->examActor();
@@ -2776,6 +2816,17 @@ final class InternalExamCoreTest extends TestCase
             'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
         ], (string) Str::uuid7());
         $courses->changeStage($actor['session_id'], $course['id'], 'theory', 'Start theory', (string) Str::uuid7(), '"v1"');
+        $report = '/api/v1/students?course_progress=true&per_page=1';
+        $debt = $report.'&course_balance=outstanding';
+        $this->withSession($session)->getJson($debt.'&training_stage=theory&progress_condition=no_attendance')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.course_id', $course['id']);
+        $this->withSession($session)->getJson($debt.'&category=C')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&course_balance=uncharged')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.course_id', $second['id']);
+        $this->withSession($session)->getJson($report.'&course_balance=settled')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($report.'&course_balance=unknown')->assertStatus(422);
+        $this->withSession($session)->getJson($report.'&contact_on=2026-09-10')->assertForbidden();
+        $this->withSession($session)->getJson($report.'&exam_result=theory_failed')->assertOk()->assertJsonPath('meta.total', 0);
         $base = "/api/v1/students/{$course['student_id']}";
         $this->withSession($session)->getJson($base)->assertOk()->assertJsonMissingPath('case_timeline');
         $url = $base.'?include_case_timeline=true&course_id=';
@@ -2798,6 +2849,9 @@ final class InternalExamCoreTest extends TestCase
         $this->withSession($session)->getJson($url.$foreign['id'])->assertNotFound();
         $this->withSession(['auth_session_id' => $other['session_id']])->getJson($first)->assertNotFound();
         FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
+        $this->withSession($session)->getJson($debt)->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'exams.results.view', []);
+        $this->withSession($session)->getJson($report.'&exam_result=theory_passed')->assertForbidden();
         FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
         $this->withSession($session)->getJson($first)->assertOk()
             ->assertJsonPath('case_timeline.open_charges', null)
@@ -3126,6 +3180,9 @@ final class InternalExamCoreTest extends TestCase
         $history = "/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts";
         $failed = $this->completeTheoryAttempt($actor, $course, $station, false);
         $this->assertFalse($failed['passed']);
+        $results = '/api/v1/students?course_progress=true&exam_result=';
+        $this->withSession($session)->getJson($results.'theory_failed')->assertOk()->assertJsonPath('data.0.course_id', $course['id']);
+        $this->withSession($session)->getJson($results.'theory_passed')->assertOk()->assertJsonPath('meta.total', 0);
         $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(1)
             ->assertJsonPath('0.id', $failed['attempt_id'])->assertJsonPath('0.status', 'failed');
         $this->withSession($session)->getJson($filter)->assertOk()->assertJsonPath('data.0.id', $course['student_id']);
@@ -3147,6 +3204,8 @@ final class InternalExamCoreTest extends TestCase
         $secondUnit = $this->grantInventory($actor);
         $passed = $this->completeTheoryAttempt($actor, $course, $station, true);
         $this->assertTrue($passed['passed']);
+        $this->withSession($session)->getJson($results.'theory_failed')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->withSession($session)->getJson($results.'theory_passed')->assertOk()->assertJsonPath('data.0.course_id', $course['id']);
         $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(2)
             ->assertJsonPath('0.id', $passed['attempt_id'])->assertJsonPath('0.status', 'passed')
             ->assertJsonPath('0.has_passing_evidence', true)->assertJsonPath('1.has_passing_evidence', false)
