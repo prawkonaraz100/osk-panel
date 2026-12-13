@@ -2828,6 +2828,68 @@ final class InternalExamCoreTest extends TestCase
         $this->assertCompletionStillOpen($course['id'], 3);
     }
 
+    public function test_failed_theory_retry_reconciles_course_history_filter_completion_and_consumption(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 0);
+        $courses = app(CourseEnrollmentService::class);
+        $courses->recognizeExternalTraining(
+            $actor['session_id'],
+            $course['id'],
+            'theory',
+            60,
+            'OSK-OLD',
+            'retry-theory-transfer',
+            'recognized external theory',
+            (string) Str::uuid7(),
+            '"v1"',
+        );
+
+        $fixtures = $this->examFixtures($actor, $course);
+        $station = $this->station($actor);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $filter = '/api/v1/students?internal_exam_not_passed=true';
+        $history = "/api/v1/course-enrollments/{$course['id']}/internal-exam-attempts";
+        $failed = $this->completeTheoryAttempt($actor, $course, $station, false);
+        $this->assertFalse($failed['passed']);
+        $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(1)
+            ->assertJsonPath('0.id', $failed['attempt_id'])->assertJsonPath('0.status', 'failed');
+        $this->withSession($session)->getJson($filter)->assertOk()->assertJsonPath('data.0.id', $course['student_id']);
+        $blocked = $this->captureDomainException(fn () => $courses->changeStage(
+            $actor['session_id'],
+            $course['id'],
+            'training_completed',
+            null,
+            (string) Str::uuid7(),
+            '"v2"',
+        ));
+        $this->assertSame('RESOURCE_VERSION_CONFLICT', $blocked->machineCode);
+        $this->assertCompletionStillOpen($course['id'], 2);
+
+        $secondUnit = $this->grantInventory($actor);
+        $passed = $this->completeTheoryAttempt($actor, $course, $station, true);
+        $this->assertTrue($passed['passed']);
+        $this->withSession($session)->getJson($history)->assertOk()->assertJsonCount(2)
+            ->assertJsonPath('0.id', $passed['attempt_id'])->assertJsonPath('0.status', 'passed')
+            ->assertJsonPath('1.id', $failed['attempt_id'])->assertJsonPath('1.status', 'failed');
+        $this->withSession($session)->getJson($filter)->assertOk()->assertJsonPath('meta.total', 0);
+        $completed = $courses->changeStage(
+            $actor['session_id'],
+            $course['id'],
+            'training_completed',
+            'passed on retry',
+            (string) Str::uuid7(),
+            '"v2"',
+        );
+        $this->assertSame('training_completed', $completed['training_stage']);
+        foreach ([[$failed, $fixtures['inventory_id']], [$passed, $secondUnit]] as [$attempt, $unit]) {
+            $this->assertSame([$unit], DB::table('internal_exam_inventory_ledger_entries')
+                ->where('internal_exam_attempt_id', $attempt['attempt_id'])
+                ->where('event_type', 'unit_consumed')
+                ->pluck('internal_exam_inventory_entry_id')->all());
+        }
+    }
+
     public function test_course_completion_uses_still_passed_attempt_not_latest_management_status_across_requirement_supersession(): void
     {
         $actor = $this->examActor();
