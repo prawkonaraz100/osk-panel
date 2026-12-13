@@ -38,7 +38,7 @@ final class DrivingScheduleProposalController
     public function accept(Request $request): JsonResponse
     {
         $input = $this->validated($request, [
-            'proposal_token' => ['required', 'string', 'max:12000'],
+            'proposal_token' => ['required', 'string', 'max:24000'],
             'candidate_ids' => ['required', 'array', 'min:1', 'max:12'],
             'candidate_ids.*' => ['required', 'string', 'size:24', 'distinct'],
         ]);
