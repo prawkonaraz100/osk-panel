@@ -14,11 +14,21 @@ use Illuminate\Validation\ValidationException;
 
 final class CalendarWaitlistController
 {
+    private readonly TenantAuthorizer $tenants;
+
+    private readonly AvailabilitySlotService $slots;
+
+    private readonly \App\Modules\ResourcesCore\ResourceIdempotency $idempotency;
+
     public function __construct(
-        private readonly TenantAuthorizer $tenants,
-        private readonly AvailabilitySlotService $slots,
-        private readonly \App\Modules\ResourcesCore\ResourceIdempotency $idempotency,
-    ) {}
+        TenantAuthorizer $tenants,
+        AvailabilitySlotService $slots,
+        \App\Modules\ResourcesCore\ResourceIdempotency $idempotency,
+    ) {
+        $this->tenants = $tenants;
+        $this->slots = $slots;
+        $this->idempotency = $idempotency;
+    }
 
     public function index(Request $request): JsonResponse
     {
