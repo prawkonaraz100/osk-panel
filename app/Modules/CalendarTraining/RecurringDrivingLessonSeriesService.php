@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use App\\Modules\\ResourcesCore\\ResourceDomainException;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class RecurringDrivingLessonSeriesService
 {
@@ -16,10 +16,11 @@ final class RecurringDrivingLessonSeriesService
      */
     public function create(string $sessionId, array $input, string $requestId): array
     {
+        $zone = 'Europe/Warsaw';
         try {
             $start = CarbonImmutable::parse($input['starts_at'])->setTimezone($zone);
             $end = CarbonImmutable::parse($input['ends_at'])->setTimezone($zone);
-        } catch (\\Throwable) {
+        } catch (\Throwable) {
             throw ResourceDomainException::rule('Recurring lesson dates must be valid date-time values.');
         }
 
