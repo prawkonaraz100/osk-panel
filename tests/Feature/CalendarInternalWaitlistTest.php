@@ -237,6 +237,43 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_waitlist_entries_are_isolated_between_organizations(): void
+    {
+        $fixture = $this->fixture();
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated()
+            ->json();
+
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'calendar.manage.organization', ['organization']);
+        FoundationSchema::grant($foreign['membership_id'], 'students.view', ['organization']);
+
+        $this->office($foreign['session_id'])
+            ->getJson('/api/v1/calendar/waitlist')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->office($foreign['session_id'])
+            ->putJson("/api/v1/calendar/waitlist/{$entry['id']}", ['note' => 'foreign mutation'])
+            ->assertNotFound();
+
+        $this->office($foreign['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$entry['id']}/offer", ['slot_id' => (string) Str::uuid7()])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'],
+            'organization_id' => $fixture['actor']['organization_id'],
+            'status' => 'waiting',
+            'note' => null,
+        ]);
+        $this->assertDatabaseMissing('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'],
+            'event_type' => 'updated',
+        ]);
+    }
+
     public function test_waitlist_routes_are_default_deny_without_calendar_management_grant(): void
     {
         $actor = FoundationSchema::actor();
