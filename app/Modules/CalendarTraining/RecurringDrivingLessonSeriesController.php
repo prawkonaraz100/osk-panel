@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use App\\Modules\\ResourcesCore\\ResourceIdempotency;
-use Illuminate\\Auth\\AuthenticationException;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\Validator;
-use Illuminate\\Support\\Str;
-use Illuminate\\Validation\\ValidationException;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceIdempotency;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class RecurringDrivingLessonSeriesController
 {
