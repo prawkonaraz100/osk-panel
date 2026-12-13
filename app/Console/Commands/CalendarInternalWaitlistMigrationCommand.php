@@ -110,6 +110,7 @@ final class CalendarInternalWaitlistMigrationCommand extends Command
                     $exit = Artisan::call('migrate', [
                         '--path' => dirname($step['migration_file']),
                         '--force' => (bool) $this->option('force'),
+                        '-v' => 3,
                     ]);
                     $this->output->write(Artisan::output());
                 } finally {
