@@ -7,7 +7,6 @@ use App\Support\Migrations\MigrationExecutionJournal;
 use App\Support\Migrations\PostgresMigrationLock;
 use App\Support\Migrations\Stage5CalendarInternalWaitlistMigrationPlan;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use LogicException;
