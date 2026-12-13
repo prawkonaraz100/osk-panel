@@ -21,6 +21,7 @@ final class RecurringDrivingLessonSeriesController
 
     public function create(Request $request): JsonResponse
     {
+        /** @var array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string} $input */
         $input = $this->validated($request, [
             'course_enrollment_id' => ['required', 'uuid'],
             'starts_at' => ['required', 'date'],
