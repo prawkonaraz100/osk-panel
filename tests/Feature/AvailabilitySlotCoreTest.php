@@ -724,6 +724,66 @@ final class AvailabilitySlotCoreTest extends TestCase
         $this->assertSame(404, $denied->httpStatus);
     }
 
+    public function test_availability_search_applies_date_range_and_multiple_resource_filters_together(): void
+    {
+        $fixture = $this->fixture();
+        $sessionId = $fixture['actor']['session_id'];
+        $vehicle = app(VehicleService::class)->create($sessionId, [
+            'registration_number' => 'FIND123',
+            'make' => 'Toyota',
+            'model' => 'Yaris',
+            'category_ids' => [],
+        ], (string) Str::uuid7());
+        $otherInstructor = app(StaffService::class)->create($sessionId, [
+            'email' => 'availability.find.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Marek',
+            'last_name' => 'Drugi',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+
+        $matching = $this->slots()->create($sessionId, [
+            ...$this->slotPayload($fixture['instructor']['id']),
+            'vehicle_id' => $vehicle['id'],
+            'starts_at' => '2026-09-15T10:00:00+02:00',
+            'ends_at' => '2026-09-15T11:00:00+02:00',
+        ], (string) Str::uuid7());
+        $this->slots()->create($sessionId, [
+            ...$this->slotPayload($otherInstructor['id']),
+            'vehicle_id' => $vehicle['id'],
+            'starts_at' => '2026-09-15T12:00:00+02:00',
+            'ends_at' => '2026-09-15T13:00:00+02:00',
+        ], (string) Str::uuid7());
+        $this->slots()->create($sessionId, [
+            ...$this->slotPayload($fixture['instructor']['id']),
+            'vehicle_id' => $vehicle['id'],
+            'starts_at' => '2026-09-16T10:00:00+02:00',
+            'ends_at' => '2026-09-16T11:00:00+02:00',
+        ], (string) Str::uuid7());
+
+        $response = $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-15T00:00:00%2B02:00&to=2026-09-16T00:00:00%2B02:00&staff_id='.$fixture['instructor']['id'].'&vehicle_id='.$vehicle['id']);
+
+        $response->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $matching['id']);
+    }
+
+    public function test_availability_search_rejects_reversed_or_overlong_date_ranges(): void
+    {
+        $fixture = $this->fixture();
+        $sessionId = $fixture['actor']['session_id'];
+
+        $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-16T00:00:00%2B02:00&to=2026-09-15T00:00:00%2B02:00')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['to']);
+
+        $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/availability-slots?from=2026-09-01T00:00:00%2B02:00&to=2026-12-01T00:00:00%2B01:00')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['to']);
+    }
+
     private function slots(): AvailabilitySlotService
     {
         return app(AvailabilitySlotService::class);

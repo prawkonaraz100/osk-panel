@@ -81,3 +81,14 @@ Kolejne etapy programu poprawy kalendarza pozostają potrzebne dla rozszerzonych
 - Porównanie używa półotwartego przedziału czasu i bieżącej projekcji calendar_resource_claims. Nie tworzy claimów ani rezerwacji; finalne book/create nadal przechodzą przez istniejący ScheduleClaimService i PostgreSQL.
 - Publikacja nadal nie rezerwuje zasobów. Wynik może się zdezaktualizować po odczycie, dlatego operacja zapisu ponownie waliduje wszystkie zasoby.
 - Testy Feature obejmują konflikt kursanta, wynik dla innego kursanta i izolację tenantów. Chromium E2E sprawdza wysłanie student_id, zawężenie listy i powrót do pełnej listy po wyczyszczeniu filtrów.
+
+
+## Follow-up — wyszukiwanie opublikowanych okien w zakresie dat i zasobów
+
+- Panel dostępności pozwala wskazać początek i koniec zakresu dat (maksymalnie 90 dni) oraz wymagany czas terminu: dowolny albo dokładnie 30, 45, 60, 90 lub 120 minut.
+- Wyszukiwanie przekazuje zakres w strefie Europe/Warsaw do istniejącego GET /api/v1/availability-slots. Koniec zakresu jest wyłączny po północy następnego dnia, dzięki czemu ostatni wybrany dzień jest uwzględniony również przy zmianach czasu.
+- Filtry instruktora, pojazdu i lokalizacji są przekazywane równocześnie do serwera jako warunki AND, a nie stosowane wyłącznie na lokalnej projekcji. Opcjonalny student_id nadal uruchamia serwerowe wykluczenie bieżących kolizji kursanta i zasobów.
+- Filtr czasu pokazuje wyłącznie opublikowane sloty o dokładnie wybranej długości. Nie dzieli slotu na krótsze części i nie tworzy nowych terminów z samego grafiku tygodniowego.
+- Wyniki są wyłącznie podglądem istniejących opublikowanych slotów. Nie tworzą claims/rezerwacji; zapis/book nadal ponownie sprawdza aktualny stan zasobów i wersję slotu.
+- „Wyczyść filtry” przywraca zakres bieżącego miesiąca i usuwa ograniczenia zasobów, kursanta, statusu, dnia oraz czasu.
+- Feature i Chromium E2E pokrywają granice zakresu dat, łączne filtrowanie instruktora i pojazdu, przekazanie wszystkich trzech identyfikatorów zasobów z UI oraz brak efektów ubocznych wyszukiwania.

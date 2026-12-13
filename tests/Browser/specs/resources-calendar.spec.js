@@ -648,8 +648,8 @@ test('availability UI publishes edits books cancels and formalizes with real ver
   await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
   const listed = await initial
   expect(listed.status()).toBe(200)
-  expect(new URL(listed.url()).searchParams.get('from')).toBe('2026-08-31T22:00:00.000Z')
-  expect(new URL(listed.url()).searchParams.get('to')).toBe('2026-09-30T22:00:00.000Z')
+  expect(new URL(listed.url()).searchParams.get('from')).toBe('2026-09-01T00:00:00+02:00')
+  expect(new URL(listed.url()).searchParams.get('to')).toBe('2026-10-01T00:00:00+02:00')
   await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
   const first = await publish('2026-09-15T10:00', '2026-09-15T11:00')
   const second = await publish('2026-09-15T10:30', '2026-09-15T11:30')
@@ -766,7 +766,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
       await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
       await expect(detail).toHaveCount(0)
     }
-    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00')
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
     await detail.getByLabel('Początek terminu').fill('2027-03-28T02:30')
@@ -786,7 +786,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await rows.first().getByRole('button', { name: 'Szczegóły terminu' }).click()
     await expect(detail).toBeVisible()
 
-    await changeMonth('2026-10', '2026-09-30T22:00:00.000Z', '2026-10-31T23:00:00.000Z')
+    await changeMonth('2026-10', '2026-10-01T00:00:00+02:00', '2026-11-01T00:00:00+01:00')
     await expect(rows).toHaveCount(0)
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
@@ -796,7 +796,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
     expect(writes).toHaveLength(1)
 
-    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00')
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toHaveAttribute('data-slot-id', slot.id)
     expect(providerCalls).toEqual([])
@@ -1876,5 +1876,23 @@ test('availability panel filters published slots against live resource claims fo
   await expect(panel.getByText('12:00', { exact: false })).toBeVisible()
 
   await panel.getByRole('button', { name: 'Wyczyść filtry' }).click()
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
+
+  await panel.getByLabel('Od dnia').fill('2026-09-15')
+  await panel.getByLabel('Do dnia').fill('2026-09-15')
+  await panel.getByLabel('Czas terminu').selectOption('60')
+  await panel.getByLabel('Filtr instruktora').selectOption(fixture.instructor.id)
+  await panel.getByLabel('Filtr pojazdu').selectOption(fixture.vehicle.id)
+  await panel.getByLabel('Filtr lokalizacji').selectOption(fixture.location.id)
+  const resourceSearchResponse = responseFor(page, root)
+  await panel.getByTestId('search-availability').click()
+  const resourceSearch = await resourceSearchResponse
+  expect(resourceSearch.status()).toBe(200)
+  const query = new URL(resourceSearch.url()).searchParams
+  expect(query.get('from')).toBe('2026-09-15T00:00:00+02:00')
+  expect(query.get('to')).toBe('2026-09-16T00:00:00+02:00')
+  expect(query.get('staff_id')).toBe(fixture.instructor.id)
+  expect(query.get('vehicle_id')).toBe(fixture.vehicle.id)
+  expect(query.get('location_id')).toBe(fixture.location.id)
   await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
 })

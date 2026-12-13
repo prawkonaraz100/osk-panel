@@ -359,9 +359,12 @@ paths:
       x-requirement-id: availability.list
       x-permission: calendar.view
       parameters:
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/From' }
-        - { $ref: '../openapi-components-v1.yaml#/components/parameters/To' }
+        - $ref: '../openapi-components-v1.yaml#/components/parameters/From'
+          description: Inclusive Warsaw-local search start; provide together with to for a range no longer than 90 days.
+        - $ref: '../openapi-components-v1.yaml#/components/parameters/To'
+          description: Exclusive instant after the final Warsaw-local search date; provide together with from.
         - name: staff_id
+          description: Optional instructor resource filter; combined with vehicle_id and location_id using AND semantics.
           in: query
           schema: { type: string, format: uuid }
         - name: vehicle_id
