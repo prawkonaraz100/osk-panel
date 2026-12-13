@@ -73,11 +73,7 @@ function monthEnd(value: string): string {
 const rangeFrom = ref(month.value + '-01')
 const rangeTo = ref(monthEnd(month.value))
 const durationFilter = ref('all')
-const loadedQuery = ref('')
 const searchBaseQueryKey = computed(() => [rangeFrom.value, rangeTo.value, studentFilter.value].join('|'))
-const searchQueryKey = computed(() => [
-  searchBaseQueryKey.value, instructorFilter.value, vehicleFilter.value, locationFilter.value,
-].join('|'))
 const loadedBaseQuery = ref('')
 const loadedResourceFilters = ref({ instructor: '', vehicle: '', location: '' })
 const current = computed(() => {
@@ -195,7 +191,6 @@ async function refresh(): Promise<void> {
   blocked.value = true
   loading.value = true
   const requested = month.value
-  const requestedQuery = searchQueryKey.value
   const requestedBaseQuery = searchBaseQueryKey.value
   const requestedResourceFilters = {
     instructor: instructorFilter.value,
@@ -224,7 +219,6 @@ async function refresh(): Promise<void> {
     if (locationFilter.value) params.set('location_id', locationFilter.value)
     const { data } = await api<Slot[]>(root + '?' + params)
     slots.value = data
-    loadedQuery.value = requestedQuery
     loadedBaseQuery.value = requestedBaseQuery
     loadedResourceFilters.value = requestedResourceFilters
     blocked.value = false
