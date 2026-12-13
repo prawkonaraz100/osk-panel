@@ -1702,7 +1702,10 @@ function handleError(caught: unknown): void {
                 Wykryto {{ resourceAvailabilityPreview.conflicts.length }} nakładających się zajętości:
               </p>
               <ul>
-                <li v-for="(conflict, index) in resourceAvailabilityPreview.conflicts" :key="conflict.resource + '-' + index">
+                <li
+                  v-for="(conflict, index) in resourceAvailabilityPreview.conflicts"
+                  :key="conflict.resource + '-' + index"
+                >
                   {{ conflict.resource === 'student' ? 'Kursant' : conflict.resource === 'instructor' ? 'Instruktor' : conflict.resource === 'vehicle' ? 'Pojazd' : 'Lokalizacja' }} · {{ conflict.label }} — {{ conflict.startsAt }}–{{ conflict.endsAt }} ({{ conflict.eventName }})
                 </li>
               </ul>
