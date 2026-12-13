@@ -56,7 +56,7 @@ final class DrivingScheduleProposalController
                 $body = $this->proposals->accept(
                     $sessionId,
                     (string) $input['proposal_token'],
-                    array_values($input['candidate_ids']),
+                    $input['candidate_ids'],
                     $this->requestId($request),
                 );
 
