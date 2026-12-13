@@ -602,3 +602,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_complete_lead_transition_matrix_preserves_evidence_on_every_rejection
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + specs/api/paths/sales-crm-leads.yaml
+    requirement: A03 check current read and command access before returning sales responses including retries
+    domain_data: existing membership permissions, scopes and idempotency records
+    api_use_case: sales lead and task commands, reads and reporting
+    permission: existing sales_leads and sales_lead_tasks permissions
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership
+    status: IMPLEMENTED

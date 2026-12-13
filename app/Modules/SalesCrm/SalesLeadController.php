@@ -121,6 +121,7 @@ final class SalesLeadController
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
         // A completed request skips the service callback, so authorize replays here too.
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.create');
         if (($input['assigned_membership_id'] ?? null) !== null) {
             $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.assign');
@@ -150,8 +151,11 @@ final class SalesLeadController
 
     public function update(Request $request, string $leadId): JsonResponse
     {
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
         $body = $this->leads->update(
-            $this->sessionId($request),
+            $sessionId,
             $leadId,
             $this->validated($request, array_diff_key($this->rules(false), ['assigned_membership_id' => true])),
             $this->requestId($request),
@@ -169,11 +173,13 @@ final class SalesLeadController
         ]);
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.transition');
         $result = $this->idempotency->execute(
             $organizationId,
             'sales_leads.transition',
             $this->idempotencyKey($request),
-            $input,
+            ['lead_id' => $leadId, ...$input],
             function () use ($sessionId, $leadId, $input, $request): array {
                 $body = $this->leads->transition(
                     $sessionId,
@@ -236,11 +242,13 @@ final class SalesLeadController
         $input = $this->validated($request, ['assigned_membership_id' => ['required', 'uuid']]);
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.assign');
         $result = $this->idempotency->execute(
             $organizationId,
             'sales_leads.assign',
             $this->idempotencyKey($request),
-            $input,
+            ['lead_id' => $leadId, ...$input],
             function () use ($sessionId, $leadId, $input, $request): array {
                 $body = $this->leads->assign($sessionId, $leadId, $input['assigned_membership_id'], $this->requestId($request), $request->header('If-Match'));
 
@@ -270,11 +278,13 @@ final class SalesLeadController
         ]);
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
         $result = $this->idempotency->execute(
             $organizationId,
             $isTaskStatusCommand ? 'sales_lead_tasks.'.$input['action'] : 'sales_lead_tasks.create',
             $this->idempotencyKey($request),
-            $input,
+            ['lead_id' => $leadId, ...$input],
             function () use ($sessionId, $leadId, $input, $request, $isTaskStatusCommand): array {
                 if ($isTaskStatusCommand) {
                     $status = $input['action'] === 'complete' ? 'completed' : 'cancelled';
