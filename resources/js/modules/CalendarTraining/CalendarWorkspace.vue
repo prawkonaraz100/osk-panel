@@ -1367,7 +1367,10 @@ function handleError(caught: unknown): void {
           >
             Wybierz konkretnego kursanta w filtrze „Kursant”, aby otworzyć jego tygodniowy plan.
           </div>
-          <div v-else class="student-week-board">
+          <div
+            v-else
+            class="student-week-board"
+          >
             <section
               v-for="(day, index) in studentWeekDays"
               :key="day.key"
