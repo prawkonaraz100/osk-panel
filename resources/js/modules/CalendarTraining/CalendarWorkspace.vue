@@ -292,7 +292,7 @@ const studentWeekDays = computed(() =>
 
 const studentWeekSummary = computed(() => {
   const items = studentWeekDays.value.flatMap((day) => day.items)
-  const lessons = items.filter(isFormalLesson)
+  const lessons = items.filter((item) => isFormalLesson(item) && item.status !== 'cancelled')
   const completed = lessons.filter((item) => item.status === 'completed').length
   const planned = lessons.filter((item) => ['planned', 'scheduled', 'booked', 'booked_unformalized'].includes(item.status))
   const minutes = lessons.reduce((total, item) => total + Math.max(0, (new Date(item.ends_at).getTime() - new Date(item.starts_at).getTime()) / 60_000), 0)
