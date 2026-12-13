@@ -1877,4 +1877,22 @@ test('availability panel filters published slots against live resource claims fo
 
   await panel.getByRole('button', { name: 'Wyczyść filtry' }).click()
   await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
+
+  await panel.getByLabel('Od dnia').fill('2026-09-15')
+  await panel.getByLabel('Do dnia').fill('2026-09-15')
+  await panel.getByLabel('Czas terminu').selectOption('60')
+  await panel.getByLabel('Filtr instruktora').selectOption(fixture.instructor.id)
+  await panel.getByLabel('Filtr pojazdu').selectOption(fixture.vehicle.id)
+  await panel.getByLabel('Filtr lokalizacji').selectOption(fixture.location.id)
+  const resourceSearchResponse = responseFor(page, root)
+  await panel.getByTestId('search-availability').click()
+  const resourceSearch = await resourceSearchResponse
+  expect(resourceSearch.status()).toBe(200)
+  const query = new URL(resourceSearch.url()).searchParams
+  expect(query.get('from')).toBe('2026-09-15T00:00:00+02:00')
+  expect(query.get('to')).toBe('2026-09-16T00:00:00+02:00')
+  expect(query.get('staff_id')).toBe(fixture.instructor.id)
+  expect(query.get('vehicle_id')).toBe(fixture.vehicle.id)
+  expect(query.get('location_id')).toBe(fixture.location.id)
+  await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
 })
