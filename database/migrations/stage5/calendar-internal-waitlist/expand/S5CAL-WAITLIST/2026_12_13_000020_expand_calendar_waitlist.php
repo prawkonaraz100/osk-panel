@@ -41,6 +41,7 @@ CREATE TABLE calendar_waitlist_entries (
     updated_at timestamptz NOT NULL,
     closed_at timestamptz NULL,
     CONSTRAINT calendar_waitlist_entries_pkey PRIMARY KEY (id),
+    CONSTRAINT calendar_waitlist_entries_org_id_id_unique UNIQUE (organization_id, id),
     CONSTRAINT calendar_waitlist_entries_org_student_fk FOREIGN KEY (organization_id, student_id)
         REFERENCES students (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_creator_fk FOREIGN KEY (organization_id, created_by_membership_id)
