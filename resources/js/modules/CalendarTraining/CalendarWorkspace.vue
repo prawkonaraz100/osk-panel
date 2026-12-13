@@ -93,6 +93,8 @@ const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
 const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
+const dailyPlanOpen = ref(false)
+const dailyPlanDate = ref('')
 const exportBusy = ref(false)
 const exportError = ref('')
 const exportFrom = ref('')
@@ -196,6 +198,19 @@ const weekDays = computed(() => {
 const dayEvents = computed(() =>
   filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(cursor.value)),
 )
+
+const dailyPlanEvents = computed(() =>
+  events.value
+    .filter((item) => eventDateKey(item) === dailyPlanDate.value)
+    .sort((left, right) => left.starts_at.localeCompare(right.starts_at) || eventLabel(left).localeCompare(eventLabel(right), 'pl-PL')),
+)
+
+const dailyPlanDateLabel = computed(() => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dailyPlanDate.value)) return ''
+  const [year, month, day] = dailyPlanDate.value.split('-').map(Number)
+  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: PRODUCT_TIME_ZONE })
+    .format(new Date(year, month - 1, day, 12))
+})
 
 const instructorWeekColumns = computed(() =>
   activeStaff.value
@@ -308,6 +323,17 @@ async function loadEvents(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+function openDailyPlan(): void {
+  if (loading.value) return
+  dailyPlanDate.value = dateKey(cursor.value)
+  dailyPlanOpen.value = true
+}
+
+function printDailyPlan(): void {
+  if (!dailyPlanOpen.value) return
+  window.print()
 }
 
 function printPlan(): void {
@@ -716,6 +742,15 @@ function handleError(caught: unknown): void {
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
       </div>
       <div class="availability-actions">
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="loading"
+          @click="openDailyPlan"
+          data-testid="open-daily-plan-print"
+        >
+          Plan dnia do druku
+        </button>
         <button
           class="button ghost"
           type="button"
@@ -1322,6 +1357,46 @@ function handleError(caught: unknown): void {
         </div>
       </section>
     </div>
+
+    <section
+      v-if="dailyPlanOpen"
+      class="daily-plan-print"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="daily-plan-title"
+      data-testid="daily-plan-print"
+    >
+      <header class="daily-plan-header">
+        <div>
+          <p>OSK · plan pracy</p>
+          <h2 id="daily-plan-title">Plan dnia · {{ dailyPlanDateLabel }}</h2>
+          <small>Strefa czasowa: Europe/Warsaw · {{ dailyPlanEvents.length }} wpisów</small>
+        </div>
+        <div class="daily-plan-actions">
+          <button type="button" class="button ghost" @click="dailyPlanOpen = false">Zamknij</button>
+          <button type="button" class="button primary" data-testid="print-daily-plan" @click="printDailyPlan">Drukuj / Zapisz PDF</button>
+        </div>
+      </header>
+      <table class="daily-plan-table">
+        <thead>
+          <tr><th>Godzina</th><th>Typ</th><th>Wpis</th><th>Kursant</th><th>Instruktor</th><th>Pojazd</th><th>Miejsce</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in dailyPlanEvents" :key="item.id" data-testid="daily-plan-row">
+            <td>{{ eventMeta(item) }}</td>
+            <td>{{ item.event_type === 'driving_lesson' ? 'Jazda' : item.event_type === 'important_date' ? 'Ważna data' : 'Wydarzenie' }}</td>
+            <td>{{ eventLabel(item) }}</td>
+            <td>{{ item.student_id ? studentMap.get(item.student_id) ?? 'Nieznany kursant' : '—' }}</td>
+            <td>{{ item.instructor_id ? staffMap.get(item.instructor_id) ?? 'Nieznany instruktor' : '—' }}</td>
+            <td>{{ item.vehicle_id ? vehicleMap.get(item.vehicle_id) ?? 'Nieznany pojazd' : '—' }}</td>
+            <td>{{ item.location_id ? locationMap.get(item.location_id) ?? 'Nieznana lokalizacja' : item.custom_meeting_place ?? '—' }}</td>
+            <td>{{ lessonStatus(item) }}</td>
+          </tr>
+          <tr v-if="dailyPlanEvents.length === 0"><td colspan="8" class="daily-plan-empty">Brak wpisów w wybranym dniu.</td></tr>
+        </tbody>
+      </table>
+      <footer class="daily-plan-footer">Wygenerowano z bieżącego kalendarza OSK. Plan obejmuje wpisy dnia niezależnie od filtrów widoku.</footer>
+    </section>
 
     <CalendarLessonEditor
       v-if="editingLesson"
@@ -2007,10 +2082,22 @@ function handleError(caught: unknown): void {
 }
 
 .empty-day,
-.calendar-state {
+ .calendar-state {
   color: #9ca3af;
   font-size: 12px;
 }
+
+.daily-plan-print { display:none; }
+.daily-plan-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; margin-bottom:22px; }
+.daily-plan-header p { margin:0 0 5px; color:#6b7280; font-size:12px; text-transform:uppercase; letter-spacing:.08em; }
+.daily-plan-header h2 { margin:0 0 6px; font-size:24px; }
+.daily-plan-header small,.daily-plan-footer { color:#6b7280; font-size:11px; }
+.daily-plan-actions { display:flex; gap:8px; }
+.daily-plan-table { width:100%; border-collapse:collapse; font-size:11px; }
+.daily-plan-table th,.daily-plan-table td { border:1px solid #d1d5db; padding:8px; text-align:left; vertical-align:top; }
+.daily-plan-table th { background:#f3f4f6; font-weight:700; }
+.daily-plan-empty { padding:24px !important; text-align:center !important; color:#6b7280; }
+.daily-plan-footer { margin-top:18px; }
 
 .calendar-state {
   padding: 48px;
@@ -2243,4 +2330,5 @@ function handleError(caught: unknown): void {
   }
 }
 @media print { .calendar-sidebar,.page-header .availability-actions,.calendar-toolbar .period-nav,.calendar-toolbar .view-switch,.calendar-search,.calendar-status-filter,.quick-lesson { display:none !important; } .calendar-workspace{max-width:none;padding:0}.calendar-layout{display:block}.calendar-card{border:0;box-shadow:none}.calendar-workspace *{break-inside:avoid} }
+@media print { body * { visibility:hidden !important; } .daily-plan-print,.daily-plan-print * { visibility:visible !important; } .daily-plan-print { display:block !important; position:absolute; inset:0; width:100%; padding:0; background:#fff; color:#111827; } .daily-plan-actions { display:none !important; } .daily-plan-table { font-size:9px; } .daily-plan-table th,.daily-plan-table td { padding:5px; } @page { size:A4 landscape; margin:12mm; } }
 </style>
