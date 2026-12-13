@@ -874,7 +874,11 @@ function handleError(caught: unknown): void {
 </script>
 
 <template>
-  <main class="calendar-workspace" tabindex="-1" @keydown="handleCalendarKeydown">
+  <main
+    class="calendar-workspace"
+    tabindex="-1"
+    @keydown="handleCalendarKeydown"
+  >
     <header class="page-header">
       <div>
         <span class="section-kicker">Kalendarz OSK</span>
@@ -1191,7 +1195,11 @@ function handleError(caught: unknown): void {
         </section>
       </aside>
 
-      <section class="calendar-card" :aria-busy="loading" data-testid="calendar-card">
+      <section
+        class="calendar-card"
+        :aria-busy="loading"
+        data-testid="calendar-card"
+      >
         <div class="calendar-toolbar">
           <label class="calendar-student-filter">Kursant
             <select
