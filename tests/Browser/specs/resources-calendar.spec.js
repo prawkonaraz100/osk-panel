@@ -1980,7 +1980,10 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const fixture = await calendarFixture(page, 'calendar-office-waitlist')
   const root = '/api/v1/availability-slots'
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
-  const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content').catch(() => null)
+  const officeContextLocator = page.locator('meta[name="office-context"]')
+  const officeContext = await officeContextLocator.count() > 0
+    ? await officeContextLocator.getAttribute('content')
+    : null
   const slotResponse = await page.request.post(root, {
     headers: {
       'X-CSRF-TOKEN': csrfToken,
