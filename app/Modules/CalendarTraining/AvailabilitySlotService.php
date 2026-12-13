@@ -18,7 +18,7 @@ final class AvailabilitySlotService
     ) {}
 
     /**
-     * @param  array{from?:?string,to?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string}  $filters
+     * @param  array{from?:?string,to?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,student_id?:?string}  $filters
      * @return list<array<string,mixed>>
      */
     public function list(string $sessionId, array $filters): array
@@ -33,6 +33,44 @@ final class AvailabilitySlotService
         if (($filters['to'] ?? null) !== null) {
             $query->where('starts_at', '<', CarbonImmutable::parse((string) $filters['to'])->toIso8601String());
         }
+
+        $studentId = $filters['student_id'] ?? null;
+        if ($studentId !== null) {
+            if (! Str::isUuid($studentId)
+                || (! $visibility['unrestricted'] && ! in_array($studentId, $visibility['assigned_student_ids'], true))
+                || ! DB::table('students')
+                    ->where('organization_id', $visibility['membership']['organization_id'])
+                    ->where('id', $studentId)
+                    ->whereNull('archived_at')
+                    ->exists()) {
+                throw ResourceDomainException::notFound();
+            }
+
+            // With a selected student, return only their own existing bookings plus
+            // currently conflict-free published slots. Publication is not a reservation.
+            $query->where(function (Builder $studentSlots) use ($studentId): void {
+                $studentSlots->where('booked_student_id', $studentId)
+                    ->orWhere(function (Builder $available) use ($studentId): void {
+                        $available->where('status', 'available')
+                            ->whereNull('booked_student_id')
+                            ->whereNull('training_session_id')
+                            ->whereNotExists(function (Builder $claims) use ($studentId): void {
+                                $claims->selectRaw('1')
+                                    ->from('calendar_resource_claims as claims')
+                                    ->whereColumn('claims.organization_id', 'availability_slots.organization_id')
+                                    ->whereColumn('claims.starts_at', '<', 'availability_slots.ends_at')
+                                    ->whereColumn('claims.ends_at', '>', 'availability_slots.starts_at')
+                                    ->where(function (Builder $resources) use ($studentId): void {
+                                        $resources->where('claims.student_id', $studentId)
+                                            ->orWhereColumn('claims.instructor_id', 'availability_slots.instructor_id')
+                                            ->orWhereColumn('claims.vehicle_id', 'availability_slots.vehicle_id')
+                                            ->orWhereColumn('claims.location_id', 'availability_slots.location_id');
+                                    });
+                            });
+                    });
+            });
+        }
+
         foreach ([
             'staff_id' => 'instructor_id',
             'vehicle_id' => 'vehicle_id',
