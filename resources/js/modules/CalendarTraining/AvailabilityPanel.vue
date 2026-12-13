@@ -63,10 +63,21 @@ const referenceError = ref('')
 const courseError = ref('')
 const statusFilter = ref('all')
 const instructorFilter = ref('')
+const vehicleFilter = ref('')
+const locationFilter = ref('')
+const dateFilter = ref('')
 const current = computed(() => loadedMonth.value === month.value && !loading.value && !blocked.value)
+function slotDateKey(value: string): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(value))
+}
 const visibleSlots = computed(() => slots.value.filter(slot =>
   (statusFilter.value === 'all' || statusFilter.value === slotStatus(slot))
-  && (!instructorFilter.value || instructorFilter.value === slot.instructor_id),
+  && (!instructorFilter.value || instructorFilter.value === slot.instructor_id)
+  && (!vehicleFilter.value || vehicleFilter.value === slot.vehicle_id)
+  && (!locationFilter.value || locationFilter.value === slot.location_id)
+  && (!dateFilter.value || dateFilter.value === slotDateKey(slot.starts_at)),
 ))
 let courseRequest = 0
 
@@ -426,6 +437,15 @@ onMounted(() => {
         </select>
       </label>
       <label>
+        Dzień
+        <input
+          v-model="dateFilter"
+          type="date"
+          :min="month + '-01'"
+          :max="month + '-' + String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, '0')"
+        >
+      </label>
+      <label>
         Filtr instruktora
         <select v-model="instructorFilter">
           <option value="">
@@ -437,6 +457,24 @@ onMounted(() => {
             :value="item.id"
           >
             {{ personLabel(item) }}
+          </option>
+        </select>
+      </label>
+      <label>
+        Filtr pojazdu
+        <select v-model="vehicleFilter">
+          <option value="">Wszystkie pojazdy</option>
+          <option v-for="item in vehicles" :key="item.id" :value="item.id">
+            {{ vehicleLabel(item) }}
+          </option>
+        </select>
+      </label>
+      <label>
+        Filtr lokalizacji
+        <select v-model="locationFilter">
+          <option value="">Wszystkie lokalizacje</option>
+          <option v-for="item in locations" :key="item.id" :value="item.id">
+            {{ item.name }}
           </option>
         </select>
       </label>
