@@ -1656,3 +1656,44 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   // Both the original and the copy remain linked to the same canonical course student.
   await expect(matchingLessons.filter({ hasText: 'Kalendarzowa' })).toHaveCount(2)
 })
+
+
+test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'daily-print-plan')
+  await createLesson(page, fixture, 'Poranna jazda do druku', '10:00')
+  await createLesson(page, fixture, 'Popołudniowa jazda do druku', '12:00')
+
+  const drivingLessonFilter = page.locator('.filter-section').filter({ hasText: 'Rodzaje' }).getByRole('checkbox').nth(1)
+  await drivingLessonFilter.uncheck()
+
+  await page.getByTestId('open-daily-plan-print').click()
+  const plan = page.getByTestId('daily-plan-print')
+  await expect(plan).toBeVisible()
+  await expect(plan.getByRole('heading', { name: /Plan dnia · wtorek, 15 września 2026/i })).toBeVisible()
+  await expect(plan).toContainText('Europe/Warsaw · 2 wpisów')
+
+  const rows = plan.getByTestId('daily-plan-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.nth(0)).toContainText('10:00–11:00')
+  await expect(rows.nth(0)).toContainText('Poranna jazda do druku')
+  await expect(rows.nth(1)).toContainText('12:00–13:00')
+  await expect(rows.nth(1)).toContainText('Popołudniowa jazda do druku')
+  for (const row of await rows.all()) {
+    await expect(row).toContainText('Kalendarzowa')
+    await expect(row).toContainText('Jan Instruktor')
+    await expect(row).toContainText('Toyota Yaris · WZ 12345')
+    await expect(row).toContainText('Filia Browser')
+    await expect(row).toContainText('Zaplanowana')
+  }
+
+  await page.evaluate(() => {
+    window.__dailyPlanPrintCalls = 0
+    window.print = () => { window.__dailyPlanPrintCalls += 1 }
+  })
+  await plan.getByTestId('print-daily-plan').click()
+  expect(await page.evaluate(() => window.__dailyPlanPrintCalls)).toBe(1)
+  await plan.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await expect(plan).toHaveCount(0)
+  expect(providerCalls).toEqual([])
+})
