@@ -106,7 +106,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
         return array_values(array_filter($this->registry['implemented_steps'], static fn (array $step): bool => $step['phase'] === $phase));
     }
 
-    /** @param list<string> $appliedMigrations */
+    /** @param array<string> $appliedMigrations */
     public function assertPhaseEntry(string $phase, array $appliedMigrations): void
     {
         $index = array_search($phase, self::PHASES, true);

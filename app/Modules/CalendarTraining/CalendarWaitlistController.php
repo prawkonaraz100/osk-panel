@@ -342,7 +342,10 @@ final class CalendarWaitlistController
         return $membership;
     }
 
-    /** @param array<string, mixed> $rules @return array<string, mixed> */
+    /**
+     * @param array<string, mixed> $rules
+     * @return array<string, mixed>
+     */
     private function validate(Request $request, array $rules): array
     {
         if (array_diff(array_keys($request->all()), array_keys($rules)) !== []) {
@@ -352,7 +355,11 @@ final class CalendarWaitlistController
         return Validator::make($request->all(), $rules)->validate();
     }
 
-    /** @param array<string, mixed> $before @param array<string, mixed> $after */
+    /**
+     * @param array{id:string, organization_id:string, user_id:string, status:string, is_owner:bool, version:int, authorization_version:int} $membership
+     * @param array<string, mixed> $before
+     * @param array<string, mixed> $after
+     */
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
         DB::table('calendar_waitlist_events')->insert([
