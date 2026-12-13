@@ -188,74 +188,232 @@ function statusLabel(status: Entry['status']): string {
 </script>
 
 <template>
-  <section class="waitlist-panel" aria-labelledby="calendar-waitlist-title" data-testid="calendar-waitlist">
+  <section
+      class="waitlist-panel" aria-labelledby="calendar-waitlist-title"
+      data-testid="calendar-waitlist"
+    >
     <header class="waitlist-header">
       <div>
-        <span class="waitlist-kicker">Obsługa biura</span>
-        <h2 id="calendar-waitlist-title">Kolejka oczekujących</h2>
-        <p>FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.</p>
+        <span class="waitlist-kicker">
+      Obsługa biura
+    </span>
+        <h2 id="calendar-waitlist-title">
+      Kolejka oczekujących
+    </h2>
+        <p>
+      FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.
+    </p>
       </div>
-      <button class="waitlist-button" type="button" :disabled="loading" @click="loadEntries">Odśwież</button>
+      <button
+      class="waitlist-button"
+      type="button"
+      :disabled="loading"
+      @click="loadEntries"
+    >
+      Odśwież
+    </button>
     </header>
 
-    <p v-if="error" class="waitlist-error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="waitlist-notice" role="status">{{ notice }}</p>
+    <p
+      v-if="error"
+      class="waitlist-error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      class="waitlist-notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
 
     <form class="waitlist-form" @submit.prevent="saveEntry">
       <label>Kursant
-        <select v-model="studentId" required :disabled="saving || students.length === 0">
-          <option value="">Wybierz kursanta</option>
-          <option v-for="student in students" :key="student.id" :value="student.id">
+        <select
+      v-model="studentId"
+      required
+      :disabled="saving || students.length === 0"
+    >
+          <option value="">
+      Wybierz kursanta
+    </option>
+          <option
+      v-for="student in students"
+      :key="student.id"
+      :value="student.id"
+    >
             {{ student.first_name }} {{ student.last_name }}
           </option>
         </select>
       </label>
       <label>Preferowany termin od
-        <input v-model="preferredFrom" type="datetime-local" :disabled="saving">
+        <input
+      v-model="preferredFrom"
+      type="datetime-local"
+      :disabled="saving"
+    >
       </label>
       <label>Preferowany termin do
-        <input v-model="preferredUntil" type="datetime-local" :disabled="saving">
+        <input
+      v-model="preferredUntil"
+      type="datetime-local"
+      :disabled="saving"
+    >
       </label>
       <label class="waitlist-note">Notatka
-        <input v-model="note" type="text" maxlength="1000" :disabled="saving" placeholder="Opcjonalna informacja dla biura">
+        <input
+      v-model="note"
+      type="text"
+      maxlength="1000"
+      :disabled="saving"
+      placeholder="Opcjonalna informacja dla biura"
+    >
       </label>
       <div class="waitlist-form-actions">
-        <button class="waitlist-button primary" type="submit" :disabled="saving || !studentId">
+        <button
+      class="waitlist-button primary"
+      type="submit"
+      :disabled="saving || !studentId"
+    >
           {{ editingId ? 'Zapisz zmiany' : 'Dodaj do kolejki' }}
         </button>
-        <button v-if="editingId" class="waitlist-button" type="button" :disabled="saving" @click="resetForm">Anuluj edycję</button>
+        <button
+      v-if="editingId"
+      class="waitlist-button"
+      type="button"
+      :disabled="saving"
+      @click="resetForm"
+    >
+      Anuluj edycję
+    </button>
       </div>
     </form>
 
-    <div v-if="loading" class="waitlist-state" role="status">Ładowanie kolejki…</div>
-    <div v-else-if="entries.length === 0" class="waitlist-state">Kolejka jest pusta.</div>
-    <ol v-else class="waitlist-list">
-      <li v-for="entry in entries" :key="entry.id" class="waitlist-entry">
+    <div
+      v-if="loading"
+      class="waitlist-state"
+      role="status"
+    >
+      Ładowanie kolejki…
+    </div>
+    <div
+      v-else-if="entries.length === 0"
+      class="waitlist-state"
+    >
+      Kolejka jest pusta.
+    </div>
+    <ol
+      v-else
+      class="waitlist-list"
+    >
+      <li
+      v-for="entry in entries"
+      :key="entry.id"
+      class="waitlist-entry"
+    >
         <div class="waitlist-entry-main">
-          <strong>{{ entry.position }}. {{ entry.first_name }} {{ entry.last_name }}</strong>
-          <span class="waitlist-status" :class="'status-' + entry.status">{{ statusLabel(entry.status) }}</span>
-          <small>{{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}</small>
-          <small v-if="entry.note">{{ entry.note }}</small>
+          <strong>
+      {{ entry.position }}. {{ entry.first_name }} {{ entry.last_name }}
+    </strong>
+          <span
+      class="waitlist-status"
+      :class="'status-' + entry.status"
+    >
+      {{ statusLabel(entry.status) }}
+    </span>
+          <small>
+      {{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}
+    </small>
+          <small v-if="entry.note">
+      {{ entry.note }}
+    </small>
         </div>
         <div class="waitlist-entry-actions">
-          <button v-if="entry.status === 'waiting'" class="waitlist-button" type="button" :disabled="saving" @click="editEntry(entry)">Edytuj</button>
-          <button v-if="entry.status === 'waiting'" class="waitlist-button" type="button" :disabled="saving" @click="findSuggestions(entry)">Znajdź termin</button>
-          <button v-if="entry.status === 'offered'" class="waitlist-button primary" type="button" :disabled="saving" @click="accept(entry)">Akceptuj i zarezerwuj</button>
-          <button v-if="['waiting', 'offered'].includes(entry.status)" class="waitlist-button danger" type="button" :disabled="saving" @click="cancel(entry)">Anuluj</button>
+          <button
+      v-if="entry.status === 'waiting'"
+      class="waitlist-button"
+      type="button"
+      :disabled="saving"
+      @click="editEntry(entry)"
+    >
+      Edytuj
+    </button>
+          <button
+      v-if="entry.status === 'waiting'"
+      class="waitlist-button"
+      type="button"
+      :disabled="saving"
+      @click="findSuggestions(entry)"
+    >
+      Znajdź termin
+    </button>
+          <button
+      v-if="entry.status === 'offered'"
+      class="waitlist-button primary"
+      type="button"
+      :disabled="saving"
+      @click="accept(entry)"
+    >
+      Akceptuj i zarezerwuj
+    </button>
+          <button
+      v-if="['waiting', 'offered'].includes(entry.status)"
+      class="waitlist-button danger"
+      type="button"
+      :disabled="saving"
+      @click="cancel(entry)"
+    >
+      Anuluj
+    </button>
         </div>
       </li>
     </ol>
 
-    <section v-if="selectedEntry" class="waitlist-suggestions" aria-label="Dostępne terminy">
-      <h3>Wolne terminy dla wybranego kursanta</h3>
-      <p v-if="slots.length === 0">Nie znaleziono pasujących terminów. Możesz ponowić wyszukiwanie.</p>
-      <label v-for="slot in slots" :key="slot.id" class="waitlist-slot">
-        <input v-model="selectedSlot" type="radio" name="waitlist-slot" :value="slot.id">
-        <span>{{ formatDate(slot.starts_at) }} – {{ formatDate(slot.ends_at) }}</span>
+    <section
+      v-if="selectedEntry"
+      class="waitlist-suggestions"
+      aria-label="Dostępne terminy"
+    >
+      <h3>
+      Wolne terminy dla wybranego kursanta
+    </h3>
+      <p v-if="slots.length === 0">
+      Nie znaleziono pasujących terminów. Możesz ponowić wyszukiwanie.
+    </p>
+      <label
+      v-for="slot in slots"
+      :key="slot.id"
+      class="waitlist-slot"
+    >
+        <input
+      v-model="selectedSlot"
+      type="radio"
+      name="waitlist-slot"
+      :value="slot.id"
+    >
+        <span>
+      {{ formatDate(slot.starts_at) }} – {{ formatDate(slot.ends_at) }}
+    </span>
       </label>
       <div class="waitlist-form-actions">
-        <button class="waitlist-button primary" type="button" :disabled="saving || !selectedSlot" @click="propose">Przedstaw propozycję</button>
-        <button class="waitlist-button" type="button" :disabled="saving" @click="selectedEntry = null; slots = []; selectedSlot = ''">Zamknij</button>
+        <button
+      class="waitlist-button primary"
+      type="button"
+      :disabled="saving || !selectedSlot"
+      @click="propose"
+    >
+      Przedstaw propozycję
+    </button>
+        <button
+      class="waitlist-button"
+      type="button"
+      :disabled="saving"
+      @click="selectedEntry = null; slots = []; selectedSlot = ''"
+    >
+      Zamknij
+    </button>
       </div>
     </section>
   </section>
