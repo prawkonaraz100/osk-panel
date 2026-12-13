@@ -8,7 +8,9 @@ use Illuminate\Support\Facades\DB;
 
 final class RecurringDrivingLessonSeriesService
 {
-    public function __construct(private readonly TrainingSessionService $training) {}
+    public function __construct(private readonly TrainingSessionService $training)
+    {
+    }
 
     /**
      * @param array{course_enrollment_id:string,starts_at:string,ends_at:string,weeks:int,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string} $input
