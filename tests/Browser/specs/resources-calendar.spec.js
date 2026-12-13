@@ -168,7 +168,7 @@ async function calendarFixture(page, name, secondStudent = false) {
 }
 
 async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
@@ -276,7 +276,7 @@ test('dashboard demo regression: form events and formal lesson on the third at 1
   const student = await createStudentCourse(page, instructor, 'DemoGrudniowa')
   await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'))
   await page.goto('/kalendarz')
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('general_event')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Wydarzenie demo')
@@ -1833,7 +1833,7 @@ test('driving lesson form previews overlapping student, instructor, vehicle and 
   const fixture = await calendarFixture(page, 'resource-preflight')
   await createLesson(page, fixture, 'Zajęta jazda', '10:00')
 
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Kandydat kolizyjny')
