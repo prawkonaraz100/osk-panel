@@ -189,38 +189,169 @@ onMounted(refresh)
 </script>
 
 <template>
-  <div class="lesson-editor-backdrop" @click.self="!busy && emit('close')">
-    <section class="lesson-editor" role="dialog" aria-modal="true" aria-labelledby="lesson-editor-title">
+  <div
+    class="lesson-editor-backdrop"
+    @click.self="!busy && emit('close')"
+  >
+    <section
+      class="lesson-editor"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="lesson-editor-title"
+    >
       <header>
-        <div><span>Grafik jazd</span><h2 id="lesson-editor-title">Edytuj / przesuń jazdę</h2></div>
-        <button type="button" :disabled="busy" aria-label="Zamknij" @click="emit('close')">×</button>
+        <div>
+          <span>Grafik jazd</span>
+          <h2 id="lesson-editor-title">
+            Edytuj / przesuń jazdę
+          </h2>
+        </div>
+        <button
+          type="button"
+          :disabled="busy"
+          aria-label="Zamknij"
+          @click="emit('close')"
+        >
+          ×
+        </button>
       </header>
-      <p v-if="loading">Wczytywanie aktualnej wersji jazdy…</p>
-      <form v-else @submit.prevent="save">
-        <label>Kursant
-          <input :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'" disabled>
+      <p v-if="loading">
+        Wczytywanie aktualnej wersji jazdy…
+      </p>
+      <form
+        v-else
+        @submit.prevent="save"
+      >
+        <label>
+          Kursant
+          <input
+            :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'"
+            disabled
+          >
         </label>
-        <label>Rozpoczęcie <input v-model="startsAt" type="datetime-local" required></label>
-        <label>Zakończenie <input v-model="endsAt" type="datetime-local" required></label>
-        <label>Instruktor
-          <select v-model="instructorId" required><option value="">Wybierz instruktora</option><option v-for="item in staff.filter(value => !value.archived_at)" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option></select>
+        <label>
+          Rozpoczęcie
+          <input
+            v-model="startsAt"
+            type="datetime-local"
+            required
+          >
         </label>
-        <label>Pojazd
-          <select v-model="vehicleId"><option value="">Bez pojazdu</option><option v-for="item in vehicles.filter(value => !value.archived_at)" :key="item.id" :value="item.id">{{ item.make }} {{ item.model }} · {{ item.registration_number }}</option></select>
+        <label>
+          Zakończenie
+          <input
+            v-model="endsAt"
+            type="datetime-local"
+            required
+          >
         </label>
-        <label>Lokalizacja
-          <select v-model="locationId"><option value="">Bez zapisanej lokalizacji</option><option v-for="item in locations.filter(value => !value.archived_at)" :key="item.id" :value="item.id">{{ item.name }}</option></select>
+        <label>
+          Instruktor
+          <select
+            v-model="instructorId"
+            required
+          >
+            <option value="">
+              Wybierz instruktora
+            </option>
+            <option
+              v-for="item in staff.filter(value => !value.archived_at)"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.first_name }} {{ item.last_name }}
+            </option>
+          </select>
         </label>
-        <label>Nazwa <input v-model="name" maxlength="255"></label>
-        <label>Miejsce niestandardowe <input v-model="customPlace" maxlength="255"></label>
-        <p class="hint">Zapis korzysta z istniejącej wersjonowanej operacji PATCH. Serwer ponownie sprawdza konflikty kursanta, instruktora, pojazdu i lokalizacji; konflikt lub nieaktualna wersja odrzuca całą zmianę.</p>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <p v-if="notice" class="notice" role="status">{{ notice }}</p>
+        <label>
+          Pojazd
+          <select v-model="vehicleId">
+            <option value="">
+              Bez pojazdu
+            </option>
+            <option
+              v-for="item in vehicles.filter(value => !value.archived_at)"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.make }} {{ item.model }} · {{ item.registration_number }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Lokalizacja
+          <select v-model="locationId">
+            <option value="">
+              Bez zapisanej lokalizacji
+            </option>
+            <option
+              v-for="item in locations.filter(value => !value.archived_at)"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.name }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Nazwa
+          <input
+            v-model="name"
+            maxlength="255"
+          >
+        </label>
+        <label>
+          Miejsce niestandardowe
+          <input
+            v-model="customPlace"
+            maxlength="255"
+          >
+        </label>
+        <p class="hint">
+          Zapis korzysta z istniejącej wersjonowanej operacji PATCH. Serwer ponownie sprawdza konflikty kursanta, instruktora, pojazdu i lokalizacji; konflikt lub nieaktualna wersja odrzuca całą zmianę.
+        </p>
+        <p
+          v-if="error"
+          class="error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+        <p
+          v-if="notice"
+          class="notice"
+          role="status"
+        >
+          {{ notice }}
+        </p>
         <footer>
-          <button type="button" :disabled="busy" @click="emit('close')">Zamknij</button>
-          <button type="button" :disabled="busy || loading || !canUndo" @click="undo">Cofnij ostatnią zmianę</button>
-          <button type="button" :disabled="busy || loading || !lesson.course_enrollment_id" @click="copyLesson">Kopiuj jazdę</button>
-          <button type="submit" :disabled="busy || loading || lesson.status !== 'planned'">{{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}</button>
+          <button
+            type="button"
+            :disabled="busy"
+            @click="emit('close')"
+          >
+            Zamknij
+          </button>
+          <button
+            type="button"
+            :disabled="busy || loading || !canUndo"
+            @click="undo"
+          >
+            Cofnij ostatnią zmianę
+          </button>
+          <button
+            type="button"
+            :disabled="busy || loading || !lesson.course_enrollment_id"
+            @click="copyLesson"
+          >
+            Kopiuj jazdę
+          </button>
+          <button
+            type="submit"
+            :disabled="busy || loading || lesson.status !== 'planned'"
+          >
+            {{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}
+          </button>
         </footer>
       </form>
     </section>
