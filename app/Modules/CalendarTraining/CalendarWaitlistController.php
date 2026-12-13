@@ -69,6 +69,54 @@ final class CalendarWaitlistController
         });
     }
 
+
+    public function update(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $input = $this->validate($request, [
+            'student_id' => ['sometimes','required','uuid'],
+            'preferred_from' => ['sometimes','nullable','date'],
+            'preferred_until' => ['sometimes','nullable','date','after:preferred_from'],
+            'note' => ['sometimes','nullable','string','max:1000'],
+        ]);
+
+        return DB::transaction(function () use ($membership, $input, $entryId, $request): JsonResponse {
+            $entry = DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $entryId)->lockForUpdate()->first();
+            if ($entry === null) {
+                abort(404);
+            }
+            if ($entry->status !== 'waiting') {
+                throw ValidationException::withMessages(['status' => ['Można edytować wyłącznie zgłoszenie oczekujące.']]);
+            }
+            if (isset($input['student_id'])) {
+                $studentExists = DB::table('students')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('id', $input['student_id'])->exists();
+                if (! $studentExists) {
+                    throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
+                }
+                $duplicate = DB::table('calendar_waitlist_entries')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('student_id', $input['student_id'])
+                    ->where('id', '!=', $entryId)->whereIn('status', ['waiting', 'offered'])->exists();
+                if ($duplicate) {
+                    throw ValidationException::withMessages(['student_id' => ['Kursant ma już aktywne zgłoszenie oczekujące.']]);
+                }
+            }
+
+            $before = (array) $entry;
+            $changes = array_intersect_key($input, array_flip(['student_id', 'preferred_from', 'preferred_until', 'note']));
+            $changes['updated_at'] = now();
+            DB::table('calendar_waitlist_entries')->where('id', $entryId)->update($changes);
+            $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
+            $this->event($membership, $entryId, 'updated', $before, $after, $request);
+
+            return response()->json($after);
+        });
+    }
+
     public function offer(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
@@ -127,10 +175,6 @@ final class CalendarWaitlistController
         }
         $membership = $this->tenants->activeMembershipForSession($session);
         $this->tenants->requireOrganizationPermission($session, $membership['organization_id'], 'calendar.manage.organization');
-        if (! DB::table('calendar_waitlist_entries')->exists() && ! DB::table('calendar_waitlist_events')->exists()) {
-            // Schema readiness is checked without enabling or creating it.
-        }
-
         return $membership;
     }
 
