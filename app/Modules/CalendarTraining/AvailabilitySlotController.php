@@ -32,6 +32,16 @@ final class AvailabilitySlotController
             'student_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
 
+        if (($filters['from'] ?? null) !== null && ($filters['to'] ?? null) !== null) {
+            $from = \\Carbon\\CarbonImmutable::parse($filters['from']);
+            $to = \\Carbon\\CarbonImmutable::parse($filters['to']);
+            if (! $to->greaterThan($from) || $from->diffInDays($to) > 90) {
+                throw ValidationException::withMessages([
+                    'to' => ['Availability search range must be after its start and no longer than 90 days.'],
+                ]);
+            }
+        }
+
         return response()->json($this->slots->list($this->sessionId($request), $filters));
     }
 
