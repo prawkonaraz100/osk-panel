@@ -424,6 +424,112 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_complete_lead_transition_matrix_preserves_evidence_on_every_rejection(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_leads.convert', 'students.create'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = $actor['session_id'];
+        $service = app(SalesLeadService::class);
+        // Independent acceptance cases from docs/sales-crm-leads-design.md, grouped by destination.
+        $open = ['new', 'contacted', 'qualified', 'offer_sent'];
+        $sources = [
+            'new' => ['lost', 'withdrawn'],
+            'contacted' => ['new', 'qualified'],
+            'qualified' => ['new', 'contacted', 'offer_sent'],
+            'offer_sent' => ['contacted', 'qualified'],
+            'lost' => $open,
+            'withdrawn' => $open,
+            'enrolled' => [],
+        ];
+        $reasons = [
+            'new' => ['new_information', 'operator_reopened', 'other'],
+            'lost' => ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'],
+            'withdrawn' => ['duplicate_enquiry', 'requested_no_contact', 'other'],
+        ];
+        $inputs = [null, 'unknown', ...array_unique(array_merge(...array_values($reasons)))];
+        $paths = [
+            'new' => [],
+            'contacted' => ['contacted'],
+            'qualified' => ['qualified'],
+            'offer_sent' => ['contacted', 'offer_sent'],
+            'lost' => ['lost'],
+            'withdrawn' => ['withdrawn'],
+            'enrolled' => [],
+        ];
+        foreach ($paths as $from => $path) {
+            $lead = $service->create($session, [
+                'first_name' => 'Anna',
+                'last_name' => 'Testowa',
+                'email' => $from.'@example.test',
+            ], (string) Str::uuid7());
+            foreach ($path as $step) {
+                $lead = $service->transition($session, $lead['id'], $step, $reasons[$step][0] ?? null, (string) Str::uuid7(), $service->etag($lead));
+            }
+            if ($from === 'enrolled') {
+                $lead = $service->convert($session, $lead['id'], 'create_student', null, false, (string) Str::uuid7(), $service->etag($lead));
+                $this->assertNotNull($lead['converted_student_id']);
+            }
+            $this->assertSame($from, $lead['status']);
+            $before = $this->lifecycleSnapshot();
+            foreach ($sources as $to => $allowedFrom) {
+                $allowed = in_array($from, $allowedFrom, true);
+                $valid = $reasons[$to] ?? [null];
+                foreach ($allowed ? $inputs : [$valid[0]] as $reason) {
+                    $case = $from.' -> '.$to.' ('.($reason ?? 'no reason').')';
+                    $transition = fn () => $service->transition($session, $lead['id'], $to, $reason, (string) Str::uuid7(), $service->etag($lead));
+                    if (! $allowed || ! in_array($reason, $valid, true)) {
+                        try {
+                            $transition();
+                            $this->fail('Unexpected acceptance: '.$case);
+                        } catch (ResourceDomainException $exception) {
+                            $this->assertSame($allowed || $to === 'enrolled' ? 422 : 409, $exception->httpStatus, $case);
+                        }
+                        $this->assertSame($before, $this->lifecycleSnapshot(), $case);
+
+                        continue;
+                    }
+
+                    // Roll back successful probes only. Rejections above must be atomic on their own.
+                    DB::beginTransaction();
+                    try {
+                        $result = $transition();
+                        $this->assertSame($to, $result['status'], $case);
+                        $this->assertSame($lead['version'] + 1, $result['version'], $case);
+                        $this->assertSame($to === 'lost' ? $reason : null, $result['lost_reason_code'], $case);
+                        $after = $this->lifecycleSnapshot();
+                        foreach (['sales_lead_lifecycle_events', 'audit_logs', 'domain_events', 'outbox_messages'] as $table) {
+                            $this->assertCount(count($before[$table]) + 1, $after[$table], $case.' '.$table);
+                        }
+                        $event = array_values(array_diff($after['sales_lead_lifecycle_events'], $before['sales_lead_lifecycle_events']));
+                        $this->assertCount(1, $event);
+                        $row = json_decode($event[0], true, flags: JSON_THROW_ON_ERROR);
+                        $this->assertSame([$lead['id'], $from, $to, $reason, $actor['membership_id']], [
+                            $row['sales_lead_id'], $row['from_status'], $row['to_status'], $row['reason_code'], $row['actor_membership_id'],
+                        ], $case);
+                    } finally {
+                        DB::rollBack();
+                    }
+                }
+            }
+        }
+    }
+
+    /** @return array<string, list<string>> */
+    private function lifecycleSnapshot(): array
+    {
+        $state = [];
+        foreach (['sales_leads', 'students', 'sales_lead_lifecycle_events', 'audit_logs', 'domain_events', 'outbox_messages'] as $table) {
+            $state[$table] = [];
+            foreach (DB::table($table)->orderBy('id')->get() as $row) {
+                $state[$table][] = json_encode($row, JSON_THROW_ON_ERROR);
+            }
+        }
+
+        return $state;
+    }
+
     public function test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence(): void
     {
         $actor = FoundationSchema::actor();
