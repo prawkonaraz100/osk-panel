@@ -276,7 +276,7 @@ security_requirements:
 completed_capabilities:
   calendar_student_week_view:
     gate: CALENDAR-STUDENT-WEEK-001
-    status: IMPLEMENTED_PENDING_CI
+    status: IMPLEMENTED
     component: resources/js/modules/CalendarTraining/CalendarWorkspace.vue
     acceptance: student_selected_week_view_and_summary_metrics
 
