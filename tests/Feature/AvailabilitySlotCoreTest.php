@@ -746,6 +746,8 @@ final class AvailabilitySlotCoreTest extends TestCase
         $matching = $this->slots()->create($sessionId, [
             ...$this->slotPayload($fixture['instructor']['id']),
             'vehicle_id' => $vehicle['id'],
+            'starts_at' => '2026-09-15T10:00:00+02:00',
+            'ends_at' => '2026-09-15T11:00:00+02:00',
         ], (string) Str::uuid7());
         $this->slots()->create($sessionId, [
             ...$this->slotPayload($otherInstructor['id']),
