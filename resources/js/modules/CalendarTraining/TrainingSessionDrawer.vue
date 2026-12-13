@@ -22,8 +22,9 @@ const props = defineProps<{
   details: string
   sessionType?: 'theory' | 'practical'
   readOnly?: boolean
+  editable?: boolean
 }>()
-const emit = defineEmits<{ close: []; changed: [] }>()
+const emit = defineEmits<{ close: []; changed: []; edit: [] }>()
 const session = ref<Session | null>(null)
 const hours = ref<Hours | null>(null)
 const etag = ref<string | null>(null)
@@ -180,6 +181,15 @@ onMounted(refresh)
           </h2>
           <p>{{ details }}</p>
         </div>
+        <button
+          v-if="editable && !isTheory && session?.status === 'planned'"
+          type="button"
+          class="secondary"
+          :disabled="busy"
+          @click="emit('edit')"
+        >
+          Edytuj / przesuń jazdę
+        </button>
         <button
           type="button"
           class="secondary"

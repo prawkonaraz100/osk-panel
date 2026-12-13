@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
+import CalendarLessonEditor from './CalendarLessonEditor.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 
@@ -98,6 +99,10 @@ const exportFrom = ref('')
 const exportTo = ref('')
 const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
+const editingLesson = ref<CalendarItem | null>(null)
+const lessonDropTarget = ref<{ date: string; instructorId: string; time: string } | null>(null)
+const eventSearch = ref('')
+const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
 const customMeetingPlaceMode = ref(false)
 
 const events = ref<CalendarItem[]>([])
@@ -155,7 +160,9 @@ const filteredEvents = computed(() =>
     selectedTypes.value.includes(item.event_type)
       && matchesSelection(item.instructor_id, selectedStaff.value, activeStaff.value.length)
       && matchesSelection(item.vehicle_id, selectedVehicles.value, activeVehicles.value.length)
-      && matchesLocation(item),
+      && matchesLocation(item)
+      && (statusFilter.value === 'all' || item.status === statusFilter.value)
+      && (eventSearch.value.trim() === '' || [item.name, item.custom_meeting_place, item.student_id ? studentMap.value.get(item.student_id) : '', item.instructor_id ? staffMap.value.get(item.instructor_id) : '', item.vehicle_id ? vehicleMap.value.get(item.vehicle_id) : '', item.location_id ? locationMap.value.get(item.location_id) : ''].some((value) => value?.toLocaleLowerCase('pl-PL').includes(eventSearch.value.trim().toLocaleLowerCase('pl-PL')))),
   ),
 )
 
@@ -303,6 +310,10 @@ async function loadEvents(): Promise<void> {
   }
 }
 
+function printPlan(): void {
+  window.print()
+}
+
 function openExport(): void {
   exportFrom.value = dateKey(period.value.start)
   exportTo.value = dateKey(addDays(period.value.end, -1))
@@ -405,6 +416,27 @@ function isFormalLesson(item: CalendarItem): boolean {
 
 function openLesson(item: CalendarItem): void {
   if (isFormalLesson(item)) selectedLesson.value = item
+}
+
+function openLessonEditor(item: CalendarItem, target: { date: string; instructorId: string; time: string } | null = null): void {
+  if (!isFormalLesson(item) || item.status !== 'planned') return
+  selectedLesson.value = null
+  editingLesson.value = item
+  lessonDropTarget.value = target
+}
+
+function startLessonDrag(event: DragEvent, item: CalendarItem): void {
+  if (!isFormalLesson(item) || item.status !== 'planned' || !event.dataTransfer) return
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', item.source_id)
+}
+
+function dropLesson(event: DragEvent, date: string, instructorId: string): void {
+  event.preventDefault()
+  const id = event.dataTransfer?.getData('text/plain')
+  const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
+  if (!item || item.status !== 'planned') return
+  openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -687,6 +719,13 @@ function handleError(caught: unknown): void {
         <button
           class="button ghost"
           type="button"
+          @click="printPlan"
+        >
+          Drukuj plan
+        </button>
+        <button
+          class="button ghost"
+          type="button"
           :disabled="subscriptionOpen || !referencesLoaded"
           @click="subscriptionOpen = true"
         >
@@ -952,6 +991,22 @@ function handleError(caught: unknown): void {
 
       <section class="calendar-card">
         <div class="calendar-toolbar">
+          <label class="calendar-search">Szukaj kursanta / zasobu
+            <input
+              v-model="eventSearch"
+              type="search"
+              placeholder="Nazwisko, instruktor, pojazd…"
+              data-testid="calendar-search"
+            >
+          </label>
+          <label class="calendar-status-filter">Status
+            <select
+              v-model="statusFilter"
+              data-testid="calendar-status-filter"
+            >
+              <option value="all">Wszystkie</option><option value="planned">Zaplanowane</option><option value="completed">Zakończone</option><option value="cancelled">Anulowane</option>
+            </select>
+          </label>
           <div class="period-nav">
             <button
               type="button"
@@ -1139,6 +1194,8 @@ function handleError(caught: unknown): void {
               :key="day.key"
               class="instructor-week-day"
               :class="{ today: day.today }"
+              @dragover.prevent
+              @drop="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
@@ -1162,6 +1219,8 @@ function handleError(caught: unknown): void {
                   v-if="isFormalLesson(item)"
                   type="button"
                   class="instructor-week-item-trigger"
+                  :draggable="item.status === 'planned'"
+                  @dragstart="startLessonDrag($event, item)"
                   @click="openLesson(item)"
                 >
                   <span>{{ eventMeta(item) }}</span>
@@ -1264,13 +1323,28 @@ function handleError(caught: unknown): void {
       </section>
     </div>
 
+    <CalendarLessonEditor
+      v-if="editingLesson"
+      :key="editingLesson.source_id"
+      :lesson="editingLesson"
+      :students="students"
+      :staff="staff"
+      :vehicles="vehicles"
+      :locations="locations"
+      :drop-target="lessonDropTarget"
+      @close="editingLesson = null; lessonDropTarget = null"
+      @saved="loadEvents"
+    />
+
     <TrainingSessionDrawer
       v-if="selectedLesson"
       :key="selectedLesson.source_id"
       :session-id="selectedLesson.source_id"
       :title="eventLabel(selectedLesson)"
       :details="eventDetails(selectedLesson)"
+      :editable="selectedLesson.status === 'planned'"
       @close="selectedLesson = null"
+      @edit="openLessonEditor(selectedLesson)"
       @changed="loadEvents"
     />
 
@@ -1459,6 +1533,7 @@ function handleError(caught: unknown): void {
 
 <style scoped>
 .availability-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.calendar-search,.calendar-status-filter{display:grid;gap:4px;font-size:12px;color:#6b7280}.calendar-search input,.calendar-status-filter select{min-height:36px;border:1px solid #d1d5db;border-radius:6px;padding:6px 9px}
 .calendar-workspace {
   max-width: 1560px;
   margin: 0 auto;
@@ -2167,4 +2242,5 @@ function handleError(caught: unknown): void {
     grid-column: 1;
   }
 }
+@media print { .calendar-sidebar,.page-header .availability-actions,.calendar-toolbar .period-nav,.calendar-toolbar .view-switch,.calendar-search,.calendar-status-filter,.quick-lesson { display:none !important; } .calendar-workspace{max-width:none;padding:0}.calendar-layout{display:block}.calendar-card{border:0;box-shadow:none}.calendar-workspace *{break-inside:avoid} }
 </style>
