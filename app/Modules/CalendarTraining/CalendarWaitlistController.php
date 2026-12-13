@@ -58,7 +58,7 @@ final class CalendarWaitlistController
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
         $studentExists = DB::table('students')->where('organization_id', $membership['organization_id'])->where('id', $input['student_id'])->exists();
-        if (!$studentExists) {
+        if ($studentExists === false) {
             throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
         }
 
@@ -109,7 +109,7 @@ final class CalendarWaitlistController
                 $studentExists = DB::table('students')
                     ->where('organization_id', $membership['organization_id'])
                     ->where('id', $input['student_id'])->exists();
-                if (!$studentExists) {
+                if ($studentExists === false) {
                     throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
                 }
                 $duplicate = DB::table('calendar_waitlist_entries')
@@ -189,11 +189,11 @@ final class CalendarWaitlistController
     {
         $membership = $this->membership($request);
         $session = $request->session()->get('auth_session_id');
-        if (!is_string($session) || !Str::isUuid($session)) {
+        if (is_string($session) === false || Str::isUuid($session) === false) {
             throw new AuthenticationException('Authenticated application session required.');
         }
         $key = trim((string) $request->header('Idempotency-Key'));
-        if (!Str::isUuid($key)) {
+        if (Str::isUuid($key) === false) {
             throw ValidationException::withMessages(['Idempotency-Key' => ['Wymagany jest UUID Idempotency-Key.']]);
         }
         $requestId = (string) ($request->attributes->get('request_id') ?? Str::uuid7());
@@ -287,7 +287,7 @@ final class CalendarWaitlistController
             if ($entry === null) {
                 abort(404);
             }
-            if (!in_array($entry->status, ['waiting', 'offered'], true)) {
+            if (in_array($entry->status, ['waiting', 'offered'], true) === false) {
                 throw ValidationException::withMessages(['status' => ['Zgłoszenie jest już zamknięte.']]);
             }
             $before = (array) $entry;
@@ -329,7 +329,7 @@ final class CalendarWaitlistController
     private function membership(Request $request): array
     {
         $session = $request->session()->get('auth_session_id');
-        if (!is_string($session) || !Str::isUuid($session)) {
+        if (is_string($session) === false || Str::isUuid($session) === false) {
             throw new AuthenticationException('Authenticated application session required.');
         }
         $membership = $this->tenants->activeMembershipForSession($session);
