@@ -206,3 +206,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/AvailabilityPanel.vue (Sprawdź kursanta filter)
     acceptance_test: Tests\\Feature\\AvailabilitySlotCoreTest::test_student_availability_filter_excludes_slots_with_current_student_or_resource_claims and Browser resources-calendar.spec.js selected-student availability filter
     status: IMPLEMENTED
+
+  - evidence: docs/237-calendar-instructor-week-planner.md#follow-up-wyszukiwanie-opublikowanych-okien-w-zakresie-dat-i-zasobów
+    requirement: staff can search published availability across an inclusive Warsaw-local date range of up to 90 days while applying instructor vehicle and location filters conjunctively and optionally filtering current student/resource claims
+    domain_data: availability_slots + calendar_resource_claims + students + calendar visibility scopes
+    api_use_case: availability.list with from/to/staff_id/vehicle_id/location_id/student_id
+    permission: calendar.view with organization scope or explicit own/assigned visibility; cross-tenant student and resource identifiers remain hidden
+    ui: resources/js/modules/CalendarTraining/AvailabilityPanel.vue (date range duration and simultaneous resource search)
+    acceptance_test: Tests\\Feature\\AvailabilitySlotCoreTest::test_availability_search_applies_date_range_and_multiple_resource_filters_together and Browser resources-calendar.spec.js availability panel filters published slots against live resource claims for the selected student
+    status: IMPLEMENTED
