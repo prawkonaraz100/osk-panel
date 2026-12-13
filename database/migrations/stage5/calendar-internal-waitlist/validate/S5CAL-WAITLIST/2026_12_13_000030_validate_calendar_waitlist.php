@@ -1,9 +1,9 @@
 <?php
 
-use App\Support\Migrations\ControlledMigrationContext;
-use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use App\\Support\\Migrations\\ControlledMigrationContext;
+use Illuminate\\Database\\Migrations\\Migration;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Schema;
 
 return new class extends Migration
 {
@@ -18,29 +18,52 @@ return new class extends Migration
         }
 
         $categoryColumn = DB::selectOne(
-            "SELECT attnotnull FROM pg_attribute WHERE attrelid = 'calendar_waitlist_entries'::regclass AND attname = 'driving_category_id' AND NOT attisdropped",
+            "SELECT a.attnotnull::text AS attnotnull
+             FROM pg_attribute a
+             JOIN pg_class t ON t.oid = a.attrelid
+             JOIN pg_namespace n ON n.oid = t.relnamespace
+             WHERE n.nspname = current_schema()
+               AND t.relname = 'calendar_waitlist_entries'
+               AND a.attname = 'driving_category_id'
+               AND NOT a.attisdropped",
         );
-        if ($categoryColumn === null || $categoryColumn->attnotnull !== true) {
-            throw new LogicException('Calendar waitlist driving category must be non-null.');
+        if ($categoryColumn === null || $categoryColumn->attnotnull !== 'true') {
+            throw new LogicException('Calendar waitlist driving_category_id must be NOT NULL in the active schema.');
         }
 
         $constraints = DB::select(
-            "SELECT conname, pg_get_constraintdef(oid) AS definition
-             FROM pg_constraint
-             WHERE conrelid = 'calendar_waitlist_entries'::regclass
-               AND conname IN ('calendar_waitlist_entries_org_id_id_unique', 'calendar_waitlist_entries_category_fk')",
+            "SELECT c.conname, lower(regexp_replace(pg_get_constraintdef(c.oid), '\\s+', ' ', 'g')) AS definition
+             FROM pg_constraint c
+             JOIN pg_class t ON t.oid = c.conrelid
+             JOIN pg_namespace n ON n.oid = t.relnamespace
+             WHERE n.nspname = current_schema()
+               AND t.relname = 'calendar_waitlist_entries'
+               AND c.convalidated
+               AND c.conname IN ('calendar_waitlist_entries_org_id_id_unique', 'calendar_waitlist_entries_category_fk')",
         );
         $definitions = [];
         foreach ($constraints as $constraint) {
-            $definitions[(string) $constraint->conname] = strtolower(preg_replace('/\s+/', ' ', (string) $constraint->definition));
+            $definitions[(string) $constraint->conname] = (string) $constraint->definition;
         }
         if (count($definitions) !== 2
             || ! str_contains($definitions['calendar_waitlist_entries_org_id_id_unique'] ?? '', 'unique (organization_id, id)')
             || ! str_contains($definitions['calendar_waitlist_entries_category_fk'] ?? '', 'foreign key (driving_category_id) references driving_categories(id)')) {
-            throw new LogicException('Calendar waitlist tenant and course-category constraints are not installed exactly.');
+            throw new LogicException('Calendar waitlist tenant and course-category constraints are not installed and validated in the active schema.');
         }
 
-        $triggers = DB::select("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('calendar_waitlist_events_immutable', 'calendar_waitlist_entries_no_delete', 'calendar_waitlist_entries_tenant_guard', 'calendar_waitlist_events_tenant_guard')");
+        $triggers = DB::select(
+            "SELECT tr.tgname
+             FROM pg_trigger tr
+             JOIN pg_class t ON t.oid = tr.tgrelid
+             JOIN pg_namespace n ON n.oid = t.relnamespace
+             WHERE n.nspname = current_schema()
+               AND NOT tr.tgisinternal
+               AND tr.tgenabled = 'O'
+               AND (
+                 (t.relname = 'calendar_waitlist_entries' AND tr.tgname IN ('calendar_waitlist_entries_no_delete', 'calendar_waitlist_entries_tenant_guard'))
+                 OR (t.relname = 'calendar_waitlist_events' AND tr.tgname IN ('calendar_waitlist_events_immutable', 'calendar_waitlist_events_tenant_guard'))
+               )",
+        );
         $names = array_map(static fn (object $row): string => (string) $row->tgname, $triggers);
         sort($names);
         if ($names !== [
@@ -49,7 +72,7 @@ return new class extends Migration
             'calendar_waitlist_events_immutable',
             'calendar_waitlist_events_tenant_guard',
         ]) {
-            throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed.');
+            throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed and enabled in the active schema.');
         }
     }
 
