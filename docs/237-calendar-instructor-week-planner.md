@@ -45,4 +45,4 @@ Chromium E2E przechodzi przez rzeczywisty ekran:
 
 ## Otwarta praca
 
-To pierwszy etap programu poprawy kalendarza. Osobne etapy pozostają potrzebne dla drag & drop i zmiany czasu, edycji/kopiowania, szybkiej kontroli wszystkich zasobów, filtrów kursanta/statusu, listy oczekujących, cyklicznych jazd, undo, wydruku oraz pełnej dostępności klawiatury.
+Kolejne etapy programu poprawy kalendarza pozostają potrzebne dla rozszerzonych filtrów kursanta/statusu, widoku dostępności biura i zasobów oraz wyszukiwania wolnych slotów. Kolejka oczekujących i powiadomienia wymagają osobnej decyzji Tomasza. Drag-and-drop ma teraz alternatywę klawiaturową i dotykową przez bezpośrednią akcję edycji/przesunięcia; pełna dostępność wszystkich kontrolek kalendarza pozostaje osobnym audytem.
