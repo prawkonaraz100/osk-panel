@@ -1328,7 +1328,9 @@ function handleError(caught: unknown): void {
       :session-id="selectedLesson.source_id"
       :title="eventLabel(selectedLesson)"
       :details="eventDetails(selectedLesson)"
+      :editable="selectedLesson.status === 'planned'"
       @close="selectedLesson = null"
+      @edit="openLessonEditor(selectedLesson)"
       @changed="loadEvents"
     />
 
