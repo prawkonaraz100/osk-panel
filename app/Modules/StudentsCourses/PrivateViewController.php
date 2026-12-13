@@ -170,6 +170,7 @@ final class PrivateViewController
                 'progress_condition' => 'nullable|string|in:no_attendance,unfinished,requirements,interrupted',
                 'no_attendance_since' => $date, 'next_lesson_by' => $date,
             ],
+            default => throw ResourceDomainException::notFound(),
         };
         $rules = [
             'payload' => 'required|array:revision,items',

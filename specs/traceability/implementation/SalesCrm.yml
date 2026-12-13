@@ -632,5 +632,5 @@ changed_scope:
     api_use_case: private_views.get and private_views.replace
     permission: Existing permissions for leads, contact queue, students, exam filters and progress
     ui: resources/js/modules/ResourcesCore/PrivateViews.vue
-    acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
+    acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED

@@ -36,6 +36,32 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_private_exam_views_are_hidden_during_revocation_and_survive_other_edits(): void
+    {
+        $actor = FoundationSchema::actor();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $path = '/api/v1/private-views/students';
+        $this->withSession($session)->getJson('/api/v1/private-views/unknown')->assertNotFound();
+        foreach (['students.view', 'courses.view', 'exams.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $view = ['name' => 'Egzaminy', 'filters' => [
+            'includeArchived' => false, 'missingExam' => true, 'selectedCategories' => ['B'], 'selectedStages' => ['practice'],
+        ]];
+        $data = $this->withSession($session)->getJson($path)->assertOk()->json();
+        $data['items'] = [$view];
+        $this->withSession($session)->putJson($path, $data)->assertOk();
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
+        $limited = $this->withSession($session)->getJson($path)->assertOk()->assertJsonPath('items', [])->json();
+        $limited['items'] = [$view];
+        $this->withSession($session)->putJson($path, $limited)->assertForbidden();
+        $limited['items'][0]['filters']['missingExam'] = false;
+        $limited['items'][0]['name'] = 'Praktyka';
+        $this->withSession($session)->putJson($path, $limited)->assertOk()->assertJsonCount(1, 'items');
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', ['organization']);
+        $this->withSession($session)->getJson($path)->assertJsonCount(2, 'items')->assertJsonFragment(['name' => 'Egzaminy']);
+    }
+
     public function test_private_views_isolate_memberships_validate_filters_and_recheck_permissions(): void
     {
         $actor = FoundationSchema::actor();
