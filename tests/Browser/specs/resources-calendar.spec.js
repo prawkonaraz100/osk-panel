@@ -1658,6 +1658,35 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
 })
 
 
+test('instructor planner exposes a keyboard and touch friendly edit-reschedule action', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-keyboard-reschedule')
+  const lesson = await createLesson(page, fixture, 'Jazda dostępna klawiaturą', '10:00')
+  await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+
+  const board = page.getByTestId('instructor-week-board')
+  const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+  const action = column.getByRole('button', { name: 'Edytuj / przesuń jazdę: Jazda dostępna klawiaturą' })
+  await expect(action).toBeVisible()
+  await expect(action).toHaveCSS('min-height', '44px')
+  await action.focus()
+  await page.keyboard.press('Enter')
+
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T10:00')
+  await editor.getByLabel('Rozpoczęcie').fill('2026-09-16T11:00')
+  await editor.getByLabel('Zakończenie').fill('2026-09-16T12:00')
+
+  const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const updated = await updatePending
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect(updated.headers()['etag']).toBe('"v2"')
+  await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
+  expect(await updated.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
+})
+
 test('driving lesson form previews overlapping student, instructor, vehicle and location claims without reserving them', async ({ page }) => {
   const fixture = await calendarFixture(page, 'resource-preflight')
   await createLesson(page, fixture, 'Zajęta jazda', '10:00')
