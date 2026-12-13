@@ -16,7 +16,6 @@ final class RecurringDrivingLessonSeriesService
      */
     public function create(string $sessionId, array $input, string $requestId): array
     {
-        $zone = 'Europe/Warsaw';
         try {
             $start = CarbonImmutable::parse($input['starts_at'])->setTimezone($zone);
             $end = CarbonImmutable::parse($input['ends_at'])->setTimezone($zone);
@@ -32,7 +31,7 @@ final class RecurringDrivingLessonSeriesService
             throw ResourceDomainException::rule('A recurring series requires 2–12 weekly lessons on the same local day, lasting 15–240 minutes.');
         }
 
-        return DB::transaction(function () use ($sessionId, $input, $requestId, $start, $end, $weeks, $duration, $zone): array {
+        return DB::transaction(function () use ($sessionId, $input, $requestId, $start, $end, $weeks, $duration): array {
             $created = [];
             for ($week = 0; $week < $weeks; $week++) {
                 $occurrenceStart = $start->addWeeks($week);
