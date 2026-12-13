@@ -71,6 +71,35 @@ final class AuditOutboxFoundationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 3);
     }
 
+    public function test_sensitive_credentials_are_rejected_before_any_audit_or_outbox_record_is_written(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+
+        try {
+            DB::transaction(function () use ($actor, $requestId): void {
+                app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                    $actor['organization_id'],
+                    $actor['membership_id'],
+                    $actor['user_id'],
+                    'organization.settings.updated',
+                    'organization',
+                    $actor['organization_id'],
+                    $requestId,
+                    ['fields' => ['phone'], 'version' => 1],
+                    ['fields' => ['phone'], 'version' => 2, 'password_reset_token' => 'synthetic-secret-marker'],
+                );
+            });
+            $this->fail('Expected sensitive audit payload rejection.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Sensitive audit payload key rejected.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('domain_events', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_dbt_aud_003_missing_current_audit_policy_rolls_back_business_effect(): void
     {
         $actor = FoundationSchema::actor();
