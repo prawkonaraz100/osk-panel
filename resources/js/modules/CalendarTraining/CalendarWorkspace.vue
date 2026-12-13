@@ -132,7 +132,7 @@ const activeLocations = computed(() => locations.value.filter((item) => !item.ar
 const activeStudents = computed(() => students.value.filter((item) => !item.archived_at))
 
 const staffMap = computed(() => new Map(staff.value.map((item) => [item.id, `${item.first_name} ${item.last_name}`])))
-const vehicleMap = computed(() => new Map(vehicles.value.map((item) => [item.id, `${item.make} ${item.model} · ${item.registration_number}`])))
+const vehicleMap = computed(() => new Map(vehicles.value.map((item) => [item.id, `${item.make} ${item.model} · ${formatRegistrationNumber(item.registration_number)}`])))
 const locationMap = computed(() => new Map(locations.value.map((item) => [item.id, item.name])))
 const studentMap = computed(() => new Map(students.value.map((item) => [item.id, `${item.first_name} ${item.last_name}`])))
 
@@ -579,6 +579,12 @@ function emptyForm(): EventForm {
     location_id: '',
     custom_meeting_place: '',
   }
+}
+
+
+function formatRegistrationNumber(value: string): string {
+  const normalized = value.trim().replace(/\s+/g, '')
+  return normalized.replace(/^([A-Z]{1,3})(?=\d)/i, '$1 ')
 }
 
 function eventLabel(item: CalendarItem): string {
