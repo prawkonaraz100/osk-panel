@@ -232,6 +232,23 @@ final class AtomicAuditOutbox
         ];
     }
 
+    /** @param array<array-key, mixed> $payload */
+    private function assertNoSensitiveKeys(array $payload): void
+    {
+        foreach ($payload as $key => $value) {
+            $normalized = strtolower((string) $key);
+            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
+                if (str_contains($normalized, $forbidden)) {
+                    throw new LogicException('Sensitive audit payload key rejected.');
+                }
+            }
+
+            if (is_array($value)) {
+                $this->assertNoSensitiveKeys($value);
+            }
+        }
+    }
+
     /** @param array<string, mixed>|null $payload */
     private function validatePayload(string $validatorCode, ?array $payload): void
     {
@@ -244,13 +261,9 @@ final class AtomicAuditOutbox
             throw new LogicException("Unknown audit payload validator {$validatorCode}.");
         }
 
+        $this->assertNoSensitiveKeys($payload);
+
         foreach ($payload as $key => $value) {
-            $normalized = strtolower((string) $key);
-            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
-                if (str_contains($normalized, $forbidden)) {
-                    throw new LogicException('Sensitive audit payload key rejected.');
-                }
-            }
             if (! in_array((string) $key, $allowed, true)) {
                 throw new LogicException("Audit payload key {$key} is not allowlisted.");
             }
