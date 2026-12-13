@@ -893,13 +893,12 @@ function handleError(caught: unknown): void {
       </div>
     </header>
 
-    <p
-      v-if="error"
-      class="flash error"
-      role="alert"
-    >
-      {{ error }}
-    </p>
+    <div v-if="error" class="flash error calendar-reference-error" role="alert">
+      <span>{{ error }}</span>
+      <button class="button ghost" type="button" :disabled="loading" @click="loadEvents">
+        {{ loading ? 'Ponawianie…' : 'Ponów ładowanie kalendarza' }}
+      </button>
+    </div>
     <p
       v-if="notice"
       class="flash success"
@@ -1240,7 +1239,7 @@ function handleError(caught: unknown): void {
         <div v-if="loading" class="calendar-state" role="status" aria-live="polite">
           Ładowanie kalendarza…
         </div>
-        <div v-else-if="filteredEvents.length === 0" class="calendar-state calendar-empty" role="status">
+        <div v-else-if="!error && filteredEvents.length === 0" class="calendar-state calendar-empty" role="status">
           <strong>Brak wydarzeń w tym okresie</strong>
           <p>Wybierz inny zakres, zmień filtry albo dodaj nowe wydarzenie.</p>
           <button class="button primary" type="button" @click="openCreate()">Dodaj wydarzenie</button>
