@@ -33,8 +33,25 @@ final class CalendarEventController
             'event_type' => ['sometimes', 'array'],
             'event_type.*' => ['string'],
         ]);
+        $hasFrom = ($filters['from'] ?? null) !== null;
+        $hasTo = ($filters['to'] ?? null) !== null;
+        if ($hasFrom !== $hasTo) {
+            throw ValidationException::withMessages([
+                'date_range' => ['Both from and to are required when filtering the calendar by date.'],
+            ]);
+        }
+        if ($hasFrom) {
+            $from = CarbonImmutable::parse((string) $filters['from']);
+            $to = CarbonImmutable::parse((string) $filters['to']);
+            if ($to <= $from || $from->diffInDays($to) > 93) {
+                throw ValidationException::withMessages([
+                    'date_range' => ['Choose a positive calendar range of no more than 93 days.'],
+                ]);
+            }
+        }
 
-        return response()->json($this->calendar->list($this->sessionId($request), $filters));
+        return response()->json($this->calendar->list($this->sessionId($request), $filters))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function subscriptionStatus(Request $request, string $instructorId, CalendarSubscriptionService $subscriptions): JsonResponse
