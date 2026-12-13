@@ -2752,6 +2752,46 @@ final class InternalExamCoreTest extends TestCase
         $this->assertStringNotContainsString('Zastępstwo', (string) $hidden->getContent());
     }
 
+    public function test_saved_balance_segment_tracks_payments_reversal_cancellation_and_access(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 60);
+        foreach (['student_finance.create_charge', 'student_finance.view', 'student_finance.record_payment', 'student_finance.reverse_payment', 'student_finance.cancel_charge', 'training_sessions.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $session = $actor['session_id'];
+        $auth = ['auth_session_id' => $session];
+        $student = $course['student_id'];
+        $finance = app(StudentFinanceService::class);
+        $amount = ['amount_minor' => 10000, 'currency' => 'PLN'];
+        $charge = $finance->createCharge($session, $student, [
+            'course_enrollment_id' => $course['id'], 'title' => 'Course', 'amount' => $amount,
+        ], (string) Str::uuid7());
+        $report = '/api/v1/students?course_progress=true&course_balance=';
+        $views = '/api/v1/private-views/progress';
+        $snapshot = $this->withSession($auth)->getJson($views)->assertOk()->json();
+        $filters = [
+            'location_id' => '', 'lead_instructor_id' => '', 'category' => '', 'training_stage' => '',
+            'progress_condition' => '', 'without_next_lesson' => false, 'no_attendance_since' => '', 'next_lesson_by' => '',
+        ];
+        $snapshot['items'] = [
+            ['name' => 'Legacy', 'filters' => $filters],
+            ['name' => 'Debt', 'filters' => $filters + ['course_balance' => 'outstanding']],
+        ];
+        $this->withSession($auth)->putJson($views, $snapshot)->assertOk()->assertJsonCount(2, 'items');
+        $payment = $finance->recordPayment($session, $student, [
+            'charge_id' => $charge['id'], 'amount' => $amount, 'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+        $this->withSession($auth)->getJson($report.'settled')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->withSession($auth)->getJson($report.'outstanding')->assertOk()->assertJsonPath('meta.total', 0);
+        $finance->reversePayment($session, $student, $payment['id'], 'Correction', (string) Str::uuid7());
+        $this->withSession($auth)->getJson($report.'outstanding')->assertOk()->assertJsonPath('meta.total', 1);
+        $finance->cancelCharge($session, $student, $charge['id'], 'Correction', (string) Str::uuid7());
+        $this->withSession($auth)->getJson($report.'uncharged')->assertOk()->assertJsonPath('meta.total', 1);
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
+        $this->withSession($auth)->getJson($views)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.name', 'Legacy');
+    }
+
     public function test_case_timeline_is_scoped_by_student_course_department_and_current_permissions(): void
     {
         $actor = $this->examActor();

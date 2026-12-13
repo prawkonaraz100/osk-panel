@@ -38,11 +38,63 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_person_search_narrows_stably_without_per_row_queries(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.view', 'students.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $now = now();
+        $rows = [];
+        $leads = [];
+        for ($i = 0; $i < 1000; $i++) {
+            $phone = (string) (500100000 + $i);
+            $base = [
+                'organization_id' => $actor['organization_id'], 'first_name' => 'Łucja', 'last_name' => 'Żółć',
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+            ];
+            $rows[] = $base + ['id' => (string) Str::uuid7(), 'phone' => $phone, 'no_pesel_declared' => true, 'birth_date' => '1990-01-01'];
+            $leads[] = $base + [
+                'id' => (string) Str::uuid7(), 'phone_display' => $phone, 'phone_normalized' => $phone,
+                'status' => 'new', 'created_by_membership_id' => $actor['membership_id'],
+            ];
+        }
+        DB::table('students')->insert($rows);
+        DB::table('sales_leads')->insert($leads);
+        $session = $actor['session_id'];
+        $students = app(StudentService::class);
+        $sales = app(SalesLeadService::class);
+        foreach ([
+            static fn (int $page, int $size, string $term): array => $students->list($session, $page, $size, $term, 'full_name', 'asc', [], [], false, false),
+            static fn (int $page, int $size, string $term): array => $sales->list($session, $page, $size, $term, [], null, null, 'last_name', 'asc'),
+        ] as $read) {
+            DB::enableQueryLog();
+            try {
+                DB::flushQueryLog();
+                $one = $read(1, 1, 'zolc');
+                $queries = count(DB::getQueryLog());
+                DB::flushQueryLog();
+                $first = $read(1, 25, 'zolc');
+                $this->assertSame($queries, count(DB::getQueryLog()));
+            } finally {
+                DB::disableQueryLog();
+                DB::flushQueryLog();
+            }
+            $this->assertSame(1000, $first['meta']['total']);
+            $this->assertSame($one['data'][0]['id'], $first['data'][0]['id']);
+            $second = $read(2, 25, 'zolc');
+            $ids = array_column(array_merge($first['data'], $second['data']), 'id');
+            $this->assertCount(50, array_unique($ids));
+            $this->assertSame($ids, array_column($read(1, 50, 'Żółć Łucja')['data'], 'id'));
+            $this->assertSame(1, $read(1, 25, '500 100-777')['meta']['total']);
+        }
+    }
+
     public function test_office_search_and_follow_up_segments_after_conversion(): void
     {
         $actor = FoundationSchema::actor();
         $id = $actor['membership_id'];
-        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'exams.view'] as $permission) {
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.edit', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'exams.view'] as $permission) {
             FoundationSchema::grant($id, $permission, ['organization']);
         }
         $session = $actor['session_id'];
@@ -60,6 +112,9 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
                 ->assertOk()->assertJsonPath('data.0.id', $converted['converted_student_id']);
         }
         $this->withSession($auth)->getJson('/api/v1/students?q=%25')->assertOk()->assertJsonPath('meta.total', 0);
+        app(StudentService::class)->update($session, $converted['converted_student_id'], [
+            'no_pesel' => true, 'birth_date' => '1990-01-01',
+        ], (string) Str::uuid7(), '"v1"');
         $staff = app(StaffService::class)->create($session, [
             'email' => 'office-segment@example.test', 'first_name' => 'Jan', 'last_name' => 'Instruktor',
             'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
