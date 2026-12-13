@@ -1956,3 +1956,21 @@ test('availability panel filters published slots against live resource claims fo
   expect(query.get('location_id')).toBe(fixture.location.id)
   await expect(panel.getByTestId('availability-result-count')).toHaveText('Wyświetlono 2 z 2 terminów')
 })
+
+
+test('calendar provides a student-centric weekly plan with workload summary', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-student-week')
+  await createLesson(page, fixture, 'Jazda kursanta — plan tygodnia', '10:00')
+  await page.getByTestId('calendar-student-filter').selectOption(fixture.studentId)
+  await page.getByTestId('calendar-student-view-button').click()
+
+  const workspace = page.getByTestId('student-week-workspace')
+  await expect(workspace).toBeVisible()
+  await expect(workspace.getByRole('heading', { name: 'Maria Kalendarzowa' })).toBeVisible()
+  await expect(workspace.getByText('Jazdy łącznie')).toBeVisible()
+  await expect(workspace.getByText('Zaplanowane', { exact: true })).toBeVisible()
+  await expect(workspace.getByText('Zakończone', { exact: true })).toBeVisible()
+  await expect(workspace.getByText('Jazda kursanta — plan tygodnia')).toBeVisible()
+  await expect(workspace.getByText('1', { exact: true })).toHaveCount(2)
+  await expect(workspace.getByText('1 h 0 min')).toBeVisible()
+})
