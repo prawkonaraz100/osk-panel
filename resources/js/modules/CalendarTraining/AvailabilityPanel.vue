@@ -459,11 +459,20 @@ onMounted(() => {
       </label>
       <label>
         Od dnia
-        <input v-model="rangeFrom" type="date" :disabled="busy || loading">
+        <input
+          v-model="rangeFrom"
+          type="date"
+          :disabled="busy || loading"
+        >
       </label>
       <label>
         Do dnia
-        <input v-model="rangeTo" type="date" :min="rangeFrom" :disabled="busy || loading">
+        <input
+          v-model="rangeTo"
+          type="date"
+          :min="rangeFrom"
+          :disabled="busy || loading"
+        >
       </label>
       <label>
         Czas terminu
