@@ -1,0 +1,98 @@
+paths:
+  /calendar/driving-schedule-proposals/preview:
+    post:
+      tags: [Calendar]
+      operationId: calendarDrivingScheduleProposalsPreview
+      x-requirement-id: calendar.driving_schedule_proposals.preview
+      x-permission: training_sessions.create
+      description: Generate a temporary, tenant-scoped list of candidate practical lessons from the instructor's saved weekly template. Preview detects current student, instructor, vehicle, location, instructor-absence and published-availability conflicts. It does not create lessons, availability slots, bookings or resource claims. Requires explicit training_sessions.create; default-deny.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [course_enrollment_id, instructor_id, from, to, duration_minutes, step_minutes]
+              properties:
+                course_enrollment_id: { type: string, format: uuid }
+                instructor_id: { type: string, format: uuid }
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                duration_minutes: { type: integer, minimum: 30, maximum: 180 }
+                step_minutes: { type: integer, minimum: 15, maximum: 120, multipleOf: 15 }
+                vehicle_id: { type: string, format: uuid, nullable: true }
+                location_id: { type: string, format: uuid, nullable: true }
+      responses:
+        '200':
+          description: Temporary candidate preview; no schedule mutation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [proposal_token, candidates, available_count, conflict_count, expires_in_seconds]
+                properties:
+                  proposal_token: { type: string }
+                  available_count: { type: integer, minimum: 0 }
+                  conflict_count: { type: integer, minimum: 0 }
+                  expires_in_seconds: { type: integer, const: 1200 }
+                  candidates:
+                    type: array
+                    maxItems: 60
+                    items:
+                      type: object
+                      required: [id, starts_at, ends_at, available, conflicts]
+                      properties:
+                        id: { type: string, minLength: 24, maxLength: 24 }
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+                        available: { type: boolean }
+                        conflicts:
+                          type: array
+                          items:
+                            type: object
+                            required: [resource, starts_at, ends_at]
+                            properties:
+                              resource: { type: string, enum: [student, instructor, vehicle, location, instructor_absence, published_availability] }
+                              starts_at: { type: string, format: date-time }
+                              ends_at: { type: string, format: date-time }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-schedule-proposals/accept:
+    post:
+      tags: [Calendar]
+      operationId: calendarDrivingScheduleProposalsAccept
+      x-requirement-id: calendar.driving_schedule_proposals.accept
+      x-permission: training_sessions.create
+      description: Explicit office approval only. Accepts 1–12 non-overlapping conflict-free candidates from a valid unexpired session-bound preview token. Rechecks course, organization, permissions, current resource conflicts and absences inside one transaction; all selected practical TrainingSessions are created or none are.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [proposal_token, candidate_ids]
+              properties:
+                proposal_token: { type: string, maxLength: 24000 }
+                candidate_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 12
+                  uniqueItems: true
+                  items: { type: string, minLength: 24, maxLength: 24 }
+      responses:
+        '201':
+          description: Explicitly accepted practical lesson batch
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, created_count]
+                properties:
+                  created_count: { type: integer, minimum: 1, maximum: 12 }
+                  created:
+                    type: array
+                    items: { type: object }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

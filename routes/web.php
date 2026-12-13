@@ -6,6 +6,7 @@ use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\CalendarWaitlistController;
+use App\Modules\CalendarTraining\DrivingScheduleProposalController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
@@ -222,6 +223,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
 
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
     Route::post('/calendar/driving-lessons/series', [RecurringDrivingLessonSeriesController::class, 'create']);
+    Route::post('/calendar/driving-schedule-proposals/preview', [DrivingScheduleProposalController::class, 'preview']);
+    Route::post('/calendar/driving-schedule-proposals/accept', [DrivingScheduleProposalController::class, 'accept']);
     Route::get('/calendar/driving-lessons/{sessionId}', [CalendarDrivingLessonController::class, 'get']);
 
     Route::get('/calendar/instructors/{instructorId}/subscription', [CalendarEventController::class, 'subscriptionStatus'])->whereUuid('instructorId');
