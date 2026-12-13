@@ -232,4 +232,4 @@ changed_scope:
     permission: existing calendar.view and student-list visibility scopes; no permission escalation
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue student week view
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js student-centric weekly plan with workload summary
-    status: IMPLEMENTED_PENDING_CI
+    status: IMPLEMENTED
