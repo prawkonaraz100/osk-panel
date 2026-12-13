@@ -87,6 +87,11 @@ const PRODUCT_TIME_ZONE = 'Europe/Warsaw'
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
 const loading = ref(false)
+const calendarLoadError = ref('')
+const referenceLoading = ref(false)
+const referenceError = ref('')
+const eventsLoaded = ref(false)
+let eventLoadSequence = 0
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -219,6 +224,19 @@ const filteredEvents = computed(() =>
   ),
 )
 
+const eventsByDate = computed(() => {
+  const grouped = new Map<string, CalendarItem[]>()
+  for (const item of filteredEvents.value) {
+    const key = eventDateKey(item)
+    const dayItems = grouped.get(key) ?? []
+    dayItems.push(item)
+    grouped.set(key, dayItems)
+  }
+  return grouped
+})
+
+const mobileMonthDays = computed(() => monthDays.value.filter((day) => day.items.length > 0))
+
 const monthDays = computed(() => {
   const start = monthGridStart(cursor.value)
   return Array.from({ length: 42 }, (_, index) => {
@@ -228,7 +246,7 @@ const monthDays = computed(() => {
       date,
       currentMonth: date.getMonth() === cursor.value.getMonth(),
       today: dateKey(date) === dateKey(new Date()),
-      items: filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(date)),
+      items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
 })
@@ -241,7 +259,7 @@ const weekDays = computed(() => {
       key: dateKey(date),
       date,
       today: dateKey(date) === dateKey(new Date()),
-      items: filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(date)),
+      items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
 })
@@ -341,17 +359,18 @@ function openInstructorLesson(date: Date, instructorId: string): void {
 }
 
 onMounted(async () => {
-  await loadReferences()
+  await Promise.all([loadReferences(), loadEvents()])
   applyInitialSelections()
 
   if (query.get('action') === 'create') {
     openCreate()
   }
 
-  await loadEvents()
 })
 
 async function loadReferences(): Promise<void> {
+  referenceLoading.value = true
+  referenceError.value = ''
   const results = await Promise.allSettled([
     api<Paginated<Student>>('/api/v1/students?per_page=100'),
     api<Paginated<StaffResource>>('/api/v1/staff?per_page=100'),
@@ -364,7 +383,12 @@ async function loadReferences(): Promise<void> {
   if (results[2].status === 'fulfilled') vehicles.value = results[2].value.data.data
   if (results[3].status === 'fulfilled') locations.value = results[3].value.data
 
+  const failed = results.flatMap((result, index) => result.status === 'rejected' ? [['kursantów', 'instruktorów', 'pojazdów', 'lokalizacji'][index]] : [])
+  referenceError.value = failed.length > 0
+    ? `Nie udało się pobrać danych: ${failed.join(', ')}. Ponów ładowanie danych.`
+    : ''
   referencesLoaded.value = true
+  referenceLoading.value = false
 }
 
 function applyInitialSelections(): void {
@@ -380,7 +404,9 @@ function applyInitialSelections(): void {
 }
 
 async function loadEvents(): Promise<void> {
+  const requestSequence = ++eventLoadSequence
   loading.value = true
+  calendarLoadError.value = ''
   error.value = ''
 
   try {
@@ -391,11 +417,38 @@ async function loadEvents(): Promise<void> {
       .forEach((type) => params.append('event_type[]', type))
 
     const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
-    events.value = result.data
-  } catch (caught: unknown) {
-    handleError(caught)
+    if (requestSequence === eventLoadSequence) {
+      events.value = result.data
+      eventsLoaded.value = true
+    }
+  } catch {
+    if (requestSequence === eventLoadSequence) {
+      calendarLoadError.value = 'Nie udało się załadować kalendarza. Sprawdź połączenie i spróbuj ponownie.'
+      eventsLoaded.value = true
+    }
   } finally {
-    loading.value = false
+    if (requestSequence === eventLoadSequence) loading.value = false
+  }
+}
+
+function handleCalendarKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    if (drawerOpen.value) closeDrawer()
+    else if (dailyPlanOpen.value) dailyPlanOpen.value = false
+    else if (exportOpen.value) exportOpen.value = false
+    else if (availabilityOpen.value) availabilityOpen.value = false
+    else if (subscriptionOpen.value) subscriptionOpen.value = false
+    return
+  }
+
+  const target = event.target
+  if (!(target instanceof HTMLElement) || target.isContentEditable || target.closest('input, select, textarea, button, [role="dialog"]')) return
+  if (event.altKey && event.key === 'ArrowLeft') {
+    event.preventDefault()
+    navigate(-1)
+  } else if (event.altKey && event.key === 'ArrowRight') {
+    event.preventDefault()
+    navigate(1)
   }
 }
 
@@ -825,7 +878,7 @@ function handleError(caught: unknown): void {
 </script>
 
 <template>
-  <main class="calendar-workspace">
+  <main class="calendar-workspace" tabindex="-1" @keydown="handleCalendarKeydown">
     <header class="page-header">
       <div>
         <span class="section-kicker">Kalendarz OSK</span>
@@ -895,6 +948,13 @@ function handleError(caught: unknown): void {
       class="flash success"
     >
       {{ notice }}
+    </p>
+
+    <p v-if="referenceError" class="flash error" role="alert" data-testid="calendar-reference-error">
+      {{ referenceError }}
+      <button type="button" class="inline-retry" :disabled="referenceLoading" @click="loadReferences">
+        {{ referenceLoading ? 'Ładowanie…' : 'Ponów' }}
+      </button>
     </p>
 
     <CalendarWaitlistPanel />
@@ -1117,7 +1177,7 @@ function handleError(caught: unknown): void {
         </section>
       </aside>
 
-      <section class="calendar-card">
+      <section class="calendar-card" :aria-busy="loading" data-testid="calendar-card">
         <div class="calendar-toolbar">
           <label class="calendar-student-filter">Kursant
             <select
@@ -1215,11 +1275,15 @@ function handleError(caught: unknown): void {
           </div>
         </div>
 
-        <div
-          v-if="loading"
-          class="calendar-state"
-        >
+        <div v-if="calendarLoadError" class="calendar-state calendar-error-state" role="alert" data-testid="calendar-load-error">
+          <p>{{ calendarLoadError }}</p>
+          <button type="button" class="button primary" @click="loadEvents">Spróbuj ponownie</button>
+        </div>
+        <div v-else-if="loading" class="calendar-state" role="status" aria-live="polite" data-testid="calendar-loading">
           Ładowanie kalendarza…
+        </div>
+        <div v-else-if="eventsLoaded && filteredEvents.length === 0" class="calendar-state" role="status" data-testid="calendar-empty-state">
+          Brak wpisów w tym okresie. Zmień filtry lub dodaj wydarzenie.
         </div>
 
         <template v-else-if="view === 'month'">
@@ -1228,6 +1292,14 @@ function handleError(caught: unknown): void {
               v-for="label in WEEKDAY_LABELS"
               :key="label"
             >{{ label }}</span>
+          </div>
+          <div class="mobile-month-agenda" data-testid="mobile-month-agenda">
+            <section v-for="day in mobileMonthDays" :key="day.key" class="mobile-agenda-day">
+              <header><strong>{{ day.key }}</strong><button type="button" @click="openCreate(day.date)">＋ Dodaj</button></header>
+              <button v-for="item in day.items" :key="`${item.source_kind}-${item.source_id}`" type="button" class="mobile-agenda-item" @click="isFormalLesson(item) ? openLesson(item) : undefined">
+                <span>{{ eventMeta(item) }}</span><strong>{{ eventLabel(item) }}</strong><small>{{ eventDetails(item) }}</small>
+              </button>
+            </section>
           </div>
           <div class="month-grid">
             <div
@@ -2441,10 +2513,20 @@ function handleError(caught: unknown): void {
 .daily-plan-empty { padding:24px !important; text-align:center !important; color:#6b7280; }
 .daily-plan-footer { margin-top:18px; }
 
-.calendar-state {
+ .calendar-state {
   padding: 48px;
   text-align: center;
 }
+
+.inline-retry { margin-left: 8px; border: 0; background: transparent; color: #6c550b; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.calendar-error-state p { margin: 0 0 12px; }
+.mobile-month-agenda { display: none; }
+.mobile-agenda-day { margin: 8px 0; padding: 10px; border: 1px solid #e5e7eb; border-radius: 10px; }
+.mobile-agenda-day > header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.mobile-agenda-day > header button { min-height:40px; padding:6px 10px; border:1px solid #e5e7eb; border-radius:8px; background:#fff; }
+.mobile-agenda-item { display:grid; gap:4px; width:100%; min-height:48px; margin-top:6px; padding:9px; border:0; border-left:3px solid #d3a51f; border-radius:7px; background:#faf8ef; color:inherit; text-align:left; }
+.mobile-agenda-item span,.mobile-agenda-item small { color:#6b7280; font-size:12px; }
+
 
 .day-view {
   padding: 18px;
@@ -2637,6 +2719,8 @@ function handleError(caught: unknown): void {
     grid-template-columns: 1fr;
   }
 
+  .month-grid, .weekday-row { display: none; }
+  .mobile-month-agenda { display: block; padding: 8px 12px 16px; }
   .month-day {
     min-height: 96px;
     padding: 4px;
@@ -2650,6 +2734,17 @@ function handleError(caught: unknown): void {
     grid-template-columns: 1fr;
     min-height: auto;
   }
+
+  .calendar-toolbar { gap: 12px; }
+  .period-nav, .view-switch { width: 100%; overflow-x: auto; padding-bottom: 4px; }
+  .period-nav button, .view-switch button { min-height: 44px; flex: 0 0 auto; }
+  .calendar-student-filter, .calendar-search, .calendar-status-filter { width: 100%; }
+  .calendar-student-filter select, .calendar-search input, .calendar-status-filter select { width: 100%; min-height: 44px; }
+  .availability-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .availability-actions .button { min-height: 44px; }
+  .day-agenda-item { grid-template-columns: 1fr; gap: 8px; }
+  .event-drawer { padding: 16px; }
+
 
   .instructor-week-board {
     grid-auto-columns: minmax(240px, 82vw);
