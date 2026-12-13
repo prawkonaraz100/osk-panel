@@ -95,7 +95,12 @@ async function generatePreview(): Promise<void> {
       }),
     })
     preview.value = data
-    selectedIds.value = data.candidates.filter(candidate => candidate.available).slice(0, 4).map(candidate => candidate.id)
+    const defaults: Candidate[] = []
+    for (const candidate of data.candidates.filter(item => item.available)) {
+      if (defaults.length >= 4) break
+      if (defaults.every(item => candidate.starts_at >= item.ends_at || candidate.ends_at <= item.starts_at)) defaults.push(candidate)
+    }
+    selectedIds.value = defaults.map(candidate => candidate.id)
     notice.value = 'Podgląd jest tymczasowy. Żadne jazdy ani rezerwacje nie zostały zapisane.'
   } catch (cause) {
     failure(cause)
@@ -105,6 +110,16 @@ async function generatePreview(): Promise<void> {
 }
 function toggleCandidate(id: string, checked: boolean): void {
   if (checked) {
+    const candidate = preview.value?.candidates.find(item => item.id === id)
+    const overlaps = candidate && selectedIds.value.some(selectedId => {
+      const selected = preview.value?.candidates.find(item => item.id === selectedId)
+      return selected !== undefined && candidate.starts_at < selected.ends_at && candidate.ends_at > selected.starts_at
+    })
+    if (overlaps) {
+      error.value = 'Wybrane propozycje nie mogą nakładać się w czasie.'
+      return
+    }
+    error.value = ''
     if (selectedIds.value.length < 12 && !selectedIds.value.includes(id)) selectedIds.value = [...selectedIds.value, id]
   } else {
     selectedIds.value = selectedIds.value.filter(value => value !== id)
