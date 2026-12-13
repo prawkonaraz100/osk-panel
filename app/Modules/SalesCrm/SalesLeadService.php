@@ -7,6 +7,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,6 +18,96 @@ final class SalesLeadService
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly AtomicAuditOutbox $auditOutbox,
     ) {}
+
+    /** @return array<string,mixed> */
+    public function contactQueue(
+        string $sessionId,
+        string $period,
+        string $scope,
+        ?string $date,
+        ?string $assignee,
+        int $page,
+        int $perPage,
+    ): array {
+        $organization = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'sales_leads.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'sales_lead_tasks.view');
+        $timezone = (string) DB::table('organizations')->where('id', $organization)->value('timezone');
+        $now = CarbonImmutable::now($timezone);
+
+        $leads = DB::table('sales_leads as l')->where('l.organization_id', $organization)
+            ->whereNull('l.archived_at')->whereIn('l.status', ['new', 'contacted', 'qualified', 'offer_sent'])
+            ->select(['l.id as lead_id', 'l.first_name', 'l.last_name', 'l.status as lead_status']);
+        $tasks = (clone $leads)->join('sales_lead_tasks as t', function ($join): void {
+            $join->on('t.organization_id', '=', 'l.organization_id')->on('t.sales_lead_id', '=', 'l.id');
+        })->where('t.status', 'open')
+            ->addSelect(['t.id as task_id', 't.title', 't.due_at', 't.assigned_membership_id']);
+
+        // Suppress a matching lead reminder before narrowing to one employee.
+        // A distinct appointment remains visible, even when the lead also has tasks.
+        $reminders = $leads->selectRaw('NULL AS task_id, NULL AS title, l.next_follow_up_at AS due_at, l.assigned_membership_id')
+            ->whereNotExists(function (Builder $other): void {
+                $other->selectRaw('1')->from('sales_lead_tasks as o')
+                    ->whereColumn('o.organization_id', 'l.organization_id')
+                    ->whereColumn('o.sales_lead_id', 'l.id')->where('o.status', 'open')
+                    ->where(function (Builder $same): void {
+                        $same->whereNull('l.next_follow_up_at')->orWhereColumn('o.due_at', 'l.next_follow_up_at');
+                    });
+            });
+        $queue = DB::query()->fromSub($tasks->unionAll($reminders), 'work');
+        if ($scope === 'mine') {
+            $queue->where('assigned_membership_id', $actor['id']);
+        } elseif ($scope === 'unassigned') {
+            $queue->whereNull('assigned_membership_id');
+        } elseif ($assignee !== null) {
+            $queue->where('assigned_membership_id', $assignee);
+        }
+
+        if ($period === 'unplanned') {
+            $queue->whereNull('due_at');
+        } elseif ($period === 'overdue') {
+            $queue->where('due_at', '<', $now->toIso8601String());
+        } elseif ($period === 'today' || $period === 'day') {
+            $start = $period === 'day' ? CarbonImmutable::parse($date, $timezone)->startOfDay() : $now->startOfDay();
+            $queue->where('due_at', '>=', $start->toIso8601String())
+                ->where('due_at', '<', $start->addDay()->toIso8601String());
+        } elseif ($period === 'upcoming') {
+            $queue->where('due_at', '>=', $now->toIso8601String());
+            if ($date !== null) {
+                $queue->where('due_at', '<', CarbonImmutable::parse($date, $timezone)->startOfDay()->addDay()->toIso8601String());
+            }
+        }
+
+        $total = (clone $queue)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+        $items = $queue->orderByRaw('due_at ASC NULLS LAST')->orderBy('lead_id')->orderBy('task_id')
+            ->forPage($page, $perPage)->get();
+        $data = [];
+        foreach ($items as $item) {
+            $due = $item->due_at === null ? null : CarbonImmutable::parse($item->due_at);
+            $data[] = [
+                'lead_id' => $item->lead_id,
+                'first_name' => $item->first_name,
+                'last_name' => $item->last_name,
+                'lead_status' => $item->lead_status,
+                'task_id' => $item->task_id,
+                'title' => $item->title,
+                'due_at' => $due?->toIso8601String(),
+                'overdue' => $due !== null && $due->lt($now),
+                'assigned_membership_id' => $item->assigned_membership_id,
+                'mine' => $item->assigned_membership_id === $actor['id'],
+            ];
+        }
+
+        return [
+            'data' => $data,
+            'meta' => [
+                'page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => $lastPage,
+                'timezone' => $timezone, 'as_of' => $now->toIso8601String(),
+            ],
+        ];
+    }
 
     /**
      * @param  list<string>  $statuses

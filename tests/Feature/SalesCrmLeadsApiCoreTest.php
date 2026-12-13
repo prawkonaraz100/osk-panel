@@ -341,6 +341,86 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
     }
 
+    public function test_contact_queue_merges_same_instant_only_and_applies_scope_before_pagination(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        $colleague = FoundationSchema::member($actor['organization_id']);
+        foreach ([$actor, $other] as $user) {
+            foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_leads.transition', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+                FoundationSchema::grant($user['membership_id'], $permission, ['organization']);
+            }
+        }
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        $service = app(SalesLeadService::class);
+        $session = ['auth_session_id' => $actor['session_id']];
+        $base = '/api/v1/sales/leads?contact_queue=';
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ewa', 'last_name' => 'Plan', 'phone' => '500111222',
+            'assigned_membership_id' => $actor['membership_id'],
+            'next_follow_up_at' => '2030-03-31T00:00:00+01:00',
+        ], (string) Str::uuid7());
+        $unplanned = $service->create($actor['session_id'], [
+            'first_name' => 'Jan', 'last_name' => 'Bez planu', 'phone' => '500111223',
+        ], (string) Str::uuid7());
+        $task = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Kontakt', 'assigned_membership_id' => $colleague, 'due_at' => '2030-03-30T23:00:00Z',
+        ], (string) Str::uuid7());
+        $later = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Oferta', 'assigned_membership_id' => $actor['membership_id'], 'due_at' => '2030-04-01T00:00:00+02:00',
+        ], (string) Str::uuid7());
+
+        $this->withSession($session)->getJson($base.'all&per_page=1')->assertOk()
+            ->assertJsonPath('meta.total', 3)->assertJsonPath('meta.last_page', 3)
+            ->assertJsonPath('data.0.task_id', $task['id'])->assertJsonMissingPath('data.0.phone');
+        $this->withSession($session)->getJson($base.'all&per_page=1&page=2')->assertOk()->assertJsonPath('data.0.task_id', $later['id']);
+        $this->withSession($session)->getJson($base.'all&queue_scope=mine')->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.task_id', $later['id']);
+        $this->withSession($session)->getJson($base.'day&queue_date=2030-03-31')->assertOk()
+            ->assertJsonPath('meta.timezone', 'Europe/Warsaw')->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.task_id', $task['id']);
+        $this->withSession($session)->getJson($base.'unplanned&queue_scope=unassigned')->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.lead_id', $unplanned['id']);
+        $this->withSession($session)->getJson($base.'all&assigned_membership_id='.$colleague)->assertOk()->assertJsonPath('meta.total', 1);
+        $this->withSession($session)->getJson($base.'day')->assertUnprocessable();
+        $this->withSession($session)->getJson($base.'day&queue_date=2030-02-31')->assertUnprocessable();
+        $this->withSession(['auth_session_id' => $other['session_id']])->getJson($base.'all')->assertOk()->assertJsonPath('meta.total', 0);
+
+        $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
+        $this->withSession($session)->getJson($base.'day&queue_date=2030-03-31')->assertOk()
+            ->assertJsonPath('data.0.task_id', null)->assertJsonPath('data.0.mine', true);
+        $service->transition($actor['session_id'], $lead['id'], 'withdrawn', 'requested_no_contact', (string) Str::uuid7(), '"v1"');
+        $this->withSession($session)->getJson($base.'all')->assertOk()->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.lead_id', $unplanned['id']);
+        foreach (['sales_lead_tasks.view', 'sales_leads.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, []);
+            $this->withSession($session)->getJson($base.'all')->assertForbidden();
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+    }
+
+    public function test_contact_queue_today_and_overdue_use_the_school_clock(): void
+    {
+        $this->travelTo(new \DateTimeImmutable('2030-10-27T00:30:00Z'), function (): void {
+            $actor = FoundationSchema::actor();
+            foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view'] as $permission) {
+                FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+            }
+            DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+            $session = ['auth_session_id' => $actor['session_id']];
+            $base = '/api/v1/sales/leads?contact_queue=';
+            foreach (['2030-10-26T23:30:00Z', '2030-10-27T22:59:59Z', '2030-10-27T23:00:00Z'] as $i => $due) {
+                app(SalesLeadService::class)->create($actor['session_id'], [
+                    'first_name' => 'Jan', 'last_name' => 'Testowy', 'phone' => '50011122'.$i,
+                    'next_follow_up_at' => $due,
+                ], (string) Str::uuid7());
+            }
+            $this->withSession($session)->getJson($base.'today')->assertOk()->assertJsonPath('meta.total', 2);
+            $this->withSession($session)->getJson($base.'overdue')->assertOk()->assertJsonPath('meta.total', 1)
+                ->assertJsonPath('data.0.overdue', true);
+            $this->withSession($session)->getJson($base.'upcoming&queue_date=2030-10-27')->assertOk()->assertJsonPath('meta.total', 1);
+        });
+    }
+
     public function test_lead_assignment_and_follow_up_tasks_are_permission_gated_tenant_scoped_and_audited(): void
     {
         $actor = FoundationSchema::actor();

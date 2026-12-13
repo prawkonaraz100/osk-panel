@@ -78,6 +78,7 @@ paths:
     get:
       tags: [SalesCRM]
       operationId: salesLeadsList
+      description: Optional contact_queue uses active leads, open tasks and distinct follow-up times. Requires both sales_leads.view and sales_lead_tasks.view. Queue filters are independent of register filters.
       x-requirement-id: sales.leads.list
       x-permission: sales_leads.view
       x-runtime-status: implemented
@@ -85,6 +86,12 @@ paths:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/Page' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/PerPage' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/Search' }
+        - { name: contact_queue, in: query, schema: { type: string, enum: [all, today, overdue, day, upcoming, unplanned] } }
+        - { name: queue_scope, in: query, schema: { type: string, enum: [team, mine, unassigned], default: team } }
+        - name: queue_date
+          in: query
+          description: Required for day and optional inclusive upper bound for upcoming in the organization timezone.
+          schema: { type: string, format: date }
         - name: status
           in: query
           schema: { type: array, items: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] } }
@@ -106,8 +113,19 @@ paths:
                 type: object
                 required: [data, meta]
                 properties:
-                  data: { type: array, items: { $ref: '#/components/schemas/SalesLead' } }
-                  meta: { $ref: '../openapi-components-v1.yaml#/components/schemas/PaginationMeta' }
+                  data:
+                    type: array
+                    items:
+                      anyOf:
+                        - { $ref: '#/components/schemas/SalesLead' }
+                        - { $ref: '#/components/schemas/SalesContactQueueItem' }
+                  meta:
+                    allOf:
+                      - { $ref: '../openapi-components-v1.yaml#/components/schemas/PaginationMeta' }
+                      - type: object
+                        properties:
+                          timezone: { type: string, description: Organization IANA timezone for queue responses }
+                          as_of: { type: string, format: date-time }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
     post:
       tags: [SalesCRM]
@@ -332,6 +350,20 @@ paths:
 
 components:
   schemas:
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
     SalesLead:
       type: object
       required: [id, first_name, last_name, status, version, created_at, updated_at]

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
+import SalesContactQueue from './SalesContactQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
 
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
@@ -36,6 +37,9 @@ const categoryFilter = ref('')
 const contactChannelFilter = ref('')
 const createdFromFilter = ref(''), createdToFilter = ref('')
 const reportOpen = ref(false)
+const queueOpen = ref(false)
+const queueRevision = ref(0)
+const detailPanel = ref<HTMLElement | null>(null)
 const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
@@ -170,6 +174,7 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   total.value = result.data.meta.total
   lastListRefresh.value = new Date(now.value).toISOString()
   listRefreshFailed.value = false
+  queueRevision.value++
   if (firstLoad) {
     initialQuery = undefined
     await loadLookups()
@@ -290,7 +295,12 @@ async function retryTasks(): Promise<void> {
 }
 type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
 const failedSelection = ref<LeadSelection | null>(null)
-function selectLead(lead: LeadSelection): void {
+function openQueuedLead(lead: LeadSelection): void {
+  if (busy.value) return
+  showAllTasks()
+  selectLead(lead, true)
+}
+function selectLead(lead: LeadSelection, focus = false): void {
   void run(async () => {
     failedSelection.value = null
     selected.value = null
@@ -298,6 +308,10 @@ function selectLead(lead: LeadSelection): void {
     formOpen.value = false
     try {
       await refreshDetail(lead.id)
+      if (focus) {
+        await nextTick()
+        detailPanel.value?.focus()
+      }
     } catch (caught: unknown) {
       failedSelection.value = { id: lead.id, first_name: lead.first_name, last_name: lead.last_name }
       throw caught
@@ -597,6 +611,22 @@ async function retryLookup(key: Lookup): Promise<void> {
         >
           {{ reportOpen ? 'Ukryj raport sprzedaży' : 'Pokaż raport sprzedaży' }}
         </button>
+        <button
+          v-if="can('sales_lead_tasks.view')"
+          type="button"
+          class="button ghost"
+          :aria-expanded="queueOpen"
+          @click="queueOpen = !queueOpen"
+        >
+          {{ queueOpen ? 'Ukryj kolejkę kontaktów' : 'Kolejka kontaktów' }}
+        </button>
+        <SalesContactQueue
+          v-if="queueOpen && can('sales_lead_tasks.view')"
+          :members="members"
+          :busy="busy"
+          :revision="queueRevision"
+          @open="openQueuedLead"
+        />
         <SalesReportPanel
           v-if="reportOpen && can('sales_lead_tasks.view')"
           :labels="labels"
@@ -1161,7 +1191,9 @@ async function retryLookup(key: Lookup): Promise<void> {
         </section>
         <section
           v-if="selected"
+          ref="detailPanel"
           class="sales-card"
+          tabindex="-1"
           aria-label="Szczegóły leada"
         >
           <h2>

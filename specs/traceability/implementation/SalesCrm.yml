@@ -618,3 +618,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_sales_http_isolates_schools_even_after_session_membership_changes
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/api/paths/sales-crm-leads.yaml
+    requirement: Office contact queue with organization calendar, stable pagination and exact-instant deduplication
+    domain_data: existing open sales_lead_tasks and active sales_leads in the current organization
+    api_use_case: sales.leads.list contact_queue
+    permission: sales_leads.view and sales_lead_tasks.view with the existing directory and command permissions
+    ui: resources/js/modules/SalesCrm/SalesContactQueue.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED

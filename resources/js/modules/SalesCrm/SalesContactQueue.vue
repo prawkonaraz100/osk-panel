@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
+import { api, ApiError } from '../ResourcesCore/api'
+
+type Item = {
+  lead_id: string
+  first_name: string
+  last_name: string
+  task_id: string | null
+  title: string | null
+  due_at: string | null
+  overdue: boolean
+  mine: boolean
+  assigned_membership_id: string | null
+}
+type Result = {
+  data: Item[]
+  meta: { page: number; last_page: number; total: number; timezone: string; as_of: string }
+}
+const props = defineProps<{ members: { id: string; label: string }[]; busy: boolean; revision: number }>()
+const emit = defineEmits<{ open: [lead: { id: string; first_name: string; last_name: string }] }>()
+const period = ref('all')
+const owner = ref('team')
+const date = ref('')
+const result = ref<Result | null>(null)
+const loading = ref(false)
+const error = ref('')
+let sequence = 0
+
+function assignee(item: Item): string {
+  if (!item.assigned_membership_id) return 'Bez przypisania'
+  const name = props.members.find(member => member.id === item.assigned_membership_id)?.label
+  return name || (item.mine ? 'Ja' : 'Przypisany pracownik')
+}
+function format(value: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(value))
+}
+async function load(page = 1): Promise<void> {
+  const request = ++sequence
+  error.value = ''
+  result.value = null
+  loading.value = false
+  if (period.value === 'day' && !date.value) return
+  const params = new URLSearchParams({ contact_queue: period.value, page: String(page), per_page: '20' })
+  if (['team', 'mine', 'unassigned'].includes(owner.value)) params.set('queue_scope', owner.value)
+  else params.set('assigned_membership_id', owner.value)
+  if (date.value && ['day', 'upcoming'].includes(period.value)) params.set('queue_date', date.value)
+  loading.value = true
+  try {
+    const response = await api<Result>('/api/v1/sales/leads?' + params.toString())
+    if (request === sequence) result.value = response.data
+  } catch (caught: unknown) {
+    if (request !== sequence) return
+    error.value = caught instanceof ApiError && caught.status === 403
+      ? 'Brak dostępu do leadów lub zadań.'
+      : 'Nie udało się pobrać kolejki. Sprawdź datę i spróbuj ponownie.'
+  } finally {
+    if (request === sequence) loading.value = false
+  }
+}
+watch([period, owner, date], () => { void load() })
+watch(() => props.revision, () => { void load(result.value?.meta.page ?? 1) })
+onMounted(() => { void load() })
+</script>
+
+<template>
+  <section
+    class="sales-card contact-queue"
+    aria-label="Kolejka kontaktów"
+  >
+    <h2>Kalendarz kontaktów</h2>
+    <p>Otwarte zapytania ze wszystkich stron listy. Gdy termin zadania pokrywa się z datą kontaktu, widzisz tylko zadanie.</p>
+    <div class="queue-controls">
+      <label>Termin kontaktu
+        <select v-model="period">
+          <option value="all">
+            Wszystkie
+          </option>
+          <option value="today">
+            Dzisiaj
+          </option>
+          <option value="overdue">
+            Po terminie
+          </option>
+          <option value="upcoming">
+            Nadchodzące
+          </option>
+          <option value="day">
+            Wybrany dzień
+          </option>
+          <option value="unplanned">
+            Bez planu
+          </option>
+        </select>
+      </label>
+      <label v-if="period === 'day' || period === 'upcoming'">
+        {{ period === 'day' ? 'Dzień kontaktu' : 'Do dnia włącznie' }}
+        <input
+          v-model="date"
+          type="date"
+        >
+      </label>
+      <label>Zakres kolejki
+        <select v-model="owner">
+          <option value="team">
+            Cały zespół
+          </option>
+          <option value="mine">
+            Moje
+          </option>
+          <option value="unassigned">
+            Bez przypisania
+          </option>
+          <option
+            v-for="member in members"
+            :key="member.id"
+            :value="member.id"
+          >
+            {{ member.label }}
+          </option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="loading || busy"
+        @click="load(result?.meta.page ?? 1)"
+      >
+        Odśwież kolejkę
+      </button>
+    </div>
+    <p v-if="period === 'day' && !date">
+      Wybierz dzień kontaktu.
+    </p>
+    <p v-if="loading">
+      Pobieranie kolejki…
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <template v-if="result">
+      <p aria-live="polite">
+        Pozycje: {{ result.meta.total }} · stan na {{ format(result.meta.as_of, result.meta.timezone) }} · {{ result.meta.timezone }}
+      </p>
+      <p v-if="!result.data.length">
+        Brak kontaktów w tym zakresie.
+      </p>
+      <ol v-else>
+        <li
+          v-for="item in result.data"
+          :key="item.task_id ?? item.lead_id"
+        >
+          <div>
+            <strong>{{ item.due_at ? format(item.due_at, result.meta.timezone) : 'Bez planu' }}</strong>
+            <span v-if="item.overdue"> · Po terminie</span>
+            <div>{{ item.title ?? (item.due_at ? 'Następny kontakt' : 'Ustal termin kontaktu') }}</div>
+          </div>
+          <span>{{ item.task_id ? 'Wykonawca' : 'Opiekun' }}: {{ assignee(item) }}</span>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="emit('open', { id: item.lead_id, first_name: item.first_name, last_name: item.last_name })"
+          >
+            Otwórz · {{ item.first_name }} {{ item.last_name }}
+          </button>
+        </li>
+      </ol>
+      <div
+        v-if="result.meta.last_page > 1"
+        class="queue-controls"
+      >
+        <button
+          type="button"
+          :disabled="result.meta.page === 1"
+          @click="load(result.meta.page - 1)"
+        >
+          Poprzednia
+        </button>
+        Strona {{ result.meta.page }} z {{ result.meta.last_page }}
+        <button
+          type="button"
+          :disabled="result.meta.page === result.meta.last_page"
+          @click="load(result.meta.page + 1)"
+        >
+          Następna
+        </button>
+      </div>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.contact-queue { margin: 1rem 0; }
+.queue-controls, li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+label { display: grid; gap: .25rem; }
+select, input { padding: .5rem; border: 1px solid #aebac8; border-radius: .4rem; }
+ol { padding: 0; }
+li { padding: .75rem 0; border-top: 1px solid #dae2eb; justify-content: space-between; overflow-wrap: anywhere; }
+li > div { flex: 1 1 16rem; }
+</style>
