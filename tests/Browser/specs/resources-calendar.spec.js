@@ -1557,7 +1557,8 @@ test('theory completion replay with the same idempotency key credits theory minu
 test('weekly instructor planner groups lessons by instructor and starts a prefilled quick lesson from a day lane', async ({ page }) => {
   const fixture = await calendarFixture(page, 'instructor-week-planner')
   await createLesson(page, fixture, 'Zajęty termin instruktora', '08:00')
-  await page.locator('.filter-section').filter({ hasText: 'Rodzaje' }).getByRole('checkbox').nth(1).uncheck()
+  const drivingLessonFilter = page.locator('.filter-section').filter({ hasText: 'Rodzaje' }).getByRole('checkbox').nth(1)
+  await drivingLessonFilter.uncheck()
   await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
 
   const board = page.getByTestId('instructor-week-board')
@@ -1597,5 +1598,8 @@ test('weekly instructor planner groups lessons by instructor and starts a prefil
     status: 'planned',
   })
   await expect(dialog).toHaveCount(0)
+  // The disabled type filter must continue hiding driving lessons, including the new one.
+  await expect(column.getByText('Jazda z grafiku instruktora')).toHaveCount(0)
+  await drivingLessonFilter.check()
   await expect(column.getByText('Jazda z grafiku instruktora')).toBeVisible()
 })
