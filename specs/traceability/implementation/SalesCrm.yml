@@ -610,3 +610,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
     acceptance_test: SalesCrmLeadsApiCoreTest.test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership
     status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + specs/api/paths/sales-crm-leads.yaml
+    requirement: A01 isolate lead operations, preferred locations, dictionaries and reports across schools
+    domain_data: existing leads, students, tasks, locations and active memberships
+    api_use_case: sales lead and task commands, reads and reporting
+    permission: existing organization scopes
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest.test_sales_http_isolates_schools_even_after_session_membership_changes
+    status: IMPLEMENTED
