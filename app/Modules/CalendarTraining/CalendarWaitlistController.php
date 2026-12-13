@@ -367,8 +367,8 @@ final class CalendarWaitlistController
                     ->from('driving_categories')
                     ->where('driving_categories.id', $categoryId)
                     ->where('driving_categories.active', true)
-                    ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date")
-                    ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date");
+                    ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
+                    ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date)");
             })
             ->whereExists(function ($instructor) use ($organizationId, $categoryId): void {
                 $instructor->selectRaw('1')

@@ -97,6 +97,47 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
     }
 
+    public function test_waitlist_suggestions_reject_instructor_category_mismatch(): void
+    {
+        $fixture = $this->fixture();
+        $otherInstructor = app(StaffService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'email' => 'waitlist.other.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+                'first_name' => 'Piotr',
+                'last_name' => 'Instruktor',
+                'staff_type_codes' => ['Instructor'],
+                'category_ids' => [(string) DB::table('driving_categories')->where('code', 'C')->value('id')],
+                'location_ids' => [],
+            ],
+            (string) Str::uuid7(),
+        );
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'instructor_id' => $otherInstructor['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+            ],
+            (string) Str::uuid7(),
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated()
+            ->json();
+
+        $this->office($fixture['actor']['session_id'])
+            ->getJson("/api/v1/calendar/waitlist/{$entry['id']}/suggestions")
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$entry['id']}/offer", ['slot_id' => $slot['id']])
+            ->assertStatus(409);
+    }
+
     public function test_waitlist_routes_are_default_deny_without_calendar_management_grant(): void
     {
         $actor = FoundationSchema::actor();
