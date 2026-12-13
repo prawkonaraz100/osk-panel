@@ -54,9 +54,13 @@ final class CalendarWaitlistController
         $input = $this->validate($request, [
             'student_id' => ['required', 'uuid'],
             'preferred_from' => ['sometimes', 'nullable', 'date'],
-            'preferred_until' => ['sometimes', 'nullable', 'date', 'after:preferred_from'],
+            'preferred_until' => ['sometimes', 'nullable', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
+        if (($input['preferred_from'] ?? null) !== null && ($input['preferred_until'] ?? null) !== null
+            && Carbon::parse((string) $input['preferred_until'])->lessThanOrEqualTo(Carbon::parse((string) $input['preferred_from']))) {
+            throw ValidationException::withMessages(['preferred_until' => ['Koniec preferowanego zakresu musi przypadać po jego początku.']]);
+        }
 
         return DB::transaction(function () use ($membership, $input, $request): JsonResponse {
             $student = DB::table('students')
@@ -113,7 +117,7 @@ final class CalendarWaitlistController
             if ($entry->status !== 'waiting') {
                 throw ValidationException::withMessages(['status' => ['Można edytować wyłącznie zgłoszenie oczekujące.']]);
             }
-            $preferredFrom = $input['preferred_from'] ?? $entry->preferred_from;
+            $preferredFrom = array_key_exists('preferred_from', $input) ? $input['preferred_from'] : $entry->preferred_from;
             $preferredUntil = array_key_exists('preferred_until', $input) ? $input['preferred_until'] : $entry->preferred_until;
             if ($preferredFrom !== null && $preferredUntil !== null
                 && Carbon::parse((string) $preferredUntil)->lessThanOrEqualTo(Carbon::parse((string) $preferredFrom))) {
