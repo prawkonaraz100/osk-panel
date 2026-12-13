@@ -2118,5 +2118,5 @@ test('calendar empty state and role views are keyboard operable on mobile', asyn
   await student.focus()
   await page.keyboard.press('Space')
   await expect(student).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('heading', { name: 'Widok tygodnia kursanta' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Brak wydarzeń w tym okresie' })).toBeVisible()
 })
