@@ -964,6 +964,11 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $after = $snapshot();
             if ($method === 'POST') {
                 $send()->assertStatus($status)->assertExactJson($response->json());
+                if (preg_match('~/leads/[^/]+/(assign|transitions|tasks)$~', $url, $route)) {
+                    $different = '/api/v1/sales/leads/'.Str::uuid7().'/'.$route[1];
+                    $this->withSession($session)->postJson($different, $body, $headers)
+                        ->assertStatus(409)->assertJsonPath('error.code', 'IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD');
+                }
             }
             foreach ($rights as $permission) {
                 $grant = DB::table('membership_permissions')->where('membership_id', $member)->where('permission_code', $permission);
