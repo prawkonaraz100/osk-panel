@@ -37,8 +37,12 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
 </script>
 
 <template>
+  <RegistrationWorkspace v-if="isRegistrationRoute" />
+  <AuthWorkspace v-else-if="isAuthRoute" />
+  <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
+  <DashboardWorkspace v-else-if="isDashboardRoute" />
   <main
-    v-if="officeContextChanged"
+    v-else-if="officeContextChanged"
     class="workspace"
   >
     <section class="table-card">
@@ -54,10 +58,6 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
       </a>
     </section>
   </main>
-  <RegistrationWorkspace v-else-if="isRegistrationRoute" />
-  <AuthWorkspace v-else-if="isAuthRoute" />
-  <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
-  <DashboardWorkspace v-else-if="isDashboardRoute" />
   <SalesCrmWorkspace v-else-if="isSalesRoute" />
   <PurchaseHistoryWorkspace v-else-if="isPurchaseHistoryRoute" />
   <OrganizationExpensesWorkspace v-else-if="isOrganizationExpensesRoute" />
