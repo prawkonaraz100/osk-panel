@@ -420,11 +420,12 @@ test('student course training lifecycle records attendance and credits practical
   const hoursPath = '/api/v1/course-enrollments/' + courseId + '/training-hours'
   const attemptsPath = '/api/v1/course-enrollments/' + courseId + '/internal-exam-attempts'
   await page.route(url => url.pathname === hoursPath, route => route.abort('failed'), { times: 1 })
-  await page.route(url => url.pathname === attemptsPath, route => route.fulfill({ json: [
+  let examRows = [
     { exam_part: 'theory', status: 'failed' },
     { exam_part: 'theory', status: 'passed' },
     { exam_part: 'practical', status: 'failed' },
-  ] }))
+  ]
+  await page.route(url => url.pathname === attemptsPath, route => route.fulfill({ json: examRows }))
   await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
   const summary = page.getByRole('region', { name: 'Realizacja kursu' })
   await expect(summary).toContainText('Nie udało się pobrać godzin szkolenia.')
@@ -435,7 +436,35 @@ test('student course training lifecycle records attendance and credits practical
   await expect(summary).toContainText('Pozostało: 29 godz. 0 min')
   await expect(summary).toContainText('Pozostało: 22 godz. 30 min')
   await expect(summary.getByRole('alert')).toHaveCount(0)
+  await expect(summary).toContainText('Teoria — Zdany · Próby: 2')
+  await expect(summary).toContainText('Ostatnia próba: Niezdany')
+  await expect(summary).toContainText('Praktyka — Niezdany')
+  await expect(summary).toContainText('Do zdania według statusów prób: Praktyka')
 
+  async function reopenWith(rows) {
+    examRows = rows
+    await page.reload()
+    await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  }
+
+  await reopenWith([
+    { exam_part: 'theory', status: 'invalidated' },
+    { exam_part: 'practical', status: 'in_progress' },
+    { exam_part: 'practical', status: 'failed' },
+  ])
+  await expect(summary).toContainText('Teoria — Unieważniony · Próby: 1 · Zdane: 0 · Niezdane: 0')
+  await expect(summary).toContainText('Praktyka — W toku · Próby: 2 · Zdane: 0 · Niezdane: 1')
+  await expect(summary).toContainText('Do zdania według statusów prób: Teoria, Praktyka')
+  await reopenWith([{ exam_part: 'practical', status: 'technical_abort' }])
+  await expect(summary).toContainText('Teoria — Brak podejścia · Próby: 0')
+  await expect(summary).toContainText('Praktyka — Przerwany technicznie')
+  await reopenWith([
+    { exam_part: 'theory', status: 'passed' },
+    { exam_part: 'practical', status: 'passed' },
+    { exam_part: 'practical', status: 'failed' },
+  ])
+  await expect(summary).toContainText('Praktyka — Zdany · Próby: 2 · Zdane: 1 · Niezdane: 1')
+  await expect(summary).toContainText('Do zdania według statusów prób: brak')
 })
 
 

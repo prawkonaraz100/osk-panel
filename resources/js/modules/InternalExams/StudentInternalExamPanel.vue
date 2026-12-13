@@ -492,6 +492,8 @@ function statusLabel(value: string): string {
     created: 'Utworzony',
     in_progress: 'W toku',
     finished: 'Zakończony',
+    invalidated: 'Unieważniony',
+    technical_abort: 'Przerwany technicznie',
     technical_aborted: 'Przerwany technicznie',
   }[value] ?? value
 }

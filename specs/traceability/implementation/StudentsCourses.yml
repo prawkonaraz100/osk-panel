@@ -127,7 +127,7 @@ changed_scope:
     api_use_case: existing course training-hours, requirements and internal-exam-attempts projections
     permission: existing training_sessions.view and exams.view with independent server scope checks
     ui: resources/js/modules/StudentsCourses/CourseProgressSummary.vue
-    acceptance_test: tests/Browser/specs/organization-student-course.spec.js real practical credit and synthetic exam projection with hour retry
+    acceptance_test: tests/Browser/specs/organization-student-course.spec.js real practical credit and synthetic exam states, retained pass, remaining parts and hour retry
     status: IMPLEMENTED
   - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
     requirement: Filter active courses with a required internal exam part lacking passing evidence
