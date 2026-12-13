@@ -432,7 +432,8 @@ test('student course training lifecycle records attendance and credits practical
     { exam_part: 'theory', status: 'passed', has_passing_evidence: true },
     { exam_part: 'practical', status: 'failed' },
   ]
-  await page.route(url => url.pathname === attemptsPath, route => route.fulfill({ json: examRows }))
+  const matchAttempts = url => url.pathname === attemptsPath
+  await page.route(matchAttempts, route => route.fulfill({ json: examRows }))
   await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
   const summary = page.getByRole('region', { name: 'Realizacja kursu' })
   await expect(summary).toContainText('Nie udało się pobrać godzin szkolenia.')
@@ -479,6 +480,26 @@ test('student course training lifecycle records attendance and credits practical
   ])
   await expect(summary).toContainText('Praktyka — Zdany · Próby: 2 · Zdane: 1 · Niezdane: 1')
   await expect(summary).toContainText('Pozostałe wymagane części egzaminu: brak')
+
+  await page.unroute(matchAttempts)
+  await page.goto('/kursanci')
+  await page.getByRole('button', { name: 'Raport postępów' }).click()
+  const report = page.getByRole('region', { name: 'Raport postępów' })
+  await expect(report).toContainText('Praktyka · 1 godz. 0 min')
+  await expect(report).toContainText('pozostało 29 godz. 0 min')
+  await expect(report).toContainText('Ostatnia obecność: 12')
+  await expect(report).toContainText('Brak zaplanowanej jazdy')
+  await report.getByLabel('Etap').selectOption('practice')
+  await report.getByRole('button', { name: 'Pokaż raport' }).click()
+  await expect(report).toContainText('Brak aktywnych kursów dla wybranych filtrów.')
+  await report.getByLabel('Etap').selectOption('unassigned')
+  await report.getByLabel('Kategoria').selectOption('B')
+  await report.getByLabel('Instruktor prowadzący').selectOption(instructor)
+  await report.getByLabel('Bez zaplanowanej jazdy').check()
+  await report.getByRole('button', { name: 'Pokaż raport' }).click()
+  await report.getByRole('link', { name: /PelnyProces/ }).click()
+  await expect(page).toHaveURL(new RegExp(studentId + '\\?progress_course=' + courseId + '$'))
+  await expect(summary).toContainText('Brakuje godzin praktyki')
 })
 
 

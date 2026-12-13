@@ -888,6 +888,112 @@ final class CourseEnrollmentService
         return '"v'.(int) $course['version'].'"';
     }
 
+    /**
+     * @param  list<string>  $categories
+     * @param  list<string>  $stages
+     * @return array<string,mixed>
+     */
+    public function progressReport(
+        string $sessionId,
+        int $page,
+        int $perPage,
+        array $categories,
+        array $stages,
+        ?string $locationId,
+        ?string $instructorId,
+        bool $withoutNextLesson,
+    ): array {
+        $visibility = $this->scopeAuthorizer->visibility($sessionId, 'students.view');
+        $organizationId = $visibility['membership']['organization_id'];
+        $query = DB::table('course_enrollments as c')
+            ->join('students as s', function ($join): void {
+                $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
+            })
+            ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
+            ->where('c.organization_id', $organizationId)
+            ->whereNull('s.archived_at')
+            ->whereNull('c.cancelled_at')
+            ->whereNull('c.interrupted_at')
+            ->whereNull('c.completed_at');
+
+        foreach ([$visibility, $this->scopeAuthorizer->visibility($sessionId, 'courses.view'), $this->scopeAuthorizer->visibility($sessionId, 'exams.view')] as $scope) {
+            if (! $scope['unrestricted']) {
+                $query->whereIn('c.student_id', $scope['student_ids']);
+            }
+        }
+        $students = $this->trainingScope->reportStudentIds($sessionId);
+        if ($students !== null) {
+            $query->whereIn('c.student_id', $students);
+        }
+        if ($categories !== []) {
+            $query->whereIn('d.code', $categories);
+        }
+        if ($stages !== []) {
+            $query->whereIn('c.training_stage', $stages);
+        }
+        if ($locationId !== null) {
+            $query->where('c.location_id', $locationId);
+        }
+        if ($instructorId !== null) {
+            $query->where('c.lead_instructor_id', $instructorId);
+        }
+
+        $sessions = DB::table('training_sessions as t')
+            ->whereColumn('t.organization_id', 'c.organization_id')
+            ->whereColumn('t.course_enrollment_id', 'c.id');
+        $next = (clone $sessions)->where('t.status', 'planned')
+            ->where('t.session_type', 'practical')->where('t.starts_at', '>=', now());
+        if ($withoutNextLesson) {
+            $query->whereNotExists(clone $next);
+        }
+        $total = (clone $query)->count();
+        $last = $sessions->join('training_session_attendance as a', function ($join): void {
+            $join->on('a.organization_id', '=', 't.organization_id')->on('a.training_session_id', '=', 't.id');
+        })->where('t.status', 'completed')->where('a.status', 'present')
+            ->whereNotNull('a.confirmed_at')->whereNotNull('a.confirmed_by_user_id');
+
+        $query->select(['c.*', 's.first_name', 's.last_name', 'd.code as category'])
+            ->selectSub($next->selectRaw('min(t.starts_at)'), 'next_lesson')
+            ->selectSub($last->selectRaw('max(t.starts_at)'), 'last_attendance');
+        foreach (['theory', 'practical'] as $part) {
+            $query->selectSub(DB::table('internal_exam_attempts as e')
+                ->whereColumn('e.organization_id', 'c.organization_id')
+                ->whereColumn('e.course_enrollment_id', 'c.id')
+                ->where('e.exam_part', $part)->selectRaw('count(*)'), $part.'_attempts');
+        }
+
+        $rows = [];
+        foreach ($query->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.id')->forPage($page, $perPage)->get() as $course) {
+            try {
+                $hours = $this->assessTraining($organizationId, $course, false);
+            } catch (ResourceDomainException $error) {
+                if ($error->machineCode !== 'RESOURCE_VERSION_CONFLICT') {
+                    throw $error;
+                }
+                $hours = null;
+            }
+            $rows[] = [
+                'course_id' => $course->id,
+                'student_id' => $course->student_id,
+                'student_name' => $course->first_name.' '.$course->last_name,
+                'category' => $course->category,
+                'stage' => $course->training_stage,
+                'location_id' => $course->location_id,
+                'lead_instructor_id' => $course->lead_instructor_id,
+                'last_attendance' => $course->last_attendance,
+                'next_lesson' => $course->next_lesson,
+                'theory_attempts' => (int) $course->theory_attempts,
+                'practical_attempts' => (int) $course->practical_attempts,
+                'hours' => $hours,
+            ];
+        }
+
+        return [
+            'data' => $rows,
+            'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
+        ];
+    }
+
     /** @return array<string,mixed> */
     public function assessedHours(string $sessionId, string $courseId): array
     {

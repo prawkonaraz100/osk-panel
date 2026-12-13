@@ -3,6 +3,7 @@ paths:
     get:
       tags: [Students]
       operationId: studentsList
+      description: With course_progress=true return active courses instead of student previews, paginated by course (maximum 10). Requires intersecting students.view, courses.view, exams.view and full training_sessions.view for each student. Uses category, training_stage, location_id, lead_instructor_id and without_next_lesson filters.
       x-requirement-id: students.list
       x-permission: students.view
       parameters:
@@ -21,6 +22,10 @@ paths:
           schema: { type: array, items: { type: string } }
           style: form
           explode: true
+        - { name: course_progress, in: query, schema: { type: boolean, default: false } }
+        - { name: without_next_lesson, in: query, schema: { type: boolean, default: false } }
+        - { name: location_id, in: query, schema: { type: string, format: uuid } }
+        - { name: lead_instructor_id, in: query, schema: { type: string, format: uuid } }
         - name: internal_exam_not_passed
           in: query
           schema: { type: boolean }
@@ -36,7 +41,29 @@ paths:
                 type: object
                 required: [data, meta]
                 properties:
-                  data: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/StudentPreview' } }
+                  data:
+                    type: array
+                    items:
+                      anyOf:
+                        - { $ref: '../openapi-components-v1.yaml#/components/schemas/StudentPreview' }
+                        - type: object
+                          required: [course_id, student_id, student_name, category, stage, location_id, lead_instructor_id, last_attendance, next_lesson, theory_attempts, practical_attempts, hours]
+                          properties:
+                            course_id: { type: string, format: uuid }
+                            student_id: { type: string, format: uuid }
+                            student_name: { type: string }
+                            category: { type: string }
+                            stage: { type: string }
+                            location_id: { type: [string, 'null'], format: uuid }
+                            lead_instructor_id: { type: [string, 'null'], format: uuid }
+                            last_attendance: { type: [string, 'null'] }
+                            next_lesson: { type: [string, 'null'] }
+                            theory_attempts: { type: integer, minimum: 0 }
+                            practical_attempts: { type: integer, minimum: 0 }
+                            hours:
+                              anyOf:
+                                - { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingHoursProjection' }
+                                - { type: 'null' }
                   meta: { $ref: '../openapi-components-v1.yaml#/components/schemas/PaginationMeta' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
     post:
