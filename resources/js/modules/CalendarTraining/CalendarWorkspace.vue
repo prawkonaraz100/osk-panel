@@ -120,6 +120,52 @@ const selectedLocations = ref<string[]>([])
 const referencesLoaded = ref(false)
 
 const form = ref<EventForm>(emptyForm())
+type ResourceConflict = { resource: string; label: string; startsAt: string; endsAt: string; eventName: string }
+
+const resourceAvailabilityPreview = computed(() => {
+  const start = buildDateTime(form.value.start_date, form.value.start_time)
+  const duration = parseDuration(form.value.duration)
+  if (!start || duration <= 0) return { state: 'invalid' as const, conflicts: [] as ResourceConflict[] }
+
+  const end = new Date(start.getTime() + duration * 60_000)
+  if (start < period.value.start || end > period.value.end) {
+    return { state: 'outside_loaded_range' as const, conflicts: [] as ResourceConflict[] }
+  }
+
+  const selected = [
+    { resource: 'student', id: form.value.student_id, label: form.value.student_id ? studentMap.value.get(form.value.student_id) ?? 'Kursant' : '' },
+    { resource: 'instructor', id: form.value.instructor_id, label: form.value.instructor_id ? staffMap.value.get(form.value.instructor_id) ?? 'Instruktor' : '' },
+    { resource: 'vehicle', id: form.value.vehicle_id, label: form.value.vehicle_id ? vehicleMap.value.get(form.value.vehicle_id) ?? 'Pojazd' : '' },
+    { resource: 'location', id: customMeetingPlaceMode.value ? '' : form.value.location_id, label: form.value.location_id ? locationMap.value.get(form.value.location_id) ?? 'Lokalizacja' : '' },
+  ].filter((item) => item.id !== '')
+
+  const conflicts: ResourceConflict[] = []
+  for (const event of events.value) {
+    if (!['scheduled', 'planned', 'booked', 'booked_unformalized'].includes(event.status)) continue
+    if (event.event_type === 'important_date' || event.all_day) continue
+    const eventStart = new Date(event.starts_at).getTime()
+    const eventEnd = new Date(event.ends_at).getTime()
+    if (!(start.getTime() < eventEnd && end.getTime() > eventStart)) continue
+
+    for (const resource of selected) {
+      const occupiedId = resource.resource === 'student' ? event.student_id
+        : resource.resource === 'instructor' ? event.instructor_id
+          : resource.resource === 'vehicle' ? event.vehicle_id
+            : event.location_id
+      if (occupiedId !== resource.id) continue
+      conflicts.push({
+        resource: resource.resource,
+        label: resource.label,
+        startsAt: formatTime(event.starts_at),
+        endsAt: formatTime(event.ends_at),
+        eventName: eventLabel(event),
+      })
+    }
+  }
+
+  return { state: conflicts.length > 0 ? 'conflict' as const : 'clear' as const, conflicts }
+})
+
 
 const query = new URLSearchParams(window.location.search)
 const initialStaffId = query.get('w')
@@ -1638,6 +1684,37 @@ function handleError(caught: unknown): void {
             Jazda jest zapisywana jako formalna sesja praktyczna. System sprawdzi kurs, instruktora i konflikty zasobów przy zapisie.
           </p>
 
+          <section
+            v-if="form.event_type === 'driving_lesson'"
+            class="resource-preflight full"
+            data-testid="calendar-resource-preflight"
+            aria-live="polite"
+          >
+            <strong>Podgląd dostępności zasobów</strong>
+            <p v-if="resourceAvailabilityPreview.state === 'invalid'">
+              Uzupełnij poprawną datę, godzinę i czas trwania, aby sprawdzić zajętość.
+            </p>
+            <p v-else-if="resourceAvailabilityPreview.state === 'outside_loaded_range'">
+              Ten termin wykracza poza aktualnie załadowany zakres kalendarza. Odśwież widok dla wybranej daty.
+            </p>
+            <template v-else-if="resourceAvailabilityPreview.conflicts.length > 0">
+              <p class="resource-preflight-warning">
+                Wykryto {{ resourceAvailabilityPreview.conflicts.length }} nakładających się zajętości:
+              </p>
+              <ul>
+                <li v-for="(conflict, index) in resourceAvailabilityPreview.conflicts" :key="conflict.resource + '-' + index">
+                  {{ conflict.resource === 'student' ? 'Kursant' : conflict.resource === 'instructor' ? 'Instruktor' : conflict.resource === 'vehicle' ? 'Pojazd' : 'Lokalizacja' }} · {{ conflict.label }} — {{ conflict.startsAt }}–{{ conflict.endsAt }} ({{ conflict.eventName }})
+                </li>
+              </ul>
+            </template>
+            <p v-else>
+              Nie wykryto konfliktu w załadowanych wpisach dla wybranych zasobów.
+            </p>
+            <small>
+              To pomocniczy podgląd danych aktualnie załadowanego zakresu, nie rezerwacja ani gwarancja dostępności. Nie obejmuje wszystkich ograniczeń (np. nieobecności instruktora). Ostateczną kontrolę wykonuje serwer przy zapisie; konflikt odrzuci całą operację.
+            </small>
+          </section>
+
           <div class="drawer-actions full">
             <button
               class="button ghost"
@@ -1662,6 +1739,9 @@ function handleError(caught: unknown): void {
 
 <style scoped>
 .availability-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.resource-preflight{display:grid;gap:6px;padding:12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;font-size:13px;line-height:1.45}
+.resource-preflight p{margin:0}.resource-preflight ul{margin:0;padding-left:20px}.resource-preflight-warning{color:#92400e;font-weight:700}.resource-preflight small{color:#6b7280}
+
 .calendar-search,.calendar-status-filter{display:grid;gap:4px;font-size:12px;color:#6b7280}.calendar-search input,.calendar-status-filter select{min-height:36px;border:1px solid #d1d5db;border-radius:6px;padding:6px 9px}
 .calendar-workspace {
   max-width: 1560px;
