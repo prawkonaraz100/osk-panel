@@ -221,3 +221,15 @@ Najważniejsze do dalszego audytu:
 - znaczenie wskaźnika `!`,
 - kolory i legenda wpisów,
 - permissions.
+
+## 11. Dodatkowy widok tygodniowy kursanta — decyzja własnego produktu
+
+`CALENDAR-STUDENT-WEEK-001` jest dodatkową perspektywą operacyjną dla biura OSK. Nie tworzy osobnego kalendarza ani osobnego źródła danych:
+- operator wybiera kursanta w istniejącym filtrze,
+- widok pokazuje poniedziałek–niedzielę w kolejności chronologicznej,
+- wpisy jazd otwierają istniejący szczegół formalnej sesji,
+- podsumowanie pokazuje liczbę nieanulowanych jazd, zaplanowane i zakończone jazdy oraz łączny czas,
+- anulowane jazdy nie zwiększają liczników ani czasu,
+- widok jest tylko do odczytu; zmiany nadal przechodzą przez istniejące komendy sesji i ich uprawnienia.
+
+Widok korzysta z istniejącej listy kursantów i tenant-scoped projekcji kalendarza. Nie dodaje endpointu, nowego uprawnienia, zewnętrznego dostawcy ani automatycznej rezerwacji.
