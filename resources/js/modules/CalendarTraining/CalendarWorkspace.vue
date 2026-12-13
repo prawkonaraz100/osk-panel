@@ -206,7 +206,7 @@ const dailyPlanEvents = computed(() =>
 )
 
 const dailyPlanDateLabel = computed(() => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dailyPlanDate.value)) return ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dailyPlanDate.value)) return ''
   const [year, month, day] = dailyPlanDate.value.split('-').map(Number)
   return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: PRODUCT_TIME_ZONE })
     .format(new Date(year, month - 1, day, 12))
@@ -469,6 +469,17 @@ function lessonStatus(item: CalendarItem): string {
   if (item.status === 'completed') return 'Zakończona'
   if (item.status === 'cancelled') return 'Anulowana'
   return 'Zaplanowana'
+}
+
+function dailyPlanStatus(item: CalendarItem): string {
+  return ({
+    planned: 'Zaplanowana',
+    scheduled: 'Zaplanowane',
+    booked: 'Zarezerwowana',
+    formalized: 'Przekazana do szkolenia',
+    completed: 'Zakończona',
+    cancelled: 'Anulowana',
+  } as Record<string, string>)[item.status] ?? item.status
 }
 
 function openCreate(date?: Date): void {
@@ -1390,7 +1401,7 @@ function handleError(caught: unknown): void {
             <td>{{ item.instructor_id ? staffMap.get(item.instructor_id) ?? 'Nieznany instruktor' : '—' }}</td>
             <td>{{ item.vehicle_id ? vehicleMap.get(item.vehicle_id) ?? 'Nieznany pojazd' : '—' }}</td>
             <td>{{ item.location_id ? locationMap.get(item.location_id) ?? 'Nieznana lokalizacja' : item.custom_meeting_place ?? '—' }}</td>
-            <td>{{ lessonStatus(item) }}</td>
+            <td>{{ dailyPlanStatus(item) }}</td>
           </tr>
           <tr v-if="dailyPlanEvents.length === 0"><td colspan="8" class="daily-plan-empty">Brak wpisów w wybranym dniu.</td></tr>
         </tbody>
