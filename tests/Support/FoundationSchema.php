@@ -8,7 +8,6 @@ use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
-use App\Support\Migrations\Stage5CalendarInternalWaitlistMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
 use Database\Seeders\ResourceReferenceCatalogSeeder;
@@ -248,35 +247,7 @@ final class FoundationSchema
             $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
         }
 
-        $calendarWaitlistPlan = app(Stage5CalendarInternalWaitlistMigrationPlan::class);
-        $calendarWaitlistPlan->validate();
-        $appliedMigrations = Schema::hasTable('migrations')
-            ? DB::table('migrations')->pluck('migration')->all()
-            : [];
-
-        foreach (['preflight', 'expand', 'validate'] as $phase) {
-            $steps = $calendarWaitlistPlan->phaseSteps($phase);
-            $missing = array_filter(
-                $steps,
-                static fn (array $step): bool => in_array($step['migration_name'], $appliedMigrations, true) === false,
-            );
-
-            if ($missing === []) {
-                continue;
-            }
-
-            $exit = Artisan::call('migration:stage5:calendar-waitlist:controlled', [
-                '--plan' => $calendarWaitlistPlan->identity(),
-                '--execution' => $calendarWaitlistPlan->executionIdentity(),
-                '--phase' => $phase,
-                '--force' => true,
-            ]);
-            if ($exit !== 0) {
-                throw new LogicException('Stage-5 calendar waitlist controlled migration failed: '.Artisan::output());
-            }
-
-            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
-        }
+        CalendarWaitlistSchema::ensureMigrated();
     }
 
     public static function ensureStudentProgressMigrated(): void

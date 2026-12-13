@@ -31,21 +31,21 @@ final class CalendarInternalWaitlistMigrationCommand extends Command
     ): int {
         $plan->validate();
         $phase = $this->option('phase');
-        if (! is_string($phase) || $phase === '' || $this->option('plan') !== $plan->identity()
+        if (is_string($phase) === false || $phase === '' || $this->option('plan') !== $plan->identity()
             || $this->option('execution') !== $plan->executionIdentity()) {
             $this->error('Explicit phase and exact calendar waitlist plan/execution identities are required.');
 
             return self::FAILURE;
         }
         $steps = $plan->phaseSteps($phase);
-        if ($steps === [] || ! $lock->acquire()) {
+        if ($steps === [] || $lock->acquire() === false) {
             $this->error('No registered steps or another Stage-5 migration holds the shared PostgreSQL lock.');
 
             return self::FAILURE;
         }
 
         $applied = static function (): array {
-            if (! Schema::hasTable('migrations')) {
+            if (Schema::hasTable('migrations') === false) {
                 return [];
             }
             $values = DB::table('migrations')->pluck('migration')->all();
@@ -83,7 +83,7 @@ final class CalendarInternalWaitlistMigrationCommand extends Command
                 $activeNode = $step['node_id'];
                 $requiresReview = $step['restart_classification'] === 'manual_review'
                     && $journal->requiresReviewedResume($plan->executionIdentity(), $activeNode);
-                if ($requiresReview && ! in_array($activeNode, $reviewed, true)) {
+                if ($requiresReview && in_array($activeNode, $reviewed, true) === false) {
                     throw new LogicException("Manual review is required before resuming {$activeNode}.");
                 }
                 if ($requiresReview) {
@@ -115,20 +115,35 @@ final class CalendarInternalWaitlistMigrationCommand extends Command
                 } finally {
                     ControlledMigrationContext::leave();
                 }
-                if ($exit !== self::SUCCESS || ! in_array($step['migration_name'], $applied(), true)) {
-                    throw new LogicException("Calendar waitlist migration step failed: {$activeNode}/{$phase}.");
+                if ($exit === self::SUCCESS) {
+                    if (in_array($step['migration_name'], $applied(), true) === false) {
+                        throw new LogicException("Migration repository did not record {$activeNode}/{$phase}.");
+                    }
+                } else {
+                    $journal->append([
+                        'event' => 'migration_node_failed',
+                        'plan_scope' => 'stage5_calendar_internal_waitlist',
+                        'plan_identity' => $plan->identity(),
+                        'execution_identity' => $plan->executionIdentity(),
+                        'phase' => $phase,
+                        'node_id' => $activeNode,
+                        'exit_code' => $exit,
+                    ]);
+
+                    return $exit;
                 }
                 $journal->append([
-                    'event' => 'migration_node_completed',
+                    'event' => 'migration_node_succeeded',
                     'plan_scope' => 'stage5_calendar_internal_waitlist',
                     'plan_identity' => $plan->identity(),
                     'execution_identity' => $plan->executionIdentity(),
                     'phase' => $phase,
                     'node_id' => $activeNode,
                 ]);
+                $activeNode = null;
             }
             $journal->append([
-                'event' => 'migration_run_completed',
+                'event' => 'migration_run_succeeded',
                 'plan_scope' => 'stage5_calendar_internal_waitlist',
                 'plan_identity' => $plan->identity(),
                 'execution_identity' => $plan->executionIdentity(),
@@ -137,6 +152,17 @@ final class CalendarInternalWaitlistMigrationCommand extends Command
 
             return self::SUCCESS;
         } catch (Throwable $exception) {
+            if (is_string($activeNode)) {
+                $journal->append([
+                    'event' => 'migration_node_failed',
+                    'plan_scope' => 'stage5_calendar_internal_waitlist',
+                    'plan_identity' => $plan->identity(),
+                    'execution_identity' => $plan->executionIdentity(),
+                    'phase' => $phase,
+                    'node_id' => $activeNode,
+                    'exception' => $exception::class,
+                ]);
+            }
             $journal->append([
                 'event' => 'migration_run_failed',
                 'plan_scope' => 'stage5_calendar_internal_waitlist',
