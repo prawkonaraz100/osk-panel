@@ -202,6 +202,66 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
+test('calendar creates a complete weekly series of practical driving lessons from the real UI', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-recurring-series')
+  await page.getByTestId('open-recurring-series').click()
+  const dialog = page.getByRole('dialog', { name: 'Cykliczne jazdy kursanta' })
+  const studentSelect = dialog.getByTestId('recurring-series-student')
+  const courseSelect = dialog.getByLabel('Kurs', { exact: true })
+  await expect(studentSelect).toHaveCount(1)
+  const studentOption = studentSelect.locator('option').nth(1)
+  await expect(studentOption).toHaveAttribute('value', fixture.studentId)
+  await expect(studentOption).toHaveText('Maria Kalendarzowa')
+  const coursesLoaded = responseFor(page, `/api/v1/students/${fixture.studentId}/course-enrollments`)
+  await studentSelect.selectOption(fixture.studentId)
+  await expect(studentSelect).toHaveValue(fixture.studentId)
+  const coursesResponse = await coursesLoaded
+  expect(coursesResponse.status()).toBe(200)
+  await expect(courseSelect).toBeEnabled()
+  await expect(courseSelect.locator('option')).toHaveCount(2)
+  await expect(courseSelect).toHaveValue(fixture.courseId)
+  await expect(courseSelect.locator('option').nth(1)).toHaveValue(fixture.courseId)
+  await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-15')
+  await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
+  await dialog.getByLabel('Czas trwania (min)').fill('60')
+  await dialog.getByLabel('Liczba tygodni').fill('3')
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await dialog.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
+  await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
+  const response = await pending
+  expect(response.status()).toBe(201)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.weeks).toBe(3)
+  expect(body.created).toHaveLength(3)
+  expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
+    '2026-09-15T08:00:00.000Z',
+    '2026-09-22T08:00:00.000Z',
+    '2026-09-29T08:00:00.000Z',
+  ])
+  expect(body.created).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      session_type: 'practical',
+      course_enrollment_id: fixture.courseId,
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    }),
+  ]))
+  expect(body.created.every(item => item.session_type === 'practical'
+    && item.course_enrollment_id === fixture.courseId
+    && item.instructor_id === fixture.instructor.id
+    && item.vehicle_id === fixture.vehicle.id
+    && item.location_id === fixture.location.id)).toBeTruthy()
+  await expect(dialog).toHaveCount(0)
+  const calendar = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  const projectedSeries = calendar.filter(item => body.created.some(created => created.id === item.source_id))
+  expect(projectedSeries).toHaveLength(3)
+  expect(new Set(projectedSeries.map(item => item.source_id)).size).toBe(3)
+})
+
 // Real form regression for the demo report: 3 December, 16:00–17:00.
 test('dashboard demo regression: form events and formal lesson on the third at 16:00 survive reload and Today once', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)

@@ -1,0 +1,346 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+import { warsawInstant } from './warsawTime'
+
+type Student = { id: string; first_name: string; last_name: string; archived_at: string | null }
+type Instructor = { id: string; first_name: string; last_name: string; archived_at: string | null }
+type Vehicle = { id: string; make: string; model: string; registration_number: string; archived_at: string | null }
+type Location = { id: string; name: string; archived_at: string | null }
+type Course = { id: string; training_type: string; driving_category_code: string; training_stage: string; cancelled_at: string | null }
+type Props = { students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[] }
+const props = defineProps<Props>()
+const emit = defineEmits<{ created: [] }>()
+const open = ref(false)
+const studentId = ref('')
+const courseId = ref('')
+const courses = ref<Course[]>([])
+const date = ref(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date()))
+const time = ref('10:00')
+const duration = ref(60)
+const weeks = ref(4)
+const instructorId = ref('')
+const vehicleId = ref('')
+const locationId = ref('')
+const loadingCourses = ref(false)
+const busy = ref(false)
+const error = ref('')
+const notice = ref('')
+const activeCourses = computed(() => courses.value.filter(course => !course.cancelled_at))
+
+function reset(): void {
+  studentId.value = ''
+  courseId.value = ''
+  courses.value = []
+  time.value = '10:00'
+  duration.value = 60
+  weeks.value = 4
+  instructorId.value = ''
+  vehicleId.value = ''
+  locationId.value = ''
+  error.value = ''
+  notice.value = ''
+}
+let courseRequestSequence = 0
+
+async function loadCourses(event: Event): Promise<void> {
+  const selectedStudentId = (event.currentTarget as HTMLSelectElement).value
+  const requestSequence = ++courseRequestSequence
+  studentId.value = selectedStudentId
+  courseId.value = ''
+  courses.value = []
+  error.value = ''
+  if (!selectedStudentId) {
+    loadingCourses.value = false
+    return
+  }
+
+  loadingCourses.value = true
+  try {
+    const result = await api<Course[]>(`/api/v1/students/${encodeURIComponent(selectedStudentId)}/course-enrollments`)
+    if (requestSequence !== courseRequestSequence) return
+    courses.value = result.data
+    if (activeCourses.value.length === 1) courseId.value = activeCourses.value[0].id
+  } catch (cause) {
+    if (requestSequence === courseRequestSequence) {
+      error.value = cause instanceof ApiError ? cause.message : 'Nie udało się pobrać aktywnych kursów.'
+    }
+  } finally {
+    if (requestSequence === courseRequestSequence) loadingCourses.value = false
+  }
+}
+function localEnd(): string | null {
+  const [year, month, day] = date.value.split('-').map(Number)
+  const [hour, minute] = time.value.split(':').map(Number)
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null
+  const end = new Date(Date.UTC(year, month - 1, day, hour, minute) + duration.value * 60_000)
+  if (end.getUTCFullYear() !== year || end.getUTCMonth() !== month - 1 || end.getUTCDate() !== day) return null
+  return [end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, '0'), String(end.getUTCDate()).padStart(2, '0')].join('-')
+    + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' + String(end.getUTCMinutes()).padStart(2, '0')
+}
+async function submit(): Promise<void> {
+  if (busy.value || !courseId.value || !instructorId.value) return
+  error.value = ''
+  notice.value = ''
+  const startsAt = warsawInstant(date.value + 'T' + time.value)
+  const endCivil = localEnd()
+  const endsAt = endCivil ? warsawInstant(endCivil) : null
+  if (!startsAt || !endsAt || duration.value < 15 || duration.value > 240
+    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)) {
+    error.value = 'Sprawdź datę, godzinę, długość 15–240 minut i liczbę 2–12 tygodni. Godzina nie może być niejednoznaczna ani nieistniejąca.'
+    return
+  }
+  busy.value = true
+  try {
+    const { data } = await api<{ created: unknown[]; weeks: number }>('/api/v1/calendar/driving-lessons/series', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({
+        course_enrollment_id: courseId.value,
+        starts_at: startsAt,
+        ends_at: endsAt,
+        weeks: weeks.value,
+        instructor_id: instructorId.value,
+        vehicle_id: vehicleId.value || null,
+        location_id: locationId.value || null,
+      }),
+    })
+    notice.value = 'Utworzono ' + data.created.length + ' jazd w serii. Wszystkie terminy zostały zapisane atomowo.'
+    emit('created')
+    open.value = false
+    reset()
+  } catch (cause) {
+    error.value = cause instanceof ApiError
+      ? Object.values(cause.fields).flat()[0] ?? cause.message
+      : 'Nie udało się utworzyć serii. Żadna jazda nie została zapisana.'
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="recurring-series">
+    <button
+      type="button"
+      class="button"
+      data-testid="open-recurring-series"
+      @click="open = true"
+    >
+      Zaplanuj cykliczne jazdy
+    </button>
+    <div
+      v-if="open"
+      class="series-backdrop"
+      role="presentation"
+    >
+      <section
+        class="series-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recurring-series-title"
+      >
+        <header>
+          <h2 id="recurring-series-title">
+            Cykliczne jazdy kursanta
+          </h2>
+          <button
+            type="button"
+            :disabled="busy"
+            aria-label="Zamknij"
+            @click="open = false"
+          >
+            ×
+          </button>
+        </header>
+        <p>
+          Utworzy od 2 do 12 formalnych jazd praktycznych, co tydzień o tej samej godzinie w strefie Europe/Warsaw.
+          Cała seria zapisuje się albo nie zapisuje wcale. Konflikt dowolnego terminu blokuje całą serię.
+        </p>
+        <form
+          data-testid="recurring-series-form"
+          @submit.prevent="submit"
+        >
+          <label>
+            Kursant
+            <select
+              v-model="studentId"
+              data-testid="recurring-series-student"
+              required
+              :disabled="busy"
+              @change="loadCourses"
+            >
+              <option value="">
+                Wybierz kursanta
+              </option>
+              <option
+                v-for="student in props.students.filter(item => !item.archived_at)"
+                :key="student.id"
+                :value="student.id"
+              >
+                {{ student.first_name }} {{ student.last_name }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Kurs
+            <select
+              v-model="courseId"
+              aria-label="Kurs"
+              required
+              :disabled="busy || loadingCourses || !studentId"
+            >
+              <option value="">
+                Wybierz aktywny kurs
+              </option>
+              <option
+                v-for="course in activeCourses"
+                :key="course.id"
+                :value="course.id"
+              >
+                {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.training_stage }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Instruktor
+            <select
+              v-model="instructorId"
+              required
+              :disabled="busy"
+            >
+              <option value="">
+                Wybierz instruktora
+              </option>
+              <option
+                v-for="item in props.instructors.filter(resource => !resource.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.first_name }} {{ item.last_name }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Data pierwszej jazdy
+            <input
+              v-model="date"
+              type="date"
+              required
+              :disabled="busy"
+            >
+          </label>
+          <label>
+            Godzina rozpoczęcia
+            <input
+              v-model="time"
+              type="time"
+              required
+              :disabled="busy"
+            >
+          </label>
+          <label>
+            Czas trwania (min)
+            <input
+              v-model.number="duration"
+              type="number"
+              min="15"
+              max="240"
+              step="15"
+              required
+              :disabled="busy"
+            >
+          </label>
+          <label>
+            Liczba tygodni
+            <input
+              v-model.number="weeks"
+              type="number"
+              min="2"
+              max="12"
+              step="1"
+              required
+              :disabled="busy"
+            >
+          </label>
+          <label>
+            Pojazd (opcjonalnie)
+            <select
+              v-model="vehicleId"
+              :disabled="busy"
+            >
+              <option value="">
+                Bez przypisanego pojazdu
+              </option>
+              <option
+                v-for="item in props.vehicles.filter(resource => !resource.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.make }} {{ item.model }} · {{ item.registration_number }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Lokalizacja (opcjonalnie)
+            <select
+              v-model="locationId"
+              :disabled="busy"
+            >
+              <option value="">
+                Bez przypisanej lokalizacji
+              </option>
+              <option
+                v-for="item in props.locations.filter(resource => !resource.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.name }}
+              </option>
+            </select>
+          </label>
+          <p
+            v-if="error"
+            role="alert"
+          >
+            {{ error }}
+          </p>
+          <p
+            v-if="notice"
+            role="status"
+          >
+            {{ notice }}
+          </p>
+          <footer>
+            <button
+              type="button"
+              :disabled="busy"
+              @click="open = false"
+            >
+              Anuluj
+            </button>
+            <button
+              class="button primary"
+              type="submit"
+              :disabled="busy || loadingCourses || !courseId || !instructorId"
+            >
+              {{ busy ? 'Zapisywanie…' : 'Utwórz całą serię' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.recurring-series { margin: 12px 0; }
+.series-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 45%); }
+.series-dialog { width: min(620px, 100%); max-height: 90vh; overflow: auto; padding: 20px; border-radius: 12px; background: white; color: #17212b; box-shadow: 0 12px 48px rgb(0 0 0 / 24%); }
+.series-dialog header, .series-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.series-dialog form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.series-dialog label { display: grid; gap: 5px; }
+.series-dialog input, .series-dialog select { min-width: 0; width: 100%; }
+.series-dialog form > p, .series-dialog footer { grid-column: 1 / -1; }
+@media (max-width: 560px) { .series-dialog form { grid-template-columns: 1fr; } }
+</style>

@@ -918,6 +918,20 @@ components:
         location_id: { type: [string, 'null'], format: uuid }
         custom_meeting_place: { type: [string, 'null'] }
 
+    CreateRecurringDrivingLessonSeriesRequest:
+      type: object
+      additionalProperties: false
+      required: [course_enrollment_id, starts_at, ends_at, weeks, instructor_id]
+      properties:
+        course_enrollment_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time, description: Local weekly start instant; recurrence preserves Europe/Warsaw wall-clock time. }
+        ends_at: { type: string, format: date-time }
+        weeks: { type: integer, minimum: 2, maximum: 12 }
+        instructor_id: { type: string, format: uuid }
+        vehicle_id: { type: [string, 'null'], format: uuid }
+        location_id: { type: [string, 'null'], format: uuid }
+        display_name: { type: [string, 'null'], maxLength: 255 }
+
     AvailabilitySlot:
       type: object
       required: [id, starts_at, ends_at, status, version]

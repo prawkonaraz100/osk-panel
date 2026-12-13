@@ -219,6 +219,31 @@ paths:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/CalendarEvent' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lessons/series:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonsCreateSeries
+      x-requirement-id: calendar.driving_lessons.create_series
+      x-permission: training_sessions.create
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/CreateRecurringDrivingLessonSeriesRequest' }
+      responses:
+        '201':
+          description: All practical lessons in a weekly series created atomically
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [created, weeks]
+                properties:
+                  created: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' } }
+                  weeks: { type: integer }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons/{sessionId}:
     get:
       tags: [Calendar, Training]

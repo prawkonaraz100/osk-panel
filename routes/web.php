@@ -8,6 +8,7 @@ use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
+use App\Modules\CalendarTraining\RecurringDrivingLessonSeriesController;
 use App\Modules\CalendarTraining\TrainingSessionController;
 use App\Modules\CommerceDashboard\CommerceDashboardController;
 use App\Modules\CommerceDashboard\DashboardController;
@@ -211,6 +212,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/availability-slots/{slotId}/cancel', [AvailabilitySlotController::class, 'cancel']);
 
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
+    Route::post('/calendar/driving-lessons/series', [RecurringDrivingLessonSeriesController::class, 'create']);
     Route::get('/calendar/driving-lessons/{sessionId}', [CalendarDrivingLessonController::class, 'get']);
 
     Route::get('/calendar/instructors/{instructorId}/subscription', [CalendarEventController::class, 'subscriptionStatus'])->whereUuid('instructorId');
