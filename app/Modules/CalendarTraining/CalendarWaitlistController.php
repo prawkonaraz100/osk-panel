@@ -42,7 +42,7 @@ final class CalendarWaitlistController
             ->where('w.organization_id', $membership['organization_id'])
             ->orderByRaw("CASE WHEN w.status = 'waiting' THEN 0 WHEN w.status = 'offered' THEN 1 ELSE 2 END")
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
-            ->select(['w.id','w.student_id','s.first_name','s.last_name','w.preferred_from','w.preferred_until','w.status','w.position','w.note','w.assigned_slot_id','w.created_at','w.updated_at','w.closed_at']);
+            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at']);
         $rows = $query->limit(250)->get();
 
         return response()->json(['data' => $rows, 'meta' => ['limit' => 250]]);
@@ -52,10 +52,10 @@ final class CalendarWaitlistController
     {
         $membership = $this->membership($request);
         $input = $this->validate($request, [
-            'student_id' => ['required','uuid'],
-            'preferred_from' => ['sometimes','nullable','date'],
-            'preferred_until' => ['sometimes','nullable','date','after:preferred_from'],
-            'note' => ['sometimes','nullable','string','max:1000'],
+            'student_id' => ['required', 'uuid'],
+            'preferred_from' => ['sometimes', 'nullable', 'date'],
+            'preferred_until' => ['sometimes', 'nullable', 'date', 'after:preferred_from'],
+            'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
         $studentExists = DB::table('students')->where('organization_id', $membership['organization_id'])->where('id', $input['student_id'])->exists();
         if (!$studentExists) {
@@ -89,10 +89,10 @@ final class CalendarWaitlistController
     {
         $membership = $this->membership($request);
         $input = $this->validate($request, [
-            'student_id' => ['sometimes','required','uuid'],
-            'preferred_from' => ['sometimes','nullable','date'],
-            'preferred_until' => ['sometimes','nullable','date','after:preferred_from'],
-            'note' => ['sometimes','nullable','string','max:1000'],
+            'student_id' => ['sometimes', 'required', 'uuid'],
+            'preferred_from' => ['sometimes', 'nullable', 'date'],
+            'preferred_until' => ['sometimes', 'nullable', 'date', 'after:preferred_from'],
+            'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
 
         return DB::transaction(function () use ($membership, $input, $entryId, $request): JsonResponse {
@@ -135,7 +135,7 @@ final class CalendarWaitlistController
     public function offer(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
-        $input = $this->validate($request, ['slot_id' => ['required','uuid']]);
+        $input = $this->validate($request, ['slot_id' => ['required', 'uuid']]);
 
         return DB::transaction(function () use ($membership, $input, $entryId, $request): JsonResponse {
             $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)->lockForUpdate()->first();
@@ -287,7 +287,7 @@ final class CalendarWaitlistController
             if ($entry === null) {
                 abort(404);
             }
-            if (!in_array($entry->status, ['waiting','offered'], true)) {
+            if (!in_array($entry->status, ['waiting', 'offered'], true)) {
                 throw ValidationException::withMessages(['status' => ['Zgłoszenie jest już zamknięte.']]);
             }
             $before = (array) $entry;
@@ -325,7 +325,7 @@ final class CalendarWaitlistController
             });
     }
 
-    /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
+    /** @return array{id:string, organization_id:string, user_id:string, status:string, is_owner:bool, version:int, authorization_version:int} */
     private function membership(Request $request): array
     {
         $session = $request->session()->get('auth_session_id');
@@ -338,7 +338,7 @@ final class CalendarWaitlistController
         return $membership;
     }
 
-    /** @param array<string,mixed> $rules @return array<string,mixed> */
+    /** @param array<string, mixed> $rules @return array<string, mixed> */
     private function validate(Request $request, array $rules): array
     {
         if (array_diff(array_keys($request->all()), array_keys($rules)) !== []) {
@@ -348,7 +348,7 @@ final class CalendarWaitlistController
         return Validator::make($request->all(), $rules)->validate();
     }
 
-    /** @param array<string,mixed> $before @param array<string,mixed> $after */
+    /** @param array<string, mixed> $before @param array<string, mixed> $after */
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
         DB::table('calendar_waitlist_events')->insert([
