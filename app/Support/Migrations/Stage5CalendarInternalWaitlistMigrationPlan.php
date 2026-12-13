@@ -110,7 +110,9 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
     public function assertPhaseEntry(string $phase, array $appliedMigrations): void
     {
         $index = array_search($phase, self::PHASES, true);
-        $this->assert($index !== false, 'Unknown calendar waitlist migration phase.');
+        if ($index === false) {
+            throw new LogicException('Unknown calendar waitlist migration phase.');
+        }
         foreach (array_slice(self::PHASES, 0, $index) as $priorPhase) {
             foreach ($this->phaseSteps($priorPhase) as $step) {
                 $this->assert(in_array($step['migration_name'], $appliedMigrations, true), 'Earlier calendar waitlist phase is not fully applied.');
