@@ -130,6 +130,8 @@ paths:
 
   /calendar/driving-lessons: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons' }
   /calendar/driving-lessons/series: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1series' }
+  /calendar/driving-schedule-proposals/preview: { $ref: './paths/calendar-driving-schedule-proposals.yaml#/paths/~1calendar~1driving-schedule-proposals~1preview' }
+  /calendar/driving-schedule-proposals/accept: { $ref: './paths/calendar-driving-schedule-proposals.yaml#/paths/~1calendar~1driving-schedule-proposals~1accept' }
   /calendar/driving-lessons/{sessionId}: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1{sessionId}' }
   /calendar/events: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1events' }
   /calendar/events/{eventId}: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1events~1{eventId}' }
