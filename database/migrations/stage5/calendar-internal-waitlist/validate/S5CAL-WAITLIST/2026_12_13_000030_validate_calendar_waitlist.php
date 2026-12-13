@@ -40,11 +40,16 @@ return new class extends Migration
             throw new LogicException('Calendar waitlist tenant and course-category constraints are not installed exactly.');
         }
 
-        $triggers = DB::select("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('calendar_waitlist_events_immutable', 'calendar_waitlist_entries_no_delete')");
+        $triggers = DB::select("SELECT tgname FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('calendar_waitlist_events_immutable', 'calendar_waitlist_entries_no_delete', 'calendar_waitlist_entries_tenant_guard', 'calendar_waitlist_events_tenant_guard')");
         $names = array_map(static fn (object $row): string => (string) $row->tgname, $triggers);
         sort($names);
-        if ($names !== ['calendar_waitlist_entries_no_delete', 'calendar_waitlist_events_immutable']) {
-            throw new LogicException('Calendar waitlist append-only and no-delete triggers are not installed.');
+        if ($names !== [
+            'calendar_waitlist_entries_no_delete',
+            'calendar_waitlist_entries_tenant_guard',
+            'calendar_waitlist_events_immutable',
+            'calendar_waitlist_events_tenant_guard',
+        ]) {
+            throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed.');
         }
     }
 

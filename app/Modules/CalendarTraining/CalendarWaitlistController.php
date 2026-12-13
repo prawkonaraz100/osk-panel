@@ -36,7 +36,7 @@ final class CalendarWaitlistController
     {
         $membership = $this->membership($request);
         $query = DB::table('calendar_waitlist_entries as w')
-            ->join('students as s', function ($join): void {
+            ->join('students as s', static function ($join): void {
                 $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
             })
             ->where('w.organization_id', $membership['organization_id'])
@@ -380,7 +380,7 @@ final class CalendarWaitlistController
             ->whereNull('availability_slots.training_session_id')
             ->whereNotNull('availability_slots.instructor_id')
             ->where('availability_slots.starts_at', '>', now())
-            ->whereExists(function ($category) use ($categoryId): void {
+            ->whereExists(static function ($category) use ($categoryId): void {
                 $category->selectRaw('1')
                     ->from('driving_categories')
                     ->where('driving_categories.id', $categoryId)
@@ -388,7 +388,7 @@ final class CalendarWaitlistController
                     ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
                     ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date)");
             })
-            ->whereExists(function ($instructor) use ($organizationId, $categoryId): void {
+            ->whereExists(static function ($instructor) use ($organizationId, $categoryId): void {
                 $instructor->selectRaw('1')
                     ->from('staff_profiles as staff')
                     ->join('staff_type_assignments as staff_type', 'staff_type.staff_profile_id', '=', 'staff.id')
@@ -399,9 +399,9 @@ final class CalendarWaitlistController
                     ->where('staff_type.staff_type_code', 'Instructor')
                     ->where('staff_category.driving_category_id', $categoryId);
             })
-            ->where(function ($vehicle) use ($categoryId): void {
+            ->where(static function ($vehicle) use ($categoryId): void {
                 $vehicle->whereNull('availability_slots.vehicle_id')
-                    ->orWhereExists(function ($assignedVehicle) use ($categoryId): void {
+                    ->orWhereExists(static function ($assignedVehicle) use ($categoryId): void {
                         $assignedVehicle->selectRaw('1')
                             ->from('vehicles')
                             ->join('vehicle_category_assignments as vehicle_category', 'vehicle_category.vehicle_id', '=', 'vehicles.id')
@@ -411,9 +411,9 @@ final class CalendarWaitlistController
                             ->where('vehicle_category.driving_category_id', $categoryId);
                     });
             })
-            ->where(function ($location): void {
+            ->where(static function ($location): void {
                 $location->whereNull('availability_slots.location_id')
-                    ->orWhereExists(function ($assignedLocation): void {
+                    ->orWhereExists(static function ($assignedLocation): void {
                         $assignedLocation->selectRaw('1')
                             ->from('locations')
                             ->whereColumn('locations.organization_id', 'availability_slots.organization_id')
@@ -421,12 +421,12 @@ final class CalendarWaitlistController
                             ->whereNull('locations.archived_at');
                     });
             })
-            ->whereNotExists(function ($claims) use ($studentId): void {
+            ->whereNotExists(static function ($claims) use ($studentId): void {
                 $claims->selectRaw('1')
                     ->from('calendar_resource_claims as claims')
                     ->whereColumn('claims.organization_id', 'availability_slots.organization_id')
                     ->whereRaw("tstzrange(claims.starts_at, claims.ends_at, '[)') && tstzrange(availability_slots.starts_at, availability_slots.ends_at, '[)')")
-                    ->where(function ($resources) use ($studentId): void {
+                    ->where(static function ($resources) use ($studentId): void {
                         $resources->where('claims.student_id', $studentId)
                             ->orWhereColumn('claims.instructor_id', 'availability_slots.instructor_id')
                             ->orWhereColumn('claims.vehicle_id', 'availability_slots.vehicle_id')

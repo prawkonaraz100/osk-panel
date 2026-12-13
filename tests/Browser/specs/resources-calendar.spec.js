@@ -1978,7 +1978,6 @@ test('calendar provides a student-centric weekly plan with workload summary', as
 
 test('office waitlist proposes a free slot and books only after explicit acceptance', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-office-waitlist')
-  await page.clock.setFixedTime(new Date('2027-01-15T08:00:00+01:00'))
   const root = '/api/v1/availability-slots'
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const officeContext = await page.locator('meta[name="office-context"]').getAttribute('content').catch(() => null)

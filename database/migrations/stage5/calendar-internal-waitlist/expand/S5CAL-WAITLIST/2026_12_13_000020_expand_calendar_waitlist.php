@@ -1,6 +1,5 @@
 <?php
 
-use App\Support\Migrations\CandidateKeyWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
@@ -15,12 +14,6 @@ return new class extends Migration
         if (DB::connection()->getDriverName() !== 'pgsql' || Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events')) {
             throw new LogicException('Calendar waitlist expand requires PostgreSQL and absent target tables.');
         }
-
-        CandidateKeyWriteFence::install('S5CAL-WAITLIST', [
-            ['name' => 'organization_membership_candidate_key_org_id', 'table' => 'organization_memberships', 'columns' => ['organization_id', 'id']],
-            ['name' => 'student_candidate_key_org_id', 'table' => 'students', 'columns' => ['organization_id', 'id']],
-            ['name' => 'availability_slot_candidate_key_org_id', 'table' => 'availability_slots', 'columns' => ['organization_id', 'id']],
-        ]);
 
         DB::statement(<<<'SQL'
 CREATE TABLE calendar_waitlist_entries (
@@ -44,14 +37,14 @@ CREATE TABLE calendar_waitlist_entries (
     CONSTRAINT calendar_waitlist_entries_org_id_id_unique UNIQUE (organization_id, id),
     CONSTRAINT calendar_waitlist_entries_category_fk FOREIGN KEY (driving_category_id)
         REFERENCES driving_categories (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_entries_org_student_fk FOREIGN KEY (organization_id, student_id)
-        REFERENCES students (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_entries_creator_fk FOREIGN KEY (organization_id, created_by_membership_id)
-        REFERENCES organization_memberships (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_entries_assigner_fk FOREIGN KEY (organization_id, assigned_by_membership_id)
-        REFERENCES organization_memberships (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_entries_slot_fk FOREIGN KEY (organization_id, assigned_slot_id)
-        REFERENCES availability_slots (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_entries_student_fk FOREIGN KEY (student_id)
+        REFERENCES students (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_entries_creator_fk FOREIGN KEY (created_by_membership_id)
+        REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_entries_assigner_fk FOREIGN KEY (assigned_by_membership_id)
+        REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_entries_slot_fk FOREIGN KEY (assigned_slot_id)
+        REFERENCES availability_slots (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_status_check CHECK (status IN ('waiting','offered','fulfilled','cancelled')),
     CONSTRAINT calendar_waitlist_entries_position_check CHECK (position > 0),
     CONSTRAINT calendar_waitlist_entries_preference_check CHECK (preferred_until IS NULL OR preferred_from IS NULL OR preferred_until > preferred_from),
@@ -81,8 +74,8 @@ CREATE TABLE calendar_waitlist_events (
     occurred_at timestamptz NOT NULL,
     CONSTRAINT calendar_waitlist_events_entry_fk FOREIGN KEY (organization_id, waitlist_entry_id)
         REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (organization_id, actor_membership_id)
-        REFERENCES organization_memberships (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (actor_membership_id)
+        REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','fulfilled','cancelled','reopened'))
 )
 SQL);
@@ -110,6 +103,62 @@ $$;
 CREATE TRIGGER calendar_waitlist_entries_no_delete
 BEFORE DELETE ON calendar_waitlist_entries
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_entries_delete_guard()
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_waitlist_entries_tenant_guard() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM students
+        WHERE id = NEW.student_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist student must belong to entry organization';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM organization_memberships
+        WHERE id = NEW.created_by_membership_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist creator must belong to entry organization';
+    END IF;
+    IF NEW.assigned_by_membership_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM organization_memberships
+        WHERE id = NEW.assigned_by_membership_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist assigner must belong to entry organization';
+    END IF;
+    IF NEW.assigned_slot_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM availability_slots
+        WHERE id = NEW.assigned_slot_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist slot must belong to entry organization';
+    END IF;
+
+    RETURN NEW;
+END;
+$;
+CREATE TRIGGER calendar_waitlist_entries_tenant_guard
+BEFORE INSERT OR UPDATE ON calendar_waitlist_entries
+FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_entries_tenant_guard()
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_waitlist_events_tenant_guard() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM organization_memberships
+        WHERE id = NEW.actor_membership_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist event actor must belong to event organization';
+    END IF;
+
+    RETURN NEW;
+END;
+$;
+CREATE TRIGGER calendar_waitlist_events_tenant_guard
+BEFORE INSERT ON calendar_waitlist_events
+FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_tenant_guard()
 SQL);
 
         if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
