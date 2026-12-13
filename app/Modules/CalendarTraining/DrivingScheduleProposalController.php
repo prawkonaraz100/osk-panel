@@ -90,7 +90,7 @@ final class DrivingScheduleProposalController
     private function sessionId(Request $request): string
     {
         $sessionId = $request->session()->get('auth_session_id');
-        if (! is_string($sessionId) || $sessionId === '') {
+        if (is_string($sessionId) === false || $sessionId === '') {
             throw new AuthenticationException('Authenticated application session required.');
         }
 
@@ -100,7 +100,7 @@ final class DrivingScheduleProposalController
     private function idempotencyKey(Request $request): string
     {
         $key = trim((string) $request->header('Idempotency-Key'));
-        if ($key === '' || ! Str::isUuid($key)) {
+        if ($key === '' || Str::isUuid($key) === false) {
             throw ValidationException::withMessages([
                 'Idempotency-Key' => ['A UUID Idempotency-Key header is required.'],
             ]);
