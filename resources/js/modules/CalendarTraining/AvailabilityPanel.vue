@@ -30,7 +30,6 @@ const props = defineProps<{ initialMonth: string }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const root = '/api/v1/availability-slots'
 const month = ref(props.initialMonth)
-const loadedMonth = ref('')
 const slots = ref<Slot[]>([])
 const instructors = ref<Staff[]>([])
 const students = ref<Person[]>([])
@@ -181,7 +180,6 @@ async function refresh(): Promise<void> {
   resetSelection()
   error.value = ''
   slots.value = []
-  loadedMonth.value = ''
   blocked.value = true
   loading.value = true
   const requested = month.value
@@ -205,7 +203,6 @@ async function refresh(): Promise<void> {
     if (locationFilter.value) params.set('location_id', locationFilter.value)
     const { data } = await api<Slot[]>(root + '?' + params)
     slots.value = data
-    loadedMonth.value = requested
     loadedQuery.value = searchQueryKey.value
     blocked.value = false
   } catch (caught: unknown) {
@@ -518,8 +515,8 @@ onMounted(() => {
         <input
           v-model="dateFilter"
           type="date"
-          :min="month + '-01'"
-          :max="month + '-' + String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, '0')"
+          :min="rangeFrom"
+          :max="rangeTo"
         >
       </label>
       <label>
