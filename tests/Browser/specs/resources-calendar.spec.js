@@ -206,9 +206,15 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   const fixture = await calendarFixture(page, 'calendar-recurring-series')
   await page.getByTestId('open-recurring-series').click()
   const dialog = page.getByRole('dialog', { name: 'Cykliczne jazdy kursanta' })
-  await dialog.getByLabel('Kursant').selectOption(fixture.studentId)
-  await expect(dialog.getByLabel('Kurs')).toBeEnabled()
-  await expect(dialog.getByLabel('Kurs').locator('option')).toHaveCount(2)
+  const courseSelect = dialog.getByLabel('Kurs', { exact: true })
+  const coursesLoaded = responseFor(page, `/api/v1/students/${fixture.studentId}/course-enrollments`)
+  await dialog.getByLabel('Kursant', { exact: true }).selectOption(fixture.studentId)
+  const coursesResponse = await coursesLoaded
+  expect(coursesResponse.status()).toBe(200)
+  await expect(courseSelect).toBeEnabled()
+  await expect(courseSelect.locator('option')).toHaveCount(2)
+  await expect(courseSelect).toHaveValue(fixture.courseId)
+  await expect(courseSelect.locator('option').nth(1)).toHaveValue(fixture.courseId)
   await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
   await dialog.getByLabel('Data pierwszej jazdy').fill('2026-09-15')
   await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
@@ -229,10 +235,25 @@ test('calendar creates a complete weekly series of practical driving lessons fro
     '2026-09-22T08:00:00.000Z',
     '2026-09-29T08:00:00.000Z',
   ])
-  expect(body.created.every(item => item.session_type === 'practical')).toBeTruthy()
+  expect(body.created).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      session_type: 'practical',
+      course_enrollment_id: fixture.courseId,
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    }),
+  ]))
+  expect(body.created.every(item => item.session_type === 'practical'
+    && item.course_enrollment_id === fixture.courseId
+    && item.instructor_id === fixture.instructor.id
+    && item.vehicle_id === fixture.vehicle.id
+    && item.location_id === fixture.location.id)).toBeTruthy()
   await expect(dialog).toHaveCount(0)
   const calendar = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
-  expect(calendar.filter(item => body.created.some(created => created.id === item.source_id))).toHaveLength(3)
+  const projectedSeries = calendar.filter(item => body.created.some(created => created.id === item.source_id))
+  expect(projectedSeries).toHaveLength(3)
+  expect(new Set(projectedSeries.map(item => item.source_id)).size).toBe(3)
 })
 
 // Real form regression for the demo report: 3 December, 16:00–17:00.
