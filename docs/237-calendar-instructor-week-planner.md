@@ -63,3 +63,11 @@ Kolejne etapy programu poprawy kalendarza pozostają potrzebne dla rozszerzonych
 - Domyślna opcja „Wszyscy kursanci” zachowuje dotychczasową projekcję. Wybór kursanta pokazuje tylko wpisy powiązane z jego identyfikatorem.
 - Filtr współdziała z filtrami typu, pracownika, pojazdu, lokalizacji i statusu; nie zmienia zapytania API ani danych i nie wpływa na kontrole konfliktów.
 - Chromium E2E tworzy dwie jazdy dla różnych kursantów, sprawdza wybór każdego kursanta i przywrócenie pełnej listy.
+
+
+## Follow-up — reset filtrów dostępności
+
+- Panel dostępności pokazuje licznik wyników względem pełnej projekcji pobranej dla wybranego miesiąca.
+- Akcja „Wyczyść filtry” resetuje status, dzień, instruktora, pojazd i lokalizację bez ponownego żądania API.
+- Akcja jest nieaktywna, gdy nie ma filtrów do wyczyszczenia; wybór miesiąca i odświeżanie danych pozostają niezależnymi operacjami.
+- Chromium E2E sprawdza licznik po filtrowaniu oraz przywrócenie wszystkich terminów i wartości domyślnych jednym działaniem.
