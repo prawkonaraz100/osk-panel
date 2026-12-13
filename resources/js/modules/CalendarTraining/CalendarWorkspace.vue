@@ -105,6 +105,7 @@ const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; instructorId: string; time: string } | null>(null)
 const eventSearch = ref('')
 const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
+const studentFilter = ref('')
 const customMeetingPlaceMode = ref(false)
 
 const events = ref<CalendarItem[]>([])
@@ -210,6 +211,7 @@ const filteredEvents = computed(() =>
       && matchesSelection(item.vehicle_id, selectedVehicles.value, activeVehicles.value.length)
       && matchesLocation(item)
       && (statusFilter.value === 'all' || item.status === statusFilter.value)
+      && (!studentFilter.value || item.student_id === studentFilter.value)
       && (eventSearch.value.trim() === '' || [item.name, item.custom_meeting_place, item.student_id ? studentMap.value.get(item.student_id) : '', item.instructor_id ? staffMap.value.get(item.instructor_id) : '', item.vehicle_id ? vehicleMap.value.get(item.vehicle_id) : '', item.location_id ? locationMap.value.get(item.location_id) : ''].some((value) => value?.toLocaleLowerCase('pl-PL').includes(eventSearch.value.trim().toLocaleLowerCase('pl-PL')))),
   ),
 )
@@ -1089,6 +1091,21 @@ function handleError(caught: unknown): void {
 
       <section class="calendar-card">
         <div class="calendar-toolbar">
+          <label class="calendar-student-filter">Kursant
+            <select
+              v-model="studentFilter"
+              data-testid="calendar-student-filter"
+            >
+              <option value="">Wszyscy kursanci</option>
+              <option
+                v-for="item in activeStudents"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.first_name }} {{ item.last_name }}
+              </option>
+            </select>
+          </label>
           <label class="calendar-search">Szukaj kursanta / zasobu
             <input
               v-model="eventSearch"

@@ -490,6 +490,29 @@ test.describe('dashboard Warsaw periods outside Poland', () => {
   })
 })
 
+test('calendar filters scheduled lessons by the selected student and can clear the filter', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-student-filter', true)
+  const first = await createLesson(page, fixture, 'Jazda kursant pierwszy', '10:00', fixture.studentId)
+  const second = await createLesson(page, fixture, 'Jazda kursant drugi', '12:00', fixture.other.studentId)
+  const filter = page.getByTestId('calendar-student-filter')
+
+  await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(1)
+  await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(1)
+
+  await filter.selectOption(fixture.studentId)
+  await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(1)
+  await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(0)
+
+  await filter.selectOption(fixture.other.studentId)
+  await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(0)
+  await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(1)
+
+  await filter.selectOption('')
+  await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(1)
+  await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(1)
+  expect([first.student_id, second.student_id]).toEqual([fixture.studentId, fixture.other.studentId])
+})
+
 test('overlapping instructor booking is rejected and adjacent lesson is allowed', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-conflict', true)
   const original = await createLesson(page, fixture, 'Jazda pierwsza')
