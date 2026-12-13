@@ -34,6 +34,11 @@ $membership = DB::table('organization_memberships as m')
     ->where('m.is_owner', true)
     ->where('m.status', 'active')
     ->sole(['m.id', 'm.organization_id']);
+if (($argv[2] ?? '') === 'change-authorization-version') {
+    DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
+
+    exit(0);
+}
 DB::transaction(function () use ($membership): void {
     foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);

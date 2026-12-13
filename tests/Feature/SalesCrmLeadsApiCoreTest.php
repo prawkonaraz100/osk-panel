@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesLeadService;
@@ -1301,6 +1302,9 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $this->assertSame($before, $snapshot());
         }
 
+        $authorizer = app(TenantAuthorizer::class);
+        $tab = ['X-Office-Context' => TenantAuthorizer::officeContext($authorizer->activeMembershipForSession($first['session_id']))];
+        $this->withSession($session)->getJson($base, $tab)->assertOk();
         // Simulate the active membership changing underneath the same authenticated session.
         foreach ([0, 1, 0] as $i) {
             DB::table('auth_sessions')->where('id', $first['session_id'])->update([
@@ -1308,6 +1312,15 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ]);
             $get = fn (string $url) => $this->withSession($session)->getJson($url)->assertOk()->json();
             $path = $base.'/'.$leads[$i];
+            if ($i === 1) {
+                foreach ([$base, '/api/v1/sales/report', '/api/v1/students', '/api/v1/private-views/leads', '/api/v1/locations'] as $url) {
+                    $this->withSession($session)->getJson($url, $tab)->assertStatus(409)
+                        ->assertJsonPath('error.code', 'OFFICE_CONTEXT_CHANGED')->assertJsonMissingPath('data');
+                }
+                $this->withSession($session)->postJson($base, $contact, $tab + ['Idempotency-Key' => (string) Str::uuid7()])
+                    ->assertStatus(409)->assertJsonPath('error.code', 'OFFICE_CONTEXT_CHANGED');
+                $this->assertSame($before, $snapshot());
+            }
             $this->assertSame([$leads[$i]], array_column($get($base)['data'], 'id'));
             $this->assertSame($locations[$i], $get($path)['preferred_location_id']);
             $this->assertSame([$locations[$i]], array_column($get('/api/v1/locations'), 'id'));
@@ -1321,6 +1334,28 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $this->assertSame([$i === 0 ? 'web' : 'phone'], array_column($report['by_source'], 'source_code'));
             $this->withSession($session)->getJson($base.'/'.$leads[1 - $i])->assertNotFound();
         }
+    }
+
+    public function test_office_context_is_a_precondition_and_never_grants_access(): void
+    {
+        $actor = FoundationSchema::actor();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $membership = DB::table('organization_memberships')->where('id', $actor['membership_id']);
+        $headers = static fn (): array => ['X-Office-Context' => TenantAuthorizer::officeContext(
+            app(TenantAuthorizer::class)->activeMembershipForSession($actor['session_id']),
+        )];
+        $url = '/api/v1/sales/leads';
+        $this->withSession($session)->getJson($url, $headers())->assertForbidden();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
+        $old = $headers();
+        $this->withSession($session)->getJson($url, $old)->assertOk();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', []);
+        $membership->increment('authorization_version');
+        $this->withSession($session)->getJson($url, $old)->assertStatus(409)->assertJsonPath('error.code', 'OFFICE_CONTEXT_CHANGED');
+        $fresh = $headers();
+        $this->withSession($session)->getJson($url, $fresh)->assertForbidden();
+        $membership->update(['status' => 'suspended']);
+        $this->withSession($session)->getJson($url, $fresh)->assertForbidden()->assertJsonPath('error.code', 'OFFICE_CONTEXT_CHANGED');
     }
 
     public function test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership(): void

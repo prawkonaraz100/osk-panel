@@ -2,6 +2,7 @@
 
 namespace App\Modules\ResourcesCore;
 
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -26,6 +27,21 @@ final class ResourceApiMiddleware
         $request->attributes->set('request_id', $requestId);
 
         try {
+            $context = $request->header('X-Office-Context');
+            if ($context !== null) {
+                $session = $request->session()->get('auth_session_id');
+                if (! is_string($session)) {
+                    throw new AuthenticationException;
+                }
+                try {
+                    $member = app(TenantAuthorizer::class)->activeMembershipForSession($session);
+                } catch (AuthorizationException) {
+                    throw new ResourceDomainException('OFFICE_CONTEXT_CHANGED', 403, 'Membership no longer active.');
+                }
+                if (! hash_equals(TenantAuthorizer::officeContext($member), $context)) {
+                    throw new ResourceDomainException('OFFICE_CONTEXT_CHANGED', 409, 'Reload the office workspace.');
+                }
+            }
             $response = $next($request);
         } catch (AuthenticationException) {
             $response = $this->error('UNAUTHENTICATED', 'Authentication required.', 401, $requestId);
