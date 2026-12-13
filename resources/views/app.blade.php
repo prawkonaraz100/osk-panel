@@ -36,7 +36,7 @@
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
             try {
                 $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
-                if (request()->is('sprzedaz', 'kursanci', 'kursanci/*')) {
+                if (request()->is('/', 'raporty-finansowe', 'sprzedaz', 'kursanci', 'kursanci/*')) {
                     $officeContext = $authorizer::officeContext($membership);
                 }
                 foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'locations.view'] as $permission) {

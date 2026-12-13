@@ -8,6 +8,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentFinance\FinanceReminderService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class ActivityNotificationService
@@ -48,18 +49,7 @@ final class ActivityNotificationService
     public function listNotifications(string $sessionId, int $page, int $perPage, bool $unreadOnly): array
     {
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
-        $query = DB::table('notifications')
-            ->where('organization_id', $membership['organization_id'])
-            ->where('organization_membership_id', $membership['id'])
-            ->where('user_id', $membership['user_id']);
-
-        if (! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
-            $query->whereNotIn('type', LearnerBookingNotificationProjector::TYPES);
-        }
-
-        if (! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
-            $query->whereNotIn('type', FinanceReminderService::TYPES);
-        }
+        $query = $this->visibleNotifications($sessionId, $membership);
 
         if ($unreadOnly) {
             $query->whereNull('read_at');
@@ -146,24 +136,9 @@ final class ActivityNotificationService
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
 
         return DB::transaction(function () use ($membership, $notificationId, $sessionId): array {
-            $row = DB::table('notifications')
-                ->where('id', $notificationId)
-                ->where('organization_id', $membership['organization_id'])
-                ->where('organization_membership_id', $membership['id'])
-                ->where('user_id', $membership['user_id'])
-                ->lockForUpdate()
-                ->first();
-
+            $row = $this->visibleNotifications($sessionId, $membership)
+                ->where('id', $notificationId)->lockForUpdate()->first();
             if ($row === null) {
-                throw ResourceDomainException::notFound();
-            }
-            if (in_array((string) $row->type, LearnerBookingNotificationProjector::TYPES, true)
-                && ! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
-                throw ResourceDomainException::notFound();
-            }
-
-            if (in_array((string) $row->type, FinanceReminderService::TYPES, true)
-                && ! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
                 throw ResourceDomainException::notFound();
             }
 
@@ -191,6 +166,36 @@ final class ActivityNotificationService
 
             return $this->presentNotification($current);
         });
+    }
+
+    /** @return array{id:string,organization_id:string,user_id:string} */
+    public function requireNotificationRecipient(string $sessionId, string $notificationId): array
+    {
+        $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        if (! $this->visibleNotifications($sessionId, $membership)->where('id', $notificationId)->exists()) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return $membership;
+    }
+
+    /** @param array{id:string,organization_id:string,user_id:string} $membership */
+    private function visibleNotifications(string $sessionId, array $membership): Builder
+    {
+        $query = DB::table('notifications')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('organization_membership_id', $membership['id'])
+            ->where('user_id', $membership['user_id']);
+
+        if (! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
+            $query->whereNotIn('type', LearnerBookingNotificationProjector::TYPES);
+        }
+
+        if (! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
+            $query->whereNotIn('type', FinanceReminderService::TYPES);
+        }
+
+        return $query;
     }
 
     private function canReadFinanceReminders(string $sessionId, string $organizationId): bool

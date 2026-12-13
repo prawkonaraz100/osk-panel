@@ -3,7 +3,6 @@
 namespace App\Modules\AuditNotification;
 
 use App\Modules\CalendarTraining\InstructorNotificationPreferences;
-use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +15,6 @@ final class ActivityNotificationController
     public function __construct(
         private readonly ActivityNotificationService $service,
         private readonly ResourceIdempotency $idempotency,
-        private readonly TenantAuthorizer $tenantAuthorizer,
     ) {}
 
     public function preferencesGet(Request $request, InstructorNotificationPreferences $preferences): JsonResponse
@@ -82,7 +80,8 @@ final class ActivityNotificationController
     public function notificationsMarkRead(Request $request, string $notificationId): JsonResponse
     {
         $sessionId = $this->sessionId($request);
-        $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        // A replay can return a stored response without running markRead again.
+        $membership = $this->service->requireNotificationRecipient($sessionId, $notificationId);
         $result = $this->idempotency->execute(
             $membership['organization_id'],
             'notifications.mark_read',
