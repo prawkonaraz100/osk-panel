@@ -1252,6 +1252,57 @@ test('staff calendar publishes replaces and withdraws a real learner offer', asy
 })
 
 
+
+test('staff searches availability slots by Warsaw day and assigned vehicle', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'availability-slot-filters')
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(Date.now() + 2 * 86400000))
+  const nextDayDate = new Date(day + 'T12:00:00Z')
+  nextDayDate.setDate(nextDayDate.getDate() + 1)
+  const nextDay = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(nextDayDate)
+  await page.clock.setFixedTime(new Date(day + 'T07:00:00Z'))
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  const root = '/api/v1/availability-slots'
+
+  async function createSlot(date, time, withVehicle) {
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    const detail = panel.getByTestId('availability-detail')
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Pojazd terminu').selectOption(withVehicle ? fixture.vehicle.id : '')
+    await detail.getByLabel('Początek terminu').fill(date + 'T' + time)
+    const endHour = String(Number(time.slice(0, 2)) + 1).padStart(2, '0')
+    await detail.getByLabel('Koniec terminu').fill(date + 'T' + endHour + ':00')
+    const pending = responseFor(page, root, 'POST')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    expect((await pending).status()).toBe(201)
+    await expect(detail).toHaveCount(0)
+  }
+
+  await createSlot(day, '10:00', true)
+  await createSlot(nextDay, '10:00', false)
+  const rows = panel.getByTestId('availability-slot')
+  await expect(rows).toHaveCount(2)
+
+  await panel.getByLabel('Dzień', { exact: true }).fill(day)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Wolny')
+
+  await panel.getByLabel('Dzień', { exact: true }).fill('')
+  await panel.getByLabel('Filtr pojazdu').selectOption(fixture.vehicle.id)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Toyota Yaris')
+
+  await panel.getByLabel('Filtr pojazdu').selectOption('')
+  await panel.getByLabel('Dzień', { exact: true }).fill(nextDay)
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Bez pojazdu')
+})
+
 test('staff generates weekly availability from the calendar without publishing learner offers', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-availability-ui')
   const day = new Intl.DateTimeFormat('sv-SE', {

@@ -46,3 +46,12 @@ Chromium E2E przechodzi przez rzeczywisty ekran:
 ## Otwarta praca
 
 Kolejne etapy programu poprawy kalendarza pozostają potrzebne dla rozszerzonych filtrów kursanta/statusu, widoku dostępności biura i zasobów oraz wyszukiwania wolnych slotów. Kolejka oczekujących i powiadomienia wymagają osobnej decyzji Tomasza. Drag-and-drop ma teraz alternatywę klawiaturową i dotykową przez bezpośrednią akcję edycji/przesunięcia; pełna dostępność wszystkich kontrolek kalendarza pozostaje osobnym audytem.
+
+
+## Follow-up — wyszukiwanie terminów dostępności
+
+- Lista terminów w panelu dostępności ma lokalne filtry dnia (strefa Europe/Warsaw), instruktora, pojazdu, lokalizacji i statusu.
+- Filtry działają na pełnej projekcji miesiąca pobranej z endpointu dostępności; zmiana filtra nie wykonuje mutacji ani nie tworzy rezerwacji.
+- Domyślna wartość „Wszystkie” dla zasobów zachowuje dotychczasową listę. Filtr dnia ogranicza wynik do wybranego dnia miesiąca.
+- Widok nadal przedstawia opublikowane terminy, nie wylicza wolnych okien poza zapisanymi slotami i nie zastępuje transakcyjnej kontroli konfliktów przy rezerwacji.
+- Chromium E2E tworzy dwa terminy w różnych dniach (jeden z pojazdem, drugi bez) i weryfikuje filtrowanie dnia oraz pojazdu.
