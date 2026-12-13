@@ -1174,7 +1174,12 @@ function handleError(caught: unknown): void {
                   <small>{{ eventDetails(item) }}</small>
                 </div>
               </article>
-              <p v-if="day.items.length === 0" class="instructor-week-empty">Brak jazd</p>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak jazd
+              </p>
             </section>
           </section>
           <div
@@ -1206,7 +1211,12 @@ function handleError(caught: unknown): void {
                 <strong>{{ eventLabel(item) }}</strong>
                 <small>{{ eventDetails(item) }}</small>
               </article>
-              <p v-if="day.items.length === 0" class="instructor-week-empty">Brak wpisów</p>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
             </section>
           </section>
         </div>
