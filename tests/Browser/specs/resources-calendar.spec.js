@@ -796,7 +796,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
     expect(writes).toHaveLength(1)
 
-    await changeMonth('2027-03', '2027-02-28T23:00:00.000Z', '2027-03-31T22:00:00.000Z')
+    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00')
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toHaveAttribute('data-slot-id', slot.id)
     expect(providerCalls).toEqual([])
