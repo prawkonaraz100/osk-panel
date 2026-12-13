@@ -1,0 +1,211 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
+use Carbon\Carbon;
+use Illuminate\Support\Str;
+use Tests\Support\FoundationSchema;
+use Tests\TestCase;
+
+final class CalendarInternalWaitlistTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-09-10T08:00:00+02:00');
+        FoundationSchema::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_office_waitlist_offer_does_not_book_until_explicit_acceptance(): void
+    {
+        $fixture = $this->fixture();
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+            ],
+            (string) Str::uuid7(),
+        );
+
+        $created = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', [
+                'student_id' => $fixture['student']['id'],
+                'preferred_from' => '2026-09-11T09:00:00+02:00',
+                'preferred_until' => '2026-09-11T12:00:00+02:00',
+                'note' => 'Poranny termin',
+            ]);
+        $created->assertCreated()->assertJsonPath('status', 'waiting');
+        $entryId = (string) $created->json('id');
+
+        $suggestions = $this->office($fixture['actor']['session_id'])
+            ->getJson("/api/v1/calendar/waitlist/{$entryId}/suggestions");
+        $suggestions->assertOk()->assertJsonPath('data.0.id', $slot['id']);
+
+        $offered = $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$entryId}/offer", ['slot_id' => $slot['id']]);
+        $offered->assertOk()
+            ->assertJsonPath('booking_created', false)
+            ->assertJsonPath('entry.status', 'offered');
+
+        $this->assertDatabaseHas('availability_slots', [
+            'id' => $slot['id'],
+            'status' => 'available',
+            'booked_student_id' => null,
+            'version' => 1,
+        ]);
+
+        $accepted = $this->office($fixture['actor']['session_id'])
+            ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
+            ->postJson("/api/v1/calendar/waitlist/{$entryId}/accept");
+        $accepted->assertCreated()
+            ->assertJsonPath('entry.status', 'fulfilled')
+            ->assertJsonPath('booking.status', 'booked')
+            ->assertJsonPath('booking.booked_student_id', $fixture['student']['id']);
+
+        $this->assertDatabaseHas('availability_slots', [
+            'id' => $slot['id'],
+            'status' => 'booked',
+            'booked_student_id' => $fixture['student']['id'],
+            'version' => 2,
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entryId,
+            'event_type' => 'fulfilled',
+        ]);
+    }
+
+    public function test_waitlist_routes_are_default_deny_without_calendar_management_grant(): void
+    {
+        $actor = FoundationSchema::actor();
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/calendar/waitlist')
+            ->assertForbidden();
+    }
+
+    public function test_offered_slot_version_change_blocks_acceptance_and_keeps_entry_offered(): void
+    {
+        $fixture = $this->fixture();
+        $slots = app(AvailabilitySlotService::class);
+        $slot = $slots->create(
+            $fixture['actor']['session_id'],
+            [
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+            ],
+            (string) Str::uuid7(),
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated()
+            ->json();
+        $entryId = (string) $entry['id'];
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson("/api/v1/calendar/waitlist/{$entryId}/offer", ['slot_id' => $slot['id']])
+            ->assertOk();
+
+        $slots->update(
+            $fixture['actor']['session_id'],
+            $slot['id'],
+            ['starts_at' => '2026-09-11T11:00:00+02:00', 'ends_at' => '2026-09-11T12:00:00+02:00'],
+            (string) Str::uuid7(),
+            '"v1"',
+        );
+
+        $this->office($fixture['actor']['session_id'])
+            ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
+            ->postJson("/api/v1/calendar/waitlist/{$entryId}/accept")
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entryId,
+            'status' => 'offered',
+            'assigned_slot_id' => $slot['id'],
+        ]);
+    }
+
+    private function office(string $sessionId): static
+    {
+        return $this->withSession(['auth_session_id' => $sessionId]);
+    }
+
+    /**
+     * @return array{
+     *   actor:array{organization_id:string,user_id:string,membership_id:string,session_id:string},
+     *   instructor:array<string,mixed>,
+     *   student:array<string,mixed>,
+     *   course:array<string,mixed>
+     * }
+     */
+    private function fixture(): array
+    {
+        $actor = FoundationSchema::actor();
+        foreach ([
+            'calendar.view',
+            'calendar.manage.organization',
+            'calendar.publish_student_slots',
+            'calendar.book_for_student',
+            'students.view',
+            'students.create',
+            'courses.view',
+            'courses.create',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $instructor = app(StaffService::class)->create(
+            $actor['session_id'],
+            [
+                'email' => 'waitlist.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+                'first_name' => 'Jan',
+                'last_name' => 'Instruktor',
+                'staff_type_codes' => ['Instructor'],
+                'category_ids' => [],
+                'location_ids' => [],
+            ],
+            (string) Str::uuid7(),
+        );
+        $student = app(StudentService::class)->create(
+            $actor['session_id'],
+            ['first_name' => 'Anna', 'last_name' => 'Nowak', 'pesel' => '02070803628', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        $course = app(CourseEnrollmentService::class)->create(
+            $actor['session_id'],
+            $student['id'],
+            [
+                'training_type' => 'basic',
+                'driving_category_code' => 'B',
+                'pkk_number' => 'WAITLIST-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-10T08:00:00+02:00',
+                'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0,
+                'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0,
+                'lead_instructor_id' => $instructor['id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+
+        return compact('actor', 'instructor', 'student', 'course');
+    }
+}
