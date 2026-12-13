@@ -344,7 +344,10 @@ final class CalendarEventCoreTest extends TestCase
         $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
 
         $this->getJson($path.'?from=2026-09-01T00:00:00Z')->assertUnprocessable();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-08-31T00:00:00Z')->assertUnprocessable();
         $this->getJson($path.'?from=2026-01-01T00:00:00Z&to=2026-12-31T00:00:00Z')->assertUnprocessable();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-12-03T00:00:00Z')->assertOk();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-12-04T00:00:00Z')->assertUnprocessable();
         $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-09-02T00:00:00Z')->assertOk();
     }
 
