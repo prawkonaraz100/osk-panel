@@ -8,8 +8,8 @@ use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
-use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use App\Support\Migrations\Stage5CalendarInternalWaitlistMigrationPlan;
+use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
 use Database\Seeders\ResourceReferenceCatalogSeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -258,7 +258,7 @@ final class FoundationSchema
             $steps = $calendarWaitlistPlan->phaseSteps($phase);
             $missing = array_filter(
                 $steps,
-                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+                static fn (array $step): bool => in_array($step['migration_name'], $appliedMigrations, true) === false,
             );
 
             if ($missing === []) {
@@ -328,7 +328,7 @@ final class FoundationSchema
             $steps = $studentProgressPlan->phaseSteps($phase);
             $missing = array_filter(
                 $steps,
-                static fn (array $step): bool => in_array($step['migration_name'], $appliedMigrations, true) === false,
+                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
             );
             if ($missing === []) {
                 continue;
