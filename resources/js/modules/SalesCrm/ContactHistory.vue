@@ -78,7 +78,9 @@ function operator(row: Entry) {
     </button>
     <template v-if="open">
       <p>Wpisy od najnowszego zapisu. Użyj czasu lokalnego urządzenia. Otwarcie telefonu lub poczty nie zapisuje kontaktu.</p>
-      <p v-if="loading">Wczytywanie…</p>
+      <p v-if="loading">
+        Wczytywanie…
+      </p>
       <p v-if="error">
         {{ error }}
         <button
@@ -200,7 +202,9 @@ function operator(row: Entry) {
         </fieldset>
       </form>
       <template v-if="history">
-        <p v-if="!history.total">Brak wpisów kontaktu.</p>
+        <p v-if="!history.total">
+          Brak wpisów kontaktu.
+        </p>
         <ol>
           <li
             v-for="row in history.data"
@@ -208,12 +212,16 @@ function operator(row: Entry) {
           >
             <strong>{{ time(row.occurred_at) }} · {{ outcomes[row.outcome] }}</strong>
             <div>{{ channels[row.channel] }} · {{ directions[row.direction] }}</div>
-            <div v-if="row.follow_up_at">Dalszy termin: {{ time(row.follow_up_at) }}</div>
+            <div v-if="row.follow_up_at">
+              Dalszy termin: {{ time(row.follow_up_at) }}
+            </div>
             <small>Wpis {{ row.id.slice(-8) }} · {{ operator(row) }} · zapisano {{ time(row.recorded_at) }}</small>
             <div v-if="row.corrects_id && row.correction_reason">
               Korekta wpisu {{ row.corrects_id.slice(-8) }} · {{ reasons[row.correction_reason] }}
             </div>
-            <div v-if="row.replaced_by">Zastąpiono wpisem {{ row.replaced_by.slice(-8) }}</div>
+            <div v-if="row.replaced_by">
+              Zastąpiono wpisem {{ row.replaced_by.slice(-8) }}
+            </div>
             <button
               v-else-if="editable && !draft"
               type="button"

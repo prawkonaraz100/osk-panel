@@ -622,7 +622,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await contacts.getByRole('button', { name: 'Historia kontaktów' }).click()
   await expect(contacts).toContainText('Brak wpisów kontaktu.')
   await contacts.getByRole('button', { name: 'Dodaj wpis kontaktu' }).click()
-  await contacts.getByLabel('Czas zdarzenia').fill('2026-09-11T09:10:00')
+  await contacts.getByLabel('Czas zdarzenia').fill('2026-09-11T09:10')
   await contacts.getByLabel('Kanał zdarzenia').selectOption('phone')
   await contacts.getByLabel('Kierunek').selectOption('outbound')
   await contacts.getByLabel('Wynik kontaktu').selectOption('no_answer')

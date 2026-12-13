@@ -11,6 +11,7 @@ use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -88,7 +89,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->withSession($auth)->postJson($url, $fix, $fresh)->assertForbidden();
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', []);
         $this->withSession($auth)->getJson($url)->assertForbidden();
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         DB::table('sales_lead_contacts')->where('id', $first['contact_id'])->update(['outcome' => 'reached']);
     }
 
