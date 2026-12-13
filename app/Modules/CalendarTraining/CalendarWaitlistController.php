@@ -113,6 +113,12 @@ final class CalendarWaitlistController
             if ($entry->status !== 'waiting') {
                 throw ValidationException::withMessages(['status' => ['Można edytować wyłącznie zgłoszenie oczekujące.']]);
             }
+            $preferredFrom = $input['preferred_from'] ?? $entry->preferred_from;
+            $preferredUntil = array_key_exists('preferred_until', $input) ? $input['preferred_until'] : $entry->preferred_until;
+            if ($preferredFrom !== null && $preferredUntil !== null
+                && Carbon::parse((string) $preferredUntil)->lessThanOrEqualTo(Carbon::parse((string) $preferredFrom))) {
+                throw ValidationException::withMessages(['preferred_until' => ['Koniec preferowanego zakresu musi przypadać po jego początku.']]);
+            }
             $studentId = (string) ($input['student_id'] ?? $entry->student_id);
             $studentExists = DB::table('students')
                 ->where('organization_id', $membership['organization_id'])
@@ -155,6 +161,27 @@ final class CalendarWaitlistController
             $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)->lockForUpdate()->first();
             if ($entry === null || $entry->status !== 'waiting') {
                 abort(404);
+            }
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
+            $earlierActiveEntry = DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $membership['organization_id'])
+                ->whereIn('status', ['waiting', 'offered'])
+                ->where('id', '!=', $entryId)
+                ->where(static function ($query) use ($entry): void {
+                    $query->where('position', '<', $entry->position)
+                        ->orWhere(static function ($tie) use ($entry): void {
+                            $tie->where('position', $entry->position)
+                                ->where('created_at', '<', $entry->created_at);
+                        })
+                        ->orWhere(static function ($tie) use ($entry): void {
+                            $tie->where('position', $entry->position)
+                                ->where('created_at', $entry->created_at)
+                                ->where('id', '<', $entry->id);
+                        });
+                })
+                ->exists();
+            if ($earlierActiveEntry) {
+                throw ResourceDomainException::conflict('Najpierw obsłuż wcześniejsze aktywne zgłoszenie kolejki FIFO.');
             }
             $currentCategoryId = $this->activeCourseCategory($membership['organization_id'], (string) $entry->student_id);
             if ($currentCategoryId !== (string) $entry->driving_category_id) {
