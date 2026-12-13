@@ -224,3 +224,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/RecurringDrivingLessonSeriesEditor.vue mounted in CalendarWorkspace
     acceptance_test: Tests\\Feature\\CalendarRecurringDrivingLessonCoreTest and Browser resources-calendar.spec.js recurring lesson series scenario
     status: IMPLEMENTED
+
+  - evidence: specs/screens/calendar.yml#calendar_navigation.student_week_view
+    requirement: authorized office users can inspect one selected student's Monday-to-Sunday schedule with chronological events and a workload summary that excludes cancelled lessons
+    domain_data: existing calendar event projection + authorized student list
+    api_use_case: calendar.events.list with existing student_id filter
+    permission: existing calendar.view and student-list visibility scopes; no permission escalation
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue student week view
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js student-centric weekly plan with workload summary
+    status: IMPLEMENTED_PENDING_CI
