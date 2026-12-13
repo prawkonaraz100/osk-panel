@@ -2100,3 +2100,28 @@ test('office generator previews resource conflicts and saves only explicitly acc
   expect(afterAccept.filter(item => item.event_type === 'driving_lesson')).toHaveLength(3)
   expect(afterAccept.filter(item => item.name === 'Jazda z propozycji grafiku')).toHaveLength(2)
 })
+
+
+test('calendar mobile agenda, keyboard period navigation and retryable loading errors', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await calendarFixture(page, 'calendar-mobile-accessible')
+  await expect(page.getByTestId('mobile-month-agenda')).toBeVisible()
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+  const card = page.getByTestId('calendar-card')
+  expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy()
+
+  await page.getByRole('main').focus()
+  const nextPeriod = responseFor(page, '/api/v1/calendar/events')
+  await page.keyboard.press('Alt+ArrowRight')
+  expect((await nextPeriod).status()).toBe(200)
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+
+  await page.route('**/api/v1/calendar/events?*', route => route.abort())
+  await page.getByRole('button', { name: 'Następny okres' }).click()
+  await expect(page.getByTestId('calendar-load-error')).toBeVisible()
+  await page.unroute('**/api/v1/calendar/events?*')
+  const retry = responseFor(page, '/api/v1/calendar/events')
+  await page.getByTestId('calendar-load-error').getByRole('button', { name: 'Spróbuj ponownie' }).click()
+  expect((await retry).status()).toBe(200)
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+})
