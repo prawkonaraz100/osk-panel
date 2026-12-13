@@ -3,8 +3,8 @@
 namespace App\Modules\CalendarTraining;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +14,11 @@ use Illuminate\Validation\ValidationException;
 
 final class CalendarWaitlistController
 {
-    public function __construct(private readonly TenantAuthorizer $tenants) {}
+    public function __construct(
+        private readonly TenantAuthorizer $tenants,
+        private readonly AvailabilitySlotService $slots,
+        private readonly \App\Modules\ResourcesCore\ResourceIdempotency $idempotency,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -124,12 +128,15 @@ final class CalendarWaitlistController
 
         return DB::transaction(function () use ($membership, $input, $entryId, $request): JsonResponse {
             $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)->lockForUpdate()->first();
-            $slot = DB::table('availability_slots')->where('organization_id', $membership['organization_id'])->where('id', $input['slot_id'])->sharedLock()->first();
-            if ($entry === null || $slot === null || $entry->status !== 'waiting') {
+            if ($entry === null || $entry->status !== 'waiting') {
                 abort(404);
             }
-            if ($slot->starts_at <= now()) {
-                throw ValidationException::withMessages(['slot_id' => ['Termin musi przypadać w przyszłości.']]);
+            $slot = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id)
+                ->where('availability_slots.id', $input['slot_id'])
+                ->lockForUpdate()
+                ->first();
+            if ($slot === null) {
+                throw ResourceDomainException::conflict('Wybrany termin nie jest już dostępny dla tego kursanta.');
             }
             $before = (array) $entry;
             DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
@@ -137,10 +144,154 @@ final class CalendarWaitlistController
                 'assigned_by_membership_id' => $membership['id'], 'assigned_at' => now(), 'updated_at' => now(),
             ]);
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
-            $this->event($membership, $entryId, 'offered', $before, $after, $request);
+            $this->event($membership, $entryId, 'offered', $before, [...$after, 'slot_version' => (int) $slot->version], $request);
 
             return response()->json(['entry' => $after, 'slot' => ['id' => $slot->id, 'starts_at' => $slot->starts_at, 'ends_at' => $slot->ends_at], 'booking_created' => false]);
         });
+    }
+
+    public function suggestions(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $entry = DB::table('calendar_waitlist_entries')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $entryId)
+            ->where('status', 'waiting')
+            ->first();
+        if ($entry === null) {
+            abort(404);
+        }
+
+        $slots = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id)
+            ->when($entry->preferred_from !== null, fn ($query) => $query->where('availability_slots.starts_at', '>=', $entry->preferred_from))
+            ->when($entry->preferred_until !== null, fn ($query) => $query->where('availability_slots.ends_at', '<=', $entry->preferred_until))
+            ->orderBy('availability_slots.starts_at')
+            ->limit(100)
+            ->get(['availability_slots.id', 'availability_slots.starts_at', 'availability_slots.ends_at',
+                'availability_slots.instructor_id', 'availability_slots.vehicle_id', 'availability_slots.location_id',
+                'availability_slots.version']);
+
+        return response()->json(['data' => $slots, 'meta' => ['limit' => 100]]);
+    }
+
+    public function accept(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $session = $request->session()->get('auth_session_id');
+        if (! is_string($session) || ! Str::isUuid($session)) {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if (! Str::isUuid($key)) {
+            throw ValidationException::withMessages(['Idempotency-Key' => ['Wymagany jest UUID Idempotency-Key.']]);
+        }
+        $requestId = (string) ($request->attributes->get('request_id') ?? Str::uuid7());
+
+        $result = $this->idempotency->execute(
+            $membership['organization_id'],
+            'calendar.waitlist.accept',
+            $key,
+            ['entry_id' => $entryId],
+            function () use ($membership, $session, $entryId, $requestId): array {
+                return DB::transaction(function () use ($membership, $session, $entryId, $requestId): array {
+                    $entry = DB::table('calendar_waitlist_entries')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('id', $entryId)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($entry === null) {
+                        throw ResourceDomainException::notFound();
+                    }
+                    if ($entry->status !== 'offered' || $entry->assigned_slot_id === null) {
+                        throw ResourceDomainException::conflict('Zgłoszenie nie ma aktywnej propozycji terminu.');
+                    }
+
+                    $offer = DB::table('calendar_waitlist_events')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('waitlist_entry_id', $entryId)
+                        ->where('event_type', 'offered')
+                        ->orderByDesc('occurred_at')
+                        ->orderByDesc('id')
+                        ->first();
+                    $snapshot = $offer === null ? null : json_decode((string) $offer->after_state, true);
+                    $expectedVersion = is_array($snapshot) && isset($snapshot['slot_version']) && is_numeric($snapshot['slot_version'])
+                        ? (int) $snapshot['slot_version']
+                        : 0;
+                    if ($expectedVersion < 1) {
+                        throw ResourceDomainException::conflict('Brak wersji slotu z chwili przedstawienia propozycji.');
+                    }
+
+                    $slot = DB::table('availability_slots')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('id', $entry->assigned_slot_id)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($slot === null || (int) $slot->version !== $expectedVersion
+                        || (string) $slot->status !== 'available'
+                        || $slot->booked_student_id !== null
+                        || $slot->training_session_id !== null
+                        || $slot->starts_at <= now()) {
+                        throw ResourceDomainException::conflict('Termin zmienił się od chwili propozycji. Wyszukaj dostępność ponownie.');
+                    }
+
+                    // The existing booking service repeats resource/tenant validation and writes
+                    // the resource claims under the same database transaction.
+                    $booked = $this->slots->book(
+                        $session,
+                        (string) $slot->id,
+                        (string) $entry->student_id,
+                        $requestId,
+                        '"v'.$expectedVersion.'"',
+                    );
+
+                    $before = (array) $entry;
+                    DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
+                        'status' => 'fulfilled',
+                        'assigned_slot_id' => null,
+                        'assigned_by_membership_id' => null,
+                        'assigned_at' => null,
+                        'closed_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
+                    $this->event($membership, $entryId, 'fulfilled', $before, [...$after, 'booked_slot_id' => (string) $slot->id], request());
+                    return [
+                        'status' => 201,
+                        'resource_type' => 'calendar_waitlist_entry',
+                        'resource_id' => $entryId,
+                        'body' => ['entry' => $after, 'booking' => $booked],
+                    ];
+                });
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
+    /**
+     * @return \Illuminate\Database\Query\Builder
+     */
+    private function availableSlotsQuery(string $organizationId, string $studentId): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('availability_slots')
+            ->where('availability_slots.organization_id', $organizationId)
+            ->where('availability_slots.status', 'available')
+            ->whereNull('availability_slots.booked_student_id')
+            ->whereNull('availability_slots.booked_at')
+            ->whereNull('availability_slots.training_session_id')
+            ->where('availability_slots.starts_at', '>', now())
+            ->whereNotExists(function ($claims) use ($studentId): void {
+                $claims->selectRaw('1')
+                    ->from('calendar_resource_claims as claims')
+                    ->whereColumn('claims.organization_id', 'availability_slots.organization_id')
+                    ->whereRaw("tstzrange(claims.starts_at, claims.ends_at, '[)') && tstzrange(availability_slots.starts_at, availability_slots.ends_at, '[)')")
+                    ->where(function ($resources) use ($studentId): void {
+                        $resources->where('claims.student_id', $studentId)
+                            ->orWhereColumn('claims.instructor_id', 'availability_slots.instructor_id')
+                            ->orWhereColumn('claims.vehicle_id', 'availability_slots.vehicle_id')
+                            ->orWhereColumn('claims.location_id', 'availability_slots.location_id');
+                    });
+            });
     }
 
     public function close(Request $request, string $entryId): JsonResponse
