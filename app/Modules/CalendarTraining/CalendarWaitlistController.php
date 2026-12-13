@@ -388,7 +388,7 @@ final class CalendarWaitlistController
                     ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
                     ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date)");
             })
-            ->whereExists(static function ($instructor) use ($organizationId, $categoryId): void {
+            ->whereExists(static function ($instructor) use ($categoryId): void {
                 $instructor->selectRaw('1')
                     ->from('staff_profiles as staff')
                     ->join('staff_type_assignments as staff_type', 'staff_type.staff_profile_id', '=', 'staff.id')

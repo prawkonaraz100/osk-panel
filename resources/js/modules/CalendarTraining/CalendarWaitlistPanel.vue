@@ -23,6 +23,7 @@ const students = ref<Student[]>([])
 const slots = ref<Slot[]>([])
 const loading = ref(false)
 const saving = ref(false)
+const suggestionsLoading = ref(false)
 const error = ref('')
 const notice = ref('')
 const selectedEntry = ref<string | null>(null)
@@ -109,14 +110,22 @@ async function saveEntry(): Promise<void> {
 async function findSuggestions(entry: Entry): Promise<void> {
   selectedEntry.value = entry.id
   selectedSlot.value = ''
+  await loadSuggestions(entry.id)
+}
+
+async function loadSuggestions(entryId: string): Promise<void> {
+  suggestionsLoading.value = true
   slots.value = []
   error.value = ''
+  notice.value = ''
   try {
-    const result = await api<{ data: Slot[] }>(`/api/v1/calendar/waitlist/${entry.id}/suggestions`)
+    const result = await api<{ data: Slot[] }>(`/api/v1/calendar/waitlist/${entryId}/suggestions`)
     slots.value = result.data.data
     if (slots.value.length === 0) notice.value = 'Brak wolnych terminów pasujących do preferencji.'
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Nie udało się znaleźć wolnych terminów.'
+  } finally {
+    suggestionsLoading.value = false
   }
 }
 
@@ -393,9 +402,21 @@ function statusLabel(status: Entry['status']): string {
       <h3>
         Wolne terminy dla wybranego kursanta
       </h3>
-      <p v-if="slots.length === 0">
+      <p v-if="suggestionsLoading" role="status">
+        Wyszukiwanie wolnych terminów…
+      </p>
+      <p v-else-if="slots.length === 0">
         Nie znaleziono pasujących terminów. Możesz ponowić wyszukiwanie.
       </p>
+      <button
+        v-if="slots.length === 0"
+        class="waitlist-button"
+        type="button"
+        :disabled="saving || suggestionsLoading"
+        @click="loadSuggestions(selectedEntry)"
+      >
+        Ponów wyszukiwanie
+      </button>
       <label
         v-for="slot in slots"
         :key="slot.id"
