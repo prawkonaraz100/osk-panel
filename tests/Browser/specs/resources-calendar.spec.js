@@ -1974,3 +1974,66 @@ test('calendar provides a student-centric weekly plan with workload summary', as
   await expect(workspace.getByText('1', { exact: true })).toHaveCount(2)
   await expect(workspace.getByText('1 h 0 min')).toBeVisible()
 })
+
+
+test('office waitlist proposes a free slot and books only after explicit acceptance', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-office-waitlist')
+  const root = '/api/v1/availability-slots'
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const slotResponse = await page.request.post(root, {
+    headers: {
+      'X-CSRF-TOKEN': csrfToken,
+      'Idempotency-Key': randomUUID(),
+      Accept: 'application/json',
+    },
+    data: {
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+      starts_at: '2026-09-16T10:00:00+02:00',
+      ends_at: '2026-09-16T11:00:00+02:00',
+    },
+  })
+  expect(slotResponse.status()).toBe(201)
+  const slot = await slotResponse.json()
+
+  const panel = page.getByTestId('calendar-waitlist')
+  await expect(panel).toBeVisible()
+  await panel.getByLabel('Kursant').selectOption(fixture.studentId)
+  await panel.getByLabel('Preferowany termin od').fill('2026-09-16T09:00')
+  await panel.getByLabel('Preferowany termin do').fill('2026-09-16T12:00')
+  const create = responseFor(page, '/api/v1/calendar/waitlist', 'POST')
+  await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
+  expect((await create).status()).toBe(201)
+  const entry = panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })
+  await expect(entry).toContainText('Oczekuje')
+
+  const suggestions = responseFor(page, '/api/v1/calendar/waitlist/' + (await entry.getAttribute('data-entry-id')) + '/suggestions')
+  // Locate the new row through the response-backed list rather than relying on its position.
+  const listResponse = await getJson(page, '/api/v1/calendar/waitlist')
+  const waitlistEntry = listResponse.data.find(item => item.student_id === fixture.studentId)
+  expect(waitlistEntry).toBeTruthy()
+  const matchingSuggestions = responseFor(page, '/api/v1/calendar/waitlist/' + waitlistEntry.id + '/suggestions')
+  await entry.getByRole('button', { name: 'Znajdź termin' }).click()
+  expect((await matchingSuggestions).status()).toBe(200)
+  await panel.locator('input[type="radio"]').first().check()
+
+  const offer = responseFor(page, '/api/v1/calendar/waitlist/' + waitlistEntry.id + '/offer', 'POST')
+  await panel.getByRole('button', { name: 'Przedstaw propozycję' }).click()
+  expect((await offer).status()).toBe(200)
+  await expect(entry).toContainText('Propozycja')
+
+  const availableBefore = await getJson(page, root)
+  expect(availableBefore.some(item => item.id === slot.id && item.status === 'available')).toBeTruthy()
+
+  page.once('dialog', dialog => dialog.accept())
+  const accept = responseFor(page, '/api/v1/calendar/waitlist/' + waitlistEntry.id + '/accept', 'POST')
+  await entry.getByRole('button', { name: 'Akceptuj i zarezerwuj' }).click()
+  expect((await accept).status()).toBe(201)
+  await expect(panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })).toContainText('Zrealizowano')
+
+  const slotsAfter = await getJson(page, root)
+  expect(slotsAfter).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: slot.id, status: 'booked', booked_student_id: fixture.studentId }),
+  ]))
+})
