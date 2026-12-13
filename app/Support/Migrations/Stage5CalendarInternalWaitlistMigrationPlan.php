@@ -63,11 +63,30 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
         $this->assert((glob(base_path('database/migrations/*_*.php')) ?: []) === [], 'Default migrate discovery must remain empty.');
     }
 
-    public function identity(): string { return self::PLAN_IDENTITY; }
-    public function executionIdentity(): string { return self::EXECUTION_IDENTITY; }
-    public function nodeCount(): int { return 1; }
-    public function implementedNodeCount(): int { return count(array_unique(array_column($this->registry['implemented_steps'], 'node_id'))); }
-    public function implementedStepCount(): int { return count($this->registry['implemented_steps']); }
+    public function identity(): string
+    {
+        return self::PLAN_IDENTITY;
+    }
+
+    public function executionIdentity(): string
+    {
+        return self::EXECUTION_IDENTITY;
+    }
+
+    public function nodeCount(): int
+    {
+        return 1;
+    }
+
+    public function implementedNodeCount(): int
+    {
+        return count(array_unique(array_column($this->registry['implemented_steps'], 'node_id')));
+    }
+
+    public function implementedStepCount(): int
+    {
+        return count($this->registry['implemented_steps']);
+    }
 
     /** @return list<array<string,mixed>> */
     public function phaseSteps(string $phase): array
@@ -91,7 +110,14 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
     /** @return array<string,mixed> */
     public function summary(): array
     {
-        return ['plan_identity'=>self::PLAN_IDENTITY,'execution_identity'=>self::EXECUTION_IDENTITY,'nodes'=>1,'implemented_nodes'=>$this->implementedNodeCount(),'implemented_steps'=>$this->implementedStepCount(),'phase_order'=>self::PHASES];
+        return [
+            'plan_identity' => self::PLAN_IDENTITY,
+            'execution_identity' => self::EXECUTION_IDENTITY,
+            'nodes' => 1,
+            'implemented_nodes' => $this->implementedNodeCount(),
+            'implemented_steps' => $this->implementedStepCount(),
+            'phase_order' => self::PHASES,
+        ];
     }
 
     private function gitBlobSha(string $path): string
@@ -103,6 +129,8 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     private function assert(bool $condition, string $message): void
     {
-        if (! $condition) { throw new LogicException($message); }
+        if (! $condition) {
+            throw new LogicException($message);
+        }
     }
 }
