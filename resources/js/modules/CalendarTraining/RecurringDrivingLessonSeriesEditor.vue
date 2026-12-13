@@ -108,74 +108,207 @@ async function submit(): Promise<void> {
 
 <template>
   <section class="recurring-series">
-    <button type="button" class="button" data-testid="open-recurring-series" @click="open = true">
+    <button
+      type="button"
+      class="button"
+      data-testid="open-recurring-series"
+      @click="open = true"
+    >
       Zaplanuj cykliczne jazdy
     </button>
-    <div v-if="open" class="series-backdrop" role="presentation">
-      <section class="series-dialog" role="dialog" aria-modal="true" aria-labelledby="recurring-series-title">
+    <div
+      v-if="open"
+      class="series-backdrop"
+      role="presentation"
+    >
+      <section
+        class="series-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="recurring-series-title"
+      >
         <header>
-          <h2 id="recurring-series-title">Cykliczne jazdy kursanta</h2>
-          <button type="button" :disabled="busy" aria-label="Zamknij" @click="open = false">×</button>
+          <h2 id="recurring-series-title">
+            Cykliczne jazdy kursanta
+          </h2>
+          <button
+            type="button"
+            :disabled="busy"
+            aria-label="Zamknij"
+            @click="open = false"
+          >
+            ×
+          </button>
         </header>
-        <p>Utworzy od 2 do 12 formalnych jazd praktycznych, co tydzień o tej samej godzinie w strefie Europe/Warsaw. Cała seria zapisuje się albo nie zapisuje wcale. Konflikt dowolnego terminu blokuje całą serię.</p>
-        <form data-testid="recurring-series-form" @submit.prevent="submit">
-          <label>Kursant
-            <select v-model="studentId" required :disabled="busy" @change="loadCourses">
-              <option value="">Wybierz kursanta</option>
-              <option v-for="student in props.students.filter(item => !item.archived_at)" :key="student.id" :value="student.id">
+        <p>
+          Utworzy od 2 do 12 formalnych jazd praktycznych, co tydzień o tej samej godzinie w strefie Europe/Warsaw.
+          Cała seria zapisuje się albo nie zapisuje wcale. Konflikt dowolnego terminu blokuje całą serię.
+        </p>
+        <form
+          data-testid="recurring-series-form"
+          @submit.prevent="submit"
+        >
+          <label>
+            Kursant
+            <select
+              v-model="studentId"
+              required
+              :disabled="busy"
+              @change="loadCourses"
+            >
+              <option value="">
+                Wybierz kursanta
+              </option>
+              <option
+                v-for="student in props.students.filter(item => !item.archived_at)"
+                :key="student.id"
+                :value="student.id"
+              >
                 {{ student.first_name }} {{ student.last_name }}
               </option>
             </select>
           </label>
-          <label>Kurs
-            <select v-model="courseId" required :disabled="busy || loadingCourses || !studentId">
-              <option value="">Wybierz aktywny kurs</option>
-              <option v-for="course in activeCourses" :key="course.id" :value="course.id">
+          <label>
+            Kurs
+            <select
+              v-model="courseId"
+              required
+              :disabled="busy || loadingCourses || !studentId"
+            >
+              <option value="">
+                Wybierz aktywny kurs
+              </option>
+              <option
+                v-for="course in activeCourses"
+                :key="course.id"
+                :value="course.id"
+              >
                 {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.training_stage }}
               </option>
             </select>
           </label>
-          <label>Instruktor
-            <select v-model="instructorId" required :disabled="busy">
-              <option value="">Wybierz instruktora</option>
-              <option v-for="item in props.instructors.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
+          <label>
+            Instruktor
+            <select
+              v-model="instructorId"
+              required
+              :disabled="busy"
+            >
+              <option value="">
+                Wybierz instruktora
+              </option>
+              <option
+                v-for="item in props.instructors.filter(resource => !resource.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
                 {{ item.first_name }} {{ item.last_name }}
               </option>
             </select>
           </label>
-          <label>Data pierwszej jazdy
-            <input v-model="date" type="date" required :disabled="busy">
+          <label>
+            Data pierwszej jazdy
+            <input
+              v-model="date"
+              type="date"
+              required
+              :disabled="busy"
+            >
           </label>
-          <label>Godzina rozpoczęcia
-            <input v-model="time" type="time" required :disabled="busy">
+          <label>
+            Godzina rozpoczęcia
+            <input
+              v-model="time"
+              type="time"
+              required
+              :disabled="busy"
+            >
           </label>
-          <label>Czas trwania (min)
-            <input v-model.number="duration" type="number" min="15" max="240" step="15" required :disabled="busy">
+          <label>
+            Czas trwania (min)
+            <input
+              v-model.number="duration"
+              type="number"
+              min="15"
+              max="240"
+              step="15"
+              required
+              :disabled="busy"
+            >
           </label>
-          <label>Liczba tygodni
-            <input v-model.number="weeks" type="number" min="2" max="12" step="1" required :disabled="busy">
+          <label>
+            Liczba tygodni
+            <input
+              v-model.number="weeks"
+              type="number"
+              min="2"
+              max="12"
+              step="1"
+              required
+              :disabled="busy"
+            >
           </label>
-          <label>Pojazd (opcjonalnie)
-            <select v-model="vehicleId" :disabled="busy">
-              <option value="">Bez przypisanego pojazdu</option>
-              <option v-for="item in props.vehicles.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
+          <label>
+            Pojazd (opcjonalnie)
+            <select
+              v-model="vehicleId"
+              :disabled="busy"
+            >
+              <option value="">
+                Bez przypisanego pojazdu
+              </option>
+              <option
+                v-for="item in props.vehicles.filter(resource => !resource.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
                 {{ item.make }} {{ item.model }} · {{ item.registration_number }}
               </option>
             </select>
           </label>
-          <label>Lokalizacja (opcjonalnie)
-            <select v-model="locationId" :disabled="busy">
-              <option value="">Bez przypisanej lokalizacji</option>
-              <option v-for="item in props.locations.filter(resource => !resource.archived_at)" :key="item.id" :value="item.id">
+          <label>
+            Lokalizacja (opcjonalnie)
+            <select
+              v-model="locationId"
+              :disabled="busy"
+            >
+              <option value="">
+                Bez przypisanej lokalizacji
+              </option>
+              <option
+                v-for="item in props.locations.filter(resource => !resource.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
                 {{ item.name }}
               </option>
             </select>
           </label>
-          <p v-if="error" role="alert">{{ error }}</p>
-          <p v-if="notice" role="status">{{ notice }}</p>
+          <p
+            v-if="error"
+            role="alert"
+          >
+            {{ error }}
+          </p>
+          <p
+            v-if="notice"
+            role="status"
+          >
+            {{ notice }}
+          </p>
           <footer>
-            <button type="button" :disabled="busy" @click="open = false">Anuluj</button>
-            <button class="button primary" type="submit" :disabled="busy || loadingCourses || !courseId || !instructorId">
+            <button
+              type="button"
+              :disabled="busy"
+              @click="open = false"
+            >
+              Anuluj
+            </button>
+            <button
+              class="button primary"
+              type="submit"
+              :disabled="busy || loadingCourses || !courseId || !instructorId"
+            >
               {{ busy ? 'Zapisywanie…' : 'Utwórz całą serię' }}
             </button>
           </footer>
