@@ -159,9 +159,14 @@ final class CalendarWaitlistController
             if ($currentCategoryId !== (string) $entry->driving_category_id) {
                 throw ResourceDomainException::conflict('Kategoria aktywnego kursu zmieniła się od chwili zgłoszenia.');
             }
-            $slot = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id)
-                ->when($entry->preferred_from !== null, static fn ($query) => $query->where('availability_slots.starts_at', '>=', $entry->preferred_from))
-                ->when($entry->preferred_until !== null, static fn ($query) => $query->where('availability_slots.ends_at', '<=', $entry->preferred_until))
+            $slotQuery = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id);
+            if ($entry->preferred_from !== null) {
+                $slotQuery->where('availability_slots.starts_at', '>=', $entry->preferred_from);
+            }
+            if ($entry->preferred_until !== null) {
+                $slotQuery->where('availability_slots.ends_at', '<=', $entry->preferred_until);
+            }
+            $slot = $slotQuery
                 ->where('availability_slots.id', $input['slot_id'])
                 ->lockForUpdate()
                 ->first();
@@ -196,9 +201,14 @@ final class CalendarWaitlistController
             throw ResourceDomainException::conflict('Kategoria aktywnego kursu zmieniła się od chwili zgłoszenia.');
         }
 
-        $slots = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id)
-            ->when($entry->preferred_from !== null, static fn ($query) => $query->where('availability_slots.starts_at', '>=', $entry->preferred_from))
-            ->when($entry->preferred_until !== null, static fn ($query) => $query->where('availability_slots.ends_at', '<=', $entry->preferred_until))
+        $slotQuery = $this->availableSlotsQuery($membership['organization_id'], (string) $entry->student_id, (string) $entry->driving_category_id);
+        if ($entry->preferred_from !== null) {
+            $slotQuery->where('availability_slots.starts_at', '>=', $entry->preferred_from);
+        }
+        if ($entry->preferred_until !== null) {
+            $slotQuery->where('availability_slots.ends_at', '<=', $entry->preferred_until);
+        }
+        $slots = $slotQuery
             ->orderBy('availability_slots.starts_at')
             ->limit(100)
             ->get(['availability_slots.id', 'availability_slots.starts_at', 'availability_slots.ends_at',
