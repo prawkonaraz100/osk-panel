@@ -78,3 +78,11 @@ changed_scope:
     ui: resources/js/modules/FormalDocuments/FormalTrainingDocumentsPanel.vue + resources/js/modules/CalendarTraining/TrainingSessionDrawer.vue
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js (E2E-019)
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/api/paths/formal-documents.yaml
+    requirement: A38 reauthorize document commands, correlate delivery evidence and recover after interrupted responses
+    domain_data: immutable delivery events, audit logs, domain events, outbox and ID-only delivery receipt
+    api_use_case: formal_documents.approve + formal_documents.delivery.record
+    permission: current formal_documents.approve or formal_documents.deliver within the course scope, original operator for delivery replay
+    ui: resources/js/modules/FormalDocuments/FormalTrainingDocumentsPanel.vue
+    acceptance_test: FormalTrainingDocumentRuntimeTest
+    status: IMPLEMENTED

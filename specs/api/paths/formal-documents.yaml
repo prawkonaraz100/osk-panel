@@ -74,6 +74,7 @@ paths:
     post:
       tags: [FormalDocuments]
       operationId: formalDocumentsApprove
+      description: Requires current course-scoped approval permission even when retrying the same key.
       x-requirement-id: formal_documents.approve
       x-permission: formal_documents.approve
       parameters:
@@ -164,6 +165,7 @@ paths:
     post:
       tags: [FormalDocuments]
       operationId: formalDocumentsDeliveryEventCreate
+      description: Rechecks course-scoped delivery access and resolves the original operator’s receipt by event ID on retry.
       x-requirement-id: formal_documents.delivery.record
       x-permission: formal_documents.deliver
       parameters:

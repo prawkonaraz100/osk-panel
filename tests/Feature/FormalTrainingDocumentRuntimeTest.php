@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
 use Database\Seeders\ResourceReferenceCatalogSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\Console\Command\Command;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -95,6 +97,13 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
             ->postJson("/api/v1/course-enrollments/{$course['id']}/formal-documents", $approval)
             ->assertCreated();
         $this->assertSame($documentId, $replayed->json('id'));
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.approve', []);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->withHeader('If-Match', '"v1"')
+            ->postJson("/api/v1/course-enrollments/{$course['id']}/formal-documents", $approval)
+            ->assertForbidden()->assertJsonMissingPath('content_hash');
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.approve', ['organization']);
         $this->assertDatabaseCount('formal_training_documents', 1);
 
         $sameEvidenceNewKey = $this->withSession(['auth_session_id' => $actor['session_id']])
@@ -441,6 +450,55 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
             0,
             DB::table('formal_training_document_events')->where('event_type', 'regeneration_detected')->count(),
         );
+    }
+
+    public function test_delivery_failure_rolls_back_and_retry_returns_only_current_authorized_evidence(): void
+    {
+        $actor = $this->formalActor();
+        $course = $this->courseFixture($actor);
+        $preview = $this->preview($actor, $course['id'], 'training_record_card');
+        $document = $this->approveFromPreview($actor, $course['id'], $preview, '"v1"');
+        $url = "/api/v1/formal-training-documents/{$document['id']}/delivery-events";
+        $key = (string) Str::uuid7();
+        $requestId = (string) Str::uuid7();
+        $headers = ['Idempotency-Key' => $key, 'X-Request-Id' => $requestId];
+        $session = ['auth_session_id' => $actor['session_id']];
+        $input = ['event_type' => 'printed', 'reason' => 'private-test-marker-381'];
+        $tables = ['formal_training_document_events', 'audit_logs', 'domain_events', 'outbox_messages', 'idempotency_records'];
+        $counts = static fn (): array => array_map(static fn (string $table): int => DB::table($table)->count(), $tables);
+        $before = $counts();
+        $fail = true;
+        DB::listen(static function (QueryExecuted $query) use (&$fail): void {
+            if ($fail && str_starts_with($query->sql, 'insert into "outbox_messages"')
+                && in_array('formal_document.delivery_recorded', $query->bindings, true)) {
+                $fail = false;
+                throw new RuntimeException('Synthetic delivery interruption');
+            }
+        });
+        $this->withSession($session)->postJson($url, $input, $headers)
+            ->assertStatus(500)->assertJsonMissingPath('reason');
+        $this->assertFalse($fail);
+        $this->assertSame($before, $counts());
+
+        $created = $this->withSession($session)->postJson($url, $input, $headers)
+            ->assertCreated()->assertJsonPath('reason', $input['reason'])->json();
+        $after = $counts();
+        $this->withSession($session)->postJson($url, $input, $headers)->assertCreated()->assertExactJson($created);
+        $this->withSession($session)->postJson($url, ['reason' => 'changed'] + $input, $headers)->assertStatus(409);
+        $this->assertSame($after, $counts());
+        $receipt = DB::table('idempotency_records')->where('idempotency_key', $key)->sole();
+        $this->assertSame(['id' => $created['id']], json_decode((string) $receipt->safe_response_snapshot, true, 512, JSON_THROW_ON_ERROR));
+        $audit = DB::table('audit_logs')->where('request_id', $requestId)->sole();
+        $event = DB::table('domain_events')->where('request_id', $requestId)->sole();
+        $outbox = DB::table('outbox_messages')->where('request_id', $requestId)->sole();
+        $this->assertSame($document['id'], $audit->entity_id);
+        $this->assertSame($event->id, $outbox->domain_event_id);
+        $this->assertSame($created['id'], json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR)['fields']['event_id']);
+        $this->assertStringNotContainsString($input['reason'], json_encode([$audit, $event, $outbox, $receipt], JSON_THROW_ON_ERROR));
+
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.deliver', []);
+        $this->withSession($session)->postJson($url, $input, $headers)->assertForbidden()->assertJsonMissingPath('reason');
+        $this->assertSame($after, $counts());
     }
 
     public function test_paper_delivery_events_are_append_only_idempotent_and_asset_bound(): void
