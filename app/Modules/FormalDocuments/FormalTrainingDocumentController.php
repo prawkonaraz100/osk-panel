@@ -2,7 +2,6 @@
 
 namespace App\Modules\FormalDocuments;
 
-use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +14,6 @@ use Symfony\Component\HttpFoundation\Response;
 final class FormalTrainingDocumentController
 {
     public function __construct(
-        private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceIdempotency $idempotency,
         private readonly FormalTrainingDocumentService $documents,
     ) {}
@@ -62,7 +60,7 @@ final class FormalTrainingDocumentController
         ]);
 
         $sessionId = $this->sessionId($request);
-        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $organizationId = $this->documents->approvalOrganization($sessionId, $courseEnrollmentId);
         $ifMatch = $request->header('If-Match');
 
         $result = $this->idempotency->execute(
@@ -112,7 +110,7 @@ final class FormalTrainingDocumentController
         ]);
 
         $sessionId = $this->sessionId($request);
-        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $organizationId = $this->documents->deliveryActor($sessionId, $documentId)['organization_id'];
 
         $result = $this->idempotency->execute(
             $organizationId,
@@ -134,12 +132,15 @@ final class FormalTrainingDocumentController
                     'status' => 201,
                     'resource_type' => 'formal_training_document_event',
                     'resource_id' => (string) $body['id'],
-                    'body' => $body,
+                    'body' => ['id' => $body['id']],
                 ];
             },
         );
 
-        return response()->json($result['body'], $result['status']);
+        // Never replay free text from a stored response, including legacy snapshots.
+        $receipt = $this->documents->deliveryReceipt($sessionId, $documentId, $result['resource_id']);
+
+        return response()->json($receipt, $result['status']);
     }
 
     public function download(Request $request, string $documentId): Response

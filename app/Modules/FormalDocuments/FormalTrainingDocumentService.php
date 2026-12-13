@@ -151,6 +151,42 @@ final class FormalTrainingDocumentService
             ->all());
     }
 
+    public function approvalOrganization(string $sessionId, string $courseId): string
+    {
+        return $this->scope->requireCourseTarget($sessionId, 'formal_documents.approve', $courseId)['organization_id'];
+    }
+
+    /** @return array{organization_id:string,user_id:string} */
+    public function deliveryActor(string $sessionId, string $documentId): array
+    {
+        $membership = $this->scope->visibility($sessionId, 'formal_documents.deliver')['membership'];
+        $courseId = DB::table('formal_training_documents')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $documentId)->value('course_enrollment_id');
+        if (! is_string($courseId)) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return $this->scope->requireCourseTarget($sessionId, 'formal_documents.deliver', $courseId);
+    }
+
+    /** @return array<string,mixed> */
+    public function deliveryReceipt(string $sessionId, string $documentId, string $eventId): array
+    {
+        $actor = $this->deliveryActor($sessionId, $documentId);
+        $event = DB::table('formal_training_document_events')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('formal_training_document_id', $documentId)
+            ->where('actor_user_id', $actor['user_id'])
+            ->whereIn('event_type', self::DELIVERY_EVENT_TYPES)
+            ->where('id', $eventId)->first();
+        if ($event === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return $this->presentEvent($event);
+    }
+
     /**
      * @param  array<string,mixed>  $input
      * @return array<string,mixed>
@@ -259,7 +295,7 @@ final class FormalTrainingDocumentService
                 $documentId,
                 $requestId,
                 ['fields' => ['delivery_state'], 'state' => 'approved'],
-                ['fields' => ['delivery_state'], 'state' => $eventType],
+                ['fields' => ['delivery_state' => $eventType, 'event_id' => $eventId], 'state' => $eventType],
             );
 
             $row = DB::table('formal_training_document_events')
