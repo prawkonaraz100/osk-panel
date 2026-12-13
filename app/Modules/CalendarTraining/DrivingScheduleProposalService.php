@@ -64,7 +64,7 @@ final class DrivingScheduleProposalService
         $candidates = [];
         for ($day = $from; $day <= $to; $day = $day->addDay()) {
             foreach ($intervals as $interval) {
-                if (! is_array($interval) || (int) ($interval['day'] ?? 0) !== $day->dayOfWeekIso) {
+                if (is_array($interval) === false || (int) ($interval['day'] ?? 0) !== $day->dayOfWeekIso) {
                     continue;
                 }
                 $startText = (string) ($interval['start'] ?? '');
@@ -142,7 +142,7 @@ final class DrivingScheduleProposalService
             'proposal_token' => $token,
             'candidates' => $candidates,
             'available_count' => count(array_filter($candidates, static fn (array $candidate): bool => $candidate['available'])),
-            'conflict_count' => count(array_filter($candidates, static fn (array $candidate): bool => ! $candidate['available'])),
+            'conflict_count' => count(array_filter($candidates, static fn (array $candidate): bool => $candidate['available'] === false)),
             'expires_in_seconds' => 1200,
         ];
     }
@@ -332,7 +332,7 @@ final class DrivingScheduleProposalService
         foreach ($offsets as $offset) {
             $candidate = (new \DateTimeImmutable('@'.($wallClock->getTimestamp() - $offset)))->setTimezone($zone);
             if ($candidate->format('Y-m-d H:i') === $local) {
-                $matches++;
+                $matches += 1;
             }
         }
 
