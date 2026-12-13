@@ -17,7 +17,7 @@ final class DrivingScheduleProposalService
     ) {}
 
     /**
-     * @param array{course_enrollment_id:string,instructor_id:string,from:string,to:string,duration_minutes:int,step_minutes:int,vehicle_id?:?string,location_id?:?string} $input
+     * @param  array{course_enrollment_id:string,instructor_id:string,from:string,to:string,duration_minutes:int,step_minutes:int,vehicle_id?:?string,location_id?:?string}  $input
      * @return array{proposal_token:string,candidates:list<array<string,mixed>>,available_count:int,conflict_count:int,expires_in_seconds:int}
      */
     public function preview(string $sessionId, array $input): array
@@ -148,7 +148,7 @@ final class DrivingScheduleProposalService
     }
 
     /**
-     * @param list<string> $candidateIds
+     * @param  list<string>  $candidateIds
      * @return array{created:list<array<string,mixed>>,created_count:int}
      */
     public function accept(string $sessionId, string $token, array $candidateIds, string $requestId): array
