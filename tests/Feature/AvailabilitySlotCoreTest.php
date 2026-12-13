@@ -7,6 +7,7 @@ use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\CalendarTraining\InstructorAbsenceService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationPreflight;
 use App\Modules\CalendarTraining\ScheduleClaimService;
+use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\ResourcesCore\VehicleService;
