@@ -62,6 +62,7 @@ final class RecurringDrivingLessonSeriesService
             return ['created' => $created, 'weeks' => $weeks];
         });
     }
+
     private function isUniqueWarsawMinute(CarbonImmutable $instant): bool
     {
         $zone = new \DateTimeZone('Europe/Warsaw');
