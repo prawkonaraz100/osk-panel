@@ -2041,3 +2041,61 @@ test('office waitlist proposes a free slot and books only after explicit accepta
     expect.objectContaining({ id: slot.id, status: 'booked', booked_student_id: fixture.studentId }),
   ]))
 })
+
+
+test('office generator previews resource conflicts and saves only explicitly accepted schedule proposals', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-schedule-proposals')
+  await createLesson(page, fixture, 'Zajęta godzina propozycji', '10:00')
+
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const availability = page.getByTestId('availability-panel')
+  await availability.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+  const template = page.getByTestId('weekly-template-editor')
+  await template.getByLabel('Instruktor grafiku').selectOption(fixture.instructor.id)
+  await template.getByRole('button', { name: 'Dodaj przedział' }).click()
+  const interval = template.getByTestId('weekly-interval')
+  await interval.getByLabel('Dzień tygodnia').selectOption('2')
+  await interval.getByLabel('Od', { exact: true }).fill('09:00')
+  await interval.getByLabel('Do', { exact: true }).fill('12:00')
+  const templateSave = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', 'PUT')
+  await template.getByRole('button', { name: 'Zapisz grafik' }).click()
+  expect((await templateSave).status()).toBe(200)
+
+  const generator = page.getByTestId('driving-schedule-proposals')
+  await generator.getByLabel('Kursant').selectOption(fixture.studentId)
+  const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+  await expect(generator.getByLabel('Aktywny kurs')).toBeEnabled()
+  await coursesLoaded
+  await generator.getByLabel('Aktywny kurs').selectOption(fixture.courseId)
+  await generator.getByLabel('Instruktor').selectOption(fixture.instructor.id)
+  await generator.getByLabel('Od dnia').fill('2026-09-15')
+  await generator.getByLabel('Do dnia').fill('2026-09-15')
+  await generator.getByLabel('Czas jazdy (min)').fill('60')
+  await generator.getByLabel('Krok propozycji (min)').fill('60')
+  await generator.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await generator.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+
+  const beforePreview = await getJson(page, '/api/v1/calendar/events')
+  expect(beforePreview.filter(item => item.event_type === 'driving_lesson')).toHaveLength(1)
+  const previewPending = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/preview', 'POST')
+  await generator.getByRole('button', { name: 'Generuj podgląd propozycji' }).click()
+  const previewResponse = await previewPending
+  expect(previewResponse.status()).toBe(200)
+  const preview = await previewResponse.json()
+  expect(preview.available_count).toBe(2)
+  expect(preview.conflict_count).toBe(1)
+  await expect(generator).toContainText('Konflikt: Kursant, Instruktor, Pojazd, Lokalizacja')
+  await expect(generator.getByText('To wyłącznie podgląd. Nie tworzy jazd, terminów dostępności ani rezerwacji.')).toBeVisible()
+  expect((await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')).toHaveLength(1)
+
+  const acceptPending = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/accept', 'POST')
+  await generator.getByRole('button', { name: 'Akceptuj i zapisz wybrane' }).click()
+  const accepted = await acceptPending
+  expect(accepted.status()).toBe(201)
+  expect(accepted.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await accepted.json()).toMatchObject({ created_count: 2 })
+  await expect(generator.getByRole('status')).toContainText('Biuro zapisało 2 jazd')
+  const afterAccept = await getJson(page, '/api/v1/calendar/events')
+  expect(afterAccept.filter(item => item.event_type === 'driving_lesson')).toHaveLength(3)
+  expect(afterAccept.filter(item => item.name === 'Jazda z propozycji grafiku')).toHaveLength(2)
+})
