@@ -42,3 +42,8 @@ The browser E2E in resources-calendar.spec.js covers dragging a planned lesson t
 - Browser print / Save as PDF is scoped to the sheet and uses A4 landscape. The existing generic current-view print action remains separate.
 - The daily sheet is a read-only projection of `/api/v1/calendar/events`; it does not reserve resources, create a new export endpoint, or change event state.
 - Chromium E2E verifies completeness despite filters, ordering, resource details, print action, and absence of external provider calls.
+
+
+## Follow-up — keyboard and touch alternative to drag-and-drop
+
+The instructor-week lesson card now exposes a dedicated, keyboard-focusable “Edytuj / przesuń” action for planned lessons. Enter/Space activation follows the same versioned editor and server-side conflict validation as the pointer drag flow. The action has a 44px minimum touch target and a visible focus indicator. Drag-and-drop remains an optional pointer shortcut, not the only way to reschedule a lesson.
