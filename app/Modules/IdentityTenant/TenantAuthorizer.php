@@ -8,6 +8,14 @@ use Illuminate\Support\Facades\DB;
 
 final class TenantAuthorizer
 {
+    /** @param array{id:string,organization_id:string,authorization_version:int} $membership */
+    public static function officeContext(array $membership): string
+    {
+        return hash('sha256', implode(':', [
+            $membership['organization_id'], $membership['id'], $membership['authorization_version'],
+        ]));
+    }
+
     /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
     public function requireOrganizationPermission(string $sessionId, string $targetOrganizationId, string $permission): array
     {

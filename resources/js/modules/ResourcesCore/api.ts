@@ -1,3 +1,7 @@
+import { ref } from 'vue'
+
+export const officeContextChanged = ref(false)
+
 export type ApiErrorPayload = {
   error?: {
     code?: string
@@ -51,6 +55,10 @@ export async function api<T>(
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
   headers.set('X-Request-Id', uuid())
+  const context = document.querySelector<HTMLMetaElement>('meta[name="office-context"]')?.content
+  if (context && path.startsWith('/api/v1/') && !path.startsWith('/api/v1/auth/')) {
+    headers.set('X-Office-Context', context)
+  }
 
   if (init.body !== undefined) {
     headers.set('Content-Type', 'application/json')
@@ -89,6 +97,7 @@ export async function api<T>(
       }
     }
 
+    if (payload.error?.code === 'OFFICE_CONTEXT_CHANGED') officeContextChanged.value = true
     throw new ApiError(
       response.status,
       payload.error?.code ?? 'REQUEST_FAILED',

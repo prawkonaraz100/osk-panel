@@ -30,11 +30,15 @@
         <link rel="icon" href="/learner-icon.svg" type="image/svg+xml">
     @endif
     @php
+        $officeContext = null;
         $salesPermissions = [];
         if ($learnerBookingHasSession && $learnerBookingSessionId !== null) {
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
             try {
                 $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
+                if (request()->is('sprzedaz', 'kursanci', 'kursanci/*')) {
+                    $officeContext = $authorizer::officeContext($membership);
+                }
                 foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'locations.view'] as $permission) {
                     if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
                         $salesPermissions[] = $permission;
@@ -45,6 +49,9 @@
             }
         }
     @endphp
+    @if ($officeContext !== null)
+        <meta name="office-context" content="{{ $officeContext }}">
+    @endif
     <meta name="sales-permissions" content="{{ implode(',', $salesPermissions) }}">
     <title>OSK Panel</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])

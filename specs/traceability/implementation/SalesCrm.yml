@@ -642,3 +642,11 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/ContactHistory.vue
     acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/api/openapi-v1.yaml
+    requirement: A37 reject stale office reads and commands after membership switch or authorization change
+    domain_data: existing active membership, organization and authorization version
+    api_use_case: resource API precondition for sales and student workspaces
+    permission: no grants, existing scopes remain mandatory with or without the context header
+    ui: resources/js/App.vue
+    acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED

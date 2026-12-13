@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { officeContextChanged } from './modules/ResourcesCore/api'
 import LearnerBookingWorkspace from './modules/CalendarTraining/LearnerBookingWorkspace.vue'
 import CalendarWorkspace from './modules/CalendarTraining/CalendarWorkspace.vue'
 import DashboardWorkspace from './modules/CommerceDashboard/DashboardWorkspace.vue'
@@ -36,7 +37,24 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
 </script>
 
 <template>
-  <RegistrationWorkspace v-if="isRegistrationRoute" />
+  <main
+    v-if="officeContextChanged"
+    class="workspace"
+  >
+    <section class="table-card">
+      <h1>Zmieniła się szkoła lub dostęp</h1>
+      <p role="alert">
+        Ukryliśmy poprzednie dane. Sprawdź aktywną szkołę i uprawnienia przed ponowieniem operacji.
+      </p>
+      <a
+        class="button primary"
+        href="/"
+      >
+        Przejdź do panelu głównego
+      </a>
+    </section>
+  </main>
+  <RegistrationWorkspace v-else-if="isRegistrationRoute" />
   <AuthWorkspace v-else-if="isAuthRoute" />
   <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
   <DashboardWorkspace v-else-if="isDashboardRoute" />
