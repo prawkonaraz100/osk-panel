@@ -4,6 +4,7 @@ namespace App\Modules\StudentsCourses;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Modules\ResourcesCore\ResourceScopeAuthorizer;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ final class StudentCaseTimeline
 {
     public function __construct(
         private readonly StudentCourseScopeAuthorizer $scope,
+        private readonly ResourceScopeAuthorizer $resources,
         private readonly TenantAuthorizer $tenant,
         private readonly CourseEnrollmentService $courses,
     ) {}
@@ -24,6 +26,9 @@ final class StudentCaseTimeline
         $organization = $actor['organization_id'];
         $this->scope->requireStudentTarget($sessionId, 'courses.view', $studentId);
         $events = [];
+        $documentsVisible = false;
+        $staff = $this->visibleStaff($sessionId, $organization);
+        $members = [];
         $stage = null;
         $state = null;
         $owner = null;
@@ -44,9 +49,37 @@ final class StudentCaseTimeline
             };
             foreach (DB::table('course_enrollment_lifecycle_events')->where('organization_id', $organization)
                 ->where('course_enrollment_id', $courseId)->get() as $event) {
-                $events[] = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
+                $payload = json_decode((string) $event->event_payload_redacted, true);
+                $entry = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
                     $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
                     $event->from_lifecycle_state, $event->to_lifecycle_state);
+                if (isset($payload['instructor_to'])) {
+                    $entry['assignment_from'] = isset($payload['instructor_from']) ? ($staff['profiles'][$payload['instructor_from']] ?? 'restricted') : null;
+                    $entry['assignment_to'] = $staff['profiles'][$payload['instructor_to']] ?? 'restricted';
+                }
+                $events[] = $entry;
+            }
+            try {
+                $visibility = $this->scope->visibility($sessionId, 'formal_documents.view');
+                if (($visibility['unrestricted'] || in_array($studentId, $visibility['student_ids'], true))
+                    && Schema::hasTable('formal_training_documents') && Schema::hasTable('formal_training_document_events')) {
+                    $documentsVisible = true;
+                    $history = DB::table('formal_training_document_events as e')
+                        ->join('formal_training_documents as d', function ($join): void {
+                            $join->on('d.id', '=', 'e.formal_training_document_id')->on('d.organization_id', '=', 'e.organization_id');
+                        })
+                        ->where('d.organization_id', $organization)->where('d.course_enrollment_id', $courseId)
+                        ->get(['e.id', 'e.event_type', 'e.occurred_at', 'e.actor_user_id', 'd.document_type', 'd.revision']);
+                    foreach ($history as $document) {
+                        $events[] = $this->event('documents', $document->id, $document->occurred_at, $document->event_type,
+                            null, null, $document->actor_user_id) + [
+                                'document_type' => $document->document_type,
+                                'revision' => (int) $document->revision,
+                            ];
+                    }
+                }
+            } catch (AuthorizationException) {
+                // Course access alone never reveals document activity.
             }
             if ($state === 'active') {
                 try {
@@ -68,15 +101,38 @@ final class StudentCaseTimeline
             $this->tenant->requireOrganizationPermission($sessionId, $organization, 'sales_leads.view');
             if (Schema::hasTable('sales_leads') && Schema::hasTable('sales_lead_lifecycle_events')) {
                 $salesVisible = true;
+                $members = $this->salesMembers($sessionId, $organization);
                 $sales = DB::table('sales_lead_lifecycle_events as e')
                     ->join('sales_leads as l', function ($join): void {
                         $join->on('l.id', '=', 'e.sales_lead_id')->on('l.organization_id', '=', 'e.organization_id');
                     })
                     ->where('l.organization_id', $organization)->where('l.converted_student_id', $studentId)
                     ->whereNull('l.archived_at')->select('e.*')->get();
+                $assignments = [];
+                if ($members !== [] && $sales->isNotEmpty()) {
+                    $changes = DB::table('audit_logs')->where('organization_id', $organization)
+                        ->where('action', 'sales_lead.assigned')->where('entity_type', 'sales_lead')
+                        ->whereIn('entity_id', $sales->pluck('sales_lead_id')->unique())
+                        ->get(['entity_id', 'request_id', 'before_redacted_json', 'after_redacted_json']);
+                    foreach ($changes as $change) {
+                        $before = json_decode((string) $change->before_redacted_json, true);
+                        $after = json_decode((string) $change->after_redacted_json, true);
+                        $from = $before['fields']['assigned_membership_id'] ?? null;
+                        $to = $after['fields']['assigned_membership_id'] ?? null;
+                        if (is_string($to)) {
+                            $assignments[$change->entity_id.':'.$change->request_id] = [
+                                'assignment_from' => $from === null ? null : ($members[$from] ?? 'restricted'),
+                                'assignment_to' => $members[$to] ?? 'restricted',
+                            ];
+                        }
+                    }
+                }
                 foreach ($sales as $event) {
-                    $events[] = $this->event('sales', $event->id, $event->occurred_at, $event->event_type,
+                    $entry = $this->event('sales', $event->id, $event->occurred_at, $event->event_type,
                         $event->from_status, $event->to_status, $event->actor_membership_id, $event->reason_code);
+                    $events[] = $event->event_type === 'assigned'
+                        ? $entry + ($assignments[$event->sales_lead_id.':'.$event->request_id] ?? [])
+                        : $entry;
                 }
             }
         } catch (AuthorizationException) {
@@ -115,6 +171,14 @@ final class StudentCaseTimeline
             // Unknown is not a zero balance.
         }
 
+        foreach ($events as $index => $entry) {
+            $id = $entry['operator_id'];
+            $isSales = $entry['department'] === 'sales';
+            $self = $isSales ? $actor['id'] : $actor['user_id'];
+            $name = $isSales ? ($members[$id] ?? $staff['members'][$id] ?? null) : ($staff['users'][$id] ?? null);
+            $events[$index]['operator_name'] = $name;
+            $events[$index]['is_self'] = $id !== null && $id === $self;
+        }
         usort($events, static fn (array $a, array $b): int => [$b['at'], $b['id']] <=> [$a['at'], $a['id']]);
 
         return [
@@ -123,10 +187,66 @@ final class StudentCaseTimeline
             'state' => $state,
             'instructor_id' => $owner,
             'blockers' => $blockers,
+            'documents_visible' => $documentsVisible,
             'sales_visible' => $salesVisible,
             'open_charges' => $outstanding,
             'events' => $events,
         ];
+    }
+
+    /** @return array<string,string> */
+    private function salesMembers(string $sessionId, string $organization): array
+    {
+        try {
+            $this->tenant->requireOrganizationPermission($sessionId, $organization, 'sales_leads.assign');
+        } catch (AuthorizationException) {
+            try {
+                $this->tenant->requireOrganizationPermission($sessionId, $organization, 'sales_lead_tasks.manage');
+            } catch (AuthorizationException) {
+                return [];
+            }
+        }
+        $names = [];
+        foreach (DB::table('organization_memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.organization_id', $organization)->where('m.status', 'active')
+            ->get(['m.id', 'u.first_name', 'u.last_name']) as $row) {
+            $names[$row->id] = trim($row->first_name.' '.$row->last_name);
+        }
+
+        return $names;
+    }
+
+    /** @return array{profiles:array<string,string>,users:array<string,string>,members:array<string,string>} */
+    private function visibleStaff(string $sessionId, string $organization): array
+    {
+        $names = ['profiles' => [], 'users' => [], 'members' => []];
+        try {
+            $scope = $this->resources->visibility($sessionId, 'staff.view');
+        } catch (AuthorizationException) {
+            return $names;
+        }
+        $query = DB::table('staff_profiles as s')
+            ->leftJoin('staff_membership_links as l', function ($join): void {
+                $join->on('l.staff_profile_id', '=', 's.id')->on('l.organization_id', '=', 's.organization_id')->whereNull('l.unlinked_at');
+            })
+            ->leftJoin('organization_memberships as m', function ($join): void {
+                $join->on('m.id', '=', 'l.organization_membership_id')->on('m.organization_id', '=', 's.organization_id')->where('m.status', 'active');
+            })
+            ->where('s.organization_id', $organization)->whereNull('s.archived_at');
+        if (! $scope['unrestricted']) {
+            $query->whereIn('s.id', DB::table('staff_location_assignments')->where('organization_id', $organization)
+                ->whereIn('location_id', $scope['location_ids'])->select('staff_profile_id'));
+        }
+        foreach ($query->get(['s.id', 's.first_name', 's.last_name', 'm.id as membership_id', 'm.user_id']) as $row) {
+            $name = trim($row->first_name.' '.$row->last_name);
+            $names['profiles'][$row->id] = $name;
+            if ($row->membership_id !== null) {
+                $names['members'][$row->membership_id] = $name;
+                $names['users'][$row->user_id] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /** @return array<string,mixed> */

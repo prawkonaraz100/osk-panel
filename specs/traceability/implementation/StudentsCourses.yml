@@ -153,3 +153,11 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/StudentCaseTimeline.vue
     acceptance_test: InternalExamCoreTest, organization-student-course.spec.js and sales-crm.spec.js
     status: IMPLEMENTED
+  - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
+    requirement: Visible operator names, assignment changes and document revisions in the course timeline
+    domain_data: scoped staff directory, course lifecycle, matched sales assignments and formal document events
+    api_use_case: students.get include_case_timeline
+    permission: existing timeline scopes plus staff.view, sales member directory and formal_documents.view independently
+    ui: resources/js/modules/StudentsCourses/StudentCaseTimeline.vue
+    acceptance_test: InternalExamCoreTest, sales-crm.spec.js and formal-documents.spec.js
+    status: IMPLEMENTED

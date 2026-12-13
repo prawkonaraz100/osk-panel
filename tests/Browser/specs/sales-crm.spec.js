@@ -610,6 +610,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(caseHistory).toContainText('Biuro · oczekiwanie na zapis na kurs')
   await expect(caseHistory).toContainText('Sprzedaż · historia osoby')
   await expect(caseHistory).toContainText('Zapisany')
+  await expect(caseHistory).toContainText('Opiekun sprzedaży: Bez przypisania → Anna Testowa')
+  await expect(caseHistory).toContainText('Operator: Anna Testowa')
   await expect(page.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
 })
 

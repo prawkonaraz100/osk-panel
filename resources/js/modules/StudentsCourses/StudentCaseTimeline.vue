@@ -4,13 +4,19 @@ import { api, ApiError } from '../ResourcesCore/api'
 
 type Entry = {
   id: string
-  department: 'sales' | 'finance' | 'training'
+  department: 'sales' | 'finance' | 'training' | 'documents'
   at: string
   type: string
   from: string | null
   to: string | null
   from_state: string | null
   to_state: string | null
+  operator_name: string | null
+  is_self: boolean
+  assignment_from?: string | null
+  assignment_to?: string
+  document_type?: string
+  revision?: number
   operator_id: string | null
   reason: string | null
 }
@@ -20,6 +26,7 @@ type Timeline = {
   stage: string | null
   state: string | null
   blockers: string[] | null
+  documents_visible: boolean
   sales_visible: boolean
   open_charges: number | null
   events: Entry[]
@@ -34,8 +41,11 @@ const props = defineProps<{
 const timeline = ref<Timeline | null>(null)
 const busy = ref(false)
 const error = ref('')
-const departments = { sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse' }
+const departments = { documents: 'Dokumenty', sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse' }
 const labels: Record<string, string> = {
+  training_record_card: 'Karta szkolenia', theory_delivery_journal: 'Dziennik teorii',
+  generated: 'Wygenerowano', approved: 'Zatwierdzono', printed: 'Wydrukowano',
+  signed_scan_attached: 'Dołączono podpisany skan', electronic_presented: 'Udostępniono elektronicznie',
   new: 'Nowe zapytanie', contacted: 'Po kontakcie', qualified: 'Zakwalifikowany', offer_sent: 'Wysłano ofertę',
   enrolled: 'Zapisany', lost: 'Utracony', status_transitioned: 'Zmiana statusu', assigned: 'Przypisanie',
   task_created: 'Dodanie zadania', task_completed: 'Wykonanie zadania', task_cancelled: 'Anulowanie zadania',
@@ -51,6 +61,10 @@ const steps: Record<string, string> = {
   practical_exam: 'Sprawdź podejścia i zaplanuj egzamin praktyczny',
 }
 const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+function person(value?: string | null): string {
+  if (!value) return 'Bez przypisania'
+  return value === 'restricted' ? 'Dane niedostępne' : value
+}
 function label(value: string | null): string {
   return value ? labels[value] ?? props.stageLabel(value) : '—'
 }
@@ -122,6 +136,9 @@ async function load(): Promise<void> {
         Finanse {{ courseId ? 'kursu' : 'poza kursem' }} ·
         {{ timeline.open_charges === null ? 'brak dostępu' : 'otwarte należności: ' + timeline.open_charges }}
       </p>
+      <p v-if="courseId && !timeline.documents_visible">
+        Historia dokumentów niedostępna.
+      </p>
       <p v-if="!timeline.sales_visible">
         Historia sprzedaży niedostępna.
       </p>
@@ -138,6 +155,12 @@ async function load(): Promise<void> {
         >
           <time :datetime="event.at">{{ date.format(new Date(event.at)) }}</time>
           <strong>{{ departments[event.department] }} · {{ label(event.type) }}</strong>
+          <div v-if="event.document_type">
+            {{ label(event.document_type) }} · R{{ event.revision }}
+          </div>
+          <div v-if="event.assignment_to">
+            {{ event.department === 'sales' ? 'Opiekun sprzedaży' : 'Prowadzący' }}: {{ person(event.assignment_from) }} → {{ person(event.assignment_to) }}
+          </div>
           <div v-if="event.from || event.to">
             {{ label(event.from) }} → {{ label(event.to) }}
           </div>
@@ -147,7 +170,10 @@ async function load(): Promise<void> {
           <div v-if="event.reason">
             Powód: {{ event.reason }}
           </div>
-          <small v-if="event.operator_id">Operator ({{ event.department === 'sales' ? 'ID członkostwa' : 'ID użytkownika' }}): {{ event.operator_id }}</small>
+          <small v-if="event.operator_id">
+            Operator: {{ event.operator_name || (event.is_self ? 'Ty' : 'Dane niedostępne') }}{{ event.is_self && event.operator_name ? ' (Ty)' : '' }}
+            <span :title="event.operator_id"> · {{ event.department === 'sales' ? 'członkostwo' : 'konto' }} {{ event.operator_id.slice(-8) }}</span>
+          </small>
         </li>
       </ol>
     </template>

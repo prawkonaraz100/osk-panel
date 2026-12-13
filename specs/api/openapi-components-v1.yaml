@@ -406,7 +406,7 @@ components:
 
     StudentCaseTimeline:
       type: object
-      required: [course_id, stage, state, instructor_id, blockers, sales_visible, open_charges, events]
+      required: [course_id, stage, state, instructor_id, blockers, documents_visible, sales_visible, open_charges, events]
       properties:
         course_id: { type: [string, 'null'], format: uuid }
         stage: { type: [string, 'null'] }
@@ -415,17 +415,24 @@ components:
         blockers:
           type: [array, 'null']
           items: { type: string }
+        documents_visible: { type: boolean }
         sales_visible: { type: boolean }
         open_charges: { type: [integer, 'null'], minimum: 0 }
         events:
           type: array
           items:
             type: object
-            required: [id, at, department, type, from, to, from_state, to_state, operator_id, reason]
+            required: [id, at, department, type, from, to, from_state, to_state, operator_id, operator_name, is_self, reason]
             properties:
               id: { type: string }
               at: { type: string, format: date-time }
-              department: { type: string, enum: [sales, training, finance] }
+              department: { type: string, enum: [sales, training, finance, documents] }
+              operator_name: { type: [string, 'null'], description: Current visible directory label }
+              is_self: { type: boolean }
+              assignment_from: { type: [string, 'null'], description: Previous label or restricted when outside directory scope }
+              assignment_to: { type: string, description: New label or restricted when outside directory scope }
+              document_type: { type: string }
+              revision: { type: integer, minimum: 1 }
               type: { type: string }
               from: { type: [string, 'null'] }
               to: { type: [string, 'null'] }
