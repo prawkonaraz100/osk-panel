@@ -122,6 +122,9 @@ const selectedStaff = ref<string[]>([])
 const selectedVehicles = ref<string[]>([])
 const selectedLocations = ref<string[]>([])
 const referencesLoaded = ref(false)
+const referencesLoading = ref(false)
+const referencesError = ref('')
+let eventLoadSequence = 0
 
 const form = ref<EventForm>(emptyForm())
 type ResourceConflict = { resource: string; label: string; startsAt: string; endsAt: string; eventName: string }
@@ -352,6 +355,9 @@ onMounted(async () => {
 })
 
 async function loadReferences(): Promise<void> {
+  if (referencesLoading.value) return
+  referencesLoading.value = true
+  referencesError.value = ''
   const results = await Promise.allSettled([
     api<Paginated<Student>>('/api/v1/students?per_page=100'),
     api<Paginated<StaffResource>>('/api/v1/staff?per_page=100'),
@@ -363,8 +369,11 @@ async function loadReferences(): Promise<void> {
   if (results[1].status === 'fulfilled') staff.value = results[1].value.data.data
   if (results[2].status === 'fulfilled') vehicles.value = results[2].value.data.data
   if (results[3].status === 'fulfilled') locations.value = results[3].value.data
-
+  if (results.some(result => result.status === 'rejected')) {
+    referencesError.value = 'Nie udało się załadować części list kursantów, instruktorów, pojazdów lub lokalizacji. Ponów próbę przed planowaniem.'
+  }
   referencesLoaded.value = true
+  referencesLoading.value = false
 }
 
 function applyInitialSelections(): void {
@@ -380,6 +389,7 @@ function applyInitialSelections(): void {
 }
 
 async function loadEvents(): Promise<void> {
+  const requestSequence = ++eventLoadSequence
   loading.value = true
   error.value = ''
 
@@ -391,11 +401,11 @@ async function loadEvents(): Promise<void> {
       .forEach((type) => params.append('event_type[]', type))
 
     const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
-    events.value = result.data
+    if (requestSequence === eventLoadSequence) events.value = result.data
   } catch (caught: unknown) {
-    handleError(caught)
+    if (requestSequence === eventLoadSequence) handleError(caught)
   } finally {
-    loading.value = false
+    if (requestSequence === eventLoadSequence) loading.value = false
   }
 }
 
@@ -893,9 +903,16 @@ function handleError(caught: unknown): void {
     <p
       v-if="notice"
       class="flash success"
+      role="status"
     >
       {{ notice }}
     </p>
+    <div v-if="referencesError" class="flash error calendar-reference-error" role="alert">
+      <span>{{ referencesError }}</span>
+      <button class="button ghost" type="button" :disabled="referencesLoading" @click="loadReferences">
+        {{ referencesLoading ? 'Ponawianie…' : 'Ponów ładowanie danych' }}
+      </button>
+    </div>
 
     <CalendarWaitlistPanel />
 
@@ -1175,10 +1192,11 @@ function handleError(caught: unknown): void {
 
           <strong class="period-label">{{ periodLabel }}</strong>
 
-          <div class="view-switch">
+          <div class="view-switch" role="group" aria-label="Widok kalendarza">
             <button
               type="button"
               :class="{ active: view === 'month' }"
+              :aria-pressed="view === 'month'"
               @click="switchView('month')"
             >
               Miesiąc
@@ -1186,6 +1204,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :class="{ active: view === 'week' }"
+              :aria-pressed="view === 'week'"
               @click="switchView('week')"
             >
               Tydzień
@@ -1193,6 +1212,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :class="{ active: view === 'day' }"
+              :aria-pressed="view === 'day'"
               @click="switchView('day')"
             >
               Dzień
@@ -1200,6 +1220,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :class="{ active: view === 'instructors' }"
+              :aria-pressed="view === 'instructors'"
               @click="switchView('instructors')"
             >
               Instruktorzy
@@ -1208,6 +1229,7 @@ function handleError(caught: unknown): void {
               type="button"
               data-testid="calendar-student-view-button"
               :class="{ active: view === 'student' }"
+              :aria-pressed="view === 'student'"
               @click="switchView('student')"
             >
               Kursant
@@ -1215,11 +1237,13 @@ function handleError(caught: unknown): void {
           </div>
         </div>
 
-        <div
-          v-if="loading"
-          class="calendar-state"
-        >
+        <div v-if="loading" class="calendar-state" role="status" aria-live="polite">
           Ładowanie kalendarza…
+        </div>
+        <div v-else-if="filteredEvents.length === 0" class="calendar-state calendar-empty" role="status">
+          <strong>Brak wydarzeń w tym okresie</strong>
+          <p>Wybierz inny zakres, zmień filtry albo dodaj nowe wydarzenie.</p>
+          <button class="button primary" type="button" @click="openCreate()">Dodaj wydarzenie</button>
         </div>
 
         <template v-else-if="view === 'month'">
@@ -2445,6 +2469,10 @@ function handleError(caught: unknown): void {
   padding: 48px;
   text-align: center;
 }
+.calendar-empty { display:grid; justify-items:center; gap:8px; color:#4b5563; }
+.calendar-empty p { margin:0 0 8px; color:#6b7280; }
+.calendar-reference-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.calendar-workspace button:focus-visible, .calendar-workspace a:focus-visible, .calendar-workspace input:focus-visible, .calendar-workspace select:focus-visible, .calendar-workspace textarea:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 
 .day-view {
   padding: 18px;
@@ -2624,8 +2652,15 @@ function handleError(caught: unknown): void {
 
 @media (max-width: 760px) {
   .calendar-workspace {
-    padding: 16px;
+    padding: 12px;
+    min-width: 0;
+    overflow-x: clip;
   }
+  .calendar-toolbar { min-width:0; gap:10px; }
+  .view-switch { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .view-switch button { min-height:44px; padding:8px 6px; }
+  .period-nav button { min-width:44px; min-height:44px; }
+  .calendar-sidebar, .calendar-card, .calendar-layout { min-width:0; }
 
   .page-header,
   .calendar-toolbar {
