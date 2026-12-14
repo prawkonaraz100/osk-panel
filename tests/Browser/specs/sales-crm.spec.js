@@ -2136,3 +2136,68 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   expect((await restore).status()).toBe(200)
   await expect(archivePanel).not.toContainText('Ewa Prywatność')
 })
+
+
+test('sales CRM ignores a late consent projection from a previously selected lead', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+
+  async function createLead(lastName, email) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Ewa')
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('E-mail', { exact: true }).fill(email)
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    await expect(page.getByRole('region', { name: 'Szczegóły leada' }).getByRole('heading', { name: 'Ewa ' + lastName })).toBeVisible()
+  }
+
+  await createLead('Pierwsza', 'zgoda-pierwsza@example.test')
+  await createLead('Druga', 'zgoda-druga@example.test')
+  const rows = await page.request.get('/api/v1/sales/leads')
+  const leadRows = (await rows.json()).data
+  const first = leadRows.find(lead => lead.email === 'zgoda-pierwsza@example.test')
+  const second = leadRows.find(lead => lead.email === 'zgoda-druga@example.test')
+  expect(first).toBeTruthy()
+  expect(second).toBeTruthy()
+
+  const firstPath = '/api/v1/sales/leads/' + first.id + '/marketing-consents'
+  let consentReads = 0
+  await page.route(url => url.pathname === firstPath, async route => {
+    if (route.request().method() !== 'GET') return route.continue()
+    consentReads++
+    if (consentReads === 1) {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Temporary read failure.' }) })
+      return
+    }
+    await new Promise(resolve => { releaseFirstConsent = resolve })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        current: { email: { granted: true, wording_version: 'STALE-FIRST-LEAD', evidence_recorded_at: '2026-12-14T10:00:00Z' } },
+        history: [],
+      }),
+    })
+  })
+  let releaseFirstConsent
+  const list = page.getByRole('region', { name: 'Lista leadów' })
+  await list.getByRole('button', { name: 'Ewa Pierwsza', exact: true }).click()
+  const consent = page.getByRole('region', { name: 'Zgody marketingowe' })
+  await expect(consent.getByRole('alert')).toBeVisible()
+
+  const delayedRequest = page.waitForRequest(request => request.url().includes(firstPath) && request.method() === 'GET')
+  await consent.getByRole('button', { name: 'Ponów odczyt zgód' }).click()
+  await delayedRequest
+
+  await list.getByRole('button', { name: 'Ewa Druga', exact: true }).click()
+  const details = page.getByRole('region', { name: 'Szczegóły leada' })
+  await expect(details.getByRole('heading', { name: 'Ewa Druga' })).toBeVisible()
+  const secondConsent = page.getByRole('region', { name: 'Zgody marketingowe' })
+  await expect(secondConsent).toContainText('E-mail:')
+  await expect(secondConsent).toContainText('Brak zgody')
+
+  releaseFirstConsent()
+  await expect(secondConsent).not.toContainText('STALE-FIRST-LEAD')
+  await expect(secondConsent).toContainText('Brak zgody')
+})
