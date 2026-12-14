@@ -45,7 +45,7 @@ final class LearnerBookingRequestService
                 'availability.learner_booking_request.submit',
                 $key,
                 [...$snapshot, 'publication_id'=>$publicationId, 'slot_id'=>$slotId, 'slot_version'=>$slotVersion],
-                function () use ($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion, $snapshot, $requestId): array {
+                function () use ($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion, $snapshot, $requestId, $key): array {
                     $slot = DB::table('availability_slots')->where('organization_id',$snapshot['organization_id'])->where('id',$slotId)->lockForUpdate()->first();
                     $publication = DB::table('learner_slot_publications')->where('organization_id',$snapshot['organization_id'])->where('availability_slot_id',$slotId)->where('id',$publicationId)->lockForUpdate()->first();
                     if ($slot === null || $publication === null) { throw ResourceDomainException::notFound(); }
@@ -64,7 +64,7 @@ final class LearnerBookingRequestService
                     DB::table('learner_booking_requests')->insert([
                         'id'=>$id,'organization_id'=>$snapshot['organization_id'],'student_id'=>$snapshot['student_id'],
                         'course_enrollment_id'=>$courseId,'availability_slot_id'=>$slotId,'publication_id'=>$publicationId,
-                        'slot_version'=>$slotVersion,'status'=>'pending','version'=>1,'idempotency_key'=>(string) Str::uuid7(),
+                        'slot_version'=>$slotVersion,'status'=>'pending','version'=>1,'idempotency_key'=>$key,
                         'submitted_by_user_id'=>$snapshot['user_id'],'submitted_by_learner_account_id'=>$snapshot['learner_account_id'],
                         'decided_by_membership_id'=>null,'decision_reason'=>null,'created_at'=>$now,'updated_at'=>$now,'decided_at'=>null,
                     ]);
