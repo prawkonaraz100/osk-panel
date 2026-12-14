@@ -190,4 +190,20 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
             'display_name' => 'Jazda cykliczna',
         ];
     }
+
+    public function test_series_resolves_local_wall_time_in_non_warsaw_organization_timezone(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $payload = $this->payload($fixture, 2);
+        $payload['starts_at'] = '2026-09-11T10:00';
+        $payload['ends_at'] = '2026-09-11T11:00';
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
+        $response->assertCreated()->assertJsonCount(2, 'created');
+        $this->assertSame('2026-09-11T17:00:00+00:00', CarbonImmutable::parse($response->json('created.0.starts_at'))->utc()->toIso8601String());
+        $this->assertSame('2026-09-18T17:00:00+00:00', CarbonImmutable::parse($response->json('created.1.starts_at'))->utc()->toIso8601String());
+    }
 }
