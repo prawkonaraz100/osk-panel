@@ -122,19 +122,18 @@ final class LearnerBookingRequestService
             if ($row === null || $row->student_id !== $actor['student_id'] || $row->course_enrollment_id !== $courseId) {
                 throw ResourceDomainException::notFound();
             }
-            if ((int) $row->version !== $expectedVersion) {
-                throw ResourceDomainException::rule('The request version is stale.');
-            }
-            if ($row->status !== 'pending') {
-                throw ResourceDomainException::rule('Only a pending request can be withdrawn.');
-            }
-
             return $this->idempotency->execute(
                 $actor['organization_id'],
                 'availability.learner_booking_request.withdraw',
                 $key,
                 ['request_id' => $requestId, 'request_version' => $expectedVersion, 'student_id' => $actor['student_id']],
-                function () use ($actor, $requestId, $expectedVersion, $requestTraceId): array {
+                function () use ($actor, $row, $requestId, $expectedVersion, $requestTraceId): array {
+                    if ((int) $row->version !== $expectedVersion) {
+                        throw ResourceDomainException::rule('The request version is stale.');
+                    }
+                    if ($row->status !== 'pending') {
+                        throw ResourceDomainException::rule('Only a pending request can be withdrawn.');
+                    }
                     $now = now();
                     DB::table('learner_booking_requests')
                         ->where('organization_id', $actor['organization_id'])
@@ -218,19 +217,18 @@ final class LearnerBookingRequestService
             if ($request === null) {
                 throw ResourceDomainException::notFound();
             }
-            if ((int) $request->version !== $expectedVersion) {
-                throw ResourceDomainException::rule('The request version is stale.');
-            }
-            if ($request->status !== 'pending') {
-                throw ResourceDomainException::rule('Only a pending request can be approved.');
-            }
-
             return $this->idempotency->execute(
                 $membership['organization_id'],
                 'availability.learner_booking_request.approve',
                 $key,
                 ['request_id' => $requestId, 'request_version' => $expectedVersion, 'membership_id' => $membership['id']],
                 function () use ($request, $expectedVersion, $requestTraceId, $membership): array {
+                    if ((int) $request->version !== $expectedVersion) {
+                        throw ResourceDomainException::rule('The request version is stale.');
+                    }
+                    if ($request->status !== 'pending') {
+                        throw ResourceDomainException::rule('Only a pending request can be approved.');
+                    }
                     $slot = DB::table('availability_slots')
                         ->where('organization_id', $membership['organization_id'])
                         ->where('id', $request->availability_slot_id)
@@ -520,19 +518,18 @@ final class LearnerBookingRequestService
             if ($row === null) {
                 throw ResourceDomainException::notFound();
             }
-            if ((int) $row->version !== $expectedVersion) {
-                throw ResourceDomainException::rule('The request version is stale.');
-            }
-            if ($row->status !== 'pending') {
-                throw ResourceDomainException::rule('Only a pending request can be rejected.');
-            }
-
             return $this->idempotency->execute(
                 $membership['organization_id'],
                 'availability.learner_booking_request.reject',
                 $key,
                 ['request_id' => $requestId, 'request_version' => $expectedVersion, 'reason' => $reason, 'membership_id' => $membership['id']],
                 function () use ($row, $expectedVersion, $reason, $requestTraceId, $membership): array {
+                    if ((int) $row->version !== $expectedVersion) {
+                        throw ResourceDomainException::rule('The request version is stale.');
+                    }
+                    if ($row->status !== 'pending') {
+                        throw ResourceDomainException::rule('Only a pending request can be rejected.');
+                    }
                     $now = now();
                     DB::table('learner_booking_requests')
                         ->where('organization_id', $membership['organization_id'])
