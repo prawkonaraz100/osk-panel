@@ -439,6 +439,7 @@ function anonymizeEligibleLead(leadId: string, version: number): void {
       body: JSON.stringify({ confirmation: 'ANONYMIZE', reason_code: 'retention_elapsed', expected_version: version }),
     })
     await loadRetentionPreview()
+    await loadArchivedLeads()
     notice.value = 'Zanonimizowano dane leada; dowody i dokumentacja formalna pozostały zachowane.'
   })
 }
