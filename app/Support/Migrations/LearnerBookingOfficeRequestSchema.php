@@ -114,7 +114,7 @@ SQL);
     private static function guard(string $phase): void
     {
         ControlledMigrationContext::assertActive($phase, self::NODE);
-        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1 || ! Schema::hasTable('availability_slots') || !Schema::hasTable('learner_slot_publications') || !Schema::hasTable('learner_booking_course_bindings')) {
+        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1 || ! Schema::hasTable('availability_slots') || ! Schema::hasTable('learner_slot_publications') || !Schema::hasTable('learner_booking_course_bindings')) {
             throw new LogicException('Learner booking requests require PostgreSQL transaction and prior learner extensions.');
         }
     }
