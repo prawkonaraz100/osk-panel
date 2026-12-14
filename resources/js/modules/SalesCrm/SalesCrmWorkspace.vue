@@ -397,7 +397,8 @@ async function loadPrivacyPolicy(): Promise<void> {
 }
 function savePrivacyPolicy(): void {
   void run(async () => {
-    const months = policyRetentionMonths.value.trim() === '' ? null : Number(policyRetentionMonths.value)
+    const retentionInput = String(policyRetentionMonths.value).trim()
+    const months = retentionInput === '' ? null : Number(retentionInput)
     const result = await api<PrivacyPolicy>('/api/v1/sales/privacy-policy', {
       method: 'PUT',
       headers: { 'If-Match': privacyPolicyEtag.value },
