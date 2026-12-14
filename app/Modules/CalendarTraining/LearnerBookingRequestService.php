@@ -24,7 +24,7 @@ final class LearnerBookingRequestService
     ): array
     {
         $snapshot = app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
-        if (!Str::isUuid($publicationId) || !Str::isUuid($slotId) || $slotVersion < 1 || !Str::isUuid($key)) {
+        if (! Str::isUuid($publicationId) || ! Str::isUuid($slotId) || $slotVersion < 1 || ! Str::isUuid($key)) {
             throw ResourceDomainException::notFound();
         }
 
