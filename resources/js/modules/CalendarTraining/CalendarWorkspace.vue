@@ -85,7 +85,7 @@ type EventForm = {
   custom_meeting_place: string
 }
 
-const organizationTimezone = ref('Europe/Warsaw')
+const organizationTimezone = ref('UTC')
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
 const loading = ref(false)
