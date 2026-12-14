@@ -26,7 +26,7 @@ $email = $argv[1] ?? '';
 if (preg_match('/\Abrowser-sales-crm-[a-f0-9]{12}@example\.test\z/', $email) !== 1) {
     throw new RuntimeException('Synthetic owner required.');
 }
-FoundationSchema::ensureContactsMigrated();
+FoundationSchema::ensurePrivacyMigrated();
 $membership = DB::table('organization_memberships as m')
     ->join('auth_login_identifiers as i', 'i.user_id', '=', 'm.user_id')
     ->where('i.identifier_normalized', $email)
