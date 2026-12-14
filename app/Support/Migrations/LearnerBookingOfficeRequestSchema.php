@@ -28,8 +28,6 @@ final class LearnerBookingOfficeRequestSchema
                 throw new LogicException('Unexpected existing learner booking request table; manual review required: '.$table);
             }
         }
-        DB::statement('ALTER TABLE course_enrollments ADD CONSTRAINT learner_request_course_identity_key UNIQUE (organization_id, student_id, id)');
-        DB::statement('ALTER TABLE learner_slot_publications ADD CONSTRAINT learner_request_publication_identity_key UNIQUE (organization_id, availability_slot_id, id)');
         DB::statement(<<<'SQL'
 CREATE TABLE learner_booking_requests (
     id uuid NOT NULL,
@@ -54,7 +52,9 @@ CREATE TABLE learner_booking_requests (
     CONSTRAINT learner_booking_requests_idempotency_key UNIQUE (organization_id, idempotency_key),
     CONSTRAINT learner_booking_requests_course_fk FOREIGN KEY (organization_id, student_id, course_enrollment_id) REFERENCES course_enrollments (organization_id, student_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT learner_booking_requests_slot_fk FOREIGN KEY (organization_id, availability_slot_id) REFERENCES availability_slots (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT learner_booking_requests_publication_fk FOREIGN KEY (organization_id, availability_slot_id, publication_id) REFERENCES learner_slot_publications (organization_id, availability_slot_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT
+    CONSTRAINT learner_booking_requests_publication_fk FOREIGN KEY (organization_id, availability_slot_id, publication_id) REFERENCES learner_slot_publications (organization_id, availability_slot_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT learner_booking_requests_submitter_fk FOREIGN KEY (organization_id, submitted_by_learner_account_id, submitted_by_user_id) REFERENCES student_learning_accounts (organization_id, id, user_id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT learner_booking_requests_decider_fk FOREIGN KEY (organization_id, decided_by_membership_id) REFERENCES organization_memberships (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT
 )
 SQL);
         DB::statement("CREATE UNIQUE INDEX learner_booking_requests_pending_student_slot_key ON learner_booking_requests (organization_id, student_id, availability_slot_id) WHERE status = 'pending'");
@@ -76,6 +76,7 @@ CREATE TABLE learner_booking_request_events (
     CONSTRAINT learner_booking_request_events_pkey PRIMARY KEY (id),
     CONSTRAINT learner_booking_request_events_sequence_key UNIQUE (organization_id, request_id, sequence),
     CONSTRAINT learner_booking_request_events_request_fk FOREIGN KEY (organization_id, request_id) REFERENCES learner_booking_requests (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT learner_booking_request_events_actor_membership_fk FOREIGN KEY (organization_id, actor_membership_id) REFERENCES organization_memberships (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT learner_booking_request_events_actor_check CHECK ((actor_kind = 'learner' AND actor_membership_id IS NULL) OR (actor_kind = 'organization_membership' AND actor_membership_id IS NOT NULL))
 )
 SQL);
@@ -94,12 +95,12 @@ SQL);
     {
         self::guard('validate');
         DB::statement('LOCK TABLE learner_booking_requests, learner_booking_request_events IN ACCESS EXCLUSIVE MODE');
-        foreach (['learner_booking_requests_pkey', 'learner_booking_requests_org_id_key', 'learner_booking_requests_idempotency_key', 'learner_booking_requests_course_fk', 'learner_booking_requests_slot_fk', 'learner_booking_requests_publication_fk'] as $constraint) {
+        foreach (['learner_booking_requests_pkey', 'learner_booking_requests_org_id_key', 'learner_booking_requests_idempotency_key', 'learner_booking_requests_course_fk', 'learner_booking_requests_slot_fk', 'learner_booking_requests_publication_fk', 'learner_booking_requests_submitter_fk', 'learner_booking_requests_decider_fk'] as $constraint) {
             if (DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid='learner_booking_requests'::regclass AND conname=? AND convalidated", [$constraint]) === null) {
                 throw new LogicException('Learner booking request constraint missing or invalid: '.$constraint);
             }
         }
-        foreach (['learner_booking_request_events_pkey', 'learner_booking_request_events_sequence_key', 'learner_booking_request_events_request_fk'] as $constraint) {
+        foreach (['learner_booking_request_events_pkey', 'learner_booking_request_events_sequence_key', 'learner_booking_request_events_request_fk', 'learner_booking_request_events_actor_membership_fk'] as $constraint) {
             if (DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid='learner_booking_request_events'::regclass AND conname=? AND convalidated", [$constraint]) === null) {
                 throw new LogicException('Learner booking request event constraint missing or invalid: '.$constraint);
             }
