@@ -63,8 +63,11 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await enablement).status()).toBe(200)
   await expect(page.locator('.settings-booking-card').getByText('Włączone', { exact: true })).toBeVisible()
 
-  const deniedReviewQueue = await page.request.get('/api/v1/calendar/learner-booking-requests')
-  expect(deniedReviewQueue.status()).toBe(403)
+  const deniedReviewQueueStatus = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/calendar/learner-booking-requests', { credentials: 'same-origin' })
+    return response.status
+  })
+  expect(deniedReviewQueueStatus).toBe(403)
 
   const fixture = createLearnerFixture(owner.email)
 
