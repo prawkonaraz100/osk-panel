@@ -676,7 +676,7 @@ changed_scope:
     api_use_case: existing read-only operator routes and existing authenticated APIs; no new API operation
     permission: existing per-domain grants and active organization membership; no new grants or automatic CRM enablement
     ui: existing SalesCrm, StudentsCourses, StudentProgress, CalendarTraining, InternalExams, FormalDocuments, StudentFinance, OrganizationExpenses and OrganizationSettings workspaces
-    acceptance_test: tests/Browser/specs/crm-cross-domain-acceptance.spec.js + Tests\\Unit\\CrmReleaseAcceptanceContractTest
+    acceptance_test: tests/Browser/specs/crm-cross-domain-acceptance.spec.js verifies visible keyboard focus, landmark navigation, long lead values, reload of canonical /sprzedaz route, 320/640/768/1280 CSS-pixel reflow and keyboard access to lead-list recovery; Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_sales_report_excludes_archived_leads_and_uses_exclusive_overdue_boundary_across_warsaw_dst verifies archived totals and exact-before/at/after DST boundary; Tests\\Unit\\CrmReleaseAcceptanceContractTest verifies runbook and external evidence requirements
     status: IN_PROGRESS
 
   - evidence: specs/database/sales-crm-privacy.yml + app/Modules/SalesCrm/SalesLeadPrivacyService.php + app/Modules/SalesCrm/SalesLeadPrivacyController.php + tests/Feature/SalesCrmPrivacyCoreTest.php
