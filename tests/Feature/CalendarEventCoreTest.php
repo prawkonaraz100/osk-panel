@@ -110,6 +110,29 @@ final class CalendarEventCoreTest extends TestCase
         $this->get($feed.$next)->assertNotFound();
     }
 
+    public function test_private_subscription_feed_uses_organization_local_retention_day(): void
+    {
+        CarbonImmutable::setTestNow('2026-09-11T02:00:00+00:00');
+        try {
+            $fixture = $this->fixture();
+            $actor = $fixture['actor'];
+            $instructorId = $fixture['instructor']['id'];
+            DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+            $this->calendar()->create($actor['session_id'], $this->payload($instructorId, '2026-09-03T03:00:00Z', '2026-09-03T04:00:00Z'), (string) Str::uuid7());
+            $this->calendar()->create($actor['session_id'], $this->payload($instructorId, '2026-09-03T07:00:00Z', '2026-09-03T08:00:00Z'), (string) Str::uuid7());
+            $this->withSession(['auth_session_id' => $actor['session_id']]);
+            $token = (string) $this->putJson('/api/v1/calendar/instructors/'.$instructorId.'/subscription', ['enabled' => true])->assertOk()->json('token');
+            $this->flushSession();
+            $feed = '/calendar/subscriptions/'.$actor['organization_id'].'/'.$instructorId.'.ics?token='.$token;
+            $body = (string) $this->get($feed)->assertOk()->getContent();
+            $this->assertSame(1, substr_count($body, 'BEGIN:VEVENT'));
+            $this->assertStringContainsString('DTSTART:20260903T070000Z', $body);
+            $this->assertStringNotContainsString('DTSTART:20260903T030000Z', $body);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
     public function test_subscription_feed_denies_stale_authorization_archived_staff_and_foreign_tenant(): void
     {
         $fixture = $this->fixture();
