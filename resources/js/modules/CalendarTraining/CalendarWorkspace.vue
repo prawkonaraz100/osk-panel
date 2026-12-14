@@ -196,23 +196,20 @@ const studentMap = computed(() => new Map(students.value.map((item) => [item.id,
 
 const period = computed(() => periodRange(cursor.value, view.value))
 const periodLabel = computed(() => {
+  const cursorLabelDate = new Date(`${dateKey(cursor.value)}T12:00:00Z`)
   if (view.value === 'month') {
-    return new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: organizationTimezone.value })
-      .format(cursor.value)
+    return new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+      .format(cursorLabelDate)
   }
 
   if (view.value === 'day') {
     return new Intl.DateTimeFormat('pl-PL', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: organizationTimezone.value,
-    }).format(cursor.value)
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+    }).format(cursorLabelDate)
   }
 
-  const end = addDays(period.value.end, -1)
-  return `${formatShortDate(period.value.start)} – ${formatShortDate(end)}`
+  const endDate = addCalendarDays(dateKeyInTimeZone(period.value.end, organizationTimezone.value), -1)
+  return `${formatShortDate(period.value.start)} – ${formatCalendarDateKey(endDate)}`
 })
 
 const filteredEvents = computed(() => {
@@ -274,7 +271,7 @@ const dailyPlanEvents = computed(() =>
 const dailyPlanDateLabel = computed(() => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dailyPlanDate.value)) return ''
   const [year, month, day] = dailyPlanDate.value.split('-').map(Number)
-  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: organizationTimezone.value })
+  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${dailyPlanDate.value}T12:00:00Z`))
 })
 
@@ -800,6 +797,12 @@ function formatTime(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', {
     hour: '2-digit', minute: '2-digit', timeZone: organizationTimezone.value,
   }).format(new Date(value))
+}
+
+function formatCalendarDateKey(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(`${value}T12:00:00Z`))
 }
 
 function formatShortDate(value: Date): string {
