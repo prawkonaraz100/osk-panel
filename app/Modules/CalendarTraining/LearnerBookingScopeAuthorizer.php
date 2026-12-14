@@ -186,7 +186,7 @@ SQL);
         $rows = $query->orderBy('sl.id')->limit($limit + 1)->get();
         $items = array_values($rows->take($limit)->map(static function (\stdClass $row): array {
             $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone((string) $row->timezone);
-            $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
+            $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone((string) $row->timezone);
 
             return [
                 'id' => (string) $row->slot_id,
@@ -304,7 +304,7 @@ SQL);
             throw new ResourceDomainException('LEARNER_PUBLICATION_UNAVAILABLE', 503, 'Learner publication schema is not available.');
         }
 
-        $from = CarbonImmutable::now('Europe/Warsaw');
+        $from = CarbonImmutable::now((string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone'));
         $to = $from->addDays(30);
 
         // A single statement rechecks ownership, durable session, category and
