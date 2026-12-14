@@ -21,6 +21,7 @@ final class SalesReportService
             DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
             $asOf = CarbonImmutable::now($timezone);
+            $asOfUtc = $asOf->utc();
             $leads = DB::table('sales_leads')->where('sales_leads.organization_id', $organizationId)->whereNull('sales_leads.archived_at');
             $byStatus = (clone $leads)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->orderBy('status')->get()
                 ->map(static fn ($row): array => ['status' => (string) $row->status, 'total' => (int) $row->total])->all();
@@ -62,7 +63,7 @@ final class SalesReportService
             $overdue = DB::table('sales_lead_tasks as t')->join('sales_leads as l', function ($join): void {
                 $join->on('l.id', '=', 't.sales_lead_id')->on('l.organization_id', '=', 't.organization_id');
             })->where('t.organization_id', $organizationId)->whereNull('l.archived_at')
-                ->where('t.status', 'open')->where('t.due_at', '<', $asOf)->count();
+                ->where('t.status', 'open')->where('t.due_at', '<', $asOfUtc)->count();
 
             return [
                 'timezone' => $timezone,
