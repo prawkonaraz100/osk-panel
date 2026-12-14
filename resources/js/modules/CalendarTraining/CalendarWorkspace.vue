@@ -1048,8 +1048,8 @@ function handleError(caught: unknown): void {
       </button>
     </div>
 
-    <LearnerBookingRequestPanel />
-    <CalendarWaitlistPanel />
+    <LearnerBookingRequestPanel :timezone="organizationTimezone" />
+    <CalendarWaitlistPanel :timezone="organizationTimezone" />
 
     <section
       v-if="exportOpen"
