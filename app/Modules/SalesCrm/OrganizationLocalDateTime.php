@@ -27,7 +27,7 @@ final class OrganizationLocalDateTime
         }
 
         $zone = new DateTimeZone($timezone);
-        $transitions = $zone->getTransitions($wall->getTimestamp() - 86400, $wall->getTimestamp() + 86400);
+        $transitions = $zone->getTransitions($wall->getTimestamp() - 172800, $wall->getTimestamp() + 172800);
         if ($transitions === false) {
             throw ValidationException::withMessages(['datetime' => ['Strefa czasowa OSK jest nieprawidłowa.']]);
         }
