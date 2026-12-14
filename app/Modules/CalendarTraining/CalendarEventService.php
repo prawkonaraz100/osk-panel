@@ -20,6 +20,21 @@ final class CalendarEventService
         private readonly AtomicAuditOutbox $auditOutbox,
     ) {}
 
+    /** @return array{timezone:string,as_of:string} */
+    public function context(string $sessionId): array
+    {
+        $visibility = $this->scopeAuthorizer->visibility($sessionId);
+        $timezone = (string) DB::table('organizations')
+            ->where('id', $visibility['membership']['organization_id'])
+            ->value('timezone');
+        $now = CarbonImmutable::now($timezone);
+
+        return [
+            'timezone' => $timezone,
+            'as_of' => $now->toIso8601String(),
+        ];
+    }
+
     /**
      * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
      * @return list<array<string,mixed>>
