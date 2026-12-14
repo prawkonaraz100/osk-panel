@@ -23,6 +23,7 @@ const props = defineProps<{
   sessionType?: 'theory' | 'practical'
   readOnly?: boolean
   editable?: boolean
+  timezone: string
 }>()
 const emit = defineEmits<{ close: []; changed: []; edit: [] }>()
 const session = ref<Session | null>(null)
@@ -149,7 +150,7 @@ async function complete(): Promise<void> {
 }
 
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.timezone }).format(new Date(value))
 }
 
 function statusLabel(status: string): string {
