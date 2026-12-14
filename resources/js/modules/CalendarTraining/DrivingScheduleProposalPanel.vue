@@ -11,7 +11,7 @@ type Conflict = { resource: string; starts_at: string; ends_at: string }
 type Candidate = { id: string; starts_at: string; ends_at: string; available: boolean; conflicts: Conflict[] }
 type Preview = { proposal_token: string; candidates: Candidate[]; available_count: number; conflict_count: number; expires_in_seconds: number }
 
-const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null }>()
+const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null; timezone: string }>()
 const emit = defineEmits<{ accepted: [] }>()
 const studentId = ref('')
 const courseId = ref('')
@@ -33,7 +33,7 @@ const notice = ref('')
 const activeCourses = computed(() => courses.value.filter(course => !course.completed_at && !course.interrupted_at && !course.cancelled_at))
 
 function warsawToday(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: props.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
   return [parts.find(part => part.type === 'year')?.value, parts.find(part => part.type === 'month')?.value, parts.find(part => part.type === 'day')?.value].join('-')
 }
 function addDays(value: string, count: number): string {
