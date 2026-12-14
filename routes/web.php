@@ -199,6 +199,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/learner/courses/{courseId}/slots/{slotId}/booking-requests', [LearnerBookingRequestController::class, 'submit']);
     Route::post('/learner/courses/{courseId}/booking-requests/{requestId}/withdraw', [LearnerBookingRequestController::class, 'withdraw']);
     Route::get('/calendar/learner-booking-requests', [LearnerBookingRequestController::class, 'officeQueue']);
+    Route::post('/calendar/learner-booking-requests/{requestId}/approve', [LearnerBookingRequestController::class, 'approve']);
     Route::post('/calendar/learner-booking-requests/{requestId}/reject', [LearnerBookingRequestController::class, 'reject']);
 
     Route::get('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'inspect']);
