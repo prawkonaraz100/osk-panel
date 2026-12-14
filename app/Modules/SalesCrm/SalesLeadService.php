@@ -249,8 +249,8 @@ final class SalesLeadService
 
         $activityQuery = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId);
         $activityTotal = (clone $activityQuery)->count();
-        $activityPage = max(1, $activityPage);
         $activityPerPage = min(100, max(1, $activityPerPage));
+        $activityPage = min(max(1, $activityPage), max(1, (int) ceil($activityTotal / $activityPerPage)));
         $activity = $activityQuery->orderByDesc('occurred_at')->orderByDesc('id')->forPage($activityPage, $activityPerPage)->get();
 
         return [
