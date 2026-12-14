@@ -239,7 +239,7 @@ changed_scope:
     domain_data: course_enrollments + organization_settings.instructor_weekly_templates + calendar_resource_claims + availability_slots + training_sessions
     api_use_case: calendar.driving_schedule_proposals.preview + calendar.driving_schedule_proposals.accept
     permission: training_sessions.create with tenant-scoped active CourseEnrollment and active instructor/vehicle/location validation; default-deny and no automatic grants
-    ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue mounted in CalendarWorkspace
+    ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue mounted in CalendarWorkspace; CRM handoff query parameter preselects the converted student and loads active courses
     acceptance_test: Tests\\Feature\\DrivingScheduleProposalCoreTest and Browser resources-calendar.spec.js office generator preview/explicit acceptance scenario
     status: IMPLEMENTED
 

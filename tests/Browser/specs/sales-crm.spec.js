@@ -1738,6 +1738,33 @@ test('office records contact, completes a task and opens the converted student p
   await expect(row).toContainText('Częściowo opłacona')
   await expect(page.locator('.finance-summary-grid')).toContainText('1750,00 zł')
   await verifyOfficeTraining(page, studentId, course.id, instructor, vehicle)
+
+  await page.goto('/sprzedaz')
+  const convertedLead = page.getByRole('region', { name: 'Lista leadów' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Ewa Biurowa' })
+  await convertedLead.getByRole('button').click()
+  const scheduleLink = page.getByRole('link', { name: 'Zaplanuj jazdy' })
+  await expect(scheduleLink).toHaveAttribute('href', '/kalendarz?student=' + studentId + '#driving-schedule-proposals')
+  const scheduleWrites = []
+  const writePaths = new Set([
+    '/api/v1/calendar/driving-schedule-proposals/preview',
+    '/api/v1/calendar/driving-schedule-proposals/accept',
+    '/api/v1/calendar/driving-lessons',
+    '/api/v1/course-enrollments/' + course.id + '/training-sessions',
+  ])
+  page.on('request', request => {
+    if (request.method() === 'POST' && writePaths.has(new URL(request.url()).pathname)) {
+      scheduleWrites.push(new URL(request.url()).pathname)
+    }
+  })
+  await scheduleLink.click()
+  await expect(page).toHaveURL(new RegExp('/kalendarz\\?student=' + studentId + '#driving-schedule-proposals'))
+  const generator = page.getByTestId('driving-schedule-proposals')
+  await expect(generator).toBeVisible()
+  await expect(generator.getByLabel('Kursant')).toHaveValue(studentId)
+  await expect(generator.getByLabel('Aktywny kurs')).toHaveValue(course.id)
+  expect(scheduleWrites).toEqual([])
 })
 
 test('task draft and duplicate check belong only to the current enquiry', async ({ page }) => {

@@ -1,6 +1,6 @@
 # Leady Sales CRM — kontrola przed wydaniem
 
-12.12.2026 · punkt odniesienia 6f756903cd3a3665e5fe34a7606c6617e70a4732 · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
+14.12.2026 · punkt odniesienia `a7346f15c09e390545c550586f41a43278ca98f7` · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
 
 ## Metoda i zakres
 
@@ -24,15 +24,15 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 | A10 | Częściowe. createTask odrzuca lost, withdrawn i enrolled. Wycofanie nie wystarcza do wykazania blokady już otwartych kontaktów. | Sprawdzić skróty tel/mail, zmianę następnego kontaktu, stare zadania, zestawienia i wznowienie. Wymusić blokadę niedozwolonego kontaktu także po stronie serwera. Wykazać brak zgody po zapytaniu i konwersji. B2. |
 | A11 | Częściowe. PG sprawdza zadania i wersje, Chromium terminy. | Potwierdzić przypisanie wyłącznie aktywnej osobie w tej szkole, odmowę dla pary z innym leadem, odwołanie członkostwa, powtórne zamknięcie i brak przenoszenia szkicu między leadami. |
 | A12 | Częściowe. DB::transaction i auditOutbox są w serwisie. Historia pokazuje do 100 zdarzeń. | Wymusić awarię audytu i outbox osobno, sprawdzić rollback także studenta i klucza powtórki, niezmienność dowodów, redakcję danych w logach, widoczność utworzenia, edycji i starszej historii. |
-| A13 | Częściowe. E2E na bazie przechodzi Nowy → Zakwalifikowany, sprawdza utratę, powrót i obie konwersje. | Osobny ciąg z rzeczywistym etapem Kontakt, zadaniem i otwarciem właściwego profilu po konwersji. Zachować ścieżkę bezpośrednią. Dodatkowo próba przez pracownika po docelowym nadaniu dostępu z A02. |
+| A13 | E2E obejmuje Kontakt, zadanie, kwalifikację, konwersję, profil, kurs, finanse i szkolenie. PR #357 dodaje jawny handoff z konwertowanego leada do generatora grafiku z wstępnie wybranym kursantem i aktywnym kursem; bez automatycznego zapisu jazd. | Po PR #357 sprawdzić pełny przebieg na syntetycznej szkole i odrębnym pracowniku z dostępem nadanym według A02. |
 | A14 | Częściowe. Fixture ograniczony do lokalnego syntetycznego konta i PG. | Sprawdzić powtarzalne utworzenie i usunięcie izolowanego zestawu pokazowego, separację dwóch szkół, brak wysyłek i danych prawdziwych. Brak zgody na zasilenie demo. B5. |
 
 ## A — pozostałe warunki wydania
 
 | ID | Luka i kryterium odbioru |
 |---|---|
-| A15 | W realizacji PR #356. Wymagane: jawna archiwizacja/odwrócenie, wersja, powód, audyt, wyłączenie z list/raportów, podgląd retencji, aktywne holdy, brak otwartych zadań i anonimizacja bez kasowania dowodów. Okres retencji konfigurowany per OSK; null oznacza brak automatycznego wykonania. |
-| A16 | W realizacji PR #356. Zgody marketingowe są osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej. Ten pakiet nie wysyła wiadomości i nie integruje dostawców. |
+| A15 | Zaimplementowane i scalone w PR #356 (`a7346f15`). Wymagane jeszcze: niezależny odbiór konfiguracji OSK i operacyjnej procedury retencji. |
+| A16 | Zaimplementowane i scalone w PR #356 (`a7346f15`): zgody osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej, wysyłki i dostawców. Odbiór operacyjny pozostaje otwarty. |
 | A17 | Czas. Specyfikacja wymaga strefy IANA organizacji, część wpisów opisuje czas lokalny przeglądarki. Date, datetime-local i toDateString w widoku nie gwarantują czasu szkoły. Uzgodnić źródło strefy z ustawieniami OSK, UTC w zapisie, daty listy, raportu, edycji i zadań. Testować różne strefy urządzenia i szkoły, oba przejścia DST, północ i godziny niejednoznaczne. |
 | A18 | Stany. Są testy pierwszego błędu listy, nieudanego odświeżenia, słowników, szczegółów, zadań i duplikatów. Sprawdzić osobno ładowanie, pusto, błąd, ponowienie, brak uprawnień i utratę sesji w każdym widoku oraz raporcie. Rozróżnić zapis zakończony od błędu odświeżenia. Usunąć ryzyko przenoszenia pól zadania i decyzji o duplikacie między rekordami. |
 | A19 | Dostępność i układ. Lokalizatory po rolach nie potwierdzają obsługi klawiaturą. Przejść cały proces przy 320, 768 i 1280 px, powiększeniu 200%, długich nazwach, samą klawiaturą i z czytnikiem. Sprawdzić fokus po błędzie, komunikaty, kontrast, kolejność i brak obcinania działań. |

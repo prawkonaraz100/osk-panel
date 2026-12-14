@@ -45,7 +45,35 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
-  runtime-tests-and-migrations:
+  runtime-tests-shard:
+    name: runtime-tests-shard-${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, intl, pdo_pgsql, redis
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Boot deterministic test runtime
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          docker compose config >/tmp/compose.rendered.yml
+          docker compose up -d --wait
+      - name: Run complete PostgreSQL-backed test shard
+        run: bash scripts/ci/run-runtime-test-shard.sh "${{ matrix.shard }}" 3
+      - name: Cleanup runtime
+        if: always()
+        run: docker compose down -v
+
+  runtime-migrations-and-restore:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -71,13 +99,29 @@ jobs:
           php artisan migration:stage5:student-progress:plan:validate --json
           php artisan migration:stage5:learner-slot-publication:plan:validate --json
           php artisan migration:stage5:organization-expenses:plan:validate --json
-      - name: Run PostgreSQL-backed test suite
-        run: php artisan test --fail-on-warning
+      - name: Materialize isolated restore drill source schema
+        run: php artisan test --fail-on-warning tests/Feature/FoundationReferenceCatalogTest.php
       - name: Run deterministic restore drill harness
         run: scripts/ops/restore-drill.sh
       - name: Cleanup runtime
         if: always()
         run: docker compose down -v
+
+  runtime-tests-and-migrations:
+    if: always()
+    needs:
+      - runtime-tests-shard
+      - runtime-migrations-and-restore
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all runtime shards and migration and restore checks
+        env:
+          RUNTIME_SHARDS: ${{ needs.runtime-tests-shard.result }}
+          MIGRATIONS_AND_RESTORE: ${{ needs.runtime-migrations-and-restore.result }}
+        run: |
+          test "$RUNTIME_SHARDS" = "success"
+          test "$MIGRATIONS_AND_RESTORE" = "success"
 
   browser-e2e:
     runs-on: ubuntu-24.04
@@ -146,6 +190,8 @@ jobs:
           cache: pip
           cache-dependency-path: scripts/contract-validation/requirements.txt
       - run: python -m pip install --disable-pip-version-check -r scripts/contract-validation/requirements.txt
+      - name: Verify runtime test shard partition
+        run: bash scripts/ci/run-runtime-test-shard.sh --verify-only 3
       - name: Preserve OpenAPI contract gate
         run: python scripts/contract-validation/validate_openapi_contract.py
       - name: Self-test changed-module traceability validator

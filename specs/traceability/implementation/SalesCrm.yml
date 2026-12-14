@@ -520,7 +520,7 @@ changed_scope:
     api_use_case: existing sales lead commands and student profile
     permission: existing isolated browser owner fixture only
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
-    acceptance_test: "Chromium office records contact, completes a task and opens the converted student profile"
+    acceptance_test: "Chromium office records contact, completes a task, converts the lead, creates the course, and opens the calendar schedule proposal panel with the converted student and active course preselected; no lesson is saved by navigation"
     status: IMPLEMENTED
   - evidence: docs/osk-crm-release-review.md + tests/Browser/specs/sales-crm.spec.js
     requirement: "Link the converted student, explicit category B course, course charge and partial payment"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Student = { id: string; first_name: string; last_name: string; archived_at: string | null }
@@ -11,7 +11,7 @@ type Conflict = { resource: string; starts_at: string; ends_at: string }
 type Candidate = { id: string; starts_at: string; ends_at: string; available: boolean; conflicts: Conflict[] }
 type Preview = { proposal_token: string; candidates: Candidate[]; available_count: number; conflict_count: number; expires_in_seconds: number }
 
-const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[] }>()
+const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null }>()
 const emit = defineEmits<{ accepted: [] }>()
 const studentId = ref('')
 const courseId = ref('')
@@ -71,6 +71,18 @@ async function loadCourses(): Promise<void> {
     loadingCourses.value = false
   }
 }
+watch(() => props.initialStudentId, (value) => {
+  if (!value) return
+  studentId.value = value
+  void loadCourses().then(() => {
+    if (activeCourses.value.length > 0) {
+      notice.value = 'Kursant został wybrany z profilu CRM. Wybierz instruktora i sprawdź propozycje przed zapisem.'
+    } else if (!error.value) {
+      error.value = 'Wybrany kursant nie ma aktywnego kursu do planowania jazd.'
+    }
+  })
+}, { immediate: true })
+
 async function generatePreview(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
   error.value = ''
@@ -150,6 +162,7 @@ async function accept(): Promise<void> {
 
 <template>
   <section
+    id="driving-schedule-proposals"
     class="schedule-proposals"
     data-testid="driving-schedule-proposals"
   >

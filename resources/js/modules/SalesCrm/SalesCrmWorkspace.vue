@@ -1661,6 +1661,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           >
             Otwórz profil kursanta
           </a>
+          <a
+            v-if="selected.converted_student_id && can('training_sessions.create')"
+            :href="'/kalendarz?student=' + encodeURIComponent(selected.converted_student_id) + '#driving-schedule-proposals'"
+          >
+            Zaplanuj jazdy
+          </a>
           <button
             v-if="can('sales_leads.edit')"
             type="button"
