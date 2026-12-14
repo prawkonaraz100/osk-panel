@@ -128,7 +128,7 @@ final class LearnerBookingRequestController
     {
         $id = $request->session()->get('auth_session_id');
         if (! is_string($id) || ! Str::isUuid($id) || ! DB::table('auth_sessions as s')->join('users as u', 'u.id', '=', 's.user_id')
-            ->where('s.id', $id)->whereNull('s.revoked_at')->where('s.token_or_framework_session_hash', hash('sha256', $request->session()->getId()))
+            ->where('s.id', $id)->whereNull('s.revoked_at)
             ->where('u.status', 'active')->exists()) {
             throw new AuthenticationException('Authenticated application session required.');
         }
