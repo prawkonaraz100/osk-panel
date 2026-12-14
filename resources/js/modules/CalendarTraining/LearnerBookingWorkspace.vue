@@ -407,12 +407,25 @@ onMounted(() => {
           </section>
           <section>
             <h2>Moje wnioski do OSK</h2>
-            <p v-if="!requests.length && !blocked">Nie masz jeszcze wniosków o terminy jazd.</p>
-            <article v-for="item in requests" :key="item.id" data-testid="learner-booking-request">
+            <p v-if="!requests.length && !blocked">
+              Nie masz jeszcze wniosków o terminy jazd.
+            </p>
+            <article
+              v-for="item in requests"
+              :key="item.id"
+              data-testid="learner-booking-request"
+            >
               <strong>{{ item.slot_id }}</strong>
               <span>{{ item.status === 'pending' ? 'Oczekuje na decyzję biura' : item.status === 'approved' ? 'Zaakceptowany' : item.status === 'rejected' ? 'Odrzucony' : item.status === 'withdrawn' ? 'Wycofany' : 'Termin nieaktualny — konflikt' }}</span>
               <small v-if="item.decision_reason">{{ item.decision_reason }}</small>
-              <button v-if="item.status === 'pending'" type="button" :disabled="loading || booking" @click="withdrawRequest(item)">Wycofaj wniosek</button>
+              <button
+                v-if="item.status === 'pending'"
+                type="button"
+                :disabled="loading || booking"
+                @click="withdrawRequest(item)"
+              >
+                Wycofaj wniosek
+              </button>
             </article>
           </section>
           <section>
