@@ -59,9 +59,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [as_of, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_contact_channel, by_category, by_assignee]
+                required: [as_of, timezone, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_contact_channel, by_category, by_assignee]
                 properties:
                   as_of: { type: string, format: date-time }
+                  timezone: { type: string, description: Organization IANA timezone used for report calendar boundaries and display }
                   total: { type: integer, minimum: 0 }
                   converted: { type: integer, minimum: 0 }
                   conversion_rate_percent: { type: number, minimum: 0, maximum: 100 }
@@ -148,8 +149,8 @@ paths:
         - { name: preferred_contact_channel, in: query, description: Exact match against the existing preferred contact channel; omit to include all leads, schema: { type: string, enum: [phone, email, sms] } }
         - { name: overdue, in: query, description: both boolean values exclude withdrawn leads. true returns leads with a past next_follow_up_at; false returns leads with a non-null next_follow_up_at at or after the current time; omit to include all leads, schema: { type: boolean } }
         - { name: requested_category_id, in: query, description: Exact active driving category reference from GET /driving-categories, schema: { type: string, format: uuid } }
-        - { name: created_from, in: query, description: Inclusive lower calendar-date bound for sales_leads.created_at in the stored database date, schema: { type: string, format: date } }
-        - { name: created_to, in: query, description: Inclusive upper calendar-date bound for sales_leads.created_at in the stored database date; must be on or after created_from when both are supplied, schema: { type: string, format: date } }
+        - { name: created_from, in: query, description: Inclusive lower OSK-local calendar-date bound for sales_leads.created_at, resolved using the active organization's IANA timezone, schema: { type: string, format: date } }
+        - { name: created_to, in: query, description: Inclusive upper OSK-local calendar-date bound for sales_leads.created_at, resolved using the active organization's IANA timezone; must be on or after created_from when both are supplied, schema: { type: string, format: date } }
       responses:
         '200':
           description: Tenant-scoped lead register with stable pagination
@@ -170,7 +171,7 @@ paths:
                       - { $ref: '../openapi-components-v1.yaml#/components/schemas/PaginationMeta' }
                       - type: object
                         properties:
-                          timezone: { type: string, description: Organization IANA timezone for queue responses }
+                          timezone: { type: string, description: Organization IANA timezone used by lead-list and queue date projections }
                           as_of: { type: string, format: date-time }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
     post:
