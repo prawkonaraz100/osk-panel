@@ -1907,3 +1907,46 @@ test('stale CRM tab stops before writing to a changed office context', async ({ 
   expect(fresh.status()).toBe(200)
   expect((await fresh.json()).meta.total).toBe(0)
 })
+
+
+test.describe('sales CRM OSK timezone independent of device', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('lead and task wall times remain in Warsaw time on a Los Angeles browser', async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+    const listResponse = await page.request.get('/api/v1/sales/leads')
+    expect(listResponse.status()).toBe(200)
+    const listBody = await listResponse.json()
+    expect(listBody.meta.timezone).toBe('Europe/Warsaw')
+
+    await page.clock.install({ time: new Date('2030-01-15T11:00:00Z') })
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Anna')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Strefa')
+    await page.getByLabel('E-mail', { exact: true }).fill('timezone@example.test')
+    await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-15T12:30')
+    const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+    const lead = await (await page.request.get('/api/v1/sales/leads')).json()
+    const row = lead.data.find(item => item.email === 'timezone@example.test')
+    expect(row).toBeTruthy()
+    expect(new Date(row.next_follow_up_at).toISOString()).toBe('2030-01-15T11:30:00.000Z')
+    await expect(page.getByTestId('lead-list-follow-up').filter({ hasText: '12:30' })).toBeVisible()
+
+    const details = page.getByRole('region', { name: 'Szczegóły leada' })
+    await page.getByLabel('Zadanie', { exact: true }).fill('Telefon OSK')
+    await page.getByLabel('Termin', { exact: true }).fill('2030-01-15T13:15')
+    await page.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })
+    const taskCreated = responseFor(page, '/api/v1/sales/leads/' + row.id + '/tasks', 'POST')
+    await page.getByRole('button', { name: 'Dodaj zadanie' }).click()
+    expect((await taskCreated).status()).toBe(201)
+    const tasks = await (await page.request.get('/api/v1/sales/leads/' + row.id + '/tasks')).json()
+    expect(new Date(tasks.data[0].due_at).toISOString()).toBe('2030-01-15T12:15:00.000Z')
+    await expect(details).toContainText('Telefon OSK')
+    await expect(details).toContainText('13:15')
+  })
+})
+
