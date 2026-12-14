@@ -25,7 +25,7 @@ pipeline:
 lead_fields:
   required: [first_name, last_name]
   at_least_one_required: [phone, email]
-# note is deferred pending B3; it is absent from the current API contract and operator form.
+  # note is deferred pending B3; it is absent from the current API contract and operator form.
   optional: [preferred_contact_channel, requested_category_id, preferred_location_id, source_code, assigned_membership_id, next_follow_up_at]
   requested_category:
     label: Kategoria prawa jazdy
