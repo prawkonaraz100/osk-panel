@@ -27,6 +27,7 @@ const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost'
 const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
+const consentChannels: ConsentChannel[] = ['phone', 'email', 'sms']
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
@@ -840,7 +841,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               <li v-for="item in retentionPreview.eligible" :key="item.lead_id">
                 {{ item.lead_id }} — archiwizacja: {{ formatDateTime(item.archived_at) }}
                 <span v-if="item.converted_student"> · powiązany kursant pozostaje bez zmian</span>
-                <button type="button" class="button ghost" :disabled="busy" @click="restoreEligibleLead(item.lead_id, item.version)">Przywróć lead</button>
+                <button v-if="can('sales_leads.archive')" type="button" class="button ghost" :disabled="busy" @click="restoreEligibleLead(item.lead_id, item.version)">Przywróć lead</button>
                 <button type="button" class="button danger" :disabled="busy" @click="anonymizeEligibleLead(item.lead_id, item.version)">Anonimizuj</button>
               </li>
             </ul>
@@ -1627,7 +1628,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <button v-if="consentError" type="button" class="button ghost" :disabled="busy" @click="retryConsentHistory">Ponów odczyt zgód</button>
             <p v-else-if="consentLoading">Ładowanie historii zgód…</p>
             <ul v-else>
-              <li v-for="channel in (['phone', 'email', 'sms'] as ConsentChannel[])" :key="channel">
+              <li v-for="channel in consentChannels" :key="channel">
                 {{ contactChannelLabels[channel] }}:
                 <strong>{{ consentProjection.current[channel]?.granted ? 'Zgoda udzielona' : 'Brak zgody' }}</strong>
                 <span v-if="consentProjection.current[channel]?.wording_version"> · wersja {{ consentProjection.current[channel]?.wording_version }}</span>
