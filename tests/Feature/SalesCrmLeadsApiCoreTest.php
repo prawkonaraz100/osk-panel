@@ -753,7 +753,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.assigned')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead_task.created')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead_task.completed')->count());
-        $this->assertSame(3, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame(4, DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $lead['id'])->count());
         $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->whereIn('event_type', [
             'sales_lead.assigned', 'sales_lead_task.created', 'sales_lead_task.completed',
         ])->count());
@@ -908,6 +908,76 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         return $state;
     }
 
+    public function test_lead_creation_and_edits_are_visible_in_paged_immutable_history_without_contact_values_in_audit(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.edit'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Historia',
+            'last_name' => 'Bezpieczna',
+            'phone' => '+48 501 222 333',
+            'email' => 'private-contact@example.test',
+        ], (string) Str::uuid7());
+        $updated = $service->update($actor['session_id'], $lead['id'], [
+            'phone' => '+48 501 222 444',
+            'email' => 'updated-private-contact@example.test',
+        ], (string) Str::uuid7(), '"v1"');
+
+        $events = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])
+            ->where('sales_lead_id', $lead['id'])->orderBy('event_type')->get();
+        $this->assertSame(['created', 'updated'], $events->pluck('event_type')->all());
+
+        $audit = DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->whereIn('action', ['sales_lead.created', 'sales_lead.updated'])->get();
+        $this->assertCount(2, $audit);
+        foreach ($audit as $entry) {
+            $payload = (string) ($entry->before_redacted_json ?? '').' '.(string) ($entry->after_redacted_json ?? '');
+            $this->assertStringNotContainsString('private-contact@example.test', $payload);
+            $this->assertStringNotContainsString('updated-private-contact@example.test', $payload);
+            $this->assertStringNotContainsString('+48 501 222 333', $payload);
+            $this->assertStringNotContainsString('+48 501 222 444', $payload);
+            $this->assertStringContainsString('"fields"', $payload);
+        }
+        $outbox = DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])
+            ->whereIn('event_type', ['sales_lead.created', 'sales_lead.updated'])->get();
+        foreach ($outbox as $message) {
+            $this->assertStringNotContainsString('private-contact@example.test', (string) $message->payload);
+            $this->assertStringNotContainsString('updated-private-contact@example.test', (string) $message->payload);
+            $this->assertStringNotContainsString('+48 501 222 333', (string) $message->payload);
+            $this->assertStringNotContainsString('+48 501 222 444', (string) $message->payload);
+        }
+
+        for ($index = 0; $index < 105; $index++) {
+            DB::table('sales_lead_lifecycle_events')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $actor['organization_id'],
+                'sales_lead_id' => $lead['id'],
+                'event_type' => 'historical_marker',
+                'actor_membership_id' => $actor['membership_id'],
+                'request_id' => (string) Str::uuid7(),
+                'occurred_at' => now()->subDays($index + 1),
+            ]);
+        }
+
+        $firstPage = $service->get($actor['session_id'], $lead['id'], 1, 50);
+        $secondPage = $service->get($actor['session_id'], $lead['id'], 2, 50);
+        $thirdPage = $service->get($actor['session_id'], $lead['id'], 3, 50);
+        $this->assertSame(['page' => 1, 'per_page' => 50, 'total' => 107, 'last_page' => 3], $firstPage['activity_meta']);
+        $this->assertCount(50, $firstPage['activity']);
+        $this->assertCount(50, $secondPage['activity']);
+        $this->assertCount(7, $thirdPage['activity']);
+        $this->assertContains('created', array_column($thirdPage['activity'], 'event_type'));
+        $this->assertContains('updated', array_column($thirdPage['activity'], 'event_type'));
+        $this->assertSame(3, $updated['version']);
+
+        $this->expectException(QueryException::class);
+        DB::table('sales_lead_lifecycle_events')->where('id', $events->first()->id)->update(['event_type' => 'tampered']);
+    }
+
     public function test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence(): void
     {
         $actor = FoundationSchema::actor();
@@ -944,15 +1014,16 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
         $events = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])
             ->where('sales_lead_id', $lead['id'])->orderBy('occurred_at')->get();
-        $this->assertCount(3, $events);
-        $this->assertSame(['new', 'contacted', 'lost'], [$events[0]->from_status, $events[0]->to_status, $events[1]->to_status]);
-        $this->assertSame('price', $events[1]->reason_code);
-        $this->assertSame('new_information', $events[2]->reason_code);
+        $this->assertCount(4, $events);
+        $this->assertSame('created', $events[0]->event_type);
+        $this->assertSame(['new', 'contacted', 'lost'], [$events[1]->from_status, $events[1]->to_status, $events[2]->to_status]);
+        $this->assertSame('price', $events[2]->reason_code);
+        $this->assertSame('new_information', $events[3]->reason_code);
         $activityProjection = $service->get($actor['session_id'], $lead['id'])['activity'];
-        $this->assertCount(3, $activityProjection);
+        $this->assertCount(4, $activityProjection);
         $this->assertContains('price', array_column($activityProjection, 'reason_code'));
         $this->assertContains('new_information', array_column($activityProjection, 'reason_code'));
-        $this->assertSame(['status_transitioned', 'status_transitioned', 'status_transitioned'], array_column($activityProjection, 'event_type'));
+        $this->assertSame(['status_transitioned', 'status_transitioned', 'status_transitioned', 'created'], array_column($activityProjection, 'event_type'));
         $this->assertSame(3, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.status_changed')->count());
         $this->assertSame(3, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])->where('event_type', 'sales_lead.status_changed')->count());
     }
