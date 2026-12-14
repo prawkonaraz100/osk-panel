@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import { warsawInstant } from './warsawTime'
@@ -37,6 +37,7 @@ const planningBlocked = ref(false)
 const planError = ref('')
 const notice = ref('')
 const form = ref({ instructor_id: '', location_id: '', starts_at: '', ends_at: '' })
+const timezone = ref('UTC')
 const selectedCourse = computed(() => props.courses.find(course => course.id === courseId.value))
 const readOnly = computed(() => props.archived || Boolean(selectedCourse.value?.cancelled_at) || selectedCourse.value?.training_stage === 'training_completed')
 const canPlan = computed(() => Boolean(selectedCourse.value) && !readOnly.value && !loading.value && !error.value && loadedCourseId.value === courseId.value && !planningBlocked.value && !planningBusy.value && !selected.value && props.instructors.length > 0)
@@ -103,10 +104,10 @@ function beginPlan(): void {
 
 async function savePlan(): Promise<void> {
   if (!planning.value || !canPlan.value) return
-  const start = warsawInstant(form.value.starts_at)
-  const end = warsawInstant(form.value.ends_at)
+  const start = warsawInstant(form.value.starts_at, timezone.value)
+  const end = warsawInstant(form.value.ends_at, timezone.value)
   if (!start || !end || new Date(end) <= new Date(start)) {
-    planError.value = 'Podaj poprawny, jednoznaczny przedział czasu w strefie Europe/Warsaw.'
+    planError.value = 'Podaj poprawny, jednoznaczny przedział czasu w strefie organizacji.'
     return
   }
   if (!props.instructors.some(item => item.id === form.value.instructor_id)
@@ -151,7 +152,7 @@ async function savePlan(): Promise<void> {
 }
 
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone.value }).format(new Date(value))
 }
 
 function statusLabel(status: string): string {
@@ -226,7 +227,7 @@ function statusLabel(status: string): string {
         @submit.prevent="savePlan"
       >
         <fieldset :disabled="!canPlan">
-          <legend>Indywidualna sesja · czas polski (Europe/Warsaw)</legend>
+          <legend>Indywidualna sesja · czas organizacji ({{ timezone }})</legend>
           <label>
             Instruktor sesji
             <select
@@ -345,6 +346,7 @@ function statusLabel(status: string): string {
       title="Sesja teorii"
       details="Potwierdzenie obecności i ewidencja czasu szkolenia."
       :read-only="readOnly"
+      :timezone="timezone"
       @close="selected = null"
       @changed="refresh"
     />
