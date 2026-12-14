@@ -1,0 +1,74 @@
+# CRM — program akceptacji przed wydaniem
+
+**Status: NIE WYDAWAĆ.** Ten dokument jest rejestrem dowodów i blokad, a nie zgodą na wdrożenie. Scalenie kodu, gotowość operacyjna, zgoda właściciela i wybór OSK pozostają odrębnymi decyzjami.
+
+## Zakres CRM
+
+CRM OSK jest procesem obejmującym co najmniej:
+
+1. zapytanie sprzedażowe i jawne przejście lead → kursant;
+2. profil kursanta, przypisanie kursu i historię zmian;
+3. postępy, wymagania teorii i praktyki oraz etapy realizacji kursu;
+4. planowanie i rozliczanie szkolenia, obecności i godzin;
+5. egzaminy wewnętrzne T/P, próby, wyniki i dowody;
+6. dokumenty formalne, wersjonowanie, skany i historię doręczeń;
+7. należności, wpłaty, korekty i raportowanie finansowe;
+8. uprawnienia, izolację organizacji, audyt i kontrolę sesji;
+9. syntetyczne demo, runbook, odtwarzanie i procedury incydentowe.
+
+## Mapa istniejących dowodów — punkt startowy
+
+| Obszar | Główne dowody repozytorium | Co nadal wymaga odbioru |
+|---|---|---|
+| Leady, konwersja, zadania, historia | `SalesCrmLeadsApiCoreTest.php`, `sales-crm.spec.js`, PR #354 | A15/A16, A19–A21 i decyzje B1–B5 |
+| Kursanci i kursy | `StudentsCoursesCoreTest.php`, `organization-student-course.spec.js` | Próba całego procesu przez operatora i sprawdzenie uprawnień w docelowych rolach |
+| Postępy | `StudentProgressCoreTest.php`, `StudentProgressAuthorityContractTest.php` | Odbiór projekcji dla rzeczywistej konfiguracji konta i kategorii |
+| Szkolenie | `TrainingSessionCoreTest.php`, scenariusze kursanta i kalendarza | Spójny odbiór plan → obecność → zakończenie → kredyt godzin |
+| Egzaminy wewnętrzne | `InternalExamCoreTest.php`, `commerce-lifecycle.spec.js` | Pełna próba biura i kursanta dla T/P, niezdania, poprawki i trwałej historii |
+| Dokumenty | `FormalTrainingDocumentRuntimeTest.php`, `formal-documents.spec.js` | Odbiór procesu przez inną osobę, w tym skan, odzyskanie i rewizje |
+| Finanse kursanta | `StudentFinanceCoreTest.php`, `organization-student-course.spec.js` | Odbiór uprawnień, korekt, anulowania i raportów na granicach dat |
+| Wydatki i raporty OSK | `OrganizationExpenseSchemaTest.php`, `OrganizationFinancialReportTest.php`, `organization-expenses.spec.js` | Odbiór uzgodnienia źródeł i ról finansowych |
+| Uprawnienia i izolacja | `tenant-permissions.spec.js`, testy tenant-scoped w modułach | A02/A03: ręczne nadanie i odebranie uprawnień CRM w rzeczywistej ścieżce administracyjnej |
+| Demo i operacje | `DevelopmentSampleDataCoreTest.php`, `GoLiveEvidenceCoreTest.php`, `RestoreDrillHarnessContractTest.php` | Osobna zgoda na syntetyczne demo oraz próba runbooka przez niezależnego operatora |
+
+Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar został odebrany. Zielone CI nie zastępuje testu operacyjnego, przeglądu prywatności ani potwierdzenia konfiguracji konkretnej szkoły.
+
+## Pakiet A19–A21
+
+- **A19 — dostępność i układ:** klawiatura, widoczny fokus, landmarki, dostępne nazwy, 320/768/1280 px, powiększenie 200%, długie wartości i komunikaty po błędach. Nowy test przeglądarkowy: `tests/Browser/specs/crm-cross-domain-acceptance.spec.js`.
+- **A20 — spójność:** ścieżki ekranów, API, traceability i instrukcje muszą wskazywać te same procesy i nie mogą sugerować automatycznego utworzenia kursu, licencji, egzaminu ani płatności przy konwersji leadu.
+- **A21 — gotowość operacyjna:** operator niezależny od autora wykonuje próbę na izolowanych danych syntetycznych, odtworzenie i scenariusz odwrotu. Wymagany jest zapis SHA, runów CI, wyników, zakresu szkoły, uprawnień i decyzji właściciela.
+
+## Blokady, których ten pakiet nie rozstrzyga
+
+| Blokada | Stan |
+|---|---|
+| A15 archiwizacja i retencja leadów | Wymaga B2. Do czasu decyzji nie wdrażać kasowania ani okresów retencji z domysłu. |
+| A16 zgody marketingowe | Wymaga B2 i zatwierdzonych treści/celów. Brak zgody pozostaje brakiem zgody. |
+| B1 nadawanie i cofanie uprawnień CRM | Wymaga jawnej decyzji; default deny pozostaje. |
+| B2 retencja, anonimizacja, zgody i wstrzymanie usuwania | Wymaga zatwierdzenia przez właściciela i osobę odpowiedzialną za ochronę danych. |
+| B3 notatki | Wymaga decyzji o zakresie, widoczności i retencji. |
+| B4 konwersja i dopasowania bez zgodnego kontaktu | Nie scalać automatycznie. |
+| B5 demo | Brak zgody na zasilenie demo; testy wyłącznie na danych syntetycznych. |
+
+## Twarde granice
+
+- Brak produkcji i wdrożeń demo w ramach PR.
+- Brak SMS, e-mail, push, kampanii, dostawców i kosztów zewnętrznych.
+- Brak automatycznej aktywacji CRM dla OSK lub automatycznego grantowania uprawnień.
+- Nowe uprawnienia pozostają default-deny.
+- PKK/PWPW pozostaje zamrożone.
+- Brak AI, automatycznego scoringu, nagrań i automatycznego łączenia kursantów.
+- Testy i fixture używają wyłącznie syntetycznych danych.
+
+## Warunki wydania — wszystkie wymagane
+
+1. Zamknięte wszystkie kryteria A01–A21 albo formalnie zatwierdzone i udokumentowane wyłączenia.
+2. Rozstrzygnięte decyzje B1–B9 przez uprawnione osoby.
+3. Pełne Implementation CI oraz API Contract Gate na dokładnym finalnym SHA.
+4. Przegląd bezpieczeństwa, prywatności, tenant isolation i uprawnień.
+5. Udokumentowana próba operatora, odtworzenie i procedura odwrotu.
+6. Osobna zgoda właściciela na wydanie i jawny wybór OSK.
+7. Osobna zgoda na demo, jeśli kiedykolwiek ma zostać uruchomione.
+
+**Żaden pojedynczy merge, zielony workflow ani wpis IMPLEMENTED nie zmienia statusu NIE WYDAWAĆ.**
