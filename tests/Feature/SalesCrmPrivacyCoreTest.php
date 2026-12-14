@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesLeadService;
 use Illuminate\Database\QueryException;
@@ -38,7 +39,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         $this->assertTrue($policy['enabled']);
         $this->assertSame(12, $policy['retention_months']);
 
-        $this->expectException(\App\Modules\ResourcesCore\ResourceDomainException::class);
+        $this->expectException(ResourceDomainException::class);
         $service->updatePolicy($actor['session_id'], [
             'retention_months' => 18,
             'policy_reference' => 'OSK-PRIVACY-POLICY-2026-02',
