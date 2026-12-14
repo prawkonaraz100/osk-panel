@@ -669,3 +669,12 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + SalesContactQueue.vue + SalesReportPanel.vue + ContactHistory.vue
     acceptance_test: tests/Browser/specs/sales-crm.spec.js covers initial list failure/retry, detail failure/retry, HTTP 401 and 403 non-retryable states, confirmed write with failed projection refresh and read-only retry, and task-draft/duplicate-decision isolation between enquiries
     status: IN_PROGRESS
+
+  - evidence: docs/crm-release-acceptance.md + docs/runbooks/crm-operations.md + tests/Browser/specs/crm-cross-domain-acceptance.spec.js
+    requirement: A19-A21 cross-domain CRM acceptance documents the student, course, progress, training, exam, formal-document, finance and permission journeys; verifies keyboard focus and responsive operator navigation; and defines isolated test-only incident and restore procedures without authorizing release
+    domain_data: existing tenant-scoped CRM and OSK domains; no new persisted data
+    api_use_case: existing read-only operator routes and existing authenticated APIs; no new API operation
+    permission: existing per-domain grants and active organization membership; no new grants or automatic CRM enablement
+    ui: existing SalesCrm, StudentsCourses, StudentProgress, CalendarTraining, InternalExams, FormalDocuments, StudentFinance, OrganizationExpenses and OrganizationSettings workspaces
+    acceptance_test: tests/Browser/specs/crm-cross-domain-acceptance.spec.js + Tests\\Unit\\CrmReleaseAcceptanceContractTest
+    status: IN_PROGRESS
