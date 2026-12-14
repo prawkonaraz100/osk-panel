@@ -255,7 +255,11 @@ paths:
                 requested_category_id: { type: [string, 'null'], format: uuid }
                 preferred_location_id: { type: [string, 'null'], format: uuid }
                 source_code: { type: [string, 'null'], maxLength: 40 }
-                next_follow_up_at: { type: [string, 'null'], format: date-time }
+                next_follow_up_at:
+                  oneOf:
+                    - { type: [string, 'null'], format: date-time }
+                    - { type: [string, 'null'], pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?$' }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
       responses:
         '200':
           description: Updated lead with incremented version
