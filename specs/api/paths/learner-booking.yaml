@@ -5,7 +5,7 @@ paths:
       operationId: learnerCoursesList
       x-requirement-id: learner.courses.list
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
+      description: Deprecated and disabled. Direct self-service booking is rejected; learners must submit a booking request and wait for office approval. The operation remains only as a compatibility response and cannot create a booking.
       parameters:
         - { name: after, in: query, schema: { type: string, format: uuid } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
@@ -58,6 +58,7 @@ paths:
     post:
       tags: [Calendar]
       operationId: learnerSlotBook
+      deprecated: true
       x-requirement-id: learner.booking.book
       x-permission: dedicated_learner_session_and_own_active_course
       description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
@@ -77,8 +78,8 @@ paths:
               properties:
                 publication_id: { type: string, format: uuid }
       responses:
-        '201':
-          description: Original booking receipt; retry does not imply current booking state
+        '422':
+          description: Direct learner booking is disabled; submit a booking request for office approval instead. retry does not imply current booking state
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             ETag: { schema: { type: string } }
