@@ -74,7 +74,7 @@ final class FoundationReferenceCatalogTest extends TestCase
             ->where('permission_code', 'students.view')
             ->where('scope_code', 'assigned_students')
             ->exists());
-        $this->assertSame(94, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(99, DB::table('audit_action_policy_currents')->count());
         foreach ([
             'sales_lead.created',
             'sales_lead.updated',
@@ -102,6 +102,15 @@ final class FoundationReferenceCatalogTest extends TestCase
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'calendar.event.completed')->exists());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'availability.slot.booked')->exists());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'availability.slot.formalized')->exists());
+        foreach ([
+            'availability.learner_booking_request.submitted',
+            'availability.learner_booking_request.withdrawn',
+            'availability.learner_booking_request.approved',
+            'availability.learner_booking_request.rejected',
+            'availability.learner_booking_request.conflict',
+        ] as $action) {
+            $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
+        }
         foreach (['availability.learner_publication.published', 'availability.learner_publication.withdrawn'] as $action) {
             $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
             $policy = DB::table('audit_action_policy_revisions')->where('action', $action)->where('policy_version', 1)->firstOrFail();
@@ -149,6 +158,6 @@ final class FoundationReferenceCatalogTest extends TestCase
         app(FoundationReferenceCatalogSeeder::class)->run();
 
         $this->assertSame(4, DB::table('data_scopes')->count());
-        $this->assertSame(94, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(99, DB::table('audit_action_policy_currents')->count());
     }
 }
