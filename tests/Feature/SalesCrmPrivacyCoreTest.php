@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\SalesCrm\SalesLeadPrivacyService;
+use App\Modules\SalesCrm\SalesLeadService;
+use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\FoundationSchema;
+use Tests\TestCase;
+
+final class SalesCrmPrivacyCoreTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        FoundationSchema::reset();
+        FoundationSchema::ensureContactsMigrated();
+        $plan = app(Stage5SalesCrmPrivacyMigrationPlan::class);
+        $plan->validate();
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            if (DB::table('migrations')->where('migration', $plan->phaseSteps($phase)[0]['migration_name'])->exists()) {
+                continue;
+            }
+            $exit = Artisan::call('migration:stage5:sales-crm-privacy:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            $this->assertSame(0, $exit, Artisan::output());
+        }
+    }
+
+    public function test_retention_is_disabled_without_an_explicit_organization_policy_and_policy_is_versioned(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.privacy.manage', ['organization']);
+        $service = app(SalesLeadPrivacyService::class);
+
+        $this->assertFalse($service->policy($actor['session_id'])['enabled']);
+        $this->assertNull($service->policy($actor['session_id'])['retention_months']);
+
+        $policy = $service->updatePolicy($actor['session_id'], [
+            'retention_months' => 12,
+            'policy_reference' => 'OSK-PRIVACY-POLICY-2026-01',
+            'effective_at' => '2026-01-01T00:00:00Z',
+        ], 0, (string) Str::uuid7());
+
+        $this->assertSame(1, $policy['policy_version']);
+        $this->assertTrue($policy['enabled']);
+        $this->assertSame(12, $policy['retention_months']);
+
+        $this->expectException(\App\Modules\ResourcesCore\ResourceDomainException::class);
+        $service->updatePolicy($actor['session_id'], [
+            'retention_months' => 18,
+            'policy_reference' => 'OSK-PRIVACY-POLICY-2026-02',
+            'effective_at' => '2026-01-01T00:00:00Z',
+        ], 0, (string) Str::uuid7());
+    }
+
+    public function test_marketing_consent_is_absent_by_default_and_grant_and_withdrawal_are_append_only(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.consent.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Anna', 'last_name' => 'Próba', 'phone' => '500333222',
+        ], (string) Str::uuid7());
+        $privacy = app(SalesLeadPrivacyService::class);
+
+        $this->assertSame([], $privacy->consentHistory($actor['session_id'], $lead['id'])['current']);
+        $grant = $privacy->grantMarketingConsent(
+            $actor['session_id'], $lead['id'], 'email', 'marketing-pl-2026-01', 'paper-form', (string) Str::uuid7(),
+        );
+        $this->assertSame('granted', $grant['status']);
+        $this->assertTrue($privacy->consentHistory($actor['session_id'], $lead['id'])['current']['email']['granted']);
+
+        $revoke = $privacy->revokeMarketingConsent(
+            $actor['session_id'], $lead['id'], 'email', 'withdrawal-request', (string) Str::uuid7(),
+        );
+        $this->assertSame('revoked', $revoke['status']);
+        $history = $privacy->consentHistory($actor['session_id'], $lead['id']);
+        $this->assertFalse($history['current']['email']['granted']);
+        $this->assertCount(2, $history['history']);
+
+        $this->expectException(QueryException::class);
+        DB::table('sales_lead_contact_consents')->where('id', $grant['id'])->update(['status' => 'revoked']);
+    }
+
+    public function test_archive_restore_and_retention_anonymization_preserve_evidence_and_never_touch_student_documents(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach ([
+            'sales_leads.create', 'sales_leads.view', 'sales_leads.archive',
+            'sales_leads.privacy.manage', 'sales_leads.consent.manage',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $leadService = app(SalesLeadService::class);
+        $privacy = app(SalesLeadPrivacyService::class);
+        $lead = $leadService->create($actor['session_id'], [
+            'first_name' => 'Jan', 'last_name' => 'Testowy', 'phone' => '500444555',
+        ], (string) Str::uuid7());
+        $privacy->grantMarketingConsent(
+            $actor['session_id'], $lead['id'], 'phone', 'marketing-pl-2026-01', 'signed-form', (string) Str::uuid7(),
+        );
+
+        $archived = $privacy->archive($actor['session_id'], $lead['id'], 'enquiry_closed', (string) Str::uuid7(), '"v1"');
+        $this->assertNotNull($archived['archived_at']);
+        $this->assertSame(1, DB::table('sales_lead_lifecycle_events')->where('sales_lead_id', $lead['id'])->where('event_type', 'archived')->count());
+
+        $restored = $privacy->restore($actor['session_id'], $lead['id'], 'operator_review', (string) Str::uuid7(), '"v2"');
+        $this->assertNull($restored['archived_at']);
+        $this->assertSame(2, (int) DB::table('sales_leads')->where('id', $lead['id'])->value('version'));
+
+        $privacy->archive($actor['session_id'], $lead['id'], 'retention_test', (string) Str::uuid7(), '"v3"');
+        DB::table('sales_leads')->where('id', $lead['id'])->update(['archived_at' => now()->subMonths(3)]);
+        $privacy->updatePolicy($actor['session_id'], [
+            'retention_months' => 1,
+            'policy_reference' => 'OSK-PRIVACY-POLICY-2026-01',
+            'effective_at' => '2026-01-01T00:00:00Z',
+        ], 0, (string) Str::uuid7());
+
+        $taskId = (string) Str::uuid7();
+        $now = now();
+        DB::table('sales_lead_tasks')->insert([
+            'id' => $taskId,
+            'organization_id' => $actor['organization_id'],
+            'sales_lead_id' => $lead['id'],
+            'title' => 'Oddzwonić do Jana Testowego',
+            'due_at' => $now->subDay(),
+            'status' => 'completed',
+            'assigned_membership_id' => $actor['membership_id'],
+            'created_by_membership_id' => $actor['membership_id'],
+            'completed_at' => $now,
+            'version' => 1,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $hold = $privacy->addHold($actor['session_id'], $lead['id'], 'legal_hold', 'Wstrzymanie do weryfikacji', (string) Str::uuid7());
+        $this->assertSame(0, $privacy->retentionPreview($actor['session_id'])['eligible_count']);
+        $privacy->releaseHold($actor['session_id'], $lead['id'], $hold['id'], (string) Str::uuid7());
+        $this->assertSame(1, $privacy->retentionPreview($actor['session_id'])['eligible_count']);
+
+        $beforeConsentCount = DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count();
+        $beforeFormalDocuments = DB::table('formal_training_documents')->count();
+        $result = $privacy->anonymize($actor['session_id'], $lead['id'], 'retention_elapsed', 4, (string) Str::uuid7());
+
+        $row = DB::table('sales_leads')->where('id', $lead['id'])->first();
+        $this->assertSame('[Zanonimizowano]', $row->first_name);
+        $this->assertSame('[Zanonimizowano]', $row->last_name);
+        $this->assertNull($row->phone_display);
+        $this->assertNull($row->email_display);
+        $this->assertNotNull($row->anonymized_at);
+        $this->assertSame(5, (int) $row->version);
+        $this->assertSame('[Zadanie zanonimizowane]', DB::table('sales_lead_tasks')->where('id', $taskId)->value('title'));
+        $this->assertSame($beforeConsentCount, DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame($beforeFormalDocuments, DB::table('formal_training_documents')->count());
+        $this->assertSame('anonymized', DB::table('sales_lead_lifecycle_events')->where('sales_lead_id', $lead['id'])->orderByDesc('occurred_at')->value('event_type'));
+        $this->assertNotNull($result['anonymized_at']);
+    }
+}
