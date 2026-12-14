@@ -92,7 +92,7 @@ final class LearnerBookingRequestController
     public function reject(Request $request, string $requestId): JsonResponse
     {
         $input = $this->fields($request->all(), ['reason']);
-        if (! is_string($input['reason']) || trim($input['reason']) === '') {
+        if (! is_string($input['reason']) || trim($input['reason']) === '' || mb_strlen(trim($input['reason'])) > 500) {
             throw ValidationException::withMessages(['reason' => ['A rejection reason is required.']]);
         }
         $result = $this->requests->reject(
