@@ -2001,13 +2001,15 @@ for (const status of [401, 403]) {
     }, { times: 1 })
 
     await leadButton.click()
-    const failure = page.getByRole('region', { name: 'Błąd pobierania szczegółów leada' })
-    const expected = status === 401
-      ? 'Sesja wygasła. Zaloguj się ponownie, aby kontynuować.'
-      : 'Nie masz uprawnień do odczytu: szczegółów leada.'
-    await expect(failure.getByRole('alert')).toHaveText(expected)
-    await expect(failure.getByRole('button', { name: 'Ponów pobieranie szczegółów' })).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toHaveCount(0)
+    if (status === 401) {
+      await expect(page.getByRole('heading', { name: 'Zaloguj się', exact: true })).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Lista leadów' })).toHaveCount(0)
+    } else {
+      const failure = page.getByRole('region', { name: 'Błąd pobierania szczegółów leada' })
+      await expect(failure.getByRole('alert')).toHaveText('Nie masz uprawnień do odczytu: szczegółów leada Jan Odmowa.')
+      await expect(failure.getByRole('button', { name: 'Ponów pobieranie szczegółów' })).toHaveCount(0)
+      await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toHaveCount(0)
+    }
   })
 }
 
