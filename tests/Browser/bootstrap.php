@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
+use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
@@ -112,6 +113,7 @@ try {
     foreach ([
         Stage5LearnerAuditMigrationPlan::class => 'migration:stage5:learner-audit:controlled',
         Stage5LearnerBookingCourseBindingMigrationPlan::class => 'migration:stage5:learner-booking-course-binding:controlled',
+        Stage5LearnerBookingOfficeRequestMigrationPlan::class => 'migration:stage5:learner-booking-requests:controlled',
     ] as $planClass => $command) {
         $plan = app($planClass);
         foreach (['preflight', 'expand', 'validate'] as $phase) {
@@ -159,6 +161,8 @@ try {
     foreach ([
         'learner_slot_publications' => Schema::hasTable('learner_slot_publications'),
         'learner_booking_course_bindings' => Schema::hasTable('learner_booking_course_bindings'),
+        'learner_booking_requests' => Schema::hasTable('learner_booking_requests'),
+        'learner_booking_request_events' => Schema::hasTable('learner_booking_request_events'),
         'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
         'organization_expenses' => Schema::hasTable('organization_expenses'),
         'sales_leads' => Schema::hasTable('sales_leads'),
