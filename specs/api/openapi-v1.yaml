@@ -70,6 +70,15 @@ paths:
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }
   /organization/integrations/pkk/test-connection: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1test-connection' }
 
+  /sales/privacy-policy: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1privacy-policy' }
+  /sales/retention/preview: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1retention~1preview' }
+  /sales/leads/{leadId}/archive: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1archive' }
+  /sales/leads/{leadId}/restore: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1restore' }
+  /sales/leads/{leadId}/marketing-consents: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1marketing-consents' }
+  /sales/leads/{leadId}/marketing-consents/revoke: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1marketing-consents~1revoke' }
+  /sales/leads/{leadId}/privacy-holds: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1privacy-holds' }
+  /sales/leads/{leadId}/privacy-holds/{holdId}/release: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1privacy-holds~1{holdId}~1release' }
+  /sales/leads/{leadId}/anonymize: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1anonymize' }
   /sales/report: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1report' }
   /sales/members: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1members' }
   /private-views/{area}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1private-views~1{area}' }
@@ -274,6 +283,7 @@ x-contract-files:
     - ./paths/calendar-internal-waitlist.yaml
     - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
+    - ./paths/sales-crm-privacy.yaml
     - ./paths/resources.yaml
     - ./paths/licenses.yaml
     - ./paths/internal-exams.yaml
