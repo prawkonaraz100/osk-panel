@@ -51,9 +51,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
         try {
             $actor = $this->actor();
 
-            $this->withSession(['auth_session_id' => $actor['session_id']])
-                ->getJson('/api/v1/calendar/learner-booking-requests')
-                ->assertForbidden();
+            $this->withSession(['auth_session_id' => $actor['session_id']]);
+            $frameworkSessionId = (string) $this->app['session']->getId();
+            DB::table('auth_sessions')->where('id', $actor['session_id'])->update([
+                'token_or_framework_session_hash' => hash('sha256', $frameworkSessionId),
+            ]);
+
+            $this->getJson('/api/v1/calendar/learner-booking-requests')->assertForbidden();
         } finally {
             DB::rollBack();
         }
