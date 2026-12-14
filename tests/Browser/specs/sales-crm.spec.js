@@ -59,6 +59,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(page.getByRole('alert')).toContainText('Nie masz uprawnień')
   expect((await page.request.get('/api/v1/sales/leads')).status()).toBe(403)
   expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
+  expect((await page.request.get('/api/v1/sales/privacy-policy')).status()).toBe(403)
+  expect((await page.request.get('/api/v1/sales/archived-leads')).status()).toBe(403)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   await page.reload()
   const categoryResponse = await page.request.get('/api/v1/driving-categories')
