@@ -1080,7 +1080,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $assigneeId = FoundationSchema::member($actor['organization_id']);
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $service = app(SalesLeadService::class);
@@ -1091,8 +1091,25 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'next_follow_up_at' => now()->addDay()->toISOString(),
         ], (string) Str::uuid7());
 
+        $existingTask = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Oddzwonić przed wycofaniem',
+            'due_at' => now()->addDay()->toISOString(),
+            'assigned_membership_id' => $assigneeId,
+        ], (string) Str::uuid7());
+
         $withdrawn = $service->transition($actor['session_id'], $lead['id'], 'withdrawn', 'requested_no_contact', (string) Str::uuid7(), '"v1"');
         $this->assertSame('withdrawn', $withdrawn['status']);
+        $this->assertNull($withdrawn['next_follow_up_at']);
+        $this->assertDatabaseHas('sales_lead_tasks', [
+            'id' => $existingTask['id'], 'status' => 'cancelled', 'version' => 2,
+        ]);
+        $this->assertSame('cancelled', $service->listTasks($actor['session_id'], $lead['id'])[0]['status']);
+        $this->assertDatabaseHas('audit_logs', [
+            'organization_id' => $actor['organization_id'], 'action' => 'sales_lead_task.cancelled',
+        ]);
+        $this->assertDatabaseHas('sales_lead_lifecycle_events', [
+            'organization_id' => $actor['organization_id'], 'sales_lead_id' => $lead['id'], 'event_type' => 'task_cancelled',
+        ]);
         $upcoming = $service->list($actor['session_id'], 1, 25, null, [], null, false, 'created_at', 'desc');
         $this->assertSame([], $upcoming['data']);
         $past = $service->create($actor['session_id'], [
@@ -1126,6 +1143,17 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         } catch (ResourceDomainException $exception) {
             $this->assertSame(422, $exception->httpStatus);
         }
+
+        $reopened = $service->transition($actor['session_id'], $lead['id'], 'new', 'operator_reopened', (string) Str::uuid7(), '"v2"');
+        $this->assertSame('new', $reopened['status']);
+        $this->assertNull($reopened['next_follow_up_at']);
+        $this->assertDatabaseHas('sales_lead_tasks', ['id' => $existingTask['id'], 'status' => 'cancelled', 'version' => 2]);
+        $newTask = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Nowy kontakt po wznowieniu',
+            'due_at' => now()->addDays(2)->toISOString(),
+            'assigned_membership_id' => $assigneeId,
+        ], (string) Str::uuid7());
+        $this->assertSame('open', $newTask['status']);
     }
 
     public function test_office_access_matrix_in_existing_school_does_not_infer_crm_access_from_other_duties(): void
