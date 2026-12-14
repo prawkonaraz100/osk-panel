@@ -153,8 +153,13 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
     <p v-if="loading">
       Pobieranie kolejki…
     </p>
-    <div v-if="error" class="notice error">
-      <p role="alert">{{ error.message }}</p>
+    <div
+      v-if="error"
+      class="notice error"
+    >
+      <p role="alert">
+        {{ error.message }}
+      </p>
       <button
         v-if="error.retryable"
         type="button"
