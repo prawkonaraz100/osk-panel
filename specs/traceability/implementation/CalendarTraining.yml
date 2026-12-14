@@ -179,8 +179,8 @@ changed_scope:
     api_use_case: calendar.context.read
     permission: calendar.view with existing organization, own, assigned_students or assigned_locations scope
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue
-    acceptance_test: CalendarEventCoreTest::test_calendar_context_returns_only_the_active_organizations_validated_timezone and browser timezone matrix for month/week/day ranges and civil date-time input
-    status: IMPLEMENTED
+    acceptance_test: CalendarEventCoreTest::test_calendar_context_returns_only_the_active_organizations_validated_timezone and Browser resources-calendar.spec.js organization calendar timezone independent of browser timezone
+    status: IN_PROGRESS
 
   - evidence: docs/48-calendar-main-screen.md
     requirement: confirmed Calendar screen provides month week day navigation event-type filtering resource filtering and one central read model for manual events formal driving lessons booked reservations and important dates
