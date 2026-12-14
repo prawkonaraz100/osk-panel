@@ -11,7 +11,7 @@ type Conflict = { resource: string; starts_at: string; ends_at: string }
 type Candidate = { id: string; starts_at: string; ends_at: string; available: boolean; conflicts: Conflict[] }
 type Preview = { proposal_token: string; candidates: Candidate[]; available_count: number; conflict_count: number; expires_in_seconds: number }
 
-const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[] }>()
+const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null }>()
 const emit = defineEmits<{ accepted: [] }>()
 const studentId = ref('')
 const courseId = ref('')
