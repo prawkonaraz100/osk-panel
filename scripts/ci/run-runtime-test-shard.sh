@@ -79,6 +79,8 @@ for ((index = 0; index < ${#all_tests[@]}; index++)); do
     fi
 done
 
+mapfile -t shard_files < <(printf '%s\n' "${shard_files[@]}" | LC_ALL=C sort)
+
 printf 'Running runtime shard %d/%d: %d of %d PHPUnit files.\n' \
     "$((shard_index + 1))" "$shard_count" "${#shard_files[@]}" "${#all_tests[@]}"
 
