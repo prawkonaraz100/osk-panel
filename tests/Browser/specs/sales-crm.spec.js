@@ -1914,7 +1914,7 @@ test.describe('sales CRM OSK timezone independent of device', () => {
 
   test('lead and task wall times remain in Warsaw time on a Los Angeles browser', async ({ page }) => {
     const owner = await registerOwner(page)
-    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'set-timezone=Europe/Warsaw'], { cwd: root, env: process.env })
     const listResponse = await page.request.get('/api/v1/sales/leads')
     expect(listResponse.status()).toBe(200)
     const listBody = await listResponse.json()
