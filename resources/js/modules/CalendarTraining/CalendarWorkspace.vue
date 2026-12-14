@@ -238,7 +238,7 @@ const monthDays = computed(() => {
     return {
       key: dateKey(date),
       date,
-      currentMonth: date.getMonth() === cursor.value.getMonth(),
+      currentMonth: date.getUTCMonth() === cursor.value.getUTCMonth(),
       today: dateKey(date) === dateKeyInTimeZone(new Date(), organizationTimezone.value),
       items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
@@ -524,7 +524,7 @@ function switchView(next: CalendarView): void {
 
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
-    cursor.value = dateFromCalendarKey(`${cursor.value.getFullYear()}-${String(cursor.value.getMonth() + direction + 1).padStart(2, '0')}-01`)
+    cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
   } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'student') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
@@ -836,7 +836,7 @@ function dateKeyInTimeZone(value: Date, timezone: string): string {
 
 function dateFromCalendarKey(value: string): Date {
   const [year, month, day] = value.split('-').map(Number)
-  return new Date(year, month - 1, day, 12)
+  return new Date(Date.UTC(year, month - 1, day, 12))
 }
 
 function addCalendarDays(value: string, days: number): string {
@@ -900,23 +900,23 @@ function startOfDay(value: Date): Date {
 
 function addDays(value: Date, days: number): Date {
   const copy = new Date(value)
-  copy.setDate(copy.getDate() + days)
+  copy.setUTCDate(copy.getUTCDate() + days)
   return startOfDay(copy)
 }
 
 function startOfWeek(value: Date): Date {
-  const day = value.getDay() || 7
+  const day = value.getUTCDay() || 7
   return addDays(value, 1 - day)
 }
 
 function monthGridStart(value: Date): Date {
-  return startOfWeek(dateFromCalendarKey(`${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-01`))
+  return startOfWeek(dateFromCalendarKey(`${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-01`))
 }
 
 function dateKey(value: Date): string {
-  const year = value.getFullYear()
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
+  const year = value.getUTCFullYear()
+  const month = String(value.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(value.getUTCDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
 
@@ -1656,7 +1656,7 @@ function handleError(caught: unknown): void {
               @drop="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
-                <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
                 <button
                   type="button"
                   class="quick-lesson"
