@@ -71,6 +71,18 @@ async function loadCourses(): Promise<void> {
     loadingCourses.value = false
   }
 }
+watch(() => props.initialStudentId, (value) => {
+  if (!value) return
+  studentId.value = value
+  void loadCourses().then(() => {
+    if (activeCourses.value.length > 0) {
+      notice.value = 'Kursant został wybrany z profilu CRM. Wybierz instruktora i sprawdź propozycje przed zapisem.'
+    } else if (!error.value) {
+      error.value = 'Wybrany kursant nie ma aktywnego kursu do planowania jazd.'
+    }
+  })
+}, { immediate: true })
+
 async function generatePreview(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
   error.value = ''
