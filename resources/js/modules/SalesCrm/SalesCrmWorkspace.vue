@@ -7,7 +7,7 @@ import SalesContactQueue from './SalesContactQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 
-type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[]; activity_meta?: { page: number; per_page: number; total: number; last_page: number } }
 type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; reason_code?: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
@@ -124,6 +124,12 @@ function formatDateTime(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: organizationTimezone.value }).format(date)
 }
 function activityDescription(event: Activity): string {
+  if (event.event_type === 'created') return 'Utworzono zapytanie'
+  if (event.event_type === 'updated') return 'Zaktualizowano dane zapytania'
+  if (event.event_type === 'assigned') return 'Zmieniono opiekuna'
+  if (event.event_type === 'task_created') return 'Dodano zadanie kontaktowe'
+  if (event.event_type === 'task_completed') return 'Zakończono zadanie kontaktowe'
+  if (event.event_type === 'task_cancelled') return 'Anulowano zadanie kontaktowe'
   if (event.event_type !== 'status_transitioned') return event.event_type
   const from = event.from_status ? labels[event.from_status] ?? event.from_status : ''
   const to = event.to_status ? labels[event.to_status] ?? event.to_status : ''
@@ -336,6 +342,19 @@ async function refreshDetail(id: string): Promise<void> {
   consentError.value = null
   await loadTasks(id)
   await loadConsentHistory(id)
+}
+async function loadOlderActivity(): Promise<void> {
+  const lead = selected.value
+  const meta = lead?.activity_meta
+  if (!lead || !meta || meta.page >= meta.last_page) return
+  const nextPage = meta.page + 1
+  const older = (await api<Lead>(base + '/' + lead.id + '?activity_page=' + nextPage + '&activity_per_page=' + meta.per_page)).data
+  if (selected.value?.id !== lead.id) return
+  selected.value = {
+    ...selected.value,
+    activity: [...(selected.value.activity ?? []), ...(older.activity ?? [])],
+    activity_meta: older.activity_meta,
+  }
 }
 async function loadConsentHistory(id: string): Promise<void> {
   const request = ++consentRequestSequence
@@ -1920,6 +1939,15 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 {{ formatDateTime(event.occurred_at) }} — {{ activityDescription(event) }}
               </li>
             </ul>
+            <button
+              v-if="selected.activity_meta && selected.activity_meta.page < selected.activity_meta.last_page"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="void run(loadOlderActivity)"
+            >
+              Pokaż starsze zdarzenia ({{ Math.max(0, selected.activity_meta.total - (selected.activity?.length ?? 0)) }})
+            </button>
           </section>
           <template v-if="can('sales_lead_tasks.view')">
             <h3>
