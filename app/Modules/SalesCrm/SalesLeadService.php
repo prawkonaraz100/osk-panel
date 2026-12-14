@@ -399,9 +399,11 @@ final class SalesLeadService
 
             $now = now();
             $lostReasonCode = $targetStatus === 'lost' ? $reasonCode : null;
+            $suppressFollowUp = in_array($targetStatus, ['lost', 'withdrawn'], true);
             DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->update([
                 'status' => $targetStatus,
                 'lost_reason_code' => $lostReasonCode,
+                'next_follow_up_at' => $suppressFollowUp ? null : $row->next_follow_up_at,
                 'version' => (int) $row->version + 1,
                 'updated_at' => $now,
             ]);
@@ -409,9 +411,29 @@ final class SalesLeadService
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
                 'sales_lead.status_changed', 'sales_lead', $leadId, $requestId,
-                ['fields' => ['status' => $fromStatus, 'lost_reason_code' => $row->lost_reason_code], 'state' => $fromStatus, 'archived' => false],
-                ['fields' => ['status' => $targetStatus, 'lost_reason_code' => $lostReasonCode], 'state' => $targetStatus, 'archived' => false],
+                ['fields' => ['status' => $fromStatus, 'lost_reason_code' => $row->lost_reason_code, 'next_follow_up_at' => $row->next_follow_up_at], 'state' => $fromStatus, 'archived' => false],
+                ['fields' => ['status' => $targetStatus, 'lost_reason_code' => $lostReasonCode, 'next_follow_up_at' => $suppressFollowUp ? null : $row->next_follow_up_at], 'state' => $targetStatus, 'archived' => false],
             );
+
+            if ($suppressFollowUp) {
+                $openTasks = DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])
+                    ->where('sales_lead_id', $leadId)->where('status', 'open')->orderBy('id')->lockForUpdate()->get();
+                foreach ($openTasks as $task) {
+                    DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $task->id)->update([
+                        'status' => 'cancelled',
+                        'completed_at' => null,
+                        'version' => (int) $task->version + 1,
+                        'updated_at' => $now,
+                    ]);
+                    $this->auditOutbox->recordOrganizationEvent(
+                        $actor['organization_id'], $actor['id'], $actor['user_id'],
+                        'sales_lead_task.cancelled', 'sales_lead_task', (string) $task->id, $requestId,
+                        ['fields' => ['status' => 'open'], 'state' => 'open', 'archived' => false],
+                        ['fields' => ['status' => 'cancelled'], 'state' => 'cancelled', 'archived' => false],
+                    );
+                    $this->recordLifecycleEvent($actor['organization_id'], $leadId, 'task_cancelled', $actor['id'], $requestId);
+                }
+            }
             DB::table('sales_lead_lifecycle_events')->insert([
                 'id' => (string) Str::uuid7(),
                 'organization_id' => $actor['organization_id'],
