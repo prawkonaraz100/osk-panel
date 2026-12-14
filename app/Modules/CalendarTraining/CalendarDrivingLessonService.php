@@ -262,7 +262,7 @@ final class CalendarDrivingLessonService
                 throw ResourceDomainException::conflict('TrainingSession has ambiguous calendar metadata.');
             }
             $detail = $rows->first();
-            if (! $detail instanceof \\stdClass) {
+            if (! $detail instanceof \stdClass) {
                 continue;
             }
             $details[(string) $sessionId] = $detail;
