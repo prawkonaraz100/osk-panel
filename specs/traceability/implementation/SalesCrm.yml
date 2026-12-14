@@ -658,4 +658,14 @@ changed_scope:
     permission: existing_sales_leads_and_sales_lead_tasks_grants
     ui: SalesCrmWorkspace + SalesContactQueue
     acceptance_test: Tests\\Unit\\OrganizationLocalDateTimeTest + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_sales_http_local_datetime_inputs_are_resolved_by_the_active_organization_timezone + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_created_date_filters_use_osk_calendar_day_boundaries_across_dst + Tests\\Browser\\specs\\sales-crm.spec.js::sales CRM OSK timezone independent of device
+    status: IMPLEMENTED
+
+
+  - evidence: docs/240-sales-crm-state-matrix-a18.md + tests/Browser/specs/sales-crm.spec.js
+    requirement: A18 distinguish CRM loading, successful empty, request error, retry, 401 and 403 states; distinguish committed writes from failed projection refreshes; isolate task drafts and duplicate decisions to the selected lead and ignore stale record responses
+    domain_data: existing sales_leads, sales_lead_tasks and duplicate-candidate read projections; no new persisted state
+    api_use_case: existing tenant-scoped lead detail, task and duplicate-candidate reads and existing lead/task commands
+    permission: existing sales_leads and sales_lead_tasks grants; 401/403 remain non-retryable and no permission defaults change
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + SalesContactQueue.vue + SalesReportPanel.vue + ContactHistory.vue
+    acceptance_test: existing Chromium record-isolation scenario; focused loading/empty/error/retry/401/403 and failed-projection-refresh browser coverage remains to be added and verified
     status: IN_PROGRESS
