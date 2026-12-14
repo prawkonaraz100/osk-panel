@@ -95,8 +95,8 @@ final class SalesReportService
                 ])->all();
 
             $cohortStartUtc = $asOf->subMonths(11)->startOfMonth()->utc();
-            $cohorts = DB::query()->fromSub($stageReach, 'reach')
-                ->rightJoin('sales_leads as l', 'l.id', '=', 'reach.sales_lead_id')
+            $cohorts = DB::table('sales_leads as l')
+                ->leftJoinSub($stageReach, 'reach', 'reach.sales_lead_id', '=', 'l.id')
                 ->where('l.organization_id', $organizationId)->whereNull('l.archived_at')
                 ->where('l.created_at', '>=', $cohortStartUtc)
                 ->selectRaw("to_char(date_trunc('month', l.created_at AT TIME ZONE ?), 'YYYY-MM') AS cohort_month", [$timezone])
@@ -119,7 +119,7 @@ final class SalesReportService
                 })->all();
 
             $nextFollowUps = (clone $leads)->whereNotIn('status', ['enrolled', 'lost', 'withdrawn'])
-                ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at IS NULL) AS unplanned")
+                ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at IS NULL AND NOT EXISTS (SELECT 1 FROM sales_lead_tasks t WHERE t.organization_id = sales_leads.organization_id AND t.sales_lead_id = sales_leads.id AND t.status = 'open')) AS unplanned")
                 ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at < ?::timestamptz) AS overdue", [$asOfUtc->toIso8601String()])
                 ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at >= ?::timestamptz) AS upcoming", [$asOfUtc->toIso8601String()])
                 ->first();
