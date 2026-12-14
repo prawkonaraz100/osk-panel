@@ -1847,7 +1847,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             CarbonImmutable::setTestNow($fixedNow->addSecond());
             $afterBoundary = $report->summary($actor['session_id']);
             $this->assertSame(2, $afterBoundary['overdue_tasks']);
-            $this->assertSame(100.0, $afterBoundary['conversion_rate_percent'] === 0.0 ? 100.0 : $afterBoundary['conversion_rate_percent']);
+            $this->assertSame(0.0, $afterBoundary['conversion_rate_percent']);
 
             $privacy->archive($actor['session_id'], $lead['id'], 'enquiry_closed', (string) Str::uuid7(), '"v1"');
             $afterArchive = $report->summary($actor['session_id']);
