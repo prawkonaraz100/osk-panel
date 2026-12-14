@@ -23,7 +23,11 @@ final class LearnerBookingOfficeRequestSchema
     public static function expand(): void
     {
         self::guard('expand');
-        self::preflight();
+        foreach (['learner_booking_requests', 'learner_booking_request_events'] as $table) {
+            if (Schema::hasTable($table)) {
+                throw new LogicException('Unexpected existing learner booking request table; manual review required: '.$table);
+            }
+        }
         DB::statement('ALTER TABLE course_enrollments ADD CONSTRAINT learner_request_course_identity_key UNIQUE (organization_id, student_id, id)');
         DB::statement('ALTER TABLE learner_slot_publications ADD CONSTRAINT learner_request_publication_identity_key UNIQUE (organization_id, availability_slot_id, id)');
         DB::statement(<<<'SQL'
