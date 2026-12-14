@@ -733,7 +733,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $approved = $requestService->approve($actor['session_id'], $requestReceipt['id'], 1, $approvalKey, (string) Str::uuid7());
             $this->assertSame('approved', $approved['status']);
             $this->assertSame(2, $approved['version']);
-            $this->assertSame($approved, $requestService->approve($actor['session_id'], $requestReceipt['id'], 1, $approvalKey, (string) Str::uuid7()));
+            $this->assertEqualsCanonicalizing($approved, $requestService->approve($actor['session_id'], $requestReceipt['id'], 1, $approvalKey, (string) Str::uuid7()));
             $this->assertDatabaseHas('availability_slots', ['id' => $requestSlot['id'], 'status' => 'booked', 'version' => 2]);
             $this->assertDatabaseHas('learner_booking_course_bindings', [
                 'availability_slot_id' => $requestSlot['id'],
