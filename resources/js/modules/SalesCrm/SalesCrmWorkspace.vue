@@ -338,7 +338,7 @@ async function refreshDetail(id: string): Promise<void> {
 async function loadConsentHistory(id: string): Promise<void> {
   const request = ++consentRequestSequence
   consentLoading.value = true
-  consentError.value = ''
+  consentError.value = null
   try {
     const projection = (await api<ConsentProjection>(base + '/' + id + '/marketing-consents')).data
     if (request !== consentRequestSequence || selected.value?.id !== id) return
