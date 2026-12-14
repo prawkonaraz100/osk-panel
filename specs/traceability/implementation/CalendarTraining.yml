@@ -260,3 +260,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/LearnerBookingWorkspace.vue and LearnerBookingRequestPanel.vue
     acceptance_test: pending PostgreSQL and Chromium coverage for submit/withdraw/approve/reject, tenant isolation, stale version and immutable history
     status: IN_PROGRESS
+
+  - evidence: docs/244-learner-booking-office-approval.md
+    requirement: large calendar collections are grouped once by date and instructor-day for stable month, week and instructor rendering; large-set benchmark runs in frontend CI
+    domain_data: calendar event projections from calendar.events.list
+    api_use_case: calendar.events.list bounded to the established 93-day window
+    permission: existing calendar.view scope remains unchanged
+    ui: resources/js/modules/CalendarTraining/calendar-index.js + CalendarWorkspace.vue
+    acceptance_test: tests/js/calendar-index.test.mjs (10,000-event grouping benchmark and deterministic date/instructor indexes)
+    status: IMPLEMENTED
