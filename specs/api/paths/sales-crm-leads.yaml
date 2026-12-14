@@ -593,8 +593,6 @@ components:
           properties:
             activity: { type: array, items: { type: object } }
             duplicate_candidates: { type: array, items: { type: object } }
- }
-                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
       responses:
         '201':
           description: Lead created; no Student or CourseEnrollment is created
