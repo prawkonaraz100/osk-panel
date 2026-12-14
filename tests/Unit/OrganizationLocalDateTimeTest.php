@@ -52,6 +52,7 @@ final class OrganizationLocalDateTimeTest extends TestCase
         );
     }
 
+    #[Test]
     public function it_resolves_non_warsaw_wall_times_and_local_dates(): void
     {
         $this->assertSame(
@@ -79,5 +80,4 @@ final class OrganizationLocalDateTimeTest extends TestCase
         OrganizationLocalDateTime::toUtc('2026-11-01T01:30', 'America/Los_Angeles');
     }
 
-#[Test]
 }
