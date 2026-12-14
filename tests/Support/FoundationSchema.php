@@ -254,6 +254,7 @@ final class FoundationSchema
         // The reference seeder is idempotent: immutable audit revisions are
         // insert-only while current policy pointers are safely reconciled.
         app(FoundationReferenceCatalogSeeder::class)->run();
+        app(ResourceReferenceCatalogSeeder::class)->run();
     }
 
     public static function ensureStudentProgressMigrated(): void
