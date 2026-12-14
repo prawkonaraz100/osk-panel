@@ -176,6 +176,40 @@ final class CalendarEventCoreTest extends TestCase
         $this->getJson('/api/v1/calendar/export.ics?from=2026-01-01&to=2026-12-31')->assertStatus(422);
     }
 
+    public function test_calendar_manual_events_and_ics_export_use_organization_timezone_and_reject_dst_folds(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+
+        $previousLocalDay = $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            $this->payload($fixture['instructor']['id'], '2026-09-11T00:30:00Z', '2026-09-11T01:00:00Z'),
+            (string) Str::uuid7(),
+        );
+        $localDay = $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            $this->payload($fixture['instructor']['id'], '2026-09-11T10:00', '2026-09-11T11:00'),
+            (string) Str::uuid7(),
+        );
+        $this->assertSame('2026-09-11T17:00:00+00:00', CarbonImmutable::parse($localDay['starts_at'])->utc()->toIso8601String());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->get('/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11')->assertOk();
+        $body = (string) $response->getContent();
+        $this->assertSame(1, substr_count($body, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20260911T170000Z', $body);
+        $this->assertStringNotContainsString('DTSTART:20260911T003000Z', $body);
+
+        $invalid = $this->captureDomainException(fn () => $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            $this->payload($fixture['instructor']['id'], '2026-11-01T01:30', '2026-11-01T02:30'),
+            (string) Str::uuid7(),
+        ));
+        $this->assertSame('VALIDATION_FAILED', $invalid->machineCode);
+        $this->assertSame(2, DB::table('calendar_events')->where('organization_id', $fixture['actor']['organization_id'])->count());
+        $this->assertNotSame($previousLocalDay['id'], $localDay['id']);
+    }
+
     public function test_general_event_uses_shared_claim_boundary_and_formal_driving_lesson_row_is_rejected(): void
     {
         $fixture = $this->fixture(true);
