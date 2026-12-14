@@ -14,7 +14,7 @@ final class CrmReleaseAcceptanceContractTest extends TestCase
         $audit = (string) file_get_contents($root.'/docs/sales-crm-release-audit.md');
 
         foreach ([
-            'kursanci',
+            'Kursanci',
             'postępy',
             'szkolenia',
             'egzaminy',
@@ -25,7 +25,7 @@ final class CrmReleaseAcceptanceContractTest extends TestCase
             'A20',
             'A21',
             'NIE WYDAWAĆ',
-            'default-deny',
+            'default deny',
             'PKK/PWPW',
             'Brak SMS',
             'Brak produkcji',
