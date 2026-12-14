@@ -20,6 +20,7 @@ type ConsentEvent = { id: string; channel: ConsentChannel; status: 'granted' | '
 type ConsentProjection = { current: Partial<Record<ConsentChannel, { granted: boolean; wording_version: string; evidence_recorded_at: string }>>; history: ConsentEvent[] }
 type PrivacyPolicy = { retention_months: number | null; policy_reference: string | null; policy_version: number; effective_at: string | null; enabled: boolean }
 type RetentionPreview = { enabled: boolean; policy_version: number; retention_months?: number; cutoff_at?: string; eligible_count: number; eligible: Array<{ lead_id: string; archived_at: string; converted_student: boolean; version: number }> }
+type ArchivedLead = { id: string; first_name: string; last_name: string; status: string; archived_at: string; version: number; anonymized: boolean; converted_student: boolean }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
@@ -76,6 +77,8 @@ const policyEffectiveAt = ref('')
 const policyError = ref('')
 const retentionPreview = ref<RetentionPreview | null>(null)
 const retentionPreviewError = ref('')
+const archivedLeads = ref<ArchivedLead[]>([])
+const archivedLeadsError = ref('')
 const eligible = computed(() => selected.value !== null && ['new', 'contacted', 'qualified', 'offer_sent'].includes(selected.value.status))
 const canConvert = computed(() => can('sales_leads.convert') && eligible.value)
 let command: { signature: string; key: string } | null = null
@@ -418,6 +421,15 @@ async function loadRetentionPreview(): Promise<void> {
     retentionPreviewError.value = fail(caught)
   }
 }
+async function loadArchivedLeads(): Promise<void> {
+  if (!can('sales_leads.archive')) return
+  archivedLeadsError.value = ''
+  try {
+    archivedLeads.value = (await api<{ data: ArchivedLead[]; total: number }>('/api/v1/sales/archived-leads')).data.data
+  } catch (caught: unknown) {
+    archivedLeadsError.value = fail(caught)
+  }
+}
 function anonymizeEligibleLead(leadId: string, version: number): void {
   if (!window.confirm('Anonimizacja jest nieodwracalna dla danych kontaktowych leada. Dokumenty formalne i dane kursanta pozostają bez zmian. Kontynuować?')) return
   void run(async () => {
@@ -439,6 +451,7 @@ function restoreEligibleLead(leadId: string, version: number): void {
       body: JSON.stringify({ reason_code: 'retention_review_restore' }),
     })
     await loadRetentionPreview()
+    await loadArchivedLeads()
     notice.value = 'Przywrócono lead.'
   })
 }
@@ -454,6 +467,7 @@ function archiveSelectedLead(): void {
     })
     selected.value = null
     await load()
+    await loadArchivedLeads()
     notice.value = 'Zarchiwizowano lead. Rekord i historia nie zostały usunięte.'
   })
 }
@@ -696,6 +710,7 @@ onMounted(() => {
   }, 60_000)
   void run(load)
   void loadPrivacyPolicy()
+  void loadArchivedLeads()
 })
 const lookupNames = {
   categories: 'Kategorie prawa jazdy',
@@ -846,6 +861,30 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               </li>
             </ul>
           </template>
+        </section>
+        <section
+          v-if="can('sales_leads.archive')"
+          class="sales-card"
+          aria-label="Archiwum leadów"
+        >
+          <h2>Archiwum leadów</h2>
+          <p>Archiwizacja jest odwracalna. Anonimizowanych rekordów nie można przywrócić.</p>
+          <p v-if="archivedLeadsError" role="alert" class="notice error">{{ archivedLeadsError }}</p>
+          <button type="button" class="button ghost" :disabled="busy" @click="loadArchivedLeads">Odśwież archiwum</button>
+          <p v-if="!archivedLeadsError && archivedLeads.length === 0">Brak zarchiwizowanych leadów.</p>
+          <ul>
+            <li v-for="lead in archivedLeads" :key="lead.id">
+              {{ lead.first_name }} {{ lead.last_name }} · {{ formatDateTime(lead.archived_at) }}
+              <span v-if="lead.anonymized"> · zanonimizowany</span>
+              <button
+                v-if="!lead.anonymized"
+                type="button"
+                class="button ghost"
+                :disabled="busy"
+                @click="restoreEligibleLead(lead.id, lead.version)"
+              >Przywróć</button>
+            </li>
+          </ul>
         </section>
         <button
           v-if="can('sales_lead_tasks.view')"
