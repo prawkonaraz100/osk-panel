@@ -89,7 +89,7 @@ final class AuthRegistrationCoreTest extends TestCase
         $salesPermissions = DB::table('permissions')->where(function ($query): void {
             $query->where('code', 'like', 'sales_leads.%')->orWhere('code', 'like', 'sales_lead_tasks.%');
         })->pluck('code')->all();
-        $this->assertCount(9, $salesPermissions);
+        $this->assertCount(11, $salesPermissions);
         $expectedPermissions = DB::table('permissions')->whereNotIn('code', $salesPermissions)->orderBy('code')->pluck('code')->all();
         $this->assertSame($expectedPermissions, DB::table('membership_permissions')->where('membership_id', $membershipId)->where('granted', true)->orderBy('permission_code')->pluck('permission_code')->all());
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
