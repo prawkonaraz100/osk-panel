@@ -22,9 +22,6 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
-        'sales_lead_privacy_hold_events',
-        'sales_lead_privacy_holds',
-        'sales_crm_privacy_policies',
         'calendar_waitlist_events',
         'calendar_waitlist_entries',
         'sales_lead_contacts',
@@ -367,6 +364,10 @@ final class FoundationSchema
     public static function reset(): void
     {
         self::ensureMigrated();
+        self::ensurePrivacyMigrated();
+        if (Schema::hasTable('sales_lead_privacy_hold_events')) {
+            DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
+        }
         foreach (self::TABLES as $table) {
             if (! Schema::hasTable($table)) {
                 continue;
