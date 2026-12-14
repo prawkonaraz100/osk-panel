@@ -579,20 +579,28 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   if (!isFormalLesson(item) || item.status !== 'planned' || !event.dataTransfer) return
   draggedLessonSourceId.value = item.source_id
   event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('application/x-osk-training-session', item.source_id)
   event.dataTransfer.setData('text/plain', item.source_id)
+}
+
+function allowLessonDrop(event: DragEvent): void {
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   event.preventDefault()
-  const id = event.dataTransfer?.getData('text/plain') || draggedLessonSourceId.value
+  const id = event.dataTransfer?.getData('application/x-osk-training-session')
+    || event.dataTransfer?.getData('text/plain')
+    || draggedLessonSourceId.value
   draggedLessonSourceId.value = null
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
   openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
 }
 
-function finishLessonDrag(): void {
-  draggedLessonSourceId.value = null
+function finishLessonDrag(event: DragEvent): void {
+  if (event.dataTransfer?.dropEffect === 'none') draggedLessonSourceId.value = null
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -1583,7 +1591,8 @@ function handleError(caught: unknown): void {
               :key="day.key"
               class="instructor-week-day"
               :class="{ today: day.today }"
-              @dragover.prevent
+              @dragenter.prevent
+              @dragover="allowLessonDrop"
               @drop="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
@@ -1610,7 +1619,7 @@ function handleError(caught: unknown): void {
                   class="instructor-week-item-trigger"
                   :draggable="item.status === 'planned'"
                   @dragstart="startLessonDrag($event, item)"
-                  @dragend="finishLessonDrag"
+                  @dragend="finishLessonDrag($event)"
                   @click="openLesson(item)"
                 >
                   <span>{{ eventMeta(item) }}</span>
