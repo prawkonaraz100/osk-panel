@@ -27,6 +27,33 @@ final class AvailabilitySlotCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_availability_and_instructor_absence_resolve_wall_times_in_organization_timezone(): void
+    {
+        $fixture = $this->fixture();
+        $organizationId = $fixture['actor']['organization_id'];
+        DB::table('organizations')->where('id', $organizationId)->update(['timezone' => 'America/Los_Angeles']);
+        $absence = app(InstructorAbsenceService::class)->replace($fixture['actor']['session_id'], $fixture['instructor']['id'], [[
+            'starts_at' => '2026-09-11T09:00',
+            'ends_at' => '2026-09-11T10:00',
+        ]], (string) Str::uuid7());
+        $this->assertSame('2026-09-11T16:00:00+00:00', CarbonImmutable::parse($absence['intervals'][0]['starts_at'])->utc()->toIso8601String());
+
+        $slot = $this->slots()->create($fixture['actor']['session_id'], [
+            'instructor_id' => $fixture['instructor']['id'],
+            'starts_at' => '2026-09-11T10:00',
+            'ends_at' => '2026-09-11T11:00',
+        ], (string) Str::uuid7());
+        $this->assertSame('2026-09-11T17:00:00+00:00', CarbonImmutable::parse($slot['starts_at'])->utc()->toIso8601String());
+
+        $conflict = $this->captureDomainException(fn () => app(InstructorAbsenceService::class)->replace(
+            $fixture['actor']['session_id'],
+            $fixture['instructor']['id'],
+            [['starts_at' => '2026-09-11T10:30', 'ends_at' => '2026-09-11T11:30']],
+            (string) Str::uuid7(),
+        ));
+        $this->assertSame('VALIDATION_FAILED', $conflict->machineCode);
+    }
+
     public function test_absence_excludes_second_database_session_until_commit(): void
     {
         $fixture = $this->fixture();
