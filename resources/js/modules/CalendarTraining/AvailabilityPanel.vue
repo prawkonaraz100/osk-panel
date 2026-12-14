@@ -329,10 +329,10 @@ async function saveSlot(): Promise<void> {
   if (mode.value !== 'create' && mode.value !== 'edit') return
   const slot = mode.value === 'edit' ? selected.value : null
   if (mode.value === 'edit' && (!slot || slotStatus(slot) !== 'available')) return
-  const start = slot && form.value.starts_at === localMinute(slot.starts_at) ? slot.starts_at : warsawInstant(form.value.starts_at, props.timezone)
-  const end = slot && form.value.ends_at === localMinute(slot.ends_at) ? slot.ends_at : warsawInstant(form.value.ends_at, props.timezone)
+  const start = slot && form.value.starts_at === localMinute(slot.starts_at, props.timezone) ? slot.starts_at : warsawInstant(form.value.starts_at, props.timezone)
+  const end = slot && form.value.ends_at === localMinute(slot.ends_at, props.timezone) ? slot.ends_at : warsawInstant(form.value.ends_at, props.timezone)
   if (!start || !end || new Date(end) <= new Date(start) || !form.value.instructor_id) {
-    error.value = 'Wskaż instruktora i poprawny, jednoznaczny przedział czasu w strefie organizacji (" + props.timezone + ").'
+    error.value = `Wskaż instruktora i poprawny, jednoznaczny przedział czasu w strefie organizacji (${props.timezone}).`
     return
   }
   if (!slot && !form.value.starts_at.startsWith(month.value + '-')) {
