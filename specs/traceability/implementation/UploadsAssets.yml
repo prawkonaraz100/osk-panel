@@ -46,3 +46,12 @@ changed_scope:
     acceptance_test: Tests\\Feature\\ResourcePhotoUploadParentRuntimeTest::test_resource_photo_presign_is_parent_bound_before_ready_asset_attachment + Tests\\Unit\\ResourcesAssetsUiContractTest::test_confirmed_staff_and_vehicle_photo_fields_use_verified_upload_transport
     status: IMPLEMENTED
 
+
+  - evidence: docs/238-crm-file-library-security-closure.md
+    requirement: a purpose-bound upload reservation remains tenant-owned at completion and an expired reservation is rejected without producing a ready asset; temporary object cleanup is verified
+    domain_data: file_assets + object_storage
+    api_use_case: uploads.complete
+    permission: current_active_membership_and_parent_domain_permission
+    ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_reservation_cannot_be_completed_from_another_organization + Tests\\Feature\\UploadAssetRuntimeTest::test_expired_upload_reservation_is_rejected_and_its_temporary_object_is_removed + Tests\\Feature\\UploadAssetRuntimeTest::test_upload_completion_revalidates_archived_parent_resource_scope
+    status: IN_PROGRESS
