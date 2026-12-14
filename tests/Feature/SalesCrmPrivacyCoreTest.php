@@ -4,9 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesLeadService;
-use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
 use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -18,21 +16,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
-        FoundationSchema::ensureContactsMigrated();
-        $plan = app(Stage5SalesCrmPrivacyMigrationPlan::class);
-        $plan->validate();
-        foreach (['preflight', 'expand', 'validate'] as $phase) {
-            if (DB::table('migrations')->where('migration', $plan->phaseSteps($phase)[0]['migration_name'])->exists()) {
-                continue;
-            }
-            $exit = Artisan::call('migration:stage5:sales-crm-privacy:controlled', [
-                '--plan' => $plan->identity(),
-                '--execution' => $plan->executionIdentity(),
-                '--phase' => $phase,
-                '--force' => true,
-            ]);
-            $this->assertSame(0, $exit, Artisan::output());
-        }
+        FoundationSchema::ensurePrivacyMigrated();
     }
 
     public function test_retention_is_disabled_without_an_explicit_organization_policy_and_policy_is_versioned(): void
