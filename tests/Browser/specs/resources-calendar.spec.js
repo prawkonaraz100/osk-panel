@@ -531,8 +531,8 @@ test.describe('dashboard Warsaw periods outside Poland', () => {
       const response = await refreshed
       expect(response.status()).toBe(200)
       const query = new URL(response.url()).searchParams
-      expect(query.get('from')).toBe(from)
-      expect(query.get('to')).toBe(to)
+      expect(query.get('from')).toBe(new Date(from).toISOString())
+      expect(query.get('to')).toBe(new Date(to).toISOString())
       await expect(page.locator('.dashboard-calendar-toolbar > strong')).toHaveText(label)
       await expect(page.locator('.dashboard-event strong')).toHaveText([lesson.name])
       await page.getByRole('button', { name: 'Poprzedni okres' }).click()
@@ -751,8 +751,8 @@ test('availability UI publishes edits books cancels and formalizes with real ver
   await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
   const listed = await initial
   expect(listed.status()).toBe(200)
-  expect(new URL(listed.url()).searchParams.get('from')).toBe('2026-09-01T00:00:00+02:00')
-  expect(new URL(listed.url()).searchParams.get('to')).toBe('2026-10-01T00:00:00+02:00')
+  expect(new URL(listed.url()).searchParams.get('from')).toBe(new Date('2026-09-01T00:00:00+02:00').toISOString())
+  expect(new URL(listed.url()).searchParams.get('to')).toBe(new Date('2026-10-01T00:00:00+02:00').toISOString())
   await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
   const first = await publish('2026-09-15T10:00', '2026-09-15T11:00')
   const second = await publish('2026-09-15T10:30', '2026-09-15T11:30')
@@ -1993,8 +1993,8 @@ test('availability panel filters published slots against live resource claims fo
   const resourceSearch = await resourceSearchResponse
   expect(resourceSearch.status()).toBe(200)
   const query = new URL(resourceSearch.url()).searchParams
-  expect(query.get('from')).toBe('2026-09-15T00:00:00+02:00')
-  expect(query.get('to')).toBe('2026-09-16T00:00:00+02:00')
+  expect(query.get('from')).toBe(new Date('2026-09-15T00:00:00+02:00').toISOString())
+  expect(query.get('to')).toBe(new Date('2026-09-16T00:00:00+02:00').toISOString())
   expect(query.get('staff_id')).toBe(fixture.instructor.id)
   expect(query.get('vehicle_id')).toBe(fixture.vehicle.id)
   expect(query.get('location_id')).toBe(fixture.location.id)
