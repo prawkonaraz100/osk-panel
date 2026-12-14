@@ -292,7 +292,7 @@ const instructorWeekColumns = computed(() =>
 const unassignedWeekDays = computed(() =>
   weekDays.value.map((day) => ({
     ...day,
-    items: filteredEventIndexes.value.byDate.get(day.key)?.filter((item) => item.instructor_id === null) ?? [],
+    items: filteredEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey('', day.key)) ?? [],
   })),
 )
 
