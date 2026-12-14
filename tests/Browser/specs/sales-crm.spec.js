@@ -945,6 +945,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   await expect(lastRefresh).toHaveText(display)
   const stale = page.getByTestId('lead-list-stale')
   await expect(stale).toHaveCount(0)
+  await page.unroute(/\/api\/v1\/sales\/leads(?:\?.*)?$/)
   await page.context().setOffline(true)
   try {
     await refresh.click()
@@ -953,6 +954,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
     await expect(lastRefresh).toHaveAttribute('datetime', current)
   } finally {
     await page.context().setOffline(false)
+  await useSimulatedServerClock(page)
   }
   await expect(stale).toBeVisible()
   const recovery = responseFor(page, '/api/v1/sales/leads')
