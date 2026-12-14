@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import { localMinute, warsawInstant } from './warsawTime'
 
 type Lesson = {
   id: string
@@ -27,6 +28,7 @@ const props = defineProps<{
   vehicles: Resource[]
   locations: Resource[]
   dropTarget?: DropTarget | null
+  timezone: string
 }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const busy = ref(false)
@@ -45,13 +47,10 @@ const original = ref<Record<string, unknown> | null>(null)
 const canUndo = ref(false)
 
 function localInput(value: string): string {
-  const date = new Date(value)
-  const pad = (part: number) => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return localMinute(value, props.timezone)
 }
 function iso(value: string): string | null {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+  return warsawInstant(value, props.timezone)?.replace('.000Z', '+00:00') ?? null
 }
 function message(caught: unknown): string {
   if (caught instanceof ApiError) {
@@ -77,10 +76,12 @@ async function refresh(): Promise<void> {
     etag.value = result.etag
     assignLesson(result.data)
     if (props.dropTarget) {
-      const start = new Date(`${props.dropTarget.date}T${props.dropTarget.time}:00`)
-      const duration = new Date(result.data.ends_at).getTime() - new Date(result.data.starts_at).getTime()
-      startsAt.value = localInput(start.toISOString())
-      endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
+      const start = warsawInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.timezone)
+      if (start) {
+        const duration = new Date(result.data.ends_at).getTime() - new Date(result.data.starts_at).getTime()
+        startsAt.value = `${props.dropTarget.date}T${props.dropTarget.time}`
+        endsAt.value = localInput(new Date(new Date(start).getTime() + duration).toISOString())
+      }
       instructorId.value = props.dropTarget.instructorId
     }
   } catch (caught) {
