@@ -141,6 +141,12 @@ paths:
   /learner/courses/{courseId}/offers: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1offers' }
   /learner/courses/{courseId}/upcoming: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1upcoming' }
   /learner/courses/{courseId}/slots/{slotId}/book: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1slots~1{slotId}~1book' }
+  /learner/courses/{courseId}/booking-requests: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1booking-requests' }
+  /learner/courses/{courseId}/slots/{slotId}/booking-requests: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1slots~1{slotId}~1booking-requests' }
+  /learner/courses/{courseId}/booking-requests/{requestId}/withdraw: { $ref: './paths/learner-booking.yaml#/paths/~1learner~1courses~1{courseId}~1booking-requests~1{requestId}~1withdraw' }
+  /calendar/learner-booking-requests: { $ref: './paths/learner-booking.yaml#/paths/~1calendar~1learner-booking-requests' }
+  /calendar/learner-booking-requests/{requestId}/approve: { $ref: './paths/learner-booking.yaml#/paths/~1calendar~1learner-booking-requests~1{requestId}~1approve' }
+  /calendar/learner-booking-requests/{requestId}/reject: { $ref: './paths/learner-booking.yaml#/paths/~1calendar~1learner-booking-requests~1{requestId}~1reject' }
 
   /availability-slots/{slotId}/learner-publication: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication' }
   /availability-slots/{slotId}/learner-publication/preview: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1preview' }
