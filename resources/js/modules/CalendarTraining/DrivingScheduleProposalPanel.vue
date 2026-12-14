@@ -11,15 +11,19 @@ type Conflict = { resource: string; starts_at: string; ends_at: string }
 type Candidate = { id: string; starts_at: string; ends_at: string; available: boolean; conflicts: Conflict[] }
 type Preview = { proposal_token: string; candidates: Candidate[]; available_count: number; conflict_count: number; expires_in_seconds: number }
 
-const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null }>()
+const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null; organizationTimezone: string }>()
 const emit = defineEmits<{ accepted: [] }>()
 const studentId = ref('')
 const courseId = ref('')
 const instructorId = ref('')
 const vehicleId = ref('')
 const locationId = ref('')
-const from = ref(warsawToday())
-const to = ref(addDays(warsawToday(), 13))
+const from = ref('')
+const to = ref('')
+watch(() => props.organizationTimezone, timezone => {
+  from.value = todayInZone(timezone)
+  to.value = addDays(from.value, 13)
+}, { immediate: true })
 const duration = ref(60)
 const step = ref(30)
 const courses = ref<Course[]>([])
@@ -32,8 +36,8 @@ const notice = ref('')
 
 const activeCourses = computed(() => courses.value.filter(course => !course.completed_at && !course.interrupted_at && !course.cancelled_at))
 
-function warsawToday(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
+function todayInZone(timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
   return [parts.find(part => part.type === 'year')?.value, parts.find(part => part.type === 'month')?.value, parts.find(part => part.type === 'day')?.value].join('-')
 }
 function addDays(value: string, count: number): string {
@@ -42,10 +46,10 @@ function addDays(value: string, count: number): string {
   return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-')
 }
 function time(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: props.organizationTimezone }).format(new Date(value))
 }
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: props.organizationTimezone }).format(new Date(value))
 }
 function resourceLabel(value: string): string {
   return ({ student: 'Kursant', instructor: 'Instruktor', vehicle: 'Pojazd', location: 'Lokalizacja', instructor_absence: 'Nieobecność instruktora' } as Record<string, string>)[value] ?? value

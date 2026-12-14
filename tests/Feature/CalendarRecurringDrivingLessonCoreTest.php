@@ -42,6 +42,30 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $calendar->assertOk()->assertJsonCount(3);
     }
 
+    public function test_series_preserves_the_active_organizations_local_weekday_and_clock(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+        $payload = $this->payload($fixture, 2);
+        $payload['starts_at'] = '2026-09-11T10:00:00-07:00';
+        $payload['ends_at'] = '2026-09-11T11:00:00-07:00';
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
+
+        $response->assertCreated()->assertJsonCount(2, 'created');
+        $this->assertSame(
+            ['10:00', '10:00'],
+            array_map(
+                static fn (array $lesson): string => CarbonImmutable::parse($lesson['starts_at'])->setTimezone('America/Los_Angeles')->format('H:i'),
+                $response->json('created'),
+            ),
+        );
+    }
+
     public function test_conflict_in_later_occurrence_rolls_back_the_entire_series(): void
     {
         $fixture = $this->fixture();

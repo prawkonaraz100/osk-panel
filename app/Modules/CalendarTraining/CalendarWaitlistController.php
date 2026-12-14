@@ -406,6 +406,8 @@ final class CalendarWaitlistController
 
     private function availableSlotsQuery(string $organizationId, string $studentId, string $categoryId): Builder
     {
+        $timezone = CalendarOrganizationTimezone::forOrganization($organizationId);
+
         return DB::table('availability_slots')
             ->where('availability_slots.organization_id', $organizationId)
             ->where('availability_slots.status', 'available')
@@ -414,13 +416,13 @@ final class CalendarWaitlistController
             ->whereNull('availability_slots.training_session_id')
             ->whereNotNull('availability_slots.instructor_id')
             ->where('availability_slots.starts_at', '>', now())
-            ->whereExists(static function ($category) use ($categoryId): void {
+            ->whereExists(static function ($category) use ($categoryId, $timezone): void {
                 $category->selectRaw('1')
                     ->from('driving_categories')
                     ->where('driving_categories.id', $categoryId)
                     ->where('driving_categories.active', true)
-                    ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
-                    ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date)");
+                    ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE ?)::date)", [$timezone])
+                    ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE ?)::date)", [$timezone]);
             })
             ->whereExists(static function ($instructor) use ($categoryId): void {
                 $instructor->selectRaw('1')

@@ -8,7 +8,7 @@ Biuro może zaplanować serię formalnych jazd jednego kursanta w regularnym tyg
 
 - Seria obejmuje od 2 do 12 jazd, zawsze w odstępie jednego tygodnia.
 - Wybór obejmuje aktywny kurs kursanta, instruktora oraz opcjonalnie pojazd i lokalizację.
-- Data i godzina są interpretowane w strefie Europe/Warsaw. Każda kolejna jazda zachowuje lokalny dzień tygodnia i godzinę, także po zmianie czasu.
+- Data i godzina są interpretowane w strefie IANA aktywnej organizacji. Każda kolejna jazda zachowuje lokalny dzień tygodnia i godzinę, także po zmianie czasu.
 - Czas trwania musi mieścić się w zakresie 15–240 minut.
 - Nieistniejące lub niejednoznaczne godziny, w tym godziny z przejścia DST, wymagają ręcznego zaplanowania.
 - Każda jazda jest kanonicznym praktycznym TrainingSession; nie powstają kopie w calendar_events ani terminy dostępności.

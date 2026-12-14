@@ -22,14 +22,14 @@ final class WeeklyAvailabilityService
     public function generate(string $sessionId, array $input, string $requestId): array
     {
         $actor = $this->scope->requireCreate($sessionId, $input['instructor_id']);
-        $zone = 'Europe/Warsaw';
+        $zone = CalendarOrganizationTimezone::forOrganization($actor['organization_id']);
         $start = CarbonImmutable::parse($input['starts_at'])->setTimezone($zone);
         $end = CarbonImmutable::parse($input['ends_at'])->setTimezone($zone);
         if ($input['weeks'] < 1 || $input['weeks'] > 12 || $start >= $end || $start->toDateString() !== $end->toDateString()) {
             throw ResourceDomainException::rule('Weekly availability requires 1–12 weeks and a positive same-day interval.');
         }
 
-        return DB::transaction(function () use ($sessionId, $input, $requestId, $actor, $start, $end): array {
+        return DB::transaction(function () use ($sessionId, $input, $requestId, $actor, $start, $end, $zone): array {
             $organizationId = $actor['organization_id'];
             DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
             $current = $this->scope->requireCreate($sessionId, $input['instructor_id']);
@@ -46,8 +46,18 @@ final class WeeklyAvailabilityService
             $created = [];
             $skipped = 0;
             for ($week = 0; $week < $input['weeks']; $week++) {
-                $from = $start->addWeeks($week)->toIso8601String();
-                $to = $end->addWeeks($week)->toIso8601String();
+                $weekStart = $start->addWeeks($week);
+                $weekEnd = $end->addWeeks($week);
+                if ($weekStart->format('H:i:s') !== $start->format('H:i:s')
+                    || $weekEnd->format('H:i:s') !== $end->format('H:i:s')
+                    || $weekStart->offset !== $weekEnd->offset
+                    || $weekStart->diffInMinutes($weekEnd) !== $start->diffInMinutes($end)
+                    || ! CalendarOrganizationTimezone::isUniqueLocalMinute($weekStart, $zone)
+                    || ! CalendarOrganizationTimezone::isUniqueLocalMinute($weekEnd, $zone)) {
+                    throw ResourceDomainException::rule('A weekly availability occurrence falls on an invalid or ambiguous local time. Split the generation around the daylight-saving transition.');
+                }
+                $from = $weekStart->toIso8601String();
+                $to = $weekEnd->toIso8601String();
                 $occupied = $this->absences->overlaps($organizationId, $input['instructor_id'], $from, $to);
                 foreach ($resources as $column => $id) {
                     $claimed = DB::table('calendar_resource_claims')->where('organization_id', $organizationId)

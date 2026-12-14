@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { localMinute, zonedInstant } from './warsawTime'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Student = { id: string; first_name: string; last_name: string; archived_at: string | null }
@@ -17,6 +18,7 @@ type Entry = {
 }
 type Slot = { id: string; starts_at: string; ends_at: string; version: number; instructor_id: string | null }
 
+const props = defineProps<{ organizationTimezone: string }>()
 const authorized = ref(true)
 const entries = ref<Entry[]>([])
 const students = ref<Student[]>([])
@@ -88,9 +90,13 @@ async function saveEntry(): Promise<void> {
   try {
     const payload = {
       student_id: studentId.value,
-      preferred_from: preferredFrom.value ? new Date(preferredFrom.value).toISOString() : null,
-      preferred_until: preferredUntil.value ? new Date(preferredUntil.value).toISOString() : null,
+      preferred_from: preferredFrom.value ? zonedInstant(preferredFrom.value, props.organizationTimezone) : null,
+      preferred_until: preferredUntil.value ? zonedInstant(preferredUntil.value, props.organizationTimezone) : null,
       note: note.value.trim() || null,
+    }
+    if ((preferredFrom.value && !payload.preferred_from) || (preferredUntil.value && !payload.preferred_until)) {
+      error.value = 'Wybierz jednoznaczną godzinę w strefie czasowej szkoły.'
+      return
     }
     await api(editingId.value ? `/api/v1/calendar/waitlist/${editingId.value}` : '/api/v1/calendar/waitlist', {
       method: editingId.value ? 'PUT' : 'POST',
@@ -186,14 +192,12 @@ async function cancel(entry: Entry): Promise<void> {
 
 function toLocalInput(value: string | null): string {
   if (!value) return ''
-  const date = new Date(value)
-  const offset = date.getTimezoneOffset()
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
+  return localMinute(value, props.organizationTimezone)
 }
 
 function formatDate(value: string | null): string {
   if (!value) return 'Dowolny termin'
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(value))
 }
 
 function statusLabel(status: Entry['status']): string {

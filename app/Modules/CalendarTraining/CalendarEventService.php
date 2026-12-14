@@ -24,10 +24,8 @@ final class CalendarEventService
     public function context(string $sessionId): array
     {
         $visibility = $this->scopeAuthorizer->visibility($sessionId);
-        $timezone = (string) DB::table('organizations')
-            ->where('id', $visibility['membership']['organization_id'])
-            ->value('timezone');
-        $now = CarbonImmutable::now($timezone);
+        $timezone = CalendarOrganizationTimezone::forOrganization($visibility['membership']['organization_id']);
+        $now = CarbonImmutable::now('UTC')->setTimezone($timezone);
 
         return [
             'timezone' => $timezone,

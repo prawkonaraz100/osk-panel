@@ -1178,6 +1178,10 @@ final class LearnerBookingScopeCoreTest extends TestCase
         $this->assertSame('Synthetic OSK', $page['items'][0]['school_name']);
         $this->assertSame('B', $page['items'][0]['driving_category_code']);
         $this->assertSame('2026-09-11T08:00:00+02:00', $page['items'][0]['started_at']);
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $localZonePage = $scope->listCourses($learner['session_id'], $learner['framework_id'], null, 1);
+        $this->assertSame('America/Los_Angeles', $localZonePage['items'][0]['timezone']);
+        $this->assertSame('2026-09-10T23:00:00-07:00', $localZonePage['items'][0]['started_at']);
 
         $next = $scope->listCourses($learner['session_id'], $learner['framework_id'], $page['next_cursor'], 1);
         $this->assertSame([$ids[1]], array_column($next['items'], 'id'));

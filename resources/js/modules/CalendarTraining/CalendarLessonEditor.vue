@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import { localMinute, zonedInstant } from './warsawTime'
 
 type Lesson = {
   id: string
@@ -21,6 +22,7 @@ type Resource = { id: string; first_name?: string; last_name?: string; make?: st
 type DropTarget = { date: string; instructorId: string; time: string }
 
 const props = defineProps<{
+  organizationTimezone: string
   lesson: Lesson
   students: Resource[]
   staff: Resource[]
@@ -45,13 +47,10 @@ const original = ref<Record<string, unknown> | null>(null)
 const canUndo = ref(false)
 
 function localInput(value: string): string {
-  const date = new Date(value)
-  const pad = (part: number) => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return localMinute(value, props.organizationTimezone)
 }
 function iso(value: string): string | null {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+  return zonedInstant(value, props.organizationTimezone)
 }
 function message(caught: unknown): string {
   if (caught instanceof ApiError) {
