@@ -17,6 +17,7 @@ final class LearnerBookingRequestService
         private readonly TenantAuthorizer $tenant,
         private readonly ResourceIdempotency $idempotency,
         private readonly AtomicAuditOutbox $audit,
+        private readonly ScheduleClaimService $claims,
     ) {}
 
     public function submit(string $sessionId, string $frameworkSessionId, string $courseId, string $publicationId, string $slotId, int $slotVersion, string $key, string $requestId): array
@@ -126,6 +127,269 @@ final class LearnerBookingRequestService
         $query=DB::table('learner_booking_requests')->where('organization_id',$membership['organization_id']);
         if($status!==null) $query->where('status',$status);
         return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn($row)=>$this->present($row))->all()];
+    }
+
+
+    public function approve(string $sessionId, string $requestId, int $expectedVersion, string $key, string $requestTraceId): array
+    {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'learner_booking_requests.review');
+        if (! Str::isUuid($requestId) || $expectedVersion < 1 || ! Str::isUuid($key)) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return DB::transaction(function () use ($sessionId, $requestId, $expectedVersion, $key, $requestTraceId, $membership): array {
+            $this->requireSchema();
+            DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
+            DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
+            DB::table('organization_memberships')->where('id', $membership['id'])->lockForUpdate()->firstOrFail();
+            $request = DB::table('learner_booking_requests')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $requestId)
+                ->lockForUpdate()
+                ->first();
+            if ($request === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ((int) $request->version !== $expectedVersion) {
+                throw ResourceDomainException::rule('The request version is stale.');
+            }
+            if ($request->status !== 'pending') {
+                throw ResourceDomainException::rule('Only a pending request can be approved.');
+            }
+
+            return $this->idempotency->execute(
+                $membership['organization_id'],
+                'availability.learner_booking_request.approve',
+                $key,
+                ['request_id' => $requestId, 'request_version' => $expectedVersion, 'membership_id' => $membership['id']],
+                function () use ($request, $expectedVersion, $requestTraceId, $membership): array {
+                    $slot = DB::table('availability_slots')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('id', $request->availability_slot_id)
+                        ->lockForUpdate()
+                        ->first();
+                    $publication = DB::table('learner_slot_publications')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('availability_slot_id', $request->availability_slot_id)
+                        ->where('id', $request->publication_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    $instructorId = $slot?->instructor_id === null ? null : (string) $slot->instructor_id;
+                    $vehicleId = $slot?->vehicle_id === null ? null : (string) $slot->vehicle_id;
+                    $locationId = $slot?->location_id === null ? null : (string) $slot->location_id;
+                    $this->claims->lockAvailabilityBookingResources(
+                        $membership['organization_id'],
+                        (string) $request->student_id,
+                        $instructorId,
+                        $vehicleId,
+                        $locationId,
+                    );
+
+                    $eligible = $slot !== null
+                        && $publication !== null
+                        && $slot->status === 'available'
+                        && $slot->booked_student_id === null
+                        && $slot->booked_at === null
+                        && $slot->training_session_id === null
+                        && (int) $slot->version === (int) $request->slot_version
+                        && (int) $publication->slot_version === (int) $request->slot_version
+                        && $publication->withdrawn_at === null
+                        && $this->requestCourseEligible($request)
+                        && $this->requestResourcesEligible($request, $slot)
+                        && ! $this->requestHasClaimConflict($request, $slot);
+
+                    if (! $eligible) {
+                        return $this->transitionRequest(
+                            $request,
+                            'conflict',
+                            $membership,
+                            'Publication, course eligibility or a required resource changed before approval.',
+                            $expectedVersion,
+                            $requestTraceId,
+                        );
+                    }
+
+                    $now = now();
+                    DB::table('availability_slots')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('id', $slot->id)
+                        ->update([
+                            'status' => 'booked',
+                            'booked_student_id' => $request->student_id,
+                            'booked_at' => $now,
+                            'version' => $request->slot_version + 1,
+                            'updated_at' => $now,
+                        ]);
+                    $this->claims->replaceForAvailabilityBooking(
+                        $membership['organization_id'],
+                        (string) $slot->id,
+                        (string) $request->student_id,
+                        $instructorId,
+                        $vehicleId,
+                        $locationId,
+                        (string) $slot->starts_at,
+                        (string) $slot->ends_at,
+                    );
+                    DB::table('learner_booking_course_bindings')->insert([
+                        'organization_id' => $membership['organization_id'],
+                        'availability_slot_id' => $slot->id,
+                        'student_id' => $request->student_id,
+                        'course_enrollment_id' => $request->course_enrollment_id,
+                        'publication_id' => $request->publication_id,
+                        'created_at' => $now,
+                    ]);
+                    DB::table('availability_slot_lifecycle_events')->insert([
+                        'id' => (string) Str::uuid7(),
+                        'organization_id' => $membership['organization_id'],
+                        'availability_slot_id' => $slot->id,
+                        'event_type' => 'booked',
+                        'from_status' => 'available',
+                        'to_status' => 'booked',
+                        'slot_version_before' => (int) $request->slot_version,
+                        'slot_version_after' => (int) $request->slot_version + 1,
+                        'actor_user_id' => $membership['user_id'],
+                        'booking_student_id_snapshot' => $request->student_id,
+                        'reason' => null,
+                        'changed_fields_redacted' => json_encode(['status', 'booked_student_id', 'booked_at'], JSON_THROW_ON_ERROR),
+                        'occurred_at' => $now,
+                    ]);
+
+                    return $this->transitionRequest($request, 'approved', $membership, null, $expectedVersion, $requestTraceId);
+                },
+            )['body'];
+        });
+    }
+
+    private function requestCourseEligible(object $request): bool
+    {
+        return DB::table('course_enrollments as c')
+            ->join('students as s', function ($join): void {
+                $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
+            })
+            ->join('organizations as o', 'o.id', '=', 'c.organization_id')
+            ->join('student_learning_accounts as a', function ($join): void {
+                $join->on('a.student_id', '=', 's.id')->on('a.organization_id', '=', 's.organization_id');
+            })
+            ->join('auth_login_identifiers as i', function ($join): void {
+                $join->on('i.id', '=', 'a.auth_login_identifier_id')->on('i.user_id', '=', 'a.user_id');
+            })
+            ->where('c.organization_id', $request->organization_id)
+            ->where('c.id', $request->course_enrollment_id)
+            ->where('c.student_id', $request->student_id)
+            ->where('a.user_id', $request->submitted_by_user_id)
+            ->where('a.id', $request->submitted_by_learner_account_id)
+            ->where('a.status', 'active')
+            ->where('o.status', 'active')
+            ->whereNull('s.archived_at')
+            ->whereNull('c.completed_at')
+            ->whereNull('c.interrupted_at')
+            ->whereNull('c.cancelled_at')
+            ->whereNull('i.revoked_at')
+            ->exists();
+    }
+
+    private function requestResourcesEligible(object $request, object $slot): bool
+    {
+        $publication = DB::table('learner_slot_publications')
+            ->where('organization_id', $request->organization_id)
+            ->where('availability_slot_id', $slot->id)
+            ->where('id', $request->publication_id)
+            ->first();
+        if ($publication === null) {
+            return false;
+        }
+
+        $instructor = DB::table('staff_profiles as staff')
+            ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')
+            ->join('staff_category_assignments as sc', 'sc.staff_profile_id', '=', 'staff.id')
+            ->where('staff.organization_id', $request->organization_id)
+            ->where('staff.id', $slot->instructor_id)
+            ->where('st.staff_type_code', 'Instructor')
+            ->where('sc.driving_category_id', $publication->driving_category_id)
+            ->whereNull('staff.archived_at')
+            ->exists();
+        if (! $instructor) {
+            return false;
+        }
+
+        if ($slot->vehicle_id !== null && ! DB::table('vehicles as v')
+            ->join('vehicle_category_assignments as vc', 'vc.vehicle_id', '=', 'v.id')
+            ->where('v.organization_id', $request->organization_id)
+            ->where('v.id', $slot->vehicle_id)
+            ->where('vc.driving_category_id', $publication->driving_category_id)
+            ->whereNull('v.archived_at')
+            ->exists()) {
+            return false;
+        }
+
+        return $slot->location_id === null || DB::table('locations')
+            ->where('organization_id', $request->organization_id)
+            ->where('id', $slot->location_id)
+            ->whereNull('archived_at')
+            ->exists();
+    }
+
+    private function requestHasClaimConflict(object $request, object $slot): bool
+    {
+        return DB::table('calendar_resource_claims as cl')
+            ->where('cl.organization_id', $request->organization_id)
+            ->where('cl.starts_at', '<', $slot->ends_at)
+            ->where('cl.ends_at', '>', $slot->starts_at)
+            ->where(function ($query) use ($request, $slot): void {
+                $query->where('cl.student_id', $request->student_id)
+                    ->orWhere('cl.instructor_id', $slot->instructor_id)
+                    ->orWhere('cl.vehicle_id', $slot->vehicle_id)
+                    ->orWhere('cl.location_id', $slot->location_id);
+            })
+            ->exists();
+    }
+
+    private function transitionRequest(object $request, string $status, array $membership, ?string $reason, int $expectedVersion, string $requestTraceId): array
+    {
+        $now = now();
+        DB::table('learner_booking_requests')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $request->id)
+            ->where('version', $expectedVersion)
+            ->update([
+                'status' => $status,
+                'version' => $expectedVersion + 1,
+                'updated_at' => $now,
+                'decided_at' => $now,
+                'decided_by_membership_id' => $membership['id'],
+                'decision_reason' => $reason,
+            ]);
+        DB::table('learner_booking_request_events')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $membership['organization_id'],
+            'request_id' => $request->id,
+            'sequence' => $expectedVersion + 1,
+            'from_status' => 'pending',
+            'to_status' => $status,
+            'request_version_before' => $expectedVersion,
+            'request_version_after' => $expectedVersion + 1,
+            'actor_kind' => 'organization_membership',
+            'actor_user_id' => $membership['user_id'],
+            'actor_membership_id' => $membership['id'],
+            'reason' => $reason,
+            'occurred_at' => $now,
+        ]);
+        $this->audit->recordOrganizationEvent(
+            $membership['organization_id'],
+            $membership['id'],
+            $membership['user_id'],
+            'availability.learner_booking_request.'.$status,
+            'learner_booking_request',
+            (string) $request->id,
+            $requestTraceId,
+            ['fields' => ['status'], 'state' => 'pending'],
+            ['fields' => ['status', 'version'], 'state' => $status],
+        );
+        $body = $this->present(DB::table('learner_booking_requests')->where('id', $request->id)->firstOrFail());
+
+        return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => (string) $request->id, 'body' => $body];
     }
 
     public function reject(string $sessionId,string $requestId,int $expectedVersion,string $reason,string $key,string $requestTraceId): array
