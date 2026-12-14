@@ -122,11 +122,12 @@ permission_groups:
     - calendar.manage.organization
     - calendar.publish_student_slots
     - calendar.book_for_student
-  learner_booking_review:
-    - learner_booking_requests.review
     - worktime.view.own
     - worktime.view.organization
     - worktime.manage
+
+  learner_booking_review:
+    - learner_booking_requests.review
 
   locations:
     - locations.view
