@@ -150,5 +150,8 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         $this->assertSame($beforeFormalDocuments, DB::table('formal_training_documents')->count());
         $this->assertSame('anonymized', DB::table('sales_lead_lifecycle_events')->where('sales_lead_id', $lead['id'])->orderByDesc('occurred_at')->value('event_type'));
         $this->assertNotNull($result['anonymized_at']);
+
+        $this->expectException(QueryException::class);
+        DB::table('sales_lead_privacy_hold_events')->where('hold_id', $hold['id'])->delete();
     }
 }
