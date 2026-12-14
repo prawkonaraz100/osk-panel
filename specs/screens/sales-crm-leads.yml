@@ -1,7 +1,7 @@
 screen:
   id: sales_crm_leads
   scope: admin_osk
-  route: /sprzedaz/leady
+  route: /sprzedaz
   title: Zapytania i potencjalni kursanci
   status: PARTIALLY_IMPLEMENTED
   confidence: OWN_PRODUCT_DECISION
@@ -25,7 +25,13 @@ pipeline:
 lead_fields:
   required: [first_name, last_name]
   at_least_one_required: [phone, email]
-  optional: [preferred_contact_channel, requested_category_id, preferred_location_id, source_code, assigned_membership_id, next_follow_up_at, note]
+  optional: [preferred_contact_channel, requested_category_id, preferred_location_id, source_code, assigned_membership_id, next_follow_up_at]
+  deferred_fields:
+    note:
+      status: DEFERRED_PENDING_B3
+      api_contract: absent
+      operator_form: absent
+      decision_required: approved_scope_visibility_and_retention
   requested_category:
     label: Kategoria prawa jazdy
     source: existing_active_driving_categories_dictionary
