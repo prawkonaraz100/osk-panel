@@ -2092,4 +2092,16 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   expect((await policy).status()).toBe(200)
   await expect(page.getByRole('status')).toContainText('Zapisano politykę retencji tej szkoły.')
   await expect(page.getByRole('button', { name: 'Podgląd rekordów do anonimizacji' })).toBeEnabled()
+
+  const archive = responseFor(page, '/api/v1/sales/leads/' + createdLead.id + '/archive', 'POST')
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Archiwizuj lead' }).click()
+  expect((await archive).status()).toBe(200)
+  const archivePanel = page.getByRole('region', { name: 'Archiwum leadów' })
+  await expect(archivePanel).toContainText('Ewa Prywatność')
+
+  const restore = responseFor(page, '/api/v1/sales/leads/' + createdLead.id + '/restore', 'POST')
+  await archivePanel.getByRole('button', { name: 'Przywróć' }).click()
+  expect((await restore).status()).toBe(200)
+  await expect(archivePanel).not.toContainText('Ewa Prywatność')
 })
