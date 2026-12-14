@@ -27,6 +27,37 @@ final class CalendarInternalWaitlistTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_waitlist_category_validity_uses_the_organizations_local_slot_date(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+        DB::table('driving_categories')->where('code', 'B')->update([
+            'valid_from' => '2026-09-11',
+        ]);
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+                'starts_at' => '2026-09-11T00:30:00Z',
+                'ends_at' => '2026-09-11T01:30:00Z',
+            ],
+            (string) Str::uuid7(),
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated();
+
+        $this->office($fixture['actor']['session_id'])
+            ->getJson('/api/v1/calendar/waitlist/'.$entry->json('id').'/suggestions')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'available']);
+    }
+
     public function test_office_waitlist_offer_does_not_book_until_explicit_acceptance(): void
     {
         $fixture = $this->fixture();
