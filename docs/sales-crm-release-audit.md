@@ -1,6 +1,6 @@
 # Leady Sales CRM — kontrola przed wydaniem
 
-14.12.2026 · punkt odniesienia `a7346f15c09e390545c550586f41a43278ca98f7` · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
+14.12.2026 · punkt odniesienia `7f1c2868c5e9bb1cf18dde9318318976de4b631a` (#357 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
 
 ## Metoda i zakres
 
