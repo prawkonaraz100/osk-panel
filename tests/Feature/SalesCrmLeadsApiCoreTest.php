@@ -6,6 +6,7 @@ use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesReportService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
@@ -1800,6 +1801,68 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, $otherSummary['by_contact_channel'][0]['total']);
         $service->changeTaskStatus($actor['session_id'], $lead['id'], $task['id'], 'completed', (string) Str::uuid7(), '"v1"');
         $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
+    }
+
+    public function test_sales_report_excludes_archived_leads_and_uses_exclusive_overdue_boundary_across_warsaw_dst(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach ([
+            'sales_leads.create',
+            'sales_leads.view',
+            'sales_leads.archive',
+            'sales_lead_tasks.manage',
+            'sales_lead_tasks.view',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $leads = app(SalesLeadService::class);
+        $privacy = app(SalesLeadPrivacyService::class);
+        $report = app(SalesReportService::class);
+        $fixedNow = CarbonImmutable::parse('2026-03-29T00:59:59Z');
+        CarbonImmutable::setTestNow($fixedNow);
+
+        try {
+            $lead = $leads->create($actor['session_id'], [
+                'first_name' => 'Granica',
+                'last_name' => 'Raportu',
+                'email' => 'report-boundary@example.test',
+            ], (string) Str::uuid7());
+
+            $leads->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Termin przed granicą',
+                'due_at' => $fixedNow->subSecond()->toISOString(),
+                'assigned_membership_id' => $actor['membership_id'],
+            ], (string) Str::uuid7());
+            $leads->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Termin dokładnie na granicy',
+                'due_at' => $fixedNow->toISOString(),
+                'assigned_membership_id' => $actor['membership_id'],
+            ], (string) Str::uuid7());
+
+            $atBoundary = $report->summary($actor['session_id']);
+            $this->assertSame(1, $atBoundary['total']);
+            $this->assertSame(1, $atBoundary['overdue_tasks']);
+
+            CarbonImmutable::setTestNow($fixedNow->addSecond());
+            $afterBoundary = $report->summary($actor['session_id']);
+            $this->assertSame(2, $afterBoundary['overdue_tasks']);
+            $this->assertSame(100.0, $afterBoundary['conversion_rate_percent'] === 0.0 ? 100.0 : $afterBoundary['conversion_rate_percent']);
+
+            $privacy->archive($actor['session_id'], $lead['id'], 'enquiry_closed', (string) Str::uuid7(), '"v1"');
+            $afterArchive = $report->summary($actor['session_id']);
+            $this->assertSame(0, $afterArchive['total']);
+            $this->assertSame(0, $afterArchive['converted']);
+            $this->assertSame(0.0, $afterArchive['conversion_rate_percent']);
+            $this->assertSame(0, $afterArchive['overdue_tasks']);
+            $this->assertSame([], $afterArchive['by_status']);
+            $this->assertSame([], $afterArchive['by_source']);
+            $this->assertSame([], $afterArchive['by_contact_channel']);
+            $this->assertSame([], $afterArchive['by_category']);
+            $this->assertSame([], $afterArchive['by_assignee']);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
     }
 
     /** @return array<string, list<string>> */
