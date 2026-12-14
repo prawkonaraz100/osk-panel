@@ -44,7 +44,7 @@ Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar 
 | Blokada | Stan |
 |---|---|
 | A15 archiwizacja i retencja leadów | Zaimplementowane i scalone w PR #356 (`a7346f15`): polityka per OSK bez okresu domyślnego, jawny podgląd, holdy, brak otwartych zadań i anonimizacja bez kasowania dowodów. Odbiór operacyjny pozostaje otwarty. |
-| A16 zgody marketingowe | W realizacji PR #356: jawne zgody per cel/kanał/wersję, append-only wycofanie i default-deny. Brak wysyłki wiadomości. |
+| A16 zgody marketingowe | Zaimplementowane i scalone w PR #356 (`a7346f15`): jawne zgody per cel/kanał/wersję, append-only wycofanie i default-deny. Brak wysyłki wiadomości. Odbiór operacyjny pozostaje otwarty. |
 | B1 nadawanie i cofanie uprawnień CRM | Wymaga jawnej decyzji; default deny pozostaje. |
 | B2 retencja, anonimizacja, zgody i wstrzymanie usuwania | Decyzja nadzorcy 14.12.2026: realizować A15/A16 z konfigurowalną retencją per OSK bez wartości domyślnej, audytowaną anonimizacją, ochroną dokumentów formalnych i default-deny marketing. Wdrożenie i walidacja w PR #356. |
 | B3 notatki | Wymaga decyzji o zakresie, widoczności i retencji. |
