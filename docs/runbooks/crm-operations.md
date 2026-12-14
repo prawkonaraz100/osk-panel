@@ -67,3 +67,32 @@ Zachowaj SHA, runy CI, identyfikator żądania, godzinę, nazwę scenariusza i z
 - Sprawdź, że nie pozostały zadania, pliki, tokeny ani wiadomości testowe.
 - Zgłoś otwarte blokady A/B w rejestrze CRM.
 - Nie zmieniaj statusu NIE WYDAWAĆ bez osobnej zgody właściciela, wyboru OSK i pełnego odbioru programu.
+
+## 8. A21 — karta niezależnego odbioru i odtworzenia (wymagane, nie wykonano)
+
+A21 nie jest zamykane przez zielone CI, test napisany przez autora ani samo istnienie tego runbooka. Próbę przeprowadza operator, który nie implementował badanego pakietu, a drugi człowiek obserwuje i potwierdza dowody. Wyłącznie izolowane środowisko testowe, syntetyczna szkoła i syntetyczne rekordy.
+
+Przed próbą:
+- potwierdź zgodę właściciela na samą próbę testową, zakres organizacji i role uczestników;
+- zapisz dokładny branch, SHA, PR, Implementation CI, API Contract Gate i skrót artefaktu;
+- potwierdź, że granty istnieją wyłącznie w syntetycznej organizacji i są default-deny dla drugiej szkoły;
+- zapisz identyfikator backupu, punkt odtworzenia, lokalizację kopii i zatwierdzenie DBA;
+- wyklucz produkcję, demo, PKK/PWPW, wiadomości, płatnych dostawców i rzeczywiste dane osób.
+
+Karta dowodowa (wypełnia operator i obserwator):
+- Data i strefa czasu:
+- Operator (nie autor PR) / obserwator:
+- Repozytorium / branch / PR / SHA:
+- Implementation CI / API Contract Gate / wynik obu na tym samym SHA:
+- Syntetyczna organizacja A / kontrolna organizacja B:
+- Konta i granty przed próbą / po próbie:
+- Scenariusze wykonane i wynik każdego:
+- Backup ID / punkt odtworzenia / artefakt:
+- Czas rozpoczęcia i zakończenia odtworzenia:
+- Porównanie liczników, powiązań, sald, audytu, outbox i skrótów dokumentów:
+- Wynik odmowy dostępu dla organizacji B i cofnięcia grantu w aktywnej sesji:
+- Odwrót: poprzedni zatwierdzony SHA/artefakt, zmienione konfiguracje i kontrola po odwróceniu:
+- Otwarte rozbieżności / incydenty / decyzja o ponownym otwarciu:
+- Podpis operatora / podpis obserwatora / decyzja właściciela:
+
+Przerwij próbę przy jakimkolwiek wycieku, duplikacji zapisu, rozbieżności audytu/outbox, niezgodnym saldzie lub braku możliwości potwierdzenia punktu odtworzenia. Nie wykonuj ręcznych napraw w bazie. Nie oznaczaj A21 jako zakończonego bez wypełnionej i zatwierdzonej karty dowodowej.

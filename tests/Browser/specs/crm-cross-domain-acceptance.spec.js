@@ -106,7 +106,11 @@ async function expectKeyboardFocusVisible(page) {
     if (!(element instanceof HTMLElement) || element === document.body) return false
     const rect = element.getBoundingClientRect()
     const style = window.getComputedStyle(element)
-    return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
+    const hasFocusIndicator = (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
+      || (style.boxShadow !== 'none' && style.boxShadow !== '')
+    return rect.width > 0 && rect.height > 0
+      && style.visibility !== 'hidden' && style.display !== 'none'
+      && hasFocusIndicator
   })
   expect(visible, 'Tab must move focus to a visible, operable control').toBe(true)
 }
@@ -128,6 +132,15 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
   await page.getByRole('button', { name: 'Wymagania kursu B', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Realizacja kursu' })).toBeVisible()
 
+  await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  const longLastName = 'Nazwisko' + ' BardzoDlugie'.repeat(7)
+  await page.getByLabel('Imię', { exact: true }).fill('Anna')
+  await page.getByLabel('Nazwisko', { exact: true }).fill(longLastName)
+  await page.getByLabel('E-mail', { exact: true }).fill('long-value-crm@example.test')
+  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  await expect(page.getByRole('region', { name: 'Szczegóły leada' }).getByRole('heading', { name: 'Anna ' + longLastName })).toBeVisible()
+
   const routes = [
     { path: '/sprzedaz', label: 'Sales CRM' },
     { path: '/kursanci', label: 'Students' },
@@ -142,6 +155,7 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
   await page.setViewportSize({ width: 1280, height: 900 })
   for (const route of routes) {
     await page.goto(route.path)
+    if (route.path === '/sprzedaz') await page.reload()
     await expect(page.locator('main'), route.label + ' must expose a main landmark').toBeVisible()
     await expectKeyboardFocusVisible(page)
 
@@ -170,9 +184,48 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
     }
   }
 
+  // A 640 CSS-pixel viewport reproduces the reflow pressure of 200% zoom
+  // on a 1280 CSS-pixel desktop viewport without browser-specific zoom APIs.
+  await page.setViewportSize({ width: 640, height: 900 })
+  for (const route of routes.filter(item => ['/sprzedaz', '/kursanci', '/wydatki'].includes(item.path))) {
+    await page.goto(route.path)
+    await expect(page.locator('main'), route.label + ' must expose a main landmark at 200% zoom equivalent').toBeVisible()
+    const overflow = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
+    )
+    expect(overflow, route.label + ' must reflow without horizontal overflow at 200% zoom equivalent').toBeLessThanOrEqual(1)
+  }
+
   await page.goto('/kursanci/' + studentId)
   const documents = page.getByRole('heading', { name: 'Dokumenty formalne' })
   const finance = page.getByRole('heading', { name: 'Finanse kursanta' })
   await expect(documents).toBeVisible()
   await expect(finance).toBeVisible()
+})
+
+
+test('CRM list recovery remains keyboard reachable with a visible focus indicator', async ({ page }) => {
+  const ownerEmail = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', ownerEmail], { cwd: root, env: process.env })
+  await page.route(url => url.pathname === '/api/v1/sales/leads' && url.searchParams.has('page'), route =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Temporary CRM read failure.' }) }),
+    { times: 1 },
+  )
+  await page.goto('/sprzedaz')
+  const error = page.getByTestId('lead-list-initial-error')
+  await expect(error.getByRole('alert')).toBeVisible()
+  const retry = error.getByRole('button', { name: 'Ponów pobieranie' })
+  await expect(retry).toBeVisible()
+
+  for (let index = 0; index < 40; index++) {
+    await page.keyboard.press('Tab')
+    if (await retry.evaluate(element => document.activeElement === element)) break
+  }
+  await expect(retry).toBeFocused()
+  const focusIndicator = await retry.evaluate(element => {
+    const style = window.getComputedStyle(element)
+    return (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
+      || (style.boxShadow !== 'none' && style.boxShadow !== '')
+  })
+  expect(focusIndicator, 'The failed-list recovery action must have a visible keyboard focus indicator').toBe(true)
 })

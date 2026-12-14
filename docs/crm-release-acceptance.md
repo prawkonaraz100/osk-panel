@@ -33,18 +33,25 @@ CRM OSK jest procesem obejmującym co najmniej:
 
 Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar został odebrany. Zielone CI nie zastępuje testu operacyjnego, przeglądu prywatności ani potwierdzenia konfiguracji konkretnej szkoły.
 
-## Pakiet A17 — czas lokalny OSK (PR #358 w realizacji)
+## Pakiet A17 — czas lokalny OSK (PR #358 scalony)
 
 - Kalendarz pobiera IANA timezone z autoryzowanego `/api/v1/calendar/context` i liczy granice okresów w czasie organizacji.
 - Daty i godziny wpisów są konwertowane z czasu cywilnego OSK do UTC; luka i powtórzenie DST są odrzucane.
 - Chromium w strefie `Pacific/Auckland` weryfikuje zakres miesiąca i tworzenie jazdy przy dacie urządzenia różnej od daty szkoły.
-- Pełne zamknięcie A17 wymaga jeszcze audytu wszystkich modułów używających dat/czasów, eksportu ICS i zadań CRM. PR #358 nie oznacza zamknięcia całej pozycji.
+- PR #358 został scalony do main (c78477077062fda6105db328394267d355fe17b0). Pełne zamknięcie A17 nadal wymaga audytu wszystkich modułów używających dat/czasów, eksportu ICS i zadań CRM; sam merge nie zamyka tej pozycji.
 
-## Pakiet A19–A21
+## Pakiet A18 — odporność stanów i izolacja rekordów (PR #359 scalony)
 
-- **A19 — dostępność i układ:** klawiatura, widoczny fokus, landmarki, dostępne nazwy, 320/768/1280 px, powiększenie 200%, długie wartości i komunikaty po błędach. Nowy test przeglądarkowy: `tests/Browser/specs/crm-cross-domain-acceptance.spec.js`.
-- **A20 — spójność:** ścieżki ekranów, API, traceability i instrukcje muszą wskazywać te same procesy i nie mogą sugerować automatycznego utworzenia kursu, licencji, egzaminu ani płatności przy konwersji leadu.
-- **A21 — gotowość operacyjna:** operator niezależny od autora wykonuje próbę na izolowanych danych syntetycznych, odtworzenie i scenariusz odwrotu. Wymagany jest zapis SHA, runów CI, wyników, zakresu szkoły, uprawnień i decyzji właściciela.
+- PR #359 został scalony do main (c778d63c7eb3d2b1716c33364713725aaad88b09).
+- Implementation CI `49328119451` i API Contract Gate `49328119929` zakończyły się SUCCESS na SHA `6a8a0044835985d8c70ea1c9f8504756b5df0bae`; Chromium: 90/90.
+- Testy obejmują opóźnioną projekcję zgód po zmianie leada, izolację szkicu zadania i decyzji o duplikacie, rozróżnienie 401/403 oraz retry wyłącznie odczytu po potwierdzonym zapisie.
+- A18 jest wdrożeniem kodu i regresji, nie zgodą na wydanie. Dalszy audyt wszystkich widoków i odbiór operacyjny pozostają wymagane.
+
+## Pakiet A19–A21 — PR #360 w realizacji
+
+- **A19 — dostępność i układ:** testy klawiatury sprawdzają widoczny fokus, landmarki i odzyskiwanie po błędzie; test obejmuje długie nazwiska, 320/768/1280 px oraz viewport 640 CSS px jako odpowiednik reflow przy 200% powiększeniu. Każdy brak kontrastu lub fokus ring zatrzymuje odbiór.
+- **A20 — spójność:** kanoniczna ścieżka ekranu leadów to `/sprzedaz`, zgodna z routingiem i testami; test wymusza ponowne wejście i odświeżenie. Pole `note` pozostaje odroczone do decyzji B3 — nie występuje w formularzu ani kontrakcie API. Raport ma zachować sumy tenant-local i wykluczać archiwum; test feature obejmuje granicę terminu w lokalnym czasie OSK przy przejściu DST oraz archiwizację.
+- **A21 — gotowość operacyjna:** runbook definiuje niezależnego operatora i obserwatora, izolowane dane syntetyczne, rejestr dowodów, odtworzenie i odwrót. Próba człowieka niezależnego od autora nie jest wykonywana przez CI ani przez ten PR; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE` do podpisanego odbioru na izolowanej kopii.
 
 ## Blokady, których ten pakiet nie rozstrzyga
 

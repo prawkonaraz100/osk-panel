@@ -1,6 +1,6 @@
 # Leady Sales CRM — kontrola przed wydaniem
 
-14.12.2026 · punkt odniesienia `7f1c2868c5e9bb1cf18dde9318318976de4b631a` (#357 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
+14.12.2026 · punkt odniesienia `c778d63c7eb3d2b1716c33364713725aaad88b09` (#359 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
 
 ## Metoda i zakres
 
@@ -33,11 +33,11 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 |---|---|
 | A15 | Zaimplementowane i scalone w PR #356 (`a7346f15`). Wymagane jeszcze: niezależny odbiór konfiguracji OSK i operacyjnej procedury retencji. |
 | A16 | Zaimplementowane i scalone w PR #356 (`a7346f15`): zgody osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej, wysyłki i dostawców. Odbiór operacyjny pozostaje otwarty. |
-| A17 | W realizacji PR #358: nowy tenant-scoped `/api/v1/calendar/context`, zakresy miesiąca/tygodnia/dnia liczone w IANA timezone organizacji, UTC w API, lokalny czas formularza i odrzucanie luk/powtórzeń DST. Chromium w `Pacific/Auckland` weryfikuje niezależność od daty urządzenia. | Po #358 rozszerzyć odbiór o wszystkie widoki kalendarza, eksport ICS, zadania CRM i testy granic północy/DST dla różnych stref OSK; nie uznawać samego PR za pełne zamknięcie A17. |
-| A18 | Stany. Są testy pierwszego błędu listy, nieudanego odświeżenia, słowników, szczegółów, zadań i duplikatów. Sprawdzić osobno ładowanie, pusto, błąd, ponowienie, brak uprawnień i utratę sesji w każdym widoku oraz raporcie. Rozróżnić zapis zakończony od błędu odświeżenia. Usunąć ryzyko przenoszenia pól zadania i decyzji o duplikacie między rekordami. |
-| A19 | Dostępność i układ. Lokalizatory po rolach nie potwierdzają obsługi klawiaturą. Przejść cały proces przy 320, 768 i 1280 px, powiększeniu 200%, długich nazwach, samą klawiaturą i z czytnikiem. Sprawdzić fokus po błędzie, komunikaty, kontrast, kolejność i brak obcinania działań. |
-| A20 | Spójność dokumentacji. Ekran wskazuje /sprzedaz/leady, testy otwierają /sprzedaz. Sprawdzić routing i odświeżenie linku. Rozliczyć pole note, różnice projektu i OpenAPI, historię, status PARTIALLY_IMPLEMENTED oraz zakres raportu. Udowodnić poprawność sum po archiwizacji i na granicach dat. B3–B4. |
-| A21 | Instrukcje poniżej wymagają próby przez inną osobę. Dołączyć wyniki próby operatora, odtworzenia i wycofania na izolowanej kopii oraz SHA wydania. Nie utożsamiać zielonego CI z gotowością operacyjną. |
+| A17 | Baza strefy czasu OSK scalona w PR #358 (`c78477077062fda6105db328394267d355fe17b0`): tenant-scoped `/api/v1/calendar/context`, granice okresów w IANA timezone organizacji, UTC w API, lokalny czas formularza i odrzucanie luk/powtórzeń DST; Chromium `Pacific/Auckland`. | Pełne zamknięcie nadal wymaga audytu wszystkich widoków kalendarza, eksportu ICS, zadań CRM i granic północy/DST w różnych strefach OSK. |
+| A18 | Implementacja stanów odczytu, retry bez powtarzania zapisu oraz izolacja odpowiedzi między rekordami scalone w PR #359 (`c778d63c7eb3d2b1716c33364713725aaad88b09`). Implementation CI `49328119451`, API Contract Gate `49328119929` SUCCESS na tym samym SHA `6a8a0044835985d8c70ea1c9f8504756b5df0bae`; Chromium 90/90. | Zachować regresje i dokończyć odbiór pełnych widoków; A18 nie zmienia statusu NIE WYDAWAĆ ani nie zastępuje testu operacyjnego. |
+| A19 | PR #360 rozszerza automatyczną próbę o widoczny focus ring, klawiaturową drogę odzyskiwania po błędzie, długie wartości i reflow 320/640/768/1280 CSS px. | Nadal wymagany pełny przegląd czytnika ekranu, kontrastu i ręcznej obsługi wszystkich ścieżek; testy Playwright nie są certyfikacją dostępności. |
+| A20 | PR #360 uzgadnia ekran i rzeczywisty route `/sprzedaz`, usuwa `note` z bieżących pól formularza/ekranu i jawnie odracza go do decyzji B3; dodaje próbę bezpośredniego wejścia/odświeżenia oraz raportu po archiwizacji i na granicy DST. | Wciąż wymagany przegląd wszystkich rozbieżności projektu/OpenAPI, historii i raportów; B3/B4 pozostają decyzjami właścicielskimi, nie są rozstrzygane przez kod. |
+| A21 | Runbook i formularz dowodów niezależnego operatora są rozwijane w PR #360; wymagają izolowanej szkoły syntetycznej, drugiego obserwatora, próby odtworzenia i scenariusza odwrotu. | `BLOCKED_EXTERNAL_EVIDENCE`: nie wykonano próby przez niezależną osobę ani odtworzenia na izolowanej kopii. Wymagany podpisany wynik, zakres, uprawnienia, SHA i decyzja właściciela. |
 
 ## B — decyzje Tomasza do zapisania wraz z datą i zakresem
 
