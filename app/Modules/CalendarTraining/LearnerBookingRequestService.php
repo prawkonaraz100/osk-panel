@@ -12,14 +12,33 @@ use Illuminate\Support\Str;
 
 final class LearnerBookingRequestService
 {
+    private readonly LearnerBookingScopeAuthorizer $learnerScope;
+
+    private readonly TenantAuthorizer $tenant;
+
+    private readonly ResourceIdempotency $idempotency;
+
+    private readonly AtomicAuditOutbox $audit;
+
+    private readonly ScheduleClaimService $claims;
+
+    private readonly LearnerBookingFeatureAccess $featureAccess;
+
     public function __construct(
-        private readonly LearnerBookingScopeAuthorizer $learnerScope,
-        private readonly TenantAuthorizer $tenant,
-        private readonly ResourceIdempotency $idempotency,
-        private readonly AtomicAuditOutbox $audit,
-        private readonly ScheduleClaimService $claims,
-        private readonly LearnerBookingFeatureAccess $featureAccess,
-    ) {}
+        LearnerBookingScopeAuthorizer $learnerScope,
+        TenantAuthorizer $tenant,
+        ResourceIdempotency $idempotency,
+        AtomicAuditOutbox $audit,
+        ScheduleClaimService $claims,
+        LearnerBookingFeatureAccess $featureAccess,
+    ) {
+        $this->learnerScope = $learnerScope;
+        $this->tenant = $tenant;
+        $this->idempotency = $idempotency;
+        $this->audit = $audit;
+        $this->claims = $claims;
+        $this->featureAccess = $featureAccess;
+    }
 
     public function submit(string $sessionId, string $frameworkSessionId, string $courseId, string $publicationId, string $slotId, int $slotVersion, string $key, string $requestId): array
     {
