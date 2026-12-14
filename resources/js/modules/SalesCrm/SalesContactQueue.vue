@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { onMounted, ref, watch } from 'vue'
-import { api, ApiError } from '../ResourcesCore/api'
+import { api } from '../ResourcesCore/api'
+import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 
 type Item = {
   lead_id: string
@@ -25,8 +26,9 @@ const owner = ref('team')
 const date = ref('')
 const result = ref<Result | null>(null)
 const loading = ref(false)
-const error = ref('')
+const error = ref<SalesCrmReadFailure | null>(null)
 let sequence = 0
+let failedPage = 1
 
 function assignee(item: Item): string {
   if (!item.assigned_membership_id) return 'Bez przypisania'
@@ -38,7 +40,8 @@ function format(value: string, timeZone: string): string {
 }
 async function load(page = 1): Promise<void> {
   const request = ++sequence
-  error.value = ''
+  error.value = null
+  failedPage = page
   result.value = null
   loading.value = false
   if (period.value === 'day' && !date.value) return
@@ -52,9 +55,7 @@ async function load(page = 1): Promise<void> {
     if (request === sequence) result.value = response.data
   } catch (caught: unknown) {
     if (request !== sequence) return
-    error.value = caught instanceof ApiError && caught.status === 403
-      ? 'Brak dostępu do leadów lub zadań.'
-      : 'Nie udało się pobrać kolejki. Sprawdź datę i spróbuj ponownie.'
+    error.value = salesCrmReadFailure(caught, 'kolejki kontaktów')
   } finally {
     if (request === sequence) loading.value = false
   }
@@ -76,6 +77,7 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
   <section
     class="sales-card contact-queue"
     aria-label="Kolejka kontaktów"
+    :aria-busy="loading"
   >
     <h2>Kalendarz kontaktów</h2>
     <p>Otwarte zapytania ze wszystkich stron listy. Gdy termin zadania pokrywa się z datą kontaktu, widzisz tylko zadanie.</p>
@@ -151,12 +153,23 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
     <p v-if="loading">
       Pobieranie kolejki…
     </p>
-    <p
+    <div
       v-if="error"
-      role="alert"
+      class="notice error"
     >
-      {{ error }}
-    </p>
+      <p role="alert">
+        {{ error.message }}
+      </p>
+      <button
+        v-if="error.retryable"
+        type="button"
+        class="button ghost"
+        :disabled="loading || busy"
+        @click="load(failedPage)"
+      >
+        Ponów pobieranie kolejki
+      </button>
+    </div>
     <template v-if="result">
       <p aria-live="polite">
         Pozycje: {{ result.meta.total }} · stan na {{ format(result.meta.as_of, result.meta.timezone) }} · {{ result.meta.timezone }}
