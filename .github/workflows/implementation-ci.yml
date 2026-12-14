@@ -151,7 +151,7 @@ jobs:
         run: |
           npm ci --omit=optional
           npm audit --audit-level=high
-          npx --no-install playwright install --with-deps chromium
+          npx --no-install playwright install chromium
       - name: Boot isolated browser runtime
         run: |
           cp .env.example .env

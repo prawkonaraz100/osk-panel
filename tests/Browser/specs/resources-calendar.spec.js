@@ -550,6 +550,49 @@ test.describe('dashboard Warsaw periods outside Poland', () => {
   })
 })
 
+test.describe('organization calendar timezone independent of browser timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('month bounds and new lesson civil time use the active OSK timezone', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'calendar-org-timezone')
+    await page.clock.setFixedTime(new Date('2026-09-15T13:00:00Z'))
+    const refresh = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    const response = await refresh
+    expect(response.status()).toBe(200)
+    const query = new URL(response.url()).searchParams
+    expect(query.get('from')).toBe('2026-08-30T22:00:00.000Z')
+    expect(query.get('to')).toBe('2026-10-11T22:00:00.000Z')
+
+    const lesson = await createLesson(page, fixture, 'Czas szkoły 10:00', '10:00')
+    const localTime = value => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).format(new Date(value))
+    expect(localTime(lesson.starts_at)).toBe('2026-09-15 10:00')
+    expect(localTime(lesson.ends_at)).toBe('2026-09-15 11:00')
+
+    const rejectedWrites = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && ['/api/v1/calendar/events', '/api/v1/calendar/driving-lessons'].includes(new URL(request.url()).pathname)) {
+        rejectedWrites.push(request.url())
+      }
+    })
+    for (const [date, time] of [['2026-03-29', '02:30'], ['2026-10-25', '02:30']]) {
+      await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Data rozpoczęcia *').fill(date)
+      await dialog.getByLabel('Godzina *').fill(time)
+      await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+      await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+      await expect(dialog).toBeVisible()
+      await expect(page.locator('.flash.error')).toContainText('nie istnieje lub występuje dwukrotnie')
+      await dialog.getByRole('button', { name: 'Anuluj' }).click()
+    }
+    expect(rejectedWrites).toEqual([])
+    console.log('CALENDAR_ORG_TIMEZONE_PASS: Auckland browser uses Warsaw month bounds, civil-time entry, and rejects DST gaps/folds')
+  })
+})
+
 test('calendar filters scheduled lessons by the selected student and can clear the filter', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-student-filter', true)
   const first = await createLesson(page, fixture, 'Jazda kursant pierwszy', '10:00', fixture.studentId)

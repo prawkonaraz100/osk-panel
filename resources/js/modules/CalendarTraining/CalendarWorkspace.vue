@@ -85,7 +85,7 @@ type EventForm = {
   custom_meeting_place: string
 }
 
-const PRODUCT_TIME_ZONE = 'Europe/Warsaw'
+const organizationTimezone = ref('Europe/Warsaw')
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
 const loading = ref(false)
@@ -93,7 +93,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
-const cursor = ref(startOfDay(new Date()))
+const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
 const exportOpen = ref(false)
@@ -196,23 +196,20 @@ const studentMap = computed(() => new Map(students.value.map((item) => [item.id,
 
 const period = computed(() => periodRange(cursor.value, view.value))
 const periodLabel = computed(() => {
+  const cursorLabelDate = new Date(`${dateKey(cursor.value)}T12:00:00Z`)
   if (view.value === 'month') {
-    return new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: PRODUCT_TIME_ZONE })
-      .format(cursor.value)
+    return new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+      .format(cursorLabelDate)
   }
 
   if (view.value === 'day') {
     return new Intl.DateTimeFormat('pl-PL', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      timeZone: PRODUCT_TIME_ZONE,
-    }).format(cursor.value)
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+    }).format(cursorLabelDate)
   }
 
-  const end = addDays(period.value.end, -1)
-  return `${formatShortDate(period.value.start)} – ${formatShortDate(end)}`
+  const endDate = addCalendarDays(dateKeyInTimeZone(period.value.end, organizationTimezone.value), -1)
+  return `${formatShortDate(period.value.start)} – ${formatCalendarDateKey(endDate)}`
 })
 
 const filteredEvents = computed(() => {
@@ -241,8 +238,8 @@ const monthDays = computed(() => {
     return {
       key: dateKey(date),
       date,
-      currentMonth: date.getMonth() === cursor.value.getMonth(),
-      today: dateKey(date) === dateKey(new Date()),
+      currentMonth: date.getUTCMonth() === cursor.value.getUTCMonth(),
+      today: dateKey(date) === dateKeyInTimeZone(new Date(), organizationTimezone.value),
       items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
@@ -257,7 +254,7 @@ const weekDays = computed(() => {
     return {
       key: dateKey(date),
       date,
-      today: dateKey(date) === dateKey(new Date()),
+      today: dateKey(date) === dateKeyInTimeZone(new Date(), organizationTimezone.value),
       items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
@@ -273,9 +270,8 @@ const dailyPlanEvents = computed(() =>
 
 const dailyPlanDateLabel = computed(() => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dailyPlanDate.value)) return ''
-  const [year, month, day] = dailyPlanDate.value.split('-').map(Number)
-  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: PRODUCT_TIME_ZONE })
-    .format(new Date(year, month - 1, day, 12))
+  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${dailyPlanDate.value}T12:00:00Z`))
 })
 
 const instructorWeekColumns = computed(() =>
@@ -327,7 +323,8 @@ function instructorStartTime(date: Date, instructorId: string): string | null {
     .map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
 
   for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
-    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), Math.floor(minute / 60), minute % 60)
+    const start = buildDateTime(dateKey(date), `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`)
+    if (!start) continue
     const end = new Date(start.getTime() + 60 * 60_000)
     if (!occupied.some((slot) => start.getTime() < slot.end && end.getTime() > slot.start)) {
       return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
@@ -353,7 +350,23 @@ function openInstructorLesson(date: Date, instructorId: string): void {
   drawerOpen.value = true
 }
 
+async function loadCalendarContext(): Promise<boolean> {
+  try {
+    const result = await api<{ timezone: string; as_of: string }>('/api/v1/calendar/context')
+    if (!result.data.timezone || !Number.isFinite(Date.parse(result.data.as_of))) throw new Error('Invalid calendar context')
+    new Intl.DateTimeFormat('en', { timeZone: result.data.timezone }).format(new Date(result.data.as_of))
+    organizationTimezone.value = result.data.timezone
+    cursor.value = startOfDay(new Date())
+    return true
+  } catch (caught: unknown) {
+    handleError(caught)
+    if (!error.value) error.value = 'Nie udało się pobrać strefy czasowej szkoły. Kalendarz nie może bezpiecznie wyznaczyć terminów.'
+    return false
+  }
+}
+
 onMounted(async () => {
+  if (!await loadCalendarContext()) return
   await loadReferences()
   applyInitialSelections()
 
@@ -460,8 +473,8 @@ function printPlan(): void {
 }
 
 function openExport(): void {
-  exportFrom.value = dateKey(period.value.start)
-  exportTo.value = dateKey(addDays(period.value.end, -1))
+  exportFrom.value = dateKeyInTimeZone(period.value.start, organizationTimezone.value)
+  exportTo.value = addCalendarDays(dateKeyInTimeZone(period.value.end, organizationTimezone.value), -1)
   exportStaff.value = selectedStaff.value.length === 1 ? selectedStaff.value[0] ?? '' : ''
   exportError.value = ''
   exportOpen.value = true
@@ -510,7 +523,7 @@ function switchView(next: CalendarView): void {
 
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
-    cursor.value = new Date(cursor.value.getFullYear(), cursor.value.getMonth() + direction, 1)
+    cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
   } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'student') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
@@ -648,7 +661,9 @@ async function saveEvent(): Promise<void> {
   const start = buildDateTime(form.value.start_date, form.value.start_time)
   const durationMinutes = parseDuration(form.value.duration)
   if (!start || durationMinutes <= 0) {
-    error.value = 'Podaj poprawną datę rozpoczęcia i czas trwania.'
+    error.value = !start
+      ? 'Podana godzina nie istnieje lub występuje dwukrotnie w strefie czasowej szkoły. Wybierz jednoznaczny czas lokalny.'
+      : 'Podaj poprawny czas trwania.'
     return
   }
 
@@ -703,7 +718,7 @@ function emptyForm(): EventForm {
   return {
     event_type: 'general_event',
     name: '',
-    start_date: dateKey(new Date()),
+    start_date: dateKeyInTimeZone(new Date(), organizationTimezone.value),
     start_time: '08:00',
     duration: '01:00',
     student_id: '',
@@ -776,49 +791,95 @@ function matchesLocation(item: CalendarItem): boolean {
 
 function eventDateKey(item: CalendarItem): string {
   if (item.source_date) return item.source_date
-
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: PRODUCT_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(item.starts_at))
-
-  const year = parts.find((part) => part.type === 'year')?.value ?? ''
-  const month = parts.find((part) => part.type === 'month')?.value ?? ''
-  const day = parts.find((part) => part.type === 'day')?.value ?? ''
-  return `${year}-${month}-${day}`
+  return dateKeyInTimeZone(new Date(item.starts_at), organizationTimezone.value)
 }
 
 function formatTime(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: PRODUCT_TIME_ZONE,
+    hour: '2-digit', minute: '2-digit', timeZone: organizationTimezone.value,
   }).format(new Date(value))
 }
 
-function formatShortDate(value: Date): string {
+function formatCalendarDateKey(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: PRODUCT_TIME_ZONE,
-  }).format(value)
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(`${value}T12:00:00Z`))
+}
+
+function formatShortDate(value: Date): string {
+  const key = dateKeyInTimeZone(value, organizationTimezone.value)
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(`${key}T12:00:00Z`))
 }
 
 function formatDayNumber(value: Date): string {
   return new Intl.DateTimeFormat('pl-PL', {
-    day: 'numeric',
-    timeZone: PRODUCT_TIME_ZONE,
-  }).format(value)
+    day: 'numeric', timeZone: 'UTC',
+  }).format(new Date(`${dateKey(value)}T12:00:00Z`))
 }
 
 function buildDateTime(date: string, time: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null
+  const candidates = zonedDateTimeCandidates(date, time, organizationTimezone.value)
+  return candidates.length === 1 ? new Date(candidates[0]) : null
+}
 
-  const candidate = new Date(`${date}T${time}:00`)
-  return Number.isNaN(candidate.getTime()) ? null : candidate
+function dateKeyInTimeZone(value: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(value)
+  const part = (type: string): string => parts.find((item) => item.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+
+function dateFromCalendarKey(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day, 12))
+}
+
+function addCalendarDays(value: string, days: number): string {
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day + days, 12))
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-')
+}
+
+function zonedDateTimeCandidates(date: string, time: string, timezone: string): number[] {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
+  const clock = /^(\d{2}):(\d{2})$/.exec(time)
+  if (!match || !clock) return []
+  const [year, month, day, hour, minute] = [...match.slice(1), ...clock.slice(1)].map(Number)
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return []
+  const target = Date.UTC(year, month - 1, day, hour, minute)
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  const offsets = new Set<number>()
+  for (const delta of [-36, -12, 0, 12, 36]) {
+    const sample = target + delta * 60 * 60_000
+    const values = formatter.formatToParts(new Date(sample))
+    const part = (type: string): number => Number(values.find((item) => item.type === type)?.value ?? NaN)
+    offsets.add(Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - sample)
+  }
+  return [...offsets].map((offset) => target - offset)
+    .filter((candidate, index, all) => all.indexOf(candidate) === index)
+    .filter((candidate) => {
+      const values = formatter.formatToParts(new Date(candidate))
+      const actual = (type: string): string => values.find((item) => item.type === type)?.value ?? ''
+      return actual('year') === match[1] && actual('month') === match[2] && actual('day') === match[3]
+        && actual('hour') === clock[1] && actual('minute') === clock[2]
+    })
+    .sort((left, right) => left - right)
+}
+
+function calendarDayBoundary(date: string, timezone: string): Date {
+  for (let minute = 0; minute <= 180; minute++) {
+    const clock = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+    const candidates = zonedDateTimeCandidates(date, clock, timezone)
+    if (candidates.length > 0) return new Date(candidates[0])
+  }
+  throw new Error(`Cannot resolve local calendar day boundary for ${date} in ${timezone}`)
 }
 
 function parseDuration(value: string): number {
@@ -833,43 +894,45 @@ function parseDuration(value: string): number {
 }
 
 function startOfDay(value: Date): Date {
-  return new Date(value.getFullYear(), value.getMonth(), value.getDate())
+  return dateFromCalendarKey(dateKeyInTimeZone(value, organizationTimezone.value))
 }
 
 function addDays(value: Date, days: number): Date {
   const copy = new Date(value)
-  copy.setDate(copy.getDate() + days)
-  return startOfDay(copy)
+  copy.setUTCDate(copy.getUTCDate() + days)
+  return copy
 }
 
 function startOfWeek(value: Date): Date {
-  const day = value.getDay() || 7
+  const day = value.getUTCDay() || 7
   return addDays(value, 1 - day)
 }
 
 function monthGridStart(value: Date): Date {
-  return startOfWeek(new Date(value.getFullYear(), value.getMonth(), 1))
+  return startOfWeek(dateFromCalendarKey(`${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-01`))
 }
 
 function dateKey(value: Date): string {
-  const year = value.getFullYear()
-  const month = String(value.getMonth() + 1).padStart(2, '0')
-  const day = String(value.getDate()).padStart(2, '0')
+  const year = value.getUTCFullYear()
+  const month = String(value.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(value.getUTCDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
 }
 
 function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date } {
+  let startDay: Date
+  let endDay: Date
   if (mode === 'month') {
-    const start = monthGridStart(value)
-    return { start, end: addDays(start, 42) }
+    startDay = monthGridStart(value)
+    endDay = addDays(startDay, 42)
+  } else if (mode === 'week' || mode === 'instructors' || mode === 'student') {
+    startDay = startOfWeek(value)
+    endDay = addDays(startDay, 7)
+  } else {
+    startDay = dateFromCalendarKey(dateKey(value))
+    endDay = addDays(startDay, 1)
   }
-  if (mode === 'week' || mode === 'instructors' || mode === 'student') {
-    const start = startOfWeek(value)
-    return { start, end: addDays(start, 7) }
-  }
-
-  const start = startOfDay(value)
-  return { start, end: addDays(start, 1) }
+  return { start: calendarDayBoundary(dateKey(startDay), organizationTimezone.value), end: calendarDayBoundary(dateKey(endDay), organizationTimezone.value) }
 }
 
 function handleError(caught: unknown): void {
@@ -1592,7 +1655,7 @@ function handleError(caught: unknown): void {
               @drop="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
-                <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
                 <button
                   type="button"
                   class="quick-lesson"
@@ -1662,7 +1725,7 @@ function handleError(caught: unknown): void {
               class="instructor-week-day"
             >
               <div class="instructor-week-day-heading">
-                <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
               </div>
               <article
                 v-for="item in day.items"

@@ -26,6 +26,31 @@ final class CalendarEventCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_calendar_context_returns_only_the_active_organizations_validated_timezone(): void
+    {
+        $fixture = $this->fixture();
+        $organizationId = $fixture['actor']['organization_id'];
+        DB::table('organizations')->where('id', $organizationId)->update(['timezone' => 'America/Los_Angeles']);
+
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/context')
+            ->assertOk()
+            ->assertJsonPath('timezone', 'America/Los_Angeles')
+            ->assertJsonStructure(['timezone', 'as_of']);
+
+        $withoutCalendarAccess = FoundationSchema::actor();
+        $this->withSession(['auth_session_id' => $withoutCalendarAccess['session_id']])
+            ->getJson('/api/v1/calendar/context')
+            ->assertForbidden();
+
+        $otherOrganization = FoundationSchema::actor();
+        FoundationSchema::grant($otherOrganization['membership_id'], 'calendar.view', ['organization']);
+        $this->withSession(['auth_session_id' => $otherOrganization['session_id']])
+            ->getJson('/api/v1/calendar/context')
+            ->assertOk()
+            ->assertJsonPath('timezone', 'Europe/Warsaw');
+    }
+
     public function test_subscription_credentials_are_opt_in_rotatable_and_never_returned_by_status(): void
     {
         $fixture = $this->fixture();

@@ -173,6 +173,15 @@ changed_scope:
     acceptance_test: Tests\\Feature\\CalendarImportantDateProjectionCoreTest::test_important_date_filters_and_archived_sources_fail_closed
     status: IMPLEMENTED
 
+  - evidence: specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1context
+    requirement: calendar date ranges and local display use the active organization's IANA timezone rather than the browser device timezone
+    domain_data: organizations.timezone + active membership + calendar.view grant
+    api_use_case: calendar.context.read
+    permission: calendar.view with existing organization, own, assigned_students or assigned_locations scope
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue
+    acceptance_test: CalendarEventCoreTest::test_calendar_context_returns_only_the_active_organizations_validated_timezone and Browser resources-calendar.spec.js organization calendar timezone independent of browser timezone
+    status: IN_PROGRESS
+
   - evidence: docs/48-calendar-main-screen.md
     requirement: confirmed Calendar screen provides month week day navigation event-type filtering resource filtering and one central read model for manual events formal driving lessons booked reservations and important dates
     domain_data: calendar_events + training_sessions + availability_slots + staff_documents + vehicle_documents

@@ -167,6 +167,7 @@ operations:
     - { id: calendar.driving_schedule_proposals.preview, method: POST, path: /calendar/driving-schedule-proposals/preview }
     - { id: calendar.driving_schedule_proposals.accept, method: POST, path: /calendar/driving-schedule-proposals/accept }
     - { id: calendar.driving_lessons.get, method: GET, path: '/calendar/driving-lessons/{sessionId}' }
+    - { id: calendar.context.read, method: GET, path: /calendar/context }
     - { id: calendar.events.list, method: GET, path: /calendar/events }
     - { id: calendar.events.create, method: POST, path: /calendar/events }
     - { id: calendar.events.get, method: GET, path: '/calendar/events/{eventId}' }
@@ -450,11 +451,11 @@ operations:
 
 coverage_status:
   stage3_contract_gate: PASS
-  frozen_at: 2026-09-05
+  frozen_at: 2026-12-14
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 241
-  unique_openapi_path_method_operations_required: 227
+  http_requirement_rows: 242
+  unique_openapi_path_method_operations_required: 228
   shared_capability_rows_reusing_existing_operationId: 14
   direct_and_shared_http_requirements_with_operationId_mapping: 241
   direct_and_shared_http_requirements_without_operationId_mapping: 0
