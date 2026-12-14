@@ -155,6 +155,11 @@ final class LearnerBookingRequestController
         return (int) $matches[1];
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @param list<string> $allowed
+     * @return array<string, mixed>
+     */
     private function fields(array $input, array $allowed): array
     {
         if (array_diff(array_keys($input), $allowed) !== []) {
