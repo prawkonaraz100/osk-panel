@@ -2274,7 +2274,7 @@ Artisan::command(
             if (!Schema::hasTable('migrations')) { return []; }
             $values = DB::table('migrations')->pluck('migration')->all();
             foreach ($values as $value) {
-                if (!is_string($value)) { throw new \\LogicException('Migration repository contains a non-string migration name.'); }
+                if (!is_string($value)) { throw new \LogicException('Migration repository contains a non-string migration name.'); }
             }
             return $values;
         };
@@ -2284,7 +2284,7 @@ Artisan::command(
             $reviewed = array_values(array_unique(array_filter($this->option('reviewed-resume'), 'is_string')));
             $phaseNodes = array_column($steps, 'node_id');
             foreach ($reviewed as $nodeId) {
-                if (!in_array($nodeId, $phaseNodes, true)) { throw new \\LogicException('Reviewed-resume node is not registered in this phase.'); }
+                if (!in_array($nodeId, $phaseNodes, true)) { throw new \LogicException('Reviewed-resume node is not registered in this phase.'); }
             }
             $journal->append(['event'=>'migration_run_started','plan_scope'=>'stage5_learner_booking_requests','plan_identity'=>$plan->identity(),'execution_identity'=>$plan->executionIdentity(),'phase'=>$phase]);
             foreach ($steps as $step) {
@@ -2293,7 +2293,7 @@ Artisan::command(
                 $requiresReview = $step['restart_classification'] === 'manual_review'
                     && $journal->requiresReviewedResume($plan->executionIdentity(), $activeNode);
                 if ($requiresReview && !in_array($activeNode, $reviewed, true)) {
-                    throw new \\LogicException("Manual review is required before resuming {$activeNode}.");
+                    throw new \LogicException("Manual review is required before resuming {$activeNode}.");
                 }
                 $journal->append(['event'=>'migration_node_started','plan_scope'=>'stage5_learner_booking_requests','plan_identity'=>$plan->identity(),'execution_identity'=>$plan->executionIdentity(),'phase'=>$phase,'node_id'=>$activeNode,'restart_classification'=>$step['restart_classification']]);
                 ControlledMigrationContext::enter($phase, $activeNode, $plan->executionIdentity());
@@ -2312,7 +2312,7 @@ Artisan::command(
             }
             $journal->append(['event'=>'migration_run_succeeded','plan_scope'=>'stage5_learner_booking_requests','plan_identity'=>$plan->identity(),'execution_identity'=>$plan->executionIdentity(),'phase'=>$phase]);
             return Command::SUCCESS;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             $journal->append(['event'=>'migration_run_failed','plan_scope'=>'stage5_learner_booking_requests','plan_identity'=>$plan->identity(),'execution_identity'=>$plan->executionIdentity(),'phase'=>$phase,'node_id'=>$activeNode,'error_class'=>$exception::class,'error_message'=>mb_substr($exception->getMessage(),0,1000)]);
             $this->error($exception->getMessage());
             return Command::FAILURE;
