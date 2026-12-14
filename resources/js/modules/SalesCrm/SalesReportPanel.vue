@@ -4,6 +4,7 @@ import { api } from '../ResourcesCore/api'
 
 type Report = {
   as_of: string
+  timezone: string
   total: number
   converted: number
   conversion_rate_percent: number
@@ -166,7 +167,7 @@ onMounted(refresh)
         </section>
       </div>
       <p>
-        Stan na {{ new Date(report.as_of).toLocaleString('pl-PL', { timeZone: 'Europe/Warsaw' }) }}
+        Stan na {{ new Date(report.as_of).toLocaleString('pl-PL', { timeZone: report.timezone }) }}
       </p>
     </template>
   </section>
