@@ -213,7 +213,9 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   if (firstLoad && !initialQuery) initialQuery = params
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number; timezone: string; as_of: string } }>(base + '?' + params)
     .catch((caught: unknown) => {
-      listRefreshFailed.value = true
+      const failure = salesCrmReadFailure(caught, 'listy leadów')
+      listRefreshFailed.value = failure.retryable
+      if (!failure.retryable) error.value = failure.message
       throw caught
     })
   const { page: resultPage, per_page: pageSize } = result.data.meta
@@ -242,7 +244,7 @@ async function run(action: () => Promise<void>): Promise<void> {
   error.value = ''
   notice.value = ''
   try { await action() } catch (caught: unknown) {
-    if (!failedSelectionFailure.value) error.value = fail(caught)
+    if (!failedSelectionFailure.value && !error.value) error.value = fail(caught)
   }
   finally { busy.value = false }
 }
