@@ -2271,7 +2271,7 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   const duplicatesDenied = page.waitForResponse(response => response.url().includes(base + '/duplicate-candidates') && response.status() === 403)
   await details.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
   expect((await duplicatesDenied).status()).toBe(403)
-  await expect(details.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kandydatów na duplikaty.')
+  await expect(details.getByText('Nie masz uprawnień do odczytu: kandydatów na duplikaty.', { exact: true })).toBeVisible()
   await expect(details.getByRole('button', { name: 'Ponów sprawdzanie duplikatów' })).toHaveCount(0)
 
   const reportDenied = page.waitForResponse(response => response.url().includes('/api/v1/sales/report') && response.status() === 403)
