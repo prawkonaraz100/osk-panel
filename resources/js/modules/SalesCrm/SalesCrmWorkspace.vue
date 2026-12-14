@@ -450,7 +450,8 @@ async function post(path: string, payload: Record<string, unknown>, version?: nu
 function saveLead(): void {
   void run(async () => {
     const followUpUnchanged = editing.value
-      && editBase?.id === selected.value?.id
+      && editBase !== null
+      && editBase.id === selected.value?.id
       && form.value.next_follow_up_at === editBase.fields.next_follow_up_at
     const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: editing.value && (selected.value?.status === 'withdrawn' || followUpUnchanged) ? undefined : (form.value.next_follow_up_at || null) }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
