@@ -58,6 +58,10 @@ final class CalendarWaitlistController
             'preferred_until' => ['sometimes', 'nullable', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
+        $timezone = (string) DB::table('organizations')->where('id', $membership['organization_id'])->value('timezone');
+        foreach (['preferred_from', 'preferred_until'] as $field) {
+            if (array_key_exists($field, $input) && $input[$field] !== null) $input[$field] = OrganizationLocalDateTime::toUtc((string) $input[$field], $timezone);
+        }
         if (($input['preferred_from'] ?? null) !== null && ($input['preferred_until'] ?? null) !== null
             && Carbon::parse((string) $input['preferred_until'])->lessThanOrEqualTo(Carbon::parse((string) $input['preferred_from']))) {
             throw ValidationException::withMessages(['preferred_until' => ['Koniec preferowanego zakresu musi przypadać po jego początku.']]);
@@ -107,6 +111,11 @@ final class CalendarWaitlistController
             'preferred_until' => ['sometimes', 'nullable', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
+
+        $timezone = (string) DB::table('organizations')->where('id', $membership['organization_id'])->value('timezone');
+        foreach (['preferred_from', 'preferred_until'] as $field) {
+            if (array_key_exists($field, $input) && $input[$field] !== null) $input[$field] = OrganizationLocalDateTime::toUtc((string) $input[$field], $timezone);
+        }
 
         return DB::transaction(function () use ($membership, $input, $entryId, $request): JsonResponse {
             $entry = DB::table('calendar_waitlist_entries')
@@ -419,8 +428,8 @@ final class CalendarWaitlistController
                     ->from('driving_categories')
                     ->where('driving_categories.id', $categoryId)
                     ->where('driving_categories.active', true)
-                    ->whereRaw("(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
-                    ->whereRaw("(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE 'Europe/Warsaw')::date)");
+                    ->whereRaw('(driving_categories.valid_from IS NULL OR driving_categories.valid_from <= (availability_slots.starts_at AT TIME ZONE ?)::date)', [(string) DB::table('organizations')->where('id', $organizationId)->value('timezone')])
+                    ->whereRaw('(driving_categories.valid_to IS NULL OR driving_categories.valid_to >= (availability_slots.ends_at AT TIME ZONE ?)::date)', [(string) DB::table('organizations')->where('id', $organizationId)->value('timezone')]);
             })
             ->whereExists(static function ($instructor) use ($categoryId): void {
                 $instructor->selectRaw('1')
