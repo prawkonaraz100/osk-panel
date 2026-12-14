@@ -76,7 +76,10 @@ function operator(row: Entry) {
 </script>
 
 <template>
-  <section aria-label="Historia kontaktów" :aria-busy="loading">
+  <section
+    aria-label="Historia kontaktów"
+    :aria-busy="loading"
+  >
     <button
       type="button"
       class="button ghost"
@@ -91,8 +94,13 @@ function operator(row: Entry) {
       <p v-if="loading">
         Wczytywanie…
       </p>
-      <div v-if="error" class="notice error">
-        <p role="alert">{{ error.message }}</p>
+      <div
+        v-if="error"
+        class="notice error"
+      >
+        <p role="alert">
+          {{ error.message }}
+        </p>
         <button
           v-if="error.retryable"
           type="button"
