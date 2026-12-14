@@ -558,6 +558,53 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(1, DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->count());
     }
 
+    public function test_sales_http_local_datetime_inputs_are_resolved_by_the_active_organization_timezone(): void
+    {
+        $actor = FoundationSchema::actor();
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $auth = ['auth_session_id' => $actor['session_id']];
+        $leadResponse = $this->withSession($auth)
+            ->postJson('/api/v1/sales/leads', [
+                'first_name' => 'Anna',
+                'last_name' => 'Strefa',
+                'phone' => '500123456',
+                'next_follow_up_at' => '2030-03-31T09:30',
+            ], ['Idempotency-Key' => (string) Str::uuid7()])
+            ->assertCreated();
+
+        $leadId = (string) $leadResponse->json('id');
+        $this->assertSame(
+            '2030-03-31 07:30:00',
+            CarbonImmutable::parse(DB::table('sales_leads')->where('id', $leadId)->value('next_follow_up_at'))->utc()->format('Y-m-d H:i:s'),
+        );
+
+        $this->withSession($auth)
+            ->postJson('/api/v1/sales/leads/'.$leadId.'/tasks', [
+                'title' => 'Telefon',
+                'due_at' => '2030-03-31T10:15',
+                'assigned_membership_id' => $actor['membership_id'],
+            ], ['Idempotency-Key' => (string) Str::uuid7()])
+            ->assertCreated();
+
+        $this->assertSame(
+            '2030-03-31 08:15:00',
+            CarbonImmutable::parse(DB::table('sales_lead_tasks')->where('sales_lead_id', $leadId)->value('due_at'))->utc()->format('Y-m-d H:i:s'),
+        );
+
+        $this->withSession($auth)
+            ->postJson('/api/v1/sales/leads', [
+                'first_name' => 'Jan',
+                'last_name' => 'DST',
+                'phone' => '500123457',
+                'next_follow_up_at' => '2030-03-31T02:30',
+            ], ['Idempotency-Key' => (string) Str::uuid7()])
+            ->assertStatus(422);
+    }
+
     public function test_contact_queue_merges_same_instant_only_and_applies_scope_before_pagination(): void
     {
         $actor = FoundationSchema::actor();
