@@ -524,7 +524,7 @@ function switchView(next: CalendarView): void {
 
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
-    cursor.value = new Date(cursor.value.getFullYear(), cursor.value.getMonth() + direction, 1)
+    cursor.value = dateFromCalendarKey(`${cursor.value.getFullYear()}-${String(cursor.value.getMonth() + direction + 1).padStart(2, '0')}-01`)
   } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'student') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
@@ -662,7 +662,9 @@ async function saveEvent(): Promise<void> {
   const start = buildDateTime(form.value.start_date, form.value.start_time)
   const durationMinutes = parseDuration(form.value.duration)
   if (!start || durationMinutes <= 0) {
-    error.value = 'Podaj poprawną datę rozpoczęcia i czas trwania.'
+    error.value = !start
+      ? 'Podana godzina nie istnieje lub występuje dwukrotnie w strefie czasowej szkoły. Wybierz jednoznaczny czas lokalny.'
+      : 'Podaj poprawny czas trwania.'
     return
   }
 
@@ -908,7 +910,7 @@ function startOfWeek(value: Date): Date {
 }
 
 function monthGridStart(value: Date): Date {
-  return startOfWeek(new Date(value.getFullYear(), value.getMonth(), 1))
+  return startOfWeek(dateFromCalendarKey(`${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-01`))
 }
 
 function dateKey(value: Date): string {
