@@ -101,7 +101,7 @@ final class CalendarDrivingLessonService
             ->get();
         $detailsBySession = $this->calendarDetailsForSessions(
             $visibility['membership']['organization_id'],
-            $rows->pluck('id')->map(static fn ($id): string => (string) $id)->all(),
+            array_values($rows->pluck('id')->map(static fn ($id): string => (string) $id)->all()),
         );
 
         return array_values($rows
@@ -261,7 +261,11 @@ final class CalendarDrivingLessonService
             if ($rows->count() > 1) {
                 throw ResourceDomainException::conflict('TrainingSession has ambiguous calendar metadata.');
             }
-            $details[(string) $sessionId] = $rows->first();
+            $detail = $rows->first();
+            if (! $detail instanceof \\stdClass) {
+                continue;
+            }
+            $details[(string) $sessionId] = $detail;
         }
 
         return $details;
