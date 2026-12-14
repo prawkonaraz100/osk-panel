@@ -70,7 +70,7 @@ final class OrganizationLocalDateTimeTest extends TestCase
         OrganizationLocalDateTime::toUtc('2026-11-01T01:30', 'America/Los_Angeles');
     }
 
-#[Test]
+    #[Test]
     public function it_preserves_an_explicit_offset_instant_and_normalizes_it_to_utc(): void
     {
         $this->assertSame(
