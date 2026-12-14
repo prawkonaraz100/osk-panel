@@ -65,8 +65,13 @@ const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee =
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
 const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
-const consentError = ref('')
+const consentError = ref<SalesCrmReadFailure | null>(null)
 const consentLoading = ref(false)
+const tasksLoading = ref(false)
+const candidatesLoading = ref(false)
+let consentRequestSequence = 0
+let taskRequestSequence = 0
+let candidateRequestSequence = 0
 const consentWordingVersion = ref('marketing-pl-2026-01')
 const consentSourceCode = ref('signed_form')
 const privacyPolicy = ref<PrivacyPolicy>({ retention_months: null, policy_reference: null, policy_version: 0, effective_at: null, enabled: false })
@@ -208,7 +213,9 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   if (firstLoad && !initialQuery) initialQuery = params
   const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number; timezone: string; as_of: string } }>(base + '?' + params)
     .catch((caught: unknown) => {
-      listRefreshFailed.value = true
+      const failure = salesCrmReadFailure(caught, 'listy leadów')
+      listRefreshFailed.value = failure.retryable
+      if (!failure.retryable) error.value = failure.message
       throw caught
     })
   const { page: resultPage, per_page: pageSize } = result.data.meta
@@ -237,7 +244,7 @@ async function run(action: () => Promise<void>): Promise<void> {
   error.value = ''
   notice.value = ''
   try { await action() } catch (caught: unknown) {
-    if (!failedSelectionFailure.value) error.value = fail(caught)
+    if (!failedSelectionFailure.value && !error.value) error.value = fail(caught)
   }
   finally { busy.value = false }
 }
@@ -326,28 +333,41 @@ async function refreshDetail(id: string): Promise<void> {
   tasks.value = []
   taskError.value = null
   consentProjection.value = { current: {}, history: [] }
-  consentError.value = ''
+  consentError.value = null
   await loadTasks(id)
   await loadConsentHistory(id)
 }
 async function loadConsentHistory(id: string): Promise<void> {
+  const request = ++consentRequestSequence
   consentLoading.value = true
-  consentError.value = ''
+  consentError.value = null
   try {
-    consentProjection.value = (await api<ConsentProjection>(base + '/' + id + '/marketing-consents')).data
+    const projection = (await api<ConsentProjection>(base + '/' + id + '/marketing-consents')).data
+    if (request !== consentRequestSequence || selected.value?.id !== id) return
+    consentProjection.value = projection
   } catch (caught: unknown) {
-    consentError.value = fail(caught)
+    if (request !== consentRequestSequence || selected.value?.id !== id) return
+    consentError.value = salesCrmReadFailure(caught, 'historii zgód')
   } finally {
-    consentLoading.value = false
+    if (request === consentRequestSequence && selected.value?.id === id) consentLoading.value = false
   }
 }
 async function loadTasks(id: string): Promise<void> {
+  const request = ++taskRequestSequence
   if (!can('sales_lead_tasks.view')) return
+  tasksLoading.value = true
   try {
-    tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
+    const result = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
+    if (request !== taskRequestSequence || selected.value?.id !== id) return
+    tasks.value = result
     tasksLoaded.value = true
     taskError.value = null
-  } catch (caught: unknown) { taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych') }
+  } catch (caught: unknown) {
+    if (request !== taskRequestSequence || selected.value?.id !== id) return
+    taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych')
+  } finally {
+    if (request === taskRequestSequence && selected.value?.id === id) tasksLoading.value = false
+  }
 }
 async function retryTasks(): Promise<void> {
   const lead = selected.value
@@ -683,6 +703,8 @@ function addTask(): void {
   mutate('tasks', { title: taskTitle.value, due_at: taskDue.value, assigned_membership_id: taskAssignee.value })
 }
 function resetCandidates(): void {
+  candidateRequestSequence++
+  candidatesLoading.value = false
   candidatesLoaded.value = false
   candidateError.value = null
   candidates.value = []
@@ -691,12 +713,22 @@ function resetCandidates(): void {
 }
 function findCandidates(): void {
   void run(async () => {
-    if (!selected.value) return
+    const lead = selected.value
+    if (!lead) return
     resetCandidates()
+    const request = ++candidateRequestSequence
+    candidatesLoading.value = true
     try {
-      candidates.value = (await api<{ data: Candidate[] }>(base + '/' + selected.value.id + '/duplicate-candidates')).data.data
+      const result = (await api<{ data: Candidate[] }>(base + '/' + lead.id + '/duplicate-candidates')).data.data
+      if (request !== candidateRequestSequence || selected.value?.id !== lead.id || selected.value.version !== lead.version) return
+      candidates.value = result
       candidatesLoaded.value = true
-    } catch (caught: unknown) { candidateError.value = salesCrmReadFailure(caught, 'kandydatów na duplikaty') }
+    } catch (caught: unknown) {
+      if (request !== candidateRequestSequence || selected.value?.id !== lead.id || selected.value.version !== lead.version) return
+      candidateError.value = salesCrmReadFailure(caught, 'kandydatów na duplikaty')
+    } finally {
+      if (request === candidateRequestSequence && selected.value?.id === lead.id && selected.value.version === lead.version) candidatesLoading.value = false
+    }
   })
 }
 function convert(mode: string): void {
@@ -721,6 +753,7 @@ const lookupNames = {
 }
 type Lookup = keyof typeof lookupNames
 const failedLookups = ref<Lookup[]>([])
+const lookupErrors = ref<Record<Lookup, SalesCrmReadFailure | null>>({ categories: null, members: null, locations: null })
 async function loadLookup(key: Lookup): Promise<void> {
   if (!can('sales_leads.view')) return
   try {
@@ -736,7 +769,9 @@ async function loadLookup(key: Lookup): Promise<void> {
       locationsLoaded.value = true
     }
     failedLookups.value = failedLookups.value.filter(item => item !== key)
-  } catch {
+    lookupErrors.value[key] = null
+  } catch (caught: unknown) {
+    lookupErrors.value[key] = salesCrmReadFailure(caught, lookupNames[key])
     if (!failedLookups.value.includes(key)) failedLookups.value.push(key)
   }
 }
@@ -746,7 +781,7 @@ async function loadLookups(): Promise<void> {
   await loadLookup('locations')
 }
 async function retryLookup(key: Lookup): Promise<void> {
-  if (busy.value || !failedLookups.value.includes(key)) return
+  if (busy.value || !failedLookups.value.includes(key) || !lookupErrors.value[key]?.retryable) return
   busy.value = true
   try { await loadLookup(key) } finally { busy.value = false }
 }
@@ -1055,8 +1090,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           class="notice error"
           data-testid="sales-lookup-error"
         >
-          <span role="alert">{{ lookupNames[key] }} — nie udało się pobrać danych.</span>
+          <span role="alert">{{ lookupErrors[key]?.message ?? (lookupNames[key] + ' — nie udało się pobrać danych.') }}</span>
           <button
+            v-if="lookupErrors[key]?.retryable"
             type="button"
             class="button ghost"
             :disabled="busy"
@@ -1781,10 +1817,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               role="alert"
               class="notice error"
             >
-              {{ consentError }}
+              {{ consentError.message }}
             </p>
             <button
-              v-if="consentError"
+              v-if="consentError && consentError.retryable"
               type="button"
               class="button ghost"
               :disabled="busy"
@@ -1889,6 +1925,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <h3>
               Zadania kontaktowe
             </h3>
+            <p
+              v-if="tasksLoading"
+              role="status"
+            >
+              Ładowanie zadań kontaktowych…
+            </p>
             <p
               v-if="tasksLoaded"
               data-testid="lead-task-counts"
@@ -2108,6 +2150,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             >
               Sprawdź duplikaty
             </button>
+            <p
+              v-if="candidatesLoading"
+              role="status"
+            >
+              Sprawdzanie kandydatów na duplikaty…
+            </p>
             <p
               v-if="candidateError"
               role="alert"

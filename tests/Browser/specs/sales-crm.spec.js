@@ -135,7 +135,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(rowAssignees).toHaveText(['Bez opiekuna'])
   await page.getByRole('region', { name: 'Szczegóły leada' }).getByLabel('Opiekun').selectOption({ label: 'Anna Testowa' })
   await page.getByRole('button', { name: 'Przypisz', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Zapisano zmianę.')
+  await expect(page.getByText('Zapisano zmianę.', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Opiekun: Anna Testowa')
   await expect(rowAssignees).toHaveText(['Opiekun: Anna Testowa'])
   await page.getByLabel('Zadanie', { exact: true }).fill('Oddzwonić')
@@ -2135,4 +2135,156 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   await archivePanel.getByRole('button', { name: 'Przywróć' }).click()
   expect((await restore).status()).toBe(200)
   await expect(archivePanel).not.toContainText('Ewa Prywatność')
+})
+
+
+test('sales CRM ignores a late consent projection from a previously selected lead', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+
+  async function createLead(lastName, email) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Ewa')
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('E-mail', { exact: true }).fill(email)
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    await expect(page.getByRole('region', { name: 'Szczegóły leada' }).getByRole('heading', { name: 'Ewa ' + lastName })).toBeVisible()
+  }
+
+  await createLead('Pierwsza', 'zgoda-pierwsza@example.test')
+  await createLead('Druga', 'zgoda-druga@example.test')
+  const rows = await page.request.get('/api/v1/sales/leads')
+  const leadRows = (await rows.json()).data
+  const first = leadRows.find(lead => lead.email === 'zgoda-pierwsza@example.test')
+  const second = leadRows.find(lead => lead.email === 'zgoda-druga@example.test')
+  expect(first).toBeTruthy()
+  expect(second).toBeTruthy()
+
+  const firstPath = '/api/v1/sales/leads/' + first.id + '/marketing-consents'
+  let consentReads = 0
+  await page.route(url => url.pathname === firstPath, async route => {
+    if (route.request().method() !== 'GET') return route.continue()
+    consentReads++
+    if (consentReads === 1) {
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Temporary read failure.' }) })
+      return
+    }
+    await new Promise(resolve => { releaseFirstConsent = resolve })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        current: { email: { granted: true, wording_version: 'STALE-FIRST-LEAD', evidence_recorded_at: '2026-12-14T10:00:00Z' } },
+        history: [],
+      }),
+    })
+  })
+  let releaseFirstConsent
+  const list = page.getByRole('region', { name: 'Lista leadów' })
+  await list.getByRole('button', { name: 'Ewa Pierwsza', exact: true }).click()
+  const consent = page.getByRole('region', { name: 'Zgody marketingowe' })
+  await expect(consent.getByRole('alert')).toBeVisible()
+
+  const delayedRequest = page.waitForRequest(request => request.url().includes(firstPath) && request.method() === 'GET')
+  await consent.getByRole('button', { name: 'Ponów odczyt zgód' }).click()
+  await delayedRequest
+
+  await list.getByRole('button', { name: 'Ewa Druga', exact: true }).click()
+  const details = page.getByRole('region', { name: 'Szczegóły leada' })
+  await expect(details.getByRole('heading', { name: 'Ewa Druga' })).toBeVisible()
+  const secondConsent = page.getByRole('region', { name: 'Zgody marketingowe' })
+  await expect(secondConsent).toContainText('E-mail:')
+  await expect(secondConsent).toContainText('Brak zgody')
+
+  const lateResponse = page.waitForResponse(response => response.url().includes(firstPath) && response.status() === 200)
+  releaseFirstConsent()
+  expect((await lateResponse).status()).toBe(200)
+  await expect(secondConsent).not.toContainText('STALE-FIRST-LEAD')
+  await expect(secondConsent).toContainText('Brak zgody')
+})
+
+
+test('sales CRM treats permission-denied reads as non-retryable across every operator panel', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  const denied = route => route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ message: 'Read denied by A18 fixture.' }),
+  })
+
+  await page.route(url => url.pathname === '/api/v1/driving-categories', denied, { times: 1 })
+  await page.goto('/sprzedaz')
+  const lookup = page.getByTestId('sales-lookup-error').filter({ hasText: 'Kategorie prawa jazdy' })
+  await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
+  await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
+
+  async function createLead(lastName, email) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Jan')
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('E-mail', { exact: true }).fill(email)
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  }
+
+  await createLead('Odmowa', 'a18-denied@example.test')
+  const lead = (await (await page.request.get('/api/v1/sales/leads')).json()).data
+    .find(item => item.email === 'a18-denied@example.test')
+  expect(lead).toBeTruthy()
+
+  // Creating a second record changes the selected lead. The 403 routes are
+  // installed before selecting the first record again, so every read below
+  // is guaranteed to exercise the intended request path.
+  await createLead('Kontrolna', 'a18-control@example.test')
+  const base = '/api/v1/sales/leads/' + lead.id
+  await page.route(url => url.pathname === base + '/tasks', denied, { times: 1 })
+  await page.route(url => url.pathname === base + '/marketing-consents', denied, { times: 1 })
+  await page.route(url => url.pathname === base + '/contacts', denied, { times: 1 })
+  await page.route(url => url.pathname === base + '/duplicate-candidates', denied, { times: 1 })
+  await page.route(url => url.pathname === '/api/v1/sales/report', denied, { times: 1 })
+  await page.route(url => url.pathname === '/api/v1/sales/leads' && url.searchParams.has('contact_queue'), denied, { times: 1 })
+
+  const list = page.getByRole('region', { name: 'Lista leadów' })
+  const taskDenied = page.waitForResponse(response => response.url().includes(base + '/tasks') && response.status() === 403)
+  const consentDenied = page.waitForResponse(response => response.url().includes(base + '/marketing-consents') && response.status() === 403)
+  await list.getByRole('button', { name: 'Jan Odmowa', exact: true }).click()
+  expect((await taskDenied).status()).toBe(403)
+  expect((await consentDenied).status()).toBe(403)
+
+  const details = page.getByRole('region', { name: 'Szczegóły leada' })
+  const taskFailure = details.getByText('Nie masz uprawnień do odczytu: zadań kontaktowych.')
+  await expect(taskFailure).toBeVisible()
+  await expect(details.getByRole('button', { name: 'Ponów pobieranie zadań' })).toHaveCount(0)
+
+  const consent = page.getByRole('region', { name: 'Zgody marketingowe' })
+  await expect(consent.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: historii zgód.')
+  await expect(consent.getByRole('button', { name: 'Ponów odczyt zgód' })).toHaveCount(0)
+
+  const historyDenied = page.waitForResponse(response => response.url().includes(base + '/contacts') && response.status() === 403)
+  await details.getByRole('button', { name: 'Historia kontaktów' }).click()
+  expect((await historyDenied).status()).toBe(403)
+  const history = details.getByRole('region', { name: 'Historia kontaktów' })
+  await expect(history.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: historii kontaktów.')
+  await expect(history.getByRole('button', { name: 'Ponów odczyt historii' })).toHaveCount(0)
+
+  const duplicatesDenied = page.waitForResponse(response => response.url().includes(base + '/duplicate-candidates') && response.status() === 403)
+  await details.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
+  expect((await duplicatesDenied).status()).toBe(403)
+  await expect(details.getByText('Nie masz uprawnień do odczytu: kandydatów na duplikaty.', { exact: true })).toBeVisible()
+  await expect(details.getByRole('button', { name: 'Ponów sprawdzanie duplikatów' })).toHaveCount(0)
+
+  const reportDenied = page.waitForResponse(response => response.url().includes('/api/v1/sales/report') && response.status() === 403)
+  await page.getByRole('button', { name: 'Pokaż raport sprzedaży' }).click()
+  expect((await reportDenied).status()).toBe(403)
+  const report = page.getByRole('region', { name: 'Raport sprzedaży' })
+  await expect(report.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: raportu sprzedaży.')
+  await expect(report.getByRole('button', { name: 'Ponów pobieranie raportu' })).toHaveCount(0)
+
+  const queueDenied = page.waitForResponse(response => response.url().includes('/api/v1/sales/leads') && response.url().includes('contact_queue') && response.status() === 403)
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  expect((await queueDenied).status()).toBe(403)
+  const queue = page.getByRole('region', { name: 'Kolejka kontaktów' })
+  await expect(queue.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kolejki kontaktów.')
+  await expect(queue.getByRole('button', { name: 'Ponów pobieranie kolejki' })).toHaveCount(0)
 })
