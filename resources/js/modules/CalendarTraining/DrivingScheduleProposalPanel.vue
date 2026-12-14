@@ -162,6 +162,7 @@ async function accept(): Promise<void> {
 
 <template>
   <section
+    id="driving-schedule-proposals"
     class="schedule-proposals"
     data-testid="driving-schedule-proposals"
   >
