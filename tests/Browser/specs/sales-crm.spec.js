@@ -12,10 +12,14 @@ function responseFor(page, path, method = 'GET') {
 }
 
 async function useSimulatedServerClock(page) {
-  await page.route(/\/api\/v1\/sales\/leads(?:\?.*)?$/, async route => {
+  await page.route(/\\/api\\/v1\\/sales\\/leads(?:\\?.*)?$/, async route => {
+    if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
     if (!response.ok()) return route.fulfill({ response })
     const body = await response.json()
+    if (!body || typeof body !== 'object' || !body.meta || typeof body.meta !== 'object') {
+      return route.fulfill({ response })
+    }
     body.meta.as_of = new Date(await page.evaluate(() => Date.now())).toISOString()
     await route.fulfill({ response, json: body })
   })
@@ -1042,6 +1046,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   const before = await page.evaluate(() => new Date('2030-01-15T11:58:00').getTime())
   await page.clock.install({ time: before })
+  await useSimulatedServerClock(page)
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
   await page.getByLabel('Imię', { exact: true }).fill('Anna')
