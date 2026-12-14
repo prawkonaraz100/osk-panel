@@ -550,6 +550,26 @@ test.describe('dashboard Warsaw periods outside Poland', () => {
   })
 })
 
+test.describe('organization calendar timezone independent of browser timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('month bounds and new lesson civil time use the active OSK timezone', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'calendar-org-timezone')
+    const refresh = responseFor(page, '/api/v1/calendar/events')
+    await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
+    const response = await refresh
+    expect(response.status()).toBe(200)
+    const query = new URL(response.url()).searchParams
+    expect(query.get('from')).toBe('2026-08-30T22:00:00.000Z')
+    expect(query.get('to')).toBe('2026-10-11T22:00:00.000Z')
+
+    const lesson = await createLesson(page, fixture, 'Czas szkoły 10:00', '10:00')
+    expect(lesson.starts_at).toBe('2026-09-15T08:00:00+00:00')
+    expect(lesson.ends_at).toBe('2026-09-15T09:00:00+00:00')
+    console.log('CALENDAR_ORG_TIMEZONE_PASS: LA browser uses Warsaw month boundaries and civil-time lesson creation')
+  })
+})
+
 test('calendar filters scheduled lessons by the selected student and can clear the filter', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-student-filter', true)
   const first = await createLesson(page, fixture, 'Jazda kursant pierwszy', '10:00', fixture.studentId)
