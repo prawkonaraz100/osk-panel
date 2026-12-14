@@ -1499,21 +1499,6 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
-    /**
-     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
-     * @param  array{id:string,student_id:string,instructor_id:string}  $course
-     */
-    private function planned(array $actor, array $course, string $start, string $type = 'practical'): string
-    {
-        $session = app(TrainingSessionService::class)->create($actor['session_id'], $course['id'], [
-            'session_type' => $type,
-            'instructor_id' => $course['instructor_id'],
-            'starts_at' => $start,
-            'ends_at' => CarbonImmutable::parse($start)->addHour()->toIso8601String(),
-        ], (string) Str::uuid7());
-
-        return (string) $session['id'];
-    }
 
     /** @param array{user_id:string,session_id:string,framework_id:string} $learner */
     private function assertCourseHidden(array $learner, string $courseId): void
