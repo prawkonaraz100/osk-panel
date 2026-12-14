@@ -54,11 +54,12 @@ final class SalesLeadPrivacyService
                 $reference = null;
                 $effectiveAt = null;
             } else {
-                $reference = trim((string) $input['policy_reference']);
-                $effectiveAt = CarbonImmutable::parse($input['effective_at'])->utc()->toIso8601String();
-                if ($reference === '') {
-                    throw ResourceDomainException::rule('A policy reference is required when retention is enabled.');
+                $reference = trim((string) ($input['policy_reference'] ?? ''));
+                $effectiveValue = $input['effective_at'] ?? null;
+                if ($reference === '' || ! is_string($effectiveValue) || trim($effectiveValue) === '') {
+                    throw ResourceDomainException::rule('A policy reference and effective date are required when retention is enabled.');
                 }
+                $effectiveAt = CarbonImmutable::parse($effectiveValue)->utc()->toIso8601String();
             }
 
             $version = $currentVersion + 1;
@@ -284,6 +285,11 @@ final class SalesLeadPrivacyService
             $lead = $this->lockedLead($actor['organization_id'], $leadId);
             if ($lead->anonymized_at !== null) {
                 throw ResourceDomainException::conflict('A hold cannot be added after anonymization.');
+            }
+            $activeHold = DB::table('sales_lead_privacy_holds')->where('organization_id', $actor['organization_id'])
+                ->where('sales_lead_id', $leadId)->whereNull('released_at')->exists();
+            if ($activeHold) {
+                throw ResourceDomainException::conflict('An active privacy hold already exists for this lead.');
             }
             $id = (string) Str::uuid7();
             $now = now();
