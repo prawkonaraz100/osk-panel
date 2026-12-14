@@ -404,30 +404,96 @@ final class LearnerBookingRequestService
         return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => (string) $request->id, 'body' => $body];
     }
 
-    public function reject(string $sessionId,string $requestId,int $expectedVersion,string $reason,string $key,string $requestTraceId): array
-    {
-        $membership=$this->tenant->activeMembershipForSession($sessionId);
-        $this->tenant->requireOrganizationPermission($sessionId,$membership['organization_id'],'learner_booking_requests.review');
-        if(!Str::isUuid($requestId)||$expectedVersion<1||!Str::isUuid($key)) throw ResourceDomainException::notFound();
-        return DB::transaction(function() use($sessionId,$requestId,$expectedVersion,$reason,$key,$requestTraceId,$membership): array {
-            DB::table('organizations')->where('id',$membership['organization_id'])->lockForUpdate()->firstOrFail();
-            DB::table('auth_sessions')->where('id',$sessionId)->lockForUpdate()->firstOrFail();
-            DB::table('organization_memberships')->where('id',$membership['id'])->lockForUpdate()->firstOrFail();
-            $row=DB::table('learner_booking_requests')->where('organization_id',$membership['organization_id'])->where('id',$requestId)->lockForUpdate()->first();
-            if($row===null) throw ResourceDomainException::notFound();
-            if((int)$row->version!==$expectedVersion) throw ResourceDomainException::rule('The request version is stale.');
-            if($row->status!=='pending') throw ResourceDomainException::rule('Only a pending request can be rejected.');
-            $now=now();
-            DB::table('learner_booking_requests')->where('id',$requestId)->update(['status'=>'rejected','version'=>$expectedVersion+1,'updated_at'=>$now,'decided_at'=>$now,'decided_by_membership_id'=>$membership['id'],'decision_reason'=>$reason]);
-            DB::table('learner_booking_request_events')->insert([
-                'id'=>(string)Str::uuid7(),'organization_id'=>$membership['organization_id'],'request_id'=>$requestId,'sequence'=>$expectedVersion+1,
-                'from_status'=>'pending','to_status'=>'rejected','request_version_before'=>$expectedVersion,'request_version_after'=>$expectedVersion+1,
-                'actor_kind'=>'organization_membership','actor_user_id'=>$membership['user_id'],'actor_membership_id'=>$membership['id'],'reason'=>$reason,'occurred_at'=>$now,
-            ]);
-            $this->audit->recordOrganizationEvent($membership['organization_id'],$membership['id'],$membership['user_id'],
-                'availability.learner_booking_request.rejected','learner_booking_request',$requestId,$requestTraceId,
-                ['fields'=>['status'],'state'=>'pending'],['fields'=>['status','decision_reason'],'state'=>'rejected']);
-            return $this->present(DB::table('learner_booking_requests')->where('id',$requestId)->firstOrFail());
+    public function reject(
+        string $sessionId,
+        string $requestId,
+        int $expectedVersion,
+        string $reason,
+        string $key,
+        string $requestTraceId,
+    ): array {
+        $membership = $this->tenant->activeMembershipForSession($sessionId);
+        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+            throw ResourceDomainException::notFound();
+        }
+        $this->tenant->requireOrganizationPermission(
+            $sessionId,
+            $membership['organization_id'],
+            'learner_booking_requests.review',
+        );
+        if (! Str::isUuid($requestId) || $expectedVersion < 1 || ! Str::isUuid($key)) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return DB::transaction(function () use ($sessionId, $requestId, $expectedVersion, $reason, $key, $requestTraceId, $membership): array {
+            DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
+            DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
+            DB::table('organization_memberships')->where('id', $membership['id'])->lockForUpdate()->firstOrFail();
+            $row = DB::table('learner_booking_requests')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $requestId)
+                ->lockForUpdate()
+                ->first();
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ((int) $row->version !== $expectedVersion) {
+                throw ResourceDomainException::rule('The request version is stale.');
+            }
+            if ($row->status !== 'pending') {
+                throw ResourceDomainException::rule('Only a pending request can be rejected.');
+            }
+
+            return $this->idempotency->execute(
+                $membership['organization_id'],
+                'availability.learner_booking_request.reject',
+                $key,
+                ['request_id' => $requestId, 'request_version' => $expectedVersion, 'reason' => $reason, 'membership_id' => $membership['id']],
+                function () use ($row, $expectedVersion, $reason, $requestTraceId, $membership): array {
+                    $now = now();
+                    DB::table('learner_booking_requests')
+                        ->where('organization_id', $membership['organization_id'])
+                        ->where('id', $row->id)
+                        ->where('version', $expectedVersion)
+                        ->update([
+                            'status' => 'rejected',
+                            'version' => $expectedVersion + 1,
+                            'updated_at' => $now,
+                            'decided_at' => $now,
+                            'decided_by_membership_id' => $membership['id'],
+                            'decision_reason' => $reason,
+                        ]);
+                    DB::table('learner_booking_request_events')->insert([
+                        'id' => (string) Str::uuid7(),
+                        'organization_id' => $membership['organization_id'],
+                        'request_id' => $requestId,
+                        'sequence' => $expectedVersion + 1,
+                        'from_status' => 'pending',
+                        'to_status' => 'rejected',
+                        'request_version_before' => $expectedVersion,
+                        'request_version_after' => $expectedVersion + 1,
+                        'actor_kind' => 'organization_membership',
+                        'actor_user_id' => $membership['user_id'],
+                        'actor_membership_id' => $membership['id'],
+                        'reason' => $reason,
+                        'occurred_at' => $now,
+                    ]);
+                    $this->audit->recordOrganizationEvent(
+                        $membership['organization_id'],
+                        $membership['id'],
+                        $membership['user_id'],
+                        'availability.learner_booking_request.rejected',
+                        'learner_booking_request',
+                        $requestId,
+                        $requestTraceId,
+                        ['fields' => ['status'], 'state' => 'pending'],
+                        ['fields' => ['status', 'decision_reason'], 'state' => 'rejected'],
+                    );
+                    $body = $this->present(DB::table('learner_booking_requests')->where('id', $requestId)->firstOrFail());
+
+                    return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => $requestId, 'body' => $body];
+                },
+            )['body'];
         });
     }
 
