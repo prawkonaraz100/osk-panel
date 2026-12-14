@@ -1498,19 +1498,4 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
-
-    /** @param array{user_id:string,session_id:string,framework_id:string} $learner */
-    private function assertCourseHidden(array $learner, string $courseId): void
-    {
-        try {
-            app(LearnerBookingScopeAuthorizer::class)->requireCourse($learner['session_id'], $learner['framework_id'], $courseId);
-        } catch (ResourceDomainException $exception) {
-            $this->assertSame('RESOURCE_NOT_FOUND', $exception->machineCode);
-            $this->assertSame(404, $exception->httpStatus);
-
-            return;
-        }
-
-        $this->fail('Course must be hidden from this learner.');
-    }
 }
