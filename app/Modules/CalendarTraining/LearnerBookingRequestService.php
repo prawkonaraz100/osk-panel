@@ -255,7 +255,7 @@ final class LearnerBookingRequestService
                     $eligible = $slot !== null
                         && $publication !== null
                         && $slot->status === 'available'
-                        && (string) $slot->starts_at > (string) now()
+                        && now()->lt($slot->starts_at)
                         && $slot->booked_student_id === null
                         && $slot->booked_at === null
                         && $slot->training_session_id === null
@@ -401,7 +401,7 @@ final class LearnerBookingRequestService
             return false;
         }
 
-        if ($slot->vehicle_id !== null && ! DB::table('vehicles as v')
+        if ($slot->vehicle_id !== null && DB::table('vehicles as v')
             ->join('vehicle_category_assignments as vc', 'vc.vehicle_id', '=', 'v.id')
             ->where('v.organization_id', $request->organization_id)
             ->where('v.id', $slot->vehicle_id)
