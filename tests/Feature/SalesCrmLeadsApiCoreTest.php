@@ -970,9 +970,13 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertCount(50, $firstPage['activity']);
         $this->assertCount(50, $secondPage['activity']);
         $this->assertCount(7, $thirdPage['activity']);
-        $this->assertContains('created', array_column($thirdPage['activity'], 'event_type'));
-        $this->assertContains('updated', array_column($thirdPage['activity'], 'event_type'));
+        $this->assertContains('created', array_column($firstPage['activity'], 'event_type'));
+        $this->assertContains('updated', array_column($firstPage['activity'], 'event_type'));
+        $this->assertSame(50, $secondPage['activity_meta']['page']);
         $this->assertSame(3, $updated['version']);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/sales/leads/'.$lead['id'].'?activity_page=3&activity_per_page=50')
+            ->assertOk()->assertJsonPath('activity_meta.page', 3)->assertJsonPath('activity_meta.total', 107);
 
         $this->expectException(QueryException::class);
         DB::table('sales_lead_lifecycle_events')->where('id', $events->first()->id)->update(['event_type' => 'tampered']);
