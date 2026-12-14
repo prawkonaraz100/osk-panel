@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Modules\\SalesCrm;
+namespace App\Modules\SalesCrm;
 
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class SalesReportService
 {
