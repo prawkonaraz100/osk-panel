@@ -263,6 +263,7 @@ paths:
   /calendar/events:
     get:
       tags: [Calendar]
+      description: Returns authorized calendar projections. When from/to are supplied they must be supplied together and describe a positive interval no longer than 93 days.
       operationId: calendarEventsList
       x-requirement-id: calendar.events.list
       x-permission: calendar.view

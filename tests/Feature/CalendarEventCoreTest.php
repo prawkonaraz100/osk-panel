@@ -337,6 +337,20 @@ final class CalendarEventCoreTest extends TestCase
      *   course?:array<string,mixed>
      * }
      */
+    public function test_calendar_list_requires_paired_dates_and_caps_requested_window_at_93_days(): void
+    {
+        $fixture = $this->fixture();
+        $path = '/api/v1/calendar/events';
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']]);
+
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z')->assertUnprocessable();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-08-31T00:00:00Z')->assertUnprocessable();
+        $this->getJson($path.'?from=2026-01-01T00:00:00Z&to=2026-12-31T00:00:00Z')->assertUnprocessable();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-12-03T00:00:00Z')->assertOk();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-12-04T00:00:00Z')->assertUnprocessable();
+        $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-09-02T00:00:00Z')->assertOk();
+    }
+
     private function fixture(bool $withCourse = false): array
     {
         $actor = FoundationSchema::actor();

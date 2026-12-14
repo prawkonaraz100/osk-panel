@@ -168,7 +168,7 @@ async function calendarFixture(page, name, secondStudent = false) {
 }
 
 async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
@@ -276,7 +276,7 @@ test('dashboard demo regression: form events and formal lesson on the third at 1
   const student = await createStudentCourse(page, instructor, 'DemoGrudniowa')
   await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'))
   await page.goto('/kalendarz')
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('general_event')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Wydarzenie demo')
@@ -1754,6 +1754,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   const board = page.getByTestId('instructor-week-board')
   const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
   const source = column.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do przesunięcia' })
+  await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetDay = column.locator('.instructor-week-day').nth(2)
   await source.dragTo(targetDay)
@@ -1833,7 +1834,7 @@ test('driving lesson form previews overlapping student, instructor, vehicle and 
   const fixture = await calendarFixture(page, 'resource-preflight')
   await createLesson(page, fixture, 'Zajęta jazda', '10:00')
 
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Kandydat kolizyjny')
@@ -2099,4 +2100,57 @@ test('office generator previews resource conflicts and saves only explicitly acc
   const afterAccept = await getJson(page, '/api/v1/calendar/events')
   expect(afterAccept.filter(item => item.event_type === 'driving_lesson')).toHaveLength(3)
   expect(afterAccept.filter(item => item.name === 'Jazda z propozycji grafiku')).toHaveLength(2)
+})
+
+
+test('calendar empty state and role views are keyboard operable on mobile', async ({ page }) => {
+  await calendarFixture(page, 'calendar-mobile-keyboard')
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await expect(page.getByRole('status').filter({ hasText: 'Brak wydarzeń w tym okresie' })).toBeVisible()
+  const views = page.getByRole('group', { name: 'Widok kalendarza' })
+  await expect(views).toBeVisible()
+  const week = views.getByRole('button', { name: 'Tydzień' })
+  await week.focus()
+  await page.keyboard.press('Enter')
+  await expect(week).toHaveAttribute('aria-pressed', 'true')
+
+  const student = views.getByRole('button', { name: 'Kursant' })
+  await student.focus()
+  await page.keyboard.press('Space')
+  await expect(student).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('status').filter({ hasText: 'Brak wydarzeń w tym okresie' })).toBeVisible()
+})
+
+
+test('calendar mobile agenda, keyboard period navigation and retryable loading errors', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await calendarFixture(page, 'calendar-mobile-accessible')
+
+  await expect(page.getByTestId('mobile-month-agenda')).toBeVisible()
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+
+  const card = page.getByTestId('calendar-card')
+  expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBeTruthy()
+
+  await page.getByRole('main').focus()
+  const nextPeriod = responseFor(page, '/api/v1/calendar/events')
+  await page.keyboard.press('Alt+ArrowRight')
+  expect((await nextPeriod).status()).toBe(200)
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+
+  await page.route('**/api/v1/calendar/events?*', route => route.abort())
+  await page.getByRole('button', { name: 'Następny okres' }).click()
+  await expect(page.getByTestId('calendar-load-error')).toBeVisible()
+  await page.unroute('**/api/v1/calendar/events?*')
+
+  const retry = responseFor(page, '/api/v1/calendar/events')
+  await page.getByTestId('calendar-load-error').getByRole('button', { name: /Ponów ładowanie kalendarza/ }).click()
+  expect((await retry).status()).toBe(200)
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

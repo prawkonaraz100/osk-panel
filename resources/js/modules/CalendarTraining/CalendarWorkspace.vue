@@ -106,6 +106,7 @@ const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; instructorId: string; time: string } | null>(null)
+const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
 const studentFilter = ref('')
@@ -122,6 +123,10 @@ const selectedStaff = ref<string[]>([])
 const selectedVehicles = ref<string[]>([])
 const selectedLocations = ref<string[]>([])
 const referencesLoaded = ref(false)
+const referencesLoading = ref(false)
+const referencesError = ref('')
+let eventLoadSequence = 0
+const eventsLoaded = ref(false)
 
 const form = ref<EventForm>(emptyForm())
 type ResourceConflict = { resource: string; label: string; startsAt: string; endsAt: string; eventName: string }
@@ -219,6 +224,17 @@ const filteredEvents = computed(() =>
   ),
 )
 
+const eventsByDate = computed(() => {
+  const grouped = new Map<string, CalendarItem[]>()
+  for (const item of filteredEvents.value) {
+    const key = eventDateKey(item)
+    const dayItems = grouped.get(key) ?? []
+    dayItems.push(item)
+    grouped.set(key, dayItems)
+  }
+  return grouped
+})
+
 const monthDays = computed(() => {
   const start = monthGridStart(cursor.value)
   return Array.from({ length: 42 }, (_, index) => {
@@ -228,10 +244,12 @@ const monthDays = computed(() => {
       date,
       currentMonth: date.getMonth() === cursor.value.getMonth(),
       today: dateKey(date) === dateKey(new Date()),
-      items: filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(date)),
+      items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
 })
+
+const mobileMonthDays = computed(() => monthDays.value.filter((day) => day.items.length > 0))
 
 const weekDays = computed(() => {
   const start = startOfWeek(cursor.value)
@@ -241,7 +259,7 @@ const weekDays = computed(() => {
       key: dateKey(date),
       date,
       today: dateKey(date) === dateKey(new Date()),
-      items: filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(date)),
+      items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
 })
@@ -352,6 +370,9 @@ onMounted(async () => {
 })
 
 async function loadReferences(): Promise<void> {
+  if (referencesLoading.value) return
+  referencesLoading.value = true
+  referencesError.value = ''
   const results = await Promise.allSettled([
     api<Paginated<Student>>('/api/v1/students?per_page=100'),
     api<Paginated<StaffResource>>('/api/v1/staff?per_page=100'),
@@ -363,8 +384,11 @@ async function loadReferences(): Promise<void> {
   if (results[1].status === 'fulfilled') staff.value = results[1].value.data.data
   if (results[2].status === 'fulfilled') vehicles.value = results[2].value.data.data
   if (results[3].status === 'fulfilled') locations.value = results[3].value.data
-
+  if (results.some(result => result.status === 'rejected')) {
+    referencesError.value = 'Nie udało się załadować części list kursantów, instruktorów, pojazdów lub lokalizacji. Ponów próbę przed planowaniem.'
+  }
   referencesLoaded.value = true
+  referencesLoading.value = false
 }
 
 function applyInitialSelections(): void {
@@ -380,6 +404,7 @@ function applyInitialSelections(): void {
 }
 
 async function loadEvents(): Promise<void> {
+  const requestSequence = ++eventLoadSequence
   loading.value = true
   error.value = ''
 
@@ -391,11 +416,36 @@ async function loadEvents(): Promise<void> {
       .forEach((type) => params.append('event_type[]', type))
 
     const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
-    events.value = result.data
+    if (requestSequence === eventLoadSequence) {
+      events.value = result.data
+      eventsLoaded.value = true
+    }
   } catch (caught: unknown) {
-    handleError(caught)
+    if (requestSequence === eventLoadSequence) handleError(caught)
   } finally {
-    loading.value = false
+    if (requestSequence === eventLoadSequence) loading.value = false
+  }
+}
+
+function handleCalendarKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    if (drawerOpen.value) closeDrawer()
+    else if (dailyPlanOpen.value) dailyPlanOpen.value = false
+    else if (exportOpen.value) exportOpen.value = false
+    else if (availabilityOpen.value) availabilityOpen.value = false
+    else if (subscriptionOpen.value) subscriptionOpen.value = false
+    return
+  }
+
+  const target = event.target
+  if (!(target instanceof HTMLElement) || target.isContentEditable || target.closest('input, select, textarea, button, [role="dialog"]')) return
+
+  if (event.altKey && event.key === 'ArrowLeft') {
+    event.preventDefault()
+    navigate(-1)
+  } else if (event.altKey && event.key === 'ArrowRight') {
+    event.preventDefault()
+    navigate(1)
   }
 }
 
@@ -527,16 +577,30 @@ function openLessonEditor(item: CalendarItem, target: { date: string; instructor
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   if (!isFormalLesson(item) || item.status !== 'planned' || !event.dataTransfer) return
+  draggedLessonSourceId.value = item.source_id
   event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('application/x-osk-training-session', item.source_id)
   event.dataTransfer.setData('text/plain', item.source_id)
+}
+
+function allowLessonDrop(event: DragEvent): void {
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   event.preventDefault()
-  const id = event.dataTransfer?.getData('text/plain')
+  const id = event.dataTransfer?.getData('application/x-osk-training-session')
+    || event.dataTransfer?.getData('text/plain')
+    || draggedLessonSourceId.value
+  draggedLessonSourceId.value = null
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
   openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
+}
+
+function finishLessonDrag(event: DragEvent): void {
+  if (event.dataTransfer?.dropEffect === 'none') draggedLessonSourceId.value = null
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -804,7 +868,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
     const start = monthGridStart(value)
     return { start, end: addDays(start, 42) }
   }
-  if (mode === 'week' || mode === 'instructors') {
+  if (mode === 'week' || mode === 'instructors' || mode === 'student') {
     const start = startOfWeek(value)
     return { start, end: addDays(start, 7) }
   }
@@ -825,7 +889,11 @@ function handleError(caught: unknown): void {
 </script>
 
 <template>
-  <main class="calendar-workspace">
+  <main
+    class="calendar-workspace"
+    tabindex="-1"
+    @keydown="handleCalendarKeydown"
+  >
     <header class="page-header">
       <div>
         <span class="section-kicker">Kalendarz OSK</span>
@@ -883,19 +951,44 @@ function handleError(caught: unknown): void {
       </div>
     </header>
 
-    <p
+    <div
       v-if="error"
-      class="flash error"
+      class="flash error calendar-reference-error"
       role="alert"
+      data-testid="calendar-load-error"
     >
-      {{ error }}
-    </p>
+      <span>{{ error }}</span>
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading"
+        @click="loadEvents"
+      >
+        {{ loading ? 'Ponawianie…' : 'Ponów ładowanie kalendarza' }}
+      </button>
+    </div>
     <p
       v-if="notice"
       class="flash success"
+      role="status"
     >
       {{ notice }}
     </p>
+    <div
+      v-if="referencesError"
+      class="flash error calendar-reference-error"
+      role="alert"
+    >
+      <span>{{ referencesError }}</span>
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="referencesLoading"
+        @click="loadReferences"
+      >
+        {{ referencesLoading ? 'Ponawianie…' : 'Ponów ładowanie danych' }}
+      </button>
+    </div>
 
     <CalendarWaitlistPanel />
 
@@ -1117,7 +1210,11 @@ function handleError(caught: unknown): void {
         </section>
       </aside>
 
-      <section class="calendar-card">
+      <section
+        class="calendar-card"
+        :aria-busy="loading"
+        data-testid="calendar-card"
+      >
         <div class="calendar-toolbar">
           <label class="calendar-student-filter">Kursant
             <select
@@ -1175,10 +1272,15 @@ function handleError(caught: unknown): void {
 
           <strong class="period-label">{{ periodLabel }}</strong>
 
-          <div class="view-switch">
+          <div
+            class="view-switch"
+            role="group"
+            aria-label="Widok kalendarza"
+          >
             <button
               type="button"
               :class="{ active: view === 'month' }"
+              :aria-pressed="view === 'month'"
               @click="switchView('month')"
             >
               Miesiąc
@@ -1186,6 +1288,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :class="{ active: view === 'week' }"
+              :aria-pressed="view === 'week'"
               @click="switchView('week')"
             >
               Tydzień
@@ -1193,6 +1296,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :class="{ active: view === 'day' }"
+              :aria-pressed="view === 'day'"
               @click="switchView('day')"
             >
               Dzień
@@ -1200,6 +1304,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :class="{ active: view === 'instructors' }"
+              :aria-pressed="view === 'instructors'"
               @click="switchView('instructors')"
             >
               Instruktorzy
@@ -1208,6 +1313,7 @@ function handleError(caught: unknown): void {
               type="button"
               data-testid="calendar-student-view-button"
               :class="{ active: view === 'student' }"
+              :aria-pressed="view === 'student'"
               @click="switchView('student')"
             >
               Kursant
@@ -1218,16 +1324,65 @@ function handleError(caught: unknown): void {
         <div
           v-if="loading"
           class="calendar-state"
+          role="status"
+          aria-live="polite"
         >
           Ładowanie kalendarza…
         </div>
+        <div
+          v-if="!loading && eventsLoaded && !error && filteredEvents.length === 0"
+          class="calendar-state calendar-empty"
+          role="status"
+          data-testid="calendar-empty-state"
+        >
+          <strong>Brak wydarzeń w tym okresie</strong>
+          <p>Wybierz inny zakres, zmień filtry albo dodaj nowe wydarzenie.</p>
+          <button
+            class="button primary"
+            type="button"
+            @click="openCreate()"
+          >
+            Dodaj wydarzenie
+          </button>
+        </div>
 
-        <template v-else-if="view === 'month'">
+        <template v-if="!loading && !error && view === 'month'">
           <div class="weekday-row">
             <span
               v-for="label in WEEKDAY_LABELS"
               :key="label"
             >{{ label }}</span>
+          </div>
+          <div
+            class="mobile-month-agenda"
+            data-testid="mobile-month-agenda"
+          >
+            <section
+              v-for="day in mobileMonthDays"
+              :key="day.key"
+              class="mobile-agenda-day"
+            >
+              <header>
+                <strong>{{ day.key }}</strong>
+                <button
+                  type="button"
+                  @click="openCreate(day.date)"
+                >
+                  ＋ Dodaj
+                </button>
+              </header>
+              <button
+                v-for="item in day.items"
+                :key="`${item.source_kind}-${item.source_id}`"
+                type="button"
+                class="mobile-agenda-item"
+                @click="isFormalLesson(item) ? openLesson(item) : undefined"
+              >
+                <span>{{ eventMeta(item) }}</span>
+                <strong>{{ eventLabel(item) }}</strong>
+                <small>{{ eventDetails(item) }}</small>
+              </button>
+            </section>
           </div>
           <div class="month-grid">
             <div
@@ -1436,7 +1591,8 @@ function handleError(caught: unknown): void {
               :key="day.key"
               class="instructor-week-day"
               :class="{ today: day.today }"
-              @dragover.prevent
+              @dragenter.prevent
+              @dragover="allowLessonDrop"
               @drop="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
@@ -1463,6 +1619,7 @@ function handleError(caught: unknown): void {
                   class="instructor-week-item-trigger"
                   :draggable="item.status === 'planned'"
                   @dragstart="startLessonDrag($event, item)"
+                  @dragend="finishLessonDrag($event)"
                   @click="openLesson(item)"
                 >
                   <span>{{ eventMeta(item) }}</span>
@@ -2445,6 +2602,57 @@ function handleError(caught: unknown): void {
   padding: 48px;
   text-align: center;
 }
+.mobile-month-agenda {
+  display: none;
+}
+
+.mobile-agenda-day {
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.mobile-agenda-day > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.mobile-agenda-day > header button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.mobile-agenda-item {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 9px;
+  border: 0;
+  border-left: 3px solid #d3a51f;
+  border-radius: 7px;
+  background: #faf8ef;
+  color: inherit;
+  text-align: left;
+}
+
+.mobile-agenda-item span,
+.mobile-agenda-item small {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.calendar-empty { display:grid; justify-items:center; gap:8px; color:#4b5563; }
+.calendar-empty p { margin:0 0 8px; color:#6b7280; }
+.calendar-reference-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.calendar-workspace button:focus-visible, .calendar-workspace a:focus-visible, .calendar-workspace input:focus-visible, .calendar-workspace select:focus-visible, .calendar-workspace textarea:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 
 .day-view {
   padding: 18px;
@@ -2624,8 +2832,15 @@ function handleError(caught: unknown): void {
 
 @media (max-width: 760px) {
   .calendar-workspace {
-    padding: 16px;
+    padding: 12px;
+    min-width: 0;
+    overflow-x: clip;
   }
+  .calendar-toolbar { min-width:0; gap:10px; }
+  .view-switch { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .view-switch button { min-height:44px; padding:8px 6px; }
+  .period-nav button { min-width:44px; min-height:44px; }
+  .calendar-sidebar, .calendar-card, .calendar-layout { min-width:0; }
 
   .page-header,
   .calendar-toolbar {
@@ -2635,6 +2850,16 @@ function handleError(caught: unknown): void {
 
   .calendar-sidebar {
     grid-template-columns: 1fr;
+  }
+
+  .month-grid,
+  .weekday-row {
+    display: none;
+  }
+
+  .mobile-month-agenda {
+    display: block;
+    padding: 8px 12px 16px;
   }
 
   .month-day {
