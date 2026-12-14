@@ -136,7 +136,7 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByRole('heading', { name: 'Dostępne terminy' })).toBeVisible()
   const offer = page.getByTestId('learner-offer')
   await expect(offer).toHaveCount(1)
-  await expect(offer.getByRole('button', { name: 'Zarezerwuj jazdę' })).toBeEnabled()
+  await expect(offer.getByRole('button', { name: 'Wyślij wniosek do OSK' })).toBeEnabled()
 
   page.on('dialog', dialog => dialog.accept())
   const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
