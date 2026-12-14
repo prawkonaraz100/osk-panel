@@ -21,8 +21,7 @@ final class LearnerBookingRequestService
         int $slotVersion,
         string $key,
         string $requestId,
-    ): array
-    {
+    ): array {
         $snapshot = app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
         if (! Str::isUuid($publicationId) || ! Str::isUuid($slotId) || $slotVersion < 1 || ! Str::isUuid($key)) {
             throw ResourceDomainException::notFound();
@@ -34,7 +33,9 @@ final class LearnerBookingRequestService
             DB::table('students')->where('organization_id', $snapshot['organization_id'])->where('id', $snapshot['student_id'])->lockForUpdate()->firstOrFail();
             DB::table('course_enrollments')->where('organization_id', $snapshot['organization_id'])->where('id', $courseId)->lockForUpdate()->firstOrFail();
             $account = DB::table('student_learning_accounts')->where('organization_id', $snapshot['organization_id'])->where('id', $snapshot['learner_account_id'])->lockForUpdate()->first();
-            if ($account === null) { throw ResourceDomainException::notFound(); }
+            if ($account === null) {
+                throw ResourceDomainException::notFound();
+            }
             DB::table('users')->where('id', $snapshot['user_id'])->lockForUpdate()->firstOrFail();
             DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('auth_login_identifiers')->where('id', $account->auth_login_identifier_id)->lockForUpdate()->firstOrFail();
@@ -47,11 +48,13 @@ final class LearnerBookingRequestService
                 $snapshot['organization_id'],
                 'availability.learner_booking_request.submit',
                 $key,
-                [...$snapshot, 'publication_id'=>$publicationId, 'slot_id'=>$slotId, 'slot_version'=>$slotVersion],
+                [...$snapshot, 'publication_id' => $publicationId, 'slot_id' => $slotId, 'slot_version' => $slotVersion],
                 function () use ($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion, $snapshot, $requestId, $key): array {
                     $slot = DB::table('availability_slots')->where('organization_id', $snapshot['organization_id'])->where('id', $slotId)->lockForUpdate()->first();
                     $publication = DB::table('learner_slot_publications')->where('organization_id', $snapshot['organization_id'])->where('availability_slot_id', $slotId)->where('id', $publicationId)->lockForUpdate()->first();
-                    if ($slot === null || $publication === null) { throw ResourceDomainException::notFound(); }
+                    if ($slot === null || $publication === null) {
+                        throw ResourceDomainException::notFound();
+                    }
                     app(LearnerBookingScopeAuthorizer::class)->requirePublishedSlot($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion);
                     if ($slot->status !== 'available' || $slot->booked_student_id !== null || $slot->training_session_id !== null) {
                         throw ResourceDomainException::rule('The published slot is no longer available.');
@@ -60,27 +63,28 @@ final class LearnerBookingRequestService
                         ->where('student_id', $snapshot['student_id'])->where('availability_slot_id', $slotId)
                         ->where('status', 'pending')->lockForUpdate()->first();
                     if ($existing !== null) {
-                        return ['status'=>200, 'resource_type'=>'learner_booking_request', 'resource_id'=>(string)$existing->id, 'body'=>$this->present($existing)];
+                        return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => (string) $existing->id, 'body' => $this->present($existing)];
                     }
                     $id = (string) Str::uuid7();
                     $now = now();
                     DB::table('learner_booking_requests')->insert([
-                        'id'=>$id, 'organization_id'=>$snapshot['organization_id'], 'student_id'=>$snapshot['student_id'],
-                        'course_enrollment_id'=>$courseId, 'availability_slot_id'=>$slotId, 'publication_id'=>$publicationId,
-                        'slot_version'=>$slotVersion, 'status'=>'pending', 'version'=>1, 'idempotency_key'=>$key,
-                        'submitted_by_user_id'=>$snapshot['user_id'], 'submitted_by_learner_account_id'=>$snapshot['learner_account_id'],
-                        'decided_by_membership_id'=>null, 'decision_reason'=>null, 'created_at'=>$now, 'updated_at'=>$now, 'decided_at'=>null,
+                        'id' => $id, 'organization_id' => $snapshot['organization_id'], 'student_id' => $snapshot['student_id'],
+                        'course_enrollment_id' => $courseId, 'availability_slot_id' => $slotId, 'publication_id' => $publicationId,
+                        'slot_version' => $slotVersion, 'status' => 'pending', 'version' => 1, 'idempotency_key' => $key,
+                        'submitted_by_user_id' => $snapshot['user_id'], 'submitted_by_learner_account_id' => $snapshot['learner_account_id'],
+                        'decided_by_membership_id' => null, 'decision_reason' => null, 'created_at' => $now, 'updated_at' => $now, 'decided_at' => null,
                     ]);
                     DB::table('learner_booking_request_events')->insert([
-                        'id'=>(string)Str::uuid7(), 'organization_id'=>$snapshot['organization_id'], 'request_id'=>$id, 'sequence'=>1,
-                        'from_status'=>null, 'to_status'=>'pending', 'request_version_before'=>null, 'request_version_after'=>1,
-                        'actor_kind'=>'learner', 'actor_user_id'=>$snapshot['user_id'], 'actor_membership_id'=>null, 'reason'=>null, 'occurred_at'=>$now,
+                        'id' => (string) Str::uuid7(), 'organization_id' => $snapshot['organization_id'], 'request_id' => $id, 'sequence' => 1,
+                        'from_status' => null, 'to_status' => 'pending', 'request_version_before' => null, 'request_version_after' => 1,
+                        'actor_kind' => 'learner', 'actor_user_id' => $snapshot['user_id'], 'actor_membership_id' => null, 'reason' => null, 'occurred_at' => $now,
                     ]);
                     app(AtomicAuditOutbox::class)->recordLearnerEvent($snapshot['organization_id'], $snapshot['user_id'], $snapshot['learner_account_id'],
                         'availability.learner_booking_request.submitted', 'learner_booking_request', $id, $requestId,
-                        ['fields'=>[], 'state'=>'absent'], ['fields'=>['status', 'slot_id', 'course_id'], 'state'=>'pending']);
-                    $row=DB::table('learner_booking_requests')->where('id', $id)->firstOrFail();
-                    return ['status'=>201, 'resource_type'=>'learner_booking_request', 'resource_id'=>$id, 'body'=>$this->present($row)];
+                        ['fields' => [], 'state' => 'absent'], ['fields' => ['status', 'slot_id', 'course_id'], 'state' => 'pending']);
+                    $row = DB::table('learner_booking_requests')->where('id', $id)->firstOrFail();
+
+                    return ['status' => 201, 'resource_type' => 'learner_booking_request', 'resource_id' => $id, 'body' => $this->present($row)];
                 },
             )['body'];
         });
@@ -90,14 +94,14 @@ final class LearnerBookingRequestService
         string $sessionId,
         string $frameworkSessionId,
         string $courseId,
-    ): array
-    {
-        $actor=app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId, $frameworkSessionId, $courseId);
+    ): array {
+        $actor = app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId, $frameworkSessionId, $courseId);
         $this->requireSchema();
-        $rows=DB::table('learner_booking_requests')->where('organization_id', $actor['organization_id'])
+        $rows = DB::table('learner_booking_requests')->where('organization_id', $actor['organization_id'])
             ->where('student_id', $actor['student_id'])->where('course_enrollment_id', $courseId)
             ->orderByDesc('created_at')->limit(50)->get();
-        return ['items'=>$rows->map(fn ($row) => $this->present($row))->all()];
+
+        return ['items' => $rows->map(fn ($row) => $this->present($row))->all()];
     }
 
     public function withdraw(
@@ -141,6 +145,7 @@ final class LearnerBookingRequestService
             if ($row === null || $row->student_id !== $actor['student_id'] || $row->course_enrollment_id !== $courseId) {
                 throw ResourceDomainException::notFound();
             }
+
             return app(ResourceIdempotency::class)->execute(
                 $actor['organization_id'],
                 'availability.learner_booking_request.withdraw',
@@ -201,19 +206,19 @@ final class LearnerBookingRequestService
     public function officeQueue(
         string $sessionId,
         ?string $status = 'pending',
-    ): array
-    {
-        $membership=app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
+    ): array {
+        $membership = app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
         if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
             throw ResourceDomainException::notFound();
         }
         app(TenantAuthorizer::class)->requireOrganizationPermission($sessionId, $membership['organization_id'], 'learner_booking_requests.review');
         $this->requireSchema();
-        $query=DB::table('learner_booking_requests')->where('organization_id', $membership['organization_id']);
+        $query = DB::table('learner_booking_requests')->where('organization_id', $membership['organization_id']);
         if ($status !== null) {
             $query->where('status', $status);
         }
-        return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn ($row) => $this->present($row))->all()];
+
+        return ['items' => $query->orderBy('created_at')->limit(100)->get()->map(fn ($row) => $this->present($row))->all()];
     }
 
     public function approve(
@@ -222,8 +227,7 @@ final class LearnerBookingRequestService
         int $expectedVersion,
         string $key,
         string $requestTraceId,
-    ): array
-    {
+    ): array {
         $membership = app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
         if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
             throw ResourceDomainException::notFound();
@@ -259,6 +263,7 @@ final class LearnerBookingRequestService
             if ($request === null) {
                 throw ResourceDomainException::notFound();
             }
+
             return app(ResourceIdempotency::class)->execute(
                 $membership['organization_id'],
                 'availability.learner_booking_request.approve',
@@ -382,8 +387,7 @@ final class LearnerBookingRequestService
 
     private function requestCourseEligible(
         object $request,
-    ): bool
-    {
+    ): bool {
         return DB::table('course_enrollments as c')
             ->join('students as s', function ($join): void {
                 $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
@@ -415,8 +419,7 @@ final class LearnerBookingRequestService
     private function requestResourcesEligible(
         object $request,
         object $slot,
-    ): bool
-    {
+    ): bool {
         $publication = DB::table('learner_slot_publications')
             ->where('organization_id', $request->organization_id)
             ->where('availability_slot_id', $slot->id)
@@ -483,8 +486,7 @@ final class LearnerBookingRequestService
     private function requestHasClaimConflict(
         object $request,
         object $slot,
-    ): bool
-    {
+    ): bool {
         return DB::table('calendar_resource_claims as cl')
             ->where('cl.organization_id', $request->organization_id)
             ->where('cl.starts_at', '<', $slot->ends_at)
@@ -511,8 +513,7 @@ final class LearnerBookingRequestService
         ?string $reason,
         int $expectedVersion,
         string $requestTraceId,
-    ): array
-    {
+    ): array {
         $now = now();
         DB::table('learner_booking_requests')
             ->where('organization_id', $membership['organization_id'])
@@ -603,6 +604,7 @@ final class LearnerBookingRequestService
             if ($row === null) {
                 throw ResourceDomainException::notFound();
             }
+
             return app(ResourceIdempotency::class)->execute(
                 $membership['organization_id'],
                 'availability.learner_booking_request.reject',
