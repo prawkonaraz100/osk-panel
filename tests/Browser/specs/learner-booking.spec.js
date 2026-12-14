@@ -63,12 +63,6 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await enablement).status()).toBe(200)
   await expect(page.locator('.settings-booking-card').getByText('Włączone', { exact: true })).toBeVisible()
 
-  const deniedReviewQueueStatus = await page.evaluate(async () => {
-    const response = await fetch('/api/v1/calendar/learner-booking-requests', { credentials: 'same-origin' })
-    return response.status
-  })
-  expect(deniedReviewQueueStatus).toBe(403)
-
   const fixture = createLearnerFixture(owner.email)
 
   // A learner must not reach the workspace or receive its PWA manifest when
@@ -90,6 +84,11 @@ test('learner books and cancels a published slot through the real self-service U
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
+  const learnerReviewQueueStatus = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/calendar/learner-booking-requests', { credentials: 'same-origin' })
+    return response.status
+  })
+  expect(learnerReviewQueueStatus).toBe(403)
   expect((await blockedWorkspaceResponse).status()).toBe(404)
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
   const blockedCourses = await page.request.get('/api/v1/learner/courses')
