@@ -1756,12 +1756,14 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
 </template>
 
 <style scoped>
-.sales-workspace { display: grid; gap: 16px; align-content: start; }
-.sales-card { border: 1px solid #d5d9de; background: white; padding: 18px; border-radius: 8px; }
-.sales-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 12px; }
-.sales-workspace label { display: flex; flex-direction: column; gap: 5px; }
-.sales-workspace input, .sales-workspace select { min-height: 36px; padding: 6px; border: 1px solid #b6bec7; border-radius: 4px; }
-.sales-workspace input[type=checkbox] { min-height: auto; }
+.sales-workspace { display: grid; gap: 16px; align-content: start; width: 100%; min-width: 0; }
+.sales-workspace > * { max-width: 100%; min-width: 0; }
+.sales-card { min-width: 0; border: 1px solid #d5d9de; background: white; padding: 18px; border-radius: 8px; }
+.sales-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 12px; min-width: 0; }
+.sales-fields > label { flex: 1 1 220px; min-width: 0; max-width: 100%; }
+.sales-workspace label { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.sales-workspace input, .sales-workspace select { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-height: 36px; padding: 6px; border: 1px solid #b6bec7; border-radius: 4px; }
+.sales-workspace input[type=checkbox] { width: auto; min-height: auto; }
 .sales-card .button[aria-pressed="true"] { background: #e6f4ee; color: #134c38; box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; opacity: 1; }
 .sales-filter-labels { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .sales-filter-labels .button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; border: 1px solid #b6bec7; }
