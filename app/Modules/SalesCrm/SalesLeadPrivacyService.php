@@ -355,6 +355,31 @@ final class SalesLeadPrivacyService
         });
     }
 
+    /** @return array{data:list<array<string,mixed>>,total:int} */
+    public function archivedLeads(string $sessionId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.archive');
+        $rows = DB::table('sales_leads')->where('organization_id', $organizationId)->whereNotNull('archived_at')
+            ->orderByDesc('archived_at')->orderBy('id')->limit(100)
+            ->get(['id', 'first_name', 'last_name', 'status', 'archived_at', 'version', 'anonymized_at', 'converted_student_id']);
+
+        return [
+            'data' => $rows->map(static fn ($row): array => [
+                'id' => (string) $row->id,
+                'first_name' => (string) $row->first_name,
+                'last_name' => (string) $row->last_name,
+                'status' => (string) $row->status,
+                'archived_at' => (string) $row->archived_at,
+                'version' => (int) $row->version,
+                'anonymized' => $row->anonymized_at !== null,
+                'converted_student' => $row->converted_student_id !== null,
+            ])->all(),
+            'total' => DB::table('sales_leads')->where('organization_id', $organizationId)->whereNotNull('archived_at')->count(),
+        ];
+    }
+
     /** @return array<string,mixed> */
     public function retentionPreview(string $sessionId): array
     {
