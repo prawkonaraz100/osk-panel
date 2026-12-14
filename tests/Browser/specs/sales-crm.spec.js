@@ -135,7 +135,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(rowAssignees).toHaveText(['Bez opiekuna'])
   await page.getByRole('region', { name: 'Szczegóły leada' }).getByLabel('Opiekun').selectOption({ label: 'Anna Testowa' })
   await page.getByRole('button', { name: 'Przypisz', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Zapisano zmianę.')
+  await expect(page.getByText('Zapisano zmianę.', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toContainText('Opiekun: Anna Testowa')
   await expect(rowAssignees).toHaveText(['Opiekun: Anna Testowa'])
   await page.getByLabel('Zadanie', { exact: true }).fill('Oddzwonić')
