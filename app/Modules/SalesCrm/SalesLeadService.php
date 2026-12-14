@@ -35,6 +35,7 @@ final class SalesLeadService
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'sales_lead_tasks.view');
         $timezone = (string) DB::table('organizations')->where('id', $organization)->value('timezone');
         $now = CarbonImmutable::now($timezone);
+        $nowUtc = $now->utc();
 
         $leads = DB::table('sales_leads as l')->where('l.organization_id', $organization)
             ->whereNull('l.archived_at')->whereIn('l.status', ['new', 'contacted', 'qualified', 'offer_sent'])
@@ -67,15 +68,15 @@ final class SalesLeadService
         if ($period === 'unplanned') {
             $queue->whereNull('due_at');
         } elseif ($period === 'overdue') {
-            $queue->where('due_at', '<', $now->toIso8601String());
+            $queue->where('due_at', '<', $nowUtc->toIso8601String());
         } elseif ($period === 'today' || $period === 'day') {
             $start = $period === 'day' ? CarbonImmutable::parse($date, $timezone)->startOfDay() : $now->startOfDay();
-            $queue->where('due_at', '>=', $start->toIso8601String())
-                ->where('due_at', '<', $start->addDay()->toIso8601String());
+            $queue->where('due_at', '>=', $start->utc()->toIso8601String())
+                ->where('due_at', '<', $start->addDay()->utc()->toIso8601String());
         } elseif ($period === 'upcoming') {
-            $queue->where('due_at', '>=', $now->toIso8601String());
+            $queue->where('due_at', '>=', $nowUtc->toIso8601String());
             if ($date !== null) {
-                $queue->where('due_at', '<', CarbonImmutable::parse($date, $timezone)->startOfDay()->addDay()->toIso8601String());
+                $queue->where('due_at', '<', CarbonImmutable::parse($date, $timezone)->startOfDay()->addDay()->utc()->toIso8601String());
             }
         }
 
@@ -123,6 +124,7 @@ final class SalesLeadService
         );
         $timezone = (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone');
         $now = CarbonImmutable::now($timezone);
+        $nowUtc = $now->utc();
         $query = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->whereNull('archived_at');
 
         if ($search !== null) {
@@ -136,18 +138,18 @@ final class SalesLeadService
         }
         if ($overdue !== null) {
             $query->where('status', '<>', 'withdrawn')->whereNotNull('next_follow_up_at');
-            $query->where('next_follow_up_at', $overdue ? '<' : '>=', $now->toIso8601String());
+            $query->where('next_follow_up_at', $overdue ? '<' : '>=', $nowUtc->toIso8601String());
         }
         if ($sourceCode !== null) {
             $query->whereRaw("LOWER(COALESCE(source_code, '')) = ?", [mb_strtolower(trim($sourceCode))]);
         }
         if ($createdFrom !== null) {
             $start = CarbonImmutable::parse($createdFrom, $timezone)->startOfDay();
-            $query->where('created_at', '>=', $start->toIso8601String());
+            $query->where('created_at', '>=', $start->utc()->toIso8601String());
         }
         if ($createdTo !== null) {
             $end = CarbonImmutable::parse($createdTo, $timezone)->startOfDay()->addDay();
-            $query->where('created_at', '<', $end->toIso8601String());
+            $query->where('created_at', '<', $end->utc()->toIso8601String());
         }
         if ($requestedCategoryId !== null) {
             $query->where('requested_category_id', $requestedCategoryId);

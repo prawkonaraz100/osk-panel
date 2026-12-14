@@ -725,6 +725,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             [
                 'date' => '2030-03-31',
                 'now' => '2030-03-31T00:30:00Z',
+                'future_follow_up' => '2030-03-31T00:59:59Z',
                 'due' => [
                     '2030-03-30T22:59:59Z',
                     '2030-03-30T23:00:00Z',
@@ -740,6 +741,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             [
                 'date' => '2030-10-27',
                 'now' => '2030-10-27T00:45:00Z',
+                'future_follow_up' => '2030-10-27T01:30:00Z',
                 'due' => [
                     '2030-10-26T21:59:59Z',
                     '2030-10-26T22:00:00Z',
@@ -767,6 +769,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
                     'first_name' => 'Granica',
                     'last_name' => 'DST',
                     'phone' => '500222333',
+                    'next_follow_up_at' => $case['future_follow_up'],
                 ], (string) Str::uuid7());
 
                 $taskIds = [];
@@ -798,6 +801,11 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
                 $upcoming = $this->withSession($session)->getJson($base.'upcoming&queue_date='.$case['date'])->assertOk();
                 $this->assertSame($expectedUpcoming, array_column($upcoming->json('data'), 'task_id'));
+
+                $overdueLeads = $service->list($actor['session_id'], 1, 25, null, [], null, true, 'created_at', 'asc');
+                $this->assertSame(0, $overdueLeads['meta']['total']);
+                $upcomingLeads = $service->list($actor['session_id'], 1, 25, null, [], null, false, 'created_at', 'asc');
+                $this->assertSame([$lead['id']], array_column($upcomingLeads['data'], 'id'));
 
                 $report = app(SalesReportService::class)->summary($actor['session_id']);
                 $this->assertSame('Europe/Warsaw', $report['timezone']);
