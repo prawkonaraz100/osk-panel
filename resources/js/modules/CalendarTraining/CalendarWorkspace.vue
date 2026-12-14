@@ -1123,6 +1123,7 @@ function handleError(caught: unknown): void {
     <AvailabilityPanel
       v-if="availabilityOpen"
       :initial-month="dateKey(cursor).slice(0, 7)"
+      :timezone="organizationTimezone"
       @changed="loadEvents"
       @close="availabilityOpen = false"
     />
@@ -1549,7 +1550,7 @@ function handleError(caught: unknown): void {
               <span class="section-kicker">Plan kursanta</span>
               <h2>{{ selectedStudentLabel || 'Wybierz kursanta' }}</h2>
               <p v-if="selectedStudentLabel">
-                Tydzień · {{ periodLabel }} · Europe/Warsaw
+                Tydzień · {{ periodLabel }} · {{ organizationTimezone }}
               </p>
               <p v-else>
                 Wybierz kursanta z filtra nad kalendarzem, aby zobaczyć jego plan jazd i wydarzeń.
@@ -1804,7 +1805,7 @@ function handleError(caught: unknown): void {
           <h2 id="daily-plan-title">
             Plan dnia · {{ dailyPlanDateLabel }}
           </h2>
-          <small>Strefa czasowa: Europe/Warsaw · {{ dailyPlanEvents.length }} wpisów</small>
+          <small>Strefa czasowa: {{ organizationTimezone }} · {{ dailyPlanEvents.length }} wpisów</small>
         </div>
         <div class="daily-plan-actions">
           <button
@@ -1873,6 +1874,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :locations="locations"
       :initial-student-id="initialStudentId"
+      :timezone="organizationTimezone"
       @accepted="loadEvents"
     />
 
@@ -1881,6 +1883,7 @@ function handleError(caught: unknown): void {
       :instructors="staff"
       :vehicles="vehicles"
       :locations="locations"
+      :timezone="organizationTimezone"
       @created="loadEvents"
     />
 
@@ -1888,6 +1891,7 @@ function handleError(caught: unknown): void {
       v-if="editingLesson"
       :key="editingLesson.source_id"
       :lesson="editingLesson"
+      :timezone="organizationTimezone"
       :students="students"
       :staff="staff"
       :vehicles="vehicles"
@@ -1903,6 +1907,7 @@ function handleError(caught: unknown): void {
       :session-id="selectedLesson.source_id"
       :title="eventLabel(selectedLesson)"
       :details="eventDetails(selectedLesson)"
+      :timezone="organizationTimezone"
       :editable="selectedLesson.status === 'planned'"
       @close="selectedLesson = null"
       @edit="openLessonEditor(selectedLesson)"
