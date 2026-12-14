@@ -712,7 +712,7 @@ changed_scope:
     permission: existing sales_leads.convert + sales_leads.view + students.create; organization-scoped and default-deny
     ui: no UI change; transactional backend integrity proof only
     acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_conversion_rolls_back_student_and_idempotency_record_when_audit_or_outbox_fails
-    status: IN_PROGRESS
+    status: IMPLEMENTED
 
   - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
     requirement: A12 immutable activity history exposes lead creation and edits, excludes contact values from audit and outbox payloads, and supports retrieving older history without unbounded responses
