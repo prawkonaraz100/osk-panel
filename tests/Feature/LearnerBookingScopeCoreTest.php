@@ -603,6 +603,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             CarbonImmutable::setTestNow();
         }
     }
+
     public function test_learner_booking_command_commits_once_and_isolates_replay(): void
     {
         DB::beginTransaction();
