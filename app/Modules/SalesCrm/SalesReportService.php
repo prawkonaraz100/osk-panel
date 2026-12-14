@@ -104,8 +104,7 @@ final class SalesReportService
                 ->selectRaw("COUNT(DISTINCT l.id) FILTER (WHERE reach.stage = 'qualified') AS qualified")
                 ->selectRaw("COUNT(DISTINCT l.id) FILTER (WHERE reach.stage = 'offer_sent') AS offers")
                 ->selectRaw("COUNT(DISTINCT l.id) FILTER (WHERE reach.stage = 'enrolled' AND l.converted_student_id IS NOT NULL) AS converted")
-                ->groupByRaw("date_trunc('month', l.created_at AT TIME ZONE ?)", [$timezone])
-                ->orderByRaw("date_trunc('month', l.created_at AT TIME ZONE ?)", [$timezone])->get()
+                ->groupBy('cohort_month')->orderBy('cohort_month')->get()
                 ->map(static function ($row): array {
                     $leads = (int) $row->leads;
                     $convertedCohort = (int) $row->converted;
