@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
-import { localMinute, warsawInstant } from './warsawTime'
+import { localMinute, zonedInstant } from './warsawTime'
 
 type Interval = { starts_at: string; ends_at: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 type Draft = { start: string; end: string; original?: Interval }
 
-const props = defineProps<{ instructors: Instructor[]; disabled: boolean }>()
+const props = defineProps<{ instructors: Instructor[]; disabled: boolean; organizationTimezone: string }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
 const instructorId = ref('')
 const loadedId = ref('')
@@ -27,7 +27,7 @@ function setBusy(value: boolean): void {
 }
 function accept(intervals: Interval[]): void {
   rows.value = intervals.map(interval => ({
-    start: localMinute(interval.starts_at), end: localMinute(interval.ends_at), original: interval,
+    start: localMinute(interval.starts_at, props.organizationTimezone), end: localMinute(interval.ends_at, props.organizationTimezone), original: interval,
   }))
   snapshot.value = JSON.stringify(rows.value)
 }
@@ -58,8 +58,8 @@ async function load(): Promise<void> {
   }
 }
 function instant(value: string, original?: string): string | null {
-  if (original && localMinute(original) === value) return original
-  return warsawInstant(value)?.replace('.000Z', '+00:00') ?? null
+  if (original && localMinute(original, props.organizationTimezone) === value) return original
+  return zonedInstant(value, props.organizationTimezone)?.replace('.000Z', '+00:00') ?? null
 }
 async function save(): Promise<void> {
   if (busy.value || props.disabled || !loadedId.value || loadedId.value !== instructorId.value || !dirty.value) return
@@ -99,7 +99,7 @@ async function save(): Promise<void> {
     data-testid="instructor-absence-editor"
   >
     <h3>Urlopy i nieobecności</h3>
-    <p>Godziny w strefie Europe/Warsaw. Zapis blokuje nowe kolidujące terminy, ale nie anuluje istniejących rezerwacji.</p>
+    <p>Godziny w strefie czasowej szkoły. Zapis blokuje nowe kolidujące terminy, ale nie anuluje istniejących rezerwacji.</p>
     <label>
       Instruktor nieobecności
       <select

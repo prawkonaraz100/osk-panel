@@ -63,6 +63,8 @@ try {
         }
 
         $owner = $owners->first();
+        $timezone = 'America/Los_Angeles';
+        DB::table('organizations')->where('id', $owner->organization_id)->update(['timezone' => $timezone]);
 
         DB::table('permission_scope_options')->updateOrInsert(
             ['permission_code' => 'learner_booking_requests.review', 'scope_code' => 'organization'],
@@ -101,7 +103,7 @@ try {
             'training_type' => 'basic',
             'driving_category_code' => 'B',
             'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
-            'started_at' => now('Europe/Warsaw')->subDay()->setTime(8, 0, 0)->toIso8601String(),
+            'started_at' => now($timezone)->subDay()->setTime(8, 0, 0)->toIso8601String(),
             'declared_theory_minutes' => 0,
             'declared_practical_minutes' => 0,
             'recognized_external_theory_minutes' => 0,
@@ -118,7 +120,7 @@ try {
             'initial_password' => $password,
         ], (string) Str::uuid7());
 
-        $slotStart = CarbonImmutable::now('Europe/Warsaw')->addDays(7)->setTime(10, 0, 0);
+        $slotStart = CarbonImmutable::now($timezone)->addDays(7)->setTime(10, 0, 0);
         $slotEnd = $slotStart->addHour();
         $slot = app(AvailabilitySlotService::class)->create((string) $owner->session_id, [
             'instructor_id' => $instructor['id'],
@@ -143,6 +145,8 @@ try {
             'course_id' => (string) $course['id'],
             'slot_id' => (string) $slot['id'],
             'publication_id' => (string) $publication['id'],
+            'slot_starts_at' => (string) $slot['starts_at'],
+            'timezone' => $timezone,
         ];
     });
 } catch (Throwable $exception) {

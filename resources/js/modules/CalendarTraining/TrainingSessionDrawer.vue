@@ -17,6 +17,7 @@ type TrainingMinutes = { practical_minutes: number; theory_minutes: number }
 type Hours = { current_osk: TrainingMinutes; totals: TrainingMinutes }
 
 const props = defineProps<{
+  organizationTimezone: string
   sessionId: string
   title: string
   details: string
@@ -149,7 +150,7 @@ async function complete(): Promise<void> {
 }
 
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(value))
 }
 
 function statusLabel(status: string): string {

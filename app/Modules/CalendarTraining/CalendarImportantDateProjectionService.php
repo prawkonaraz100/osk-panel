@@ -8,8 +8,6 @@ use Illuminate\Support\Facades\DB;
 
 final class CalendarImportantDateProjectionService
 {
-    private const PRODUCT_TIMEZONE = 'Europe/Warsaw';
-
     /** @var array<string,array{kind:string,label:string}> */
     private const STAFF_DOCUMENTS = [
         'card_or_authorization' => [
@@ -58,11 +56,12 @@ final class CalendarImportantDateProjectionService
         }
 
         $visibility = $this->scopeAuthorizer->visibility($sessionId);
+        $timezone = CalendarOrganizationTimezone::forOrganization($visibility['membership']['organization_id']);
         $items = [];
 
         if (($filters['vehicle_id'] ?? null) === null) {
-            foreach ($this->staffRows($visibility, $filters) as $row) {
-                $item = $this->staffProjection($row);
+            foreach ($this->staffRows($visibility, $filters, $timezone) as $row) {
+                $item = $this->staffProjection($row, $timezone);
                 if ($this->overlapsRange($item, $filters)) {
                     $items[] = $item;
                 }
@@ -70,8 +69,8 @@ final class CalendarImportantDateProjectionService
         }
 
         if (($filters['staff_id'] ?? null) === null) {
-            foreach ($this->vehicleRows($visibility, $filters) as $row) {
-                $item = $this->vehicleProjection($row);
+            foreach ($this->vehicleRows($visibility, $filters, $timezone) as $row) {
+                $item = $this->vehicleProjection($row, $timezone);
                 if ($this->overlapsRange($item, $filters)) {
                     $items[] = $item;
                 }
@@ -98,7 +97,7 @@ final class CalendarImportantDateProjectionService
      * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
      * @return list<\stdClass>
      */
-    private function staffRows(array $visibility, array $filters): array
+    private function staffRows(array $visibility, array $filters, string $timezone): array
     {
         $query = DB::table('staff_documents as d')
             ->join('staff_profiles as s', function ($join): void {
@@ -121,7 +120,7 @@ final class CalendarImportantDateProjectionService
         if (($filters['staff_id'] ?? null) !== null) {
             $query->where('d.staff_profile_id', $filters['staff_id']);
         }
-        $this->applyDateRangeToDocumentQuery($query, $filters);
+        $this->applyDateRangeToDocumentQuery($query, $filters, $timezone);
         if (($filters['location_id'] ?? null) !== null) {
             $this->whereStaffAssignedToLocation($query, (string) $filters['location_id']);
         }
@@ -164,7 +163,7 @@ final class CalendarImportantDateProjectionService
      * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
      * @return list<\stdClass>
      */
-    private function vehicleRows(array $visibility, array $filters): array
+    private function vehicleRows(array $visibility, array $filters, string $timezone): array
     {
         if (! $visibility['unrestricted'] && $visibility['assigned_location_ids'] === []) {
             return [];
@@ -191,7 +190,7 @@ final class CalendarImportantDateProjectionService
         if (($filters['vehicle_id'] ?? null) !== null) {
             $query->where('d.vehicle_id', $filters['vehicle_id']);
         }
-        $this->applyDateRangeToDocumentQuery($query, $filters);
+        $this->applyDateRangeToDocumentQuery($query, $filters, $timezone);
         if (($filters['location_id'] ?? null) !== null) {
             $this->whereVehicleAssignedToLocation($query, (string) $filters['location_id']);
         }
@@ -212,21 +211,21 @@ final class CalendarImportantDateProjectionService
     /**
      * Push all-day document interval filtering into PostgreSQL. The exclusive
      * upper bound accounts for the local calendar day containing the requested
-     * end instant, without changing the Europe/Warsaw overlap semantics.
+     * end instant, using the active organization's local calendar day.
      *
      * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
      */
-    private function applyDateRangeToDocumentQuery(Builder $query, array $filters): void
+    private function applyDateRangeToDocumentQuery(Builder $query, array $filters, string $timezone): void
     {
         if (($filters['from'] ?? null) !== null) {
             $fromDate = CarbonImmutable::parse((string) $filters['from'])
-                ->setTimezone(self::PRODUCT_TIMEZONE)
+                ->setTimezone($timezone)
                 ->toDateString();
             $query->where('d.valid_until', '>=', $fromDate);
         }
 
         if (($filters['to'] ?? null) !== null) {
-            $to = CarbonImmutable::parse((string) $filters['to'])->setTimezone(self::PRODUCT_TIMEZONE);
+            $to = CarbonImmutable::parse((string) $filters['to'])->setTimezone($timezone);
             $upperExclusiveDate = $to->equalTo($to->startOfDay())
                 ? $to->toDateString()
                 : $to->addDay()->toDateString();
@@ -257,10 +256,10 @@ final class CalendarImportantDateProjectionService
     }
 
     /** @return array<string,mixed> */
-    private function staffProjection(\stdClass $row): array
+    private function staffProjection(\stdClass $row, string $timezone): array
     {
         $definition = self::STAFF_DOCUMENTS[(string) $row->document_type];
-        [$startsAt, $endsAt, $sourceDate] = $this->allDayInterval((string) $row->valid_until);
+        [$startsAt, $endsAt, $sourceDate] = $this->allDayInterval((string) $row->valid_until, $timezone);
 
         return [
             'id' => (string) $row->id,
@@ -285,10 +284,10 @@ final class CalendarImportantDateProjectionService
     }
 
     /** @return array<string,mixed> */
-    private function vehicleProjection(\stdClass $row): array
+    private function vehicleProjection(\stdClass $row, string $timezone): array
     {
         $definition = self::VEHICLE_DOCUMENTS[(string) $row->document_type];
-        [$startsAt, $endsAt, $sourceDate] = $this->allDayInterval((string) $row->valid_until);
+        [$startsAt, $endsAt, $sourceDate] = $this->allDayInterval((string) $row->valid_until, $timezone);
 
         return [
             'id' => (string) $row->id,
@@ -313,9 +312,9 @@ final class CalendarImportantDateProjectionService
     }
 
     /** @return array{0:string,1:string,2:string} */
-    private function allDayInterval(string $sourceDate): array
+    private function allDayInterval(string $sourceDate, string $timezone): array
     {
-        $start = CarbonImmutable::parse($sourceDate, self::PRODUCT_TIMEZONE)->startOfDay();
+        $start = CarbonImmutable::parse($sourceDate, $timezone)->startOfDay();
         $end = $start->addDay();
 
         return [$start->toIso8601String(), $end->toIso8601String(), $start->toDateString()];

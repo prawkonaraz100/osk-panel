@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
-type Course = { id: string; school_name: string; driving_category_code: string; training_type: string; started_at: string }
+type Course = { id: string; school_name: string; driving_category_code: string; training_type: string; started_at: string; timezone: string }
 type CoursePage = { items: Course[]; next_cursor: string | null }
 type TimeRange = { starts_at: string; ends_at: string; duration_minutes: number }
 type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version: number }
@@ -36,8 +36,8 @@ const selected = computed(() => courses.value.find(course => course.id === cours
 const pending = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
 const pendingCancel = ref<{ courseId: string; item: Booking; key: string } | null>(null)
 const pendingReschedule = ref<{ courseId: string; item: Booking; offer: Offer; key: string } | null>(null)
-const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
-const timeFormat = new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+const dateFormat = computed(() => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: selected.value?.timezone ?? 'UTC' }))
+const timeFormat = computed(() => new Intl.DateTimeFormat('pl-PL', { timeStyle: 'short', timeZone: selected.value?.timezone ?? 'UTC' }))
 
 async function logout(): Promise<void> {
   if (loading.value || booking.value || signingOut.value) return
@@ -53,7 +53,7 @@ async function logout(): Promise<void> {
   }
 }
 function dateLabel(range: TimeRange): string {
-  return dateFormat.format(new Date(range.starts_at)) + ' – ' + timeFormat.format(new Date(range.ends_at))
+  return dateFormat.value.format(new Date(range.starts_at)) + ' – ' + timeFormat.value.format(new Date(range.ends_at))
 }
 function coursePath(id: string): string {
   return '/api/v1/learner/courses/' + encodeURIComponent(id)

@@ -1,6 +1,6 @@
 # A17 — czas lokalny organizacji w kalendarzu OSK
 
-**Status: PR #358 — weryfikacja CI wymagana. CRM pozostaje NIE WYDAWAĆ.**
+**Status: A17 — rozszerzenie organizacyjnej strefy czasu; wymagane pełne Implementation CI i API Contract Gate na finalnym SHA. CRM pozostaje NIE WYDAWAĆ.**
 
 ## Problem
 
@@ -19,10 +19,24 @@ Widok kalendarza formatował część danych w Europe/Warsaw, ale wyznaczał zak
 ## Dowody wymagane w CI
 
 - PostgreSQL: kontekst zwraca strefę aktywnej organizacji, odmawia bez `calendar.view` i nie ujawnia strefy innego tenant-a.
-- Chromium w `Pacific/Auckland`: przy zegarze, w którym data urządzenia wyprzedza datę OSK, zakres wrześniowego widoku miesiąca odpowiada warszawskiej północy, a godzina 10:00 zapisana w formularzu pozostaje 10:00 Europe/Warsaw.
-- Chromium: lokalne 02:30 w warszawskim dniu przejścia wiosennego (luka) i jesiennego (powtórzenie) nie tworzy zdarzenia ani jazdy.
+- Chromium w `Pacific/Auckland`: przy zegarze, w którym data urządzenia wyprzedza datę OSK, zakres wrześniowego widoku miesiąca odpowiada północy lokalnej organizacji, a godzina 10:00 zapisana w formularzu pozostaje 10:00 w strefie organizacji.
+- Chromium: lokalne 02:30 w lokalnym dniu organizacji przejścia wiosennego (luka) i jesiennego (powtórzenie) nie tworzy zdarzenia ani jazdy.
 - API Contract Gate i traceability obejmują nowy kontekst kalendarza.
 
 ## Granice
 
 Brak automatycznej rezerwacji i akceptacji propozycji, brak zmian w historii jazd, brak automatycznych grantów, wysyłek SMS/e-mail/push, dostawców, produkcji i demo. Nie zmieniamy konfiguracji żadnej szkoły. PKK/PWPW pozostaje poza zakresem.
+
+
+## A17 — przekrojowa integralność grafiku i ICS
+
+Strefa `organizations.timezone` jest jedynym źródłem prawdy dla:
+- granic dat w eksporcie ICS i prywatnym kanale ICS,
+- lokalnych dni i godzin w seriach jazd cyklicznych,
+- generatora propozycji grafiku i generatora wolnych terminów,
+- ważności kategorii w wolnych slotach, waitliście i publikacji samoobsługowej,
+- widoków biura, instruktora i kursanta, w tym wniosków o termin.
+
+Wartości instants pozostają UTC/offset-aware w bazie. Zakresy dni są wyznaczane jako lokalna północ do następnej lokalnej północy, a dopiero potem konwertowane na UTC; doba może mieć 23, 24 lub 25 godzin. Klient nie może przekazywać własnej strefy jako autorytetu. Brak lub nieprawidłowa strefa organizacji blokuje operację zamiast używać domyślnej strefy urządzenia.
+
+Testy przekrojowe obejmują eksport w `America/Los_Angeles`, lokalne dni DST 23/25 h, powtarzaną godzinę jesienną, serię cykliczną w strefie innej niż Warszawa, listę kursanta i uprawnienia/izolację tenantów. Dodatkowe dowody przeglądarkowe i pełne bramki CI pozostają warunkiem zamknięcia A17.

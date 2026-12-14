@@ -48,9 +48,10 @@ final class LearnerSlotPublicationPreflight
             throw ResourceDomainException::conflict('Only an available unbooked slot can be offered to learners.');
         }
 
-        $start = CarbonImmutable::parse((string) $slot->starts_at)->setTimezone('Europe/Warsaw');
-        $end = CarbonImmutable::parse((string) $slot->ends_at)->setTimezone('Europe/Warsaw');
-        if ($start->lessThanOrEqualTo(CarbonImmutable::now('Europe/Warsaw'))
+        $timezone = CalendarOrganizationTimezone::forOrganization($actor['organization_id']);
+        $start = CarbonImmutable::parse((string) $slot->starts_at)->setTimezone($timezone);
+        $end = CarbonImmutable::parse((string) $slot->ends_at)->setTimezone($timezone);
+        if ($start->lessThanOrEqualTo(CarbonImmutable::now('UTC')->setTimezone($timezone))
             || $end->lessThanOrEqualTo($start)
             || (int) $start->second !== 0 || (int) $end->second !== 0
             || (int) $start->micro !== 0 || (int) $end->micro !== 0) {

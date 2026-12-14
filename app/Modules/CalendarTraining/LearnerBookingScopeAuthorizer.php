@@ -97,20 +97,25 @@ final class LearnerBookingScopeAuthorizer
 
         $query = $this->eligibleCourses($userId)
             ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
-            ->select(['c.id', 'o.name as school_name', 'd.code as driving_category_code', 'c.training_type', 'c.started_at'])
+            ->select(['c.id', 'c.organization_id', 'o.name as school_name', 'd.code as driving_category_code', 'c.training_type', 'c.started_at'])
             ->distinct();
         if ($after !== null) {
             $query->where('c.id', '>', $after);
         }
 
         $rows = $query->orderBy('c.id')->limit($limit + 1)->get();
-        $items = array_values($rows->take($limit)->map(static fn (\stdClass $row): array => [
-            'id' => (string) $row->id,
-            'school_name' => (string) $row->school_name,
-            'driving_category_code' => (string) $row->driving_category_code,
-            'training_type' => (string) $row->training_type,
-            'started_at' => CarbonImmutable::parse((string) $row->started_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
-        ])->all());
+        $items = array_values($rows->take($limit)->map(static function (\stdClass $row): array {
+            $timezone = CalendarOrganizationTimezone::forOrganization((string) $row->organization_id);
+
+            return [
+                'id' => (string) $row->id,
+                'school_name' => (string) $row->school_name,
+                'driving_category_code' => (string) $row->driving_category_code,
+                'training_type' => (string) $row->training_type,
+                'timezone' => $timezone,
+                'started_at' => CarbonImmutable::parse((string) $row->started_at)->setTimezone($timezone)->toIso8601String(),
+            ];
+        })->all());
 
         return [
             'items' => $items,
@@ -162,6 +167,7 @@ SQL);
             throw new ResourceDomainException('LEARNER_BOOKING_UNAVAILABLE', 503, 'Learner booking schema is not available.');
         }
 
+        $timezone = CalendarOrganizationTimezone::forOrganization($actor['organization_id']);
         $query = $this->eligibleCourses($actor['user_id'])
             ->join('learner_booking_course_bindings as b', function ($join): void {
                 $join->on('b.organization_id', '=', 'c.organization_id')
@@ -183,9 +189,9 @@ SQL);
         }
 
         $rows = $query->orderBy('sl.id')->limit($limit + 1)->get();
-        $items = array_values($rows->take($limit)->map(static function (\stdClass $row): array {
-            $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
-            $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
+        $items = array_values($rows->take($limit)->map(static function (\stdClass $row) use ($timezone): array {
+            $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone($timezone);
+            $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone($timezone);
 
             return [
                 'id' => (string) $row->slot_id,
@@ -196,7 +202,7 @@ SQL);
                 'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
                 'slot_version' => (int) $row->version,
                 'status' => (string) $row->status,
-                'created_at' => CarbonImmutable::parse((string) $row->created_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
+                'created_at' => CarbonImmutable::parse((string) $row->created_at)->setTimezone($timezone)->toIso8601String(),
             ];
         })->all());
 
@@ -215,7 +221,8 @@ SQL);
     public function listUpcomingPracticalSessions(string $sessionId, string $frameworkSessionId, string $courseId): array
     {
         $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
-        $from = CarbonImmutable::now('Europe/Warsaw');
+        $timezone = CalendarOrganizationTimezone::forOrganization($actor['organization_id']);
+        $from = CarbonImmutable::now('UTC')->setTimezone($timezone);
         $to = $from->addDays(30);
 
         // Repeat current ownership and lifecycle predicates in the projection,
@@ -240,12 +247,14 @@ SQL);
             ->get();
 
         return [
-            'items' => array_values($rows->take(100)->map(static fn (\stdClass $row): array => [
-                'id' => (string) $row->id,
-                'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
-                'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
-                'duration_minutes' => (int) $row->duration_minutes,
-            ])->all()),
+            'items' => array_values($rows->take(100)->map(static function (\stdClass $row) use ($timezone): array {
+                return [
+                    'id' => (string) $row->id,
+                    'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->setTimezone($timezone)->toIso8601String(),
+                    'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->setTimezone($timezone)->toIso8601String(),
+                    'duration_minutes' => (int) $row->duration_minutes,
+                ];
+            })->all()),
             'truncated' => $rows->count() > 100,
         ];
     }
@@ -303,7 +312,8 @@ SQL);
             throw new ResourceDomainException('LEARNER_PUBLICATION_UNAVAILABLE', 503, 'Learner publication schema is not available.');
         }
 
-        $from = CarbonImmutable::now('Europe/Warsaw');
+        $timezone = CalendarOrganizationTimezone::forOrganization($actor['organization_id']);
+        $from = CarbonImmutable::now('UTC')->setTimezone($timezone);
         $to = $from->addDays(30);
 
         // A single statement rechecks ownership, durable session, category and
@@ -347,8 +357,8 @@ SQL);
             ->whereColumn('sl.ends_at', '>', 'sl.starts_at')
             ->whereRaw("sl.starts_at = date_trunc('minute', sl.starts_at) AND sl.ends_at = date_trunc('minute', sl.ends_at)")
             ->where('d.active', true)
-            ->whereRaw("(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
-            ->whereRaw("(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE 'Europe/Warsaw')::date)")
+            ->whereRaw('(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE ?)::date)', [$timezone])
+            ->whereRaw('(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE ?)::date)', [$timezone])
             ->whereExists(function (Builder $query): void {
                 $query->selectRaw('1')->from('staff_profiles as staff')
                     ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')
@@ -389,14 +399,15 @@ SQL);
                             ->orWhereColumn('cl.location_id', 'sl.location_id');
                     });
             })
-            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at']);
+            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at', 'c.organization_id']);
     }
 
     /** @return array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int} */
     private function presentPublishedSlot(\stdClass $row): array
     {
-        $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
-        $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
+        $timezone = CalendarOrganizationTimezone::forOrganization((string) $row->organization_id);
+        $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone($timezone);
+        $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone($timezone);
 
         return [
             'publication_id' => (string) $row->publication_id,

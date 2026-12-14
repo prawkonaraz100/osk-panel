@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\ResourcesCore\VehicleService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -326,5 +327,24 @@ final class CalendarImportantDateProjectionCoreTest extends TestCase
             ],
             (string) Str::uuid7(),
         );
+    }
+
+    public function test_all_day_document_projection_uses_organization_local_midnight_and_23_25_hour_days(): void
+    {
+        $actor = $this->actorWithCalendar();
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $this->createStaff($actor, ['card_valid_until' => '2027-03-14']);
+        $this->createStaff($actor, ['card_valid_until' => '2027-11-07']);
+        $response = $this->importantDates($actor['session_id'])->assertOk()->assertJsonCount(2);
+        $items = collect($response->json())->keyBy('source_date');
+
+        $spring = $items->get('2027-03-14');
+        $autumn = $items->get('2027-11-07');
+        $this->assertSame('2027-03-14T00:00:00-08:00', $spring['starts_at']);
+        $this->assertSame('2027-03-15T00:00:00-07:00', $spring['ends_at']);
+        $this->assertSame(23, intdiv(CarbonImmutable::parse($spring['ends_at'])->getTimestamp() - CarbonImmutable::parse($spring['starts_at'])->getTimestamp(), 3600));
+        $this->assertSame('2027-11-07T00:00:00-07:00', $autumn['starts_at']);
+        $this->assertSame('2027-11-08T00:00:00-08:00', $autumn['ends_at']);
+        $this->assertSame(25, intdiv(CarbonImmutable::parse($autumn['ends_at'])->getTimestamp() - CarbonImmutable::parse($autumn['starts_at'])->getTimestamp(), 3600));
     }
 }

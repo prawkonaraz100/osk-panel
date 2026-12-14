@@ -7,7 +7,7 @@ Biuro OSK może wygenerować zestaw propozycji praktycznych jazd dla aktywnego k
 ## Przebieg
 
 1. Operator wybiera kursanta, aktywny kurs, instruktora, zakres do 14 dni, czas jazdy, krok propozycji i opcjonalne zasoby.
-2. Serwer odczytuje tygodniowe przedziały instruktora w strefie Europe/Warsaw i tworzy ograniczoną listę kandydatów.
+2. Serwer odczytuje tygodniowe przedziały instruktora w strefie IANA aktywnej organizacji i tworzy ograniczoną listę kandydatów.
 3. Każdy kandydat otrzymuje wynik konfliktów dla wspólnych claims, nieobecności instruktora i opublikowanych wolnych terminów dostępności.
 4. Podgląd jest tymczasowy i podpisany szyfrowanym tokenem powiązanym z sesją, członkostwem i organizacją. Token wygasa po 20 minutach.
 5. Biuro wybiera do 12 niekolidujących propozycji i jawnie zatwierdza zapis.

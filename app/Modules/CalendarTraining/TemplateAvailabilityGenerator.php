@@ -21,7 +21,7 @@ final class TemplateAvailabilityGenerator
     public function generate(string $sessionId, string $instructorId, array $input, string $requestId): array
     {
         $actor = $this->scope->requireCreate($sessionId, $instructorId);
-        $zone = 'Europe/Warsaw';
+        $zone = CalendarOrganizationTimezone::forOrganization($actor['organization_id']);
         $from = CarbonImmutable::parse($input['from'], $zone)->startOfDay();
         $to = CarbonImmutable::parse($input['to'], $zone)->startOfDay();
         $duration = $input['duration_minutes'];

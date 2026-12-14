@@ -8,7 +8,7 @@ type Instructor = { id: string; first_name: string; last_name: string }
 type Vehicle = { id: string; make: string; model: string; registration_number: string }
 type Location = { id: string; name: string }
 
-defineProps<{ instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[] }>()
+const props = defineProps<{ instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; organizationTimezone: string }>()
 const emit = defineEmits<{ busy: [value: boolean]; changed: [] }>()
 const instructorId = ref('')
 const loadedId = ref('')
@@ -126,7 +126,7 @@ async function generate(): Promise<void> {
     data-testid="weekly-template-editor"
   >
     <h3>Grafik tygodniowy instruktora</h3>
-    <p>Godziny w strefie Europe/Warsaw. Zapis grafiku nie tworzy terminów ani ofert dla kursantów.</p>
+    <p>Godziny w strefie {{ props.organizationTimezone }}. Zapis grafiku nie tworzy terminów ani ofert dla kursantów.</p>
     <label>
       Instruktor grafiku
       <select

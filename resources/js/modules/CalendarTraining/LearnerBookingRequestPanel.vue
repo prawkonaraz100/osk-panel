@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type RequestItem = {
@@ -17,6 +17,7 @@ type RequestItem = {
   decided_at: string | null
 }
 
+const props = defineProps<{ organizationTimezone: string }>()
 const items = ref<RequestItem[]>([])
 const loading = ref(false)
 const savingId = ref('')
@@ -25,7 +26,7 @@ const stale = ref(false)
 const visible = ref(true)
 const conflictMessage = ref('')
 const pendingDecision = ref<{ id: string; decision: 'approve' | 'reject'; version: number; key: string; reason: string } | null>(null)
-const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+const dateFormat = computed(() => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.organizationTimezone }))
 
 function describe(caught: unknown): string {
   if (caught instanceof ApiError && caught.status === 403) return 'Brak jawnego uprawnienia do rozpatrywania wniosków.'

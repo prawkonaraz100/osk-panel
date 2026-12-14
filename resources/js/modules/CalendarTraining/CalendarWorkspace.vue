@@ -85,7 +85,7 @@ type EventForm = {
   custom_meeting_place: string
 }
 
-const organizationTimezone = ref('Europe/Warsaw')
+const organizationTimezone = ref('UTC')
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
 const loading = ref(false)
@@ -1048,8 +1048,8 @@ function handleError(caught: unknown): void {
       </button>
     </div>
 
-    <LearnerBookingRequestPanel />
-    <CalendarWaitlistPanel />
+    <LearnerBookingRequestPanel :organization-timezone="organizationTimezone" />
+    <CalendarWaitlistPanel :organization-timezone="organizationTimezone" />
 
     <section
       v-if="exportOpen"
@@ -1123,6 +1123,7 @@ function handleError(caught: unknown): void {
     <AvailabilityPanel
       v-if="availabilityOpen"
       :initial-month="dateKey(cursor).slice(0, 7)"
+      :organization-timezone="organizationTimezone"
       @changed="loadEvents"
       @close="availabilityOpen = false"
     />
@@ -1549,7 +1550,7 @@ function handleError(caught: unknown): void {
               <span class="section-kicker">Plan kursanta</span>
               <h2>{{ selectedStudentLabel || 'Wybierz kursanta' }}</h2>
               <p v-if="selectedStudentLabel">
-                Tydzień · {{ periodLabel }} · Europe/Warsaw
+                Tydzień · {{ periodLabel }} · {{ organizationTimezone }}
               </p>
               <p v-else>
                 Wybierz kursanta z filtra nad kalendarzem, aby zobaczyć jego plan jazd i wydarzeń.
@@ -1804,7 +1805,7 @@ function handleError(caught: unknown): void {
           <h2 id="daily-plan-title">
             Plan dnia · {{ dailyPlanDateLabel }}
           </h2>
-          <small>Strefa czasowa: Europe/Warsaw · {{ dailyPlanEvents.length }} wpisów</small>
+          <small>Strefa czasowa: {{ organizationTimezone }} · {{ dailyPlanEvents.length }} wpisów</small>
         </div>
         <div class="daily-plan-actions">
           <button
@@ -1868,6 +1869,7 @@ function handleError(caught: unknown): void {
     </section>
 
     <DrivingScheduleProposalPanel
+      :organization-timezone="organizationTimezone"
       :students="students"
       :instructors="staff"
       :vehicles="vehicles"
@@ -1877,6 +1879,7 @@ function handleError(caught: unknown): void {
     />
 
     <RecurringDrivingLessonSeriesEditor
+      :organization-timezone="organizationTimezone"
       :students="students"
       :instructors="staff"
       :vehicles="vehicles"
@@ -1887,6 +1890,7 @@ function handleError(caught: unknown): void {
     <CalendarLessonEditor
       v-if="editingLesson"
       :key="editingLesson.source_id"
+      :organization-timezone="organizationTimezone"
       :lesson="editingLesson"
       :students="students"
       :staff="staff"
@@ -1900,6 +1904,7 @@ function handleError(caught: unknown): void {
     <TrainingSessionDrawer
       v-if="selectedLesson"
       :key="selectedLesson.source_id"
+      :organization-timezone="organizationTimezone"
       :session-id="selectedLesson.source_id"
       :title="eventLabel(selectedLesson)"
       :details="eventDetails(selectedLesson)"

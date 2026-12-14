@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -54,9 +55,10 @@ final class InstructorAbsenceService
         if (count($intervals) > 100) {
             throw ResourceDomainException::rule('At most 100 absence intervals are allowed.');
         }
+        $timezone = (string) DB::table('organizations')->where('id', $snapshot['organization_id'])->value('timezone');
         foreach ($intervals as &$interval) {
-            $start = CarbonImmutable::parse($interval['starts_at'])->utc();
-            $end = CarbonImmutable::parse($interval['ends_at'])->utc();
+            $start = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($interval['starts_at'], $timezone))->utc();
+            $end = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($interval['ends_at'], $timezone))->utc();
             if ($start >= $end) {
                 throw ResourceDomainException::rule('An absence requires a positive interval.');
             }

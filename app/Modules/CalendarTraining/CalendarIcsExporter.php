@@ -11,14 +11,15 @@ final class CalendarIcsExporter
 
     public function export(string $sessionId, string $from, string $to, ?string $staffId): string
     {
-        $start = CarbonImmutable::parse($from, 'Europe/Warsaw')->startOfDay();
-        $end = CarbonImmutable::parse($to, 'Europe/Warsaw')->startOfDay()->addDay();
+        $timezone = $this->calendar->context($sessionId)['timezone'];
+        $start = CarbonImmutable::parse($from, $timezone)->startOfDay();
+        $end = CarbonImmutable::parse($to, $timezone)->startOfDay()->addDay();
         if ($end <= $start || $end > $start->addDays(93)) {
             throw ResourceDomainException::rule('Select a calendar range of 1–93 days.');
         }
         $events = $this->calendar->list($sessionId, [
-            'from' => $start->toIso8601String(),
-            'to' => $end->toIso8601String(),
+            'from' => $start->utc()->toIso8601String(),
+            'to' => $end->utc()->toIso8601String(),
             'staff_id' => $staffId,
             'event_type' => ['general_event', 'driving_lesson'],
         ]);

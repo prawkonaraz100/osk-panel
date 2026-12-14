@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
-import { localMinute, warsawInstant } from './warsawTime'
+import { localMinute, zonedInstant } from './warsawTime'
 import LearnerPublicationPanel from './LearnerPublicationPanel.vue'
 import WeeklyTemplateEditor from './WeeklyTemplateEditor.vue'
 import InstructorAbsenceEditor from './InstructorAbsenceEditor.vue'
@@ -26,7 +26,7 @@ type Course = { id: string; driving_category_code: string; training_type: string
 type Page<T> = { data: T[]; meta: { last_page: number } }
 type SlotForm = { instructor_id: string; vehicle_id: string; location_id: string; starts_at: string; ends_at: string }
 
-const props = defineProps<{ initialMonth: string }>()
+const props = defineProps<{ initialMonth: string; organizationTimezone: string }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const root = '/api/v1/availability-slots'
 const month = ref(props.initialMonth)
@@ -88,7 +88,7 @@ const current = computed(() => {
 })
 function slotDateKey(value: string): string {
   return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: props.organizationTimezone, year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date(value))
 }
 const visibleSlots = computed(() => slots.value.filter(slot =>
@@ -120,7 +120,7 @@ function emptyForm(): SlotForm {
   return { instructor_id: '', vehicle_id: '', location_id: '', starts_at: month.value + '-01T09:00', ends_at: month.value + '-01T10:00' }
 }
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(value))
 }
 function personLabel(person: Person): string {
   return person.first_name + ' ' + person.last_name
@@ -209,8 +209,8 @@ async function refresh(): Promise<void> {
       || last.toISOString().slice(0, 10) !== rangeTo.value) throw new Error('Niepoprawna data w zakresie wyszukiwania')
     if ((last.getTime() - first.getTime()) / 86400000 > 89) throw new Error('Zakres wyszukiwania nie może przekraczać 90 dni')
     last.setUTCDate(last.getUTCDate() + 1)
-    const from = warsawInstant(rangeFrom.value + 'T00:00')
-    const to = warsawInstant(last.toISOString().slice(0, 10) + 'T00:00')
+    const from = zonedInstant(rangeFrom.value + 'T00:00', props.organizationTimezone)
+    const to = zonedInstant(last.toISOString().slice(0, 10) + 'T00:00', props.organizationTimezone)
     if (!from || !to) throw new Error('Niepoprawny zakres dat')
     const params = new URLSearchParams({ from, to })
     if (studentFilter.value) params.set('student_id', studentFilter.value)
@@ -275,7 +275,7 @@ function beginEdit(): void {
   if (!slot || slot.status !== 'available' || slot.training_session_id) return
   form.value = {
     instructor_id: slot.instructor_id ?? '', vehicle_id: slot.vehicle_id ?? '', location_id: slot.location_id ?? '',
-    starts_at: localMinute(slot.starts_at), ends_at: localMinute(slot.ends_at),
+    starts_at: localMinute(slot.starts_at, props.organizationTimezone), ends_at: localMinute(slot.ends_at, props.organizationTimezone),
   }
   mode.value = 'edit'
 }
@@ -329,10 +329,10 @@ async function saveSlot(): Promise<void> {
   if (mode.value !== 'create' && mode.value !== 'edit') return
   const slot = mode.value === 'edit' ? selected.value : null
   if (mode.value === 'edit' && (!slot || slotStatus(slot) !== 'available')) return
-  const start = slot && form.value.starts_at === localMinute(slot.starts_at) ? slot.starts_at : warsawInstant(form.value.starts_at)
-  const end = slot && form.value.ends_at === localMinute(slot.ends_at) ? slot.ends_at : warsawInstant(form.value.ends_at)
+  const start = slot && form.value.starts_at === localMinute(slot.starts_at, props.organizationTimezone) ? slot.starts_at : zonedInstant(form.value.starts_at, props.organizationTimezone)
+  const end = slot && form.value.ends_at === localMinute(slot.ends_at, props.organizationTimezone) ? slot.ends_at : zonedInstant(form.value.ends_at, props.organizationTimezone)
   if (!start || !end || new Date(end) <= new Date(start) || !form.value.instructor_id) {
-    error.value = 'Wskaż instruktora i poprawny, jednoznaczny przedział czasu w strefie Europe/Warsaw.'
+    error.value = 'Wskaż instruktora i poprawny, jednoznaczny przedział czasu w strefie czasowej szkoły.'
     return
   }
   if (!slot && !form.value.starts_at.startsWith(month.value + '-')) {
@@ -418,7 +418,7 @@ onMounted(() => {
     <header class="availability-heading">
       <div>
         <h2>Dostępność i rezerwacje</h2>
-        <p>Terminy instruktora · czas polski (Europe/Warsaw)</p>
+        <p>Terminy instruktora · czas lokalny szkoły ({{ props.organizationTimezone }})</p>
       </div>
       <button
         type="button"
@@ -439,6 +439,7 @@ onMounted(() => {
     </button>
     <WeeklyTemplateEditor
       v-if="templateOpen"
+      :organization-timezone="props.organizationTimezone"
       :instructors="instructors"
       :vehicles="vehicles"
       :locations="locations"
@@ -455,6 +456,7 @@ onMounted(() => {
     </button>
     <InstructorAbsenceEditor
       v-if="absenceOpen"
+      :organization-timezone="props.organizationTimezone"
       :instructors="instructors"
       :disabled="slotBusy || publicationBusy || templateBusy"
       @busy="absenceBusy = $event"

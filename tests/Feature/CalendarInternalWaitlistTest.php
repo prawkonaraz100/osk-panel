@@ -27,6 +27,37 @@ final class CalendarInternalWaitlistTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_waitlist_category_validity_uses_the_organizations_local_slot_date(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+        DB::table('driving_categories')->where('code', 'B')->update([
+            'valid_from' => '2026-09-11',
+        ]);
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+                'starts_at' => '2026-09-11T00:30:00Z',
+                'ends_at' => '2026-09-11T01:30:00Z',
+            ],
+            (string) Str::uuid7(),
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated();
+
+        $this->office($fixture['actor']['session_id'])
+            ->getJson('/api/v1/calendar/waitlist/'.$entry->json('id').'/suggestions')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'available']);
+    }
+
     public function test_office_waitlist_offer_does_not_book_until_explicit_acceptance(): void
     {
         $fixture = $this->fixture();
@@ -393,5 +424,35 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
 
         return compact('actor', 'instructor', 'student', 'course');
+    }
+
+    public function test_waitlist_wall_time_and_category_dates_use_organization_timezone(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $slot = app(AvailabilitySlotService::class)->create($fixture['actor']['session_id'], [
+            'instructor_id' => $fixture['instructor']['id'],
+            'starts_at' => '2026-09-11T10:00',
+            'ends_at' => '2026-09-11T11:00',
+        ], (string) Str::uuid7());
+        $created = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', [
+            'student_id' => $fixture['student']['id'],
+            'preferred_from' => '2026-09-11T09:00',
+            'preferred_until' => '2026-09-11T12:00',
+        ])->assertCreated();
+        $this->assertSame('2026-09-11T16:00:00+00:00', Carbon::parse($created->json('preferred_from'))->utc()->toIso8601String());
+        $this->assertSame('2026-09-11T19:00:00+00:00', Carbon::parse($created->json('preferred_until'))->utc()->toIso8601String());
+        $suggestions = $this->office($fixture['actor']['session_id'])
+            ->getJson('/api/v1/calendar/waitlist/'.$created->json('id').'/suggestions');
+        $suggestions->assertOk()->assertJsonPath('data.0.id', $slot['id']);
+        $this->assertSame('2026-09-11T17:00:00+00:00', Carbon::parse($slot['starts_at'])->utc()->toIso8601String());
+
+        $updated = $this->office($fixture['actor']['session_id'])
+            ->putJson('/api/v1/calendar/waitlist/'.$created->json('id'), [
+                'preferred_from' => '2026-09-11T10:00',
+                'preferred_until' => '2026-09-11T13:00',
+            ])->assertOk();
+        $this->assertSame('2026-09-11T17:00:00+00:00', Carbon::parse($updated->json('preferred_from'))->utc()->toIso8601String());
+        $this->assertSame('2026-09-11T20:00:00+00:00', Carbon::parse($updated->json('preferred_until'))->utc()->toIso8601String());
     }
 }

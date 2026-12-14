@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -24,10 +25,8 @@ final class CalendarEventService
     public function context(string $sessionId): array
     {
         $visibility = $this->scopeAuthorizer->visibility($sessionId);
-        $timezone = (string) DB::table('organizations')
-            ->where('id', $visibility['membership']['organization_id'])
-            ->value('timezone');
-        $now = CarbonImmutable::now($timezone);
+        $timezone = CalendarOrganizationTimezone::forOrganization($visibility['membership']['organization_id']);
+        $now = CarbonImmutable::now('UTC')->setTimezone($timezone);
 
         return [
             'timezone' => $timezone,
@@ -128,9 +127,10 @@ final class CalendarEventService
     public function create(string $sessionId, array $input, string $requestId): array
     {
         $snapshot = $this->scopeAuthorizer->visibility($sessionId)['membership'];
+        $timezone = CalendarOrganizationTimezone::forOrganization($snapshot['organization_id']);
 
-        return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId): array {
-            $normalized = $this->normalizeInput($input, null);
+        return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId, $timezone): array {
+            $normalized = $this->normalizeInput($input, null, $timezone);
             $actor = $this->scopeAuthorizer->requireCreate($sessionId, $normalized['instructor_id']);
             if ($actor['organization_id'] !== $snapshot['organization_id']) {
                 throw ResourceDomainException::notFound();
@@ -209,13 +209,14 @@ final class CalendarEventService
     public function update(string $sessionId, string $eventId, array $input, string $requestId, ?string $expectedTag): array
     {
         $membership = $this->scopeAuthorizer->visibility($sessionId)['membership'];
+        $timezone = CalendarOrganizationTimezone::forOrganization($membership['organization_id']);
 
-        return DB::transaction(function () use ($sessionId, $membership, $eventId, $input, $requestId, $expectedTag): array {
+        return DB::transaction(function () use ($sessionId, $membership, $eventId, $input, $requestId, $expectedTag, $timezone): array {
             $row = $this->lockedEvent($membership['organization_id'], $eventId);
             $this->assertManualEvent($row);
             $this->assertScheduled($row);
             $this->assertVersion($row, $expectedTag);
-            $normalized = $this->normalizeInput($input, $row);
+            $normalized = $this->normalizeInput($input, $row, $timezone);
             $actor = $this->scopeAuthorizer->requireManageTarget($sessionId, $row, $normalized['instructor_id']);
             $this->assertResources($actor['organization_id'], $normalized);
 
@@ -386,7 +387,7 @@ final class CalendarEventService
      * @param  array<string,mixed>  $input
      * @return array{name:?string,starts_at:string,ends_at:string,student_id:?string,instructor_id:?string,vehicle_id:?string,location_id:?string,custom_meeting_place:?string}
      */
-    private function normalizeInput(array $input, ?\stdClass $current): array
+    private function normalizeInput(array $input, ?\stdClass $current, string $timezone): array
     {
         $eventType = array_key_exists('event_type', $input)
             ? (string) $input['event_type']
@@ -397,7 +398,7 @@ final class CalendarEventService
 
         $startsAt = array_key_exists('starts_at', $input) ? (string) $input['starts_at'] : (string) $current?->starts_at;
         $endsAt = array_key_exists('ends_at', $input) ? (string) $input['ends_at'] : (string) $current?->ends_at;
-        [$startsAt, $endsAt] = $this->interval($startsAt, $endsAt);
+        [$startsAt, $endsAt] = $this->interval($startsAt, $endsAt, $timezone);
 
         $locationId = array_key_exists('location_id', $input)
             ? $this->nullableUuid($input['location_id'])
@@ -422,11 +423,11 @@ final class CalendarEventService
     }
 
     /** @return array{0:string,1:string} */
-    private function interval(string $rawStart, string $rawEnd): array
+    private function interval(string $rawStart, string $rawEnd, string $timezone): array
     {
         try {
-            $start = CarbonImmutable::parse($rawStart);
-            $end = CarbonImmutable::parse($rawEnd);
+            $start = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($rawStart, $timezone));
+            $end = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($rawEnd, $timezone));
         } catch (\Throwable) {
             throw ResourceDomainException::rule('Calendar event times must be valid date-time values.');
         }

@@ -1,26 +1,36 @@
-const formatter = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
-
-export function localMinute(value: string): string {
-  return formatter.format(new Date(value)).replace(' ', 'T')
+export function localMinute(value: string, timezone: string): string {
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(new Date(value)).replace(' ', 'T')
 }
-// A Warsaw civil minute may occur zero times (spring) or twice (autumn).
-// Reject either case instead of silently shifting the user's chosen time.
-export function warsawInstant(value: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null
-  const civil = new Date(value + ':00Z').getTime()
-  if (!Number.isFinite(civil)) return null
-  const candidates = [60, 120].map(offset => new Date(civil - offset * 60_000))
-    .filter(candidate => localMinute(candidate.toISOString()) === value)
-  if (candidates.length !== 1) return null
 
-  const instant = candidates[0]
-  const offsetMinutes = Math.round((civil - instant.getTime()) / 60_000)
-  const sign = offsetMinutes >= 0 ? '+' : '-'
-  const absoluteOffset = Math.abs(offsetMinutes)
-  const offsetHours = String(Math.floor(absoluteOffset / 60)).padStart(2, '0')
-  const offsetRemainder = String(absoluteOffset % 60).padStart(2, '0')
-
-  return value + ':00' + sign + offsetHours + ':' + offsetRemainder
+// Convert an organization-local civil minute to one UTC instant. A DST gap
+// has no candidates and a repeated fall-back minute has two; both fail closed.
+export function zonedInstant(value: string, timezone: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
+  if (!match) return null
+  const [year, month, day, hour, minute] = match.slice(1).map(Number)
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null
+  const target = Date.UTC(year, month - 1, day, hour, minute)
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  const offsets = new Set<number>()
+  for (const delta of [-36, -12, 0, 12, 36]) {
+    const sample = target + delta * 60 * 60_000
+    const values = formatter.formatToParts(new Date(sample))
+    const part = (type: string): number => Number(values.find(item => item.type === type)?.value ?? NaN)
+    offsets.add(Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute')) - sample)
+  }
+  const candidates = [...offsets].map(offset => target - offset)
+    .filter((candidate, index, all) => all.indexOf(candidate) === index)
+    .filter(candidate => {
+      const values = formatter.formatToParts(new Date(candidate))
+      const part = (type: string): string => values.find(item => item.type === type)?.value ?? ''
+      return part('year') === match[1] && part('month') === match[2] && part('day') === match[3]
+        && part('hour') === match[4] && part('minute') === match[5]
+    })
+  return candidates.length === 1 ? new Date(candidates[0]).toISOString() : null
 }

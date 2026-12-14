@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
-import { warsawInstant } from './warsawTime'
+import { zonedInstant } from './warsawTime'
 
 type CourseOption = {
   id: string
@@ -37,10 +37,24 @@ const planningBlocked = ref(false)
 const planError = ref('')
 const notice = ref('')
 const form = ref({ instructor_id: '', location_id: '', starts_at: '', ends_at: '' })
+const organizationTimezone = ref('UTC')
+const timezoneReady = ref(false)
 const selectedCourse = computed(() => props.courses.find(course => course.id === courseId.value))
 const readOnly = computed(() => props.archived || Boolean(selectedCourse.value?.cancelled_at) || selectedCourse.value?.training_stage === 'training_completed')
-const canPlan = computed(() => Boolean(selectedCourse.value) && !readOnly.value && !loading.value && !error.value && loadedCourseId.value === courseId.value && !planningBlocked.value && !planningBusy.value && !selected.value && props.instructors.length > 0)
+const canPlan = computed(() => Boolean(selectedCourse.value) && !readOnly.value && !loading.value && !error.value && loadedCourseId.value === courseId.value && timezoneReady.value && !planningBlocked.value && !planningBusy.value && !selected.value && props.instructors.length > 0)
 let requestVersion = 0
+
+onMounted(async () => {
+  try {
+    const { data } = await api<{ timezone: string; as_of: string }>('/api/v1/calendar/context')
+    new Intl.DateTimeFormat('en', { timeZone: data.timezone }).format(new Date(data.as_of))
+    organizationTimezone.value = data.timezone
+    timezoneReady.value = true
+  } catch {
+    planError.value = 'Nie udało się potwierdzić strefy czasowej szkoły. Planowanie pozostaje zablokowane.'
+    planningBlocked.value = true
+  }
+})
 
 watch(() => props.courses, courses => {
   if (!courses.some(course => course.id === courseId.value)) {
@@ -103,10 +117,10 @@ function beginPlan(): void {
 
 async function savePlan(): Promise<void> {
   if (!planning.value || !canPlan.value) return
-  const start = warsawInstant(form.value.starts_at)
-  const end = warsawInstant(form.value.ends_at)
+  const start = zonedInstant(form.value.starts_at, organizationTimezone.value)
+  const end = zonedInstant(form.value.ends_at, organizationTimezone.value)
   if (!start || !end || new Date(end) <= new Date(start)) {
-    planError.value = 'Podaj poprawny, jednoznaczny przedział czasu w strefie Europe/Warsaw.'
+    planError.value = 'Podaj poprawny, jednoznaczny przedział czasu w strefie czasowej szkoły.'
     return
   }
   if (!props.instructors.some(item => item.id === form.value.instructor_id)
@@ -151,7 +165,7 @@ async function savePlan(): Promise<void> {
 }
 
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: organizationTimezone.value }).format(new Date(value))
 }
 
 function statusLabel(status: string): string {
@@ -226,7 +240,7 @@ function statusLabel(status: string): string {
         @submit.prevent="savePlan"
       >
         <fieldset :disabled="!canPlan">
-          <legend>Indywidualna sesja · czas polski (Europe/Warsaw)</legend>
+          <legend>Indywidualna sesja · czas lokalny szkoły ({{ organizationTimezone }})</legend>
           <label>
             Instruktor sesji
             <select
@@ -340,6 +354,7 @@ function statusLabel(status: string): string {
     <TrainingSessionDrawer
       v-if="selected"
       :key="selected.id"
+      :organization-timezone="organizationTimezone"
       :session-id="selected.id"
       session-type="theory"
       title="Sesja teorii"
