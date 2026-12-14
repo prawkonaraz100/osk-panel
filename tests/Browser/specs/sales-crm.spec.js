@@ -11,6 +11,16 @@ function responseFor(page, path, method = 'GET') {
   )
 }
 
+async function useSimulatedServerClock(page) {
+  await page.route(/\/api\/v1\/sales\/leads(?:\?.*)?$/, async route => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    const body = await response.json()
+    body.meta.as_of = new Date(await page.evaluate(() => Date.now())).toISOString()
+    await route.fulfill({ response, json: body })
+  })
+}
+
 async function registerOwner(page) {
   const suffix = randomBytes(6).toString('hex')
   const email = 'browser-sales-crm-' + suffix + '@example.test'
@@ -893,6 +903,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   const before = await page.evaluate(() => new Date('2030-01-15T11:58:00').getTime())
   await page.clock.install({ time: before })
+  await useSimulatedServerClock(page)
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
   await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1213,6 +1224,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-01-15T23:56:00+01:00') })
+    await useSimulatedServerClock(page)
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1248,6 +1260,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-03-30T23:57:00+01:00') })
+    await useSimulatedServerClock(page)
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1292,6 +1305,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-03-30T23:57:00+01:00') })
+    await useSimulatedServerClock(page)
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1345,6 +1359,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-01-15T12:00:00+01:00') })
+    await useSimulatedServerClock(page)
     const members = [{ id: 'a', label: 'Anna Testowa' }, { id: 'b', label: 'Jan Testowy' }]
     await page.route('**/api/v1/sales/members', route => route.fulfill({ json: { data: members } }))
     const data = [
