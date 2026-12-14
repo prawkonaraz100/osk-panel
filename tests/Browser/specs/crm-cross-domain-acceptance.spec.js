@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+
+const root = new URL('../../..', import.meta.url).pathname
 import { expect, test } from '@playwright/test'
 
 function responseFor(page, path, method = 'GET') {
@@ -111,7 +113,7 @@ async function expectKeyboardFocusVisible(page) {
 
 test('CRM cross-domain operator screens remain navigable by keyboard without viewport overflow', async ({ page }) => {
   const ownerEmail = await registerOwner(page)
-  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', ownerEmail], { cwd: process.cwd(), env: process.env })
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', ownerEmail], { cwd: root, env: process.env })
   const instructorId = await createInstructor(page, 'instructor-crm-acceptance@example.test')
   const { studentId, courseId } = await createStudentWithCourse(page, instructorId)
 
