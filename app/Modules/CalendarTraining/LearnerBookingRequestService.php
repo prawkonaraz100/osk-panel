@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -148,7 +149,7 @@ final class LearnerBookingRequestService
     ): array {
         $actor = app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId, $frameworkSessionId, $courseId);
         $this->requireSchema();
-        /** @var \Illuminate\Support\Collection<int, LearnerBookingRequestRow> $rows */
+        /** @var Collection<int, LearnerBookingRequestRow> $rows */
         $rows = DB::table('learner_booking_requests')->where('organization_id', $actor['organization_id'])
             ->where('student_id', $actor['student_id'])->where('course_enrollment_id', $courseId)
             ->orderByDesc('created_at')->limit(50)->get();
@@ -277,7 +278,7 @@ final class LearnerBookingRequestService
             $query->where('status', $status);
         }
 
-        /** @var \Illuminate\Support\Collection<int, LearnerBookingRequestRow> $rows */
+        /** @var Collection<int, LearnerBookingRequestRow> $rows */
         $rows = $query->orderBy('created_at')->limit(100)->get();
 
         return ['items' => $rows->map(fn ($row) => $this->present($row))->all()];
@@ -453,7 +454,7 @@ final class LearnerBookingRequestService
         });
     }
 
-    /** @param LearnerBookingRequestRow $request */
+    /** @param  LearnerBookingRequestRow  $request */
     private function requestCourseEligible(
         object $request,
     ): bool {
@@ -486,8 +487,8 @@ final class LearnerBookingRequestService
     }
 
     /**
-     * @param LearnerBookingRequestRow $request
-     * @param LearnerBookingSlotRow $slot
+     * @param  LearnerBookingRequestRow  $request
+     * @param  LearnerBookingSlotRow  $slot
      */
     private function requestResourcesEligible(
         object $request,
@@ -558,8 +559,8 @@ final class LearnerBookingRequestService
     }
 
     /**
-     * @param LearnerBookingRequestRow $request
-     * @param LearnerBookingSlotRow $slot
+     * @param  LearnerBookingRequestRow  $request
+     * @param  LearnerBookingSlotRow  $slot
      */
     private function requestHasClaimConflict(
         object $request,
@@ -585,8 +586,8 @@ final class LearnerBookingRequestService
     }
 
     /**
-     * @param LearnerBookingRequestRow $request
-     * @param LearnerBookingMembership $membership
+     * @param  LearnerBookingRequestRow  $request
+     * @param  LearnerBookingMembership  $membership
      * @return LearnerBookingCommandResult
      */
     private function transitionRequest(
@@ -762,7 +763,7 @@ final class LearnerBookingRequestService
     }
 
     /**
-     * @param LearnerBookingRequestRow $row
+     * @param  LearnerBookingRequestRow  $row
      * @return array<string, mixed>
      */
     private function present(object $row): array
