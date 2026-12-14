@@ -108,21 +108,21 @@ final class FoundationReferenceCatalogSeeder extends Seeder
             }
 
             foreach (self::AUDIT_POLICIES as $action => $validator) {
-                DB::table('audit_action_policy_revisions')->updateOrInsert(
-                    ['action' => $action, 'policy_version' => 1],
-                    [
-                        'payload_validator_code' => $validator,
-                        'before_payload_requirement' => 'required',
-                        'after_payload_requirement' => 'required',
-                        'reason_requirement' => 'optional',
-                        'policy_hash' => hash('sha256', $action.'|1|'.$validator),
-                        'created_at' => now(),
-                    ],
-                );
-                DB::table('audit_action_policy_currents')->updateOrInsert(
-                    ['action' => $action],
-                    ['policy_version' => 1, 'updated_at' => now()],
-                );
+                DB::table('audit_action_policy_revisions')->insertOrIgnore([
+                    'action' => $action,
+                    'policy_version' => 1,
+                    'payload_validator_code' => $validator,
+                    'before_payload_requirement' => 'required',
+                    'after_payload_requirement' => 'required',
+                    'reason_requirement' => 'optional',
+                    'policy_hash' => hash('sha256', $action.'|1|'.$validator),
+                    'created_at' => now(),
+                ]);
+                DB::table('audit_action_policy_currents')->insertOrIgnore([
+                    'action' => $action,
+                    'policy_version' => 1,
+                    'updated_at' => now(),
+                ]);
             }
         });
     }
