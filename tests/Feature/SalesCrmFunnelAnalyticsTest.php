@@ -45,7 +45,7 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
         $session = $actor['session_id'];
         $service = app(SalesLeadService::class);
         Carbon::setTestNow('2026-03-20T09:00:00Z');
-            CarbonImmutable::setTestNow('2026-03-20T09:00:00Z');
+        CarbonImmutable::setTestNow('2026-03-20T09:00:00Z');
         try {
             $lead = $service->create($session, [
                 'first_name' => 'Alicja', 'last_name' => 'Kohorta', 'phone' => '500100101',
