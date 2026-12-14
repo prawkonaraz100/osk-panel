@@ -8,7 +8,7 @@ export function localMinute(value: string, timezone: string): string {
 // Convert an organization-local civil minute to one UTC instant. A DST gap
 // has no candidates and a repeated fall-back minute has two; both fail closed.
 export function zonedInstant(value: string, timezone: string): string | null {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(value)
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
   if (!match) return null
   const [year, month, day, hour, minute] = match.slice(1).map(Number)
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null
