@@ -95,6 +95,10 @@ SQL);
     {
         self::guard('validate');
         DB::statement('LOCK TABLE learner_booking_requests, learner_booking_request_events IN ACCESS EXCLUSIVE MODE');
+        $actorKindLength = DB::selectOne("SELECT character_maximum_length FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='learner_booking_request_events' AND column_name='actor_kind'");
+        if ((int) ($actorKindLength->character_maximum_length ?? 0) !== 32) {
+            throw new LogicException('Learner booking request event actor_kind must support the full organization membership discriminator.');
+        }
         foreach (['learner_booking_requests_pkey', 'learner_booking_requests_org_id_key', 'learner_booking_requests_idempotency_key', 'learner_booking_requests_course_fk', 'learner_booking_requests_slot_fk', 'learner_booking_requests_publication_fk', 'learner_booking_requests_submitter_fk', 'learner_booking_requests_decider_fk'] as $constraint) {
             if (DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid='learner_booking_requests'::regclass AND conname=? AND convalidated", [$constraint]) === null) {
                 throw new LogicException('Learner booking request constraint missing or invalid: '.$constraint);
