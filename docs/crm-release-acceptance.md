@@ -33,6 +33,13 @@ CRM OSK jest procesem obejmującym co najmniej:
 
 Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar został odebrany. Zielone CI nie zastępuje testu operacyjnego, przeglądu prywatności ani potwierdzenia konfiguracji konkretnej szkoły.
 
+## Pakiet A17 — czas lokalny OSK (PR #358 w realizacji)
+
+- Kalendarz pobiera IANA timezone z autoryzowanego `/api/v1/calendar/context` i liczy granice okresów w czasie organizacji.
+- Daty i godziny wpisów są konwertowane z czasu cywilnego OSK do UTC; luka i powtórzenie DST są odrzucane.
+- Chromium w strefie `Pacific/Auckland` weryfikuje zakres miesiąca i tworzenie jazdy przy dacie urządzenia różnej od daty szkoły.
+- Pełne zamknięcie A17 wymaga jeszcze audytu wszystkich modułów używających dat/czasów, eksportu ICS i zadań CRM. PR #358 nie oznacza zamknięcia całej pozycji.
+
 ## Pakiet A19–A21
 
 - **A19 — dostępność i układ:** klawiatura, widoczny fokus, landmarki, dostępne nazwy, 320/768/1280 px, powiększenie 200%, długie wartości i komunikaty po błędach. Nowy test przeglądarkowy: `tests/Browser/specs/crm-cross-domain-acceptance.spec.js`.
