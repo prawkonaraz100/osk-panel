@@ -47,6 +47,22 @@ final class LearnerBookingRequestController
             ->header('Cache-Control','no-store');
     }
 
+
+    public function approve(Request $request, string $requestId): JsonResponse
+    {
+        $this->fields($request->all(), []);
+        $result = $this->requests->approve(
+            $this->staffSession($request),
+            $requestId,
+            $this->ifMatch($request),
+            $this->idempotencyKey($request),
+            (string) $request->attributes->get('request_id'),
+        );
+
+        return response()->json($result)->header('Cache-Control', 'no-store')
+            ->header('ETag', '"v'.(int) $result['version'].'"');
+    }
+
     public function reject(Request $request,string $requestId): JsonResponse
     {
         $input=$this->fields($request->all(),['reason']);
