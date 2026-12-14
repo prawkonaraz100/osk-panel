@@ -123,13 +123,14 @@ components:
     LearnerCourse:
       type: object
       additionalProperties: false
-      required: [id, school_name, driving_category_code, training_type, started_at]
+      required: [id, school_name, driving_category_code, training_type, started_at, timezone]
       properties:
         id: { type: string, format: uuid }
         school_name: { type: string }
         driving_category_code: { type: string }
         training_type: { type: string }
         started_at: { type: string, format: date-time }
+        timezone: { type: string, description: Active OSK IANA timezone used for all learner calendar projections. }
     LearnerOffer:
       type: object
       additionalProperties: false
