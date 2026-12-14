@@ -66,7 +66,6 @@ final class OrganizationLocalDateTimeTest extends TestCase
     }
 
     #[Test]
-
     public function it_rejects_nonexistent_and_ambiguous_wall_times_in_non_warsaw_zones(): void
     {
         try {
@@ -79,5 +78,4 @@ final class OrganizationLocalDateTimeTest extends TestCase
         $this->expectException(ValidationException::class);
         OrganizationLocalDateTime::toUtc('2026-11-01T01:30', 'America/Los_Angeles');
     }
-
 }
