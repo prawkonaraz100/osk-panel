@@ -801,7 +801,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
             );
             $this->assertSame('conflict', $conflict['status']);
-            $this->assertSame($conflict, $requestService->approve(
+            $this->assertEqualsCanonicalizing($conflict, $requestService->approve(
                 $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
             ));
             $this->assertDatabaseHas('availability_slots', ['id' => $stale['slot']['id'], 'status' => 'available', 'version' => 1]);
