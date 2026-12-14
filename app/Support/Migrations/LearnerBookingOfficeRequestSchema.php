@@ -68,7 +68,7 @@ CREATE TABLE learner_booking_request_events (
     to_status varchar(16) NOT NULL CHECK (to_status IN ('pending','approved','rejected','withdrawn','conflict')),
     request_version_before bigint NULL,
     request_version_after bigint NOT NULL CHECK (request_version_after > 0),
-    actor_kind varchar(16) NOT NULL CHECK (actor_kind IN ('learner','organization_membership')),
+    actor_kind varchar(32) NOT NULL CHECK (actor_kind IN ('learner','organization_membership')),
     actor_user_id uuid NOT NULL,
     actor_membership_id uuid NULL,
     reason varchar(500) NULL,
