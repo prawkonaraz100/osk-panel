@@ -2064,6 +2064,8 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   await page.getByLabel('Nazwisko', { exact: true }).fill('Prywatność')
   await page.getByLabel('Telefon', { exact: true }).fill('500777888')
   await page.getByLabel('E-mail', { exact: true }).fill('ewa.privacy@example.test')
+  await page.getByLabel('Źródło zapytania').fill('web')
+  await page.getByLabel('Kategoria prawa jazdy').selectOption({ label: 'B' })
   const created = responseFor(page, '/api/v1/sales/leads', 'POST')
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   const createdResponse = await created
