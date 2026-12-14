@@ -176,8 +176,9 @@ test('learner books and cancels a published slot through the real self-service U
   expect(await queue.json()).toMatchObject({ items: [{ id: request.id, status: 'pending', version: 1 }] })
 
   const approvePath = '/api/v1/calendar/learner-booking-requests/' + request.id + '/approve'
+  const officeCsrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const approvedResponse = await page.request.post(approvePath, {
-    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+    headers: { 'X-CSRF-TOKEN': officeCsrfToken, 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
   })
   expect(approvedResponse.status()).toBe(200)
   expect(await approvedResponse.json()).toMatchObject({ id: request.id, status: 'approved', version: 2 })
