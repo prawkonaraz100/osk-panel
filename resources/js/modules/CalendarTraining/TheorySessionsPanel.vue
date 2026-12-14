@@ -353,8 +353,8 @@ function statusLabel(status: string): string {
     </template>
     <TrainingSessionDrawer
       v-if="selected"
-      :organization-timezone="organizationTimezone"
       :key="selected.id"
+      :organization-timezone="organizationTimezone"
       :session-id="selected.id"
       session-type="theory"
       title="Sesja teorii"

@@ -1889,8 +1889,8 @@ function handleError(caught: unknown): void {
 
     <CalendarLessonEditor
       v-if="editingLesson"
-      :organization-timezone="organizationTimezone"
       :key="editingLesson.source_id"
+      :organization-timezone="organizationTimezone"
       :lesson="editingLesson"
       :students="students"
       :staff="staff"
@@ -1903,8 +1903,8 @@ function handleError(caught: unknown): void {
 
     <TrainingSessionDrawer
       v-if="selectedLesson"
-      :organization-timezone="organizationTimezone"
       :key="selectedLesson.source_id"
+      :organization-timezone="organizationTimezone"
       :session-id="selectedLesson.source_id"
       :title="eventLabel(selectedLesson)"
       :details="eventDetails(selectedLesson)"
