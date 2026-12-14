@@ -636,7 +636,9 @@ final class LearnerBookingRequestService
             ['fields' => ['status'], 'state' => 'pending'],
             ['fields' => ['status', 'version'], 'state' => $status],
         );
-        $body = $this->present(DB::table('learner_booking_requests')->where('id', $request->id)->firstOrFail());
+        /** @var LearnerBookingRequestRow $presentRow */
+        $presentRow = DB::table('learner_booking_requests')->where('id', $request->id)->firstOrFail();
+        $body = $this->present($presentRow);
 
         return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => (string) $request->id, 'body' => $body];
     }
