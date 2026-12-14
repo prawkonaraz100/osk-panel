@@ -250,11 +250,14 @@ final class FoundationSchema
 
         CalendarWaitlistSchema::ensureMigrated();
 
-        // Some focused feature suites build actors without calling reset().
-        // Keep the synthetic permission and resource catalogs available after
-        // every controlled schema bootstrap, not only after a full fixture reset.
-        app(FoundationReferenceCatalogSeeder::class)->run();
-        app(ResourceReferenceCatalogSeeder::class)->run();
+        // Focused feature suites may build actors without calling reset().
+        // Seed the permission catalog only when it is absent; the seeder also
+        // maintains append-only audit policy history and must not replay writes
+        // against an already initialized catalog.
+        if (Schema::hasTable('permissions')
+            && ! DB::table('permissions')->where('code', 'staff.permissions.manage')->exists()) {
+            app(FoundationReferenceCatalogSeeder::class)->run();
+        }
     }
 
     public static function ensureStudentProgressMigrated(): void
