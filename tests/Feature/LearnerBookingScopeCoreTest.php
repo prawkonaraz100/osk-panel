@@ -44,6 +44,21 @@ final class LearnerBookingScopeCoreTest extends TestCase
         FoundationSchema::reset();
     }
 
+    public function test_office_booking_request_queue_is_default_denied_for_owner_membership(): void
+    {
+        DB::beginTransaction();
+
+        try {
+            $actor = $this->actor();
+
+            $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->getJson('/api/v1/calendar/learner-booking-requests')
+                ->assertForbidden();
+        } finally {
+            DB::rollBack();
+        }
+    }
+
     public function test_learner_audit_actor_schema_rejects_mismatched_identity(): void
     {
         DB::beginTransaction();
