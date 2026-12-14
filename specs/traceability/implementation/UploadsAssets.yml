@@ -53,5 +53,5 @@ changed_scope:
     api_use_case: uploads.complete
     permission: current_active_membership_and_parent_domain_permission
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
-    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_reservation_cannot_be_completed_from_another_organization + Tests\\Feature\\UploadAssetRuntimeTest::test_expired_upload_reservation_is_rejected_and_its_temporary_object_is_removed
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_reservation_cannot_be_completed_from_another_organization + Tests\\Feature\\UploadAssetRuntimeTest::test_expired_upload_reservation_is_rejected_and_its_temporary_object_is_removed + Tests\\Feature\\UploadAssetRuntimeTest::test_upload_completion_revalidates_archived_parent_resource_scope
     status: IN_PROGRESS
