@@ -52,7 +52,8 @@ tables:
   sales_lead_privacy_holds:
     primary_key: id
     tenant_key: organization_id
-    append_only_events: true
+    state_table_with_audited_release: true
+    events_table: sales_lead_privacy_hold_events
     columns:
       - id
       - organization_id
@@ -68,6 +69,12 @@ tables:
       - hold_actor_same_organization
       - one_active_hold_per_lead
       - release_is_audited_state_change
+
+  sales_lead_privacy_hold_events:
+    primary_key: id
+    tenant_key: organization_id
+    append_only: true
+    columns: [id, organization_id, hold_id, event_type, actor_membership_id, reason_code, request_id, occurred_at]
 
 sales_leads_additions:
   - archive_reason_code_nullable
