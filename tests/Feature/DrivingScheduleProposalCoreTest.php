@@ -6,6 +6,7 @@ use App\Modules\CalendarTraining\CalendarDrivingLessonService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -46,6 +47,25 @@ final class DrivingScheduleProposalCoreTest extends TestCase
         $this->assertSame(1, DB::table('training_sessions')->count());
         $this->assertSame(2, DB::table('calendar_resource_claims')->count());
         $this->assertNotEmpty($response->json('proposal_token'));
+    }
+
+    public function test_preview_uses_the_non_warsaw_organizations_local_weekly_window(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+        $this->saveTemplate($fixture, [[
+            'day' => 5, 'start' => '08:00', 'end' => '12:00',
+        ]]);
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-schedule-proposals/preview', $this->payload($fixture));
+
+        $response->assertOk()->assertJsonPath('available_count', 4);
+        $candidate = $response->json('candidates.0');
+        $this->assertSame('2026-09-11T08:00:00-07:00', $candidate['starts_at']);
+        $this->assertSame('2026-09-11T09:00:00-07:00', $candidate['ends_at']);
     }
 
     public function test_only_explicit_acceptance_saves_selected_proposals_atomically(): void
