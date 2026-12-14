@@ -3,7 +3,7 @@
   "extension_id": "learner_booking_office_requests_v1",
   "source": {
     "authority_path": "specs/database/learner-booking-requests-migration-extension.yml",
-    "authority_git_blob": "77e7d183d5c3a6ec7899217b600a6e50f8edd4f7"
+    "authority_git_blob": "d1cbdacbc8108e14b4bbe3fc52779cbbb084a28b"
   },
   "preserved_extensions": {
     "learner_publication": {
