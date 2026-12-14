@@ -320,8 +320,29 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureLeadsMigrated(): void
+    {
+        $plan = app(Stage5SalesCrmLeadsMigrationPlan::class);
+        $plan->validate();
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            if (DB::table('migrations')->where('migration', $plan->phaseSteps($phase)[0]['migration_name'])->exists()) {
+                continue;
+            }
+            $exit = Artisan::call('migration:stage5:sales-crm:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException(Artisan::output());
+            }
+        }
+    }
+
     public static function ensureContactsMigrated(): void
     {
+        self::ensureLeadsMigrated();
         $plan = app(Stage5SalesCrmContactsMigrationPlan::class);
         $plan->validate();
         foreach (['preflight', 'expand', 'validate'] as $phase) {
