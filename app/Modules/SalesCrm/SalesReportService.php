@@ -120,8 +120,8 @@ final class SalesReportService
 
             $nextFollowUps = (clone $leads)->whereNotIn('status', ['enrolled', 'lost', 'withdrawn'])
                 ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at IS NULL AND NOT EXISTS (SELECT 1 FROM sales_lead_tasks t WHERE t.organization_id = sales_leads.organization_id AND t.sales_lead_id = sales_leads.id AND t.status = 'open')) AS unplanned")
-                ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at < ?::timestamptz) AS overdue", [$asOfUtc->toIso8601String()])
-                ->selectRaw("COUNT(*) FILTER (WHERE next_follow_up_at >= ?::timestamptz) AS upcoming", [$asOfUtc->toIso8601String()])
+                ->selectRaw('COUNT(*) FILTER (WHERE next_follow_up_at < ?::timestamptz) AS overdue', [$asOfUtc->toIso8601String()])
+                ->selectRaw('COUNT(*) FILTER (WHERE next_follow_up_at >= ?::timestamptz) AS upcoming', [$asOfUtc->toIso8601String()])
                 ->first();
 
             return [
