@@ -78,15 +78,15 @@ test('learner books and cancels a published slot through the real self-service U
   await page.goto('/login?return_url=%2Fmoje-jazdy')
   await page.getByLabel('Login lub e-mail').fill(fixture.login)
   await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
-  const blockedWorkspaceResponse = page.waitForResponse(response =>
-    new URL(response.url()).pathname === '/moje-jazdy' && response.request().resourceType() === 'document',
-  )
+  // Wait for the full document navigation, not merely the response headers:
+  // page.evaluate() must run only after the browser has committed the 404 document.
+  const blockedWorkspaceNavigation = page.waitForNavigation({ waitUntil: 'domcontentloaded' })
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
-  // Wait for the return_url document navigation (404 while the tenant switch is off)
-  // before evaluating in the new document context.
-  expect((await blockedWorkspaceResponse).status()).toBe(404)
+  const blockedWorkspaceDocument = await blockedWorkspaceNavigation
+  expect(blockedWorkspaceDocument?.status()).toBe(404)
+  await expect(page).toHaveURL(/\/moje-jazdy$/)
   const learnerReviewQueueStatus = await page.evaluate(async () => {
     const response = await fetch('/api/v1/calendar/learner-booking-requests', { credentials: 'same-origin' })
     return response.status
