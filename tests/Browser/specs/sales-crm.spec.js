@@ -76,7 +76,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect(createdBody.updated_at).toBeTruthy()
   await expect(page.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
   const contactDetails = page.getByRole('region', { name: 'Szczegóły leada' })
-  const createdAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), createdBody.created_at)
+  const createdAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)), createdBody.created_at)
   await expect(contactDetails).toContainText('Dodano do CRM: ' + createdAtLabel)
   const rowCreatedAt = page.getByTestId('lead-list-created-at')
   const rowUpdatedAt = page.getByTestId('lead-list-updated-at')
