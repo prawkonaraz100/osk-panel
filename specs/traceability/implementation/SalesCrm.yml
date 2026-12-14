@@ -685,7 +685,7 @@ changed_scope:
     api_use_case: GET /sales/archived-leads; PUT /sales/privacy-policy; GET /sales/retention/preview; POST /sales/leads/{leadId}/archive|restore|anonymize
     permission: sales_leads.archive + sales_leads.privacy.manage; both organization-scoped and default-deny for existing memberships
     ui: Sales CRM lead detail and organization privacy settings
-    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm-privacy.spec.js
+    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm.spec.js
     status: IN_PROGRESS
   - evidence: specs/database/sales-crm-privacy.yml + app/Modules/SalesCrm/SalesLeadPrivacyService.php + app/Modules/SalesCrm/SalesLeadPrivacyController.php + tests/Feature/SalesCrmPrivacyCoreTest.php
     requirement: A16 marketing consent is absent/false by default; grant and withdrawal append immutable purpose/channel/version/source/time/actor evidence; current state is derived from the latest event; no message delivery or provider side effect exists
@@ -693,5 +693,5 @@ changed_scope:
     api_use_case: GET/POST /sales/leads/{leadId}/marketing-consents; POST /sales/leads/{leadId}/marketing-consents/revoke
     permission: sales_leads.consent.manage; organization-scoped and default-deny for existing memberships
     ui: Sales CRM lead detail consent evidence panel
-    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm-privacy.spec.js
+    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm.spec.js
     status: IN_PROGRESS
