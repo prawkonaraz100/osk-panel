@@ -157,16 +157,44 @@ final class SalesLeadPrivacyController
             'hold_code' => ['required', 'in:legal_hold,dispute,investigation,other'],
             'reason' => ['required', 'string', 'min:1', 'max:500'],
         ])->validate();
-        $body = $this->privacy->addHold($this->sessionId($request), $leadId, $input['hold_code'], $input['reason'], $this->requestId($request));
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->authorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.privacy.manage');
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_leads.privacy_hold.create',
+            $this->idempotencyKey($request),
+            ['lead_id' => $leadId, ...$input],
+            function () use ($sessionId, $leadId, $input, $request): array {
+                $body = $this->privacy->addHold($sessionId, $leadId, $input['hold_code'], $input['reason'], $this->requestId($request));
 
-        return response()->json($body, 201)->header('Cache-Control', 'private, no-store');
+                return ['status' => 201, 'resource_type' => 'sales_lead_privacy_hold', 'resource_id' => (string) $body['id'], 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'], $result['status'])->header('Cache-Control', 'private, no-store');
     }
 
     public function releaseHold(Request $request, string $leadId, string $holdId): JsonResponse
     {
-        $body = $this->privacy->releaseHold($this->sessionId($request), $leadId, $holdId, $this->requestId($request));
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->authorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.privacy.manage');
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_leads.privacy_hold.release',
+            $this->idempotencyKey($request),
+            ['lead_id' => $leadId, 'hold_id' => $holdId],
+            function () use ($sessionId, $leadId, $holdId, $request): array {
+                $body = $this->privacy->releaseHold($sessionId, $leadId, $holdId, $this->requestId($request));
 
-        return response()->json($body)->header('Cache-Control', 'private, no-store');
+                return ['status' => 200, 'resource_type' => 'sales_lead_privacy_hold', 'resource_id' => $holdId, 'body' => $body];
+            },
+        );
+
+        return response()->json($result['body'])->header('Cache-Control', 'private, no-store');
     }
 
     public function retentionPreview(Request $request): JsonResponse
