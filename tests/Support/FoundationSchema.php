@@ -7,6 +7,7 @@ use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
