@@ -20,7 +20,7 @@ CRM OSK jest procesem obejmującym co najmniej:
 
 | Obszar | Główne dowody repozytorium | Co nadal wymaga odbioru |
 |---|---|---|
-| Leady, konwersja, zadania, historia | `SalesCrmLeadsApiCoreTest.php`, `sales-crm.spec.js`, PR #354, #356 i #357 | A15/A16 scalone w #356; #357 domyka handoff A13 z profilu konwertowanego leada do generatora grafiku; odbiory operacyjne i pozostałe decyzje właścicielskie nadal otwarte |
+| Leady, konwersja, zadania, historia | `SalesCrmLeadsApiCoreTest.php`, `sales-crm.spec.js`, PR #354, #356 i #357 (`7f1c2868`) | A13 ma jawny handoff do generatora grafiku; A15/A16 scalone w #356. Odbiory operacyjne, A02 i pozostałe decyzje właścicielskie nadal otwarte |
 | Kursanci i kursy | `StudentsCoursesCoreTest.php`, `organization-student-course.spec.js` | Próba całego procesu przez operatora i sprawdzenie uprawnień w docelowych rolach |
 | Postępy | `StudentProgressCoreTest.php`, `StudentProgressAuthorityContractTest.php` | Odbiór projekcji dla rzeczywistej konfiguracji konta i kategorii |
 | Szkolenie | `TrainingSessionCoreTest.php`, scenariusze kursanta i kalendarza | Spójny odbiór plan → obecność → zakończenie → kredyt godzin |
