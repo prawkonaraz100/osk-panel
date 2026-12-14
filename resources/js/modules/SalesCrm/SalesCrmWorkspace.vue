@@ -1925,7 +1925,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <h3>
               Zadania kontaktowe
             </h3>
-            <p v-if="tasksLoading" role="status">
+            <p
+              v-if="tasksLoading"
+              role="status"
+            >
               Ładowanie zadań kontaktowych…
             </p>
             <p
@@ -2147,7 +2150,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             >
               Sprawdź duplikaty
             </button>
-            <p v-if="candidatesLoading" role="status">
+            <p
+              v-if="candidatesLoading"
+              role="status"
+            >
               Sprawdzanie kandydatów na duplikaty…
             </p>
             <p
