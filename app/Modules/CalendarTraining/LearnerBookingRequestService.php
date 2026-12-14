@@ -149,7 +149,6 @@ final class LearnerBookingRequestService
         $actor = app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId, $frameworkSessionId, $courseId);
         $this->requireSchema();
         /** @var \Illuminate\Support\Collection<int, LearnerBookingRequestRow> $rows */
-        /** @var \Illuminate\Support\Collection<int, LearnerBookingRequestRow> $rows */
         $rows = DB::table('learner_booking_requests')->where('organization_id', $actor['organization_id'])
             ->where('student_id', $actor['student_id'])->where('course_enrollment_id', $courseId)
             ->orderByDesc('created_at')->limit(50)->get();
