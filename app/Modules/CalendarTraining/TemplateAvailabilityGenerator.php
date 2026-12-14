@@ -21,7 +21,7 @@ final class TemplateAvailabilityGenerator
     public function generate(string $sessionId, string $instructorId, array $input, string $requestId): array
     {
         $actor = $this->scope->requireCreate($sessionId, $instructorId);
-        $zone = 'Europe/Warsaw';
+        $zone = (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone');
         $from = CarbonImmutable::parse($input['from'], $zone)->startOfDay();
         $to = CarbonImmutable::parse($input['to'], $zone)->startOfDay();
         $duration = $input['duration_minutes'];
@@ -45,7 +45,8 @@ final class TemplateAvailabilityGenerator
                     $start = CarbonImmutable::parse($day->toDateString().' '.$interval['start'], $zone);
                     $end = CarbonImmutable::parse($day->toDateString().' '.$interval['end'], $zone);
                     if ($start->format('H:i') !== $interval['start'] || $end->format('H:i') !== $interval['end']
-                        || $start->offset !== $end->offset || $day->startOfDay()->offset !== $day->endOfDay()->offset) {
+                        || ! OrganizationLocalDateTime::isUniqueLocalMinute($start->toDateTimeImmutable(), $zone)
+                        || ! OrganizationLocalDateTime::isUniqueLocalMinute($end->toDateTimeImmutable(), $zone)) {
                         throw ResourceDomainException::rule('Intervals on a daylight-saving transition day require manual scheduling.');
                     }
                     for ($slot = $start; $slot->addMinutes($duration) <= $end; $slot = $slot->addMinutes($duration)) {
