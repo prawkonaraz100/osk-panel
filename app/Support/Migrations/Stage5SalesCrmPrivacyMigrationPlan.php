@@ -12,7 +12,7 @@ use RecursiveIteratorIterator;
  */
 final class Stage5SalesCrmPrivacyMigrationPlan
 {
-    public const PLAN_IDENTITY = 'f3b39197c02edea1b49c6b0fb039474b36eecb0b';
+    public const PLAN_IDENTITY = '8062e8b304f45d44274a082b1bbb85e71206d0d9';
 
     public const EXECUTION_IDENTITY = 'sales-crm-privacy-v1-2026-12-14';
 
@@ -22,7 +22,7 @@ final class Stage5SalesCrmPrivacyMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-privacy-implementations.json';
 
-    private const REGISTRY_BLOB = 'b9e679336b153112792a0df01fcff38a3e97f574';
+    private const REGISTRY_BLOB = 'a08625f818b0d8831f16d8516514d2e19c5be9f3';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-privacy.yml';
 
