@@ -8,6 +8,7 @@ use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\CalendarWaitlistController;
 use App\Modules\CalendarTraining\DrivingScheduleProposalController;
 use App\Modules\CalendarTraining\LearnerBookingController;
+use App\Modules\CalendarTraining\LearnerBookingRequestController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerSlotPublicationController;
 use App\Modules\CalendarTraining\RecurringDrivingLessonSeriesController;
@@ -194,6 +195,11 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/learner/courses/{courseId}/offers', [LearnerBookingController::class, 'offers']);
     Route::get('/learner/courses/{courseId}/upcoming', [LearnerBookingController::class, 'upcoming']);
     Route::post('/learner/courses/{courseId}/slots/{slotId}/book', [LearnerBookingController::class, 'book']);
+    Route::get('/learner/courses/{courseId}/booking-requests', [LearnerBookingRequestController::class, 'learnerIndex']);
+    Route::post('/learner/courses/{courseId}/slots/{slotId}/booking-requests', [LearnerBookingRequestController::class, 'submit']);
+    Route::post('/learner/courses/{courseId}/booking-requests/{requestId}/withdraw', [LearnerBookingRequestController::class, 'withdraw']);
+    Route::get('/calendar/learner-booking-requests', [LearnerBookingRequestController::class, 'officeQueue']);
+    Route::post('/calendar/learner-booking-requests/{requestId}/reject', [LearnerBookingRequestController::class, 'reject']);
 
     Route::get('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'inspect']);
     Route::get('/availability-slots/{slotId}/learner-publication/preview', [LearnerSlotPublicationController::class, 'preview']);
