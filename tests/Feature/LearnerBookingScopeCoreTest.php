@@ -742,7 +742,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             ]);
             $this->assertSame(2, DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->count());
             try {
-                DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->delete();
+                DB::transaction(fn () => DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->delete());
                 $this->fail('Learner booking request history must be immutable.');
             } catch (QueryException $exception) {
                 $this->assertSame('23514', (string) $exception->getCode());
