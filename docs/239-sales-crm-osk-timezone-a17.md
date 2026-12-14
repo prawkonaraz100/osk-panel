@@ -2,10 +2,6 @@
 
 **Status: IN PROGRESS · CRM NIE WYDAWAĆ**
 
-# Sales CRM A17 — OSK timezone correctness
-
-**Status: IN PROGRESS · CRM NIE WYDAWAĆ**
-
 ## Current implementation baseline
 
 The current CRM workspace has moved beyond the earlier mixed-timezone behavior:
@@ -16,13 +12,11 @@ The current CRM workspace has moved beyond the earlier mixed-timezone behavior:
 - `SalesReportService::summary` compares open task instants against the same organization's current instant and returns the timezone and `as_of`.
 - Existing Chromium coverage runs a Los Angeles browser against a Warsaw OSK and verifies lead/task local-time entry and display.
 
-## Remaining CRM-specific automated gap
+## CRM regression added in this package
 
-The previous PostgreSQL coverage exercised an autumn boundary for lead reminders and a spring date filter, but did not prove that the contact queue and sales report agree across both 23-hour spring-forward and 25-hour fall-back OSK days. The next acceptance test must compare exact task IDs at the inclusive start/exclusive end, both repeated-hour instants, today/day/upcoming/overdue projections, and the report's overdue count for the same frozen server instant.
+`SalesCrmLeadsApiCoreTest::test_contact_queue_and_sales_report_respect_23_and_25_hour_osk_days` compares exact task IDs at the inclusive start/exclusive end of Warsaw's spring-forward and fall-back days, including both instants in the repeated autumn hour. It checks `day`, `today`, `upcoming`, `overdue` and the report's overdue count against the same frozen server instant. The test is pending exact-head CI.
 
 `A17` remains in progress until this CRM regression is green on the exact PR head and the wider calendar/ICS audit is complete.
-
-## Acceptance scope
 
 ## Acceptance scope
 
@@ -41,7 +35,7 @@ No new communications, paid providers, SMS/e-mail/push, imports/exports, notes/a
 ## Evidence
 
 - A17 in `docs/sales-crm-release-audit.md`.
-- Current mixed behavior: `SalesLeadService::contactQueue`, `SalesLeadService::list`, `SalesCrmWorkspace.vue`, `SalesContactQueue.vue`.
-- Required tests: PostgreSQL runtime, browser E2E with an intentionally different browser timezone, API contract/traceability, and existing full CI gates.
+- Current implementation: `SalesLeadService::contactQueue`, `SalesReportService::summary`, `SalesCrmWorkspace.vue` and `SalesContactQueue.vue` use the active organization's IANA timezone.
+- Regression: PostgreSQL queue/report DST boundary test plus Chromium with a different browser timezone; full CI and API Contract Gate remain required.
 
 This file records the acceptance contract only. Do not mark A17 implemented until the tests prove the whole path on the same SHA.
