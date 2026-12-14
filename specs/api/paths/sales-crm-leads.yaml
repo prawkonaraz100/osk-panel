@@ -202,7 +202,2341 @@ paths:
                 preferred_location_id: { type: string, format: uuid }
                 source_code: { type: string, maxLength: 40 }
                 assigned_membership_id: { type: string, format: uuid }
-                next_follow_up_at: { type: string, format: date-time }
+                next_follow_up_at:
+                  oneOf:
+                    - { type: string, format: date-time }
+                    - { type: string, pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?
+      responses:
+        '201':
+          description: Lead created; no Student or CourseEnrollment is created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsGet
+      x-requirement-id: sales.leads.get
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Lead detail and immutable activity projection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLeadDetail' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    patch:
+      tags: [SalesCRM]
+      operationId: salesLeadsUpdate
+      description: Requires sales_leads.view in addition to edit. A supplied preferred location must be active in the current school. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
+      x-requirement-id: sales.leads.update
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                first_name: { type: string, minLength: 1, maxLength: 100 }
+                last_name: { type: string, minLength: 1, maxLength: 100 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+                email: { type: [string, 'null'], format: email, maxLength: 254 }
+                preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+                requested_category_id: { type: [string, 'null'], format: uuid }
+                preferred_location_id: { type: [string, 'null'], format: uuid }
+                source_code: { type: [string, 'null'], maxLength: 40 }
+                next_follow_up_at:
+                  oneOf:
+                    - { type: [string, 'null'], format: date-time }
+                    - { type: [string, 'null'], pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?
+      responses:
+        '200':
+          description: Updated lead with incremented version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/assign:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.assign
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_membership_id]
+              properties:
+                assigned_membership_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead assignment updated }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/transitions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.transition
+      x-permission: sales_leads.transition
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              properties:
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
+      responses:
+        '200': { description: Explicit lifecycle transition recorded }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/convert:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsConvert
+      x-requirement-id: sales.leads.convert
+      x-permission: sales_leads.convert
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { const: create_student }
+                    confirm_duplicate: { type: boolean, default: false }
+                - type: object
+                  required: [mode, student_id]
+                  properties:
+                    mode: { const: attach_existing_student }
+                    student_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksList
+      x-requirement-id: sales.lead_tasks.list
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.lead_tasks.create
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at:
+                      oneOf:
+                        - { type: string, format: date-time }
+                        - { type: string, pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
+      responses:
+        '201':
+          description: Lead created; no Student or CourseEnrollment is created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsGet
+      x-requirement-id: sales.leads.get
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Lead detail and immutable activity projection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLeadDetail' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    patch:
+      tags: [SalesCRM]
+      operationId: salesLeadsUpdate
+      description: Requires sales_leads.view in addition to edit. A supplied preferred location must be active in the current school. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
+      x-requirement-id: sales.leads.update
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                first_name: { type: string, minLength: 1, maxLength: 100 }
+                last_name: { type: string, minLength: 1, maxLength: 100 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+                email: { type: [string, 'null'], format: email, maxLength: 254 }
+                preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+                requested_category_id: { type: [string, 'null'], format: uuid }
+                preferred_location_id: { type: [string, 'null'], format: uuid }
+                source_code: { type: [string, 'null'], maxLength: 40 }
+                next_follow_up_at: { type: [string, 'null'], format: date-time }
+      responses:
+        '200':
+          description: Updated lead with incremented version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/assign:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.assign
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_membership_id]
+              properties:
+                assigned_membership_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead assignment updated }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/transitions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.transition
+      x-permission: sales_leads.transition
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              properties:
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
+      responses:
+        '200': { description: Explicit lifecycle transition recorded }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/convert:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsConvert
+      x-requirement-id: sales.leads.convert
+      x-permission: sales_leads.convert
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { const: create_student }
+                    confirm_duplicate: { type: boolean, default: false }
+                - type: object
+                  required: [mode, student_id]
+                  properties:
+                    mode: { const: attach_existing_student }
+                    student_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksList
+      x-requirement-id: sales.lead_tasks.list
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.lead_tasks.create
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at: { type: string, format: date-time }
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
+      responses:
+        '200':
+          description: Updated lead with incremented version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/assign:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.assign
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_membership_id]
+              properties:
+                assigned_membership_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead assignment updated }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/transitions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.transition
+      x-permission: sales_leads.transition
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              properties:
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
+      responses:
+        '200': { description: Explicit lifecycle transition recorded }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/convert:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsConvert
+      x-requirement-id: sales.leads.convert
+      x-permission: sales_leads.convert
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { const: create_student }
+                    confirm_duplicate: { type: boolean, default: false }
+                - type: object
+                  required: [mode, student_id]
+                  properties:
+                    mode: { const: attach_existing_student }
+                    student_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksList
+      x-requirement-id: sales.lead_tasks.list
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.lead_tasks.create
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at: { type: string, format: date-time }
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
+      responses:
+        '201':
+          description: Lead created; no Student or CourseEnrollment is created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsGet
+      x-requirement-id: sales.leads.get
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Lead detail and immutable activity projection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLeadDetail' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    patch:
+      tags: [SalesCRM]
+      operationId: salesLeadsUpdate
+      description: Requires sales_leads.view in addition to edit. A supplied preferred location must be active in the current school. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
+      x-requirement-id: sales.leads.update
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                first_name: { type: string, minLength: 1, maxLength: 100 }
+                last_name: { type: string, minLength: 1, maxLength: 100 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+                email: { type: [string, 'null'], format: email, maxLength: 254 }
+                preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+                requested_category_id: { type: [string, 'null'], format: uuid }
+                preferred_location_id: { type: [string, 'null'], format: uuid }
+                source_code: { type: [string, 'null'], maxLength: 40 }
+                next_follow_up_at: { type: [string, 'null'], format: date-time }
+      responses:
+        '200':
+          description: Updated lead with incremented version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/assign:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.assign
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_membership_id]
+              properties:
+                assigned_membership_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead assignment updated }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/transitions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.transition
+      x-permission: sales_leads.transition
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              properties:
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
+      responses:
+        '200': { description: Explicit lifecycle transition recorded }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/convert:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsConvert
+      x-requirement-id: sales.leads.convert
+      x-permission: sales_leads.convert
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { const: create_student }
+                    confirm_duplicate: { type: boolean, default: false }
+                - type: object
+                  required: [mode, student_id]
+                  properties:
+                    mode: { const: attach_existing_student }
+                    student_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksList
+      x-requirement-id: sales.lead_tasks.list
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.lead_tasks.create
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at: { type: string, format: date-time }
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                      description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
+      responses:
+        '201':
+          description: Lead created; no Student or CourseEnrollment is created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsGet
+      x-requirement-id: sales.leads.get
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Lead detail and immutable activity projection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLeadDetail' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    patch:
+      tags: [SalesCRM]
+      operationId: salesLeadsUpdate
+      description: Requires sales_leads.view in addition to edit. A supplied preferred location must be active in the current school. Withdrawn enquiries reject scheduling a non-null next_follow_up_at until explicitly reopened.
+      x-requirement-id: sales.leads.update
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                first_name: { type: string, minLength: 1, maxLength: 100 }
+                last_name: { type: string, minLength: 1, maxLength: 100 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+                email: { type: [string, 'null'], format: email, maxLength: 254 }
+                preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+                requested_category_id: { type: [string, 'null'], format: uuid }
+                preferred_location_id: { type: [string, 'null'], format: uuid }
+                source_code: { type: [string, 'null'], maxLength: 40 }
+                next_follow_up_at: { type: [string, 'null'], format: date-time }
+      responses:
+        '200':
+          description: Updated lead with incremented version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/assign:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.assign
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_membership_id]
+              properties:
+                assigned_membership_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead assignment updated }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/transitions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.transition
+      x-permission: sales_leads.transition
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              properties:
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
+      responses:
+        '200': { description: Explicit lifecycle transition recorded }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/convert:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsConvert
+      x-requirement-id: sales.leads.convert
+      x-permission: sales_leads.convert
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { const: create_student }
+                    confirm_duplicate: { type: boolean, default: false }
+                - type: object
+                  required: [mode, student_id]
+                  properties:
+                    mode: { const: attach_existing_student }
+                    student_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksList
+      x-requirement-id: sales.lead_tasks.list
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.lead_tasks.create
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at: { type: string, format: date-time }
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
+      responses:
+        '200':
+          description: Updated lead with incremented version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalesLead' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/assign:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsAssign
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.assign
+      x-permission: sales_leads.assign
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_membership_id]
+              properties:
+                assigned_membership_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead assignment updated }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/transitions:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsTransition
+      description: Requires current sales_leads.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.leads.transition
+      x-permission: sales_leads.transition
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_status]
+              properties:
+                target_status: { type: string, enum: [contacted, qualified, offer_sent, lost, withdrawn, new] }
+                reason_code: { type: string, enum: [competitor, duplicate_enquiry, new_information, not_interested, operator_reopened, other, price, requested_no_contact, schedule, unreachable] }
+      responses:
+        '200': { description: Explicit lifecycle transition recorded }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/convert:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadsConvert
+      x-requirement-id: sales.leads.convert
+      x-permission: sales_leads.convert
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [mode]
+                  properties:
+                    mode: { const: create_student }
+                    confirm_duplicate: { type: boolean, default: false }
+                - type: object
+                  required: [mode, student_id]
+                  properties:
+                    mode: { const: attach_existing_student }
+                    student_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/contacts:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesContactsList
+      x-requirement-id: sales.contacts.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000 } }
+      responses:
+        '200':
+          description: Manual records including previous revisions in reverse recording order, 20 per page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, last_page, total]
+                properties:
+                  page: { type: integer }
+                  last_page: { type: integer }
+                  total: { type: integer }
+                  data:
+                    type: array
+                    items:
+                      allOf:
+                        - { $ref: '#/components/schemas/ContactFacts' }
+                        - type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            actor_membership_id: { type: string, format: uuid }
+                            recorded_at: { type: string, format: date-time }
+                            is_self: { type: boolean }
+                            replaced_by: { type: [string, 'null'], format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesContactsRecord
+      x-requirement-id: sales.contacts.record
+      x-permission: sales_leads.edit
+      x-runtime-status: implemented
+      description: Requires current sales_leads.view and sales_leads.edit on every call. Append a contact or correct the latest revision. No outbound delivery.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/ContactFacts' }
+                - type: object
+                  required: [schedule]
+                  properties:
+                    schedule: { type: boolean, description: Explicitly replace the current lead deadline with follow_up_at }
+      responses:
+        '200':
+          description: Lead ID, new version and immutable contact ID
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, version, contact_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  version: { type: integer }
+                  contact_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/tasks:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksList
+      x-requirement-id: sales.lead_tasks.list
+      x-permission: sales_lead_tasks.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant- and lead-scoped follow-up tasks; requires sales_lead_tasks.view }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksCreate
+      description: Requires current sales_lead_tasks.view and command permission even on replay. Idempotency keys are bound to the lead ID.
+      x-requirement-id: sales.lead_tasks.create
+      x-permission: sales_lead_tasks.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [title, due_at, assigned_membership_id]
+                  properties:
+                    title: { type: string, minLength: 1, maxLength: 160 }
+                    due_at: { type: string, format: date-time }
+                    assigned_membership_id: { type: string, format: uuid }
+                - type: object
+                  required: [action, task_id, expected_version]
+                  properties:
+                    action: { type: string, enum: [complete, cancel] }
+                    task_id: { type: string, format: uuid }
+                    expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Follow-up task completed or cancelled; requires the current expected_version }
+        '201': { description: Follow-up task created }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/leads/{leadId}/duplicate-candidates:
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadsDuplicateCandidates
+      x-requirement-id: sales.leads.duplicate_candidates
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Advisory minimal duplicate candidates from the active organization only }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+components:
+  schemas:
+    ContactFacts:
+      type: object
+      required: [occurred_at, channel, direction, outcome]
+      properties:
+        occurred_at: { type: string, format: date-time }
+        channel: { type: string, enum: [phone, email, sms, office, other] }
+        direction: { type: string, enum: [inbound, outbound] }
+        outcome: { type: string, enum: [reached, no_answer, message_left, declined, attempted] }
+        follow_up_at: { type: [string, 'null'], format: date-time }
+        corrects_id: { type: [string, 'null'], format: uuid }
+        correction_reason: { type: [string, 'null'], enum: [time, classification, follow_up, multiple, null] }
+    PrivateViews:
+      type: object
+      additionalProperties: false
+      required: [revision, items]
+      properties:
+        revision: { type: string, minLength: 64, maxLength: 64 }
+        items:
+          type: array
+          maxItems: 32
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, filters]
+            properties:
+              name: { type: string, maxLength: 60, minLength: 1 }
+              filters:
+                type: object
+                description: Complete area filter set. No search terms, notes or contact data.
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [filter, followUpFilter, assignedMembershipId, categoryFilter, contactChannelFilter, createdFromFilter, createdToFilter, sort, direction]
+                    properties:
+                      filter: { type: string }
+                      followUpFilter: { type: string }
+                      assignedMembershipId: { type: string }
+                      categoryFilter: { type: string }
+                      contactChannelFilter: { type: string }
+                      createdFromFilter: { type: string }
+                      createdToFilter: { type: string }
+                      sort: { type: string }
+                      direction: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [period, owner, date]
+                    properties:
+                      period: { type: string }
+                      owner: { type: string }
+                      date: { type: string }
+                  - type: object
+                    additionalProperties: false
+                    required: [includeArchived, missingExam, selectedCategories, selectedStages]
+                    properties:
+                      includeArchived: { type: boolean }
+                      missingExam: { type: boolean }
+                      selectedCategories: { type: array, items: { type: string } }
+                      selectedStages: { type: array, items: { type: string } }
+                  - type: object
+                    additionalProperties: false
+                    required: [location_id, lead_instructor_id, category, training_stage, without_next_lesson, progress_condition, no_attendance_since, next_lesson_by]
+                    properties:
+                      location_id: { type: string }
+                      lead_instructor_id: { type: string }
+                      category: { type: string }
+                      training_stage: { type: string }
+                      without_next_lesson: { type: boolean }
+                      progress_condition: { type: string }
+                      no_attendance_since: { type: string }
+                      next_lesson_by: { type: string }
+                      exam_result: { type: string }
+                      course_balance: { type: string }
+                      contact_on: { type: string }
+    SalesContactQueueItem:
+      type: object
+      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      properties:
+        lead_id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        lead_status: { type: string }
+        task_id: { type: [string, 'null'], format: uuid }
+        title: { type: [string, 'null'] }
+        due_at: { type: [string, 'null'], format: date-time }
+        overdue: { type: boolean }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        mine: { type: boolean }
+    SalesLead:
+      type: object
+      required: [id, first_name, last_name, status, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+        phone: { type: [string, 'null'] }
+        email: { type: [string, 'null'], format: email }
+        preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms, null] }
+        requested_category_id: { type: [string, 'null'], format: uuid }
+        preferred_location_id: { type: [string, 'null'], format: uuid }
+        source_code: { type: [string, 'null'] }
+        status: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+        assigned_membership_id: { type: [string, 'null'], format: uuid }
+        next_follow_up_at: { type: [string, 'null'], format: date-time }
+        lost_reason_code: { type: [string, 'null'] }
+        converted_student_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer, minimum: 1 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SalesLeadDetail:
+      allOf:
+        - { $ref: '#/components/schemas/SalesLead' }
+        - type: object
+          properties:
+            activity: { type: array, items: { type: object } }
+            duplicate_candidates: { type: array, items: { type: object } }
+ }
+                  description: RFC3339 instant or OSK-local wall time without an offset; the server resolves local values using the active organization's IANA timezone and rejects nonexistent or ambiguous DST times.
       responses:
         '201':
           description: Lead created; no Student or CourseEnrollment is created
