@@ -208,62 +208,178 @@ onMounted(refresh)
           </ul>
         </section>
       </div>
-      <section class="funnel" aria-label="Lejek i czas etapów">
-        <h3>Lejek sprzedaży — historia etapów</h3>
-        <p>Każdy lead jest liczony najwyżej raz na etap. Etapy pokazują, czy lead kiedykolwiek do nich dotarł; nie sumują się do liczby bieżących leadów.</p>
+      <section
+        class="funnel"
+        aria-label="Lejek i czas etapów"
+      >
+        <h3>
+          Lejek sprzedaży — historia etapów
+        </h3>
+        <p>
+          Każdy lead jest liczony najwyżej raz na etap. Etapy pokazują, czy lead kiedykolwiek do nich dotarł; nie sumują się do liczby bieżących leadów.
+        </p>
         <div class="breakdowns">
           <section>
-            <h4>Dotarcie do etapu</h4>
-            <p v-if="!report.funnel.stages.length">Brak historii etapów.</p>
+            <h4>
+              Dotarcie do etapu
+            </h4>
+            <p v-if="!report.funnel.stages.length">
+              Brak historii etapów.
+            </p>
             <ul v-else>
-              <li v-for="row in report.funnel.stages" :key="row.stage">
+              <li
+                v-for="row in report.funnel.stages"
+                :key="row.stage"
+              >
                 {{ props.labels[row.stage] ?? row.stage }}: {{ row.total }}
               </li>
             </ul>
           </section>
           <section>
-            <h4>Średni czas na bieżącym etapie</h4>
-            <p v-if="!report.funnel.stage_ages.length">Brak danych o czasie etapów.</p>
+            <h4>
+              Średni czas na bieżącym etapie
+            </h4>
+            <p v-if="!report.funnel.stage_ages.length">
+              Brak danych o czasie etapów.
+            </p>
             <ul v-else>
-              <li v-for="row in report.funnel.stage_ages" :key="row.stage">
+              <li
+                v-for="row in report.funnel.stage_ages"
+                :key="row.stage"
+              >
                 {{ props.labels[row.stage] ?? row.stage }}: {{ row.average_days_in_stage.toLocaleString('pl-PL') }} dni ({{ row.lead_count }} leadów)
               </li>
             </ul>
           </section>
           <section>
-            <h4>Przejścia między etapami</h4>
-            <p v-if="!report.funnel.transitions.length">Brak zarejestrowanych przejść.</p>
+            <h4>
+              Przejścia między etapami
+            </h4>
+            <p v-if="!report.funnel.transitions.length">
+              Brak zarejestrowanych przejść.
+            </p>
             <ul v-else>
-              <li v-for="row in report.funnel.transitions" :key="row.from_status + ':' + row.to_status">
+              <li
+                v-for="row in report.funnel.transitions"
+                :key="row.from_status + ':' + row.to_status"
+              >
                 {{ props.labels[row.from_status] ?? row.from_status }} → {{ props.labels[row.to_status] ?? row.to_status }}: {{ row.total }}
               </li>
             </ul>
           </section>
         </div>
       </section>
-      <section class="cohorts" aria-label="Kohorty pozyskania">
-        <h3>Kohorty pozyskania — ostatnie {{ report.funnel.cohort_window_months }} miesięcy</h3>
-        <p>Leady grupowane według miesiąca utworzenia w strefie czasowej OSK ({{ report.timezone }}). Wskaźniki kwalifikacji, ofert i konwersji odnoszą się do całej kohorty.</p>
-        <p v-if="!report.funnel.cohorts.length">Brak leadów w wybranym oknie kohort.</p>
-        <div v-else class="table-scroll">
+      <section
+        class="cohorts"
+        aria-label="Kohorty pozyskania"
+      >
+        <h3>
+          Kohorty pozyskania — ostatnie {{ report.funnel.cohort_window_months }} miesięcy
+        </h3>
+        <p>
+          Leady grupowane według miesiąca utworzenia w strefie czasowej OSK ({{ report.timezone }}). Wskaźniki kwalifikacji, ofert i konwersji odnoszą się do całej kohorty.
+        </p>
+        <p v-if="!report.funnel.cohorts.length">
+          Brak leadów w wybranym oknie kohort.
+        </p>
+        <div
+          v-else
+          class="table-scroll"
+        >
           <table>
-            <caption>Przepływ kohort od pozyskania do konwersji</caption>
-            <thead><tr><th scope="col">Miesiąc</th><th scope="col">Leady</th><th scope="col">Kwalifikacja</th><th scope="col">Oferta</th><th scope="col">Konwersje</th><th scope="col">Konwersja %</th></tr></thead>
+            <caption>
+              Przepływ kohort od pozyskania do konwersji
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">
+                  Miesiąc
+                </th>
+                <th scope="col">
+                  Leady
+                </th>
+                <th scope="col">
+                  Kwalifikacja
+                </th>
+                <th scope="col">
+                  Oferta
+                </th>
+                <th scope="col">
+                  Konwersje
+                </th>
+                <th scope="col">
+                  Konwersja %
+                </th>
+              </tr>
+            </thead>
             <tbody>
-              <tr v-for="row in report.funnel.cohorts" :key="row.month">
-                <th scope="row">{{ row.month }}</th><td>{{ row.leads }}</td><td>{{ row.qualified }}</td><td>{{ row.offers }}</td><td>{{ row.converted }}</td><td>{{ row.conversion_rate_percent.toLocaleString('pl-PL') }}%</td>
+              <tr
+                v-for="row in report.funnel.cohorts"
+                :key="row.month"
+              >
+                <th scope="row">
+                  {{ row.month }}
+                </th>
+                <td>
+                  {{ row.leads }}
+                </td>
+                <td>
+                  {{ row.qualified }}
+                </td>
+                <td>
+                  {{ row.offers }}
+                </td>
+                <td>
+                  {{ row.converted }}
+                </td>
+                <td>
+                  {{ row.conversion_rate_percent.toLocaleString('pl-PL') }}%
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
       </section>
-      <section class="next-actions" aria-label="Kontrola następnych czynności">
-        <h3>Następne czynności</h3>
+      <section
+        class="next-actions"
+        aria-label="Kontrola następnych czynności"
+      >
+        <h3>
+          Następne czynności
+        </h3>
         <dl class="metrics">
-          <div><dt>Bez zaplanowanego kontaktu</dt><dd>{{ report.next_actions.unplanned_leads }}</dd></div>
-          <div><dt>Leady po terminie</dt><dd>{{ report.next_actions.overdue_leads }}</dd></div>
-          <div><dt>Zaplanowane kontakty</dt><dd>{{ report.next_actions.upcoming_leads }}</dd></div>
-          <div><dt>Otwarte zaległe zadania</dt><dd>{{ report.next_actions.overdue_tasks }}</dd></div>
+          <div>
+            <dt>
+              Bez zaplanowanego kontaktu
+            </dt>
+            <dd>
+              {{ report.next_actions.unplanned_leads }}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Leady po terminie
+            </dt>
+            <dd>
+              {{ report.next_actions.overdue_leads }}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Zaplanowane kontakty
+            </dt>
+            <dd>
+              {{ report.next_actions.upcoming_leads }}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Otwarte zaległe zadania
+            </dt>
+            <dd>
+              {{ report.next_actions.overdue_tasks }}
+            </dd>
+          </div>
         </dl>
       </section>
       <p>
