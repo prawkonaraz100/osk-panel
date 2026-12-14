@@ -149,7 +149,7 @@ test('learner books and cancels a published slot through the real self-service U
     },
     data: { publication_id: fixture.publication_id },
   })
-  expect(directBookingBlocked.status()).toBe(422)
+  expect(directBookingBlocked.status()).toBe(404)
 
   const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
   const submittedResponse = responseFor(page, requestPath, 'POST')
