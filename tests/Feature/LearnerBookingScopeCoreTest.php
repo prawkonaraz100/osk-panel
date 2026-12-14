@@ -7,6 +7,7 @@ use App\Modules\CalendarTraining\AvailabilityFormalizationService;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerBookingReminderService;
+use App\Modules\CalendarTraining\LearnerBookingRequestService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerBookingService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
@@ -22,6 +23,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
+use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -29,6 +31,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -39,6 +42,25 @@ final class LearnerBookingScopeCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+    }
+
+    public function test_office_booking_request_queue_is_default_denied_for_owner_membership(): void
+    {
+        DB::beginTransaction();
+
+        try {
+            $actor = $this->actor();
+
+            $this->withSession(['auth_session_id' => $actor['session_id']]);
+            $frameworkSessionId = (string) $this->app['session']->getId();
+            DB::table('auth_sessions')->where('id', $actor['session_id'])->update([
+                'token_or_framework_session_hash' => hash('sha256', $frameworkSessionId),
+            ]);
+
+            $this->getJson('/api/v1/calendar/learner-booking-requests')->assertForbidden();
+        } finally {
+            DB::rollBack();
+        }
     }
 
     public function test_learner_audit_actor_schema_rejects_mismatched_identity(): void
@@ -200,6 +222,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
                 'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
                 'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+                'learner-booking-requests' => app(Stage5LearnerBookingOfficeRequestMigrationPlan::class),
             ] as $name => $extension) {
                 $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
                 foreach (['preflight', 'expand', 'validate'] as $phase) {
@@ -214,6 +237,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
                     }
                 }
             }
+
+            $requestPlan = app(Stage5LearnerBookingOfficeRequestMigrationPlan::class);
+            $this->assertSame(1, $requestPlan->implementedNodeCount());
+            $this->assertSame(3, $requestPlan->implementedStepCount());
+            $this->assertTrue(Schema::hasTable('learner_booking_requests'));
+            $this->assertTrue(Schema::hasTable('learner_booking_request_events'));
+            $this->assertTrue(DB::selectOne("SELECT 1 FROM pg_trigger WHERE tgrelid = 'learner_booking_request_events'::regclass AND tgname = 'learner_booking_request_events_immutable' AND tgenabled = 'O'") !== null);
 
             $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
             app(StaffService::class)->update($actor['session_id'], $course['instructor_id'], [
@@ -322,7 +352,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
         }
     }
 
-    public function test_learner_http_routes_are_disabled_by_default_and_isolate_authenticated_booking(): void
+    public function test_learner_http_routes_are_disabled_by_default_and_legacy_direct_booking_is_unavailable(): void
     {
         DB::beginTransaction();
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
@@ -370,6 +400,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
                 'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
                 'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+                'learner-booking-requests' => app(Stage5LearnerBookingOfficeRequestMigrationPlan::class),
             ] as $name => $extension) {
                 $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
                 foreach (['preflight', 'expand', 'validate'] as $phase) {
@@ -456,10 +487,11 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 $this->get('/moje-jazdy')->assertNotFound();
                 $this->get('/learner.webmanifest')->assertNotFound();
                 $this->get('/learner-sw.js')->assertNotFound();
-                foreach (['offers', 'upcoming', 'bookings'] as $projection) {
+                foreach (['offers', 'upcoming', 'bookings', 'booking-requests'] as $projection) {
                     $this->getJson($courseUrl.'/'.$projection)->assertNotFound();
                 }
                 $this->postJson($book, $payload, $headers)->assertNotFound();
+                $this->postJson($slotUrl.'/booking-requests', $payload, $headers)->assertNotFound();
                 $this->postJson($slotUrl.'/cancel', [], $headers)->assertNotFound();
                 $this->postJson($slotUrl.'/reschedule', [
                     'publication_id' => $publication['id'],
@@ -473,26 +505,31 @@ final class LearnerBookingScopeCoreTest extends TestCase
             DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
                 ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
 
-            $this->postJson($book, $payload)->assertUnprocessable();
-            $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertUnprocessable();
-            $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertUnprocessable();
-            $this->postJson($book, [...$payload, 'organization_id' => $foreignActor['organization_id']], $headers)->assertUnprocessable();
+            $this->postJson($book, $payload, $headers)->assertNotFound();
+            $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertNotFound();
+            $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertNotFound();
+            $this->postJson($book, [...$payload, 'organization_id' => $foreignActor['organization_id']], $headers)->assertNotFound();
             $this->assertSame(0, DB::table('learner_booking_course_bindings')->count());
 
-            $receipt = $this->postJson($book, $payload, $headers)->assertCreated()
-                ->assertHeader('ETag', '"v2"')
-                ->assertJsonPath('status', 'booked')
-                ->assertJsonPath('course_enrollment_id', $course['id']);
-            $this->assertStringContainsString('no-store', (string) $receipt->headers->get('Cache-Control'));
-            $this->postJson($book, $payload, $headers)->assertCreated()->assertExactJson($receipt->json());
-            $this->assertDatabaseCount('notifications', 1);
-            $this->assertDatabaseHas('notifications', [
-                'organization_id' => $actor['organization_id'],
-                'organization_membership_id' => $instructorMembership,
-                'user_id' => $instructorUser,
-                'type' => 'learner_booking.booked',
-                'read_at' => null,
-            ]);
+            $requestPath = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/booking-requests';
+            $requestReceipt = $this->postJson($requestPath, $payload, $headers)->assertCreated()
+                ->assertJsonPath('status', 'pending')
+                ->assertJsonPath('slot_id', $slot['id']);
+            $requestId = (string) $requestReceipt->json('id');
+            $this->assertStringContainsString('no-store', (string) $requestReceipt->headers->get('Cache-Control'));
+            $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'available', 'version' => 1, 'booked_student_id' => null]);
+            $this->assertSame(0, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'availability_slot_booking')->where('claim_owner_id', $slot['id'])->count());
+            $this->assertSame(0, DB::table('learner_booking_course_bindings')->count());
+
+            FoundationSchema::grant($actor['membership_id'], 'learner_booking_requests.review', ['organization']);
+            $approved = app(LearnerBookingRequestService::class)->approve(
+                $actor['session_id'], $requestId, 1, (string) Str::uuid7(), (string) Str::uuid7(),
+            );
+            $this->assertSame('approved', $approved['status']);
+            $this->assertSame(2, $approved['version']);
+            $this->assertDatabaseCount('learner_booking_request_events', 2);
+            $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'booked', 'version' => 2, 'booked_student_id' => $course['student_id']]);
+            $this->assertDatabaseCount('notifications', 0);
             $this->getJson($base.'/'.$course['id'].'/offers')->assertOk()->assertJsonCount(0, 'items');
             $this->assertSame(1, DB::table('learner_booking_course_bindings')->count());
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonCount(1, 'items')
@@ -516,7 +553,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertHeader('ETag', '"v2"')->assertJsonPath('slot_id', $newSlot['id'])
                 ->assertJsonPath('previous_slot_id', $slot['id'])->assertJsonPath('status', 'booked');
             $this->postJson($rescheduleUrl, $reschedulePayload, $rescheduleHeaders)->assertOk()->assertExactJson($moved->json());
-            $this->assertDatabaseCount('notifications', 3);
+            $this->assertDatabaseCount('notifications', 2);
             $reminders = app(LearnerBookingReminderService::class);
             $this->assertSame(0, $reminders->run());
             CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T14:00:00+02:00'));
@@ -543,13 +580,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->assertHeader('ETag', '"v3"')
                 ->assertJsonPath('status', 'cancelled');
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()->assertExactJson($cancelled->json());
-            $this->assertDatabaseCount('notifications', 5);
+            $this->assertDatabaseCount('notifications', 4);
             $this->assertSame(0, $reminders->run());
-            $this->assertSame(5, DB::table('notifications')->where('organization_id', $actor['organization_id'])
+            $this->assertSame(4, DB::table('notifications')->where('organization_id', $actor['organization_id'])
                 ->where('organization_membership_id', $instructorMembership)->where('user_id', $instructorUser)->count());
-            $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.booked')->count());
+            $this->assertSame(1, DB::table('notifications')->where('type', 'learner_booking.booked')->count());
             $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.cancelled')->count());
-            $this->assertSame(5, DB::table('notifications')->distinct()->count('source_event_id'));
+            $this->assertSame(4, DB::table('notifications')->distinct()->count('source_event_id'));
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertOk()->assertJsonPath('items.0.status', 'cancelled');
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $slot['id']]);
             $this->assertDatabaseHas('learner_booking_course_bindings', ['availability_slot_id' => $newSlot['id']]);
@@ -557,7 +594,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
 
             DB::table('auth_sessions')->where('id', $sessionId)->update(['revoked_at' => now()]);
-            $this->postJson($book, $payload, $headers)->assertUnauthorized();
+            $this->postJson($book, $payload, $headers)->assertNotFound();
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertUnauthorized();
             $this->getJson($base)->assertUnauthorized();
         } finally {
@@ -601,6 +638,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
                 'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
                 'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+                'learner-booking-requests' => app(Stage5LearnerBookingOfficeRequestMigrationPlan::class),
             ] as $name => $extension) {
                 $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
                 foreach (['preflight', 'expand', 'validate'] as $phase) {
@@ -665,6 +703,108 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame($eventsBefore + 1, DB::table('domain_events')->count());
             $this->assertSame($outboxBefore + 1, DB::table('outbox_messages')->count());
             $this->assertSame($ledgerBefore, DB::table('training_hour_ledger_entries')->count());
+
+            config(['learner_booking.enabled' => true]);
+            $preferences = json_decode((string) DB::table('organization_settings')
+                ->where('organization_id', $actor['organization_id'])->value('preferences'), true);
+            $preferences['learner_booking']['enabled'] = true;
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+            $requestSlot = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T12:00:00+01:00',
+                'ends_at' => '2026-10-25T13:00:00+01:00',
+            ], (string) Str::uuid7());
+            $requestPublication = $publish->publish(
+                $actor['session_id'], $requestSlot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7(),
+            );
+            $requestService = app(LearnerBookingRequestService::class);
+            $requestKey = (string) Str::uuid7();
+            $requestReceipt = $requestService->submit(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+                $requestPublication['id'], $requestSlot['id'], 1, $requestKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('pending', $requestReceipt['status']);
+            $this->assertDatabaseHas('availability_slots', ['id' => $requestSlot['id'], 'status' => 'available', 'version' => 1]);
+            $this->assertSame(0, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'availability_slot_booking')->where('claim_owner_id', $requestSlot['id'])->count());
+
+            FoundationSchema::grant($actor['membership_id'], 'learner_booking_requests.review', ['organization']);
+            $approvalKey = (string) Str::uuid7();
+            $approved = $requestService->approve($actor['session_id'], $requestReceipt['id'], 1, $approvalKey, (string) Str::uuid7());
+            $this->assertSame('approved', $approved['status']);
+            $this->assertSame(2, $approved['version']);
+            $this->assertEqualsCanonicalizing($approved, $requestService->approve($actor['session_id'], $requestReceipt['id'], 1, $approvalKey, (string) Str::uuid7()));
+            $this->assertDatabaseHas('availability_slots', ['id' => $requestSlot['id'], 'status' => 'booked', 'version' => 2]);
+            $this->assertDatabaseHas('learner_booking_course_bindings', [
+                'availability_slot_id' => $requestSlot['id'],
+                'course_enrollment_id' => $course['id'],
+                'publication_id' => $requestPublication['id'],
+            ]);
+            $this->assertSame(2, DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->count());
+            try {
+                DB::transaction(fn () => DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->delete());
+                $this->fail('Learner booking request history must be immutable.');
+            } catch (QueryException $exception) {
+                $this->assertSame('23514', (string) $exception->getCode());
+            }
+
+            $makeRequest = function (string $startsAt) use ($slots, $publish, $actor, $course, $learner, $categoryId, $requestService): array {
+                $slot = $slots->create($actor['session_id'], [
+                    'instructor_id' => $course['instructor_id'],
+                    'starts_at' => $startsAt,
+                    'ends_at' => CarbonImmutable::parse($startsAt)->addHour()->toIso8601String(),
+                ], (string) Str::uuid7());
+                $publication = $publish->publish(
+                    $actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+                $receipt = $requestService->submit(
+                    $learner['session_id'], $learner['framework_id'], $course['id'],
+                    $publication['id'], $slot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+
+                return ['slot' => $slot, 'publication' => $publication, 'receipt' => $receipt];
+            };
+
+            $withdrawal = $makeRequest('2026-10-25T14:00:00+02:00');
+            $withdrawKey = (string) Str::uuid7();
+            $withdrawn = $requestService->withdraw(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+                $withdrawal['receipt']['id'], 1, $withdrawKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('withdrawn', $withdrawn['status']);
+            $this->assertEqualsCanonicalizing($withdrawn, $requestService->withdraw(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+                $withdrawal['receipt']['id'], 1, $withdrawKey, (string) Str::uuid7(),
+            ));
+            $this->assertDatabaseHas('availability_slots', ['id' => $withdrawal['slot']['id'], 'status' => 'available', 'version' => 1]);
+
+            $rejection = $makeRequest('2026-10-25T16:00:00+02:00');
+            $rejectKey = (string) Str::uuid7();
+            $rejected = $requestService->reject(
+                $actor['session_id'], $rejection['receipt']['id'], 1, 'Biuro nie może przyjąć tego terminu.',
+                $rejectKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('rejected', $rejected['status']);
+            $this->assertEqualsCanonicalizing($rejected, $requestService->reject(
+                $actor['session_id'], $rejection['receipt']['id'], 1, 'Biuro nie może przyjąć tego terminu.',
+                $rejectKey, (string) Str::uuid7(),
+            ));
+            $this->assertDatabaseHas('availability_slots', ['id' => $rejection['slot']['id'], 'status' => 'available', 'version' => 1]);
+
+            $stale = $makeRequest('2026-10-25T18:00:00+02:00');
+            app(LearnerSlotPublicationService::class)->withdraw(
+                $actor['session_id'], $stale['slot']['id'], $stale['publication']['id'],
+                (string) Str::uuid7(), (string) Str::uuid7(),
+            );
+            $conflictKey = (string) Str::uuid7();
+            $conflict = $requestService->approve(
+                $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('conflict', $conflict['status']);
+            $this->assertEqualsCanonicalizing($conflict, $requestService->approve(
+                $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
+            ));
+            $this->assertDatabaseHas('availability_slots', ['id' => $stale['slot']['id'], 'status' => 'available', 'version' => 1]);
 
             DB::table('auth_sessions')->where('id', $learner['session_id'])->update(['revoked_at' => now()]);
             try {

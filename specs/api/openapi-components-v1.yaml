@@ -1700,3 +1700,20 @@ components:
         media_type: { type: string }
         size_bytes: { type: integer }
         status: { type: string }
+
+    LearnerBookingRequest:
+      type: object
+      required: [id, course_enrollment_id, slot_id, publication_id, slot_version, status, version, starts_at, ends_at, created_at, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        course_enrollment_id: { type: string, format: uuid }
+        slot_id: { type: string, format: uuid }
+        publication_id: { type: string, format: uuid }
+        slot_version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [pending, approved, rejected, withdrawn, conflict] }
+        version: { type: integer, minimum: 1 }
+        decision_reason: { type: [string, 'null'], maxLength: 500 }
+        starts_at: { type: [string, 'null'], format: date-time }
+        ends_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }

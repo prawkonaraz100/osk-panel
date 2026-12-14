@@ -78,13 +78,20 @@ test('learner books and cancels a published slot through the real self-service U
   await page.goto('/login?return_url=%2Fmoje-jazdy')
   await page.getByLabel('Login lub e-mail').fill(fixture.login)
   await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
-  const blockedWorkspaceResponse = page.waitForResponse(response =>
-    new URL(response.url()).pathname === '/moje-jazdy' && response.request().resourceType() === 'document',
-  )
+  // Wait for the full document navigation, not merely the response headers:
+  // page.evaluate() must run only after the browser has committed the 404 document.
+  const blockedWorkspaceNavigation = page.waitForNavigation({ waitUntil: 'domcontentloaded' })
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
-  expect((await blockedWorkspaceResponse).status()).toBe(404)
+  const blockedWorkspaceDocument = await blockedWorkspaceNavigation
+  expect(blockedWorkspaceDocument?.status()).toBe(404)
+  await expect(page).toHaveURL(/\/moje-jazdy$/)
+  const learnerReviewQueueStatus = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/calendar/learner-booking-requests', { credentials: 'same-origin' })
+    return response.status
+  })
+  expect(learnerReviewQueueStatus).toBe(403)
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
   const blockedCourses = await page.request.get('/api/v1/learner/courses')
   expect(blockedCourses.status()).toBe(200)
@@ -133,48 +140,72 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByRole('heading', { name: 'Dostępne terminy' })).toBeVisible()
   const offer = page.getByTestId('learner-offer')
   await expect(offer).toHaveCount(1)
-  await expect(offer.getByRole('button', { name: 'Zarezerwuj jazdę' })).toBeEnabled()
+  await expect(offer.getByRole('button', { name: 'Wyślij wniosek do OSK' })).toBeEnabled()
 
   page.on('dialog', dialog => dialog.accept())
-  const bookPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/book'
-  const bookedResponse = responseFor(page, bookPath, 'POST')
-  await offer.getByRole('button', { name: 'Zarezerwuj jazdę' }).click()
-  const booked = await bookedResponse
-  expect(booked.status()).toBe(201)
-  expect(booked.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/i)
-  expect(booked.request().headers()['if-match']).toBe('"v1"')
-  const receipt = await booked.json()
-  expect(receipt).toMatchObject({
+  const legacyBookPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/book'
+  const legacyBookCsrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const directBookingBlocked = await page.request.post(legacyBookPath, {
+    headers: {
+      'X-CSRF-TOKEN': legacyBookCsrf,
+      'If-Match': '"v1"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { publication_id: fixture.publication_id },
+  })
+  expect(directBookingBlocked.status()).toBe(404)
+
+  const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
+  const submittedResponse = responseFor(page, requestPath, 'POST')
+  await offer.getByRole('button', { name: 'Wyślij wniosek do OSK' }).click()
+  const submitted = await submittedResponse
+  expect(submitted.status()).toBe(201)
+  expect(submitted.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/i)
+  expect(submitted.request().headers()['if-match']).toBe('"v1"')
+  const request = await submitted.json()
+  expect(request).toMatchObject({
     slot_id: fixture.slot_id,
     course_enrollment_id: fixture.course_id,
-    status: 'booked',
-    slot_version: 2,
+    status: 'pending',
+    slot_version: 1,
+    version: 1,
   })
-  await expect(page.getByTestId('learner-booking-receipt')).toContainText('Rezerwacja przyjęta')
-  await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
-  await expect(page.getByTestId('learner-booking-history-item')).toContainText('Zarezerwowana')
-  await expect(page.getByText('Brak dostępnych terminów w najbliższych 30 dniach.')).toBeVisible()
+  await expect(page.getByTestId('learner-booking-request-receipt')).toContainText('Wniosek wysłany do biura OSK')
+  await expect(page.getByTestId('learner-booking-request')).toHaveCount(1)
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Oczekuje na decyzję biura')
 
-  // Reload proves the booking is read from the persisted server projection.
+  // A pending request is not a reservation: the exact same published offer remains visible.
+  await expect(page.getByTestId('learner-offer')).toHaveCount(1)
   await page.reload()
-  await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
-  await expect(page.getByTestId('learner-booking-history-item')).toContainText('Zarezerwowana')
+  await expect(page.getByTestId('learner-booking-request')).toHaveCount(1)
 
-  const cancelPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/cancel'
-  const cancelledResponse = responseFor(page, cancelPath, 'POST')
-  await page.getByRole('button', { name: 'Anuluj rezerwację' }).click()
-  const cancelled = await cancelledResponse
-  expect(cancelled.status()).toBe(200)
-  expect(cancelled.request().headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/i)
-  expect(cancelled.request().headers()['if-match']).toBe('"v2"')
-  expect(await cancelled.json()).toMatchObject({
-    slot_id: fixture.slot_id,
-    status: 'cancelled',
-    slot_version: 3,
+  // Office review is a separate explicit permission and is exercised only after
+  // the isolated fixture materializes that grant and its organization scope.
+  await page.goto('/login')
+  await page.getByLabel('Login lub e-mail').fill(owner.email)
+  await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
+  const ownerReviewLogin = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await ownerReviewLogin).status()).toBe(200)
+  const queue = await page.request.get('/api/v1/calendar/learner-booking-requests?status=pending')
+  expect(queue.status()).toBe(200)
+  expect(await queue.json()).toMatchObject({ items: [{ id: request.id, status: 'pending', version: 1 }] })
+
+  const approvePath = '/api/v1/calendar/learner-booking-requests/' + request.id + '/approve'
+  const officeCsrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const approvedResponse = await page.request.post(approvePath, {
+    headers: { 'X-CSRF-TOKEN': officeCsrfToken, 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
   })
-  await expect(page.getByTestId('learner-booking-history-item')).toContainText('cancelled')
-  await page.reload()
+  expect(approvedResponse.status()).toBe(200)
+  expect(await approvedResponse.json()).toMatchObject({ id: request.id, status: 'approved', version: 2 })
+
+  await page.goto('/login?return_url=%2Fmoje-jazdy')
+  await page.getByLabel('Login lub e-mail').fill(fixture.login)
+  await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const learnerAgain = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await learnerAgain).status()).toBe(200)
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Zaakceptowany')
   await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
-  await expect(page.getByTestId('learner-booking-history-item')).toContainText('cancelled')
-  await expect(page.getByText('Brak zaplanowanych formalnych jazd.')).toBeVisible()
+
 })

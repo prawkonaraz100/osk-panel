@@ -63,6 +63,19 @@ try {
         }
 
         $owner = $owners->first();
+
+        DB::table('permission_scope_options')->updateOrInsert(
+            ['permission_code' => 'learner_booking_requests.review', 'scope_code' => 'organization'],
+            ['resolver_code' => 'tenant_resource'],
+        );
+        DB::table('membership_permissions')->updateOrInsert(
+            ['membership_id' => $owner->membership_id, 'permission_code' => 'learner_booking_requests.review'],
+            ['granted' => true, 'created_at' => now()],
+        );
+        DB::table('membership_permission_scopes')->updateOrInsert(
+            ['membership_id' => $owner->membership_id, 'permission_code' => 'learner_booking_requests.review', 'scope_code' => 'organization'],
+            ['created_at' => now()],
+        );
         $categoryId = DB::table('driving_categories')->where('code', 'B')->value('id');
         if (is_string($categoryId) === false) {
             throw new RuntimeException('Driving category B is unavailable.');

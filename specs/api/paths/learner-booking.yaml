@@ -5,7 +5,7 @@ paths:
       operationId: learnerCoursesList
       x-requirement-id: learner.courses.list
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
+      description: Deprecated and disabled. Direct self-service booking is rejected; learners must submit a booking request and wait for office approval. The operation remains only as a compatibility response and cannot create a booking.
       parameters:
         - { name: after, in: query, schema: { type: string, format: uuid } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 50 } }
@@ -58,6 +58,7 @@ paths:
     post:
       tags: [Calendar]
       operationId: learnerSlotBook
+      deprecated: true
       x-requirement-id: learner.booking.book
       x-permission: dedicated_learner_session_and_own_active_course
       description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
@@ -77,8 +78,8 @@ paths:
               properties:
                 publication_id: { type: string, format: uuid }
       responses:
-        '201':
-          description: Original booking receipt; retry does not imply current booking state
+        '422':
+          description: Direct learner booking is disabled; submit a booking request for office approval instead. retry does not imply current booking state
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             ETag: { schema: { type: string } }
@@ -172,4 +173,152 @@ paths:
           content:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/StaffPublication' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /learner/courses/{courseId}/booking-requests:
+    get:
+      tags: [Calendar]
+      operationId: learnerBookingRequestsList
+      x-requirement-id: learner.booking_request.list
+      x-permission: dedicated_learner_session_and_own_active_course
+      parameters:
+        - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Current learner request history
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' } }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /learner/courses/{courseId}/slots/{slotId}/booking-requests:
+    post:
+      tags: [Calendar]
+      operationId: learnerBookingRequestSubmit
+      x-requirement-id: learner.booking_request.submit
+      x-permission: dedicated_learner_session_and_own_active_course
+      description: Creates a pending request only. It does not reserve the slot or any calendar resource.
+      parameters:
+        - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [publication_id]
+              properties:
+                publication_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Pending learner booking request
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /learner/courses/{courseId}/booking-requests/{requestId}/withdraw:
+    post:
+      tags: [Calendar]
+      operationId: learnerBookingRequestWithdraw
+      x-requirement-id: learner.booking_request.withdraw
+      x-permission: dedicated_learner_session_and_own_active_course
+      parameters:
+        - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: Withdrawn request with incremented version
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/learner-booking-requests:
+    get:
+      tags: [Calendar]
+      operationId: officeLearnerBookingRequestsQueue
+      x-requirement-id: learner.booking_request.office_queue
+      x-permission: learner_booking_requests.review
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, withdrawn, conflict, all], default: pending } }
+      responses:
+        '200':
+          description: Tenant-scoped office decision queue
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' } }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/learner-booking-requests/{requestId}/reject:
+    post:
+      tags: [Calendar]
+      operationId: officeLearnerBookingRequestReject
+      x-requirement-id: learner.booking_request.reject
+      x-permission: learner_booking_requests.review
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Rejected request with incremented version
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /calendar/learner-booking-requests/{requestId}/approve:
+    post:
+      tags: [Calendar]
+      operationId: officeLearnerBookingRequestApprove
+      x-requirement-id: learner.booking_request.approve
+      x-permission: learner_booking_requests.review
+      description: Revalidates exact live publication, slot version, course eligibility and shared resource conflicts under canonical locks; approval and canonical booking claims commit atomically.
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: Approved booking or conflict transition with incremented request version
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

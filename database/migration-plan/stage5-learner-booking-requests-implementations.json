@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "e8883420ead752dd2fb56eb79285b1995861c5ee",
+  "stage5_root": "database/migrations/stage5/learner-booking-requests",
+  "implemented_steps": [
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-REQUESTS",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/learner-booking-requests/preflight/S5BOOK-TBL-LEARNER-BOOKING-REQUESTS/2026_12_14_000100_preflight_learner_booking_requests.php",
+      "migration_name": "2026_12_14_000100_preflight_learner_booking_requests",
+      "file_git_blob": "469b6a70ef903e66be59b67d4d025e0b0eb366dc",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-REQUESTS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/learner-booking-requests/expand/S5BOOK-TBL-LEARNER-BOOKING-REQUESTS/2026_12_14_000110_expand_learner_booking_requests.php",
+      "migration_name": "2026_12_14_000110_expand_learner_booking_requests",
+      "file_git_blob": "889c48995ed44e48319f7bb77b774837285938f9",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5BOOK-TBL-LEARNER-BOOKING-REQUESTS",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/learner-booking-requests/validate/S5BOOK-TBL-LEARNER-BOOKING-REQUESTS/2026_12_14_000120_validate_learner_booking_requests.php",
+      "migration_name": "2026_12_14_000120_validate_learner_booking_requests",
+      "file_git_blob": "5dad302797dc3441eb4af6db101af2195071f9cd",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

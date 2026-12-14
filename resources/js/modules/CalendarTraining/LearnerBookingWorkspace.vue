@@ -11,6 +11,7 @@ type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: 
 type BookingPage = { items: Booking[]; next_cursor: string | null }
 type Page<T> = { items: T[]; truncated: boolean }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
+type BookingRequest = { id: string; course_enrollment_id: string; slot_id: string; publication_id: string; slot_version: number; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'conflict'; version: number; decision_reason: string | null; starts_at: string | null; ends_at: string | null; created_at: string; decided_at: string | null }
 
 const enabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
 const courses = ref<Course[]>([])
@@ -19,6 +20,10 @@ const courseId = ref('')
 const offers = ref<Offer[]>([])
 const lessons = ref<Lesson[]>([])
 const bookings = ref<Booking[]>([])
+const requests = ref<BookingRequest[]>([])
+const requestReceipt = ref<BookingRequest | null>(null)
+const pendingRequest = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
+const pendingWithdrawal = ref<{ id: string; version: number; key: string } | null>(null)
 const bookingCursor = ref<string | null>(null)
 const truncated = ref(false)
 const receipt = ref<Receipt | null>(null)
@@ -110,14 +115,16 @@ async function loadSchedule(): Promise<void> {
   truncated.value = false
   try {
     const path = coursePath(courseId.value)
-    const [available, upcoming, history] = await Promise.all([
+    const [available, upcoming, history, requestHistory] = await Promise.all([
       api<Page<Offer>>(path + '/offers', { cache: 'no-store' }),
       api<Page<Lesson>>(path + '/upcoming', { cache: 'no-store' }),
       api<BookingPage>(path + '/bookings?limit=50', { cache: 'no-store' }),
+      api<{ items: BookingRequest[] }>(path + '/booking-requests', { cache: 'no-store' }),
     ])
     offers.value = available.data.items
     lessons.value = upcoming.data.items
     bookings.value = history.data.items
+    requests.value = requestHistory.data.items
     bookingCursor.value = history.data.next_cursor
     truncated.value = available.data.truncated || upcoming.data.truncated
     blocked.value = false
@@ -210,38 +217,63 @@ function selectCourse(): void {
   receipt.value = null
   void loadSchedule()
 }
-async function book(offer: Offer): Promise<void> {
-  if (blocked.value || loading.value || booking.value || pending.value || !selected.value) return
-  if (!window.confirm('Zarezerwować jazdę: ' + dateLabel(offer) + '?')) return
-  pending.value = { courseId: courseId.value, offer, key: crypto.randomUUID() }
-  await submitBooking()
+async function withdrawRequest(item: BookingRequest): Promise<void> {
+  if (loading.value || booking.value || item.status !== 'pending') return
+  let operation = pendingWithdrawal.value
+  if (!operation || operation.id !== item.id || operation.version !== item.version) {
+    if (!window.confirm('Wycofać ten wniosek?')) return
+    operation = { id: item.id, version: item.version, key: crypto.randomUUID() }
+    pendingWithdrawal.value = operation
+  }
+  booking.value = true
+  error.value = ''
+  try {
+    await api(coursePath(courseId.value) + '/booking-requests/' + encodeURIComponent(item.id) + '/withdraw', {
+      method: 'POST',
+      headers: { 'If-Match': '"v' + operation.version + '"', 'Idempotency-Key': operation.key },
+    })
+    pendingWithdrawal.value = null
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && [409, 412, 422, 428].includes(caught.status)) {
+      pendingWithdrawal.value = null
+    }
+    if (!requireLogin(caught)) error.value = describeError(caught)
+  } finally {
+    booking.value = false
+  }
+  await loadSchedule()
 }
-async function submitBooking(): Promise<void> {
-  const operation = pending.value
+async function book(offer: Offer): Promise<void> {
+  if (blocked.value || loading.value || booking.value || pendingRequest.value || !selected.value) return
+  if (!window.confirm('Wysłać do biura OSK wniosek o termin: ' + dateLabel(offer) + '?')) return
+  pendingRequest.value = { courseId: courseId.value, offer, key: crypto.randomUUID() }
+  await submitBookingRequest()
+}
+async function submitBookingRequest(): Promise<void> {
+  const operation = pendingRequest.value
   if (!operation || booking.value) return
   booking.value = true
   blocked.value = true
-  receipt.value = null
   error.value = ''
   try {
-    const { data } = await api<Receipt>(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.offer.slot_id) + '/book', {
+    const { data } = await api<BookingRequest>(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.offer.slot_id) + '/booking-requests', {
       method: 'POST',
       headers: { 'If-Match': '"v' + operation.offer.slot_version + '"', 'Idempotency-Key': operation.key },
       body: JSON.stringify({ publication_id: operation.offer.publication_id }),
     })
-    receipt.value = data
-    pending.value = null
+    requestReceipt.value = data
+    pendingRequest.value = null
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
-      pending.value = null
+      pendingRequest.value = null
       error.value = describeError(caught)
     } else {
-      error.value = 'Nie potwierdzono wyniku rezerwacji. Ponów tę samą operację, aby sprawdzić wynik bez tworzenia duplikatu.'
+      error.value = 'Nie potwierdzono wysłania wniosku. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
     }
   } finally {
     booking.value = false
   }
-  if (receipt.value) await loadSchedule()
+  if (!pendingRequest.value) await loadSchedule()
 }
 onMounted(() => {
   if (enabled && 'serviceWorker' in navigator) {
@@ -286,12 +318,12 @@ onMounted(() => {
         {{ booking ? 'Rezerwowanie…' : 'Wczytywanie…' }}
       </p>
       <button
-        v-if="pending"
+        v-if="pendingRequest"
         type="button"
         :disabled="booking"
-        @click="submitBooking"
+        @click="submitBookingRequest"
       >
-        Ponów tę samą rezerwację
+        Ponów wysłanie tego samego wniosku
       </button>
       <template v-else>
         <section>
@@ -335,14 +367,13 @@ onMounted(() => {
           </button>
         </section>
         <section
-          v-if="receipt"
+          v-if="requestReceipt"
           class="message success"
           role="status"
-          data-testid="learner-booking-receipt"
+          data-testid="learner-booking-request-receipt"
         >
-          <h2>Rezerwacja przyjęta</h2>
-          <p>{{ dateLabel(receipt) }}</p>
-          <p>To potwierdzenie przyjęcia rezerwacji, nie potwierdzenie odbycia jazdy. Formalna jazda pojawi się w harmonogramie po przygotowaniu przez OSK.</p>
+          <h2>Wniosek wysłany do biura OSK</h2>
+          <p>Wniosek oczekuje na decyzję biura. Termin nie jest jeszcze zarezerwowany.</p>
         </section>
         <template v-if="selected">
           <section>
@@ -370,7 +401,7 @@ onMounted(() => {
                 :disabled="blocked || loading || booking"
                 @click="book(offer)"
               >
-                Zarezerwuj jazdę
+                Wyślij wniosek do OSK
               </button>
               <button
                 v-for="item in bookings.filter((entry) => entry.status === 'booked' && new Date(entry.starts_at).getTime() > Date.now())"
@@ -380,6 +411,29 @@ onMounted(() => {
                 @click="rescheduleBooking(item, offer)"
               >
                 Zmień termin rezerwacji {{ dateLabel(item) }}
+              </button>
+            </article>
+          </section>
+          <section>
+            <h2>Moje wnioski do OSK</h2>
+            <p v-if="!requests.length && !blocked">
+              Nie masz jeszcze wniosków o terminy jazd.
+            </p>
+            <article
+              v-for="item in requests"
+              :key="item.id"
+              data-testid="learner-booking-request"
+            >
+              <strong>{{ item.starts_at ? dateLabel({ starts_at: item.starts_at, ends_at: item.ends_at ?? item.starts_at } as Offer) : 'Termin niedostępny' }}</strong>
+              <span>{{ item.status === 'pending' ? 'Oczekuje na decyzję biura' : item.status === 'approved' ? 'Zaakceptowany' : item.status === 'rejected' ? 'Odrzucony' : item.status === 'withdrawn' ? 'Wycofany' : 'Termin nieaktualny — konflikt' }}</span>
+              <small v-if="item.decision_reason">{{ item.decision_reason }}</small>
+              <button
+                v-if="item.status === 'pending'"
+                type="button"
+                :disabled="loading || booking"
+                @click="withdrawRequest(item)"
+              >
+                {{ pendingWithdrawal?.id === item.id ? 'Ponów wycofanie' : 'Wycofaj wniosek' }}
               </button>
             </article>
           </section>

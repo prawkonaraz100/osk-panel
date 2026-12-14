@@ -1,0 +1,25 @@
+meta:
+  extension_id: learner_booking_office_requests_v1
+  status: proposed_not_activated
+  scope: learner_self_booking_with_office_approval
+  implementation_claim: true
+contract:
+  states: [pending, approved, rejected, withdrawn, conflict]
+  pending_reserves_slot_or_resources: false
+  approval_revalidates_publication_slot_version_course_and_all_resource_conflicts: true
+  approval_uses_shared_schedule_claim_locks: true
+  decisions: idempotent_versioned
+  history: immutable_append_only
+  history_actor_kind_max_length: 32
+  office_permission: learner_booking_requests.review
+  permission_default: deny
+  automatic_grants: forbidden
+  organization_opt_in_default: false
+  global_kill_switch_default: true
+migration:
+  mode: separate_controlled_stage5_extension
+  phases: [preflight, expand, validate]
+  execution_lock: shared_postgres_advisory_lock
+  blind_retry: false
+  automatic_destructive_down: false
+  default_laravel_migrate_discovery: false

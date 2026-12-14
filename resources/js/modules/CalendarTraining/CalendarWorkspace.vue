@@ -7,6 +7,7 @@ import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
+import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 
 type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'student'
@@ -990,6 +991,7 @@ function handleError(caught: unknown): void {
       </button>
     </div>
 
+    <LearnerBookingRequestPanel />
     <CalendarWaitlistPanel />
 
     <section

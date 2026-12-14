@@ -13,6 +13,7 @@ final class LearnerBookingFeatureAccess
         return config('learner_booking.enabled', true) === true;
     }
 
+    /** @phpstan-impure */
     public function isEnabledForOrganization(string $organizationId): bool
     {
         if (! $this->globalEnabled() || ! Str::isUuid($organizationId)) {
