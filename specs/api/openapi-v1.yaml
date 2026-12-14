@@ -70,6 +70,7 @@ paths:
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }
   /organization/integrations/pkk/test-connection: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1test-connection' }
 
+  /sales/archived-leads: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1archived-leads' }
   /sales/privacy-policy: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1privacy-policy' }
   /sales/retention/preview: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1retention~1preview' }
   /sales/leads/{leadId}/archive: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1archive' }
