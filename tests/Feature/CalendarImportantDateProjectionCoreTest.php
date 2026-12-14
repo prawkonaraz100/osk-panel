@@ -69,6 +69,21 @@ final class CalendarImportantDateProjectionCoreTest extends TestCase
         $this->assertSame(0, DB::table('calendar_resource_claims')->count());
     }
 
+    public function test_date_range_is_pushed_down_without_changing_local_all_day_overlap_boundaries(): void
+    {
+        $actor = $this->actorWithCalendar();
+        $this->createStaff($actor, ['card_valid_until' => '2027-03-09']);
+        $included = $this->createStaff($actor, ['card_valid_until' => '2027-03-10']);
+        $this->createStaff($actor, ['card_valid_until' => '2027-03-11']);
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/calendar/events?event_type[]=important_date&from=2027-03-10T00:00:00%2B01:00&to=2027-03-10T12:00:00%2B01:00');
+
+        $response->assertOk()->assertJsonCount(1);
+        $this->assertSame($included['id'], $response->json('0.instructor_id'));
+        $this->assertSame('2027-03-10', $response->json('0.source_date'));
+    }
+
     public function test_source_document_replacement_moves_important_date_without_calendar_mutation(): void
     {
         $actor = $this->actorWithCalendar();
