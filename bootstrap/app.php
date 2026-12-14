@@ -1,8 +1,8 @@
 <?php
 
+use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\LearnerBookingOfficeRequestMigrationCommand;
 use App\Console\Commands\LearnerBookingOfficeRequestPlanValidateCommand;
-use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\OperationalAlertSmokeCommand;
 use App\Console\Commands\ProductionOperationsSmokeCommand;
 use App\Console\Commands\ProductionPreflightCommand;
