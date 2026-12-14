@@ -31,7 +31,7 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 
 | ID | Luka i kryterium odbioru |
 |---|---|
-| A15 | W realizacji PR #356. Wymagane: jawna archiwizacja/odwrócenie, wersja, powód, audyt, wyłączenie z list/raportów, podgląd retencji, aktywne holdy, brak otwartych zadań i anonimizacja bez kasowania dowodów. Okres retencji konfigurowany per OSK; null oznacza brak automatycznego wykonania. |
+| A15 | Zaimplementowane i scalone w PR #356 (`a7346f15`). Wymagane jeszcze: niezależny odbiór konfiguracji OSK i operacyjnej procedury retencji. |
 | A16 | W realizacji PR #356. Zgody marketingowe są osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej. Ten pakiet nie wysyła wiadomości i nie integruje dostawców. |
 | A17 | Czas. Specyfikacja wymaga strefy IANA organizacji, część wpisów opisuje czas lokalny przeglądarki. Date, datetime-local i toDateString w widoku nie gwarantują czasu szkoły. Uzgodnić źródło strefy z ustawieniami OSK, UTC w zapisie, daty listy, raportu, edycji i zadań. Testować różne strefy urządzenia i szkoły, oba przejścia DST, północ i godziny niejednoznaczne. |
 | A18 | Stany. Są testy pierwszego błędu listy, nieudanego odświeżenia, słowników, szczegółów, zadań i duplikatów. Sprawdzić osobno ładowanie, pusto, błąd, ponowienie, brak uprawnień i utratę sesji w każdym widoku oraz raporcie. Rozróżnić zapis zakończony od błędu odświeżenia. Usunąć ryzyko przenoszenia pól zadania i decyzji o duplikacie między rekordami. |
