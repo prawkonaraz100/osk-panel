@@ -12,7 +12,7 @@ function responseFor(page, path, method = 'GET') {
 }
 
 async function useSimulatedServerClock(page) {
-  await page.route(/\\/api\\/v1\\/sales\\/leads(?:\\?.*)?$/, async route => {
+  await page.route(/\/api\/v1\/sales\/leads(?:\?.*)?$/, async route => {
     if (route.request().method() !== 'GET') return route.continue()
     const response = await route.fetch()
     if (!response.ok()) return route.fulfill({ response })
