@@ -21,6 +21,14 @@ final class CalendarEventController
         private readonly CalendarEventService $calendar,
     ) {}
 
+    public function context(Request $request): JsonResponse
+    {
+        $this->validatedInput($request->query(), []);
+
+        return response()->json($this->calendar->context($this->sessionId($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function list(Request $request): JsonResponse
     {
         /** @var array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>} $filters */
