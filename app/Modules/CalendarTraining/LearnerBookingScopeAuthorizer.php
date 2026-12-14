@@ -197,7 +197,7 @@ SQL);
                 'duration_minutes' => intdiv($end->getTimestamp() - $start->getTimestamp(), 60),
                 'slot_version' => (int) $row->version,
                 'status' => (string) $row->status,
-                'created_at' => CarbonImmutable::parse((string) $row->created_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
+                'created_at' => CarbonImmutable::parse((string) $row->created_at)->setTimezone((string) $row->timezone)->toIso8601String(),
             ];
         })->all());
 
@@ -243,8 +243,8 @@ SQL);
         return [
             'items' => array_values($rows->take(100)->map(static fn (\stdClass $row): array => [
                 'id' => (string) $row->id,
-                'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
-                'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
+                'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->setTimezone((string) $row->timezone)->toIso8601String(),
+                'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->setTimezone((string) $row->timezone)->toIso8601String(),
                 'duration_minutes' => (int) $row->duration_minutes,
             ])->all()),
             'truncated' => $rows->count() > 100,
@@ -396,8 +396,8 @@ SQL);
     /** @return array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int} */
     private function presentPublishedSlot(\stdClass $row): array
     {
-        $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
-        $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
+        $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone((string) $row->timezone);
+        $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone((string) $row->timezone);
 
         return [
             'publication_id' => (string) $row->publication_id,
