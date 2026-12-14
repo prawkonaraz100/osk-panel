@@ -792,7 +792,10 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertDatabaseHas('availability_slots', ['id' => $rejection['slot']['id'], 'status' => 'available', 'version' => 1]);
 
             $stale = $makeRequest('2026-10-25T18:00:00+02:00');
-            DB::table('learner_slot_publications')->where('id', $stale['publication']['id'])->update(['withdrawn_at' => now()->addSecond()]);
+            app(LearnerSlotPublicationService::class)->withdraw(
+                $actor['session_id'], $stale['slot']['id'], $stale['publication']['id'],
+                (string) Str::uuid7(), (string) Str::uuid7(),
+            );
             $conflictKey = (string) Str::uuid7();
             $conflict = $requestService->approve(
                 $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
