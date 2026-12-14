@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { api } from '../ResourcesCore/api'
+import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 import { channels, directions, outcomes, reasons } from './contactLabels'
 
 type Entry = {
@@ -17,7 +18,7 @@ const emit = defineEmits<{ record: [payload: Record<string, unknown>] }>()
 const open = ref(false)
 const history = ref<History>()
 const loading = ref(false)
-const error = ref('')
+const error = ref<SalesCrmReadFailure | null>(null)
 const draft = ref<ReturnType<typeof form>>()
 const time = (value: string) => new Date(value).toLocaleString('pl-PL')
 function local(value: string) {
@@ -33,20 +34,29 @@ function form(entry?: Entry) {
   }
 }
 let sequence = 0
+let failedPage = 1
 async function read(page = 1) {
   const request = ++sequence
-  error.value = ''
+  error.value = null
+  failedPage = page
   loading.value = true
   history.value = undefined
   try {
     const result = await api<History>('/api/v1/sales/leads/' + props.leadId + '/contacts?page=' + page)
     if (request === sequence) history.value = result.data
-  } catch {
-    if (request === sequence) error.value = 'Nie udało się odczytać historii kontaktów.'
+  } catch (caught: unknown) {
+    if (request === sequence) error.value = salesCrmReadFailure(caught, 'historii kontaktów')
   } finally {
     if (request === sequence) loading.value = false
   }
 }
+watch(() => props.leadId, () => {
+  sequence++
+  history.value = undefined
+  error.value = null
+  draft.value = undefined
+  if (open.value) void read()
+})
 watch(() => props.version, () => {
   draft.value = undefined
   if (open.value) void read()
@@ -66,7 +76,7 @@ function operator(row: Entry) {
 </script>
 
 <template>
-  <section aria-label="Historia kontaktów">
+  <section aria-label="Historia kontaktów" :aria-busy="loading">
     <button
       type="button"
       class="button ghost"
@@ -81,15 +91,17 @@ function operator(row: Entry) {
       <p v-if="loading">
         Wczytywanie…
       </p>
-      <p v-if="error">
-        {{ error }}
+      <div v-if="error" class="notice error">
+        <p role="alert">{{ error.message }}</p>
         <button
+          v-if="error.retryable"
           type="button"
-          @click="read()"
+          :disabled="loading || busy"
+          @click="read(failedPage)"
         >
-          Ponów odczyt
+          Ponów odczyt historii
         </button>
-      </p>
+      </div>
       <button
         v-if="editable && history && !draft"
         type="button"
