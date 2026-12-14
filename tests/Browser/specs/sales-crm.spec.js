@@ -110,7 +110,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const updatedLeadBody = await leadDetails.json()
   const expectedFollowUp = new Date('2030-01-16T13:30:00+01:00').toISOString()
   expect(new Date(updatedLeadBody.next_follow_up_at).toISOString()).toBe(expectedFollowUp)
-  const updatedAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), updatedLeadBody.updated_at)
+  const updatedAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)), updatedLeadBody.updated_at)
   await expect(contactDetails).toContainText('Ostatnia zmiana: ' + updatedAtLabel)
   await expect(rowUpdatedAt).toHaveText('Ostatnia zmiana: ' + updatedAtLabel)
   await expect(rowUpdatedAt.locator('time')).toHaveAttribute('datetime', updatedLeadBody.updated_at)
@@ -398,7 +398,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   expect((await page.request.get('/api/v1/sales/leads?preferred_contact_channel=carrier')).status()).toBe(422)
   const [earlierDate, laterDate] = await page.evaluate(() => {
-    const formatter = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' })
+    const formatter = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
     return ['2030-01-10T12:00:00Z', '2030-01-20T12:00:00Z'].map(value => 'Dodano do CRM: ' + formatter.format(new Date(value)))
   })
   await expect(rowCreatedAt).toHaveText([laterDate, earlierDate])
@@ -926,7 +926,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   await expect(lastRefresh).not.toHaveAttribute('datetime', previous)
   const current = await lastRefresh.getAttribute('datetime')
   expect(Date.parse(current)).toBeGreaterThanOrEqual(Date.parse(previous) + 180_000)
-  const display = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), current)
+  const display = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)), current)
   await expect(lastRefresh).toHaveText(display)
   const stale = page.getByTestId('lead-list-stale')
   await expect(stale).toHaveCount(0)
@@ -1053,7 +1053,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
     const time = tasks.filter({ hasText: title }).locator('time')
     const expected = await page.evaluate(value => ({
       timestamp: Date.parse(value),
-      label: new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)),
+      label: new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)),
     }), due)
     await expect(time).toHaveText(expected.label)
     expect(Date.parse(await time.getAttribute('datetime'))).toBe(expected.timestamp)
