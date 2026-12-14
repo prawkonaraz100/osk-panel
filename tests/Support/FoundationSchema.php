@@ -249,6 +249,12 @@ final class FoundationSchema
         }
 
         CalendarWaitlistSchema::ensureMigrated();
+
+        // Some focused feature suites build actors without calling reset().
+        // Keep the synthetic permission and resource catalogs available after
+        // every controlled schema bootstrap, not only after a full fixture reset.
+        app(FoundationReferenceCatalogSeeder::class)->run();
+        app(ResourceReferenceCatalogSeeder::class)->run();
     }
 
     public static function ensureStudentProgressMigrated(): void
