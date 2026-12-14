@@ -243,7 +243,6 @@ function showAllTasks() {
   taskFilter.value = 'all'
   taskEmployee.value = ''
   taskSearch.value = ''
-  taskOrder.value = 'urgent'
 }
 const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
 const datedTasks = computed(() => {
@@ -340,7 +339,7 @@ function selectLead(lead: LeadSelection, focus = false): void {
       }
     } catch (caught: unknown) {
       failedSelection.value = { id: lead.id, first_name: lead.first_name, last_name: lead.last_name }
-      failedSelectionFailure.value = salesCrmReadFailure(caught, 'szczegółów leada')
+      failedSelectionFailure.value = salesCrmReadFailure(caught, 'szczegółów leada ' + lead.first_name + ' ' + lead.last_name)
       throw caught
     }
   })
