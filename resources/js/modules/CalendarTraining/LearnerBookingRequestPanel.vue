@@ -11,6 +11,8 @@ type RequestItem = {
   status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'conflict'
   version: number
   decision_reason: string | null
+  starts_at: string | null
+  ends_at: string | null
   created_at: string
   decided_at: string | null
 }
@@ -20,6 +22,9 @@ const loading = ref(false)
 const savingId = ref('')
 const error = ref('')
 const stale = ref(false)
+const visible = ref(true)
+const conflictMessage = ref('')
+const pendingDecision = ref<{ id: string; decision: 'approve' | 'reject'; version: number; key: string; reason: string } | null>(null)
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
 
 function describe(caught: unknown): string {
@@ -37,7 +42,12 @@ async function load(): Promise<void> {
   try {
     const { data } = await api<{ items: RequestItem[] }>('/api/v1/calendar/learner-booking-requests?status=pending', { cache: 'no-store' })
     items.value = data.items
+    visible.value = true
   } catch (caught: unknown) {
+    if (caught instanceof ApiError && [403, 404].includes(caught.status)) {
+      visible.value = false
+      return
+    }
     error.value = describe(caught)
   } finally {
     loading.value = false
@@ -46,20 +56,33 @@ async function load(): Promise<void> {
 
 async function decide(item: RequestItem, decision: 'approve' | 'reject'): Promise<void> {
   if (loading.value || savingId.value || item.status !== 'pending') return
-  const reason = decision === 'reject' ? window.prompt('Powód odrzucenia wniosku (wymagany):')?.trim() ?? '' : ''
-  if (decision === 'reject' && !reason) return
+  let operation = pendingDecision.value
+  if (!operation || operation.id !== item.id || operation.decision !== decision || operation.version !== item.version) {
+    const reason = decision === 'reject' ? window.prompt('Powód odrzucenia wniosku (wymagany):')?.trim() ?? '' : ''
+    if (decision === 'reject' && !reason) return
+    operation = { id: item.id, decision, version: item.version, key: crypto.randomUUID(), reason }
+    pendingDecision.value = operation
+  }
   savingId.value = item.id
   error.value = ''
   stale.value = false
+  conflictMessage.value = ''
   try {
-    await api<RequestItem>('/api/v1/calendar/learner-booking-requests/' + encodeURIComponent(item.id) + '/' + decision, {
+    const { data } = await api<RequestItem>('/api/v1/calendar/learner-booking-requests/' + encodeURIComponent(item.id) + '/' + decision, {
       method: 'POST',
-      headers: { 'If-Match': '"v' + item.version + '"', 'Idempotency-Key': crypto.randomUUID() },
-      ...(decision === 'reject' ? { body: JSON.stringify({ reason }) } : {}),
+      headers: { 'If-Match': '"v' + operation.version + '"', 'Idempotency-Key': operation.key },
+      ...(decision === 'reject' ? { body: JSON.stringify({ reason: operation.reason }) } : {}),
     })
+    pendingDecision.value = null
+    if (data.status === 'conflict') {
+      conflictMessage.value = 'Termin zmienił się przed akceptacją. Wniosek oznaczono jako konflikt; kursant musi wybrać nowy termin.'
+    }
     await loadAfterDecision()
   } catch (caught: unknown) {
-    if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) stale.value = true
+    if (caught instanceof ApiError && [409, 412, 422, 428].includes(caught.status)) {
+      stale.value = true
+      pendingDecision.value = null
+    }
     error.value = describe(caught)
   } finally {
     savingId.value = ''
@@ -76,6 +99,7 @@ onMounted(() => { void load() })
 
 <template>
   <section
+    v-if="visible"
     class="learner-request-panel"
     aria-labelledby="learner-request-heading"
   >
@@ -109,6 +133,12 @@ onMounted(() => { void load() })
       {{ error }}
     </p>
     <p
+      v-if="conflictMessage"
+      role="alert"
+    >
+      {{ conflictMessage }}
+    </p>
+    <p
       v-if="stale"
       role="status"
     >
@@ -122,8 +152,8 @@ onMounted(() => { void load() })
       :key="item.id"
       :data-testid="'office-booking-request-' + item.id"
     >
-      <strong>Termin: {{ item.slot_id }}</strong>
-      <small>Wersja wniosku: {{ item.version }} · {{ dateFormat.format(new Date(item.created_at)) }}</small>
+      <strong>Termin: {{ item.starts_at ? dateFormat.format(new Date(item.starts_at)) : 'Termin niedostępny' }}</strong>
+      <small>Wersja wniosku: {{ item.version }} · Zgłoszono: {{ dateFormat.format(new Date(item.created_at)) }}</small>
       <p
         v-if="item.status === 'conflict'"
         role="alert"
