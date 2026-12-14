@@ -105,6 +105,17 @@ final class LearnerBookingRequestService
             DB::table('organizations')->where('id', $actor['organization_id'])->lockForUpdate()->firstOrFail();
             DB::table('students')->where('organization_id', $actor['organization_id'])
                 ->where('id', $actor['student_id'])->lockForUpdate()->firstOrFail();
+            DB::table('course_enrollments')->where('organization_id', $actor['organization_id'])
+                ->where('id', $courseId)->lockForUpdate()->firstOrFail();
+            $account = DB::table('student_learning_accounts')->where('organization_id', $actor['organization_id'])
+                ->where('id', $actor['learner_account_id'])->lockForUpdate()->first();
+            if ($account === null) {
+                throw ResourceDomainException::notFound();
+            }
+            DB::table('users')->where('id', $actor['user_id'])->lockForUpdate()->firstOrFail();
+            DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
+            DB::table('auth_login_identifiers')->where('id', $account->auth_login_identifier_id)->lockForUpdate()->firstOrFail();
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->lockForUpdate()->first();
             if (app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId) !== $actor) {
                 throw ResourceDomainException::notFound();
             }
