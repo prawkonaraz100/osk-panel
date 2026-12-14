@@ -2,13 +2,27 @@
 
 **Status: IN PROGRESS · CRM NIE WYDAWAĆ**
 
-## Confirmed repository gap
+# Sales CRM A17 — OSK timezone correctness
 
-The release audit A17 requires the OSK IANA timezone to be authoritative for all CRM date/time entry, display, filtering, sorting and task grouping, independent of the operator's device timezone. Current code is mixed:
-- `SalesLeadService::contactQueue` already reads `organizations.timezone` and uses it for queue day boundaries and `as_of`.
-- `SalesCrmWorkspace.vue` converts `datetime-local` fields and task deadlines through the browser's local timezone (`Date`/UTC conversion), and formats timestamps without an explicit timezone.
-- Task "today / tomorrow / next 7 days" buckets use the browser's local midnight.
-- Lead overdue filters use the database/application `now()` path rather than a single OSK-timezone clock contract.
+**Status: IN PROGRESS · CRM NIE WYDAWAĆ**
+
+## Current implementation baseline
+
+The current CRM workspace has moved beyond the earlier mixed-timezone behavior:
+- `SalesCrmWorkspace.vue` stores the authoritative `meta.timezone` and server `meta.as_of` returned by the lead list; it uses that IANA zone for timestamp rendering, local datetime field values and task-day grouping.
+- Local `datetime-local` values are sent as wall-time strings; the API resolves them using the active organization's timezone. The browser does not submit its timezone as authority.
+- `SalesContactQueue.vue` formats both queue items and the server clock with the timezone returned by the queue projection.
+- `SalesLeadService::contactQueue` derives `today`, `day`, `upcoming` and `overdue` boundaries from `organizations.timezone`.
+- `SalesReportService::summary` compares open task instants against the same organization's current instant and returns the timezone and `as_of`.
+- Existing Chromium coverage runs a Los Angeles browser against a Warsaw OSK and verifies lead/task local-time entry and display.
+
+## Remaining CRM-specific automated gap
+
+The previous PostgreSQL coverage exercised an autumn boundary for lead reminders and a spring date filter, but did not prove that the contact queue and sales report agree across both 23-hour spring-forward and 25-hour fall-back OSK days. The next acceptance test must compare exact task IDs at the inclusive start/exclusive end, both repeated-hour instants, today/day/upcoming/overdue projections, and the report's overdue count for the same frozen server instant.
+
+`A17` remains in progress until this CRM regression is green on the exact PR head and the wider calendar/ICS audit is complete.
+
+## Acceptance scope
 
 ## Acceptance scope
 
