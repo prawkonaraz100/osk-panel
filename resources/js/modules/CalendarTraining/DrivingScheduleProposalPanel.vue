@@ -45,7 +45,7 @@ function time(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: props.timezone }).format(new Date(value))
 }
 function dateTime(value: string): string {
-  return new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: props.timezone }).format(new Date(value))
 }
 function resourceLabel(value: string): string {
   return ({ student: 'Kursant', instructor: 'Instruktor', vehicle: 'Pojazd', location: 'Lokalizacja', instructor_absence: 'Nieobecność instruktora' } as Record<string, string>)[value] ?? value
