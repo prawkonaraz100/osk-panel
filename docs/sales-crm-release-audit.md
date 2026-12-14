@@ -32,7 +32,7 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 | ID | Luka i kryterium odbioru |
 |---|---|
 | A15 | Zaimplementowane i scalone w PR #356 (`a7346f15`). Wymagane jeszcze: niezależny odbiór konfiguracji OSK i operacyjnej procedury retencji. |
-| A16 | W realizacji PR #356. Zgody marketingowe są osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej. Ten pakiet nie wysyła wiadomości i nie integruje dostawców. |
+| A16 | Zaimplementowane i scalone w PR #356 (`a7346f15`): zgody osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej, wysyłki i dostawców. Odbiór operacyjny pozostaje otwarty. |
 | A17 | Czas. Specyfikacja wymaga strefy IANA organizacji, część wpisów opisuje czas lokalny przeglądarki. Date, datetime-local i toDateString w widoku nie gwarantują czasu szkoły. Uzgodnić źródło strefy z ustawieniami OSK, UTC w zapisie, daty listy, raportu, edycji i zadań. Testować różne strefy urządzenia i szkoły, oba przejścia DST, północ i godziny niejednoznaczne. |
 | A18 | Stany. Są testy pierwszego błędu listy, nieudanego odświeżenia, słowników, szczegółów, zadań i duplikatów. Sprawdzić osobno ładowanie, pusto, błąd, ponowienie, brak uprawnień i utratę sesji w każdym widoku oraz raporcie. Rozróżnić zapis zakończony od błędu odświeżenia. Usunąć ryzyko przenoszenia pól zadania i decyzji o duplikacie między rekordami. |
 | A19 | Dostępność i układ. Lokalizatory po rolach nie potwierdzają obsługi klawiaturą. Przejść cały proces przy 320, 768 i 1280 px, powiększeniu 200%, długich nazwach, samą klawiaturą i z czytnikiem. Sprawdzić fokus po błędzie, komunikaty, kontrast, kolejność i brak obcinania działań. |
