@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -123,7 +124,8 @@ final class AvailabilitySlotService
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
 
         return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId): array {
-            [$startsAt, $endsAt] = $this->interval($input['starts_at'], $input['ends_at']);
+            $timezone = (string) DB::table('organizations')->where('id', $snapshot['organization_id'])->value('timezone');
+            [$startsAt, $endsAt] = $this->interval($input['starts_at'], $input['ends_at'], $timezone);
             $instructorId = $this->nullableUuid($input['instructor_id'] ?? null);
             $vehicleId = $this->nullableUuid($input['vehicle_id'] ?? null);
             $locationId = $this->nullableUuid($input['location_id'] ?? null);
@@ -212,7 +214,8 @@ final class AvailabilitySlotService
                 : $this->nullableUuid($row->location_id);
             $rawStart = array_key_exists('starts_at', $input) ? (string) $input['starts_at'] : (string) $row->starts_at;
             $rawEnd = array_key_exists('ends_at', $input) ? (string) $input['ends_at'] : (string) $row->ends_at;
-            [$startsAt, $endsAt] = $this->interval($rawStart, $rawEnd);
+            $timezone = (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone');
+            [$startsAt, $endsAt] = $this->interval($rawStart, $rawEnd, $timezone);
 
             $this->assertResources($actor['organization_id'], $instructorId, $vehicleId, $locationId);
             $this->assertInstructorPresent($actor['organization_id'], $instructorId, $startsAt, $endsAt);
@@ -467,11 +470,11 @@ final class AvailabilitySlotService
     }
 
     /** @return array{0:string,1:string} */
-    private function interval(string $rawStart, string $rawEnd): array
+    private function interval(string $rawStart, string $rawEnd, string $timezone): array
     {
         try {
-            $start = CarbonImmutable::parse($rawStart);
-            $end = CarbonImmutable::parse($rawEnd);
+            $start = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($rawStart, $timezone));
+            $end = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($rawEnd, $timezone));
         } catch (\Throwable) {
             throw ResourceDomainException::rule('Availability slot times must be valid date-time values.');
         }
