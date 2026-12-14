@@ -16,6 +16,11 @@ final class AtomicAuditOutbox
             'from_owner_membership_id', 'to_owner_membership_id',
         ],
         'foundation.settings.v1' => ['fields', 'version'],
+        'sales.crm.privacy.v1' => [
+            'policy_version', 'retention_enabled', 'retention_months', 'archived', 'reason_code',
+            'version', 'marketing_consent', 'channel', 'wording_version', 'active_hold',
+            'hold_code', 'anonymized',
+        ],
         'resources.lifecycle.v1' => ['fields', 'state', 'document_type', 'membership_id', 'archived', 'has_login_account'],
     ];
 
