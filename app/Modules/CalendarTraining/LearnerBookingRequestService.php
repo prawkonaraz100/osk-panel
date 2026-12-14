@@ -154,7 +154,7 @@ final class LearnerBookingRequestService
             ->where('student_id', $actor['student_id'])->where('course_enrollment_id', $courseId)
             ->orderByDesc('created_at')->limit(50)->get();
 
-        return ['items' => $rows->map(fn ($row) => $this->present($row))->all()];
+        return ['items' => array_values($rows->map(fn ($row) => $this->present($row))->all())];
     }
 
     /** @return array<string, mixed> */
