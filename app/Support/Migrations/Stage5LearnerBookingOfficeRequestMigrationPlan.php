@@ -145,7 +145,7 @@ final class Stage5LearnerBookingOfficeRequestMigrationPlan
         ));
     }
 
-    /** @param list<string> $appliedMigrations */
+    /** @param array<int, string> $appliedMigrations */
     public function assertPhaseEntry(string $phase, array $appliedMigrations): void
     {
         $index = array_search($phase, self::PHASES, true);
