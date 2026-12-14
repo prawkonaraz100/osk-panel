@@ -262,10 +262,10 @@ changed_scope:
     status: IN_PROGRESS
 
   - evidence: docs/244-learner-booking-office-approval.md
-    requirement: large calendar collections are grouped once by date and instructor-day for stable month, week and instructor rendering; large-set benchmark runs in frontend CI
+    requirement: large calendar collections are grouped once by date and instructor-day; driving lesson metadata is batch-loaded and document expiry ranges are filtered in PostgreSQL while preserving Europe/Warsaw all-day overlap and tenant visibility; large-set benchmark runs in frontend CI
     domain_data: calendar event projections from calendar.events.list
     api_use_case: calendar.events.list bounded to the established 93-day window
     permission: existing calendar.view scope remains unchanged
     ui: resources/js/modules/CalendarTraining/calendar-index.js + CalendarWorkspace.vue
-    acceptance_test: tests/js/calendar-index.test.mjs (10,000-event grouping benchmark and deterministic date/instructor indexes)
+    acceptance_test: tests/js/calendar-index.test.mjs (10,000-event grouping benchmark and deterministic date/instructor indexes); CalendarImportantDateProjectionCoreTest date-boundary regression; CalendarDrivingLessonCoreTest projection regression
     status: IMPLEMENTED
