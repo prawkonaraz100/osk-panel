@@ -371,10 +371,12 @@ final class LearnerBookingRequestService
 
         $instructor = DB::table('staff_profiles as staff')
             ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')
+            ->join('staff_types as stype', 'stype.code', '=', 'st.staff_type_code')
             ->join('staff_category_assignments as sc', 'sc.staff_profile_id', '=', 'staff.id')
             ->where('staff.organization_id', $request->organization_id)
             ->where('staff.id', $slot->instructor_id)
             ->where('st.staff_type_code', 'Instructor')
+            ->where('stype.active', true)
             ->where('sc.driving_category_id', $publication->driving_category_id)
             ->whereNull('staff.archived_at')
             ->lockForUpdate()
