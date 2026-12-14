@@ -188,9 +188,7 @@ async function cancel(entry: Entry): Promise<void> {
 
 function toLocalInput(value: string | null): string {
   if (!value) return ''
-  const date = new Date(value)
-  const offset = date.getTimezoneOffset()
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
+  return localMinute(value, props.timezone)
 }
 
 function formatDate(value: string | null): string {
