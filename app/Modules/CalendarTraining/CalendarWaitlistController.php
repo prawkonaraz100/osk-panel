@@ -60,7 +60,9 @@ final class CalendarWaitlistController
         ]);
         $timezone = (string) DB::table('organizations')->where('id', $membership['organization_id'])->value('timezone');
         foreach (['preferred_from', 'preferred_until'] as $field) {
-            if (array_key_exists($field, $input) && $input[$field] !== null) $input[$field] = OrganizationLocalDateTime::toUtc((string) $input[$field], $timezone);
+            if (array_key_exists($field, $input) && $input[$field] !== null) {
+                $input[$field] = OrganizationLocalDateTime::toUtc((string) $input[$field], $timezone);
+            }
         }
         if (($input['preferred_from'] ?? null) !== null && ($input['preferred_until'] ?? null) !== null
             && Carbon::parse((string) $input['preferred_until'])->lessThanOrEqualTo(Carbon::parse((string) $input['preferred_from']))) {
