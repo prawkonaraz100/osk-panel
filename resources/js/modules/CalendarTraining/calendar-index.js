@@ -18,12 +18,10 @@ export function buildCalendarIndexes(events, getDateKey) {
     dayItems.push(event)
     byDate.set(date, dayItems)
 
-    if (event.instructor_id !== null) {
-      const key = calendarInstructorDateKey(event.instructor_id, date)
-      const instructorItems = byInstructorDate.get(key) ?? []
-      instructorItems.push(event)
-      byInstructorDate.set(key, instructorItems)
-    }
+    const key = calendarInstructorDateKey(event.instructor_id ?? '', date)
+    const instructorItems = byInstructorDate.get(key) ?? []
+    instructorItems.push(event)
+    byInstructorDate.set(key, instructorItems)
   }
 
   const sortByStartAndId = (left, right) =>
