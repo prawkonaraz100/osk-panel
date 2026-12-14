@@ -12,7 +12,16 @@ use Illuminate\Support\Str;
 
 final class LearnerBookingRequestService
 {
-    public function submit(string $sessionId, string $frameworkSessionId, string $courseId, string $publicationId, string $slotId, int $slotVersion, string $key, string $requestId): array
+    public function submit(
+        string $sessionId,
+        string $frameworkSessionId,
+        string $courseId,
+        string $publicationId,
+        string $slotId,
+        int $slotVersion,
+        string $key,
+        string $requestId,
+    ): array
     {
         $snapshot = app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
         if (!Str::isUuid($publicationId) || !Str::isUuid($slotId) || $slotVersion < 1 || !Str::isUuid($key)) {
@@ -77,7 +86,11 @@ final class LearnerBookingRequestService
         });
     }
 
-    public function learnerIndex(string $sessionId, string $frameworkSessionId, string $courseId): array
+    public function learnerIndex(
+        string $sessionId,
+        string $frameworkSessionId,
+        string $courseId,
+    ): array
     {
         $actor=app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId,$frameworkSessionId,$courseId);
         $this->requireSchema();
@@ -185,7 +198,10 @@ final class LearnerBookingRequestService
         });
     }
 
-    public function officeQueue(string $sessionId, ?string $status='pending'): array
+    public function officeQueue(
+        string $sessionId,
+        ?string $status = 'pending',
+    ): array
     {
         $membership=app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
         if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
@@ -200,7 +216,13 @@ final class LearnerBookingRequestService
         return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn($row)=>$this->present($row))->all()];
     }
 
-    public function approve(string $sessionId, string $requestId, int $expectedVersion, string $key, string $requestTraceId): array
+    public function approve(
+        string $sessionId,
+        string $requestId,
+        int $expectedVersion,
+        string $key,
+        string $requestTraceId,
+    ): array
     {
         $membership = app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
         if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
@@ -358,7 +380,9 @@ final class LearnerBookingRequestService
         });
     }
 
-    private function requestCourseEligible(object $request): bool
+    private function requestCourseEligible(
+        object $request,
+    ): bool
     {
         return DB::table('course_enrollments as c')
             ->join('students as s', function ($join): void {
@@ -388,7 +412,10 @@ final class LearnerBookingRequestService
             ->exists();
     }
 
-    private function requestResourcesEligible(object $request, object $slot): bool
+    private function requestResourcesEligible(
+        object $request,
+        object $slot,
+    ): bool
     {
         $publication = DB::table('learner_slot_publications')
             ->where('organization_id', $request->organization_id)
@@ -453,7 +480,10 @@ final class LearnerBookingRequestService
             ->first() !== null;
     }
 
-    private function requestHasClaimConflict(object $request, object $slot): bool
+    private function requestHasClaimConflict(
+        object $request,
+        object $slot,
+    ): bool
     {
         return DB::table('calendar_resource_claims as cl')
             ->where('cl.organization_id', $request->organization_id)
@@ -474,7 +504,14 @@ final class LearnerBookingRequestService
             ->exists();
     }
 
-    private function transitionRequest(object $request, string $status, array $membership, ?string $reason, int $expectedVersion, string $requestTraceId): array
+    private function transitionRequest(
+        object $request,
+        string $status,
+        array $membership,
+        ?string $reason,
+        int $expectedVersion,
+        string $requestTraceId,
+    ): array
     {
         $now = now();
         DB::table('learner_booking_requests')
