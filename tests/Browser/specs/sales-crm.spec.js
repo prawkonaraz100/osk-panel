@@ -2203,3 +2203,67 @@ test('sales CRM ignores a late consent projection from a previously selected lea
   await expect(secondConsent).not.toContainText('STALE-FIRST-LEAD')
   await expect(secondConsent).toContainText('Brak zgody')
 })
+
+
+test('sales CRM treats permission-denied reads as non-retryable across every operator panel', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  const denied = route => route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({ message: 'Read denied by A18 fixture.' }),
+  })
+
+  await page.route(url => url.pathname === '/api/v1/driving-categories', denied, { times: 1 })
+  await page.goto('/sprzedaz')
+  const lookup = page.getByTestId('sales-lookup-error').filter({ hasText: 'Kategorie prawa jazdy' })
+  await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
+  await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  await page.getByLabel('Imię', { exact: true }).fill('Jan')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('Odmowa')
+  await page.getByLabel('E-mail', { exact: true }).fill('a18-denied@example.test')
+  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  const lead = (await (await page.request.get('/api/v1/sales/leads')).json()).data
+    .find(item => item.email === 'a18-denied@example.test')
+  expect(lead).toBeTruthy()
+
+  const base = '/api/v1/sales/leads/' + lead.id
+  await page.route(url => url.pathname === base + '/tasks', denied, { times: 1 })
+  await page.route(url => url.pathname === base + '/marketing-consents', denied, { times: 1 })
+  await page.route(url => url.pathname === base + '/contacts', denied, { times: 1 })
+  await page.route(url => url.pathname === base + '/duplicate-candidates', denied, { times: 1 })
+  await page.route(url => url.pathname === '/api/v1/sales/report', denied, { times: 1 })
+  await page.route(url => url.pathname === '/api/v1/sales/leads' && url.searchParams.has('contact_queue'), denied, { times: 1 })
+
+  const list = page.getByRole('region', { name: 'Lista leadów' })
+  await list.getByRole('button', { name: 'Jan Odmowa', exact: true }).click()
+  const details = page.getByRole('region', { name: 'Szczegóły leada' })
+  const taskFailure = details.getByText('Nie masz uprawnień do odczytu: zadań kontaktowych.')
+  await expect(taskFailure).toBeVisible()
+  await expect(details.getByRole('button', { name: 'Ponów pobieranie zadań' })).toHaveCount(0)
+
+  const consent = page.getByRole('region', { name: 'Zgody marketingowe' })
+  await expect(consent.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: historii zgód.')
+  await expect(consent.getByRole('button', { name: 'Ponów odczyt zgód' })).toHaveCount(0)
+
+  await details.getByRole('button', { name: 'Historia kontaktów' }).click()
+  const history = details.getByRole('region', { name: 'Historia kontaktów' })
+  await expect(history.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: historii kontaktów.')
+  await expect(history.getByRole('button', { name: 'Ponów odczyt historii' })).toHaveCount(0)
+
+  await details.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
+  await expect(details.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kandydatów na duplikaty.')
+  await expect(details.getByRole('button', { name: 'Ponów sprawdzanie duplikatów' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Pokaż raport sprzedaży' }).click()
+  const report = page.getByRole('region', { name: 'Raport sprzedaży' })
+  await expect(report.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: raportu sprzedaży.')
+  await expect(report.getByRole('button', { name: 'Ponów pobieranie raportu' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  const queue = page.getByRole('region', { name: 'Kolejka kontaktów' })
+  await expect(queue.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kolejki kontaktów.')
+  await expect(queue.getByRole('button', { name: 'Ponów pobieranie kolejki' })).toHaveCount(0)
+})
