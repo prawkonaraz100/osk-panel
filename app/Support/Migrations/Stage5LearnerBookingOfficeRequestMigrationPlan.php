@@ -6,6 +6,23 @@ use LogicException;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
+/**
+ * @phpstan-type LearnerBookingRequestRegistry array{
+ *     schema_version: int,
+ *     plan_git_blob: string,
+ *     stage5_root: string,
+ *     claim_any_DDL_implemented: bool,
+ *     implemented_steps: list<array{
+ *         phase: string,
+ *         node_id: string,
+ *         restart_classification: string,
+ *         safe_down: bool,
+ *         migration_file: string,
+ *         file_git_blob: string,
+ *         migration_name: string
+ *     }>
+ * }
+ */
 final class Stage5LearnerBookingOfficeRequestMigrationPlan
 {
     public const PLAN_IDENTITY = 'e2dcccfd13f0f2bd2b259d64196782401369d660';
@@ -26,16 +43,19 @@ final class Stage5LearnerBookingOfficeRequestMigrationPlan
 
     private const AUTHORITY_BLOB = '77e7d183d5c3a6ec7899217b600a6e50f8edd4f7';
 
+    /** @var LearnerBookingRequestRegistry */
     private array $registry;
 
     public function __construct()
     {
-        $this->registry = json_decode(
+        /** @var LearnerBookingRequestRegistry $registry */
+        $registry = json_decode(
             (string) file_get_contents(base_path(self::REGISTRY_FILE)),
             true,
             512,
             JSON_THROW_ON_ERROR,
         );
+        $this->registry = $registry;
     }
 
     public function validate(): void
@@ -114,6 +134,7 @@ final class Stage5LearnerBookingOfficeRequestMigrationPlan
         return count($this->registry['implemented_steps']);
     }
 
+    /** @return list<array{phase: string, node_id: string, restart_classification: string, safe_down: bool, migration_file: string, file_git_blob: string, migration_name: string}> */
     public function phaseSteps(string $phase): array
     {
         $this->assert(in_array($phase, self::PHASES, true), 'Unknown learner office request migration phase.');
@@ -124,6 +145,7 @@ final class Stage5LearnerBookingOfficeRequestMigrationPlan
         ));
     }
 
+    /** @param list<string> $appliedMigrations */
     public function assertPhaseEntry(string $phase, array $appliedMigrations): void
     {
         $index = array_search($phase, self::PHASES, true);
@@ -141,6 +163,7 @@ final class Stage5LearnerBookingOfficeRequestMigrationPlan
         }
     }
 
+    /** @return array<string, mixed> */
     public function summary(): array
     {
         return [
