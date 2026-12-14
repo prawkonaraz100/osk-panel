@@ -606,6 +606,38 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_lead_created_date_filters_use_osk_calendar_day_boundaries_across_dst(): void
+    {
+        $actor = FoundationSchema::actor();
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        foreach (['sales_leads.view', 'sales_leads.create'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $inside = $service->create($actor['session_id'], [
+            'first_name' => 'Wewnątrz', 'last_name' => 'Dnia', 'phone' => '500123460',
+        ], (string) Str::uuid7());
+        $before = $service->create($actor['session_id'], [
+            'first_name' => 'Przed', 'last_name' => 'Dniem', 'phone' => '500123461',
+        ], (string) Str::uuid7());
+        $after = $service->create($actor['session_id'], [
+            'first_name' => 'Po', 'last_name' => 'Dniu', 'phone' => '500123462',
+        ], (string) Str::uuid7());
+
+        DB::table('sales_leads')->where('id', $inside['id'])->update(['created_at' => '2030-03-30 22:30:00+00']);
+        DB::table('sales_leads')->where('id', $before['id'])->update(['created_at' => '2030-03-30 21:30:00+00']);
+        DB::table('sales_leads')->where('id', $after['id'])->update(['created_at' => '2030-03-31 22:15:00+00']);
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/sales/leads?created_from=2030-03-31&created_to=2030-03-31')
+            ->assertOk()
+            ->assertJsonPath('meta.timezone', 'Europe/Warsaw')
+            ->assertJsonPath('meta.total', 1);
+
+        $this->assertSame($inside['id'], $response->json('data.0.id'));
+    }
+
     public function test_contact_queue_merges_same_instant_only_and_applies_scope_before_pagination(): void
     {
         $actor = FoundationSchema::actor();
