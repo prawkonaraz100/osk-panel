@@ -625,8 +625,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'first_name' => 'Po', 'last_name' => 'Dniu', 'phone' => '500123462',
         ], (string) Str::uuid7());
 
-        DB::table('sales_leads')->where('id', $inside['id'])->update(['created_at' => '2030-03-30 22:30:00+00']);
-        DB::table('sales_leads')->where('id', $before['id'])->update(['created_at' => '2030-03-30 21:30:00+00']);
+        DB::table('sales_leads')->where('id', $inside['id'])->update(['created_at' => '2030-03-30 23:30:00+00']);
+        DB::table('sales_leads')->where('id', $before['id'])->update(['created_at' => '2030-03-30 22:30:00+00']);
         DB::table('sales_leads')->where('id', $after['id'])->update(['created_at' => '2030-03-31 22:15:00+00']);
 
         $response = $this->withSession(['auth_session_id' => $actor['session_id']])
