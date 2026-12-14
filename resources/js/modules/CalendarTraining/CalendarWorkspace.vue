@@ -270,7 +270,6 @@ const dailyPlanEvents = computed(() =>
 
 const dailyPlanDateLabel = computed(() => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dailyPlanDate.value)) return ''
-  const [year, month, day] = dailyPlanDate.value.split('-').map(Number)
   return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${dailyPlanDate.value}T12:00:00Z`))
 })
