@@ -33,8 +33,8 @@ final class OrganizationLocalDateTime
         }
 
         $zone = new DateTimeZone($timezone);
-        $transitions = $zone->getTransitions($wall->getTimestamp() - 172800, $wall->getTimestamp() + 172800);
-        $offsets = $transitions === false
+        $transitions = (array) $zone->getTransitions($wall->getTimestamp() - 172800, $wall->getTimestamp() + 172800);
+        $offsets = $transitions === []
             ? [$zone->getOffset($wall)]
             : array_unique(array_column($transitions, 'offset'));
         $matches = [];
@@ -65,8 +65,8 @@ final class OrganizationLocalDateTime
             return false;
         }
 
-        $transitions = $zone->getTransitions($wall->getTimestamp() - 86400, $wall->getTimestamp() + 86400);
-        $offsets = $transitions === false
+        $transitions = (array) $zone->getTransitions($wall->getTimestamp() - 86400, $wall->getTimestamp() + 86400);
+        $offsets = $transitions === []
             ? [$zone->getOffset($wall)]
             : array_unique(array_map(static fn (array $transition): int => (int) $transition['offset'], $transitions));
         $matches = 0;
