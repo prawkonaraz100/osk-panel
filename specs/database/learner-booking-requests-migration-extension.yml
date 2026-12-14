@@ -10,6 +10,7 @@ contract:
   approval_uses_shared_schedule_claim_locks: true
   decisions: idempotent_versioned
   history: immutable_append_only
+  history_actor_kind_max_length: 32
   office_permission: learner_booking_requests.review
   permission_default: deny
   automatic_grants: forbidden
