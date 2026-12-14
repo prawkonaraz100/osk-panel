@@ -72,7 +72,6 @@ final class WeeklyAvailabilityService
                 }
                 if ($occupied) {
                     $skipped++;
-
                     continue;
                 }
 
