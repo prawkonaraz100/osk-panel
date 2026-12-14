@@ -1080,7 +1080,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           </label>
           <label>
             Etap
-            <select v-model="filter">
+            <select
+              v-model="filter"
+              data-testid="sales-lead-status-filter"
+            >
               <option value="">
                 Wszystkie
               </option>
