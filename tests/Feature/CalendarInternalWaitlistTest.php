@@ -448,7 +448,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->assertSame('2026-09-11T17:00:00+00:00', Carbon::parse($slot['starts_at'])->utc()->toIso8601String());
 
         $updated = $this->office($fixture['actor']['session_id'])
-            ->patchJson('/api/v1/calendar/waitlist/'.$created->json('id'), [
+            ->putJson('/api/v1/calendar/waitlist/'.$created->json('id'), [
                 'preferred_from' => '2026-09-11T10:00',
                 'preferred_until' => '2026-09-11T13:00',
             ])->assertOk();

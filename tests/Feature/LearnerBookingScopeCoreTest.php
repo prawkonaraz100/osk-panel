@@ -1480,8 +1480,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame([$first, $later], array_column($result['items'], 'id'));
             $this->assertSame([
                 'id' => $first,
-                'starts_at' => '2026-10-25T10:00:00+01:00',
-                'ends_at' => '2026-10-25T11:00:00+01:00',
+                'starts_at' => '2026-10-25T02:00:00-07:00',
+                'ends_at' => '2026-10-25T03:00:00-07:00',
                 'duration_minutes' => 60,
             ], $result['items'][0]);
             $this->assertFalse($result['truncated']);
