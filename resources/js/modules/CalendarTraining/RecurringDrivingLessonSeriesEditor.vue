@@ -8,14 +8,14 @@ type Instructor = { id: string; first_name: string; last_name: string; archived_
 type Vehicle = { id: string; make: string; model: string; registration_number: string; archived_at: string | null }
 type Location = { id: string; name: string; archived_at: string | null }
 type Course = { id: string; training_type: string; driving_category_code: string; training_stage: string; cancelled_at: string | null }
-type Props = { students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[] }
+type Props = { students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; timezone: string }
 const props = defineProps<Props>()
 const emit = defineEmits<{ created: [] }>()
 const open = ref(false)
 const studentId = ref('')
 const courseId = ref('')
 const courses = ref<Course[]>([])
-const date = ref(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date()))
+const date = ref(new Intl.DateTimeFormat('sv-SE', { timeZone: props.timezone }).format(new Date()))
 const time = ref('10:00')
 const duration = ref(60)
 const weeks = ref(4)
@@ -82,9 +82,9 @@ async function submit(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
   error.value = ''
   notice.value = ''
-  const startsAt = warsawInstant(date.value + 'T' + time.value)
+  const startsAt = warsawInstant(date.value + 'T' + time.value, props.timezone)
   const endCivil = localEnd()
-  const endsAt = endCivil ? warsawInstant(endCivil) : null
+  const endsAt = endCivil ? warsawInstant(endCivil, props.timezone) : null
   if (!startsAt || !endsAt || duration.value < 15 || duration.value > 240
     || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)) {
     error.value = 'Sprawdź datę, godzinę, długość 15–240 minut i liczbę 2–12 tygodni. Godzina nie może być niejednoznaczna ani nieistniejąca.'
@@ -154,7 +154,7 @@ async function submit(): Promise<void> {
           </button>
         </header>
         <p>
-          Utworzy od 2 do 12 formalnych jazd praktycznych, co tydzień o tej samej godzinie w strefie Europe/Warsaw.
+          Utworzy od 2 do 12 formalnych jazd praktycznych, co tydzień o tej samej godzinie w strefie organizacji ({{ props.timezone }}).
           Cała seria zapisuje się albo nie zapisuje wcale. Konflikt dowolnego terminu blokuje całą serię.
         </p>
         <form
