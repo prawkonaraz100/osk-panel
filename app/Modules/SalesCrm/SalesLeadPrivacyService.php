@@ -73,7 +73,7 @@ final class SalesLeadPrivacyService
                     'policy_version' => $version,
                     'effective_at' => $effectiveAt,
                     'updated_by_membership_id' => $actor['id'],
-                    'created_at' => $current?->created_at ?? $now,
+                    'created_at' => $current === null ? $now : $current->created_at,
                     'updated_at' => $now,
                 ],
             );
@@ -506,6 +506,7 @@ final class SalesLeadPrivacyService
         return $lead;
     }
 
+    /** @param object{version:int} $lead */
     private function assertVersion(object $lead, ?string $expectedTag): void
     {
         $expected = $expectedTag === null ? null : trim($expectedTag, '"');
