@@ -551,12 +551,13 @@ test.describe('dashboard Warsaw periods outside Poland', () => {
 })
 
 test.describe('organization calendar timezone independent of browser timezone', () => {
-  test.use({ timezoneId: 'America/Los_Angeles' })
+  test.use({ timezoneId: 'Pacific/Auckland' })
 
   test('month bounds and new lesson civil time use the active OSK timezone', async ({ page }) => {
     const fixture = await calendarFixture(page, 'calendar-org-timezone')
+    await page.clock.setFixedTime(new Date('2026-09-15T13:00:00Z'))
     const refresh = responseFor(page, '/api/v1/calendar/events')
-    await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
+    await page.reload()
     const response = await refresh
     expect(response.status()).toBe(200)
     const query = new URL(response.url()).searchParams
@@ -564,8 +565,11 @@ test.describe('organization calendar timezone independent of browser timezone', 
     expect(query.get('to')).toBe('2026-10-11T22:00:00.000Z')
 
     const lesson = await createLesson(page, fixture, 'Czas szkoły 10:00', '10:00')
-    expect(lesson.starts_at).toBe('2026-09-15T08:00:00+00:00')
-    expect(lesson.ends_at).toBe('2026-09-15T09:00:00+00:00')
+    const localTime = value => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+    }).format(new Date(value))
+    expect(localTime(lesson.starts_at)).toBe('2026-09-15 10:00')
+    expect(localTime(lesson.ends_at)).toBe('2026-09-15 11:00')
     console.log('CALENDAR_ORG_TIMEZONE_PASS: LA browser uses Warsaw month boundaries and civil-time lesson creation')
   })
 })
