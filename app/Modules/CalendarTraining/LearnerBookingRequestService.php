@@ -583,9 +583,24 @@ final class LearnerBookingRequestService
 
     private function present(object $row): array
     {
-        return ['id'=>(string)$row->id,'course_enrollment_id'=>(string)$row->course_enrollment_id,'slot_id'=>(string)$row->availability_slot_id,
-            'publication_id'=>(string)$row->publication_id,'slot_version'=>(int)$row->slot_version,'status'=>(string)$row->status,
-            'version'=>(int)$row->version,'decision_reason'=>$row->decision_reason,'created_at'=>(string)$row->created_at,
-            'decided_at'=>$row->decided_at===null?null:(string)$row->decided_at];
+        $slot = DB::table('availability_slots')
+            ->where('organization_id', $row->organization_id)
+            ->where('id', $row->availability_slot_id)
+            ->first(['starts_at', 'ends_at']);
+
+        return [
+            'id' => (string) $row->id,
+            'course_enrollment_id' => (string) $row->course_enrollment_id,
+            'slot_id' => (string) $row->availability_slot_id,
+            'publication_id' => (string) $row->publication_id,
+            'slot_version' => (int) $row->slot_version,
+            'status' => (string) $row->status,
+            'version' => (int) $row->version,
+            'decision_reason' => $row->decision_reason,
+            'starts_at' => $slot === null ? null : (string) $slot->starts_at,
+            'ends_at' => $slot === null ? null : (string) $slot->ends_at,
+            'created_at' => (string) $row->created_at,
+            'decided_at' => $row->decided_at === null ? null : (string) $row->decided_at,
+        ];
     }
 }
