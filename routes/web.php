@@ -61,6 +61,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/settings', [OrganizationSettingsController::class, 'settingsGet']);
     Route::patch('/organization/settings', [OrganizationSettingsController::class, 'settingsUpdate']);
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
+    Route::get('/sales/archived-leads', [SalesLeadPrivacyController::class, 'archivedLeads']);
     Route::get('/sales/privacy-policy', [SalesLeadPrivacyController::class, 'policyGet']);
     Route::put('/sales/privacy-policy', [SalesLeadPrivacyController::class, 'policyUpdate']);
     Route::get('/sales/retention/preview', [SalesLeadPrivacyController::class, 'retentionPreview']);
