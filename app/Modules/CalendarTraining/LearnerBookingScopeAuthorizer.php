@@ -86,7 +86,7 @@ final class LearnerBookingScopeAuthorizer
      * Minimal course picker. The cursor is only a sort boundary, never an
      * authorization credential or a tenant selector.
      *
-     * @return array{items:list<array{id:string,school_name:string,driving_category_code:string,training_type:string,started_at:string,timezone:string}>,next_cursor:?string}
+     * @return array{items:list<array{id:string,school_name:string,driving_category_code:string,training_type:string,started_at:string}>,next_cursor:?string}
      */
     public function listCourses(string $sessionId, string $frameworkSessionId, ?string $after = null, int $limit = self::MAX_PAGE_SIZE): array
     {
@@ -110,7 +110,6 @@ final class LearnerBookingScopeAuthorizer
             'driving_category_code' => (string) $row->driving_category_code,
             'training_type' => (string) $row->training_type,
             'started_at' => CarbonImmutable::parse((string) $row->started_at)->setTimezone((string) $row->timezone)->toIso8601String(),
-            'timezone' => (string) $row->timezone,
         ])->all());
 
         return [
