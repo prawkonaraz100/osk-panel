@@ -149,7 +149,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         $this->assertSame('[Zadanie zanonimizowane]', DB::table('sales_lead_tasks')->where('id', $taskId)->value('title'));
         $this->assertSame($beforeConsentCount, DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count());
         $this->assertSame($beforeFormalDocuments, DB::table('formal_training_documents')->count());
-        $this->assertSame('anonymized', DB::table('sales_lead_lifecycle_events')->where('sales_lead_id', $lead['id'])->orderByDesc('occurred_at')->value('event_type'));
+        $this->assertSame(1, DB::table('sales_lead_lifecycle_events')->where('sales_lead_id', $lead['id'])->where('event_type', 'anonymized')->count());
         $this->assertNotNull($result['anonymized_at']);
 
         $this->expectException(QueryException::class);
