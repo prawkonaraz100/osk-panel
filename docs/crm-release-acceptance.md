@@ -54,11 +54,13 @@ Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar 
 - **A20 — spójność:** kanoniczna ścieżka leadów `/sprzedaz`; test wejścia bezpośredniego i reload. `note` odroczone do decyzji B3. Test PostgreSQL obejmuje raport po archiwizacji i granicę terminu w Europe/Warsaw na DST.
 - **A21 — gotowość operacyjna:** runbook zawiera kartę dowodową operatora i obserwatora, procedurę izolacji, odtworzenia i odwrotu. `BLOCKED_EXTERNAL_EVIDENCE`: niezależna próba człowieka i restore drill nie zostały wykonane.
 
-## Pakiet A22 — transakcyjna integralność cyklu leada (PR #361 scalony)
+## Pakiet A12 — integralność, historia i redakcja (PR #361–#363 scalone)
 
-- PR #361 scalony do main (`b7e08961fbe218eac9065b4b5380e117ea04e24b`). Testy PostgreSQL wymuszają oddzielną awarię `audit_logs` i `outbox_messages` podczas przejścia etapu, utworzenia zadania oraz archiwizacji.
-- Dowód: rollback obejmuje lead, wersję, status archiwizacji, zadania, lifecycle events, audit logs, domain events i outbox. Nie pozostawia częściowego zapisu.
-- Brak nowych endpointów, uprawnień, grantów, tabel, wiadomości, dostawców ani skutków zewnętrznych. A12: PR #362 dodaje test konwersji i rollback nowego kursanta/klucza idempotencji przy awarii audytu/outbox. PR #363 w realizacji dodaje redakcję kontaktów w audit/outbox, widoczność utworzenia i edycji oraz stronicowanie starszej historii.
+- PR #361: rollback przejść, zadań i archiwizacji przy awarii audit/outbox.
+- PR #362: rollback konwersji wraz ze studentem i kluczem idempotencji; ponowienie tej samej komendy po awarii.
+- PR #363: append-only historia utworzenia/edycji, redakcja kontaktów z audit/outbox, stronicowanie i jawne pobieranie starszych zdarzeń.
+- Finalny dowód PR #363: Implementation CI `49358109885` i API Contract Gate `49358109889` SUCCESS na SHA `d10ea99e1592a2b6b3c24d92f653cbd785790f84`; merge `90bd038a3e14fa160e89a1297d7aad9fbdc76594`.
+- A12 jest zamknięte kodowo/testowo. Nie oznacza to zamknięcia całego audytu CRM ani zgody na wydanie.
 
 
 ## Decyzje bezkosztowe B1–B9 — domyślna polityka nadzorcy (14.12.2026)
@@ -80,11 +82,11 @@ Ustawienia te nie aktywują CRM ani nie zmieniają dostępu żadnej szkoły. Bra
 |---|---|
 | A15 archiwizacja i retencja leadów | Zaimplementowane i scalone w PR #356 (`a7346f15`): polityka per OSK bez okresu domyślnego, jawny podgląd, holdy, brak otwartych zadań i anonimizacja bez kasowania dowodów. Odbiór operacyjny pozostaje otwarty. |
 | A16 zgody marketingowe | Zaimplementowane i scalone w PR #356 (`a7346f15`): jawne zgody per cel/kanał/wersję, append-only wycofanie i default-deny. Brak wysyłki wiadomości. Odbiór operacyjny pozostaje otwarty. |
-| B1 nadawanie i cofanie uprawnień CRM | Wymaga jawnej decyzji; default deny pozostaje. |
-| B2 retencja, anonimizacja, zgody i wstrzymanie usuwania | Decyzja nadzorcy 14.12.2026: realizować A15/A16 z konfigurowalną retencją per OSK bez wartości domyślnej, audytowaną anonimizacją, ochroną dokumentów formalnych i default-deny marketing. Wdrożenie i walidacja w PR #356. |
-| B3 notatki | Wymaga decyzji o zakresie, widoczności i retencji. |
-| B4 konwersja i dopasowania bez zgodnego kontaktu | Nie scalać automatycznie. |
-| B5 demo | Brak zgody na zasilenie demo; testy wyłącznie na danych syntetycznych. |
+| B1 aktywacja i uprawnienia | CRM nieaktywny dla każdej OSK do jawnego dopuszczenia przez właściciela/admina; imienne granty, audyt, odwołanie, default-deny, bez auto-grantów. |
+| B2 retencja i zgody | A15/A16 z PR #356: retencja bez domyślnego okresu, jawne operacje z holdami, bez automatycznego kasowania; marketing default-deny i append-only. |
+| B3 notatki | Swobodne notatki wyłączone do czasu specyfikacji widoczności i retencji. |
+| B4 dopasowania i konwersja | Tylko jawny wybór operatora w tej samej OSK; brak automatycznego scalania i tworzenia kursu. |
+| B5 demo | Brak demo i zasilania; wyłącznie syntetyczne fixture CI. |
 
 ## Twarde granice
 
