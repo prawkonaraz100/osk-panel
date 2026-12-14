@@ -47,11 +47,18 @@ Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar 
 - Testy obejmują opóźnioną projekcję zgód po zmianie leada, izolację szkicu zadania i decyzji o duplikacie, rozróżnienie 401/403 oraz retry wyłącznie odczytu po potwierdzonym zapisie.
 - A18 jest wdrożeniem kodu i regresji, nie zgodą na wydanie. Dalszy audyt wszystkich widoków i odbiór operacyjny pozostają wymagane.
 
-## Pakiet A19–A21 — PR #360 w realizacji
+## Pakiet A19–A21 — PR #360 scalony
 
-- **A19 — dostępność i układ:** testy klawiatury sprawdzają widoczny fokus, landmarki i odzyskiwanie po błędzie; test obejmuje długie nazwiska, 320/768/1280 px oraz viewport 640 CSS px jako odpowiednik reflow przy 200% powiększeniu. Każdy brak kontrastu lub fokus ring zatrzymuje odbiór.
-- **A20 — spójność:** kanoniczna ścieżka ekranu leadów to `/sprzedaz`, zgodna z routingiem i testami; test wymusza ponowne wejście i odświeżenie. Pole `note` pozostaje odroczone do decyzji B3 — nie występuje w formularzu ani kontrakcie API. Raport ma zachować sumy tenant-local i wykluczać archiwum; test feature obejmuje granicę terminu w lokalnym czasie OSK przy przejściu DST oraz archiwizację.
-- **A21 — gotowość operacyjna:** runbook definiuje niezależnego operatora i obserwatora, izolowane dane syntetyczne, rejestr dowodów, odtworzenie i odwrót. Próba człowieka niezależnego od autora nie jest wykonywana przez CI ani przez ten PR; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE` do podpisanego odbioru na izolowanej kopii.
+- PR #360 scalony do main: merge commit `0dcedaef999dced4c83082e23bbd67081163ac9e`; Implementation CI `49339754451` i API Contract Gate `49339754513` SUCCESS na finalnym SHA `797af8397bd87f813d93efbc7b99c09fd076a69b`.
+- **A19 — dostępność i układ:** automatyczne testy klawiatury sprawdzają widoczny fokus, landmarki, odzyskiwanie po błędzie, długie nazwiska i reflow 320/640/768/1280 CSS px. Ręczny przegląd czytnika ekranu, pełnego kontrastu i wszystkich ścieżek nadal wymagany.
+- **A20 — spójność:** kanoniczna ścieżka leadów `/sprzedaz`; test wejścia bezpośredniego i reload. `note` odroczone do decyzji B3. Test PostgreSQL obejmuje raport po archiwizacji i granicę terminu w Europe/Warsaw na DST.
+- **A21 — gotowość operacyjna:** runbook zawiera kartę dowodową operatora i obserwatora, procedurę izolacji, odtworzenia i odwrotu. `BLOCKED_EXTERNAL_EVIDENCE`: niezależna próba człowieka i restore drill nie zostały wykonane.
+
+## Pakiet A22 — transakcyjna integralność cyklu leada (PR #361 w realizacji)
+
+- Rozszerzenie A12: testy PostgreSQL wymuszają oddzielną awarię `audit_logs` i `outbox_messages` podczas przejścia etapu, utworzenia zadania oraz archiwizacji.
+- Oczekiwanie: rollback obejmuje lead, wersję, status archiwizacji, zadania, lifecycle events, audit logs, domain events i outbox. Nie wolno pozostawić częściowego zapisu.
+- Brak nowych endpointów, uprawnień, grantów, tabel, wiadomości, dostawców ani skutków zewnętrznych. Pakiet nie zamyka A12, dopóki testy i pozostałe wymagane scenariusze audytu/outbox nie są kompletne.
 
 ## Blokady, których ten pakiet nie rozstrzyga
 
