@@ -22,6 +22,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
+use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -200,6 +201,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'learner-slot-publication' => app(Stage5LearnerSlotPublicationMigrationPlan::class),
                 'learner-audit' => app(Stage5LearnerAuditMigrationPlan::class),
                 'learner-booking-course-binding' => app(Stage5LearnerBookingCourseBindingMigrationPlan::class),
+                'learner-booking-requests' => app(Stage5LearnerBookingOfficeRequestMigrationPlan::class),
             ] as $name => $extension) {
                 $this->assertSame(0, Artisan::call('migration:stage5:'.$name.':plan:validate', ['--json' => true]), Artisan::output());
                 foreach (['preflight', 'expand', 'validate'] as $phase) {
@@ -214,6 +216,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
                     }
                 }
             }
+
+            $requestPlan = app(Stage5LearnerBookingOfficeRequestMigrationPlan::class);
+            $this->assertSame(1, $requestPlan->implementedNodeCount());
+            $this->assertSame(3, $requestPlan->implementedStepCount());
+            $this->assertTrue(Schema::hasTable('learner_booking_requests'));
+            $this->assertTrue(Schema::hasTable('learner_booking_request_events'));
+            $this->assertTrue(DB::selectOne("SELECT 1 FROM pg_trigger WHERE tgrelid = 'learner_booking_request_events'::regclass AND tgname = 'learner_booking_request_events_immutable' AND tgenabled = 'O'") !== null);
 
             $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
             app(StaffService::class)->update($actor['session_id'], $course['instructor_id'], [
