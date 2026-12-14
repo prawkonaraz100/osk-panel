@@ -2066,13 +2066,15 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   await page.getByLabel('E-mail', { exact: true }).fill('ewa.privacy@example.test')
   const created = responseFor(page, '/api/v1/sales/leads', 'POST')
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
-  expect((await created).status()).toBe(201)
+  const createdResponse = await created
+  expect(createdResponse.status()).toBe(201)
+  const createdLead = await createdResponse.json()
 
   const consentPanel = page.getByRole('region', { name: 'Zgody marketingowe' })
   await expect(consentPanel).toContainText('Brak zgody')
   await page.getByLabel('Wersja treści zgody').fill('marketing-pl-2026-01')
   await page.getByLabel('Źródło dowodu').fill('signed_form')
-  const grant = responseFor(page, '/api/v1/sales/leads/' + (await page.getByRole('heading', { name: 'Ewa Prywatność' }).getAttribute('data-lead-id')) + '/marketing-consents', 'POST')
+  const grant = responseFor(page, '/api/v1/sales/leads/' + createdLead.id + '/marketing-consents', 'POST')
   await consentPanel.getByRole('button', { name: 'Zapisz zgodę' }).first().click()
   expect((await grant).status()).toBe(201)
   await expect(consentPanel).toContainText('Zgoda udzielona')
