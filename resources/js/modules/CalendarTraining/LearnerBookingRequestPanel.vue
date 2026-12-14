@@ -17,6 +17,7 @@ type RequestItem = {
   decided_at: string | null
 }
 
+const props = defineProps<{ timezone: string }>()
 const items = ref<RequestItem[]>([])
 const loading = ref(false)
 const savingId = ref('')
@@ -25,7 +26,9 @@ const stale = ref(false)
 const visible = ref(true)
 const conflictMessage = ref('')
 const pendingDecision = ref<{ id: string; decision: 'approve' | 'reject'; version: number; key: string; reason: string } | null>(null)
-const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.timezone }).format(new Date(value))
+}
 
 function describe(caught: unknown): string {
   if (caught instanceof ApiError && caught.status === 403) return 'Brak jawnego uprawnienia do rozpatrywania wniosków.'
@@ -152,8 +155,8 @@ onMounted(() => { void load() })
       :key="item.id"
       :data-testid="'office-booking-request-' + item.id"
     >
-      <strong>Termin: {{ item.starts_at ? dateFormat.format(new Date(item.starts_at)) : 'Termin niedostępny' }}</strong>
-      <small>Wersja wniosku: {{ item.version }} · Zgłoszono: {{ dateFormat.format(new Date(item.created_at)) }}</small>
+      <strong>Termin: {{ item.starts_at ? formatDate(item.starts_at) : 'Termin niedostępny' }}</strong>
+      <small>Wersja wniosku: {{ item.version }} · Zgłoszono: {{ formatDate(item.created_at) }}</small>
       <p
         v-if="item.status === 'conflict'"
         role="alert"
