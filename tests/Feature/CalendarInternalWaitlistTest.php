@@ -97,6 +97,28 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
     }
 
+    public function test_waitlist_wall_time_and_category_dates_use_organization_timezone(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $slot = app(AvailabilitySlotService::class)->create($fixture['actor']['session_id'], [
+            'instructor_id' => $fixture['instructor']['id'],
+            'starts_at' => '2026-09-11T10:00',
+            'ends_at' => '2026-09-11T11:00',
+        ], (string) Str::uuid7());
+        $created = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', [
+            'student_id' => $fixture['student']['id'],
+            'preferred_from' => '2026-09-11T09:00',
+            'preferred_until' => '2026-09-11T12:00',
+        ])->assertCreated();
+        $this->assertSame('2026-09-11T16:00:00+00:00', Carbon::parse($created->json('preferred_from'))->utc()->toIso8601String());
+        $this->assertSame('2026-09-11T19:00:00+00:00', Carbon::parse($created->json('preferred_until'))->utc()->toIso8601String());
+        $suggestions = $this->office($fixture['actor']['session_id'])
+            ->getJson('/api/v1/calendar/waitlist/'.$created->json('id').'/suggestions');
+        $suggestions->assertOk()->assertJsonPath('data.0.id', $slot['id']);
+        $this->assertSame('2026-09-11T17:00:00+00:00', Carbon::parse($slot['starts_at'])->utc()->toIso8601String());
+    }
+
     public function test_offers_are_serialized_in_fifo_order_until_earlier_entry_is_closed(): void
     {
         $fixture = $this->fixture();
