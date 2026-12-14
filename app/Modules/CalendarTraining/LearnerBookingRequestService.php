@@ -179,7 +179,9 @@ final class LearnerBookingRequestService
         app(TenantAuthorizer::class)->requireOrganizationPermission($sessionId,$membership['organization_id'],'learner_booking_requests.review');
         $this->requireSchema();
         $query=DB::table('learner_booking_requests')->where('organization_id',$membership['organization_id']);
-        if($status!==null) $query->where('status',$status);
+        if ($status !== null) {
+            $query->where('status', $status);
+        }
         return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn($row)=>$this->present($row))->all()];
     }
 
@@ -578,7 +580,7 @@ final class LearnerBookingRequestService
 
     private function requireSchema(): void
     {
-        if(!Schema::hasTable('learner_booking_requests')||!Schema::hasTable('learner_booking_request_events')) {
+        if (! Schema::hasTable('learner_booking_requests') || ! Schema::hasTable('learner_booking_request_events')) {
             throw new ResourceDomainException('LEARNER_BOOKING_REQUESTS_UNAVAILABLE',503,'Learner booking request schema is not available.');
         }
     }
