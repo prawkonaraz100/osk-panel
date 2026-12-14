@@ -739,4 +739,4 @@ changed_scope:
     permission: existing sales_leads.view + sales_lead_tasks.view; active organization membership and default-deny unchanged
     ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
     acceptance_test: SalesCrmFunnelAnalyticsTest verifies historical source-stage reach, exact transition counts, deterministic stage age, OSK-local monthly cohorts, next-action gaps, archived exclusion and permission isolation
-    status: IMPLEMENTED
+    status: IN_PROGRESS
