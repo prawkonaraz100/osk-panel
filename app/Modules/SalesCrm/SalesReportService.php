@@ -59,6 +59,9 @@ final class SalesReportService
             $stageReach = DB::table('sales_lead_lifecycle_events')
                 ->where('organization_id', $organizationId)->where('event_type', 'status_transitioned')
                 ->whereNotNull('to_status')->select('sales_lead_id', 'to_status as stage')
+                ->unionAll(DB::table('sales_lead_lifecycle_events')
+                    ->where('organization_id', $organizationId)->where('event_type', 'status_transitioned')
+                    ->whereNotNull('from_status')->select('sales_lead_id', 'from_status as stage'))
                 ->unionAll(DB::table('sales_leads')->where('organization_id', $organizationId)
                     ->whereNull('archived_at')->select('id as sales_lead_id', 'status as stage'));
             $reached = DB::query()->fromSub($stageReach, 'reach')
