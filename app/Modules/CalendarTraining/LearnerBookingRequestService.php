@@ -94,6 +94,7 @@ final class LearnerBookingRequestService
                 'availability.learner_booking_request.submit',
                 $key,
                 [...$snapshot, 'publication_id' => $publicationId, 'slot_id' => $slotId, 'slot_version' => $slotVersion],
+                /** @return LearnerBookingCommandResult */
                 function () use ($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion, $snapshot, $requestId, $key): array {
                     /** @var LearnerBookingSlotRow|null $slot */
                     $slot = DB::table('availability_slots')->where('organization_id', $snapshot['organization_id'])->where('id', $slotId)->lockForUpdate()->first();
@@ -147,6 +148,7 @@ final class LearnerBookingRequestService
     ): array {
         $actor = app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId, $frameworkSessionId, $courseId);
         $this->requireSchema();
+        /** @var \Illuminate\Support\Collection<int, LearnerBookingRequestRow> $rows */
         /** @var \Illuminate\Support\Collection<int, LearnerBookingRequestRow> $rows */
         $rows = DB::table('learner_booking_requests')->where('organization_id', $actor['organization_id'])
             ->where('student_id', $actor['student_id'])->where('course_enrollment_id', $courseId)
@@ -205,6 +207,7 @@ final class LearnerBookingRequestService
                 'availability.learner_booking_request.withdraw',
                 $key,
                 ['request_id' => $requestId, 'request_version' => $expectedVersion, 'student_id' => $actor['student_id']],
+                /** @return LearnerBookingCommandResult */
                 function () use ($actor, $row, $requestId, $expectedVersion, $requestTraceId): array {
                     if ((int) $row->version !== $expectedVersion) {
                         throw ResourceDomainException::rule('The request version is stale.');
@@ -331,6 +334,7 @@ final class LearnerBookingRequestService
                 'availability.learner_booking_request.approve',
                 $key,
                 ['request_id' => $requestId, 'request_version' => $expectedVersion, 'membership_id' => $membership['id']],
+                /** @return LearnerBookingCommandResult */
                 function () use ($request, $expectedVersion, $requestTraceId, $membership): array {
                     if ((int) $request->version !== $expectedVersion) {
                         throw ResourceDomainException::rule('The request version is stale.');
@@ -490,6 +494,7 @@ final class LearnerBookingRequestService
         object $request,
         object $slot,
     ): bool {
+        /** @var LearnerBookingPublicationRow|null $publication */
         $publication = DB::table('learner_slot_publications')
             ->where('organization_id', $request->organization_id)
             ->where('availability_slot_id', $slot->id)
@@ -691,7 +696,8 @@ final class LearnerBookingRequestService
                 'availability.learner_booking_request.reject',
                 $key,
                 ['request_id' => $requestId, 'request_version' => $expectedVersion, 'reason' => $reason, 'membership_id' => $membership['id']],
-                function () use ($row, $expectedVersion, $reason, $requestTraceId, $membership): array {
+                /** @return LearnerBookingCommandResult */
+                function () use ($row, $requestId, $expectedVersion, $reason, $requestTraceId, $membership): array {
                     if ((int) $row->version !== $expectedVersion) {
                         throw ResourceDomainException::rule('The request version is stale.');
                     }
@@ -737,7 +743,9 @@ final class LearnerBookingRequestService
                         ['fields' => ['status'], 'state' => 'pending'],
                         ['fields' => ['status', 'decision_reason'], 'state' => 'rejected'],
                     );
-                    $body = $this->present(DB::table('learner_booking_requests')->where('id', $requestId)->firstOrFail());
+                    /** @var LearnerBookingRequestRow $presentRow */
+                    $presentRow = DB::table('learner_booking_requests')->where('id', $requestId)->firstOrFail();
+                    $body = $this->present($presentRow);
 
                     return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => $requestId, 'body' => $body];
                 },
