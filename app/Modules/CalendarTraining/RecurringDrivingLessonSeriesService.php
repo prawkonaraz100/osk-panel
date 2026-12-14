@@ -67,5 +67,4 @@ final class RecurringDrivingLessonSeriesService
             return ['created' => $created, 'weeks' => $weeks];
         });
     }
-
 }
