@@ -65,8 +65,10 @@ const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee =
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
 const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
-const consentError = ref('')
+const consentError = ref<SalesCrmReadFailure | null>(null)
 const consentLoading = ref(false)
+const tasksLoading = ref(false)
+const candidatesLoading = ref(false)
 let consentRequestSequence = 0
 let taskRequestSequence = 0
 let candidateRequestSequence = 0
@@ -329,7 +331,7 @@ async function refreshDetail(id: string): Promise<void> {
   tasks.value = []
   taskError.value = null
   consentProjection.value = { current: {}, history: [] }
-  consentError.value = ''
+  consentError.value = null
   await loadTasks(id)
   await loadConsentHistory(id)
 }
@@ -343,7 +345,7 @@ async function loadConsentHistory(id: string): Promise<void> {
     consentProjection.value = projection
   } catch (caught: unknown) {
     if (request !== consentRequestSequence || selected.value?.id !== id) return
-    consentError.value = fail(caught)
+    consentError.value = salesCrmReadFailure(caught, 'historii zgód')
   } finally {
     if (request === consentRequestSequence && selected.value?.id === id) consentLoading.value = false
   }
@@ -351,6 +353,7 @@ async function loadConsentHistory(id: string): Promise<void> {
 async function loadTasks(id: string): Promise<void> {
   const request = ++taskRequestSequence
   if (!can('sales_lead_tasks.view')) return
+  tasksLoading.value = true
   try {
     const result = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
     if (request !== taskRequestSequence || selected.value?.id !== id) return
@@ -360,6 +363,8 @@ async function loadTasks(id: string): Promise<void> {
   } catch (caught: unknown) {
     if (request !== taskRequestSequence || selected.value?.id !== id) return
     taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych')
+  } finally {
+    if (request === taskRequestSequence && selected.value?.id === id) tasksLoading.value = false
   }
 }
 async function retryTasks(): Promise<void> {
@@ -697,6 +702,7 @@ function addTask(): void {
 }
 function resetCandidates(): void {
   candidateRequestSequence++
+  candidatesLoading.value = false
   candidatesLoaded.value = false
   candidateError.value = null
   candidates.value = []
@@ -709,6 +715,7 @@ function findCandidates(): void {
     if (!lead) return
     resetCandidates()
     const request = ++candidateRequestSequence
+    candidatesLoading.value = true
     try {
       const result = (await api<{ data: Candidate[] }>(base + '/' + lead.id + '/duplicate-candidates')).data.data
       if (request !== candidateRequestSequence || selected.value?.id !== lead.id || selected.value.version !== lead.version) return
@@ -717,6 +724,8 @@ function findCandidates(): void {
     } catch (caught: unknown) {
       if (request !== candidateRequestSequence || selected.value?.id !== lead.id || selected.value.version !== lead.version) return
       candidateError.value = salesCrmReadFailure(caught, 'kandydatów na duplikaty')
+    } finally {
+      if (request === candidateRequestSequence && selected.value?.id === lead.id && selected.value.version === lead.version) candidatesLoading.value = false
     }
   })
 }
@@ -742,6 +751,7 @@ const lookupNames = {
 }
 type Lookup = keyof typeof lookupNames
 const failedLookups = ref<Lookup[]>([])
+const lookupErrors = ref<Record<Lookup, SalesCrmReadFailure | null>>({ categories: null, members: null, locations: null })
 async function loadLookup(key: Lookup): Promise<void> {
   if (!can('sales_leads.view')) return
   try {
@@ -757,7 +767,9 @@ async function loadLookup(key: Lookup): Promise<void> {
       locationsLoaded.value = true
     }
     failedLookups.value = failedLookups.value.filter(item => item !== key)
-  } catch {
+    lookupErrors.value[key] = null
+  } catch (caught: unknown) {
+    lookupErrors.value[key] = salesCrmReadFailure(caught, lookupNames[key])
     if (!failedLookups.value.includes(key)) failedLookups.value.push(key)
   }
 }
@@ -767,7 +779,7 @@ async function loadLookups(): Promise<void> {
   await loadLookup('locations')
 }
 async function retryLookup(key: Lookup): Promise<void> {
-  if (busy.value || !failedLookups.value.includes(key)) return
+  if (busy.value || !failedLookups.value.includes(key) || !lookupErrors.value[key]?.retryable) return
   busy.value = true
   try { await loadLookup(key) } finally { busy.value = false }
 }
@@ -1076,8 +1088,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           class="notice error"
           data-testid="sales-lookup-error"
         >
-          <span role="alert">{{ lookupNames[key] }} — nie udało się pobrać danych.</span>
+          <span role="alert">{{ lookupErrors[key]?.message ?? (lookupNames[key] + ' — nie udało się pobrać danych.') }}</span>
           <button
+            v-if="lookupErrors[key]?.retryable"
             type="button"
             class="button ghost"
             :disabled="busy"
@@ -1802,10 +1815,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               role="alert"
               class="notice error"
             >
-              {{ consentError }}
+              {{ consentError.message }}
             </p>
             <button
-              v-if="consentError"
+              v-if="consentError && consentError.retryable"
               type="button"
               class="button ghost"
               :disabled="busy"
@@ -1910,6 +1923,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <h3>
               Zadania kontaktowe
             </h3>
+            <p v-if="tasksLoading" role="status">
+              Ładowanie zadań kontaktowych…
+            </p>
             <p
               v-if="tasksLoaded"
               data-testid="lead-task-counts"
@@ -2129,6 +2145,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             >
               Sprawdź duplikaty
             </button>
+            <p v-if="candidatesLoading" role="status">
+              Sprawdzanie kandydatów na duplikaty…
+            </p>
             <p
               v-if="candidateError"
               role="alert"
