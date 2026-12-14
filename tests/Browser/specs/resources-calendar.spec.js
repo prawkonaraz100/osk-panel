@@ -570,7 +570,7 @@ test.describe('organization calendar timezone independent of browser timezone', 
     }).format(new Date(value))
     expect(localTime(lesson.starts_at)).toBe('2026-09-15 10:00')
     expect(localTime(lesson.ends_at)).toBe('2026-09-15 11:00')
-    console.log('CALENDAR_ORG_TIMEZONE_PASS: LA browser uses Warsaw month boundaries and civil-time lesson creation')
+    console.log('CALENDAR_ORG_TIMEZONE_PASS: Auckland browser uses Warsaw month boundaries and civil-time lesson creation')
   })
 })
 
