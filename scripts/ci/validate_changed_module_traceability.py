@@ -14,6 +14,7 @@ import yaml
 MODULE_PATH = re.compile(r"^(?:app/Modules|resources/js/modules)/([^/]+)/")
 ALLOWED_STATUSES = {
     "IMPLEMENTED",
+    "IN_PROGRESS",
     "SUPERSEDED_BY_LEGAL_RULE",
     "SUPERSEDED_BY_OWN_PRODUCT_DECISION_WITH_EQUIVALENT_CAPABILITY",
     "DEFERRED_OUTSIDE_CORE_WITH_EXPLICIT_DECISION",
@@ -139,6 +140,11 @@ def self_test() -> None:
         trace.write_text(yaml.safe_dump(valid_trace, sort_keys=False), encoding="utf-8")
         if validate(root, ["app/Modules/IdentityTenant/Policy.php"]):
             raise RuntimeError("positive traceability self-test failed")
+        progress_trace = dict(valid_trace)
+        progress_trace["changed_scope"] = [dict(valid_trace["changed_scope"][0], status="IN_PROGRESS")]
+        trace.write_text(yaml.safe_dump(progress_trace, sort_keys=False), encoding="utf-8")
+        if validate(root, ["app/Modules/IdentityTenant/Policy.php"]):
+            raise RuntimeError("in-progress traceability self-test failed")
         trace.unlink()
         if not validate(root, ["app/Modules/IdentityTenant/Policy.php"]):
             raise RuntimeError("missing-trace negative self-test failed")
