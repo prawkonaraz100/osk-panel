@@ -460,10 +460,16 @@ final class LearnerBookingRequestService
             ->where('cl.starts_at', '<', $slot->ends_at)
             ->where('cl.ends_at', '>', $slot->starts_at)
             ->where(function ($query) use ($request, $slot): void {
-                $query->where('cl.student_id', $request->student_id)
-                    ->orWhere('cl.instructor_id', $slot->instructor_id)
-                    ->orWhere('cl.vehicle_id', $slot->vehicle_id)
-                    ->orWhere('cl.location_id', $slot->location_id);
+                $query->where('cl.student_id', $request->student_id);
+                if ($slot->instructor_id !== null) {
+                    $query->orWhere('cl.instructor_id', $slot->instructor_id);
+                }
+                if ($slot->vehicle_id !== null) {
+                    $query->orWhere('cl.vehicle_id', $slot->vehicle_id);
+                }
+                if ($slot->location_id !== null) {
+                    $query->orWhere('cl.location_id', $slot->location_id);
+                }
             })
             ->exists();
     }
