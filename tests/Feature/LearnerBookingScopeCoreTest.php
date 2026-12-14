@@ -1285,6 +1285,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
 
         return (string) $session['id'];
     }
+
     /** @param array{user_id:string,session_id:string,framework_id:string} $learner */
     private function assertCourseHidden(array $learner, string $courseId): void
     {
@@ -1497,5 +1498,4 @@ final class LearnerBookingScopeCoreTest extends TestCase
             CarbonImmutable::setTestNow();
         }
     }
-
 }
