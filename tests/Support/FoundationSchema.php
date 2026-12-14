@@ -251,13 +251,9 @@ final class FoundationSchema
         CalendarWaitlistSchema::ensureMigrated();
 
         // Focused feature suites may build actors without calling reset().
-        // Seed the permission catalog only when it is absent; the seeder also
-        // maintains append-only audit policy history and must not replay writes
-        // against an already initialized catalog.
-        if (Schema::hasTable('permissions')
-            && ! DB::table('permissions')->where('code', 'staff.permissions.manage')->exists()) {
-            app(FoundationReferenceCatalogSeeder::class)->run();
-        }
+        // The reference seeder is idempotent: immutable audit revisions are
+        // insert-only while current policy pointers are safely reconciled.
+        app(FoundationReferenceCatalogSeeder::class)->run();
     }
 
     public static function ensureStudentProgressMigrated(): void
