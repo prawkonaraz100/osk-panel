@@ -25,9 +25,9 @@ use RecursiveIteratorIterator;
  */
 final class Stage5LearnerBookingOfficeRequestMigrationPlan
 {
-    public const PLAN_IDENTITY = 'e2dcccfd13f0f2bd2b259d64196782401369d660';
+    public const PLAN_IDENTITY = 'e8883420ead752dd2fb56eb79285b1995861c5ee';
 
-    public const EXECUTION_IDENTITY = 'af2080ad66ec8847800911abae9f55f4bbcfb243';
+    public const EXECUTION_IDENTITY = '3d6fdbbadd9815a5f068235b02ba861cced3d427';
 
     private const PLAN_FILE = 'database/migration-plan/stage5-learner-booking-requests-plan.json';
 
@@ -41,7 +41,7 @@ final class Stage5LearnerBookingOfficeRequestMigrationPlan
 
     private const PHASES = ['preflight', 'expand', 'validate'];
 
-    private const AUTHORITY_BLOB = '77e7d183d5c3a6ec7899217b600a6e50f8edd4f7';
+    private const AUTHORITY_BLOB = 'd1cbdacbc8108e14b4bbe3fc52779cbbb084a28b';
 
     /** @var LearnerBookingRequestRegistry */
     private array $registry;
