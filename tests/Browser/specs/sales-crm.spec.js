@@ -2220,15 +2220,23 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
   await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Dodaj lead' }).click()
-  await page.getByLabel('Imię', { exact: true }).fill('Jan')
-  await page.getByLabel('Nazwisko', { exact: true }).fill('Odmowa')
-  await page.getByLabel('E-mail', { exact: true }).fill('a18-denied@example.test')
-  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  async function createLead(lastName: string, email: string): Promise<void> {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Jan')
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('E-mail', { exact: true }).fill(email)
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  }
+
+  await createLead('Odmowa', 'a18-denied@example.test')
   const lead = (await (await page.request.get('/api/v1/sales/leads')).json()).data
     .find(item => item.email === 'a18-denied@example.test')
   expect(lead).toBeTruthy()
 
+  // Creating a second record changes the selected lead. The 403 routes are
+  // installed before selecting the first record again, so every read below
+  // is guaranteed to exercise the intended request path.
+  await createLead('Kontrolna', 'a18-control@example.test')
   const base = '/api/v1/sales/leads/' + lead.id
   await page.route(url => url.pathname === base + '/tasks', denied, { times: 1 })
   await page.route(url => url.pathname === base + '/marketing-consents', denied, { times: 1 })
@@ -2238,7 +2246,12 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   await page.route(url => url.pathname === '/api/v1/sales/leads' && url.searchParams.has('contact_queue'), denied, { times: 1 })
 
   const list = page.getByRole('region', { name: 'Lista leadów' })
+  const taskDenied = page.waitForResponse(response => response.url().includes(base + '/tasks') && response.status() === 403)
+  const consentDenied = page.waitForResponse(response => response.url().includes(base + '/marketing-consents') && response.status() === 403)
   await list.getByRole('button', { name: 'Jan Odmowa', exact: true }).click()
+  expect((await taskDenied).status()).toBe(403)
+  expect((await consentDenied).status()).toBe(403)
+
   const details = page.getByRole('region', { name: 'Szczegóły leada' })
   const taskFailure = details.getByText('Nie masz uprawnień do odczytu: zadań kontaktowych.')
   await expect(taskFailure).toBeVisible()
@@ -2248,21 +2261,29 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   await expect(consent.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: historii zgód.')
   await expect(consent.getByRole('button', { name: 'Ponów odczyt zgód' })).toHaveCount(0)
 
+  const historyDenied = page.waitForResponse(response => response.url().includes(base + '/contacts') && response.status() === 403)
   await details.getByRole('button', { name: 'Historia kontaktów' }).click()
+  expect((await historyDenied).status()).toBe(403)
   const history = details.getByRole('region', { name: 'Historia kontaktów' })
   await expect(history.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: historii kontaktów.')
   await expect(history.getByRole('button', { name: 'Ponów odczyt historii' })).toHaveCount(0)
 
+  const duplicatesDenied = page.waitForResponse(response => response.url().includes(base + '/duplicate-candidates') && response.status() === 403)
   await details.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
+  expect((await duplicatesDenied).status()).toBe(403)
   await expect(details.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kandydatów na duplikaty.')
   await expect(details.getByRole('button', { name: 'Ponów sprawdzanie duplikatów' })).toHaveCount(0)
 
+  const reportDenied = page.waitForResponse(response => response.url().includes('/api/v1/sales/report') && response.status() === 403)
   await page.getByRole('button', { name: 'Pokaż raport sprzedaży' }).click()
+  expect((await reportDenied).status()).toBe(403)
   const report = page.getByRole('region', { name: 'Raport sprzedaży' })
   await expect(report.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: raportu sprzedaży.')
   await expect(report.getByRole('button', { name: 'Ponów pobieranie raportu' })).toHaveCount(0)
 
+  const queueDenied = page.waitForResponse(response => response.url().includes('/api/v1/sales/leads') && response.url().includes('contact_queue') && response.status() === 403)
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  expect((await queueDenied).status()).toBe(403)
   const queue = page.getByRole('region', { name: 'Kolejka kontaktów' })
   await expect(queue.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kolejki kontaktów.')
   await expect(queue.getByRole('button', { name: 'Ponów pobieranie kolejki' })).toHaveCount(0)
