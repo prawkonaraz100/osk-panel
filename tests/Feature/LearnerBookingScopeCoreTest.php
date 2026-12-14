@@ -1175,10 +1175,11 @@ final class LearnerBookingScopeCoreTest extends TestCase
         $page = $scope->listCourses($learner['session_id'], $learner['framework_id'], null, 1);
         $this->assertSame([$ids[0]], array_column($page['items'], 'id'));
         $this->assertSame($ids[0], $page['next_cursor']);
-        $this->assertSame(['id', 'school_name', 'driving_category_code', 'training_type', 'started_at'], array_keys($page['items'][0]));
+        $this->assertSame(['id', 'school_name', 'driving_category_code', 'training_type', 'started_at', 'timezone'], array_keys($page['items'][0]));
         $this->assertSame('Synthetic OSK', $page['items'][0]['school_name']);
         $this->assertSame('B', $page['items'][0]['driving_category_code']);
         $this->assertSame('2026-09-10T23:00:00-07:00', $page['items'][0]['started_at']);
+        $this->assertSame('America/Los_Angeles', $page['items'][0]['timezone']);
 
         $next = $scope->listCourses($learner['session_id'], $learner['framework_id'], $page['next_cursor'], 1);
         $this->assertSame([$ids[1]], array_column($next['items'], 'id'));
