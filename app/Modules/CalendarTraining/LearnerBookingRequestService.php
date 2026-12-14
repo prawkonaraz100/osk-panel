@@ -12,37 +12,9 @@ use Illuminate\Support\Str;
 
 final class LearnerBookingRequestService
 {
-    private readonly LearnerBookingScopeAuthorizer $learnerScope;
-
-    private readonly TenantAuthorizer $tenant;
-
-    private readonly ResourceIdempotency $idempotency;
-
-    private readonly AtomicAuditOutbox $audit;
-
-    private readonly ScheduleClaimService $claims;
-
-    private readonly LearnerBookingFeatureAccess $featureAccess;
-
-    public function __construct(
-        LearnerBookingScopeAuthorizer $learnerScope,
-        TenantAuthorizer $tenant,
-        ResourceIdempotency $idempotency,
-        AtomicAuditOutbox $audit,
-        ScheduleClaimService $claims,
-        LearnerBookingFeatureAccess $featureAccess,
-    ) {
-        $this->learnerScope = $learnerScope;
-        $this->tenant = $tenant;
-        $this->idempotency = $idempotency;
-        $this->audit = $audit;
-        $this->claims = $claims;
-        $this->featureAccess = $featureAccess;
-    }
-
     public function submit(string $sessionId, string $frameworkSessionId, string $courseId, string $publicationId, string $slotId, int $slotVersion, string $key, string $requestId): array
     {
-        $snapshot = $this->learnerScope->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
+        $snapshot = app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
         if (!Str::isUuid($publicationId) || !Str::isUuid($slotId) || $slotVersion < 1 || !Str::isUuid($key)) {
             throw ResourceDomainException::notFound();
         }
@@ -57,11 +29,11 @@ final class LearnerBookingRequestService
             DB::table('users')->where('id', $snapshot['user_id'])->lockForUpdate()->firstOrFail();
             DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('auth_login_identifiers')->where('id', $account->auth_login_identifier_id)->lockForUpdate()->firstOrFail();
-            if ($this->learnerScope->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId) !== $snapshot) {
+            if (app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId) !== $snapshot) {
                 throw ResourceDomainException::notFound();
             }
 
-            return $this->idempotency->execute(
+            return app(ResourceIdempotency::class)->execute(
                 $snapshot['organization_id'],
                 'availability.learner_booking_request.submit',
                 $key,
@@ -70,7 +42,7 @@ final class LearnerBookingRequestService
                     $slot = DB::table('availability_slots')->where('organization_id',$snapshot['organization_id'])->where('id',$slotId)->lockForUpdate()->first();
                     $publication = DB::table('learner_slot_publications')->where('organization_id',$snapshot['organization_id'])->where('availability_slot_id',$slotId)->where('id',$publicationId)->lockForUpdate()->first();
                     if ($slot === null || $publication === null) { throw ResourceDomainException::notFound(); }
-                    $this->learnerScope->requirePublishedSlot($sessionId,$frameworkSessionId,$courseId,$publicationId,$slotId,$slotVersion);
+                    app(LearnerBookingScopeAuthorizer::class)->requirePublishedSlot($sessionId,$frameworkSessionId,$courseId,$publicationId,$slotId,$slotVersion);
                     if ($slot->status !== 'available' || $slot->booked_student_id !== null || $slot->training_session_id !== null) {
                         throw ResourceDomainException::rule('The published slot is no longer available.');
                     }
@@ -94,7 +66,7 @@ final class LearnerBookingRequestService
                         'from_status'=>null,'to_status'=>'pending','request_version_before'=>null,'request_version_after'=>1,
                         'actor_kind'=>'learner','actor_user_id'=>$snapshot['user_id'],'actor_membership_id'=>null,'reason'=>null,'occurred_at'=>$now,
                     ]);
-                    $this->audit->recordLearnerEvent($snapshot['organization_id'],$snapshot['user_id'],$snapshot['learner_account_id'],
+                    app(AtomicAuditOutbox::class)->recordLearnerEvent($snapshot['organization_id'],$snapshot['user_id'],$snapshot['learner_account_id'],
                         'availability.learner_booking_request.submitted','learner_booking_request',$id,$requestId,
                         ['fields'=>[],'state'=>'absent'],['fields'=>['status','slot_id','course_id'],'state'=>'pending']);
                     $row=DB::table('learner_booking_requests')->where('id',$id)->firstOrFail();
@@ -106,7 +78,7 @@ final class LearnerBookingRequestService
 
     public function learnerIndex(string $sessionId, string $frameworkSessionId, string $courseId): array
     {
-        $actor=$this->learnerScope->requireCourse($sessionId,$frameworkSessionId,$courseId);
+        $actor=app(LearnerBookingScopeAuthorizer::class)->requireCourse($sessionId,$frameworkSessionId,$courseId);
         $this->requireSchema();
         $rows=DB::table('learner_booking_requests')->where('organization_id',$actor['organization_id'])
             ->where('student_id',$actor['student_id'])->where('course_enrollment_id',$courseId)
@@ -123,7 +95,7 @@ final class LearnerBookingRequestService
         string $key,
         string $requestTraceId,
     ): array {
-        $actor = $this->learnerScope->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
+        $actor = app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
         if (! Str::isUuid($requestId) || $expectedVersion < 1 || ! Str::isUuid($key)) {
             throw ResourceDomainException::notFound();
         }
@@ -141,7 +113,7 @@ final class LearnerBookingRequestService
             if ($row === null || $row->student_id !== $actor['student_id'] || $row->course_enrollment_id !== $courseId) {
                 throw ResourceDomainException::notFound();
             }
-            return $this->idempotency->execute(
+            return app(ResourceIdempotency::class)->execute(
                 $actor['organization_id'],
                 'availability.learner_booking_request.withdraw',
                 $key,
@@ -179,7 +151,7 @@ final class LearnerBookingRequestService
                         'reason' => null,
                         'occurred_at' => $now,
                     ]);
-                    $this->audit->recordLearnerEvent(
+                    app(AtomicAuditOutbox::class)->recordLearnerEvent(
                         $actor['organization_id'],
                         $actor['user_id'],
                         $actor['learner_account_id'],
@@ -200,11 +172,11 @@ final class LearnerBookingRequestService
 
     public function officeQueue(string $sessionId, ?string $status='pending'): array
     {
-        $membership=$this->tenant->activeMembershipForSession($sessionId);
-        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+        $membership=app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
+        if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
             throw ResourceDomainException::notFound();
         }
-        $this->tenant->requireOrganizationPermission($sessionId,$membership['organization_id'],'learner_booking_requests.review');
+        app(TenantAuthorizer::class)->requireOrganizationPermission($sessionId,$membership['organization_id'],'learner_booking_requests.review');
         $this->requireSchema();
         $query=DB::table('learner_booking_requests')->where('organization_id',$membership['organization_id']);
         if($status!==null) $query->where('status',$status);
@@ -214,11 +186,11 @@ final class LearnerBookingRequestService
 
     public function approve(string $sessionId, string $requestId, int $expectedVersion, string $key, string $requestTraceId): array
     {
-        $membership = $this->tenant->activeMembershipForSession($sessionId);
-        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+        $membership = app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
+        if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
             throw ResourceDomainException::notFound();
         }
-        $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'learner_booking_requests.review');
+        app(TenantAuthorizer::class)->requireOrganizationPermission($sessionId, $membership['organization_id'], 'learner_booking_requests.review');
         if (! Str::isUuid($requestId) || $expectedVersion < 1 || ! Str::isUuid($key)) {
             throw ResourceDomainException::notFound();
         }
@@ -236,7 +208,7 @@ final class LearnerBookingRequestService
             if ($request === null) {
                 throw ResourceDomainException::notFound();
             }
-            return $this->idempotency->execute(
+            return app(ResourceIdempotency::class)->execute(
                 $membership['organization_id'],
                 'availability.learner_booking_request.approve',
                 $key,
@@ -263,7 +235,7 @@ final class LearnerBookingRequestService
                     $instructorId = $slot?->instructor_id === null ? null : (string) $slot->instructor_id;
                     $vehicleId = $slot?->vehicle_id === null ? null : (string) $slot->vehicle_id;
                     $locationId = $slot?->location_id === null ? null : (string) $slot->location_id;
-                    $this->claims->lockAvailabilityBookingResources(
+                    app(ScheduleClaimService::class)->lockAvailabilityBookingResources(
                         $membership['organization_id'],
                         (string) $request->student_id,
                         $instructorId,
@@ -316,7 +288,7 @@ final class LearnerBookingRequestService
                             'version' => $request->slot_version + 1,
                             'updated_at' => $now,
                         ]);
-                    $this->claims->replaceForAvailabilityBooking(
+                    app(ScheduleClaimService::class)->replaceForAvailabilityBooking(
                         $membership['organization_id'],
                         (string) $slot->id,
                         (string) $request->student_id,
@@ -488,7 +460,7 @@ final class LearnerBookingRequestService
             'reason' => $reason,
             'occurred_at' => $now,
         ]);
-        $this->audit->recordOrganizationEvent(
+        app(AtomicAuditOutbox::class)->recordOrganizationEvent(
             $membership['organization_id'],
             $membership['id'],
             $membership['user_id'],
@@ -512,11 +484,11 @@ final class LearnerBookingRequestService
         string $key,
         string $requestTraceId,
     ): array {
-        $membership = $this->tenant->activeMembershipForSession($sessionId);
-        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+        $membership = app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
+        if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
             throw ResourceDomainException::notFound();
         }
-        $this->tenant->requireOrganizationPermission(
+        app(TenantAuthorizer::class)->requireOrganizationPermission(
             $sessionId,
             $membership['organization_id'],
             'learner_booking_requests.review',
@@ -537,7 +509,7 @@ final class LearnerBookingRequestService
             if ($row === null) {
                 throw ResourceDomainException::notFound();
             }
-            return $this->idempotency->execute(
+            return app(ResourceIdempotency::class)->execute(
                 $membership['organization_id'],
                 'availability.learner_booking_request.reject',
                 $key,
@@ -577,7 +549,7 @@ final class LearnerBookingRequestService
                         'reason' => $reason,
                         'occurred_at' => $now,
                     ]);
-                    $this->audit->recordOrganizationEvent(
+                    app(AtomicAuditOutbox::class)->recordOrganizationEvent(
                         $membership['organization_id'],
                         $membership['id'],
                         $membership['user_id'],
