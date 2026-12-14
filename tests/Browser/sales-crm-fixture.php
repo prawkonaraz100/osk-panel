@@ -49,7 +49,7 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     $argumentOffset = 3;
 }
 DB::transaction(function () use ($membership): void {
-    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
     DB::table('locations')->insert([
