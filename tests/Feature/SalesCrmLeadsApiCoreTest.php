@@ -802,6 +802,114 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_closing_lead_rolls_back_status_and_existing_tasks_when_cancellation_evidence_fails(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Rollback',
+            'last_name' => 'Kontaktów',
+            'phone' => '+48 500 111 333',
+            'next_follow_up_at' => now()->addDay()->toISOString(),
+        ], (string) Str::uuid7());
+        $task = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Otwarty kontakt',
+            'due_at' => now()->addDay()->toISOString(),
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+
+        $tables = ['sales_leads', 'sales_lead_tasks', 'sales_lead_lifecycle_events', 'audit_logs', 'domain_events', 'outbox_messages'];
+        $counts = static fn (): array => array_map(
+            static fn (string $table): int => DB::table($table)->count(),
+            $tables,
+        );
+        $failAt = null;
+        DB::listen(static function (QueryExecuted $query) use (&$failAt): void {
+            if (
+                $failAt !== null
+                && str_starts_with($query->sql, 'insert into "'.$failAt.'"')
+                && in_array('sales_lead_task.cancelled', $query->bindings, true)
+            ) {
+                throw new RuntimeException('Simulated task cancellation evidence failure at '.$failAt);
+            }
+        });
+
+        foreach (['audit_logs', 'outbox_messages'] as $table) {
+            $before = $counts();
+            $failAt = $table;
+            try {
+                $service->transition(
+                    $actor['session_id'],
+                    $lead['id'],
+                    'withdrawn',
+                    'requested_no_contact',
+                    (string) Str::uuid7(),
+                    '"v1"',
+                );
+                $this->fail('Closing a lead must roll back when task cancellation evidence cannot be persisted.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Simulated task cancellation evidence failure at '.$table, $exception->getMessage());
+            } finally {
+                $failAt = null;
+            }
+
+            $this->assertSame($before, $counts());
+            $this->assertDatabaseHas('sales_leads', [
+                'id' => $lead['id'], 'status' => 'new', 'version' => 1,
+            ]);
+            $this->assertNotNull(DB::table('sales_leads')->where('id', $lead['id'])->value('next_follow_up_at'));
+            $this->assertDatabaseHas('sales_lead_tasks', [
+                'id' => $task['id'], 'status' => 'open', 'version' => 1,
+            ]);
+        }
+    }
+
+    public function test_lead_and_task_assignment_reject_revoked_memberships_without_writes(): void
+    {
+        $actor = FoundationSchema::actor();
+        $revoked = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ola',
+            'last_name' => 'Nieaktywny opiekun',
+            'phone' => '+48 500 111 222',
+        ], (string) Str::uuid7());
+
+        DB::table('organization_memberships')->where('id', $revoked)->update(['status' => 'suspended']);
+
+        try {
+            $service->assign($actor['session_id'], $lead['id'], $revoked, (string) Str::uuid7(), '"v1"');
+            $this->fail('A lead cannot be assigned to a revoked membership.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        try {
+            $service->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Kontakt przez nieaktywnego opiekuna',
+                'due_at' => now()->addDay()->toISOString(),
+                'assigned_membership_id' => $revoked,
+            ], (string) Str::uuid7());
+            $this->fail('A task cannot be assigned to a revoked membership.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+
+        $this->assertDatabaseHas('sales_leads', [
+            'id' => $lead['id'], 'assigned_membership_id' => null, 'version' => 1,
+        ]);
+        $this->assertSame(0, DB::table('sales_lead_tasks')->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame(0, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->whereIn('action', ['sales_lead.assigned', 'sales_lead_task.created'])->count());
+        $this->assertSame(0, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])
+            ->whereIn('event_type', ['sales_lead.assigned', 'sales_lead_task.created'])->count());
+    }
+
     public function test_complete_lead_transition_matrix_preserves_evidence_on_every_rejection(): void
     {
         $actor = FoundationSchema::actor();
@@ -1080,7 +1188,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $assigneeId = FoundationSchema::member($actor['organization_id']);
-        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         $service = app(SalesLeadService::class);
@@ -1091,8 +1199,25 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'next_follow_up_at' => now()->addDay()->toISOString(),
         ], (string) Str::uuid7());
 
+        $existingTask = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Oddzwonić przed wycofaniem',
+            'due_at' => now()->addDay()->toISOString(),
+            'assigned_membership_id' => $assigneeId,
+        ], (string) Str::uuid7());
+
         $withdrawn = $service->transition($actor['session_id'], $lead['id'], 'withdrawn', 'requested_no_contact', (string) Str::uuid7(), '"v1"');
         $this->assertSame('withdrawn', $withdrawn['status']);
+        $this->assertNull($withdrawn['next_follow_up_at']);
+        $this->assertDatabaseHas('sales_lead_tasks', [
+            'id' => $existingTask['id'], 'status' => 'cancelled', 'version' => 2,
+        ]);
+        $this->assertSame('cancelled', $service->listTasks($actor['session_id'], $lead['id'])[0]['status']);
+        $this->assertDatabaseHas('audit_logs', [
+            'organization_id' => $actor['organization_id'], 'action' => 'sales_lead_task.cancelled',
+        ]);
+        $this->assertDatabaseHas('sales_lead_lifecycle_events', [
+            'organization_id' => $actor['organization_id'], 'sales_lead_id' => $lead['id'], 'event_type' => 'task_cancelled',
+        ]);
         $upcoming = $service->list($actor['session_id'], 1, 25, null, [], null, false, 'created_at', 'desc');
         $this->assertSame([], $upcoming['data']);
         $past = $service->create($actor['session_id'], [
@@ -1126,6 +1251,17 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         } catch (ResourceDomainException $exception) {
             $this->assertSame(422, $exception->httpStatus);
         }
+
+        $reopened = $service->transition($actor['session_id'], $lead['id'], 'new', 'operator_reopened', (string) Str::uuid7(), '"v2"');
+        $this->assertSame('new', $reopened['status']);
+        $this->assertNull($reopened['next_follow_up_at']);
+        $this->assertDatabaseHas('sales_lead_tasks', ['id' => $existingTask['id'], 'status' => 'cancelled', 'version' => 2]);
+        $newTask = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Nowy kontakt po wznowieniu',
+            'due_at' => now()->addDays(2)->toISOString(),
+            'assigned_membership_id' => $assigneeId,
+        ], (string) Str::uuid7());
+        $this->assertSame('open', $newTask['status']);
     }
 
     public function test_office_access_matrix_in_existing_school_does_not_infer_crm_access_from_other_duties(): void

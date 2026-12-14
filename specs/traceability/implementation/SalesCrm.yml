@@ -546,14 +546,23 @@ changed_scope:
     ui: student course, calendar and formal documents
     acceptance_test: "Chromium verifies the same course after a partial payment, 45 theory minutes, 60 practice minutes and PDF download"
     status: IMPLEMENTED
-  - evidence: docs/sales-crm-leads-design.md + specs/screens/sales-crm-leads.yml
-    requirement: Suppress nonessential contact actions and scheduling for withdrawn leads without deleting historical data
-    domain_data: existing status and next_follow_up_at
-    api_use_case: sales.leads.list and sales.leads.update
-    permission: existing sales_leads.view and sales_leads.edit
-    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
-    acceptance_test: SalesCrmLeadsApiCoreTest and sales-crm.spec.js withdrawal
-    status: IMPLEMENTED
+  - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
+    requirement: "A10 close-out: lost/withdrawn transitions clear next_follow_up_at and cancel all open lead tasks atomically; reopening never revives old tasks or dates, and new follow-up requires a fresh explicit command"
+    domain_data: existing sales_leads + sales_lead_tasks + sales_lead_lifecycle_events + audit_logs + domain_events + outbox_messages; no new persisted data
+    api_use_case: existing sales.leads.transition + sales.leads.tasks.create/list
+    permission: existing sales_leads.transition + sales_lead_tasks.manage/view; no new grants
+    ui: existing SalesCrmWorkspace follow-up and task panels
+    acceptance_test: SalesCrmLeadsApiCoreTest::test_withdrawn_lead_requires_reason_and_blocks_new_follow_up_tasks + test_closing_lead_rolls_back_status_and_existing_tasks_when_cancellation_evidence_fails
+    status: IN_PROGRESS
+  - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
+    requirement: "A11 lead and task assignment must reject inactive or revoked organization memberships without partial writes or audit/outbox evidence"
+    domain_data: existing organization_memberships + sales_leads + sales_lead_tasks
+    api_use_case: existing sales.leads.assign + sales.leads.tasks.create
+    permission: existing sales_leads.assign + sales_lead_tasks.manage; no new grants
+    ui: existing SalesCrmWorkspace assignment and task forms
+    acceptance_test: SalesCrmLeadsApiCoreTest::test_lead_and_task_assignment_reject_revoked_memberships_without_writes
+    status: IN_PROGRESS
+
   - evidence: docs/osk-crm-release-review.md + docs/sales-crm-release-audit.md
     requirement: A09 conversion must leave courses, learning accounts, licenses, exams, finance and PKK unchanged
     domain_data: existing student and enrollment records
@@ -720,5 +729,5 @@ changed_scope:
     api_use_case: GET /sales/leads/{leadId}?activity_page={page}&activity_per_page={1..100}
     permission: existing sales_leads.view; organization-scoped and default-deny
     ui: SalesCrmWorkspace lead activity panel with explicit load-older action
-    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_creation_and_edits_are_visible_in_paged_immutable_history_without_contact_values_in_audit + Chromium CRM activity history assertions
-    status: IN_PROGRESS
+    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_creation_and_edits_are_visible_in_paged_immutable_history_without_contact_values_in_audit + Chromium CRM activity history assertions; PR #363 Implementation CI 49358109885 and API Contract Gate 49358109889 SUCCESS on d10ea99e1592a2b6b3c24d92f653cbd785790f84
+    status: IMPLEMENTED
