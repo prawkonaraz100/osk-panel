@@ -823,7 +823,16 @@ fieldset legend {
 }
 
 @media (max-width: 760px) {
+  .app-shell {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sidebar {
+    position: static;
+    min-width: 0;
+    height: auto;
+    padding: 18px 14px;
     align-items: flex-start;
     flex-direction: column;
     gap: 13px;
@@ -831,10 +840,13 @@ fieldset legend {
 
   .main-nav {
     width: 100%;
+    min-width: 0;
     overflow-x: auto;
   }
 
   .workspace {
+    width: 100%;
+    min-width: 0;
     padding: 22px 14px 44px;
   }
 
