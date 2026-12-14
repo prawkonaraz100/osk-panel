@@ -12,7 +12,7 @@ function responseFor(page, path, method = 'GET') {
 
 async function registerOwner(page) {
   const suffix = randomBytes(8).toString('hex')
-  const email = 'browser-crm-acceptance-' + suffix + '@example.test'
+  const email = 'browser-sales-crm-' + randomBytes(6).toString('hex') + '@example.test'
   const password = 'Aa1!' + randomBytes(18).toString('hex')
 
   await page.goto('/register')
