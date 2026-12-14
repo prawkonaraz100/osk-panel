@@ -1,4 +1,14 @@
 paths:
+  /sales/archived-leads:
+    get:
+      tags: [SalesCRM]
+      operationId: salesArchivedLeadsList
+      x-requirement-id: sales.leads.archived.list
+      x-permission: sales_leads.archive
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant-scoped archived lead register for reversible restoration }
+        '403': { description: Current archive grant required }
   /sales/privacy-policy:
     get:
       tags: [SalesCRM]
