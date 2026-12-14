@@ -260,6 +260,26 @@ paths:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/CalendarEvent' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/context:
+    get:
+      tags: [Calendar]
+      description: Returns the active organization's IANA timezone and current local timestamp for calendar date navigation and display.
+      operationId: calendarContextGet
+      x-requirement-id: calendar.context.read
+      x-permission: calendar.view
+      responses:
+        '200':
+          description: Active organization calendar context; never shared across tenants or cached
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [timezone, as_of]
+                properties:
+                  timezone: { type: string, description: IANA time zone identifier }
+                  as_of: { type: string, format: date-time }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /calendar/events:
     get:
       tags: [Calendar]
