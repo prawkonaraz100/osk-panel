@@ -13,7 +13,7 @@ final class SalesCrmPrivacySchema
     public static function preflight(): void
     {
         self::assertContext('preflight');
-        foreach (['sales_crm_privacy_policies', 'sales_lead_privacy_holds'] as $table) {
+        foreach (['sales_crm_privacy_policies', 'sales_lead_privacy_holds', 'sales_lead_privacy_hold_events'] as $table) {
             if (Schema::hasTable($table)) {
                 throw new LogicException("Sales CRM privacy table {$table} already exists before controlled expansion.");
             }
@@ -79,6 +79,24 @@ final class SalesCrmPrivacySchema
             SQL);
         DB::statement('CREATE UNIQUE INDEX sales_lead_privacy_holds_active_uidx ON sales_lead_privacy_holds (organization_id, sales_lead_id) WHERE released_at IS NULL');
         DB::statement('CREATE INDEX sales_lead_privacy_holds_lead_idx ON sales_lead_privacy_holds (organization_id, sales_lead_id, created_at DESC)');
+        DB::statement(<<<'SQL'
+            CREATE TABLE sales_lead_privacy_hold_events (
+                id uuid PRIMARY KEY,
+                organization_id uuid NOT NULL,
+                hold_id uuid NOT NULL,
+                event_type varchar(16) NOT NULL CHECK (event_type IN ('created', 'released')),
+                actor_membership_id uuid NOT NULL,
+                reason_code varchar(40) NOT NULL,
+                request_id varchar(64) NOT NULL,
+                occurred_at timestamptz NOT NULL,
+                CONSTRAINT sales_lead_privacy_hold_events_hold_fk FOREIGN KEY (organization_id, hold_id)
+                    REFERENCES sales_lead_privacy_holds (organization_id, id),
+                CONSTRAINT sales_lead_privacy_hold_events_actor_fk FOREIGN KEY (organization_id, actor_membership_id)
+                    REFERENCES organization_memberships (organization_id, id)
+            )
+            SQL);
+        DB::statement('CREATE INDEX sales_lead_privacy_hold_events_history_idx ON sales_lead_privacy_hold_events (organization_id, hold_id, occurred_at, id)');
+        DB::statement('CREATE TRIGGER sales_lead_privacy_hold_events_append_only BEFORE UPDATE OR DELETE ON sales_lead_privacy_hold_events FOR EACH ROW EXECUTE FUNCTION sales_crm_append_only_guard()');
 
         DB::statement(<<<'SQL'
             ALTER TABLE sales_leads
@@ -127,16 +145,16 @@ final class SalesCrmPrivacySchema
     public static function validate(): void
     {
         self::assertContext('validate');
-        if (! Schema::hasTable('sales_crm_privacy_policies') || ! Schema::hasTable('sales_lead_privacy_holds')
+        if (! Schema::hasTable('sales_crm_privacy_policies') || ! Schema::hasTable('sales_lead_privacy_holds') || ! Schema::hasTable('sales_lead_privacy_hold_events')
             || ! Schema::hasColumns('sales_leads', ['archive_reason_code', 'anonymized_at', 'anonymized_by_membership_id', 'anonymization_reason_code', 'anonymization_policy_version'])) {
             throw new LogicException('Sales CRM privacy schema is incomplete.');
         }
-        foreach (['sales_lead_privacy_holds_active_uidx', 'sales_lead_privacy_holds_lead_idx', 'sales_leads_org_archived_idx'] as $index) {
+        foreach (['sales_lead_privacy_holds_active_uidx', 'sales_lead_privacy_holds_lead_idx', 'sales_lead_privacy_hold_events_history_idx', 'sales_leads_org_archived_idx'] as $index) {
             if (DB::selectOne('SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?', [$index]) === null) {
                 throw new LogicException("Sales CRM privacy index {$index} is missing.");
             }
         }
-        foreach (['sales_leads_anonymization_state', 'sales_leads_anonymizer_org_fk', 'sales_crm_privacy_policy_complete'] as $constraint) {
+        foreach (['sales_leads_anonymization_state', 'sales_leads_anonymizer_org_fk', 'sales_crm_privacy_policy_complete', 'sales_lead_privacy_hold_events_hold_fk', 'sales_lead_privacy_hold_events_actor_fk'] as $constraint) {
             if (DB::selectOne('SELECT 1 FROM pg_constraint WHERE conname = ?', [$constraint]) === null) {
                 throw new LogicException("Sales CRM privacy constraint {$constraint} is missing.");
             }
