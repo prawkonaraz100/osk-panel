@@ -86,7 +86,7 @@ final class LearnerBookingScopeAuthorizer
      * Minimal course picker. The cursor is only a sort boundary, never an
      * authorization credential or a tenant selector.
      *
-     * @return array{items:list<array{id:string,school_name:string,driving_category_code:string,training_type:string,started_at:string}>,next_cursor:?string}
+     * @return array{items:list<array{id:string,school_name:string,driving_category_code:string,training_type:string,started_at:string,timezone:string}>,next_cursor:?string}
      */
     public function listCourses(string $sessionId, string $frameworkSessionId, ?string $after = null, int $limit = self::MAX_PAGE_SIZE): array
     {
@@ -97,7 +97,7 @@ final class LearnerBookingScopeAuthorizer
 
         $query = $this->eligibleCourses($userId)
             ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
-            ->select(['c.id', 'o.name as school_name', 'd.code as driving_category_code', 'c.training_type', 'c.started_at'])
+            ->select(['c.id', 'o.name as school_name', 'd.code as driving_category_code', 'c.training_type', 'c.started_at', 'o.timezone'])
             ->distinct();
         if ($after !== null) {
             $query->where('c.id', '>', $after);
@@ -109,7 +109,8 @@ final class LearnerBookingScopeAuthorizer
             'school_name' => (string) $row->school_name,
             'driving_category_code' => (string) $row->driving_category_code,
             'training_type' => (string) $row->training_type,
-            'started_at' => CarbonImmutable::parse((string) $row->started_at)->setTimezone('Europe/Warsaw')->toIso8601String(),
+            'started_at' => CarbonImmutable::parse((string) $row->started_at)->setTimezone((string) $row->timezone)->toIso8601String(),
+            'timezone' => (string) $row->timezone,
         ])->all());
 
         return [
@@ -175,7 +176,7 @@ SQL);
             ->where('c.id', $actor['course_enrollment_id'])
             ->where('c.organization_id', $actor['organization_id'])
             ->where('c.student_id', $actor['student_id'])
-            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.status', 'sl.version', 'b.created_at'])
+            ->select(['sl.id as slot_id', 'b.course_enrollment_id', 'sl.starts_at', 'sl.ends_at', 'sl.status', 'sl.version', 'b.created_at', 'o.timezone'])
             ->distinct();
 
         if ($after !== null) {
@@ -184,7 +185,7 @@ SQL);
 
         $rows = $query->orderBy('sl.id')->limit($limit + 1)->get();
         $items = array_values($rows->take($limit)->map(static function (\stdClass $row): array {
-            $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone('Europe/Warsaw');
+            $start = CarbonImmutable::parse((string) $row->starts_at)->setTimezone((string) $row->timezone);
             $end = CarbonImmutable::parse((string) $row->ends_at)->setTimezone('Europe/Warsaw');
 
             return [
@@ -215,7 +216,7 @@ SQL);
     public function listUpcomingPracticalSessions(string $sessionId, string $frameworkSessionId, string $courseId): array
     {
         $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
-        $from = CarbonImmutable::now('Europe/Warsaw');
+        $from = CarbonImmutable::now((string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone'));
         $to = $from->addDays(30);
 
         // Repeat current ownership and lifecycle predicates in the projection,
@@ -232,7 +233,7 @@ SQL);
             ->where('t.status', 'planned')
             ->where('t.starts_at', '>=', $from->toIso8601String())
             ->where('t.starts_at', '<', $to->toIso8601String())
-            ->select(['t.id', 't.starts_at', 't.ends_at', 't.duration_minutes'])
+            ->select(['t.id', 't.starts_at', 't.ends_at', 't.duration_minutes', 'o.timezone'])
             ->distinct()
             ->orderBy('t.starts_at')
             ->orderBy('t.id')
@@ -347,8 +348,8 @@ SQL);
             ->whereColumn('sl.ends_at', '>', 'sl.starts_at')
             ->whereRaw("sl.starts_at = date_trunc('minute', sl.starts_at) AND sl.ends_at = date_trunc('minute', sl.ends_at)")
             ->where('d.active', true)
-            ->whereRaw("(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE 'Europe/Warsaw')::date)")
-            ->whereRaw("(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE 'Europe/Warsaw')::date)")
+            ->whereRaw('(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE ?)::date)', [(string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone')])
+            ->whereRaw('(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE ?)::date)', [(string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone')])
             ->whereExists(function (Builder $query): void {
                 $query->selectRaw('1')->from('staff_profiles as staff')
                     ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')
@@ -389,7 +390,7 @@ SQL);
                             ->orWhereColumn('cl.location_id', 'sl.location_id');
                     });
             })
-            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at']);
+            ->select(['p.id as publication_id', 'sl.id as slot_id', 'sl.version as slot_version', 'sl.starts_at', 'sl.ends_at', 'o.timezone']);
     }
 
     /** @return array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int} */
