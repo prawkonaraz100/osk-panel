@@ -1,6 +1,6 @@
 # Leady Sales CRM — kontrola przed wydaniem
 
-14.12.2026 · punkt odniesienia `b7e08961fbe218eac9065b4b5380e117ea04e24b` (#361 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
+14.12.2026 · punkt odniesienia `abbc7e13ccd9464537210884e0d1257e54dbe340` (#362 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
 
 ## Metoda i zakres
 
@@ -23,7 +23,7 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 | A09 | Dowód w tests/Feature/SalesCrmLeadsApiCoreTest.php, test_conversion_is_explicit_atomic_and_tenant_scoped. | Porównanie całych wierszy 18 tabel przed i po utworzeniu kursanta, powiązaniu, odmowach i ponowieniu obu operacji. Bez skutków dla zapisów, nauki, licencji, egzaminów, opłat, płatności i PKK. Odtwarzanie żądań HTTP pozostaje w A06. |
 | A10 | Częściowe. createTask odrzuca lost, withdrawn i enrolled. Wycofanie nie wystarcza do wykazania blokady już otwartych kontaktów. | Sprawdzić skróty tel/mail, zmianę następnego kontaktu, stare zadania, zestawienia i wznowienie. Wymusić blokadę niedozwolonego kontaktu także po stronie serwera. Wykazać brak zgody po zapytaniu i konwersji. B2. |
 | A11 | Częściowe. PG sprawdza zadania i wersje, Chromium terminy. | Potwierdzić przypisanie wyłącznie aktywnej osobie w tej szkole, odmowę dla pary z innym leadem, odwołanie członkostwa, powtórne zamknięcie i brak przenoszenia szkicu między leadami. |
-| A12 | Częściowe. PR #361 dodaje niezależne awarie audytu/outbox dla przejścia etapu, zadania i archiwizacji. | PR #362 uzupełnia konwersję: rollback nowego kursanta i rekordu idempotencji przy awarii audytu/outbox oraz ponowienie tym samym kluczem. Nadal wymagane: niezmienność dowodów, brak PII w logach, widoczność utworzenia/edycji i stronicowanie starszej historii. |
+| A12 | PR #361 i #362 pokrywają rollback audytu/outbox dla przejścia etapu, zadania, archiwizacji i konwersji; konwersja cofa też studenta oraz rekord idempotencji i pozwala ponowić tę samą komendę. | PR #363 domyka pozostałe dowody: append-only historii, redakcję kontaktów w audit/outbox, zdarzenia utworzenia/edycji oraz stronicowanie starszej historii w API i UI. Wymagane zielone CI i merge na jednym SHA. |
 | A13 | E2E obejmuje Kontakt, zadanie, kwalifikację, konwersję, profil, kurs, finanse, szkolenie i jawny handoff do generatora grafiku z wybranym kursantem/kursem; PR #357 scalony (`7f1c2868`). Nawigacja nie zapisuje jazd. | Nadal wymagana próba na syntetycznej szkole i odrębnym pracowniku z dostępem nadanym według A02. |
 | A14 | Częściowe. Fixture ograniczony do lokalnego syntetycznego konta i PG. | Sprawdzić powtarzalne utworzenie i usunięcie izolowanego zestawu pokazowego, separację dwóch szkół, brak wysyłek i danych prawdziwych. Brak zgody na zasilenie demo. B5. |
 
@@ -41,7 +41,7 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 
 | A22 | PR #361 scalony (`b7e08961fbe218eac9065b4b5380e117ea04e24b`): PostgreSQL test wymusza oddzielne awarie `audit_logs` i `outbox_messages` podczas przejścia etapu, utworzenia zadania i archiwizacji; rollback obejmuje lead, zadania, lifecycle, audit, domain events i outbox. | Dowód kodowy zakończony. A12 nadal otwarte w zakresie konwersji, idempotencji, redakcji i historii. |
 
-## B — decyzje Tomasza do zapisania wraz z datą i zakresem
+\n| A23 | PR #363 w realizacji: pełna historia aktywności leada — widoczność utworzenia i edycji, stronicowanie do 100 wpisów na stronę, ręczne pobieranie starszych zdarzeń oraz testy redakcji wartości kontaktowych z audit/outbox. | Wymagane: PostgreSQL test append-only, potwierdzenie braku PII w payloadach, API/Chromium i pełne CI. |\n\n## B — decyzje Tomasza do zapisania wraz z datą i zakresem
 
 1. **B1 dostęp** — kto zatwierdza pierwszą szkołę i właściciela, kto deleguje i cofa prawa, czy potrzebny jest odrębny przełącznik OSK, jakie role i zakresy dopuszczamy. Propozycja to jawne dopuszczenie konkretnej organizacji i imienne granty, bez zmian szablonów ról.
 2. **B2 prywatność — decyzja nadzorcy 14.12.2026** — realizować A15/A16: retencja konfigurowana per OSK bez domyślnego okresu; jawna archiwizacja i podgląd; anonimizacja audytowana po upływie ustawionego okresu, z blokadą holdów i otwartych zadań; bez kasowania dokumentów formalnych, kursantów, audytu, outbox i dowodów. Zgody marketingowe jawne, cel/kanał/wersja, default-deny i append-only. Ten pakiet nie wysyła SMS/e-mail/push.
