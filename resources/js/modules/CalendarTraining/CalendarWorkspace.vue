@@ -182,6 +182,7 @@ const query = new URLSearchParams(window.location.search)
 const initialStaffId = query.get('w')
 const initialVehicleId = query.get('v')
 const initialLocationId = query.get('b')
+const initialStudentId = query.get('student')
 
 const activeStaff = computed(() => staff.value.filter((item) => !item.archived_at))
 const activeVehicles = computed(() => vehicles.value.filter((item) => !item.archived_at))
