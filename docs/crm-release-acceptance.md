@@ -82,7 +82,7 @@ Ustawienia te nie aktywują CRM ani nie zmieniają dostępu żadnej szkoły. Bra
 |---|---|
 | A15 archiwizacja i retencja leadów | Zaimplementowane i scalone w PR #356 (`a7346f15`): polityka per OSK bez okresu domyślnego, jawny podgląd, holdy, brak otwartych zadań i anonimizacja bez kasowania dowodów. Odbiór operacyjny pozostaje otwarty. |
 | A16 zgody marketingowe | Zaimplementowane i scalone w PR #356 (`a7346f15`): jawne zgody per cel/kanał/wersję, append-only wycofanie i default-deny. Brak wysyłki wiadomości. Odbiór operacyjny pozostaje otwarty. |
-| B1 aktywacja i uprawnienia | CRM nieaktywny dla każdej OSK do jawnego dopuszczenia przez właściciela/admina; imienne granty, audyt, odwołanie, default-deny, bez auto-grantów. |
+| B1 aktywacja i uprawnienia | CRM nieaktywny dla każdej OSK do jawnego dopuszczenia przez właściciela/admina; default deny (default-deny), imienne granty, audyt, odwołanie, bez auto-grantów. |
 | B2 retencja i zgody | A15/A16 z PR #356: retencja bez domyślnego okresu, jawne operacje z holdami, bez automatycznego kasowania; marketing default-deny i append-only. |
 | B3 notatki | Swobodne notatki wyłączone do czasu specyfikacji widoczności i retencji. |
 | B4 dopasowania i konwersja | Tylko jawny wybór operatora w tej samej OSK; brak automatycznego scalania i tworzenia kursu. |
