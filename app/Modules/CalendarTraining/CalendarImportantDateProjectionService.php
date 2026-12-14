@@ -71,7 +71,7 @@ final class CalendarImportantDateProjectionService
         if (($filters['staff_id'] ?? null) === null) {
             foreach ($this->vehicleRows($visibility, $filters, $timezone) as $row) {
                 $item = $this->vehicleProjection($row, $timezone);
-                if ($this->overlapsRange($item, $filters, $timezone)) {
+                if ($this->overlapsRange($item, $filters)) {
                     $items[] = $item;
                 }
             }

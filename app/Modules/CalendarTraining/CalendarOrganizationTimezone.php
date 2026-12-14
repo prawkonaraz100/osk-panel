@@ -29,8 +29,8 @@ final class CalendarOrganizationTimezone
             return false;
         }
 
-        $transitions = $zone->getTransitions($wallClock->getTimestamp() - 86400, $wallClock->getTimestamp() + 86400);
-        $offsets = $transitions === false
+        $transitions = (array) $zone->getTransitions($wallClock->getTimestamp() - 86400, $wallClock->getTimestamp() + 86400);
+        $offsets = $transitions === []
             ? [$zone->getOffset($instant->toDateTimeImmutable())]
             : array_unique(array_map(static fn (array $transition): int => (int) $transition['offset'], $transitions));
         $matches = 0;
