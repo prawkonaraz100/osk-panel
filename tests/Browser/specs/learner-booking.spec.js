@@ -4,6 +4,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 
 const root = new URL('../../..', import.meta.url).pathname
 
+test.use({ timezoneId: 'Pacific/Auckland' })
+
 function responseFor(page, path, method = 'GET') {
   return page.waitForResponse(response =>
     new URL(response.url()).pathname === path && response.request().method() === method,
@@ -140,6 +142,11 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByRole('heading', { name: 'Dostępne terminy' })).toBeVisible()
   const offer = page.getByTestId('learner-offer')
   await expect(offer).toHaveCount(1)
+  const expectedOfferTime = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: fixture.timezone }).format(new Date(fixture.slot_starts_at))
+  await expect(offer.locator('strong')).toContainText(expectedOfferTime)
+  const learnerCourses = await page.request.get('/api/v1/learner/courses')
+  expect(learnerCourses.status()).toBe(200)
+  expect((await learnerCourses.json()).items[0]).toMatchObject({ timezone: 'America/Los_Angeles' })
   await expect(offer.getByRole('button', { name: 'Wyślij wniosek do OSK' })).toBeEnabled()
 
   page.on('dialog', dialog => dialog.accept())
