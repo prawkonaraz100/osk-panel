@@ -55,16 +55,17 @@ export function officeHeaders(): Record<string, string> {
 
 export async function api<T>(
   path: string,
-  init: RequestInit & { idempotent?: boolean } = {},
+  init: RequestInit & { idempotent?: boolean; redirectOnUnauthorized?: boolean } = {},
 ): Promise<{ data: T; etag: string | null }> {
-  const headers = new Headers(init.headers)
+  const { idempotent, redirectOnUnauthorized = true, ...requestInit } = init
+  const headers = new Headers(requestInit.headers)
   headers.set('Accept', 'application/json')
   headers.set('X-Request-Id', uuid())
   if (path.startsWith('/api/v1/') && !path.startsWith('/api/v1/auth/')) {
     for (const [name, value] of Object.entries(officeHeaders())) headers.set(name, value)
   }
 
-  if (init.body !== undefined) {
+  if (requestInit.body !== undefined) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -73,19 +74,19 @@ export async function api<T>(
     headers.set('X-CSRF-TOKEN', token)
   }
 
-  if (init.idempotent) {
+  if (idempotent) {
     headers.set('Idempotency-Key', uuid())
   }
 
   const response = await fetch(path, {
-    ...init,
+    ...requestInit,
     credentials: 'same-origin',
     headers,
   })
   const rawBody = await response.text()
 
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && redirectOnUnauthorized) {
       const loginUrl = unauthenticatedLoginUrl()
       if (loginUrl !== null) {
         window.location.assign(loginUrl)
