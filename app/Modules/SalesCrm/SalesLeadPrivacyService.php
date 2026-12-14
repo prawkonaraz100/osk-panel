@@ -367,7 +367,7 @@ final class SalesLeadPrivacyService
             ->get(['id', 'first_name', 'last_name', 'status', 'archived_at', 'version', 'anonymized_at', 'converted_student_id']);
 
         return [
-            'data' => $rows->map(static fn ($row): array => [
+            'data' => array_values($rows->map(static fn ($row): array => [
                 'id' => (string) $row->id,
                 'first_name' => (string) $row->first_name,
                 'last_name' => (string) $row->last_name,
@@ -376,7 +376,7 @@ final class SalesLeadPrivacyService
                 'version' => (int) $row->version,
                 'anonymized' => $row->anonymized_at !== null,
                 'converted_student' => $row->converted_student_id !== null,
-            ])->all(),
+            ])->all()),
             'total' => DB::table('sales_leads')->where('organization_id', $organizationId)->whereNotNull('archived_at')->count(),
         ];
     }
@@ -492,6 +492,9 @@ final class SalesLeadPrivacyService
             });
     }
 
+    /**
+     * @return object{anonymized_at:string|null,archived_at:string|null,version:int,status:string}
+     */
     private function lockedLead(string $organizationId, string $leadId): object
     {
         $lead = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->lockForUpdate()->first();
@@ -499,6 +502,7 @@ final class SalesLeadPrivacyService
             throw ResourceDomainException::notFound();
         }
 
+        /** @var object{anonymized_at:string|null,archived_at:string|null,version:int,status:string} $lead */
         return $lead;
     }
 
