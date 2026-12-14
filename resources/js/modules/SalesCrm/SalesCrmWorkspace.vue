@@ -24,6 +24,8 @@ const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_in
 const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
 const now = ref(Date.now())
+let serverAsOfEpoch = now.value
+let serverAsOfMonotonic = performance.now()
 const organizationTimezone = ref('')
 const lastListRefresh = ref('')
 const listRefreshFailed = ref(false)
@@ -187,7 +189,9 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
   organizationTimezone.value = result.data.meta.timezone
-  now.value = Date.parse(result.data.meta.as_of)
+  serverAsOfEpoch = Date.parse(result.data.meta.as_of)
+  serverAsOfMonotonic = performance.now()
+  now.value = serverAsOfEpoch
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
@@ -521,7 +525,9 @@ let followUpClock: number | undefined
 onUnmounted(() => window.clearInterval(followUpClock))
 onMounted(() => {
   if (!can('sales_leads.view')) return
-  followUpClock = window.setInterval(() => { now.value = Date.now() }, 60_000)
+  followUpClock = window.setInterval(() => {
+    now.value = serverAsOfEpoch + Math.max(0, performance.now() - serverAsOfMonotonic)
+  }, 60_000)
   void run(load)
 })
 const lookupNames = {
