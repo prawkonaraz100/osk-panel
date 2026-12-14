@@ -70,13 +70,7 @@ final class LearnerBookingController
     public function book(Request $request, string $courseId, string $slotId): JsonResponse
     {
         $this->sessionId($request);
-        if (config('learner_booking.enabled', true) !== true) {
-            throw ResourceDomainException::notFound();
-        }
-
-        throw ResourceDomainException::rule(
-            'Direct learner booking is disabled. Submit a booking request for office approval instead.',
-        );
+        throw ResourceDomainException::notFound();
     }
 
     public function reschedule(Request $request, string $courseId, string $slotId): JsonResponse
