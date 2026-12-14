@@ -37,7 +37,7 @@ final class DrivingScheduleProposalService
             $input['location_id'] ?? null,
         );
 
-        $zone = 'Europe/Warsaw';
+        $zone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
         try {
             $from = CarbonImmutable::parse($input['from'], $zone)->startOfDay();
             $to = CarbonImmutable::parse($input['to'], $zone)->startOfDay();
@@ -78,12 +78,12 @@ final class DrivingScheduleProposalService
                 $windowStart = CarbonImmutable::parse($day->toDateString().' '.$startText, $zone);
                 $windowEnd = CarbonImmutable::parse($day->toDateString().' '.$endText, $zone);
                 if ($windowStart->format('H:i') !== $startText || $windowEnd->format('H:i') !== $endText
-                    || $this->isUniqueWarsawMinute($windowStart) === false || $this->isUniqueWarsawMinute($windowEnd) === false) {
+                    || OrganizationLocalDateTime::isUniqueLocalMinute($windowStart->toDateTimeImmutable(), $zone) === false || OrganizationLocalDateTime::isUniqueLocalMinute($windowEnd->toDateTimeImmutable(), $zone) === false) {
                     continue;
                 }
 
                 for ($slot = $windowStart; $slot->addMinutes($duration) <= $windowEnd; $slot = $slot->addMinutes($step)) {
-                    if ($this->isUniqueWarsawMinute($slot) === false || $this->isUniqueWarsawMinute($slot->addMinutes($duration)) === false) {
+                    if (OrganizationLocalDateTime::isUniqueLocalMinute($slot->toDateTimeImmutable(), $zone) === false || OrganizationLocalDateTime::isUniqueLocalMinute($slot->addMinutes($duration)->toDateTimeImmutable(), $zone) === false) {
                         continue;
                     }
                     $startsAt = $slot->toIso8601String();
@@ -318,24 +318,4 @@ final class DrivingScheduleProposalService
         return $conflicts;
     }
 
-    private function isUniqueWarsawMinute(CarbonImmutable $instant): bool
-    {
-        $zone = new \DateTimeZone('Europe/Warsaw');
-        $local = $instant->format('Y-m-d H:i');
-        $wallClock = \DateTimeImmutable::createFromFormat('!Y-m-d H:i', $local, new \DateTimeZone('UTC'));
-        if ($wallClock === false) {
-            return false;
-        }
-        $transitions = $zone->getTransitions($wallClock->getTimestamp() - 86400, $wallClock->getTimestamp() + 86400) ?: [];
-        $offsets = array_unique(array_map(static fn (array $transition): int => (int) $transition['offset'], $transitions));
-        $matches = 0;
-        foreach ($offsets as $offset) {
-            $candidate = (new \DateTimeImmutable('@'.($wallClock->getTimestamp() - $offset)))->setTimezone($zone);
-            if ($candidate->format('Y-m-d H:i') === $local) {
-                $matches += 1;
-            }
-        }
-
-        return $matches === 1;
-    }
 }
