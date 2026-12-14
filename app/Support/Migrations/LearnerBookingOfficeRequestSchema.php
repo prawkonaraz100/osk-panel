@@ -94,17 +94,17 @@ SQL);
     {
         self::guard('validate');
         DB::statement('LOCK TABLE learner_booking_requests, learner_booking_request_events IN ACCESS EXCLUSIVE MODE');
-        foreach (['learner_booking_requests_pkey','learner_booking_requests_org_id_key','learner_booking_requests_idempotency_key','learner_booking_requests_course_fk','learner_booking_requests_slot_fk','learner_booking_requests_publication_fk'] as $constraint) {
+        foreach (['learner_booking_requests_pkey', 'learner_booking_requests_org_id_key', 'learner_booking_requests_idempotency_key', 'learner_booking_requests_course_fk', 'learner_booking_requests_slot_fk', 'learner_booking_requests_publication_fk'] as $constraint) {
             if (DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid='learner_booking_requests'::regclass AND conname=? AND convalidated", [$constraint]) === null) {
                 throw new LogicException('Learner booking request constraint missing or invalid: '.$constraint);
             }
         }
-        foreach (['learner_booking_request_events_pkey','learner_booking_request_events_sequence_key','learner_booking_request_events_request_fk'] as $constraint) {
+        foreach (['learner_booking_request_events_pkey', 'learner_booking_request_events_sequence_key', 'learner_booking_request_events_request_fk'] as $constraint) {
             if (DB::selectOne("SELECT 1 FROM pg_constraint WHERE conrelid='learner_booking_request_events'::regclass AND conname=? AND convalidated", [$constraint]) === null) {
                 throw new LogicException('Learner booking request event constraint missing or invalid: '.$constraint);
             }
         }
-        foreach (['learner_booking_request_events_immutable','learner_booking_request_events_no_truncate'] as $trigger) {
+        foreach (['learner_booking_request_events_immutable', 'learner_booking_request_events_no_truncate'] as $trigger) {
             if (DB::selectOne("SELECT 1 FROM pg_trigger WHERE tgrelid='learner_booking_request_events'::regclass AND tgname=? AND tgenabled='O' AND NOT tgisinternal", [$trigger]) === null) {
                 throw new LogicException('Learner booking request history trigger missing or disabled: '.$trigger);
             }
@@ -114,7 +114,7 @@ SQL);
     private static function guard(string $phase): void
     {
         ControlledMigrationContext::assertActive($phase, self::NODE);
-        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1 || !Schema::hasTable('availability_slots') || !Schema::hasTable('learner_slot_publications') || !Schema::hasTable('learner_booking_course_bindings')) {
+        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1 || ! Schema::hasTable('availability_slots') || !Schema::hasTable('learner_slot_publications') || !Schema::hasTable('learner_booking_course_bindings')) {
             throw new LogicException('Learner booking requests require PostgreSQL transaction and prior learner extensions.');
         }
     }
