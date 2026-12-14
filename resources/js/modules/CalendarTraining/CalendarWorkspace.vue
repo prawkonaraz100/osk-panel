@@ -1726,7 +1726,7 @@ function handleError(caught: unknown): void {
               class="instructor-week-day"
             >
               <div class="instructor-week-day-heading">
-                <strong>{{ WEEKDAY_LABELS[(day.date.getDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
               </div>
               <article
                 v-for="item in day.items"
