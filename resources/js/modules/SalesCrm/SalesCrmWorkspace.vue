@@ -303,7 +303,7 @@ async function refreshDetail(id: string): Promise<void> {
   reason.value = ''
   tasksLoaded.value = false
   tasks.value = []
-  taskError.value = ''
+  taskError.value = null
   await loadTasks(id)
 }
 async function loadTasks(id: string): Promise<void> {
@@ -531,7 +531,7 @@ function addTask(): void {
 }
 function resetCandidates(): void {
   candidatesLoaded.value = false
-  candidateError.value = ''
+  candidateError.value = null
   candidates.value = []
   candidateId.value = ''
   confirmDuplicate.value = false
