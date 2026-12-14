@@ -197,6 +197,12 @@ final class SalesLeadPrivacyController
         return response()->json($result['body'])->header('Cache-Control', 'private, no-store');
     }
 
+    public function archivedLeads(Request $request): JsonResponse
+    {
+        return response()->json($this->privacy->archivedLeads($this->sessionId($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function retentionPreview(Request $request): JsonResponse
     {
         return response()->json($this->privacy->retentionPreview($this->sessionId($request)))
