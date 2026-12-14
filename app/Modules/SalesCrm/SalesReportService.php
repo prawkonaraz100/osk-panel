@@ -87,7 +87,7 @@ final class SalesReportService
                 ->orderBy('e.sales_lead_id')->orderByDesc('e.occurred_at')->orderByDesc('e.id');
             $stageAges = DB::table('sales_leads as l')->leftJoinSub($latestStage, 's', 's.sales_lead_id', '=', 'l.id')
                 ->where('l.organization_id', $organizationId)->whereNull('l.archived_at')
-                ->selectRaw("COALESCE(s.to_status, l.status) AS stage, COUNT(*) AS lead_count, AVG(EXTRACT(EPOCH FROM (?::timestamptz - COALESCE(s.occurred_at, l.created_at)))) AS average_seconds", [$asOfUtc->toIso8601String()])
+                ->selectRaw('COALESCE(s.to_status, l.status) AS stage, COUNT(*) AS lead_count, AVG(EXTRACT(EPOCH FROM (?::timestamptz - COALESCE(s.occurred_at, l.created_at)))) AS average_seconds', [$asOfUtc->toIso8601String()])
                 ->groupByRaw('COALESCE(s.to_status, l.status)')->orderByRaw('COALESCE(s.to_status, l.status)')->get()
                 ->map(static fn ($row): array => [
                     'stage' => (string) $row->stage, 'lead_count' => (int) $row->lead_count,
