@@ -253,8 +253,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $publish = app(LearnerSlotPublicationService::class);
             $slot = $slots->create($actor['session_id'], [
                 'instructor_id' => $course['instructor_id'],
-                'starts_at' => '2026-10-25T10:00:00+01:00',
-                'ends_at' => '2026-10-25T11:00:00+01:00',
+                'starts_at' => '2026-10-25T02:00:00-07:00',
+                'ends_at' => '2026-10-25T03:00:00-07:00',
             ], (string) Str::uuid7());
             $publication = $publish->publish($actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
             $row = [
@@ -1161,6 +1161,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
     {
         $actor = $this->actor();
         $own = $this->course($actor);
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
         $second = $this->course($actor, $own['student_id']);
         $cancelled = $this->course($actor, $own['student_id']);
         $this->course($actor);
@@ -1177,7 +1178,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
         $this->assertSame(['id', 'school_name', 'driving_category_code', 'training_type', 'started_at'], array_keys($page['items'][0]));
         $this->assertSame('Synthetic OSK', $page['items'][0]['school_name']);
         $this->assertSame('B', $page['items'][0]['driving_category_code']);
-        $this->assertSame('2026-09-11T08:00:00+02:00', $page['items'][0]['started_at']);
+        $this->assertSame('2026-09-10T23:00:00-07:00', $page['items'][0]['started_at']);
 
         $next = $scope->listCourses($learner['session_id'], $learner['framework_id'], $page['next_cursor'], 1);
         $this->assertSame([$ids[1]], array_column($next['items'], 'id'));
@@ -1216,12 +1217,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
         app(LearnerBookingScopeAuthorizer::class)->listCourses($learner['session_id'], $learner['framework_id']);
     }
 
-    public function test_upcoming_driving_projection_uses_selected_course_current_session_and_warsaw_time(): void
+    public function test_upcoming_driving_projection_uses_selected_course_current_session_and_organization_timezone(): void
     {
         CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
         try {
             $actor = $this->actor();
             $own = $this->course($actor);
+            DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
             $second = $this->course($actor, $own['student_id']);
             $foreign = $this->course($actor);
             $learner = $this->login($actor, $own['student_id']);
