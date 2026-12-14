@@ -356,7 +356,7 @@ async function loadCalendarContext(): Promise<boolean> {
     if (!result.data.timezone || !Number.isFinite(Date.parse(result.data.as_of))) throw new Error('Invalid calendar context')
     new Intl.DateTimeFormat('en', { timeZone: result.data.timezone }).format(new Date(result.data.as_of))
     organizationTimezone.value = result.data.timezone
-    cursor.value = startOfDay(new Date(result.data.as_of))
+    cursor.value = startOfDay(new Date())
     return true
   } catch (caught: unknown) {
     handleError(caught)
