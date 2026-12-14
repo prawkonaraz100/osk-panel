@@ -858,18 +858,22 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
     await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
 
-    async function changeMonth(value, from, to) {
+    async function changeMonth(value, from, to, elapsedHours) {
       const pending = responseFor(page, root)
       await panel.getByLabel('Miesiąc', { exact: true }).fill(value)
       const response = await pending
       expect(response.status()).toBe(200)
       const query = new URL(response.url()).searchParams
-      expect(query.get('from')).toBe(from)
-      expect(query.get('to')).toBe(to)
+      // Availability filters are instants on the wire, while the expected
+      // boundaries below are expressed as organization-local civil midnight.
+      expect(query.get('from')).toBe(new Date(from).toISOString())
+      expect(query.get('to')).toBe(new Date(to).toISOString())
+      expect((Date.parse(query.get('to')) - Date.parse(query.get('from'))) / 3600000).toBe(elapsedHours)
       await expect(panel.getByRole('button', { name: 'Publikuj termin' })).toBeEnabled()
       await expect(detail).toHaveCount(0)
     }
-    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00')
+    // March loses one hour at the spring transition: 31 local days = 743h.
+    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00', 743)
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
     await detail.getByLabel('Początek terminu').fill('2027-03-28T02:30')
@@ -889,7 +893,8 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await rows.first().getByRole('button', { name: 'Szczegóły terminu' }).click()
     await expect(detail).toBeVisible()
 
-    await changeMonth('2026-10', '2026-10-01T00:00:00+02:00', '2026-11-01T00:00:00+01:00')
+    // October gains one hour at the autumn transition: 31 local days = 745h.
+    await changeMonth('2026-10', '2026-10-01T00:00:00+02:00', '2026-11-01T00:00:00+01:00', 745)
     await expect(rows).toHaveCount(0)
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
@@ -899,7 +904,7 @@ test.describe('availability across Warsaw daylight-saving changes', () => {
     await expect(panel.getByRole('alert')).toContainText('jednoznaczny przedział czasu')
     expect(writes).toHaveLength(1)
 
-    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00')
+    await changeMonth('2027-03', '2027-03-01T00:00:00+01:00', '2027-04-01T00:00:00+02:00', 743)
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toHaveAttribute('data-slot-id', slot.id)
     expect(providerCalls).toEqual([])
