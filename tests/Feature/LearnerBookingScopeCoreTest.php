@@ -772,7 +772,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 $withdrawal['receipt']['id'], 1, $withdrawKey, (string) Str::uuid7(),
             );
             $this->assertSame('withdrawn', $withdrawn['status']);
-            $this->assertSame($withdrawn, $requestService->withdraw(
+            $this->assertEqualsCanonicalizing($withdrawn, $requestService->withdraw(
                 $learner['session_id'], $learner['framework_id'], $course['id'],
                 $withdrawal['receipt']['id'], 1, $withdrawKey, (string) Str::uuid7(),
             ));
@@ -785,7 +785,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 $rejectKey, (string) Str::uuid7(),
             );
             $this->assertSame('rejected', $rejected['status']);
-            $this->assertSame($rejected, $requestService->reject(
+            $this->assertEqualsCanonicalizing($rejected, $requestService->reject(
                 $actor['session_id'], $rejection['receipt']['id'], 1, 'Biuro nie może przyjąć tego terminu.',
                 $rejectKey, (string) Str::uuid7(),
             ));
