@@ -255,8 +255,8 @@ changed_scope:
   - evidence: specs/database/learner-booking-requests-migration-extension.yml
     requirement: dedicated learners can submit and withdraw course-scoped requests for exact published slots without reserving resources; office review is explicitly default-deny and all transitions retain immutable tenant-scoped history
     domain_data: learner_booking_requests + learner_booking_request_events + learner_slot_publications + availability_slots + course_enrollments
-    api_use_case: learner.booking_request.list/submit/withdraw + learner.booking_request.office_queue/reject
+    api_use_case: learner.booking_request.list/submit/withdraw + learner.booking_request.office_queue/approve/reject
     permission: dedicated learner session for learner-owned course requests; learner_booking_requests.review requires explicit organization scope grant and is excluded from automatic role-template grants
-    ui: pending implementation in LearnerBookingRequestWorkspace and office calendar queue
-    acceptance_test: pending PostgreSQL and Chromium coverage for submit/withdraw/reject, tenant isolation, stale version and immutable history
+    ui: resources/js/modules/CalendarTraining/LearnerBookingWorkspace.vue and LearnerBookingRequestPanel.vue
+    acceptance_test: pending PostgreSQL and Chromium coverage for submit/withdraw/approve/reject, tenant isolation, stale version and immutable history
     status: IN_PROGRESS
