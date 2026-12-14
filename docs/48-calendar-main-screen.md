@@ -129,7 +129,11 @@ Kalendarz renderuje siatkę dni tygodnia i dni poprzedniego/następnego miesiąc
 
 ---
 
-## 6. Połączenia z innymi modułami
+## 6. Czas lokalny organizacji
+
+Kalendarz musi używać IANA timezone aktywnej organizacji, a nie strefy przeglądarki. `GET /api/v1/calendar/context` zwraca `timezone` i `as_of` po sprawdzeniu aktywnego członkostwa oraz `calendar.view`. Zakresy listy są przesyłane jako UTC granice lokalnego miesiąca/tygodnia/dnia OSK. Formularz interpretuje `datetime-local` w strefie szkoły, odrzucając nieistniejące i niejednoznaczne minuty przy DST. Dane zapisane w API pozostają UTC.
+
+## 7. Połączenia z innymi modułami
 
 Potwierdzony wzorzec całego panelu:
 - szczegóły pracownika mają osadzony kalendarz,
