@@ -1,16 +1,17 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Modules\\SalesCrm\\SalesLeadService;
-use App\\Modules\\SalesCrm\\SalesReportService;
-use App\\Support\\Migrations\\Stage5SalesCrmLeadsMigrationPlan;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Carbon;\nuse Illuminate\\Support\\Facades\\Artisan;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Tests\\Support\\FoundationSchema;
-use Tests\\TestCase;
+use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\SalesCrm\SalesReportService;
+use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\FoundationSchema;
+use Tests\TestCase;
 
 final class SalesCrmFunnelAnalyticsTest extends TestCase
 {
@@ -95,10 +96,11 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
             $this->assertSame(2, $report['next_actions']['unplanned_leads']);
             $this->assertSame('Europe/Warsaw', $report['timezone']);
 
-            $this->expectException(\\Illuminate\\Auth\\Access\\AuthorizationException::class);
+            $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
             app(SalesReportService::class)->summary($other['session_id']);
         } finally {
-            Carbon::setTestNow();\n            CarbonImmutable::setTestNow();
+            Carbon::setTestNow();
+            CarbonImmutable::setTestNow();
         }
     }
 
