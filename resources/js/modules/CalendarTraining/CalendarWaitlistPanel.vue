@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
+import { localMinute, warsawInstant } from './warsawTime'
 
 type Student = { id: string; first_name: string; last_name: string; archived_at: string | null }
 type Entry = {
@@ -17,6 +18,7 @@ type Entry = {
 }
 type Slot = { id: string; starts_at: string; ends_at: string; version: number; instructor_id: string | null }
 
+const props = defineProps<{ timezone: string }>()
 const authorized = ref(true)
 const entries = ref<Entry[]>([])
 const students = ref<Student[]>([])
@@ -88,8 +90,8 @@ async function saveEntry(): Promise<void> {
   try {
     const payload = {
       student_id: studentId.value,
-      preferred_from: preferredFrom.value ? new Date(preferredFrom.value).toISOString() : null,
-      preferred_until: preferredUntil.value ? new Date(preferredUntil.value).toISOString() : null,
+      preferred_from: preferredFrom.value ? warsawInstant(preferredFrom.value, props.timezone) : null,
+      preferred_until: preferredUntil.value ? warsawInstant(preferredUntil.value, props.timezone) : null,
       note: note.value.trim() || null,
     }
     await api(editingId.value ? `/api/v1/calendar/waitlist/${editingId.value}` : '/api/v1/calendar/waitlist', {
@@ -193,7 +195,7 @@ function toLocalInput(value: string | null): string {
 
 function formatDate(value: string | null): string {
   if (!value) return 'Dowolny termin'
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: props.timezone }).format(new Date(value))
 }
 
 function statusLabel(status: Entry['status']): string {
