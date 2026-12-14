@@ -9,6 +9,7 @@ import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEd
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
+import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 
 type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -213,28 +214,24 @@ const periodLabel = computed(() => {
   return `${formatShortDate(period.value.start)} – ${formatShortDate(end)}`
 })
 
-const filteredEvents = computed(() =>
-  events.value.filter((item) =>
+const filteredEvents = computed(() => {
+  const searchTerm = eventSearch.value.trim().toLocaleLowerCase('pl-PL')
+
+  return events.value.filter((item) =>
     selectedTypes.value.includes(item.event_type)
       && matchesSelection(item.instructor_id, selectedStaff.value, activeStaff.value.length)
       && matchesSelection(item.vehicle_id, selectedVehicles.value, activeVehicles.value.length)
       && matchesLocation(item)
       && (statusFilter.value === 'all' || item.status === statusFilter.value)
       && (!studentFilter.value || item.student_id === studentFilter.value)
-      && (eventSearch.value.trim() === '' || [item.name, item.custom_meeting_place, item.student_id ? studentMap.value.get(item.student_id) : '', item.instructor_id ? staffMap.value.get(item.instructor_id) : '', item.vehicle_id ? vehicleMap.value.get(item.vehicle_id) : '', item.location_id ? locationMap.value.get(item.location_id) : ''].some((value) => value?.toLocaleLowerCase('pl-PL').includes(eventSearch.value.trim().toLocaleLowerCase('pl-PL')))),
-  ),
-)
-
-const eventsByDate = computed(() => {
-  const grouped = new Map<string, CalendarItem[]>()
-  for (const item of filteredEvents.value) {
-    const key = eventDateKey(item)
-    const dayItems = grouped.get(key) ?? []
-    dayItems.push(item)
-    grouped.set(key, dayItems)
-  }
-  return grouped
+      && (searchTerm === '' || [item.name, item.custom_meeting_place, item.student_id ? studentMap.value.get(item.student_id) : '', item.instructor_id ? staffMap.value.get(item.instructor_id) : '', item.vehicle_id ? vehicleMap.value.get(item.vehicle_id) : '', item.location_id ? locationMap.value.get(item.location_id) : ''].some((value) => value?.toLocaleLowerCase('pl-PL').includes(searchTerm))),
+  )
 })
+
+const allEventIndexes = computed(() => buildCalendarIndexes(events.value, eventDateKey))
+const filteredEventIndexes = computed(() => buildCalendarIndexes(filteredEvents.value, eventDateKey))
+const eventsByDate = computed(() => filteredEventIndexes.value.byDate)
+
 
 const monthDays = computed(() => {
   const start = monthGridStart(cursor.value)
@@ -265,9 +262,7 @@ const weekDays = computed(() => {
   })
 })
 
-const dayEvents = computed(() =>
-  filteredEvents.value.filter((item) => eventDateKey(item) === dateKey(cursor.value)),
-)
+const dayEvents = computed(() => eventsByDate.value.get(dateKey(cursor.value)) ?? [])
 
 const dailyPlanEvents = computed(() =>
   events.value
@@ -289,8 +284,7 @@ const instructorWeekColumns = computed(() =>
       ...person,
       days: weekDays.value.map((day) => ({
         ...day,
-        items: day.items.filter((item) => item.instructor_id === person.id)
-          .sort((left, right) => left.starts_at.localeCompare(right.starts_at)),
+        items: filteredEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(person.id, day.key)) ?? [],
       })),
     })),
 )
@@ -298,8 +292,7 @@ const instructorWeekColumns = computed(() =>
 const unassignedWeekDays = computed(() =>
   weekDays.value.map((day) => ({
     ...day,
-    items: day.items.filter((item) => item.instructor_id === null)
-      .sort((left, right) => left.starts_at.localeCompare(right.starts_at)),
+    items: filteredEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey('', day.key)) ?? [],
   })),
 )
 
@@ -328,8 +321,8 @@ const selectedStudentLabel = computed(() => {
 
 function instructorStartTime(date: Date, instructorId: string): string | null {
   const dayKey = dateKey(date)
-  const occupied = events.value
-    .filter((item) => item.instructor_id === instructorId && eventDateKey(item) === dayKey && ['scheduled', 'planned', 'booked'].includes(item.status))
+  const occupied = (allEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(instructorId, dayKey)) ?? [])
+    .filter((item) => ['scheduled', 'planned', 'booked'].includes(item.status))
     .map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
 
   for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {

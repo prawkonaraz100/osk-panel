@@ -95,11 +95,17 @@ final class CalendarDrivingLessonService
             });
         }
 
-        return array_values($query
+        $rows = $query
             ->orderBy('ts.starts_at')
             ->orderBy('ts.id')
-            ->get()
-            ->map(fn (\stdClass $row): array => $this->presentProjection($row))
+            ->get();
+        $detailsBySession = $this->calendarDetailsForSessions(
+            $visibility['membership']['organization_id'],
+            array_values($rows->pluck('id')->map(static fn ($id): string => (string) $id)->all()),
+        );
+
+        return array_values($rows
+            ->map(fn (\stdClass $row): array => $this->presentProjection($row, $detailsBySession[(string) $row->id] ?? null))
             ->all());
     }
 
@@ -110,7 +116,7 @@ final class CalendarDrivingLessonService
         $row = $this->projectionRow($membership['organization_id'], $trainingSessionId);
         $this->scopeAuthorizer->requireTrainingProjectionTarget($sessionId, $row);
 
-        return $this->presentProjection($row);
+        return $this->presentProjection($row, $this->calendarDetails((string) $row->organization_id, (string) $row->id));
     }
 
     /** @param array<string,mixed> $projection */
@@ -185,7 +191,9 @@ final class CalendarDrivingLessonService
     /** @return array<string,mixed> */
     private function projectionForOrganization(string $organizationId, string $trainingSessionId): array
     {
-        return $this->presentProjection($this->projectionRow($organizationId, $trainingSessionId));
+        $row = $this->projectionRow($organizationId, $trainingSessionId);
+
+        return $this->presentProjection($row, $this->calendarDetails($organizationId, $trainingSessionId));
     }
 
     private function projectionRow(string $organizationId, string $trainingSessionId): \stdClass
@@ -231,6 +239,38 @@ final class CalendarDrivingLessonService
         }
     }
 
+    /**
+     * @param  list<string>  $trainingSessionIds
+     * @return array<string,\stdClass>
+     */
+    private function calendarDetailsForSessions(string $organizationId, array $trainingSessionIds): array
+    {
+        if ($trainingSessionIds === []) {
+            return [];
+        }
+
+        $grouped = DB::table('training_session_calendar_details')
+            ->where('organization_id', $organizationId)
+            ->whereIn('training_session_id', $trainingSessionIds)
+            ->orderBy('training_session_id')
+            ->get()
+            ->groupBy(static fn (\stdClass $row): string => (string) $row->training_session_id);
+
+        $details = [];
+        foreach ($grouped as $sessionId => $rows) {
+            if ($rows->count() > 1) {
+                throw ResourceDomainException::conflict('TrainingSession has ambiguous calendar metadata.');
+            }
+            $detail = $rows->first();
+            if (! $detail instanceof \stdClass) {
+                continue;
+            }
+            $details[(string) $sessionId] = $detail;
+        }
+
+        return $details;
+    }
+
     private function calendarDetails(string $organizationId, string $trainingSessionId): ?\stdClass
     {
         $rows = DB::table('training_session_calendar_details')
@@ -246,9 +286,8 @@ final class CalendarDrivingLessonService
     }
 
     /** @return array<string,mixed> */
-    private function presentProjection(\stdClass $row): array
+    private function presentProjection(\stdClass $row, ?\stdClass $details): array
     {
-        $details = $this->calendarDetails((string) $row->organization_id, (string) $row->id);
 
         return [
             'id' => (string) $row->id,
