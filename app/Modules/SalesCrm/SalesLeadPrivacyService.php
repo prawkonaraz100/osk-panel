@@ -298,6 +298,16 @@ final class SalesLeadPrivacyService
                 'hold_code' => $holdCode, 'reason' => trim($reason), 'created_by_membership_id' => $actor['id'],
                 'created_at' => $now, 'released_by_membership_id' => null, 'released_at' => null,
             ]);
+            DB::table('sales_lead_privacy_hold_events')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $actor['organization_id'],
+                'hold_id' => $id,
+                'event_type' => 'created',
+                'actor_membership_id' => $actor['id'],
+                'reason_code' => $holdCode,
+                'request_id' => $requestId,
+                'occurred_at' => $now,
+            ]);
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
                 'sales_lead.privacy_hold_created', 'sales_lead', $leadId, $requestId,
@@ -323,6 +333,16 @@ final class SalesLeadPrivacyService
             $now = now();
             DB::table('sales_lead_privacy_holds')->where('organization_id', $actor['organization_id'])->where('id', $holdId)->update([
                 'released_by_membership_id' => $actor['id'], 'released_at' => $now,
+            ]);
+            DB::table('sales_lead_privacy_hold_events')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $actor['organization_id'],
+                'hold_id' => $holdId,
+                'event_type' => 'released',
+                'actor_membership_id' => $actor['id'],
+                'reason_code' => 'operator_release',
+                'request_id' => $requestId,
+                'occurred_at' => $now,
             ]);
             $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'], $actor['id'], $actor['user_id'],
