@@ -95,28 +95,88 @@ final class LearnerBookingRequestService
         return ['items'=>$rows->map(fn($row)=>$this->present($row))->all()];
     }
 
-    public function withdraw(string $sessionId, string $frameworkSessionId, string $courseId, string $requestId, int $expectedVersion, string $key, string $requestTraceId): array
-    {
-        $actor=$this->learnerScope->requireAuditIdentity($sessionId,$frameworkSessionId,$courseId);
-        if(!Str::isUuid($requestId)||$expectedVersion<1||!Str::isUuid($key)) throw ResourceDomainException::notFound();
-        return DB::transaction(function() use($actor,$sessionId,$frameworkSessionId,$courseId,$requestId,$expectedVersion,$key,$requestTraceId): array {
-            DB::table('organizations')->where('id',$actor['organization_id'])->lockForUpdate()->firstOrFail();
-            DB::table('students')->where('organization_id',$actor['organization_id'])->where('id',$actor['student_id'])->lockForUpdate()->firstOrFail();
-            $row=DB::table('learner_booking_requests')->where('organization_id',$actor['organization_id'])->where('id',$requestId)->lockForUpdate()->first();
-            if($row===null||$row->student_id!==$actor['student_id']||$row->course_enrollment_id!==$courseId) throw ResourceDomainException::notFound();
-            if((int)$row->version!==$expectedVersion) throw ResourceDomainException::rule('The request version is stale.');
-            if($row->status!=='pending') throw ResourceDomainException::rule('Only a pending request can be withdrawn.');
-            $now=now();
-            DB::table('learner_booking_requests')->where('id',$requestId)->update(['status'=>'withdrawn','version'=>$expectedVersion+1,'updated_at'=>$now,'decided_at'=>$now]);
-            DB::table('learner_booking_request_events')->insert([
-                'id'=>(string)Str::uuid7(),'organization_id'=>$actor['organization_id'],'request_id'=>$requestId,'sequence'=>$expectedVersion+1,
-                'from_status'=>'pending','to_status'=>'withdrawn','request_version_before'=>$expectedVersion,'request_version_after'=>$expectedVersion+1,
-                'actor_kind'=>'learner','actor_user_id'=>$actor['user_id'],'actor_membership_id'=>null,'reason'=>null,'occurred_at'=>$now,
-            ]);
-            $this->audit->recordLearnerEvent($actor['organization_id'],$actor['user_id'],$actor['learner_account_id'],
-                'availability.learner_booking_request.withdrawn','learner_booking_request',$requestId,$requestTraceId,
-                ['fields'=>['status'],'state'=>'pending'],['fields'=>['status'],'state'=>'withdrawn']);
-            return $this->present(DB::table('learner_booking_requests')->where('id',$requestId)->firstOrFail());
+    public function withdraw(
+        string $sessionId,
+        string $frameworkSessionId,
+        string $courseId,
+        string $requestId,
+        int $expectedVersion,
+        string $key,
+        string $requestTraceId,
+    ): array {
+        $actor = $this->learnerScope->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId);
+        if (! Str::isUuid($requestId) || $expectedVersion < 1 || ! Str::isUuid($key)) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return DB::transaction(function () use ($actor, $sessionId, $frameworkSessionId, $courseId, $requestId, $expectedVersion, $key, $requestTraceId): array {
+            $this->requireSchema();
+            DB::table('organizations')->where('id', $actor['organization_id'])->lockForUpdate()->firstOrFail();
+            DB::table('students')->where('organization_id', $actor['organization_id'])
+                ->where('id', $actor['student_id'])->lockForUpdate()->firstOrFail();
+            $row = DB::table('learner_booking_requests')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('id', $requestId)
+                ->lockForUpdate()
+                ->first();
+            if ($row === null || $row->student_id !== $actor['student_id'] || $row->course_enrollment_id !== $courseId) {
+                throw ResourceDomainException::notFound();
+            }
+            if ((int) $row->version !== $expectedVersion) {
+                throw ResourceDomainException::rule('The request version is stale.');
+            }
+            if ($row->status !== 'pending') {
+                throw ResourceDomainException::rule('Only a pending request can be withdrawn.');
+            }
+
+            return $this->idempotency->execute(
+                $actor['organization_id'],
+                'availability.learner_booking_request.withdraw',
+                $key,
+                ['request_id' => $requestId, 'request_version' => $expectedVersion, 'student_id' => $actor['student_id']],
+                function () use ($actor, $requestId, $expectedVersion, $requestTraceId): array {
+                    $now = now();
+                    DB::table('learner_booking_requests')
+                        ->where('organization_id', $actor['organization_id'])
+                        ->where('id', $requestId)
+                        ->where('version', $expectedVersion)
+                        ->update([
+                            'status' => 'withdrawn',
+                            'version' => $expectedVersion + 1,
+                            'updated_at' => $now,
+                            'decided_at' => $now,
+                        ]);
+                    DB::table('learner_booking_request_events')->insert([
+                        'id' => (string) Str::uuid7(),
+                        'organization_id' => $actor['organization_id'],
+                        'request_id' => $requestId,
+                        'sequence' => $expectedVersion + 1,
+                        'from_status' => 'pending',
+                        'to_status' => 'withdrawn',
+                        'request_version_before' => $expectedVersion,
+                        'request_version_after' => $expectedVersion + 1,
+                        'actor_kind' => 'learner',
+                        'actor_user_id' => $actor['user_id'],
+                        'actor_membership_id' => null,
+                        'reason' => null,
+                        'occurred_at' => $now,
+                    ]);
+                    $this->audit->recordLearnerEvent(
+                        $actor['organization_id'],
+                        $actor['user_id'],
+                        $actor['learner_account_id'],
+                        'availability.learner_booking_request.withdrawn',
+                        'learner_booking_request',
+                        $requestId,
+                        $requestTraceId,
+                        ['fields' => ['status'], 'state' => 'pending'],
+                        ['fields' => ['status'], 'state' => 'withdrawn'],
+                    );
+                    $body = $this->present(DB::table('learner_booking_requests')->where('id', $requestId)->firstOrFail());
+
+                    return ['status' => 200, 'resource_type' => 'learner_booking_request', 'resource_id' => $requestId, 'body' => $body];
+                },
+            )['body'];
         });
     }
 
