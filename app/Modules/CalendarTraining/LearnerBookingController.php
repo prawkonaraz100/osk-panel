@@ -69,32 +69,10 @@ final class LearnerBookingController
 
     public function book(Request $request, string $courseId, string $slotId): JsonResponse
     {
-        $session = $this->sessionId($request);
-        $input = $this->validateFields($request->all(), [
-            'publication_id' => ['required', 'uuid'],
-        ]);
-        $key = trim((string) $request->header('Idempotency-Key'));
-        if (! Str::isUuid($key)) {
-            throw ValidationException::withMessages([
-                'Idempotency-Key' => ['A UUID Idempotency-Key header is required.'],
-            ]);
-        }
-        $tag = (string) $request->header('If-Match');
-        if (preg_match('/^"v([1-9][0-9]{0,8})"$/D', $tag, $match) !== 1) {
-            throw ValidationException::withMessages([
-                'If-Match' => ['An exact slot version ETag is required.'],
-            ]);
-        }
-
-        $result = $this->booking->book(
-            $session, $request->session()->getId(), $courseId,
-            (string) $input['publication_id'], $slotId, (int) $match[1], $key,
-            (string) $request->attributes->get('request_id'),
+        $this->sessionId($request);
+        throw ResourceDomainException::rule(
+            'Direct learner booking is disabled. Submit a booking request for office approval instead.',
         );
-
-        return response()->json($result, 201)
-            ->header('Cache-Control', 'no-store')
-            ->header('ETag', '"v'.(int) $result['slot_version'].'"');
     }
 
     public function reschedule(Request $request, string $courseId, string $slotId): JsonResponse
