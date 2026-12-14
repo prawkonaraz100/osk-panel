@@ -156,8 +156,8 @@ final class LearnerBookingRequestController
     }
 
     /**
-     * @param array<string, mixed> $input
-     * @param list<string> $allowed
+     * @param  array<string, mixed>  $input
+     * @param  list<string>  $allowed
      * @return array<string, mixed>
      */
     private function fields(array $input, array $allowed): array
