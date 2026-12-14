@@ -1754,6 +1754,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   const board = page.getByTestId('instructor-week-board')
   const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
   const source = column.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do przesunięcia' })
+  await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetDay = column.locator('.instructor-week-day').nth(2)
   await source.dragTo(targetDay)
