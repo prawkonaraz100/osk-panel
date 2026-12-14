@@ -9,6 +9,7 @@ use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerBookingReminderService;
 use App\Modules\CalendarTraining\LearnerBookingScopeAuthorizer;
 use App\Modules\CalendarTraining\LearnerBookingService;
+use App\Modules\CalendarTraining\LearnerBookingRequestService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\IdentityTenant\AuthSessionService;
