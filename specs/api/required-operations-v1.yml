@@ -74,6 +74,17 @@ operations:
     - { id: calendar.waitlist.close, method: POST, path: '/calendar/waitlist/{entryId}/close' }
 
   sales_crm:
+    - { id: sales.privacy.policy.get, method: GET, path: /sales/privacy-policy }
+    - { id: sales.privacy.policy.update, method: PUT, path: /sales/privacy-policy }
+    - { id: sales.privacy.retention.preview, method: GET, path: /sales/retention/preview }
+    - { id: sales.lead.archive, method: POST, path: '/sales/leads/{leadId}/archive' }
+    - { id: sales.lead.restore, method: POST, path: '/sales/leads/{leadId}/restore' }
+    - { id: sales.lead.marketing-consents.list, method: GET, path: '/sales/leads/{leadId}/marketing-consents' }
+    - { id: sales.lead.marketing-consent.grant, method: POST, path: '/sales/leads/{leadId}/marketing-consents' }
+    - { id: sales.lead.marketing-consent.revoke, method: POST, path: '/sales/leads/{leadId}/marketing-consents/revoke' }
+    - { id: sales.lead.privacy-hold.create, method: POST, path: '/sales/leads/{leadId}/privacy-holds' }
+    - { id: sales.lead.privacy-hold.release, method: POST, path: '/sales/leads/{leadId}/privacy-holds/{holdId}/release' }
+    - { id: sales.lead.anonymize, method: POST, path: '/sales/leads/{leadId}/anonymize' }
     - { id: sales.report.get, method: GET, path: /sales/report }
     - { id: sales.members.list, method: GET, path: /sales/members }
     - { id: private_views.get, method: GET, path: '/private-views/{area}' }
