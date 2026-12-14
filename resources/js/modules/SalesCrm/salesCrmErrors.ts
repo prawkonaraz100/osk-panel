@@ -18,5 +18,5 @@ export function salesCrmReadFailure(caught: unknown, resource: string): SalesCrm
     }
   }
 
-  return { message: 'Nie udało się pobrać: ' + resource + '. Sprawdź połączenie i spróbuj ponownie.', retryable: true }
+  return { message: 'Nie udało się pobrać ' + resource + '. Sprawdź połączenie i spróbuj ponownie.', retryable: true }
 }
