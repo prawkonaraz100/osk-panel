@@ -831,34 +831,107 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           aria-label="Polityka retencji leadów"
         >
           <h2>Retencja i anonimizacja leadów</h2>
-          <p>Brak ustawionego okresu oznacza wyłączenie anonimizacji z retencji. Ten proces nie usuwa dokumentów formalnych ani danych kursantów.</p>
-          <form class="sales-fields" @submit.prevent="savePrivacyPolicy">
+          <p>
+            Brak ustawionego okresu oznacza wyłączenie anonimizacji z retencji. Ten proces nie usuwa
+            dokumentów formalnych ani danych kursantów.
+          </p>
+          <form
+            class="sales-fields"
+            @submit.prevent="savePrivacyPolicy"
+          >
             <label>
               Okres retencji (miesiące; puste = wyłączone)
-              <input v-model="policyRetentionMonths" type="number" min="1" max="120" inputmode="numeric">
+              <input
+                v-model="policyRetentionMonths"
+                type="number"
+                min="1"
+                max="120"
+                inputmode="numeric"
+              >
             </label>
             <label>
               Referencja polityki OSK
-              <input v-model="policyReference" type="text" maxlength="160" :disabled="policyRetentionMonths === ''">
+              <input
+                v-model="policyReference"
+                type="text"
+                maxlength="160"
+                :disabled="policyRetentionMonths === ''"
+              >
             </label>
             <label>
               Obowiązuje od
-              <input v-model="policyEffectiveAt" type="datetime-local" :disabled="policyRetentionMonths === ''">
+              <input
+                v-model="policyEffectiveAt"
+                type="datetime-local"
+                :disabled="policyRetentionMonths === ''"
+              >
             </label>
-            <button type="submit" class="button primary" :disabled="busy">Zapisz politykę</button>
-            <button type="button" class="button ghost" :disabled="busy" @click="loadPrivacyPolicy">Odśwież politykę</button>
+            <button
+              type="submit"
+              class="button primary"
+              :disabled="busy"
+            >
+              Zapisz politykę
+            </button>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="loadPrivacyPolicy"
+            >
+              Odśwież politykę
+            </button>
           </form>
-          <p v-if="policyError" role="alert" class="notice error">{{ policyError }}</p>
-          <button type="button" class="button ghost" :disabled="busy || !privacyPolicy.enabled" @click="loadRetentionPreview">Podgląd rekordów do anonimizacji</button>
-          <p v-if="retentionPreviewError" role="alert" class="notice error">{{ retentionPreviewError }}</p>
+          <p
+            v-if="policyError"
+            role="alert"
+            class="notice error"
+          >
+            {{ policyError }}
+          </p>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || !privacyPolicy.enabled"
+            @click="loadRetentionPreview"
+          >
+            Podgląd rekordów do anonimizacji
+          </button>
+          <p
+            v-if="retentionPreviewError"
+            role="alert"
+            class="notice error"
+          >
+            {{ retentionPreviewError }}
+          </p>
           <template v-if="retentionPreview">
-            <p aria-live="polite">Kwalifikujące się leady: {{ retentionPreview.eligible_count }}. Podgląd nie zawiera danych kontaktowych.</p>
+            <p aria-live="polite">
+              Kwalifikujące się leady: {{ retentionPreview.eligible_count }}. Podgląd nie zawiera danych kontaktowych.
+            </p>
             <ul>
-              <li v-for="item in retentionPreview.eligible" :key="item.lead_id">
+              <li
+                v-for="item in retentionPreview.eligible"
+                :key="item.lead_id"
+              >
                 {{ item.lead_id }} — archiwizacja: {{ formatDateTime(item.archived_at) }}
                 <span v-if="item.converted_student"> · powiązany kursant pozostaje bez zmian</span>
-                <button v-if="can('sales_leads.archive')" type="button" class="button ghost" :disabled="busy" @click="restoreEligibleLead(item.lead_id, item.version)">Przywróć lead</button>
-                <button type="button" class="button danger" :disabled="busy" @click="anonymizeEligibleLead(item.lead_id, item.version)">Anonimizuj</button>
+                <button
+                  v-if="can('sales_leads.archive')"
+                  type="button"
+                  class="button ghost"
+                  :disabled="busy"
+                  @click="restoreEligibleLead(item.lead_id, item.version)"
+                >
+                  Przywróć lead
+                </button>
+                <button
+                  type="button"
+                  class="button danger"
+                  :disabled="busy"
+                  @click="anonymizeEligibleLead(item.lead_id, item.version)"
+                >
+                  Anonimizuj
+                </button>
               </li>
             </ul>
           </template>
@@ -869,12 +942,32 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           aria-label="Archiwum leadów"
         >
           <h2>Archiwum leadów</h2>
-          <p>Archiwizacja jest odwracalna. Anonimizowanych rekordów nie można przywrócić.</p>
-          <p v-if="archivedLeadsError" role="alert" class="notice error">{{ archivedLeadsError }}</p>
-          <button type="button" class="button ghost" :disabled="busy" @click="loadArchivedLeads">Odśwież archiwum</button>
-          <p v-if="!archivedLeadsError && archivedLeads.length === 0">Brak zarchiwizowanych leadów.</p>
+          <p>
+            Archiwizacja jest odwracalna. Anonimizowanych rekordów nie można przywrócić.
+          </p>
+          <p
+            v-if="archivedLeadsError"
+            role="alert"
+            class="notice error"
+          >
+            {{ archivedLeadsError }}
+          </p>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="loadArchivedLeads"
+          >
+            Odśwież archiwum
+          </button>
+          <p v-if="!archivedLeadsError && archivedLeads.length === 0">
+            Brak zarchiwizowanych leadów.
+          </p>
           <ul>
-            <li v-for="lead in archivedLeads" :key="lead.id">
+            <li
+              v-for="lead in archivedLeads"
+              :key="lead.id"
+            >
               {{ lead.first_name }} {{ lead.last_name }} · {{ formatDateTime(lead.archived_at) }}
               <span v-if="lead.anonymized"> · zanonimizowany</span>
               <button
@@ -883,7 +976,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 class="button ghost"
                 :disabled="busy"
                 @click="restoreEligibleLead(lead.id, lead.version)"
-              >Przywróć</button>
+              >
+                Przywróć
+              </button>
             </li>
           </ul>
         </section>
@@ -1661,48 +1756,110 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             :editable="can('sales_leads.edit')"
             @record="mutate('contacts', $event)"
           />
-          <section aria-label="Zgody marketingowe" class="sales-card">
+          <section
+            aria-label="Zgody marketingowe"
+            class="sales-card"
+          >
             <h3>Zgody marketingowe</h3>
-            <p>Brak zgody oznacza brak zgody. Sam kontakt lub zapytanie o kurs nie stanowi zgody. Ten moduł nie wysyła wiadomości.</p>
-            <p v-if="consentError" role="alert" class="notice error">{{ consentError }}</p>
-            <button v-if="consentError" type="button" class="button ghost" :disabled="busy" @click="retryConsentHistory">Ponów odczyt zgód</button>
-            <p v-else-if="consentLoading">Ładowanie historii zgód…</p>
+            <p>
+              Brak zgody oznacza brak zgody. Sam kontakt lub zapytanie o kurs nie stanowi zgody.
+              Ten moduł nie wysyła wiadomości.
+            </p>
+            <p
+              v-if="consentError"
+              role="alert"
+              class="notice error"
+            >
+              {{ consentError }}
+            </p>
+            <button
+              v-if="consentError"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="retryConsentHistory"
+            >
+              Ponów odczyt zgód
+            </button>
+            <p v-else-if="consentLoading">
+              Ładowanie historii zgód…
+            </p>
             <ul v-else>
-              <li v-for="channel in consentChannels" :key="channel">
+              <li
+                v-for="channel in consentChannels"
+                :key="channel"
+              >
                 {{ contactChannelLabels[channel] }}:
                 <strong>{{ consentProjection.current[channel]?.granted ? 'Zgoda udzielona' : 'Brak zgody' }}</strong>
-                <span v-if="consentProjection.current[channel]?.wording_version"> · wersja {{ consentProjection.current[channel]?.wording_version }}</span>
+                <span v-if="consentProjection.current[channel]?.wording_version">
+                  · wersja {{ consentProjection.current[channel]?.wording_version }}
+                </span>
                 <button
                   v-if="can('sales_leads.consent.manage') && !consentProjection.current[channel]?.granted"
                   type="button"
                   class="button ghost"
                   :disabled="busy"
                   @click="changeMarketingConsent(channel, true)"
-                >Zapisz zgodę</button>
+                >
+                  Zapisz zgodę
+                </button>
                 <button
                   v-if="can('sales_leads.consent.manage') && consentProjection.current[channel]?.granted"
                   type="button"
                   class="button ghost"
                   :disabled="busy"
                   @click="changeMarketingConsent(channel, false)"
-                >Wycofaj zgodę</button>
+                >
+                  Wycofaj zgodę
+                </button>
               </li>
             </ul>
-            <div v-if="can('sales_leads.consent.manage')" class="sales-fields">
-              <label>Wersja treści zgody <input v-model="consentWordingVersion" maxlength="64"></label>
-              <label>Źródło dowodu <input v-model="consentSourceCode" maxlength="40"></label>
+            <div
+              v-if="can('sales_leads.consent.manage')"
+              class="sales-fields"
+            >
+              <label>
+                Wersja treści zgody
+                <input
+                  v-model="consentWordingVersion"
+                  maxlength="64"
+                >
+              </label>
+              <label>
+                Źródło dowodu
+                <input
+                  v-model="consentSourceCode"
+                  maxlength="40"
+                >
+              </label>
             </div>
             <ol>
-              <li v-for="event in consentProjection.history" :key="event.id">
+              <li
+                v-for="event in consentProjection.history"
+                :key="event.id"
+              >
                 {{ contactChannelLabels[event.channel] }} — {{ event.status === 'granted' ? 'udzielona' : 'wycofana' }}
                 · {{ event.wording_version }} · {{ event.source }} · {{ formatDateTime(event.recorded_at) }}
               </li>
             </ol>
           </section>
-          <section v-if="can('sales_leads.archive')" aria-label="Archiwizacja leadu" class="sales-card">
+          <section
+            v-if="can('sales_leads.archive')"
+            aria-label="Archiwizacja leadu"
+            class="sales-card"
+          >
             <h3>Archiwizacja</h3>
-            <p>Archiwizacja nie usuwa rekordu ani historii. Można ją odwrócić z podglądu retencji.</p>
-            <button type="button" class="button ghost" :disabled="busy" @click="archiveSelectedLead">Archiwizuj lead</button>
+            <p>
+              Archiwizacja nie usuwa rekordu ani historii. Można ją odwrócić z podglądu retencji.
+            </p>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="archiveSelectedLead"
+            >
+              Archiwizuj lead
+            </button>
           </section>
           <section aria-label="Historia aktywności">
             <h3>
