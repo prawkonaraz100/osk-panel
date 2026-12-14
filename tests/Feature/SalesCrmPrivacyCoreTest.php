@@ -147,6 +147,8 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         $this->assertSame(0, $privacy->retentionPreview($actor['session_id'])['eligible_count']);
         $privacy->releaseHold($actor['session_id'], $lead['id'], $hold['id'], (string) Str::uuid7());
         $this->assertSame(1, $privacy->retentionPreview($actor['session_id'])['eligible_count']);
+        $this->assertSame(2, DB::table('sales_lead_privacy_hold_events')->where('hold_id', $hold['id'])->count());
+        $this->assertSame(1, $privacy->archivedLeads($actor['session_id'])['total']);
 
         $beforeConsentCount = DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count();
         $beforeFormalDocuments = DB::table('formal_training_documents')->count();
