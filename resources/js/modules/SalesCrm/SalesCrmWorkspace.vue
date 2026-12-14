@@ -5,8 +5,10 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue
 import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
+import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[] }
+type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
 type Activity = { id: string; event_type: string; from_status: string | null; to_status: string | null; reason_code?: string | null; occurred_at: string }
 type Task = { id: string; title: string; status: string; due_at: string; assigned_membership_id: string; version: number }
 type Candidate = { id: string; first_name: string; last_name: string; archived: boolean }
@@ -45,7 +47,11 @@ const reportOpen = ref(false)
 const queueOpen = ref(false)
 const queueRevision = ref(0)
 const detailPanel = ref<HTMLElement | null>(null)
-const busy = ref(false), error = ref(''), notice = ref(''), taskError = ref(''), candidateError = ref('')
+const busy = ref(false), error = ref(''), notice = ref('')
+const taskError = ref<SalesCrmReadFailure | null>(null), candidateError = ref<SalesCrmReadFailure | null>(null)
+const projectionRefreshFailed = ref(false), projectionLeadId = ref('')
+const failedSelection = ref<LeadSelection | null>(null)
+const failedSelectionFailure = ref<SalesCrmReadFailure | null>(null)
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
@@ -208,7 +214,9 @@ async function run(action: () => Promise<void>): Promise<void> {
   busy.value = true
   error.value = ''
   notice.value = ''
-  try { await action() } catch (caught: unknown) { error.value = fail(caught) }
+  try { await action() } catch (caught: unknown) {
+    if (!failedSelectionFailure.value) error.value = fail(caught)
+  }
   finally { busy.value = false }
 }
 const tasksLoaded = ref(false)
@@ -235,6 +243,7 @@ function showAllTasks() {
   taskFilter.value = 'all'
   taskEmployee.value = ''
   taskSearch.value = ''
+  taskOrder.value = 'urgent'
 }
 const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
 const datedTasks = computed(() => {
@@ -303,16 +312,14 @@ async function loadTasks(id: string): Promise<void> {
     tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
     tasksLoaded.value = true
     taskError.value = ''
-  } catch (caught: unknown) { taskError.value = fail(caught) }
+  } catch (caught: unknown) { taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych') }
 }
 async function retryTasks(): Promise<void> {
   const lead = selected.value
-  if (busy.value || !lead || !taskError.value) return
+  if (busy.value || !lead || !taskError.value?.retryable) return
   busy.value = true
   try { await loadTasks(lead.id) } finally { busy.value = false }
 }
-type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
-const failedSelection = ref<LeadSelection | null>(null)
 function openQueuedLead(lead: LeadSelection): void {
   if (busy.value) return
   showAllTasks()
@@ -321,6 +328,7 @@ function openQueuedLead(lead: LeadSelection): void {
 function selectLead(lead: LeadSelection, focus = false): void {
   void run(async () => {
     failedSelection.value = null
+    failedSelectionFailure.value = null
     selected.value = null
     resetCandidates()
     formOpen.value = false
@@ -332,6 +340,7 @@ function selectLead(lead: LeadSelection, focus = false): void {
       }
     } catch (caught: unknown) {
       failedSelection.value = { id: lead.id, first_name: lead.first_name, last_name: lead.last_name }
+      failedSelectionFailure.value = salesCrmReadFailure(caught, 'szczegółów leada')
       throw caught
     }
   })
@@ -476,9 +485,31 @@ function saveLead(): void {
       lead = await post(base, payload)
     }
     formOpen.value = false
+    await refreshAfterConfirmedWrite(lead.id, 'Zapisano lead.')
+  })
+}
+async function refreshAfterConfirmedWrite(leadId: string, successMessage: string): Promise<void> {
+  projectionRefreshFailed.value = false
+  projectionLeadId.value = leadId
+  try {
     await load()
-    await refreshDetail(lead.id)
-    notice.value = 'Zapisano lead.'
+    await refreshDetail(leadId)
+    projectionLeadId.value = ''
+    notice.value = successMessage
+  } catch {
+    projectionRefreshFailed.value = true
+    notice.value = successMessage
+  }
+}
+function retryProjectionRefresh(): void {
+  const leadId = projectionLeadId.value
+  if (busy.value || !leadId) return
+  void run(async () => {
+    await load()
+    await refreshDetail(leadId)
+    projectionRefreshFailed.value = false
+    projectionLeadId.value = ''
+    notice.value = 'Odświeżono widok zapisanej zmiany.'
   })
 }
 function mutate(suffix: string, payload: Record<string, unknown>): void {
@@ -487,9 +518,7 @@ function mutate(suffix: string, payload: Record<string, unknown>): void {
     if (!lead) return
     await post(base + '/' + lead.id + '/' + suffix, payload, lead.version)
     if (suffix === 'tasks' && !payload.action) clearTaskDraft()
-    await refreshDetail(lead.id)
-    await load()
-    notice.value = 'Zapisano zmianę.'
+    await refreshAfterConfirmedWrite(lead.id, 'Zapisano zmianę.')
   })
 }
 function clearTaskDraft(): void {
@@ -514,7 +543,7 @@ function findCandidates(): void {
     try {
       candidates.value = (await api<{ data: Candidate[] }>(base + '/' + selected.value.id + '/duplicate-candidates')).data.data
       candidatesLoaded.value = true
-    } catch (caught: unknown) { candidateError.value = fail(caught) }
+    } catch (caught: unknown) { candidateError.value = salesCrmReadFailure(caught, 'kandydatów na duplikaty') }
   })
 }
 function convert(mode: string): void {
@@ -684,6 +713,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         >
           {{ error }}
         </p>
+        <div v-if="projectionRefreshFailed" class="notice error" data-testid="sales-projection-refresh-failed">
+          <p role="alert">Zmiana została zapisana, ale nie udało się odświeżyć widoku. Nie ponawiaj zapisu — ponów wyłącznie odświeżenie danych.</p>
+          <button type="button" class="button ghost" :disabled="busy" @click="retryProjectionRefresh">
+            Odśwież widok bez ponawiania zapisu
+          </button>
+        </div>
         <p
           v-if="notice"
           role="status"
@@ -1224,9 +1259,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           aria-label="Błąd pobierania szczegółów leada"
         >
           <p role="alert">
-            Nie udało się pobrać szczegółów leada {{ failedSelection.first_name }} {{ failedSelection.last_name }}.
+            {{ failedSelectionFailure?.message ?? ('Nie udało się pobrać szczegółów leada ' + failedSelection.first_name + ' ' + failedSelection.last_name + '.') }}
           </p>
           <button
+            v-if="failedSelectionFailure?.retryable"
             type="button"
             class="button ghost"
             :disabled="busy"
@@ -1528,12 +1564,13 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             </button>
             <div v-if="taskError">
               <p role="alert">
-                Nie udało się pobrać zadań kontaktowych. {{ taskError }}
+                {{ taskError.message }}
               </p>
               <button
                 type="button"
                 class="button ghost"
                 :disabled="busy"
+                v-if="taskError.retryable"
                 @click="retryTasks"
               >
                 Ponów pobieranie zadań
@@ -1637,8 +1674,17 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               v-if="candidateError"
               role="alert"
             >
-              {{ candidateError }}
+              {{ candidateError.message }}
             </p>
+            <button
+              v-if="candidateError.retryable"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="findCandidates"
+            >
+              Ponów sprawdzanie duplikatów
+            </button>
             <p v-if="candidatesLoaded && !candidates.length">
               Brak pasujących kursantów.
             </p>
