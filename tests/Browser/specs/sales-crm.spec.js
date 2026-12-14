@@ -229,6 +229,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   )
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   expect((await rescheduledLead).status()).toBe(200)
+  await expect(page.getByText('Zapisano lead.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Zmień etap' })).toBeEnabled()
   const rescheduledDetails = await page.request.get('/api/v1/sales/leads/' + createdBody.id)
   expect(rescheduledDetails.status()).toBe(200)
   updatedLeadBody = await rescheduledDetails.json()
