@@ -1068,6 +1068,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         </div>
         <form
           class="sales-fields"
+          data-testid="sales-lead-filters"
           @submit.prevent="search"
         >
           <label>
