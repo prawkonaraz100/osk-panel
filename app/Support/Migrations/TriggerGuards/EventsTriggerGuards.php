@@ -173,6 +173,14 @@ BEGIN
                 ]::text[])) THEN
                     RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'audit payload key is not allowlisted by lifecycle policy';
                 END IF;
+            ELSIF v_policy.payload_validator_code = 'sales.crm.privacy.v1' THEN
+                IF NOT (v_key = ANY (ARRAY[
+                    'policy_version', 'retention_enabled', 'retention_months', 'archived', 'reason_code',
+                    'version', 'marketing_consent', 'channel', 'wording_version', 'active_hold',
+                    'hold_code', 'anonymized'
+                ]::text[])) THEN
+                    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'audit payload key is not allowlisted by sales CRM privacy policy';
+                END IF;
             ELSE
                 RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'unknown audit payload validator code';
             END IF;
