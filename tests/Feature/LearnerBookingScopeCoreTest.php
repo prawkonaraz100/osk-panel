@@ -487,10 +487,11 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 $this->get('/moje-jazdy')->assertNotFound();
                 $this->get('/learner.webmanifest')->assertNotFound();
                 $this->get('/learner-sw.js')->assertNotFound();
-                foreach (['offers', 'upcoming', 'bookings'] as $projection) {
+                foreach (['offers', 'upcoming', 'bookings', 'booking-requests'] as $projection) {
                     $this->getJson($courseUrl.'/'.$projection)->assertNotFound();
                 }
                 $this->postJson($book, $payload, $headers)->assertNotFound();
+                $this->postJson($slotUrl.'/booking-requests', $payload, $headers)->assertNotFound();
                 $this->postJson($slotUrl.'/cancel', [], $headers)->assertNotFound();
                 $this->postJson($slotUrl.'/reschedule', [
                     'publication_id' => $publication['id'],
