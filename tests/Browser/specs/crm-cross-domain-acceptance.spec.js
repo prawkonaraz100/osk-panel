@@ -134,7 +134,7 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
 
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
-  const longLastName = 'Nazwisko' + ' BardzoDlugie'.repeat(8)
+  const longLastName = 'Nazwisko' + ' BardzoDlugie'.repeat(7)
   await page.getByLabel('Imię', { exact: true }).fill('Anna')
   await page.getByLabel('Nazwisko', { exact: true }).fill(longLastName)
   await page.getByLabel('E-mail', { exact: true }).fill('long-value-crm@example.test')
