@@ -424,8 +424,8 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $publish = app(LearnerSlotPublicationService::class);
             $slot = $slots->create($actor['session_id'], [
                 'instructor_id' => $course['instructor_id'],
-                'starts_at' => '2026-10-25T10:00:00+01:00',
-                'ends_at' => '2026-10-25T11:00:00+01:00',
+                'starts_at' => '2026-10-25T02:00:00-07:00',
+                'ends_at' => '2026-10-25T03:00:00-07:00',
             ], (string) Str::uuid7());
             $publication = $publish->publish($actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7());
             $base = '/api/v1/learner/courses';

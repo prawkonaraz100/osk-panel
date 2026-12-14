@@ -5,6 +5,7 @@ namespace App\Modules\CalendarTraining;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\Carbon;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Query\Builder;
@@ -58,7 +59,10 @@ final class CalendarWaitlistController
             'preferred_until' => ['sometimes', 'nullable', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
-        if (($input['preferred_from'] ?? null) !== null && ($input['preferred_until'] ?? null) !== null
+        $timezone = CalendarOrganizationTimezone::forOrganization($membership['organization_id']);
+        $input['preferred_from'] = OrganizationLocalDateTime::toUtc($input['preferred_from'] ?? null, $timezone);
+        $input['preferred_until'] = OrganizationLocalDateTime::toUtc($input['preferred_until'] ?? null, $timezone);
+        if ($input['preferred_from'] !== null && $input['preferred_until'] !== null
             && Carbon::parse((string) $input['preferred_until'])->lessThanOrEqualTo(Carbon::parse((string) $input['preferred_from']))) {
             throw ValidationException::withMessages(['preferred_until' => ['Koniec preferowanego zakresu musi przypadać po jego początku.']]);
         }
@@ -118,8 +122,13 @@ final class CalendarWaitlistController
             if ($entry->status !== 'waiting') {
                 throw ValidationException::withMessages(['status' => ['Można edytować wyłącznie zgłoszenie oczekujące.']]);
             }
-            $preferredFrom = array_key_exists('preferred_from', $input) ? $input['preferred_from'] : $entry->preferred_from;
-            $preferredUntil = array_key_exists('preferred_until', $input) ? $input['preferred_until'] : $entry->preferred_until;
+            $timezone = CalendarOrganizationTimezone::forOrganization($membership['organization_id']);
+            $preferredFrom = array_key_exists('preferred_from', $input)
+                ? OrganizationLocalDateTime::toUtc($input['preferred_from'], $timezone)
+                : $entry->preferred_from;
+            $preferredUntil = array_key_exists('preferred_until', $input)
+                ? OrganizationLocalDateTime::toUtc($input['preferred_until'], $timezone)
+                : $entry->preferred_until;
             if ($preferredFrom !== null && $preferredUntil !== null
                 && Carbon::parse((string) $preferredUntil)->lessThanOrEqualTo(Carbon::parse((string) $preferredFrom))) {
                 throw ValidationException::withMessages(['preferred_until' => ['Koniec preferowanego zakresu musi przypadać po jego początku.']]);
@@ -146,7 +155,13 @@ final class CalendarWaitlistController
             $categoryId = $this->activeCourseCategory($membership['organization_id'], $studentId);
 
             $before = (array) $entry;
-            $changes = array_intersect_key($input, array_flip(['student_id', 'preferred_from', 'preferred_until', 'note']));
+            $changes = array_intersect_key($input, array_flip(['student_id', 'note']));
+            if (array_key_exists('preferred_from', $input)) {
+                $changes['preferred_from'] = $preferredFrom;
+            }
+            if (array_key_exists('preferred_until', $input)) {
+                $changes['preferred_until'] = $preferredUntil;
+            }
             $changes['driving_category_id'] = $categoryId;
             $changes['updated_at'] = now();
             DB::table('calendar_waitlist_entries')->where('id', $entryId)->update($changes);
