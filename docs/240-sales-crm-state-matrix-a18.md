@@ -24,9 +24,10 @@ For mutations, distinguish a confirmed successful write from a successful write 
 ## Verification
 
 - Add focused component/browser coverage for empty, loading, 403, 401, retry, stale projection after successful mutation, and switching between records while requests are pending.
+- `sales CRM ignores a late consent projection from a previously selected lead` delays the first lead's consent response until the second lead is selected and verifies that the late response cannot overwrite the second lead's projection.
 - Keep existing tenant, permission, audit, API contract, Pint, PHPStan, frontend and browser gates unchanged.
 - No SMS, e-mail, push, paid provider, production/demo deployment or CRM release. No OSK auto-activation.
 
 ## Related traceability
 
-A17 OSK IANA timezone work is already merged on main in #353; this PR corrects its traceability status to IMPLEMENTED and then addresses A18.
+A17 OSK IANA timezone work is merged on main in #358. A18 keeps existing permissions and API contracts unchanged while closing UI state and cross-record response isolation.
