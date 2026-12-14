@@ -121,6 +121,10 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
   await expect(page.getByRole('heading', { name: 'Finanse kursanta' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
   await expect(page.locator('.course-row')).toHaveCount(1)
+  await page.goto('/kursanci')
+  const studentRow = page.locator('.student-table tbody tr').filter({ hasText: 'AkceptacjaCRM' })
+  await expect(studentRow).toBeVisible()
+  await studentRow.getByRole('button', { name: 'Podgląd' }).click()
   await page.getByRole('button', { name: 'Wymagania kursu B', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Realizacja kursu' })).toBeVisible()
 
