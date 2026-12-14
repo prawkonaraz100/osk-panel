@@ -1,0 +1,154 @@
+meta:
+  id: sales_crm_privacy_v1
+  status: ACTIVE_IMPLEMENTATION_AUTHORITY
+  database: PostgreSQL
+  migration_strategy: controlled_additive_expand_backfill_validate
+  no_historical_migration_edits: true
+  tenant_isolation: organization_id_on_every_row_and_composite_foreign_keys
+
+decisions:
+  retention_period:
+    organization_configurable: true
+    default_months: null
+    null_means: retention_execution_disabled
+    range_months: [1, 120]
+    requires_policy_reference: true
+    no_fixed_legal_period_in_code: true
+  marketing_consent:
+    absent_or_false_by_default: true
+    explicit_purpose_and_channel: true
+    wording_version_required: true
+    evidence_append_only: true
+    withdrawal_is_new_event: true
+    sending_enabled: false
+  anonymization:
+    only_archived_leads: true
+    preview_before_execute: true
+    active_legal_hold_blocks: true
+    open_tasks_block: true
+    no_delete: true
+    no_student_or_course_mutation: true
+    no_formal_document_mutation_or_deletion: true
+    immutable_audit_outbox_contact_and_consent_evidence_preserved: true
+
+tables:
+  sales_crm_privacy_policies:
+    primary_key: organization_id
+    tenant_key: organization_id
+    columns:
+      - organization_id
+      - retention_months_nullable
+      - policy_reference_nullable
+      - policy_version
+      - effective_at_nullable
+      - updated_by_membership_id_nullable
+      - created_at
+      - updated_at
+    constraints:
+      - retention_months_null_or_between_1_and_120
+      - non_null_retention_requires_nonempty_policy_reference_and_effective_at
+      - updated_by_membership_same_organization
+
+  sales_lead_privacy_holds:
+    primary_key: id
+    tenant_key: organization_id
+    append_only_events: true
+    columns:
+      - id
+      - organization_id
+      - sales_lead_id
+      - hold_code
+      - reason
+      - created_by_membership_id
+      - created_at
+      - released_by_membership_id_nullable
+      - released_at_nullable
+    constraints:
+      - hold_lead_same_organization
+      - hold_actor_same_organization
+      - one_active_hold_per_lead
+      - release_is_audited_state_change
+
+sales_leads_additions:
+  - archive_reason_code_nullable
+  - anonymized_at_nullable
+  - anonymized_by_membership_id_nullable
+  - anonymization_reason_code_nullable
+  - anonymization_policy_version_nullable
+  constraints:
+    - anonymized_lead_is_archived
+    - anonymized_lead_has_placeholder_names_and_no_contact_fields
+    - anonymization_actor_same_organization
+    - anonymization_policy_version_required_when_anonymized
+
+existing_consent_table:
+  table: sales_lead_contact_consents
+  semantics:
+    purpose_code: marketing
+    channel_code: phone_email_or_sms
+    status: granted_or_revoked
+    wording_version_required: true
+    source_code_required: true
+    actor_membership_required_for_runtime_commands: true
+    current_state: latest_append_only_event_per_lead_purpose_channel
+    absent_or_latest_revoked_means_no_consent: true
+  immutable_after_insert: true
+
+permissions:
+  sales_leads.archive:
+    existing_catalog_permission: true
+    runtime_default: deny
+  sales_leads.privacy.manage:
+    runtime_default: deny
+    scope: organization
+  sales_leads.consent.manage:
+    runtime_default: deny
+    scope: organization
+  no_auto_grants: true
+
+commands:
+  archive_lead:
+    permission: sales_leads.archive
+    optimistic_version: required
+    reason_code: required
+    idempotency: required
+    effects: [set_archived_at, increment_version, append_lifecycle_event, audit_outbox]
+    deletes_nothing: true
+  set_retention_policy:
+    permission: sales_leads.privacy.manage
+    optimistic_version: required
+    null_period_disables_execution: true
+    policy_reference_required_for_enabled_period: true
+    audit_outbox: true
+  preview_retention:
+    permission: sales_leads.privacy.manage
+    read_only: true
+    eligible_only_if: [archived, older_than_configured_period, no_open_tasks, no_active_legal_hold, not_already_anonymized]
+  anonymize:
+    permission: sales_leads.privacy.manage
+    explicit_confirmation: required
+    idempotency: required
+    transaction: true
+    preserve: [lead_id, organization_id, converted_student_id, lifecycle_events, contact_history, consent_evidence, audit_outbox, formal_training_documents]
+    redact: [lead_names, phone_display, phone_normalized, email_display, email_normalized, preferred_contact_channel, preferred_location_id, source_code, next_follow_up_at, task_titles]
+    no_delete: true
+  record_marketing_consent:
+    permission: sales_leads.consent.manage
+    explicit_grant_only: true
+    required: [channel_code, wording_version, source_code]
+    append_only: true
+    no_delivery_side_effect: true
+  revoke_marketing_consent:
+    permission: sales_leads.consent.manage
+    append_only_revocation_event: true
+    no_delivery_side_effect: true
+
+cross_table_rules:
+  - all_privacy_reads_and_writes_are_tenant_scoped
+  - no_consent_is_inferred_from_contact_details_or_enquiry
+  - no_marketing_message_is_sent_by_this_module
+  - retention_never_deletes_records
+  - formal_training_documents_are_outside_lead_retention_scope
+  - converted_student_and_course_records_are_immutable_to_lead_anonymization
+  - audit_outbox_contact_consent_and_lifecycle_evidence_are_preserved
+  - no_automatic_crm_activation_or_permission_grants
