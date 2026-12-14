@@ -1809,6 +1809,7 @@ function handleError(caught: unknown): void {
       :instructors="staff"
       :vehicles="vehicles"
       :locations="locations"
+      :initial-student-id="initialStudentId"
       @accepted="loadEvents"
     />
 
