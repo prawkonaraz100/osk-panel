@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Student = { id: string; first_name: string; last_name: string; archived_at: string | null }
