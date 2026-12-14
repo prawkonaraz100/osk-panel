@@ -6,6 +6,7 @@ use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\SalesCrm\SalesReportService;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -44,27 +45,27 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
         $session = $actor['session_id'];
         $service = app(SalesLeadService::class);
         Carbon::setTestNow('2026-03-20T09:00:00Z');
-        CarbonImmutable::setTestNow('2026-03-20T09:00:00Z');
+            CarbonImmutable::setTestNow('2026-03-20T09:00:00Z');
         try {
             $lead = $service->create($session, [
                 'first_name' => 'Alicja', 'last_name' => 'Kohorta', 'phone' => '500100101',
             ], (string) Str::uuid7());
             Carbon::setTestNow('2026-03-21T09:00:00Z');
-        CarbonImmutable::setTestNow('2026-03-21T09:00:00Z');
+            CarbonImmutable::setTestNow('2026-03-21T09:00:00Z');
             $service->transition($session, $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v1"');
             Carbon::setTestNow('2026-03-22T09:00:00Z');
-        CarbonImmutable::setTestNow('2026-03-22T09:00:00Z');
+            CarbonImmutable::setTestNow('2026-03-22T09:00:00Z');
             $service->transition($session, $lead['id'], 'qualified', null, (string) Str::uuid7(), '"v2"');
             Carbon::setTestNow('2026-03-23T09:00:00Z');
-        CarbonImmutable::setTestNow('2026-03-23T09:00:00Z');
+            CarbonImmutable::setTestNow('2026-03-23T09:00:00Z');
             $service->transition($session, $lead['id'], 'offer_sent', null, (string) Str::uuid7(), '"v3"');
             Carbon::setTestNow('2026-03-25T09:00:00Z');
-        CarbonImmutable::setTestNow('2026-03-25T09:00:00Z');
+            CarbonImmutable::setTestNow('2026-03-25T09:00:00Z');
             $service->create($session, [
                 'first_name' => 'Beata', 'last_name' => 'Nowa', 'phone' => '500100102',
             ], (string) Str::uuid7());
             Carbon::setTestNow('2026-03-27T09:00:00Z');
-        CarbonImmutable::setTestNow('2026-03-27T09:00:00Z');
+            CarbonImmutable::setTestNow('2026-03-27T09:00:00Z');
 
             $report = app(SalesReportService::class)->summary($session);
             $stages = collect($report['funnel']['stages'])->keyBy('stage');
@@ -96,7 +97,7 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
             $this->assertSame(2, $report['next_actions']['unplanned_leads']);
             $this->assertSame('Europe/Warsaw', $report['timezone']);
 
-            $this->expectException(\Illuminate\Auth\Access\AuthorizationException::class);
+            $this->expectException(AuthorizationException::class);
             app(SalesReportService::class)->summary($other['session_id']);
         } finally {
             Carbon::setTestNow();
