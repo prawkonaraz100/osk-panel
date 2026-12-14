@@ -570,7 +570,26 @@ test.describe('organization calendar timezone independent of browser timezone', 
     }).format(new Date(value))
     expect(localTime(lesson.starts_at)).toBe('2026-09-15 10:00')
     expect(localTime(lesson.ends_at)).toBe('2026-09-15 11:00')
-    console.log('CALENDAR_ORG_TIMEZONE_PASS: Auckland browser uses Warsaw month boundaries and civil-time lesson creation')
+
+    const rejectedWrites = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && ['/api/v1/calendar/events', '/api/v1/calendar/driving-lessons'].includes(new URL(request.url()).pathname)) {
+        rejectedWrites.push(request.url())
+      }
+    })
+    for (const [date, time] of [['2026-03-29', '02:30'], ['2026-10-25', '02:30']]) {
+      await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Data rozpoczęcia *').fill(date)
+      await dialog.getByLabel('Godzina *').fill(time)
+      await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+      await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+      await expect(dialog).toBeVisible()
+      await expect(page.locator('.flash.error')).toContainText('nie istnieje lub występuje dwukrotnie')
+      await dialog.getByRole('button', { name: 'Anuluj' }).click()
+    }
+    expect(rejectedWrites).toEqual([])
+    console.log('CALENDAR_ORG_TIMEZONE_PASS: Auckland browser uses Warsaw month bounds, civil-time entry, and rejects DST gaps/folds')
   })
 })
 
