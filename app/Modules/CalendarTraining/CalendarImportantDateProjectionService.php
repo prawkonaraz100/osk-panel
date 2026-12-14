@@ -121,6 +121,7 @@ final class CalendarImportantDateProjectionService
         if (($filters['staff_id'] ?? null) !== null) {
             $query->where('d.staff_profile_id', $filters['staff_id']);
         }
+        $this->applyDateRangeToDocumentQuery($query, $filters);
         if (($filters['location_id'] ?? null) !== null) {
             $this->whereStaffAssignedToLocation($query, (string) $filters['location_id']);
         }
@@ -190,6 +191,7 @@ final class CalendarImportantDateProjectionService
         if (($filters['vehicle_id'] ?? null) !== null) {
             $query->where('d.vehicle_id', $filters['vehicle_id']);
         }
+        $this->applyDateRangeToDocumentQuery($query, $filters);
         if (($filters['location_id'] ?? null) !== null) {
             $this->whereVehicleAssignedToLocation($query, (string) $filters['location_id']);
         }
@@ -205,6 +207,31 @@ final class CalendarImportantDateProjectionService
         }
 
         return array_values($query->get()->all());
+    }
+
+    /**
+     * Push all-day document interval filtering into PostgreSQL. The exclusive
+     * upper bound accounts for the local calendar day containing the requested
+     * end instant, without changing the Europe/Warsaw overlap semantics.
+     *
+     * @param array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>} $filters
+     */
+    private function applyDateRangeToDocumentQuery(Builder $query, array $filters): void
+    {
+        if (($filters['from'] ?? null) !== null) {
+            $fromDate = CarbonImmutable::parse((string) $filters['from'])
+                ->setTimezone(self::PRODUCT_TIMEZONE)
+                ->toDateString();
+            $query->where('d.valid_until', '>=', $fromDate);
+        }
+
+        if (($filters['to'] ?? null) !== null) {
+            $to = CarbonImmutable::parse((string) $filters['to'])->setTimezone(self::PRODUCT_TIMEZONE);
+            $upperExclusiveDate = $to->equalTo($to->startOfDay())
+                ? $to->toDateString()
+                : $to->addDay()->toDateString();
+            $query->where('d.valid_until', '<', $upperExclusiveDate);
+        }
     }
 
     private function whereStaffAssignedToLocation(Builder $query, string $locationId): void
