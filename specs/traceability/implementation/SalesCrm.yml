@@ -553,7 +553,7 @@ changed_scope:
     permission: existing sales_leads.transition + sales_lead_tasks.manage/view; no new grants
     ui: existing SalesCrmWorkspace follow-up and task panels
     acceptance_test: SalesCrmLeadsApiCoreTest::test_withdrawn_lead_requires_reason_and_blocks_new_follow_up_tasks + test_closing_lead_rolls_back_status_and_existing_tasks_when_cancellation_evidence_fails
-    status: IN_PROGRESS
+    status: IMPLEMENTED
   - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
     requirement: "A11 lead and task assignment must reject inactive or revoked organization memberships without partial writes or audit/outbox evidence"
     domain_data: existing organization_memberships + sales_leads + sales_lead_tasks
@@ -561,7 +561,7 @@ changed_scope:
     permission: existing sales_leads.assign + sales_lead_tasks.manage; no new grants
     ui: existing SalesCrmWorkspace assignment and task forms
     acceptance_test: SalesCrmLeadsApiCoreTest::test_lead_and_task_assignment_reject_revoked_memberships_without_writes
-    status: IN_PROGRESS
+    status: IMPLEMENTED
 
   - evidence: docs/osk-crm-release-review.md + docs/sales-crm-release-audit.md
     requirement: A09 conversion must leave courses, learning accounts, licenses, exams, finance and PKK unchanged
@@ -666,8 +666,8 @@ changed_scope:
     api_use_case: sales.leads.list/create/update + sales.leads.tasks + sales.leads.contact_queue
     permission: existing_sales_leads_and_sales_lead_tasks_grants
     ui: SalesCrmWorkspace + SalesContactQueue
-    acceptance_test: Tests\\Unit\\OrganizationLocalDateTimeTest + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_sales_http_local_datetime_inputs_are_resolved_by_the_active_organization_timezone + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_created_date_filters_use_osk_calendar_day_boundaries_across_dst + Tests\\Browser\\specs\\sales-crm.spec.js::sales CRM OSK timezone independent of device
-    status: IMPLEMENTED
+    acceptance_test: Tests\\Unit\\OrganizationLocalDateTimeTest + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_sales_http_local_datetime_inputs_are_resolved_by_the_active_organization_timezone + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_created_date_filters_use_osk_calendar_day_boundaries_across_dst + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_contact_queue_and_sales_report_respect_23_and_25_hour_osk_days + Tests\\Browser\\specs\\sales-crm.spec.js::sales CRM OSK timezone independent of device
+    status: IN_PROGRESS
 
 
   - evidence: docs/240-sales-crm-state-matrix-a18.md + tests/Browser/specs/sales-crm.spec.js

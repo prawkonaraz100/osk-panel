@@ -719,6 +719,104 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         });
     }
 
+    public function test_contact_queue_and_sales_report_respect_23_and_25_hour_osk_days(): void
+    {
+        $cases = [
+            [
+                'date' => '2030-03-31',
+                'now' => '2030-03-31T00:30:00Z',
+                'future_follow_up' => '2030-03-31T00:59:59Z',
+                'due' => [
+                    '2030-03-30T22:59:59Z',
+                    '2030-03-30T23:00:00Z',
+                    '2030-03-31T00:59:59Z',
+                    '2030-03-31T01:00:00Z',
+                    '2030-03-31T21:59:59Z',
+                    '2030-03-31T22:00:00Z',
+                ],
+                'day_indexes' => [1, 2, 3, 4],
+                'overdue_indexes' => [0, 1],
+                'upcoming_indexes' => [2, 3, 4],
+            ],
+            [
+                'date' => '2030-10-27',
+                'now' => '2030-10-27T00:45:00Z',
+                'future_follow_up' => '2030-10-27T01:30:00Z',
+                'due' => [
+                    '2030-10-26T21:59:59Z',
+                    '2030-10-26T22:00:00Z',
+                    '2030-10-27T00:30:00Z',
+                    '2030-10-27T01:30:00Z',
+                    '2030-10-27T22:59:59Z',
+                    '2030-10-27T23:00:00Z',
+                ],
+                'day_indexes' => [1, 2, 3, 4],
+                'overdue_indexes' => [0, 1, 2],
+                'upcoming_indexes' => [3, 4],
+            ],
+        ];
+
+        foreach ($cases as $case) {
+            $this->travelTo(new \DateTimeImmutable($case['now']), function () use ($case): void {
+                $actor = FoundationSchema::actor();
+                foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+                    FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+                }
+                DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+
+                $service = app(SalesLeadService::class);
+                $lead = $service->create($actor['session_id'], [
+                    'first_name' => 'Granica',
+                    'last_name' => 'DST',
+                    'phone' => '500222333',
+                    'next_follow_up_at' => $case['future_follow_up'],
+                ], (string) Str::uuid7());
+
+                $taskIds = [];
+                foreach ($case['due'] as $index => $dueAt) {
+                    $task = $service->createTask($actor['session_id'], $lead['id'], [
+                        'title' => 'Termin '.($index + 1),
+                        'due_at' => $dueAt,
+                        'assigned_membership_id' => $actor['membership_id'],
+                    ], (string) Str::uuid7());
+                    $taskIds[] = $task['id'];
+                }
+
+                $session = ['auth_session_id' => $actor['session_id']];
+                $base = '/api/v1/sales/leads?contact_queue=';
+                $expectedDay = array_map(static fn (int $index): string => $taskIds[$index], $case['day_indexes']);
+                $expectedOverdue = array_map(static fn (int $index): string => $taskIds[$index], $case['overdue_indexes']);
+                $expectedUpcoming = array_map(static fn (int $index): string => $taskIds[$index], $case['upcoming_indexes']);
+
+                $day = $this->withSession($session)->getJson($base.'day&queue_date='.$case['date'])
+                    ->assertOk()->assertJsonPath('meta.timezone', 'Europe/Warsaw');
+                $this->assertSame($expectedDay, array_column($day->json('data'), 'task_id'));
+
+                $today = $this->withSession($session)->getJson($base.'today')
+                    ->assertOk()->assertJsonPath('meta.timezone', 'Europe/Warsaw');
+                $this->assertSame($expectedDay, array_column($today->json('data'), 'task_id'));
+
+                $overdue = $this->withSession($session)->getJson($base.'overdue')->assertOk();
+                $this->assertSame($expectedOverdue, array_column($overdue->json('data'), 'task_id'));
+
+                $upcoming = $this->withSession($session)->getJson($base.'upcoming&queue_date='.$case['date'])->assertOk();
+                $this->assertSame($expectedUpcoming, array_column($upcoming->json('data'), 'task_id'));
+
+                $overdueLeads = $service->list($actor['session_id'], 1, 25, null, [], null, true, 'created_at', 'asc');
+                $this->assertSame(0, $overdueLeads['meta']['total']);
+                $upcomingLeads = $service->list($actor['session_id'], 1, 25, null, [], null, false, 'created_at', 'asc');
+                $this->assertSame([$lead['id']], array_column($upcomingLeads['data'], 'id'));
+
+                $report = app(SalesReportService::class)->summary($actor['session_id']);
+                $this->assertSame('Europe/Warsaw', $report['timezone']);
+                $expectedAsOf = CarbonImmutable::parse($case['now'])->setTimezone('Europe/Warsaw')->toIso8601String();
+                $this->assertSame($expectedAsOf, $overdue->json('meta.as_of'));
+                $this->assertSame($overdue->json('meta.as_of'), $report['as_of']);
+                $this->assertSame(count($expectedOverdue), $report['overdue_tasks']);
+            });
+        }
+    }
+
     public function test_lead_assignment_and_follow_up_tasks_are_permission_gated_tenant_scoped_and_audited(): void
     {
         $actor = FoundationSchema::actor();

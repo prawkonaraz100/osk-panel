@@ -2,13 +2,21 @@
 
 **Status: IN PROGRESS · CRM NIE WYDAWAĆ**
 
-## Confirmed repository gap
+## Current implementation baseline
 
-The release audit A17 requires the OSK IANA timezone to be authoritative for all CRM date/time entry, display, filtering, sorting and task grouping, independent of the operator's device timezone. Current code is mixed:
-- `SalesLeadService::contactQueue` already reads `organizations.timezone` and uses it for queue day boundaries and `as_of`.
-- `SalesCrmWorkspace.vue` converts `datetime-local` fields and task deadlines through the browser's local timezone (`Date`/UTC conversion), and formats timestamps without an explicit timezone.
-- Task "today / tomorrow / next 7 days" buckets use the browser's local midnight.
-- Lead overdue filters use the database/application `now()` path rather than a single OSK-timezone clock contract.
+The current CRM workspace has moved beyond the earlier mixed-timezone behavior:
+- `SalesCrmWorkspace.vue` stores the authoritative `meta.timezone` and server `meta.as_of` returned by the lead list; it uses that IANA zone for timestamp rendering, local datetime field values and task-day grouping.
+- Local `datetime-local` values are sent as wall-time strings; the API resolves them using the active organization's timezone. The browser does not submit its timezone as authority.
+- `SalesContactQueue.vue` formats both queue items and the server clock with the timezone returned by the queue projection.
+- `SalesLeadService::contactQueue` derives `today`, `day`, `upcoming` and `overdue` boundaries from `organizations.timezone`.
+- `SalesReportService::summary` compares open task instants against the same organization's current instant and returns the timezone and `as_of`.
+- Existing Chromium coverage runs a Los Angeles browser against a Warsaw OSK and verifies lead/task local-time entry and display.
+
+## CRM regression added in this package
+
+`SalesCrmLeadsApiCoreTest::test_contact_queue_and_sales_report_respect_23_and_25_hour_osk_days` compares exact task IDs at the inclusive start/exclusive end of Warsaw's spring-forward and fall-back days, including both instants in the repeated autumn hour. It checks `day`, `today`, `upcoming`, `overdue` and the report's overdue count against the same frozen server instant. The first exact-head CI run exposed a fall-back defect: deriving the server clock directly in the OSK timezone could misclassify the second occurrence of 02:30. The services now take one UTC clock instant as the source of truth, derive the OSK-local clock from that instant, and use UTC for SQL comparisons and local-day boundaries. Lead overdue/date filters and the sales report share that clock contract. The regression checks future lead follow-ups and requires the queue and report to return the same `as_of`. The fix is pending exact-head CI.
+
+`A17` remains in progress until this CRM regression is green on the exact PR head and the wider calendar/ICS audit is complete.
 
 ## Acceptance scope
 
@@ -27,7 +35,7 @@ No new communications, paid providers, SMS/e-mail/push, imports/exports, notes/a
 ## Evidence
 
 - A17 in `docs/sales-crm-release-audit.md`.
-- Current mixed behavior: `SalesLeadService::contactQueue`, `SalesLeadService::list`, `SalesCrmWorkspace.vue`, `SalesContactQueue.vue`.
-- Required tests: PostgreSQL runtime, browser E2E with an intentionally different browser timezone, API contract/traceability, and existing full CI gates.
+- Current implementation: `SalesLeadService::contactQueue`, `SalesReportService::summary`, `SalesCrmWorkspace.vue` and `SalesContactQueue.vue` use the active organization's IANA timezone.
+- Regression: PostgreSQL queue/report DST boundary test plus Chromium with a different browser timezone; full CI and API Contract Gate remain required.
 
 This file records the acceptance contract only. Do not mark A17 implemented until the tests prove the whole path on the same SHA.
