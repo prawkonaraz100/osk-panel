@@ -19,7 +19,7 @@ final class CrmReleaseAcceptanceContractTest extends TestCase
             'szkolenia',
             'egzaminy',
             'dokumenty',
-            'finanse',
+            'Finanse',
             'uprawnienia',
             'A19',
             'A20',
