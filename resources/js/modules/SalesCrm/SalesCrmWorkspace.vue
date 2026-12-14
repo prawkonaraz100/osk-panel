@@ -1578,9 +1578,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 {{ taskError.message }}
               </p>
               <button
+                v-if="taskError.retryable"
                 type="button"
                 class="button ghost"
-                v-if="taskError.retryable"
                 :disabled="busy"
                 @click="retryTasks"
               >
