@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
+import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 
 type Report = {
   as_of: string
@@ -19,16 +20,15 @@ const props = defineProps<{ labels: Record<string, string> }>()
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const report = ref<Report | null>(null)
 const loading = ref(false)
-const error = ref('')
+const error = ref<SalesCrmReadFailure | null>(null)
 async function refresh(): Promise<void> {
   if (loading.value) return
   loading.value = true
-  report.value = null
-  error.value = ''
+  error.value = null
   try {
     report.value = (await api<Report>('/api/v1/sales/report')).data
   } catch (caught: unknown) {
-    error.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać raportu.'
+    error.value = salesCrmReadFailure(caught, 'raportu sprzedaży')
   } finally {
     loading.value = false
   }
@@ -40,6 +40,7 @@ onMounted(refresh)
   <section
     class="report-panel"
     aria-label="Raport sprzedaży"
+    :aria-busy="loading"
   >
     <h2>
       Raport sprzedaży
@@ -55,16 +56,23 @@ onMounted(refresh)
     >
       Odśwież raport
     </button>
-    <p
-      v-if="error"
-      role="alert"
-    >
-      {{ error }}
-    </p>
+    <div v-if="error" class="notice error">
+      <p role="alert">{{ error.message }}</p>
+      <button
+        v-if="error.retryable"
+        type="button"
+        class="button ghost"
+        :disabled="loading"
+        @click="refresh"
+      >
+        Ponów pobieranie raportu
+      </button>
+    </div>
     <p v-if="loading">
       Ładowanie raportu…
     </p>
     <template v-if="report">
+      <p v-if="report.total === 0" role="status">Brak leadów do zestawienia.</p>
       <dl class="metrics">
         <div>
           <dt>
@@ -104,7 +112,8 @@ onMounted(refresh)
           <h3>
             Według statusu
           </h3>
-          <ul>
+          <p v-if="!report.by_status.length">Brak danych dla statusów.</p>
+          <ul v-else>
             <li
               v-for="row in report.by_status"
               :key="row.status"
@@ -117,7 +126,8 @@ onMounted(refresh)
           <h3>
             Według źródła
           </h3>
-          <ul>
+          <p v-if="!report.by_source.length">Brak danych dla źródeł.</p>
+          <ul v-else>
             <li
               v-for="row in report.by_source"
               :key="row.source_code ?? '__none'"
@@ -130,7 +140,8 @@ onMounted(refresh)
           <h3>
             Według preferowanego kanału kontaktu
           </h3>
-          <ul>
+          <p v-if="!report.by_contact_channel.length">Brak danych dla kanałów kontaktu.</p>
+          <ul v-else>
             <li
               v-for="row in report.by_contact_channel"
               :key="row.preferred_contact_channel ?? '__none'"
@@ -143,7 +154,8 @@ onMounted(refresh)
           <h3>
             Według kategorii prawa jazdy
           </h3>
-          <ul>
+          <p v-if="!report.by_category.length">Brak danych dla kategorii.</p>
+          <ul v-else>
             <li
               v-for="row in report.by_category"
               :key="row.requested_category_id ?? '__none'"
@@ -156,7 +168,8 @@ onMounted(refresh)
           <h3>
             Według opiekuna
           </h3>
-          <ul>
+          <p v-if="!report.by_assignee.length">Brak danych dla opiekunów.</p>
+          <ul v-else>
             <li
               v-for="row in report.by_assignee"
               :key="row.assigned_membership_id ?? '__none'"
