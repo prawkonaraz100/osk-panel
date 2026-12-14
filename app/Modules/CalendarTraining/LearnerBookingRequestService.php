@@ -18,6 +18,7 @@ final class LearnerBookingRequestService
         private readonly ResourceIdempotency $idempotency,
         private readonly AtomicAuditOutbox $audit,
         private readonly ScheduleClaimService $claims,
+        private readonly LearnerBookingFeatureAccess $featureAccess,
     ) {}
 
     public function submit(string $sessionId, string $frameworkSessionId, string $courseId, string $publicationId, string $slotId, int $slotVersion, string $key, string $requestId): array
@@ -122,6 +123,9 @@ final class LearnerBookingRequestService
     public function officeQueue(string $sessionId, ?string $status='pending'): array
     {
         $membership=$this->tenant->activeMembershipForSession($sessionId);
+        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+            throw ResourceDomainException::notFound();
+        }
         $this->tenant->requireOrganizationPermission($sessionId,$membership['organization_id'],'learner_booking_requests.review');
         $this->requireSchema();
         $query=DB::table('learner_booking_requests')->where('organization_id',$membership['organization_id']);
@@ -133,6 +137,9 @@ final class LearnerBookingRequestService
     public function approve(string $sessionId, string $requestId, int $expectedVersion, string $key, string $requestTraceId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
+        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+            throw ResourceDomainException::notFound();
+        }
         $this->tenant->requireOrganizationPermission($sessionId, $membership['organization_id'], 'learner_booking_requests.review');
         if (! Str::isUuid($requestId) || $expectedVersion < 1 || ! Str::isUuid($key)) {
             throw ResourceDomainException::notFound();
@@ -311,6 +318,11 @@ final class LearnerBookingRequestService
             ->whereNull('staff.archived_at')
             ->exists();
         if (! $instructor) {
+            return false;
+        }
+
+        $courseCategory = DB::table('course_enrollments')->where('organization_id', $request->organization_id)->where('id', $request->course_enrollment_id)->value('driving_category_id');
+        if ((string) $courseCategory !== (string) $publication->driving_category_id) {
             return false;
         }
 
