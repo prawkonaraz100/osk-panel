@@ -255,6 +255,7 @@ final class LearnerBookingRequestService
                     $eligible = $slot !== null
                         && $publication !== null
                         && $slot->status === 'available'
+                        && (string) $slot->starts_at > (string) now()
                         && $slot->booked_student_id === null
                         && $slot->booked_at === null
                         && $slot->training_session_id === null
@@ -340,6 +341,8 @@ final class LearnerBookingRequestService
             ->join('auth_login_identifiers as i', function ($join): void {
                 $join->on('i.id', '=', 'a.auth_login_identifier_id')->on('i.user_id', '=', 'a.user_id');
             })
+            ->join('users as u', 'u.id', '=', 'a.user_id')
+            ->where('u.status', 'active')
             ->where('c.organization_id', $request->organization_id)
             ->where('c.id', $request->course_enrollment_id)
             ->where('c.student_id', $request->student_id)
@@ -374,7 +377,8 @@ final class LearnerBookingRequestService
             ->where('st.staff_type_code', 'Instructor')
             ->where('sc.driving_category_id', $publication->driving_category_id)
             ->whereNull('staff.archived_at')
-            ->exists();
+            ->lockForUpdate()
+            ->first() !== null;
         if (! $instructor) {
             return false;
         }
@@ -403,7 +407,8 @@ final class LearnerBookingRequestService
             ->where('v.id', $slot->vehicle_id)
             ->where('vc.driving_category_id', $publication->driving_category_id)
             ->whereNull('v.archived_at')
-            ->exists()) {
+            ->lockForUpdate()
+            ->first() === null) {
             return false;
         }
 
@@ -411,7 +416,8 @@ final class LearnerBookingRequestService
             ->where('organization_id', $request->organization_id)
             ->where('id', $slot->location_id)
             ->whereNull('archived_at')
-            ->exists();
+            ->lockForUpdate()
+            ->first() !== null;
     }
 
     private function requestHasClaimConflict(object $request, object $slot): bool
