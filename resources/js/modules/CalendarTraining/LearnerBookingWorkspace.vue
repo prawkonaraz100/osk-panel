@@ -11,7 +11,7 @@ type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: 
 type BookingPage = { items: Booking[]; next_cursor: string | null }
 type Page<T> = { items: T[]; truncated: boolean }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
-type BookingRequest = { id: string; course_enrollment_id: string; slot_id: string; publication_id: string; slot_version: number; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'conflict'; version: number; decision_reason: string | null; created_at: string; decided_at: string | null }
+type BookingRequest = { id: string; course_enrollment_id: string; slot_id: string; publication_id: string; slot_version: number; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'conflict'; version: number; decision_reason: string | null; starts_at: string | null; ends_at: string | null; created_at: string; decided_at: string | null }
 
 const enabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
 const courses = ref<Course[]>([])
@@ -23,6 +23,7 @@ const bookings = ref<Booking[]>([])
 const requests = ref<BookingRequest[]>([])
 const requestReceipt = ref<BookingRequest | null>(null)
 const pendingRequest = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
+const pendingWithdrawal = ref<{ id: string; version: number; key: string } | null>(null)
 const bookingCursor = ref<string | null>(null)
 const truncated = ref(false)
 const receipt = ref<Receipt | null>(null)
@@ -218,22 +219,30 @@ function selectCourse(): void {
 }
 async function withdrawRequest(item: BookingRequest): Promise<void> {
   if (loading.value || booking.value || item.status !== 'pending') return
-  if (!window.confirm('Wycofać ten wniosek?')) return
+  let operation = pendingWithdrawal.value
+  if (!operation || operation.id !== item.id || operation.version !== item.version) {
+    if (!window.confirm('Wycofać ten wniosek?')) return
+    operation = { id: item.id, version: item.version, key: crypto.randomUUID() }
+    pendingWithdrawal.value = operation
+  }
   booking.value = true
   error.value = ''
   try {
     await api(coursePath(courseId.value) + '/booking-requests/' + encodeURIComponent(item.id) + '/withdraw', {
       method: 'POST',
-      headers: { 'If-Match': '"v' + item.version + '"', 'Idempotency-Key': crypto.randomUUID() },
+      headers: { 'If-Match': '"v' + operation.version + '"', 'Idempotency-Key': operation.key },
     })
+    pendingWithdrawal.value = null
   } catch (caught: unknown) {
+    if (caught instanceof ApiError && [409, 412, 422, 428].includes(caught.status)) {
+      pendingWithdrawal.value = null
+    }
     if (!requireLogin(caught)) error.value = describeError(caught)
   } finally {
     booking.value = false
   }
   await loadSchedule()
 }
-
 async function book(offer: Offer): Promise<void> {
   if (blocked.value || loading.value || booking.value || pendingRequest.value || !selected.value) return
   if (!window.confirm('Wysłać do biura OSK wniosek o termin: ' + dateLabel(offer) + '?')) return
@@ -415,7 +424,7 @@ onMounted(() => {
               :key="item.id"
               data-testid="learner-booking-request"
             >
-              <strong>{{ item.slot_id }}</strong>
+              <strong>{{ item.starts_at ? dateLabel({ starts_at: item.starts_at, ends_at: item.ends_at ?? item.starts_at } as Offer) : 'Termin niedostępny' }}</strong>
               <span>{{ item.status === 'pending' ? 'Oczekuje na decyzję biura' : item.status === 'approved' ? 'Zaakceptowany' : item.status === 'rejected' ? 'Odrzucony' : item.status === 'withdrawn' ? 'Wycofany' : 'Termin nieaktualny — konflikt' }}</span>
               <small v-if="item.decision_reason">{{ item.decision_reason }}</small>
               <button
@@ -424,7 +433,7 @@ onMounted(() => {
                 :disabled="loading || booking"
                 @click="withdrawRequest(item)"
               >
-                Wycofaj wniosek
+                {{ pendingWithdrawal?.id === item.id ? 'Ponów wycofanie' : 'Wycofaj wniosek' }}
               </button>
             </article>
           </section>
