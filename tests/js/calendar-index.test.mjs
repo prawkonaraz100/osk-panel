@@ -15,6 +15,7 @@ test('calendar indexes group by date and instructor and retain deterministic ord
   assert.deepEqual(indexes.byInstructorDate.get(calendarInstructorDateKey('i1', '2026-12-14')).map((event) => event.id), ['a', 'b'])
   assert.equal(indexes.byInstructorDate.has(calendarInstructorDateKey('i1', '2026-12-15')), false)
   assert.deepEqual(indexes.byDate.get('2026-12-15').map((event) => event.id), ['c'])
+  assert.deepEqual(indexes.byInstructorDate.get(calendarInstructorDateKey('', '2026-12-15')).map((event) => event.id), ['c'])
 })
 
 test('calendar index benchmark groups a large lesson set in a single pass', () => {
