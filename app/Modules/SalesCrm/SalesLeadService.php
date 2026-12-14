@@ -228,13 +228,14 @@ final class SalesLeadService
                 ['fields' => [], 'state' => 'absent', 'archived' => false],
                 ['fields' => $this->auditFields($input), 'state' => 'new', 'archived' => false],
             );
+            $this->recordLifecycleEvent($actor['organization_id'], $id, 'created', $actor['id'], $requestId);
 
             return $this->present(DB::table('sales_leads')->where('id', $id)->firstOrFail());
         });
     }
 
     /** @return array<string,mixed> */
-    public function get(string $sessionId, string $leadId): array
+    public function get(string $sessionId, string $leadId, int $activityPage = 1, int $activityPerPage = 100): array
     {
         $actor = $this->tenantAuthorizer->requireOrganizationPermission(
             $sessionId,
@@ -246,7 +247,11 @@ final class SalesLeadService
             throw ResourceDomainException::notFound();
         }
 
-        $activity = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId)->orderByDesc('occurred_at')->orderByDesc('id')->limit(100)->get();
+        $activityQuery = DB::table('sales_lead_lifecycle_events')->where('organization_id', $actor['organization_id'])->where('sales_lead_id', $leadId);
+        $activityTotal = (clone $activityQuery)->count();
+        $activityPerPage = min(100, max(1, $activityPerPage));
+        $activityPage = min(max(1, $activityPage), max(1, (int) ceil($activityTotal / $activityPerPage)));
+        $activity = $activityQuery->orderByDesc('occurred_at')->orderByDesc('id')->forPage($activityPage, $activityPerPage)->get();
 
         return [
             ...$this->present($row),
@@ -255,6 +260,12 @@ final class SalesLeadService
                 'from_status' => $event->from_status, 'to_status' => $event->to_status,
                 'reason_code' => $event->reason_code, 'occurred_at' => (string) $event->occurred_at,
             ])->all()),
+            'activity_meta' => [
+                'page' => $activityPage,
+                'per_page' => $activityPerPage,
+                'total' => $activityTotal,
+                'last_page' => max(1, (int) ceil($activityTotal / $activityPerPage)),
+            ],
         ];
     }
 
@@ -329,6 +340,7 @@ final class SalesLeadService
                     ['fields' => $this->auditFields($input), 'state' => (string) $row->status, 'archived' => false],
                     ['fields' => $this->auditFields($input), 'state' => (string) $row->status, 'archived' => false],
                 );
+                $this->recordLifecycleEvent($actor['organization_id'], $leadId, 'updated', $actor['id'], $requestId);
             }
 
             return $this->present(DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->firstOrFail());

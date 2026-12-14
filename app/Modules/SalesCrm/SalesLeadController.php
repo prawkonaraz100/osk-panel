@@ -164,7 +164,9 @@ final class SalesLeadController
 
     public function show(Request $request, string $leadId): JsonResponse
     {
-        $body = $this->leads->get($this->sessionId($request), $leadId);
+        $activityPage = max(1, (int) $request->query('activity_page', 1));
+        $activityPerPage = min(100, max(1, (int) $request->query('activity_per_page', 100)));
+        $body = $this->leads->get($this->sessionId($request), $leadId, $activityPage, $activityPerPage);
 
         return response()->json($body)->header('ETag', $this->leads->etag($body));
     }

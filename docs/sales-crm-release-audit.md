@@ -1,6 +1,6 @@
 # Leady Sales CRM — kontrola przed wydaniem
 
-14.12.2026 · punkt odniesienia `b7e08961fbe218eac9065b4b5380e117ea04e24b` (#361 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
+14.12.2026 · punkt odniesienia `abbc7e13ccd9464537210884e0d1257e54dbe340` (#362 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
 
 ## Metoda i zakres
 
@@ -23,7 +23,7 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 | A09 | Dowód w tests/Feature/SalesCrmLeadsApiCoreTest.php, test_conversion_is_explicit_atomic_and_tenant_scoped. | Porównanie całych wierszy 18 tabel przed i po utworzeniu kursanta, powiązaniu, odmowach i ponowieniu obu operacji. Bez skutków dla zapisów, nauki, licencji, egzaminów, opłat, płatności i PKK. Odtwarzanie żądań HTTP pozostaje w A06. |
 | A10 | Częściowe. createTask odrzuca lost, withdrawn i enrolled. Wycofanie nie wystarcza do wykazania blokady już otwartych kontaktów. | Sprawdzić skróty tel/mail, zmianę następnego kontaktu, stare zadania, zestawienia i wznowienie. Wymusić blokadę niedozwolonego kontaktu także po stronie serwera. Wykazać brak zgody po zapytaniu i konwersji. B2. |
 | A11 | Częściowe. PG sprawdza zadania i wersje, Chromium terminy. | Potwierdzić przypisanie wyłącznie aktywnej osobie w tej szkole, odmowę dla pary z innym leadem, odwołanie członkostwa, powtórne zamknięcie i brak przenoszenia szkicu między leadami. |
-| A12 | Częściowe. PR #361 dodaje niezależne awarie audytu/outbox dla przejścia etapu, zadania i archiwizacji. | PR #362 uzupełnia konwersję: rollback nowego kursanta i rekordu idempotencji przy awarii audytu/outbox oraz ponowienie tym samym kluczem. Nadal wymagane: niezmienność dowodów, brak PII w logach, widoczność utworzenia/edycji i stronicowanie starszej historii. |
+| A12 | PR #361 i #362 pokrywają rollback audytu/outbox dla przejścia etapu, zadania, archiwizacji i konwersji; konwersja cofa też studenta oraz rekord idempotencji i pozwala ponowić tę samą komendę. | PR #363 domyka pozostałe dowody: append-only historii, redakcję kontaktów w audit/outbox, zdarzenia utworzenia/edycji oraz stronicowanie starszej historii w API i UI. Wymagane zielone CI i merge na jednym SHA. |
 | A13 | E2E obejmuje Kontakt, zadanie, kwalifikację, konwersję, profil, kurs, finanse, szkolenie i jawny handoff do generatora grafiku z wybranym kursantem/kursem; PR #357 scalony (`7f1c2868`). Nawigacja nie zapisuje jazd. | Nadal wymagana próba na syntetycznej szkole i odrębnym pracowniku z dostępem nadanym według A02. |
 | A14 | Częściowe. Fixture ograniczony do lokalnego syntetycznego konta i PG. | Sprawdzić powtarzalne utworzenie i usunięcie izolowanego zestawu pokazowego, separację dwóch szkół, brak wysyłek i danych prawdziwych. Brak zgody na zasilenie demo. B5. |
 
@@ -41,6 +41,9 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 
 | A22 | PR #361 scalony (`b7e08961fbe218eac9065b4b5380e117ea04e24b`): PostgreSQL test wymusza oddzielne awarie `audit_logs` i `outbox_messages` podczas przejścia etapu, utworzenia zadania i archiwizacji; rollback obejmuje lead, zadania, lifecycle, audit, domain events i outbox. | Dowód kodowy zakończony. A12 nadal otwarte w zakresie konwersji, idempotencji, redakcji i historii. |
 
+
+| A23 | PR #363 w realizacji: pełna historia aktywności leada — widoczność utworzenia i edycji, stronicowanie do 100 wpisów na stronę, ręczne pobieranie starszych zdarzeń oraz testy redakcji wartości kontaktowych z audit/outbox. | Wymagane: PostgreSQL test append-only, potwierdzenie braku PII w payloadach, API/Chromium i pełne CI. |
+
 ## B — decyzje Tomasza do zapisania wraz z datą i zakresem
 
 1. **B1 dostęp** — kto zatwierdza pierwszą szkołę i właściciela, kto deleguje i cofa prawa, czy potrzebny jest odrębny przełącznik OSK, jakie role i zakresy dopuszczamy. Propozycja to jawne dopuszczenie konkretnej organizacji i imienne granty, bez zmian szablonów ról.
@@ -53,7 +56,21 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 8. **B8 przypomnienia** — zdecydować czy mają być wyłącznie wewnętrzne, dla kogo, kiedy i jak zapobiegać powtórkom po zamknięciu lub wycofaniu.
 9. **B9 e-mail i SMS** — osobno dla obu kanałów ustalić czy wchodzą do wydania, rozdzielić kontakt operacyjny i marketing, zatwierdzić nadawcę, podstawę, koszty, rezygnację i ewentualnego dostawcę. Nie uruchomiono integracji. Pozostałe wyłączenia projektu, m.in. AI, nagrania, kampanie i PKK/PWPW, pozostają poza zakresem.
 
-## Decyzje nadzorcy B1–B9 — bezkosztowe ustawienia domyślne (14.12.2026)\n\n- **B1 dostęp i aktywacja:** CRM pozostaje wyłączony dla OSK, dopóki uprawniony właściciel/admin jawnie nie dopuści konkretnej organizacji. Każdy grant jest imienny, zakresowy, audytowany i odwoływalny; brak auto-grantów i zmian szablonów ról.\n- **B2 prywatność:** obowiązuje już opisana polityka PR #356: retencja bez domyślnego okresu, jawne operacje, holdy i brak automatycznego kasowania.\n- **B3 notatki:** pole `note` pozostaje poza aktywnym zakresem; nie przechowujemy swobodnych notatek do czasu zdefiniowania widoczności i retencji.\n- **B4 dopasowania:** tylko jawne dopasowanie kontaktu w obrębie OSK; brak automatycznego łączenia, wyszukiwania bez zgodnego kontaktu ani tworzenia kursu w konwersji.\n- **B5 demo:** wyłącznie syntetyczne dane testowe w CI; brak zestawu demo, zasilania lub wdrożenia.\n- **B6 formularz publiczny:** wyłączony i poza zakresem; brak publicznego przyjmowania leadów.\n- **B7 import:** wyłączony; brak importu leadów i dziedziczenia zgód.\n- **B8 przypomnienia:** wyłącznie istniejące wewnętrzne zadania ręczne; brak automatycznych przypomnień i wysyłek.\n- **B9 e-mail/SMS/push:** wszystkie kanały wyłączone; brak integracji i płatnych dostawców. Każda przyszła propozycja kosztowa wymaga odrębnej decyzji.\n\nTe decyzje nie aktywują CRM, nie zmieniają konfiguracji żadnej szkoły i nie stanowią zgody na wydanie. W tej turze nie ma pozycji wymagającej płatności.\n\n## Instrukcja biura do próby odbiorowej
+## Decyzje nadzorcy B1–B9 — bezkosztowe ustawienia domyślne (14.12.2026)
+
+- **B1 dostęp i aktywacja:** CRM pozostaje wyłączony dla OSK, dopóki uprawniony właściciel/admin jawnie nie dopuści konkretnej organizacji. Każdy grant jest imienny, zakresowy, audytowany i odwoływalny; brak auto-grantów i zmian szablonów ról.
+- **B2 prywatność:** obowiązuje już opisana polityka PR #356: retencja bez domyślnego okresu, jawne operacje, holdy i brak automatycznego kasowania.
+- **B3 notatki:** pole `note` pozostaje poza aktywnym zakresem; nie przechowujemy swobodnych notatek do czasu zdefiniowania widoczności i retencji.
+- **B4 dopasowania:** tylko jawne dopasowanie kontaktu w obrębie OSK; brak automatycznego łączenia, wyszukiwania bez zgodnego kontaktu ani tworzenia kursu w konwersji.
+- **B5 demo:** wyłącznie syntetyczne dane testowe w CI; brak zestawu demo, zasilania lub wdrożenia.
+- **B6 formularz publiczny:** wyłączony i poza zakresem; brak publicznego przyjmowania leadów.
+- **B7 import:** wyłączony; brak importu leadów i dziedziczenia zgód.
+- **B8 przypomnienia:** wyłącznie istniejące wewnętrzne zadania ręczne; brak automatycznych przypomnień i wysyłek.
+- **B9 e-mail/SMS/push:** wszystkie kanały wyłączone; brak integracji i płatnych dostawców. Każda przyszła propozycja kosztowa wymaga odrębnej decyzji.
+
+Te decyzje nie aktywują CRM, nie zmieniają konfiguracji żadnej szkoły i nie stanowią zgody na wydanie. W tej turze nie ma pozycji wymagającej płatności.
+
+## Instrukcja biura do próby odbiorowej
 
 1. Sprawdź szkołę i dostęp do Sprzedaży pod /sprzedaz. Przy odmowie poproś o weryfikację konkretnej roli. Nie używaj konta innej osoby. Przy nieaktualnej liście ponów odświeżenie.
 2. Wyszukaj telefon lub e-mail. Dodaj zapytanie z imieniem, nazwiskiem i jednym kanałem kontaktu. Sprawdź kategorię, oddział, źródło i termin. Nie zapisuj PESEL, PKK ani danych zdrowotnych. Kontakt nie jest zgodą na marketing.
