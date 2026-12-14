@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -388,7 +389,7 @@ final class CalendarEventService
      * @param  array<string,mixed>  $input
      * @return array{name:?string,starts_at:string,ends_at:string,student_id:?string,instructor_id:?string,vehicle_id:?string,location_id:?string,custom_meeting_place:?string}
      */
-    private function normalizeInput(array $input, ?\stdClass $current): array
+    private function normalizeInput(array $input, ?\stdClass $current, string $timezone): array
     {
         $eventType = array_key_exists('event_type', $input)
             ? (string) $input['event_type']
