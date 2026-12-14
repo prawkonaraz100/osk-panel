@@ -534,4 +534,61 @@ final class CalendarEventCoreTest extends TestCase
 
         $this->fail('Expected ResourceDomainException.');
     }
+
+    public function test_private_subscription_feed_uses_organization_local_retention_day(): void
+    {
+        CarbonImmutable::setTestNow('2026-09-11T02:00:00+00:00');
+        try {
+            $fixture = $this->fixture();
+            $actor = $fixture['actor'];
+            $instructorId = $fixture['instructor']['id'];
+            DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+            $this->calendar()->create($actor['session_id'], $this->payload($instructorId, '2026-09-03T03:00:00Z', '2026-09-03T04:00:00Z'), (string) Str::uuid7());
+            $this->calendar()->create($actor['session_id'], $this->payload($instructorId, '2026-09-03T07:00:00Z', '2026-09-03T08:00:00Z'), (string) Str::uuid7());
+            $this->withSession(['auth_session_id' => $actor['session_id']]);
+            $token = (string) $this->putJson('/api/v1/calendar/instructors/'.$instructorId.'/subscription', ['enabled' => true])->assertOk()->json('token');
+            $this->flushSession();
+            $feed = '/calendar/subscriptions/'.$actor['organization_id'].'/'.$instructorId.'.ics?token='.$token;
+            $body = (string) $this->get($feed)->assertOk()->getContent();
+            $this->assertSame(1, substr_count($body, 'BEGIN:VEVENT'));
+            $this->assertStringContainsString('DTSTART:20260903T070000Z', $body);
+            $this->assertStringNotContainsString('DTSTART:20260903T030000Z', $body);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    public function test_calendar_manual_events_and_ics_export_use_organization_timezone_and_reject_dst_folds(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+
+        $previousLocalDay = $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            $this->payload($fixture['instructor']['id'], '2026-09-11T00:30:00Z', '2026-09-11T01:00:00Z'),
+            (string) Str::uuid7(),
+        );
+        $localDay = $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            $this->payload($fixture['instructor']['id'], '2026-09-11T10:00', '2026-09-11T11:00'),
+            (string) Str::uuid7(),
+        );
+        $this->assertSame('2026-09-11T17:00:00+00:00', CarbonImmutable::parse($localDay['starts_at'])->utc()->toIso8601String());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->get('/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11')->assertOk();
+        $body = (string) $response->getContent();
+        $this->assertSame(1, substr_count($body, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20260911T170000Z', $body);
+        $this->assertStringNotContainsString('DTSTART:20260911T003000Z', $body);
+
+        $invalid = $this->captureDomainException(fn () => $this->calendar()->create(
+            $fixture['actor']['session_id'],
+            $this->payload($fixture['instructor']['id'], '2026-11-01T01:30', '2026-11-01T02:30'),
+            (string) Str::uuid7(),
+        ));
+        $this->assertSame('VALIDATION_FAILED', $invalid->machineCode);
+        $this->assertSame(2, DB::table('calendar_events')->where('organization_id', $fixture['actor']['organization_id'])->count());
+        $this->assertNotSame($previousLocalDay['id'], $localDay['id']);
+    }
 }

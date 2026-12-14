@@ -1447,4 +1447,86 @@ final class LearnerBookingScopeCoreTest extends TestCase
 
         return ['user_id' => $credentials['user_id'], 'session_id' => $session['id'], 'framework_id' => $frameworkId];
     }
+
+    public function test_upcoming_driving_projection_uses_selected_course_current_session_and_organization_timezone(): void
+    {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
+        try {
+            $actor = $this->actor();
+            $own = $this->course($actor);
+            DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+            $second = $this->course($actor, $own['student_id']);
+            $foreign = $this->course($actor);
+            $learner = $this->login($actor, $own['student_id']);
+
+            $later = $this->planned($actor, $own, '2026-10-26T10:00:00+01:00');
+            $first = $this->planned($actor, $own, '2026-10-25T10:00:00+01:00');
+            $this->planned($actor, $own, '2026-10-23T10:00:00+02:00');
+            $this->planned($actor, $own, '2026-11-25T10:00:00+01:00');
+            $this->planned($actor, $own, '2026-10-27T10:00:00+01:00', 'theory');
+            $cancelled = $this->planned($actor, $own, '2026-10-28T10:00:00+01:00');
+            app(TrainingSessionService::class)->cancel($actor['session_id'], $cancelled, 'Synthetic cancellation', (string) Str::uuid7());
+            $otherCourse = $this->planned($actor, $second, '2026-10-29T10:00:00+01:00');
+            $this->planned($actor, $foreign, '2026-10-30T10:00:00+01:00');
+
+            app(AvailabilitySlotService::class)->create($actor['session_id'], [
+                'instructor_id' => $own['instructor_id'],
+                'starts_at' => '2026-10-31T10:00:00+01:00',
+                'ends_at' => '2026-10-31T11:00:00+01:00',
+            ], (string) Str::uuid7());
+
+            $scope = app(LearnerBookingScopeAuthorizer::class);
+            $result = $scope->listUpcomingPracticalSessions($learner['session_id'], $learner['framework_id'], $own['id']);
+            $this->assertSame([$first, $later], array_column($result['items'], 'id'));
+            $this->assertSame([
+                'id' => $first,
+                'starts_at' => '2026-10-25T10:00:00+01:00',
+                'ends_at' => '2026-10-25T11:00:00+01:00',
+                'duration_minutes' => 60,
+            ], $result['items'][0]);
+            $this->assertFalse($result['truncated']);
+            $this->assertSame([$otherCourse], array_column($scope->listUpcomingPracticalSessions($learner['session_id'], $learner['framework_id'], $second['id'])['items'], 'id'));
+            $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
+
+            try {
+                $scope->listUpcomingPracticalSessions($learner['session_id'], $learner['framework_id'], $foreign['id']);
+                $this->fail('Foreign course schedule must be hidden.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame(404, $exception->httpStatus);
+            }
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
+    /**
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
+     * @param  array{id:string,student_id:string,instructor_id:string}  $course
+     */
+    private function planned(array $actor, array $course, string $start, string $type = 'practical'): string
+    {
+        $session = app(TrainingSessionService::class)->create($actor['session_id'], $course['id'], [
+            'session_type' => $type,
+            'instructor_id' => $course['instructor_id'],
+            'starts_at' => $start,
+            'ends_at' => CarbonImmutable::parse($start)->addHour()->toIso8601String(),
+        ], (string) Str::uuid7());
+
+        return (string) $session['id'];
+    }
+
+    /** @param array{user_id:string,session_id:string,framework_id:string} $learner */
+    private function assertCourseHidden(array $learner, string $courseId): void
+    {
+        try {
+            app(LearnerBookingScopeAuthorizer::class)->requireCourse($learner['session_id'], $learner['framework_id'], $courseId);
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame('RESOURCE_NOT_FOUND', $exception->machineCode);
+            $this->assertSame(404, $exception->httpStatus);
+
+            return;
+        }
+
+        $this->fail('Course must be hidden from this learner.');
+    }
 }
