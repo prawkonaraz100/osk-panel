@@ -240,7 +240,7 @@ final class CalendarDrivingLessonService
     }
 
     /**
-     * @param list<string> $trainingSessionIds
+     * @param  list<string>  $trainingSessionIds
      * @return array<string,\stdClass>
      */
     private function calendarDetailsForSessions(string $organizationId, array $trainingSessionIds): array
