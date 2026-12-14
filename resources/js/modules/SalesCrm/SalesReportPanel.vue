@@ -56,8 +56,13 @@ onMounted(refresh)
     >
       Odśwież raport
     </button>
-    <div v-if="error" class="notice error">
-      <p role="alert">{{ error.message }}</p>
+    <div
+      v-if="error"
+      class="notice error"
+    >
+      <p role="alert">
+        {{ error.message }}
+      </p>
       <button
         v-if="error.retryable"
         type="button"
@@ -72,7 +77,12 @@ onMounted(refresh)
       Ładowanie raportu…
     </p>
     <template v-if="report">
-      <p v-if="report.total === 0" role="status">Brak leadów do zestawienia.</p>
+      <p
+        v-if="report.total === 0"
+        role="status"
+      >
+        Brak leadów do zestawienia.
+      </p>
       <dl class="metrics">
         <div>
           <dt>
@@ -112,7 +122,9 @@ onMounted(refresh)
           <h3>
             Według statusu
           </h3>
-          <p v-if="!report.by_status.length">Brak danych dla statusów.</p>
+          <p v-if="!report.by_status.length">
+            Brak danych dla statusów.
+          </p>
           <ul v-else>
             <li
               v-for="row in report.by_status"
@@ -126,7 +138,9 @@ onMounted(refresh)
           <h3>
             Według źródła
           </h3>
-          <p v-if="!report.by_source.length">Brak danych dla źródeł.</p>
+          <p v-if="!report.by_source.length">
+            Brak danych dla źródeł.
+          </p>
           <ul v-else>
             <li
               v-for="row in report.by_source"
@@ -140,7 +154,9 @@ onMounted(refresh)
           <h3>
             Według preferowanego kanału kontaktu
           </h3>
-          <p v-if="!report.by_contact_channel.length">Brak danych dla kanałów kontaktu.</p>
+          <p v-if="!report.by_contact_channel.length">
+            Brak danych dla kanałów kontaktu.
+          </p>
           <ul v-else>
             <li
               v-for="row in report.by_contact_channel"
@@ -154,7 +170,9 @@ onMounted(refresh)
           <h3>
             Według kategorii prawa jazdy
           </h3>
-          <p v-if="!report.by_category.length">Brak danych dla kategorii.</p>
+          <p v-if="!report.by_category.length">
+            Brak danych dla kategorii.
+          </p>
           <ul v-else>
             <li
               v-for="row in report.by_category"
@@ -168,7 +186,9 @@ onMounted(refresh)
           <h3>
             Według opiekuna
           </h3>
-          <p v-if="!report.by_assignee.length">Brak danych dla opiekunów.</p>
+          <p v-if="!report.by_assignee.length">
+            Brak danych dla opiekunów.
+          </p>
           <ul v-else>
             <li
               v-for="row in report.by_assignee"
