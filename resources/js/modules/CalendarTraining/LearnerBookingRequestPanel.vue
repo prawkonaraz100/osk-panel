@@ -75,27 +75,76 @@ onMounted(() => { void load() })
 </script>
 
 <template>
-  <section class="learner-request-panel" aria-labelledby="learner-request-heading">
+  <section
+    class="learner-request-panel"
+    aria-labelledby="learner-request-heading"
+  >
     <header>
       <div>
-        <h2 id="learner-request-heading">Wnioski kursantów o jazdy</h2>
-        <p>Wnioski oczekujące na decyzję biura. Sam wniosek nie blokuje terminu.</p>
+        <h2 id="learner-request-heading">
+          Wnioski kursantów o jazdy
+        </h2>
+        <p>
+          Wnioski oczekujące na decyzję biura. Sam wniosek nie blokuje terminu.
+        </p>
       </div>
-      <button type="button" :disabled="loading || !!savingId" @click="load">Odśwież kolejkę</button>
+      <button
+        type="button"
+        :disabled="loading || !!savingId"
+        @click="load"
+      >
+        Odśwież kolejkę
+      </button>
     </header>
-    <p v-if="loading" role="status">Wczytywanie wniosków…</p>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="stale" role="status">Dane są nieaktualne. Odśwież kolejkę przed kolejną decyzją.</p>
-    <p v-if="!loading && !error && !items.length">Brak wniosków oczekujących na decyzję.</p>
-    <article v-for="item in items" :key="item.id" :data-testid="'office-booking-request-' + item.id">
+    <p
+      v-if="loading"
+      role="status"
+    >
+      Wczytywanie wniosków…
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="stale"
+      role="status"
+    >
+      Dane są nieaktualne. Odśwież kolejkę przed kolejną decyzją.
+    </p>
+    <p v-if="!loading && !error && !items.length">
+      Brak wniosków oczekujących na decyzję.
+    </p>
+    <article
+      v-for="item in items"
+      :key="item.id"
+      :data-testid="'office-booking-request-' + item.id"
+    >
       <strong>Termin: {{ item.slot_id }}</strong>
       <small>Wersja wniosku: {{ item.version }} · {{ dateFormat.format(new Date(item.created_at)) }}</small>
-      <p v-if="item.status === 'conflict'" role="alert">Termin nieaktualny — wymagane ponowne zgłoszenie.</p>
+      <p
+        v-if="item.status === 'conflict'"
+        role="alert"
+      >
+        Termin nieaktualny — wymagane ponowne zgłoszenie.
+      </p>
       <div class="actions">
-        <button type="button" :disabled="loading || !!savingId" @click="decide(item, 'approve')">
+        <button
+          type="button"
+          :disabled="loading || !!savingId"
+          @click="decide(item, 'approve')"
+        >
           {{ savingId === item.id ? 'Zapisywanie…' : 'Zatwierdź i zarezerwuj' }}
         </button>
-        <button type="button" :disabled="loading || !!savingId" @click="decide(item, 'reject')">Odrzuć</button>
+        <button
+          type="button"
+          :disabled="loading || !!savingId"
+          @click="decide(item, 'reject')"
+        >
+          Odrzuć
+        </button>
       </div>
     </article>
   </section>
