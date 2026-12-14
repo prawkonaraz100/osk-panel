@@ -930,7 +930,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
-    startDay = startOfDay(value)
+    startDay = dateFromCalendarKey(dateKey(value))
     endDay = addDays(startDay, 1)
   }
   return { start: calendarDayBoundary(dateKey(startDay), organizationTimezone.value), end: calendarDayBoundary(dateKey(endDay), organizationTimezone.value) }
