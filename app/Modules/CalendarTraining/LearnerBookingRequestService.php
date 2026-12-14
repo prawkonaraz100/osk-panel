@@ -29,6 +29,7 @@ final class LearnerBookingRequestService
             DB::table('users')->where('id', $snapshot['user_id'])->lockForUpdate()->firstOrFail();
             DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('auth_login_identifiers')->where('id', $account->auth_login_identifier_id)->lockForUpdate()->firstOrFail();
+            DB::table('organization_settings')->where('organization_id', $snapshot['organization_id'])->lockForUpdate()->first();
             if (app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId) !== $snapshot) {
                 throw ResourceDomainException::notFound();
             }
