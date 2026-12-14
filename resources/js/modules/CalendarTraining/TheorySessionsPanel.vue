@@ -161,6 +161,14 @@ function statusLabel(status: string): string {
   if (status === 'cancelled') return 'Anulowana'
   return status
 }
+onMounted(async () => {
+  try {
+    const context = await api<{ timezone: string }>('/api/v1/calendar/context')
+    if (context.data.timezone) timezone.value = context.data.timezone
+  } catch {
+    // Calendar context is permission-gated; UTC remains an explicit safe fallback.
+  }
+})
 </script>
 
 <template>
