@@ -2197,7 +2197,9 @@ test('sales CRM ignores a late consent projection from a previously selected lea
   await expect(secondConsent).toContainText('E-mail:')
   await expect(secondConsent).toContainText('Brak zgody')
 
+  const lateResponse = page.waitForResponse(response => response.url().includes(firstPath) && response.status() === 200)
   releaseFirstConsent()
+  expect((await lateResponse).status()).toBe(200)
   await expect(secondConsent).not.toContainText('STALE-FIRST-LEAD')
   await expect(secondConsent).toContainText('Brak zgody')
 })
