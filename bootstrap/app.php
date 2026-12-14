@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\LearnerBookingOfficeRequestMigrationCommand;
 use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\OperationalAlertSmokeCommand;
 use App\Console\Commands\ProductionOperationsSmokeCommand;
@@ -7,7 +8,6 @@ use App\Console\Commands\ProductionPreflightCommand;
 use App\Console\Commands\ReconciliationAlertSmokeCommand;
 use App\Console\Commands\RetentionRunCommand;
 use App\Console\Commands\SalesCrmLeadsMigrationCommand;
-use App\Console\Commands\LearnerBookingOfficeRequestMigrationCommand;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Operations\ProductionHealthController;
 use Illuminate\Auth\AuthenticationException;
