@@ -282,7 +282,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const currentLead = page.getByRole('region', { name: 'Lista leadów' }).locator('li button[aria-current="true"]')
   await expect(currentLead).toHaveText(['Maria Ponowne zapytanie'])
   await expect(currentLead).toHaveCSS('text-decoration-line', 'underline')
-  const statusFilter = page.locator('form.sales-fields').first().getByRole('combobox').first()
+  const statusFilter = page.getByLabel('Etap')
   const assigneeFilter = page.getByLabel('Przypisany opiekun')
   const assigneeId = await assigneeFilter.locator('option', { hasText: 'Anna Testowa' }).getAttribute('value')
   expect(assigneeId).toBeTruthy()
