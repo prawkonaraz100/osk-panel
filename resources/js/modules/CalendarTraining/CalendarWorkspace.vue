@@ -901,7 +901,7 @@ function startOfDay(value: Date): Date {
 function addDays(value: Date, days: number): Date {
   const copy = new Date(value)
   copy.setUTCDate(copy.getUTCDate() + days)
-  return startOfDay(copy)
+  return copy
 }
 
 function startOfWeek(value: Date): Date {
