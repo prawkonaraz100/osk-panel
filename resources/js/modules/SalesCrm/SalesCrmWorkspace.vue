@@ -237,7 +237,6 @@ const datedTasks = computed(() => {
   if (!organizationTimezone.value || !Number.isFinite(now.value)) return { today: [], tomorrow: [], next7: [] }
   const today = dateKey(now.value, organizationTimezone.value)
   const tomorrow = shiftDateKey(today, 1)
-  const afterTomorrow = shiftDateKey(today, 2)
   const end = shiftDateKey(today, 7)
   const next7 = employeeTasks.value.filter(task => {
     const due = dateKey(task.due_at, organizationTimezone.value)
