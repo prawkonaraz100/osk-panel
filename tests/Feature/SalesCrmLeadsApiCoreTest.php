@@ -1909,6 +1909,97 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_conversion_rolls_back_student_and_idempotency_record_when_audit_or_outbox_fails(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $session = ['auth_session_id' => $actor['session_id']];
+        $service = app(SalesLeadService::class);
+        $tables = [
+            'sales_leads',
+            'students',
+            'sales_lead_lifecycle_events',
+            'audit_logs',
+            'domain_events',
+            'outbox_messages',
+            'idempotency_records',
+            'student_learning_accounts',
+            'course_enrollments',
+            'license_assignments',
+            'internal_exam_attempts',
+            'student_charges',
+            'student_payments',
+            'pkk_profiles',
+        ];
+        $counts = static fn (): array => array_map(
+            static fn (string $table): int => DB::table($table)->count(),
+            $tables,
+        );
+        $failAt = null;
+
+        DB::listen(static function (QueryExecuted $query) use (&$failAt): void {
+            if (
+                $failAt !== null
+                && str_starts_with($query->sql, 'insert into "'.$failAt.'"')
+                && in_array('sales_lead.converted', $query->bindings, true)
+            ) {
+                throw new RuntimeException('Simulated conversion evidence failure at '.$failAt);
+            }
+        });
+
+        foreach (['audit_logs', 'outbox_messages'] as $table) {
+            $lead = $service->create($actor['session_id'], [
+                'first_name' => 'Konwersja',
+                'last_name' => 'Atomowa '.$table,
+                'email' => 'atomic-'.$table.'@example.test',
+            ], (string) Str::uuid7());
+            $key = (string) Str::uuid7();
+            $url = '/api/v1/sales/leads/'.$lead['id'].'/convert';
+            $headers = ['Idempotency-Key' => $key, 'If-Match' => '"v1"'];
+            $before = $counts();
+
+            $failAt = $table;
+            try {
+                $this->withSession($session)->postJson($url, ['mode' => 'create_student'], $headers)->assertStatus(500);
+            } finally {
+                $failAt = null;
+            }
+
+            $this->assertSame($before, $counts(), 'Conversion failure must roll back the student, lead, evidence and idempotency record.');
+            $current = DB::table('sales_leads')->where('id', $lead['id'])->first();
+            $this->assertNotNull($current);
+            $this->assertSame('new', $current->status);
+            $this->assertSame(1, (int) $current->version);
+            $this->assertNull($current->converted_student_id);
+            $this->assertSame(0, DB::table('idempotency_records')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('operation_key', 'sales_leads.convert')
+                ->where('idempotency_key', $key)
+                ->count());
+
+            $converted = $this->withSession($session)->postJson($url, ['mode' => 'create_student'], $headers)
+                ->assertOk()
+                ->assertJsonPath('status', 'enrolled')
+                ->assertJsonPath('version', 2)
+                ->json();
+            $this->assertNotNull($converted['converted_student_id']);
+            $this->assertSame(1, DB::table('idempotency_records')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('operation_key', 'sales_leads.convert')
+                ->where('idempotency_key', $key)
+                ->where('status', 'completed')
+                ->count());
+
+            $after = $counts();
+            $this->withSession($session)->postJson($url, ['mode' => 'create_student'], $headers)
+                ->assertOk()->assertExactJson($converted);
+            $this->assertSame($after, $counts(), 'A replay after recovery must not create another student or evidence.');
+        }
+    }
+
     public function test_sales_report_excludes_archived_leads_and_uses_exclusive_overdue_boundary_across_warsaw_dst(): void
     {
         $actor = FoundationSchema::actor();

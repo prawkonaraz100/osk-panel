@@ -1,6 +1,6 @@
 # CRM OSK — rejestr odbioru całego produktu
 
-14 grudnia 2026 · baza 0dcedaef999dced4c83082e23bbd67081163ac9e (#360 scalony) · **NIE WYDAWAĆ**. Ustalenia uzupełniają [audyt sprzedaży](sales-crm-release-audit.md), którego A01–A21 i B1–B9 pozostają w mocy. A19–A20 mają automatyczne dowody w PR #360 (Implementation CI 49339754451 i API Contract Gate 49339754513 SUCCESS na SHA 797af8397bd87f813d93efbc7b99c09fd076a69b); A21 nadal wymaga niezależnego odbioru i podpisanej karty dowodowej. A22 — rozszerzenie transakcyjnych testów A12 — jest w PR #361. Poniższe rozszerzenia to wymagania odbiorowe i propozycje, nie deklaracja gotowości. Brak wdrożeń lub upoważnienia do aktywacji.
+14 grudnia 2026 · baza b7e08961fbe218eac9065b4b5380e117ea04e24b (#361 scalony) · **NIE WYDAWAĆ**. Ustalenia uzupełniają [audyt sprzedaży](sales-crm-release-audit.md), którego A01–A21 i B1–B9 pozostają w mocy. A19–A20 mają automatyczne dowody w PR #360 (Implementation CI 49339754451 i API Contract Gate 49339754513 SUCCESS na SHA 797af8397bd87f813d93efbc7b99c09fd076a69b); A21 nadal wymaga niezależnego odbioru i podpisanej karty dowodowej. A22 — transakcyjne testy rollback A12 dla przejść, zadań i archiwizacji — scalone w PR #361. A12 pozostaje częściowe; PR #362 rozszerza rollback o konwersję i idempotencję. Poniższe rozszerzenia to wymagania odbiorowe i propozycje, nie deklaracja gotowości. Brak wdrożeń lub upoważnienia do aktywacji.
 
 ## Metoda
 
