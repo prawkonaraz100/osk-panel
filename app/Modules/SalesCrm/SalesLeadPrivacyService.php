@@ -348,7 +348,7 @@ final class SalesLeadPrivacyService
         $cutoff = CarbonImmutable::now()->subMonthsNoOverflow((int) $policy->retention_months);
         $query = $this->eligibleQuery($membership['organization_id'], $cutoff);
         $total = (clone $query)->count();
-        $eligible = $query->orderBy('archived_at')->orderBy('id')->limit(100)->get(['id', 'archived_at', 'converted_student_id']);
+        $eligible = $query->orderBy('archived_at')->orderBy('id')->limit(100)->get(['id', 'archived_at', 'converted_student_id', 'version']);
 
         return [
             'enabled' => true,
@@ -360,6 +360,7 @@ final class SalesLeadPrivacyService
                 'lead_id' => (string) $row->id,
                 'archived_at' => (string) $row->archived_at,
                 'converted_student' => $row->converted_student_id !== null,
+                'version' => (int) $row->version,
             ])->all(),
         ];
     }
