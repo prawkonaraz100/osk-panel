@@ -173,13 +173,13 @@ changed_scope:
     acceptance_test: Tests\\Feature\\CalendarImportantDateProjectionCoreTest::test_important_date_filters_and_archived_sources_fail_closed
     status: IMPLEMENTED
 
-  - evidence: specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1context
-    requirement: calendar date ranges and local display use the active organization's IANA timezone rather than the browser device timezone
-    domain_data: organizations.timezone + active membership + calendar.view grant
-    api_use_case: calendar.context.read
-    permission: calendar.view with existing organization, own, assigned_students or assigned_locations scope
-    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue
-    acceptance_test: CalendarEventCoreTest::test_calendar_context_returns_only_the_active_organizations_validated_timezone and Browser resources-calendar.spec.js organization calendar timezone independent of browser timezone
+  - evidence: docs/246-calendar-organization-timezone-a17.md + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1context
+    requirement: every office, instructor and learner calendar surface uses organizations.timezone as its only wall-clock authority; UTC instants are canonical; local date boundaries are half-open; DST gaps and repeated wall times fail closed; ICS exports use the OSK-local requested day range
+    domain_data: organizations.timezone + calendar_events + training_sessions + availability_slots + calendar_waitlist_entries + learner_slot_publications + staff_documents + vehicle_documents
+    api_use_case: calendar.context.read + calendar.events.list + calendar.export.ics + instructor subscription feed + recurring lessons + weekly availability + proposals + waitlist + learner course/booking projections
+    permission: existing calendar.view, calendar.manage.*, training_sessions.create and learner own-course authorization; no new grants or default permission changes
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue + instructor schedule + learner booking workspace
+    acceptance_test: CalendarEventCoreTest organization-local event/ICS range and DST fold; CalendarRecurringDrivingLessonCoreTest non-Warsaw recurring wall time; DrivingScheduleProposalCoreTest non-Warsaw proposal time; CalendarInternalWaitlistTest organization-local preference; CalendarImportantDateProjectionCoreTest local all-day midnight; LearnerBookingScopeCoreTest course picker/upcoming projection in America/Los_Angeles; full office/instructor/learner Chromium E2E and API Contract Gate
     status: IN_PROGRESS
 
   - evidence: docs/48-calendar-main-screen.md
