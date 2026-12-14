@@ -101,7 +101,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
 
         $restored = $privacy->restore($actor['session_id'], $lead['id'], 'operator_review', (string) Str::uuid7(), '"v2"');
         $this->assertNull($restored['archived_at']);
-        $this->assertSame(2, (int) DB::table('sales_leads')->where('id', $lead['id'])->value('version'));
+        $this->assertSame(3, (int) DB::table('sales_leads')->where('id', $lead['id'])->value('version'));
 
         $privacy->archive($actor['session_id'], $lead['id'], 'retention_test', (string) Str::uuid7(), '"v3"');
         DB::table('sales_leads')->where('id', $lead['id'])->update(['archived_at' => now()->subMonths(3)]);
