@@ -97,7 +97,7 @@ final class LearnerBookingRequestService
         $rows=DB::table('learner_booking_requests')->where('organization_id',$actor['organization_id'])
             ->where('student_id',$actor['student_id'])->where('course_enrollment_id',$courseId)
             ->orderByDesc('created_at')->limit(50)->get();
-        return ['items'=>$rows->map(fn ($row) =>$this->present($row))->all()];
+        return ['items'=>$rows->map(fn ($row) => $this->present($row))->all()];
     }
 
     public function withdraw(
@@ -213,7 +213,7 @@ final class LearnerBookingRequestService
         if ($status !== null) {
             $query->where('status', $status);
         }
-        return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn ($row) =>$this->present($row))->all()];
+        return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn ($row) => $this->present($row))->all()];
     }
 
     public function approve(
