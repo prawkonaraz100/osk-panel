@@ -1972,3 +1972,81 @@ test.describe('sales CRM OSK timezone independent of device', () => {
   })
 })
 
+for (const status of [401, 403]) {
+  test(`sales CRM does not offer a read retry after HTTP ${status}`, async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Jan')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Odmowa')
+    await page.getByLabel('E-mail', { exact: true }).fill('denied-' + status + '@example.test')
+    const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+
+    const list = page.getByRole('region', { name: 'Lista leadów' })
+    const leadButton = list.getByRole('button', { name: 'Jan Odmowa', exact: true })
+    await expect(leadButton).toBeVisible()
+    const leadId = (await (await page.request.get('/api/v1/sales/leads')).json()).data
+      .find(lead => lead.email === 'denied-' + status + '@example.test').id
+    const detailPath = '/api/v1/sales/leads/' + leadId
+    await page.route(url => url.pathname === detailPath, async route => {
+      if (route.request().method() !== 'GET') return route.continue()
+      await route.fulfill({
+        status,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Read denied by test fixture.' }),
+      })
+    }, { times: 1 })
+
+    await leadButton.click()
+    const failure = page.getByRole('region', { name: 'Błąd pobierania szczegółów leada' })
+    const expected = status === 401
+      ? 'Sesja wygasła. Zaloguj się ponownie, aby kontynuować.'
+      : 'Nie masz uprawnień do odczytu: szczegółów leada.'
+    await expect(failure.getByRole('alert')).toHaveText(expected)
+    await expect(failure.getByRole('button', { name: 'Ponów pobieranie szczegółów' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toHaveCount(0)
+  })
+}
+
+test('sales CRM retries a failed projection refresh without repeating the confirmed lead write', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  await page.getByLabel('Imię', { exact: true }).fill('Ewa')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('Potwierdzona')
+  await page.getByLabel('E-mail', { exact: true }).fill('projection@example.test')
+
+  let failedListRead = false
+  let writes = 0
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/sales/leads' && request.method() === 'POST') writes++
+  })
+  await page.route(url => url.pathname === '/api/v1/sales/leads', async route => {
+    if (route.request().method() === 'GET' && !failedListRead) {
+      failedListRead = true
+      await route.abort('failed')
+      return
+    }
+    await route.continue()
+  })
+
+  const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  expect((await created).status()).toBe(201)
+  const staleProjection = page.getByTestId('sales-projection-refresh-failed')
+  await expect(staleProjection).toBeVisible()
+  await expect(staleProjection.getByRole('alert')).toContainText('Zmiana została zapisana')
+  await expect(page.getByRole('status')).toContainText('Zapisano lead.')
+  expect(writes).toBe(1)
+
+  const refreshedList = responseFor(page, '/api/v1/sales/leads')
+  await staleProjection.getByRole('button', { name: 'Odśwież widok bez ponawiania zapisu' }).click()
+  expect((await refreshedList).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Ewa Potwierdzona', exact: true })).toBeVisible()
+  await expect(page.getByTestId('sales-projection-refresh-failed')).toHaveCount(0)
+  expect(writes).toBe(1)
+})
