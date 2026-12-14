@@ -722,6 +722,61 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 $this->assertSame('23514', (string) $exception->getCode());
             }
 
+            $makeRequest = function (string $startsAt) use ($slots, $publish, $actor, $course, $learner, $categoryId, $requestService): array {
+                $slot = $slots->create($actor['session_id'], [
+                    'instructor_id' => $course['instructor_id'],
+                    'starts_at' => $startsAt,
+                    'ends_at' => CarbonImmutable::parse($startsAt)->addHour()->toIso8601String(),
+                ], (string) Str::uuid7());
+                $publication = $publish->publish(
+                    $actor['session_id'], $slot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+                $receipt = $requestService->submit(
+                    $learner['session_id'], $learner['framework_id'], $course['id'],
+                    $publication['id'], $slot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+
+                return ['slot' => $slot, 'publication' => $publication, 'receipt' => $receipt];
+            };
+
+            $withdrawal = $makeRequest('2026-10-25T14:00:00+02:00');
+            $withdrawKey = (string) Str::uuid7();
+            $withdrawn = $requestService->withdraw(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+                $withdrawal['receipt']['id'], 1, $withdrawKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('withdrawn', $withdrawn['status']);
+            $this->assertSame($withdrawn, $requestService->withdraw(
+                $learner['session_id'], $learner['framework_id'], $course['id'],
+                $withdrawal['receipt']['id'], 1, $withdrawKey, (string) Str::uuid7(),
+            ));
+            $this->assertDatabaseHas('availability_slots', ['id' => $withdrawal['slot']['id'], 'status' => 'available', 'version' => 1]);
+
+            $rejection = $makeRequest('2026-10-25T16:00:00+02:00');
+            $rejectKey = (string) Str::uuid7();
+            $rejected = $requestService->reject(
+                $actor['session_id'], $rejection['receipt']['id'], 1, 'Biuro nie może przyjąć tego terminu.',
+                $rejectKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('rejected', $rejected['status']);
+            $this->assertSame($rejected, $requestService->reject(
+                $actor['session_id'], $rejection['receipt']['id'], 1, 'Biuro nie może przyjąć tego terminu.',
+                $rejectKey, (string) Str::uuid7(),
+            ));
+            $this->assertDatabaseHas('availability_slots', ['id' => $rejection['slot']['id'], 'status' => 'available', 'version' => 1]);
+
+            $stale = $makeRequest('2026-10-25T18:00:00+02:00');
+            DB::table('learner_slot_publications')->where('id', $stale['publication']['id'])->update(['withdrawn_at' => now()]);
+            $conflictKey = (string) Str::uuid7();
+            $conflict = $requestService->approve(
+                $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
+            );
+            $this->assertSame('conflict', $conflict['status']);
+            $this->assertSame($conflict, $requestService->approve(
+                $actor['session_id'], $stale['receipt']['id'], 1, $conflictKey, (string) Str::uuid7(),
+            ));
+            $this->assertDatabaseHas('availability_slots', ['id' => $stale['slot']['id'], 'status' => 'available', 'version' => 1]);
+
             DB::table('auth_sessions')->where('id', $learner['session_id'])->update(['revoked_at' => now()]);
             try {
                 $service->book($learner['session_id'], $learner['framework_id'], $course['id'], (string) $publication['id'], $slot['id'], 1, $key, (string) Str::uuid7());
