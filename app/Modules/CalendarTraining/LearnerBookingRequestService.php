@@ -193,6 +193,16 @@ final class LearnerBookingRequestService
                         $vehicleId,
                         $locationId,
                     );
+                    DB::table('students')->where('organization_id', $membership['organization_id'])
+                        ->where('id', $request->student_id)->lockForUpdate()->first();
+                    DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
+                        ->where('id', $request->course_enrollment_id)->lockForUpdate()->first();
+                    $account = DB::table('student_learning_accounts')->where('organization_id', $membership['organization_id'])
+                        ->where('id', $request->submitted_by_learner_account_id)->lockForUpdate()->first();
+                    if ($account !== null) {
+                        DB::table('users')->where('id', $request->submitted_by_user_id)->lockForUpdate()->first();
+                        DB::table('auth_login_identifiers')->where('id', $account->auth_login_identifier_id)->lockForUpdate()->first();
+                    }
 
                     $eligible = $slot !== null
                         && $publication !== null
@@ -323,6 +333,19 @@ final class LearnerBookingRequestService
 
         $courseCategory = DB::table('course_enrollments')->where('organization_id', $request->organization_id)->where('id', $request->course_enrollment_id)->value('driving_category_id');
         if ((string) $courseCategory !== (string) $publication->driving_category_id) {
+            return false;
+        }
+        $category = DB::table('driving_categories')
+            ->where('id', $publication->driving_category_id)
+            ->where('active', true)
+            ->where(function ($query) use ($slot): void {
+                $query->whereNull('valid_from')->orWhere('valid_from', '<=', substr((string) $slot->starts_at, 0, 10));
+            })
+            ->where(function ($query) use ($slot): void {
+                $query->whereNull('valid_to')->orWhere('valid_to', '>=', substr((string) $slot->ends_at, 0, 10));
+            })
+            ->exists();
+        if (! $category) {
             return false;
         }
 
