@@ -139,6 +139,18 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(offer.getByRole('button', { name: 'Wyślij wniosek do OSK' })).toBeEnabled()
 
   page.on('dialog', dialog => dialog.accept())
+  const legacyBookPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/book'
+  const legacyBookCsrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const directBookingBlocked = await page.request.post(legacyBookPath, {
+    headers: {
+      'X-CSRF-TOKEN': legacyBookCsrf,
+      'If-Match': '"v1"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { publication_id: fixture.publication_id },
+  })
+  expect(directBookingBlocked.status()).toBe(422)
+
   const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
   const submittedResponse = responseFor(page, requestPath, 'POST')
   await offer.getByRole('button', { name: 'Wyślij wniosek do OSK' }).click()
