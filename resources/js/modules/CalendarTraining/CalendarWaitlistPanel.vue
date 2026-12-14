@@ -88,10 +88,16 @@ async function saveEntry(): Promise<void> {
   error.value = ''
   notice.value = ''
   try {
+    const preferredFromUtc = preferredFrom.value ? warsawInstant(preferredFrom.value, props.timezone) : null
+    const preferredUntilUtc = preferredUntil.value ? warsawInstant(preferredUntil.value, props.timezone) : null
+    if ((preferredFrom.value && !preferredFromUtc) || (preferredUntil.value && !preferredUntilUtc)) {
+      error.value = 'Wybierz jednoznaczne godziny w strefie czasowej OSK; godziny nieistniejące lub powtarzające się podczas zmiany czasu są niedozwolone.'
+      return
+    }
     const payload = {
       student_id: studentId.value,
-      preferred_from: preferredFrom.value ? warsawInstant(preferredFrom.value, props.timezone) : null,
-      preferred_until: preferredUntil.value ? warsawInstant(preferredUntil.value, props.timezone) : null,
+      preferred_from: preferredFromUtc,
+      preferred_until: preferredUntilUtc,
       note: note.value.trim() || null,
     }
     await api(editingId.value ? `/api/v1/calendar/waitlist/${editingId.value}` : '/api/v1/calendar/waitlist', {
