@@ -299,3 +299,25 @@ paths:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /calendar/learner-booking-requests/{requestId}/approve:
+    post:
+      tags: [Calendar]
+      operationId: officeLearnerBookingRequestApprove
+      x-requirement-id: learner.booking_request.approve
+      x-permission: learner_booking_requests.review
+      description: Revalidates exact live publication, slot version, course eligibility and shared resource conflicts under canonical locks; approval and canonical booking claims commit atomically.
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      responses:
+        '200':
+          description: Approved booking or conflict transition with incremented request version
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
