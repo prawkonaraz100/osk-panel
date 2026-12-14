@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -23,8 +24,10 @@ final class RecurringDrivingLessonSeriesService
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
         $zone = CalendarOrganizationTimezone::forOrganization($organizationId);
         try {
-            $start = CarbonImmutable::parse($input['starts_at'])->setTimezone($zone);
-            $end = CarbonImmutable::parse($input['ends_at'])->setTimezone($zone);
+            $startUtc = OrganizationLocalDateTime::toUtc($input['starts_at'], $zone);
+            $endUtc = OrganizationLocalDateTime::toUtc($input['ends_at'], $zone);
+            $start = CarbonImmutable::parse((string) $startUtc)->setTimezone($zone);
+            $end = CarbonImmutable::parse((string) $endUtc)->setTimezone($zone);
         } catch (\Throwable) {
             throw ResourceDomainException::rule('Recurring lesson dates must be valid date-time values.');
         }
@@ -45,8 +48,8 @@ final class RecurringDrivingLessonSeriesService
                 if ($occurrenceStart->format('H:i') !== $start->format('H:i')
                     || $occurrenceEnd->format('H:i') !== $end->format('H:i')
                     || $occurrenceStart->toDateString() !== $occurrenceEnd->toDateString()
-                    || ! CalendarOrganizationTimezone::isUniqueLocalMinute($occurrenceStart, $zone)
-                    || ! CalendarOrganizationTimezone::isUniqueLocalMinute($occurrenceEnd, $zone)
+                    || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart->toDateTimeImmutable(), $zone)
+                    || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd->toDateTimeImmutable(), $zone)
                     || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $duration) {
                     throw ResourceDomainException::rule('A weekly occurrence falls on an invalid local time or daylight-saving boundary; schedule that date separately.');
                 }
