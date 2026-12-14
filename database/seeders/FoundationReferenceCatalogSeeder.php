@@ -28,6 +28,14 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'sales_lead.assigned' => 'resources.lifecycle.v1',
         'sales_lead.status_changed' => 'resources.lifecycle.v1',
         'sales_lead.converted' => 'resources.lifecycle.v1',
+        'sales_lead.privacy_policy_updated' => 'sales.crm.privacy.v1',
+        'sales_lead.archived' => 'sales.crm.privacy.v1',
+        'sales_lead.restored' => 'sales.crm.privacy.v1',
+        'sales_lead.marketing_consent_granted' => 'sales.crm.privacy.v1',
+        'sales_lead.marketing_consent_revoked' => 'sales.crm.privacy.v1',
+        'sales_lead.privacy_hold_created' => 'sales.crm.privacy.v1',
+        'sales_lead.privacy_hold_released' => 'sales.crm.privacy.v1',
+        'sales_lead.anonymized' => 'sales.crm.privacy.v1',
         'sales_lead_task.created' => 'resources.lifecycle.v1',
         'sales_lead_task.completed' => 'resources.lifecycle.v1',
         'sales_lead_task.cancelled' => 'resources.lifecycle.v1',
@@ -108,17 +116,16 @@ final class FoundationReferenceCatalogSeeder extends Seeder
             }
 
             foreach (self::AUDIT_POLICIES as $action => $validator) {
-                DB::table('audit_action_policy_revisions')->updateOrInsert(
-                    ['action' => $action, 'policy_version' => 1],
-                    [
-                        'payload_validator_code' => $validator,
-                        'before_payload_requirement' => 'required',
-                        'after_payload_requirement' => 'required',
-                        'reason_requirement' => 'optional',
-                        'policy_hash' => hash('sha256', $action.'|1|'.$validator),
-                        'created_at' => now(),
-                    ],
-                );
+                DB::table('audit_action_policy_revisions')->insertOrIgnore([
+                    'action' => $action,
+                    'policy_version' => 1,
+                    'payload_validator_code' => $validator,
+                    'before_payload_requirement' => 'required',
+                    'after_payload_requirement' => 'required',
+                    'reason_requirement' => 'optional',
+                    'policy_hash' => hash('sha256', $action.'|1|'.$validator),
+                    'created_at' => now(),
+                ]);
                 DB::table('audit_action_policy_currents')->updateOrInsert(
                     ['action' => $action],
                     ['policy_version' => 1, 'updated_at' => now()],

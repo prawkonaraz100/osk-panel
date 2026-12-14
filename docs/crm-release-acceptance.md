@@ -20,7 +20,7 @@ CRM OSK jest procesem obejmującym co najmniej:
 
 | Obszar | Główne dowody repozytorium | Co nadal wymaga odbioru |
 |---|---|---|
-| Leady, konwersja, zadania, historia | `SalesCrmLeadsApiCoreTest.php`, `sales-crm.spec.js`, PR #354 | A15/A16, A19–A21 i decyzje B1–B5 |
+| Leady, konwersja, zadania, historia | `SalesCrmLeadsApiCoreTest.php`, `sales-crm.spec.js`, PR #354 | A15/A16 realizowane w PR #356; A19–A21 i pozostałe decyzje właścicielskie nadal wymagają odbioru |
 | Kursanci i kursy | `StudentsCoursesCoreTest.php`, `organization-student-course.spec.js` | Próba całego procesu przez operatora i sprawdzenie uprawnień w docelowych rolach |
 | Postępy | `StudentProgressCoreTest.php`, `StudentProgressAuthorityContractTest.php` | Odbiór projekcji dla rzeczywistej konfiguracji konta i kategorii |
 | Szkolenie | `TrainingSessionCoreTest.php`, scenariusze kursanta i kalendarza | Spójny odbiór plan → obecność → zakończenie → kredyt godzin |
@@ -43,10 +43,10 @@ Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar 
 
 | Blokada | Stan |
 |---|---|
-| A15 archiwizacja i retencja leadów | Wymaga B2. Do czasu decyzji nie wdrażać kasowania ani okresów retencji z domysłu. |
-| A16 zgody marketingowe | Wymaga B2 i zatwierdzonych treści/celów. Brak zgody pozostaje brakiem zgody. |
+| A15 archiwizacja i retencja leadów | W realizacji PR #356: polityka per OSK, brak okresu domyślnego, jawny podgląd, holdy, otwarte zadania i anonimizacja bez kasowania dowodów. |
+| A16 zgody marketingowe | W realizacji PR #356: jawne zgody per cel/kanał/wersję, append-only wycofanie i default-deny. Brak wysyłki wiadomości. |
 | B1 nadawanie i cofanie uprawnień CRM | Wymaga jawnej decyzji; default deny pozostaje. |
-| B2 retencja, anonimizacja, zgody i wstrzymanie usuwania | Wymaga zatwierdzenia przez właściciela i osobę odpowiedzialną za ochronę danych. |
+| B2 retencja, anonimizacja, zgody i wstrzymanie usuwania | Decyzja nadzorcy 14.12.2026: realizować A15/A16 z konfigurowalną retencją per OSK bez wartości domyślnej, audytowaną anonimizacją, ochroną dokumentów formalnych i default-deny marketing. Wdrożenie i walidacja w PR #356. |
 | B3 notatki | Wymaga decyzji o zakresie, widoczności i retencji. |
 | B4 konwersja i dopasowania bez zgodnego kontaktu | Nie scalać automatycznie. |
 | B5 demo | Brak zgody na zasilenie demo; testy wyłącznie na danych syntetycznych. |

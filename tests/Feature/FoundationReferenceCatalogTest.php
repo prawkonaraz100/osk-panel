@@ -74,7 +74,24 @@ final class FoundationReferenceCatalogTest extends TestCase
             ->where('permission_code', 'students.view')
             ->where('scope_code', 'assigned_students')
             ->exists());
-        $this->assertSame(99, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(107, DB::table('audit_action_policy_currents')->count());
+        foreach ([
+            'sales_lead.privacy_policy_updated',
+            'sales_lead.archived',
+            'sales_lead.restored',
+            'sales_lead.marketing_consent_granted',
+            'sales_lead.marketing_consent_revoked',
+            'sales_lead.privacy_hold_created',
+            'sales_lead.privacy_hold_released',
+            'sales_lead.anonymized',
+        ] as $action) {
+            $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
+            $policy = DB::table('audit_action_policy_revisions')->where('action', $action)->where('policy_version', 1)->firstOrFail();
+            $this->assertSame('sales.crm.privacy.v1', $policy->payload_validator_code);
+            $this->assertSame('required', $policy->before_payload_requirement);
+            $this->assertSame('required', $policy->after_payload_requirement);
+            $this->assertSame(hash('sha256', $action.'|1|sales.crm.privacy.v1'), $policy->policy_hash);
+        }
         foreach ([
             'sales_lead.created',
             'sales_lead.updated',
@@ -158,6 +175,6 @@ final class FoundationReferenceCatalogTest extends TestCase
         app(FoundationReferenceCatalogSeeder::class)->run();
 
         $this->assertSame(4, DB::table('data_scopes')->count());
-        $this->assertSame(99, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(107, DB::table('audit_action_policy_currents')->count());
     }
 }

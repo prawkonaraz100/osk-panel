@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "8062e8b304f45d44274a082b1bbb85e71206d0d9",
+  "helper_git_blob": "1bd06720a99119dc029741d5863c55b3956caf7f",
+  "stage5_root": "database/migrations/stage5/sales-crm-privacy",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-PRIVACY",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/sales-crm-privacy/preflight/S5CRM-PRIVACY/2026_12_14_000010_preflight_sales_crm_privacy.php",
+      "migration_name": "2026_12_14_000010_preflight_sales_crm_privacy",
+      "file_git_blob": "fa3f3710779c4d0242fd66cc5c2215e4e3e4ac4e",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-PRIVACY",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/sales-crm-privacy/expand/S5CRM-PRIVACY/2026_12_14_000020_expand_sales_crm_privacy.php",
+      "migration_name": "2026_12_14_000020_expand_sales_crm_privacy",
+      "file_git_blob": "4426c65c7403fa48b9f51b0bf4a355a2d611f6ec",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-PRIVACY",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/sales-crm-privacy/validate/S5CRM-PRIVACY/2026_12_14_000030_validate_sales_crm_privacy.php",
+      "migration_name": "2026_12_14_000030_validate_sales_crm_privacy",
+      "file_git_blob": "6262809acf22b29dc748606271dd91856f37f1ff",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

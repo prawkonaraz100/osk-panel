@@ -15,6 +15,12 @@ type Candidate = { id: string; first_name: string; last_name: string; archived: 
 type Member = { id: string; label: string }
 type Location = { id: string; name: string; archived_at: string | null }
 type DrivingCategory = { id: string; code: string; label: string; active: boolean }
+type ConsentChannel = 'phone' | 'email' | 'sms'
+type ConsentEvent = { id: string; channel: ConsentChannel; status: 'granted' | 'revoked'; wording_version: string; source: string; recorded_at: string; revoked_at: string | null; actor_membership_id: string | null }
+type ConsentProjection = { current: Partial<Record<ConsentChannel, { granted: boolean; wording_version: string; evidence_recorded_at: string }>>; history: ConsentEvent[] }
+type PrivacyPolicy = { retention_months: number | null; policy_reference: string | null; policy_version: number; effective_at: string | null; enabled: boolean }
+type RetentionPreview = { enabled: boolean; policy_version: number; retention_months?: number; cutoff_at?: string; eligible_count: number; eligible: Array<{ lead_id: string; archived_at: string; converted_student: boolean; version: number }> }
+type ArchivedLead = { id: string; first_name: string; last_name: string; status: string; archived_at: string; version: number; anonymized: boolean; converted_student: boolean }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
@@ -22,6 +28,7 @@ const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost'
 const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const taskStatusLabels: Record<string, string> = { open: 'Otwarte', completed: 'Wykonane', cancelled: 'Anulowane' }
+const consentChannels: ConsentChannel[] = ['phone', 'email', 'sms']
 const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_interested: 'Brak zainteresowania', price: 'Cena', schedule: 'Termin', unreachable: 'Brak kontaktu', other: 'Inny', duplicate_enquiry: 'Powtórne zapytanie', requested_no_contact: 'Prośba o brak kontaktu', new_information: 'Nowe informacje', operator_reopened: 'Wznowienie przez pracownika' }
 const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
@@ -57,6 +64,21 @@ const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferre
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
 const base = '/api/v1/sales/leads'
+const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
+const consentError = ref('')
+const consentLoading = ref(false)
+const consentWordingVersion = ref('marketing-pl-2026-01')
+const consentSourceCode = ref('signed_form')
+const privacyPolicy = ref<PrivacyPolicy>({ retention_months: null, policy_reference: null, policy_version: 0, effective_at: null, enabled: false })
+const privacyPolicyEtag = ref('"v0"')
+const policyRetentionMonths = ref('')
+const policyReference = ref('')
+const policyEffectiveAt = ref('')
+const policyError = ref('')
+const retentionPreview = ref<RetentionPreview | null>(null)
+const retentionPreviewError = ref('')
+const archivedLeads = ref<ArchivedLead[]>([])
+const archivedLeadsError = ref('')
 const eligible = computed(() => selected.value !== null && ['new', 'contacted', 'qualified', 'offer_sent'].includes(selected.value.status))
 const canConvert = computed(() => can('sales_leads.convert') && eligible.value)
 let command: { signature: string; key: string } | null = null
@@ -303,7 +325,21 @@ async function refreshDetail(id: string): Promise<void> {
   tasksLoaded.value = false
   tasks.value = []
   taskError.value = null
+  consentProjection.value = { current: {}, history: [] }
+  consentError.value = ''
   await loadTasks(id)
+  await loadConsentHistory(id)
+}
+async function loadConsentHistory(id: string): Promise<void> {
+  consentLoading.value = true
+  consentError.value = ''
+  try {
+    consentProjection.value = (await api<ConsentProjection>(base + '/' + id + '/marketing-consents')).data
+  } catch (caught: unknown) {
+    consentError.value = fail(caught)
+  } finally {
+    consentLoading.value = false
+  }
 }
 async function loadTasks(id: string): Promise<void> {
   if (!can('sales_lead_tasks.view')) return
@@ -318,6 +354,124 @@ async function retryTasks(): Promise<void> {
   if (busy.value || !lead || !taskError.value?.retryable) return
   busy.value = true
   try { await loadTasks(lead.id) } finally { busy.value = false }
+}
+async function retryConsentHistory(): Promise<void> {
+  const lead = selected.value
+  if (busy.value || !lead) return
+  await loadConsentHistory(lead.id)
+}
+function changeMarketingConsent(channel: ConsentChannel, grant: boolean): void {
+  void run(async () => {
+    const lead = selected.value
+    if (!lead) return
+    if (grant && (!consentWordingVersion.value.trim() || !consentSourceCode.value.trim())) {
+      throw new Error('Wersja treści i źródło zgody są wymagane.')
+    }
+    await api(base + '/' + lead.id + '/marketing-consents' + (grant ? '' : '/revoke'), {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({
+        purpose: 'marketing',
+        channel,
+        ...(grant ? { wording_version: consentWordingVersion.value.trim() } : {}),
+        source_code: consentSourceCode.value.trim() || 'operator_withdrawal',
+      }),
+    })
+    await loadConsentHistory(lead.id)
+    notice.value = grant ? 'Zapisano jawną zgodę marketingową.' : 'Zapisano wycofanie zgody marketingowej.'
+  })
+}
+async function loadPrivacyPolicy(): Promise<void> {
+  if (!can('sales_leads.privacy.manage')) return
+  policyError.value = ''
+  try {
+    const result = await api<PrivacyPolicy>('/api/v1/sales/privacy-policy')
+    privacyPolicy.value = result.data
+    privacyPolicyEtag.value = result.etag ?? '"v0"'
+    policyRetentionMonths.value = result.data.retention_months === null ? '' : String(result.data.retention_months)
+    policyReference.value = result.data.policy_reference ?? ''
+    policyEffectiveAt.value = result.data.effective_at ? new Date(result.data.effective_at).toISOString().slice(0, 16) : ''
+  } catch (caught: unknown) {
+    policyError.value = fail(caught)
+  }
+}
+function savePrivacyPolicy(): void {
+  void run(async () => {
+    const retentionInput = String(policyRetentionMonths.value).trim()
+    const months = retentionInput === '' ? null : Number(retentionInput)
+    const result = await api<PrivacyPolicy>('/api/v1/sales/privacy-policy', {
+      method: 'PUT',
+      headers: { 'If-Match': privacyPolicyEtag.value },
+      body: JSON.stringify({
+        retention_months: months,
+        policy_reference: months === null ? null : policyReference.value.trim(),
+        effective_at: months === null || !policyEffectiveAt.value ? null : new Date(policyEffectiveAt.value).toISOString(),
+      }),
+    })
+    privacyPolicy.value = result.data
+    privacyPolicyEtag.value = result.etag ?? privacyPolicyEtag.value
+    retentionPreview.value = null
+    notice.value = 'Zapisano politykę retencji tej szkoły.'
+  })
+}
+async function loadRetentionPreview(): Promise<void> {
+  retentionPreviewError.value = ''
+  try {
+    retentionPreview.value = (await api<RetentionPreview>('/api/v1/sales/retention/preview')).data
+  } catch (caught: unknown) {
+    retentionPreviewError.value = fail(caught)
+  }
+}
+async function loadArchivedLeads(): Promise<void> {
+  if (!can('sales_leads.archive')) return
+  archivedLeadsError.value = ''
+  try {
+    archivedLeads.value = (await api<{ data: ArchivedLead[]; total: number }>('/api/v1/sales/archived-leads')).data.data
+  } catch (caught: unknown) {
+    archivedLeadsError.value = fail(caught)
+  }
+}
+function anonymizeEligibleLead(leadId: string, version: number): void {
+  if (!window.confirm('Anonimizacja jest nieodwracalna dla danych kontaktowych leada. Dokumenty formalne i dane kursanta pozostają bez zmian. Kontynuować?')) return
+  void run(async () => {
+    await api(base + '/' + leadId + '/anonymize', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({ confirmation: 'ANONYMIZE', reason_code: 'retention_elapsed', expected_version: version }),
+    })
+    await loadRetentionPreview()
+    await loadArchivedLeads()
+    notice.value = 'Zanonimizowano dane leada; dowody i dokumentacja formalna pozostały zachowane.'
+  })
+}
+function restoreEligibleLead(leadId: string, version: number): void {
+  void run(async () => {
+    await api(base + '/' + leadId + '/restore', {
+      method: 'POST',
+      idempotent: true,
+      headers: { 'If-Match': '"v' + version + '"' },
+      body: JSON.stringify({ reason_code: 'retention_review_restore' }),
+    })
+    await loadRetentionPreview()
+    await loadArchivedLeads()
+    notice.value = 'Przywrócono lead.'
+  })
+}
+function archiveSelectedLead(): void {
+  const lead = selected.value
+  if (!lead || !window.confirm('Zarchiwizować ten lead? Można go później przywrócić.')) return
+  void run(async () => {
+    await api(base + '/' + lead.id + '/archive', {
+      method: 'POST',
+      idempotent: true,
+      headers: { 'If-Match': '"v' + lead.version + '"' },
+      body: JSON.stringify({ reason_code: 'operator_archived' }),
+    })
+    selected.value = null
+    await load()
+    await loadArchivedLeads()
+    notice.value = 'Zarchiwizowano lead. Rekord i historia nie zostały usunięte.'
+  })
 }
 function openQueuedLead(lead: LeadSelection): void {
   if (busy.value) return
@@ -557,6 +711,8 @@ onMounted(() => {
     now.value = serverAsOfEpoch + Math.max(0, performance.now() - serverAsOfMonotonic)
   }, 60_000)
   void run(load)
+  void loadPrivacyPolicy()
+  void loadArchivedLeads()
 })
 const lookupNames = {
   categories: 'Kategorie prawa jazdy',
@@ -670,6 +826,163 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         Nie masz uprawnień do CRM tej szkoły.
       </p>
       <template v-else>
+        <section
+          v-if="can('sales_leads.privacy.manage')"
+          class="sales-card"
+          aria-label="Polityka retencji leadów"
+        >
+          <h2>Retencja i anonimizacja leadów</h2>
+          <p>
+            Brak ustawionego okresu oznacza wyłączenie anonimizacji z retencji. Ten proces nie usuwa
+            dokumentów formalnych ani danych kursantów.
+          </p>
+          <form
+            class="sales-fields"
+            @submit.prevent="savePrivacyPolicy"
+          >
+            <label>
+              Okres retencji (miesiące; puste = wyłączone)
+              <input
+                v-model="policyRetentionMonths"
+                type="number"
+                min="1"
+                max="120"
+                inputmode="numeric"
+              >
+            </label>
+            <label>
+              Referencja polityki OSK
+              <input
+                v-model="policyReference"
+                type="text"
+                maxlength="160"
+                :disabled="policyRetentionMonths === ''"
+              >
+            </label>
+            <label>
+              Obowiązuje od
+              <input
+                v-model="policyEffectiveAt"
+                type="datetime-local"
+                :disabled="policyRetentionMonths === ''"
+              >
+            </label>
+            <button
+              type="submit"
+              class="button primary"
+              :disabled="busy"
+            >
+              Zapisz politykę
+            </button>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="loadPrivacyPolicy"
+            >
+              Odśwież politykę
+            </button>
+          </form>
+          <p
+            v-if="policyError"
+            role="alert"
+            class="notice error"
+          >
+            {{ policyError }}
+          </p>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy || !privacyPolicy.enabled"
+            @click="loadRetentionPreview"
+          >
+            Podgląd rekordów do anonimizacji
+          </button>
+          <p
+            v-if="retentionPreviewError"
+            role="alert"
+            class="notice error"
+          >
+            {{ retentionPreviewError }}
+          </p>
+          <template v-if="retentionPreview">
+            <p aria-live="polite">
+              Kwalifikujące się leady: {{ retentionPreview.eligible_count }}. Podgląd nie zawiera danych kontaktowych.
+            </p>
+            <ul>
+              <li
+                v-for="item in retentionPreview.eligible"
+                :key="item.lead_id"
+              >
+                {{ item.lead_id }} — archiwizacja: {{ formatDateTime(item.archived_at) }}
+                <span v-if="item.converted_student"> · powiązany kursant pozostaje bez zmian</span>
+                <button
+                  v-if="can('sales_leads.archive')"
+                  type="button"
+                  class="button ghost"
+                  :disabled="busy"
+                  @click="restoreEligibleLead(item.lead_id, item.version)"
+                >
+                  Przywróć lead
+                </button>
+                <button
+                  type="button"
+                  class="button danger"
+                  :disabled="busy"
+                  @click="anonymizeEligibleLead(item.lead_id, item.version)"
+                >
+                  Anonimizuj
+                </button>
+              </li>
+            </ul>
+          </template>
+        </section>
+        <section
+          v-if="can('sales_leads.archive')"
+          class="sales-card"
+          aria-label="Archiwum leadów"
+        >
+          <h2>Archiwum leadów</h2>
+          <p>
+            Archiwizacja jest odwracalna. Anonimizowanych rekordów nie można przywrócić.
+          </p>
+          <p
+            v-if="archivedLeadsError"
+            role="alert"
+            class="notice error"
+          >
+            {{ archivedLeadsError }}
+          </p>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="loadArchivedLeads"
+          >
+            Odśwież archiwum
+          </button>
+          <p v-if="!archivedLeadsError && archivedLeads.length === 0">
+            Brak zarchiwizowanych leadów.
+          </p>
+          <ul>
+            <li
+              v-for="lead in archivedLeads"
+              :key="lead.id"
+            >
+              {{ lead.first_name }} {{ lead.last_name }} · {{ formatDateTime(lead.archived_at) }}
+              <span v-if="lead.anonymized"> · zanonimizowany</span>
+              <button
+                v-if="!lead.anonymized"
+                type="button"
+                class="button ghost"
+                :disabled="busy"
+                @click="restoreEligibleLead(lead.id, lead.version)"
+              >
+                Przywróć
+              </button>
+            </li>
+          </ul>
+        </section>
         <button
           v-if="can('sales_lead_tasks.view')"
           type="button"
@@ -755,6 +1068,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         </div>
         <form
           class="sales-fields"
+          data-testid="sales-lead-filters"
           @submit.prevent="search"
         >
           <label>
@@ -766,7 +1080,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           </label>
           <label>
             Etap
-            <select v-model="filter">
+            <select
+              v-model="filter"
+              data-testid="sales-lead-status-filter"
+            >
               <option value="">
                 Wszystkie
               </option>
@@ -1444,6 +1761,111 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             :editable="can('sales_leads.edit')"
             @record="mutate('contacts', $event)"
           />
+          <section
+            aria-label="Zgody marketingowe"
+            class="sales-card"
+          >
+            <h3>Zgody marketingowe</h3>
+            <p>
+              Brak zgody oznacza brak zgody. Sam kontakt lub zapytanie o kurs nie stanowi zgody.
+              Ten moduł nie wysyła wiadomości.
+            </p>
+            <p
+              v-if="consentError"
+              role="alert"
+              class="notice error"
+            >
+              {{ consentError }}
+            </p>
+            <button
+              v-if="consentError"
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="retryConsentHistory"
+            >
+              Ponów odczyt zgód
+            </button>
+            <p v-else-if="consentLoading">
+              Ładowanie historii zgód…
+            </p>
+            <ul v-else>
+              <li
+                v-for="channel in consentChannels"
+                :key="channel"
+              >
+                {{ contactChannelLabels[channel] }}:
+                <strong>{{ consentProjection.current[channel]?.granted ? 'Zgoda udzielona' : 'Brak zgody' }}</strong>
+                <span v-if="consentProjection.current[channel]?.wording_version">
+                  · wersja {{ consentProjection.current[channel]?.wording_version }}
+                </span>
+                <button
+                  v-if="can('sales_leads.consent.manage') && !consentProjection.current[channel]?.granted"
+                  type="button"
+                  class="button ghost"
+                  :disabled="busy"
+                  @click="changeMarketingConsent(channel, true)"
+                >
+                  Zapisz zgodę
+                </button>
+                <button
+                  v-if="can('sales_leads.consent.manage') && consentProjection.current[channel]?.granted"
+                  type="button"
+                  class="button ghost"
+                  :disabled="busy"
+                  @click="changeMarketingConsent(channel, false)"
+                >
+                  Wycofaj zgodę
+                </button>
+              </li>
+            </ul>
+            <div
+              v-if="can('sales_leads.consent.manage')"
+              class="sales-fields"
+            >
+              <label>
+                Wersja treści zgody
+                <input
+                  v-model="consentWordingVersion"
+                  maxlength="64"
+                >
+              </label>
+              <label>
+                Źródło dowodu
+                <input
+                  v-model="consentSourceCode"
+                  maxlength="40"
+                >
+              </label>
+            </div>
+            <ol>
+              <li
+                v-for="event in consentProjection.history"
+                :key="event.id"
+              >
+                {{ contactChannelLabels[event.channel] }} — {{ event.status === 'granted' ? 'udzielona' : 'wycofana' }}
+                · {{ event.wording_version }} · {{ event.source }} · {{ formatDateTime(event.recorded_at) }}
+              </li>
+            </ol>
+          </section>
+          <section
+            v-if="can('sales_leads.archive')"
+            aria-label="Archiwizacja leadu"
+            class="sales-card"
+          >
+            <h3>Archiwizacja</h3>
+            <p>
+              Archiwizacja nie usuwa rekordu ani historii. Można ją odwrócić z podglądu retencji.
+            </p>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="archiveSelectedLead"
+            >
+              Archiwizuj lead
+            </button>
+          </section>
           <section aria-label="Historia aktywności">
             <h3>
               Historia aktywności

@@ -1,0 +1,223 @@
+paths:
+  /sales/archived-leads:
+    get:
+      tags: [SalesCRM]
+      operationId: salesArchivedLeadsList
+      x-requirement-id: sales.leads.archived.list
+      x-permission: sales_leads.archive
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Tenant-scoped archived lead register for reversible restoration }
+        '403': { description: Current archive grant required }
+  /sales/privacy-policy:
+    get:
+      tags: [SalesCRM]
+      operationId: salesPrivacyPolicyGet
+      x-requirement-id: sales.privacy.policy.get
+      x-permission: sales_leads.privacy.manage
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Organization retention policy; null retention disables retention execution
+        '403': { description: Current privacy management grant required }
+    put:
+      tags: [SalesCRM]
+      operationId: salesPrivacyPolicyUpdate
+      x-requirement-id: sales.privacy.policy.update
+      x-permission: sales_leads.privacy.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [retention_months]
+              properties:
+                retention_months: { type: [integer, 'null'], minimum: 1, maximum: 120 }
+                policy_reference: { type: [string, 'null'], maxLength: 160 }
+                effective_at: { type: [string, 'null'], format: date-time }
+      responses:
+        '200': { description: Updated organization policy and incremented policy version }
+        '409': { description: Policy version changed }
+        '422': { description: Invalid or incomplete policy }
+  /sales/retention/preview:
+    get:
+      tags: [SalesCRM]
+      operationId: salesRetentionPreview
+      x-requirement-id: sales.privacy.retention.preview
+      x-permission: sales_leads.privacy.manage
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Read-only list/count of archived leads eligible for anonymization; no PII in projection }
+        '403': { description: Current privacy management grant required }
+  /sales/leads/{leadId}/archive:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadArchive
+      x-requirement-id: sales.lead.archive
+      x-permission: sales_leads.archive
+      x-runtime-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: { type: string, maxLength: 40 }
+      responses:
+        '200': { description: Lead archived without deleting the record }
+        '403': { description: Current archive grant required }
+        '409': { description: Stale version or already archived }
+  /sales/leads/{leadId}/restore:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadRestore
+      x-requirement-id: sales.lead.restore
+      x-permission: sales_leads.archive
+      x-runtime-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: { type: string, maxLength: 40 }
+      responses:
+        '200': { description: Lead restored without recreating evidence }
+        '403': { description: Current archive grant required }
+        '409': { description: Stale version or lead is not restorable }
+  /sales/leads/{leadId}/marketing-consents:
+    parameters:
+      - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [SalesCRM]
+      operationId: salesLeadMarketingConsentsList
+      x-requirement-id: sales.lead.marketing-consents.list
+      x-permission: sales_leads.view
+      x-runtime-status: implemented
+      responses:
+        '200': { description: Append-only marketing consent history and latest state by channel; absence means no consent }
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadMarketingConsentGrant
+      x-requirement-id: sales.lead.marketing-consent.grant
+      x-permission: sales_leads.consent.manage
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, channel, wording_version, source_code]
+              properties:
+                purpose: { const: marketing }
+                channel: { type: string, enum: [phone, email, sms] }
+                wording_version: { type: string, maxLength: 64 }
+                source_code: { type: string, maxLength: 40 }
+      responses:
+        '201': { description: Explicit marketing consent evidence appended; no message is sent }
+        '403': { description: Current consent management grant required }
+        '409': { description: Consent already active or lead cannot receive consent changes }
+  /sales/leads/{leadId}/marketing-consents/revoke:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadMarketingConsentRevoke
+      x-requirement-id: sales.lead.marketing-consent.revoke
+      x-permission: sales_leads.consent.manage
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, channel, source_code]
+              properties:
+                purpose: { const: marketing }
+                channel: { type: string, enum: [phone, email, sms] }
+                source_code: { type: string, maxLength: 40 }
+      responses:
+        '201': { description: Revocation evidence appended; no message is sent }
+        '409': { description: No active consent exists }
+  /sales/leads/{leadId}/privacy-holds:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadPrivacyHoldCreate
+      x-requirement-id: sales.lead.privacy-hold.create
+      x-permission: sales_leads.privacy.manage
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hold_code, reason]
+              properties:
+                hold_code: { type: string, enum: [legal_hold, dispute, investigation, other] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '201': { description: Privacy hold created and audited }
+        '409': { description: Active hold already exists }
+  /sales/leads/{leadId}/privacy-holds/{holdId}/release:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadPrivacyHoldRelease
+      x-requirement-id: sales.lead.privacy-hold.release
+      x-permission: sales_leads.privacy.manage
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: holdId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { description: Privacy hold released and audited }
+        '404': { description: Active hold not found }
+  /sales/leads/{leadId}/anonymize:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadAnonymize
+      x-requirement-id: sales.lead.anonymize
+      x-permission: sales_leads.privacy.manage
+      x-runtime-status: implemented
+      parameters:
+        - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmation, reason_code, expected_version]
+              properties:
+                confirmation: { const: ANONYMIZE }
+                reason_code: { type: string, maxLength: 40 }
+                expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Lead contact fields and task titles anonymized; lead, audit, contact, consent and lifecycle evidence retained; student and formal documents untouched }
+        '409': { description: Policy not enabled, lead not eligible, stale version, active hold or open task }

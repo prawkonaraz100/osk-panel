@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "extension_id": "sales_crm_privacy_v1",
+  "source": {
+    "authority_path": "specs/database/sales-crm-privacy.yml",
+    "authority_git_blob": "c700040f6c37c052c2c547e11747cab6f9191b91"
+  },
+  "phase_order": ["preflight", "expand", "validate"],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-PRIVACY",
+      "type": "tenant_privacy_policy_and_lead_extensions",
+      "object_name": "sales_crm_privacy_policies,sales_lead_privacy_holds,sales_leads",
+      "phases": ["preflight", "expand", "validate"],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
