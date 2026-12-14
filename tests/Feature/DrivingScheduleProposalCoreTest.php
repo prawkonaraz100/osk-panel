@@ -48,6 +48,17 @@ final class DrivingScheduleProposalCoreTest extends TestCase
         $this->assertNotEmpty($response->json('proposal_token'));
     }
 
+    public function test_proposal_candidates_follow_non_warsaw_organization_wall_time(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+        $this->saveTemplate($fixture, [['day' => 5, 'start' => '08:00', 'end' => '10:00']]);
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-schedule-proposals/preview', $this->payload($fixture));
+        $preview->assertOk();
+        $this->assertSame('2026-09-11T15:00:00+00:00', CarbonImmutable::parse($preview->json('candidates.0.starts_at'))->utc()->toIso8601String());
+    }
+
     public function test_only_explicit_acceptance_saves_selected_proposals_atomically(): void
     {
         $fixture = $this->fixture();
