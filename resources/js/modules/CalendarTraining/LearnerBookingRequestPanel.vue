@@ -153,7 +153,7 @@ onMounted(() => { void load() })
       :key="item.id"
       :data-testid="'office-booking-request-' + item.id"
     >
-      <strong>Termin: {{ item.starts_at ? dateFormat.value.format(new Date(item.starts_at)) : 'Termin niedostępny' }}</strong>
+      <strong>Termin: {{ item.starts_at ? dateFormat.format(new Date(item.starts_at)) : 'Termin niedostępny' }}</strong>
       <small>Wersja wniosku: {{ item.version }} · Zgłoszono: {{ dateFormat.format(new Date(item.created_at)) }}</small>
       <p
         v-if="item.status === 'conflict'"

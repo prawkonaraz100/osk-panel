@@ -449,7 +449,7 @@ onMounted(() => {
             >
               <strong>{{ dateLabel(item) }}</strong>
               <span>{{ item.duration_minutes }} min · {{ item.status === 'booked' ? 'Zarezerwowana' : item.status }}</span>
-              <small>Rezerwacja: {{ dateFormat.value.format(new Date(item.created_at)) }}</small>
+              <small>Rezerwacja: {{ dateFormat.format(new Date(item.created_at)) }}</small>
               <button
                 v-if="item.status === 'booked' && new Date(item.starts_at).getTime() > Date.now()"
                 type="button"
