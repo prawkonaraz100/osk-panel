@@ -731,3 +731,12 @@ changed_scope:
     ui: SalesCrmWorkspace lead activity panel with explicit load-older action
     acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_creation_and_edits_are_visible_in_paged_immutable_history_without_contact_values_in_audit + Chromium CRM activity history assertions; PR #363 Implementation CI 49358109885 and API Contract Gate 49358109889 SUCCESS on d10ea99e1592a2b6b3c24d92f653cbd785790f84
     status: IMPLEMENTED
+
+  - evidence: app/Modules/SalesCrm/SalesReportService.php + resources/js/modules/SalesCrm/SalesReportPanel.vue + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmFunnelAnalyticsTest.php
+    requirement: A02 lifecycle-based sales funnel counts distinct non-archived leads ever reaching each stage, records transition flow, average age in the current stage, 12 OSK-local acquisition cohorts with qualified/offer/converted reach, and next-action gaps; current-state counts are explicitly distinguished from historical stage reach
+    domain_data: existing sales_leads + append-only sales_lead_lifecycle_events + sales_lead_tasks; no new persisted data
+    api_use_case: existing GET /api/v1/sales/report; repeatable-read tenant-scoped snapshot
+    permission: existing sales_leads.view + sales_lead_tasks.view; active organization membership and default-deny unchanged
+    ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
+    acceptance_test: SalesCrmFunnelAnalyticsTest verifies historical source-stage reach, exact transition counts, deterministic stage age, OSK-local monthly cohorts, next-action gaps, archived exclusion and permission isolation
+    status: IMPLEMENTED
