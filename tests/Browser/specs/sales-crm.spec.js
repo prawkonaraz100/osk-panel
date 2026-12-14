@@ -2040,7 +2040,7 @@ test('sales CRM retries a failed projection refresh without repeating the confir
   const staleProjection = page.getByTestId('sales-projection-refresh-failed')
   await expect(staleProjection).toBeVisible()
   await expect(staleProjection.getByRole('alert')).toContainText('Zmiana została zapisana')
-  await expect(page.getByRole('status')).toContainText('Zapisano lead.')
+  await expect(page.getByText('Zapisano lead.', { exact: true })).toBeVisible()
   expect(writes).toBe(1)
 
   const refreshedList = responseFor(page, '/api/v1/sales/leads')
