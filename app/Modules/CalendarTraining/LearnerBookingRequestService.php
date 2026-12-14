@@ -396,7 +396,8 @@ final class LearnerBookingRequestService
             ->where(function ($query) use ($slot): void {
                 $query->whereNull('valid_to')->orWhere('valid_to', '>=', substr((string) $slot->ends_at, 0, 10));
             })
-            ->exists();
+            ->lockForUpdate()
+            ->first() !== null;
         if (! $category) {
             return false;
         }
