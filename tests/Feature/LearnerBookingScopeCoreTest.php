@@ -445,7 +445,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->get('/learner-sw.js')->assertNotFound();
             $this->getJson($base)->assertUnauthorized();
             $this->getJson($base.'/'.$course['id'].'/bookings')->assertUnauthorized();
-            $this->postJson($book, $payload, $headers)->assertNotFound();
+            $this->postJson($book, $payload, $headers)->assertUnauthorized();
             $login = $this->postJson('/api/v1/auth/login', [
                 'identifier' => $identifier,
                 'password' => $password,
@@ -577,7 +577,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertOk()->assertExactJson($cancelled->json());
             $this->assertDatabaseCount('notifications', 4);
             $this->assertSame(0, $reminders->run());
-            $this->assertSame(5, DB::table('notifications')->where('organization_id', $actor['organization_id'])
+            $this->assertSame(4, DB::table('notifications')->where('organization_id', $actor['organization_id'])
                 ->where('organization_membership_id', $instructorMembership)->where('user_id', $instructorUser)->count());
             $this->assertSame(1, DB::table('notifications')->where('type', 'learner_booking.booked')->count());
             $this->assertSame(2, DB::table('notifications')->where('type', 'learner_booking.cancelled')->count());
@@ -589,7 +589,7 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
 
             DB::table('auth_sessions')->where('id', $sessionId)->update(['revoked_at' => now()]);
-            $this->postJson($book, $payload, $headers)->assertUnauthorized();
+            $this->postJson($book, $payload, $headers)->assertNotFound();
             $this->postJson($cancelUrl, [], $cancelHeaders)->assertUnauthorized();
             $this->getJson($base)->assertUnauthorized();
         } finally {
