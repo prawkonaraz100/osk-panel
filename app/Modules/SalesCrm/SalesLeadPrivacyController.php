@@ -30,8 +30,8 @@ final class SalesLeadPrivacyController
     {
         $input = Validator::make($request->all(), [
             'retention_months' => ['present', 'nullable', 'integer', 'min:1', 'max:120'],
-            'policy_reference' => ['nullable', 'string', 'max:160', 'required_if:retention_months,!=,null'],
-            'effective_at' => ['nullable', 'date', 'required_if:retention_months,!=,null'],
+            'policy_reference' => ['nullable', 'string', 'max:160'],
+            'effective_at' => ['nullable', 'date'],
         ])->validate();
         $expected = $this->expectedVersion($request);
         $body = $this->privacy->updatePolicy(
