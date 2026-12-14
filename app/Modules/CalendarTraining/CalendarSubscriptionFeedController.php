@@ -48,7 +48,8 @@ final class CalendarSubscriptionFeedController
                 return response('', 404, $headers);
             }
 
-            $start = CarbonImmutable::now('Europe/Warsaw')->startOfDay()->subDays(7);
+            $timezone = (string) $organization->timezone;
+            $start = CarbonImmutable::now('UTC')->setTimezone($timezone)->startOfDay()->subDays(7);
             $end = $start->addDays(93);
             $events = [];
             foreach (['calendar_events' => 'general_event', 'training_sessions' => 'driving_lesson', 'availability_slots' => 'driving_lesson'] as $table => $type) {
