@@ -809,6 +809,9 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
                 $report = app(SalesReportService::class)->summary($actor['session_id']);
                 $this->assertSame('Europe/Warsaw', $report['timezone']);
+                $expectedAsOf = CarbonImmutable::parse($case['now'])->setTimezone('Europe/Warsaw')->toIso8601String();
+                $this->assertSame($expectedAsOf, $overdue->json('meta.as_of'));
+                $this->assertSame($overdue->json('meta.as_of'), $report['as_of']);
                 $this->assertSame(count($expectedOverdue), $report['overdue_tasks']);
             });
         }

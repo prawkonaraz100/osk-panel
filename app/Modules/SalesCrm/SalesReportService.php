@@ -20,8 +20,8 @@ final class SalesReportService
         return DB::transaction(function () use ($organizationId): array {
             DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
-            $asOf = CarbonImmutable::now($timezone);
-            $asOfUtc = $asOf->utc();
+            $asOfUtc = CarbonImmutable::now('UTC');
+            $asOf = $asOfUtc->setTimezone($timezone);
             $leads = DB::table('sales_leads')->where('sales_leads.organization_id', $organizationId)->whereNull('sales_leads.archived_at');
             $byStatus = (clone $leads)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->orderBy('status')->get()
                 ->map(static fn ($row): array => ['status' => (string) $row->status, 'total' => (int) $row->total])->all();

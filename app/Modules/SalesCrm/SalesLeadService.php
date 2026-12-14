@@ -34,8 +34,8 @@ final class SalesLeadService
         $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'sales_leads.view');
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'sales_lead_tasks.view');
         $timezone = (string) DB::table('organizations')->where('id', $organization)->value('timezone');
-        $now = CarbonImmutable::now($timezone);
-        $nowUtc = $now->utc();
+        $nowUtc = CarbonImmutable::now('UTC');
+        $now = $nowUtc->setTimezone($timezone);
 
         $leads = DB::table('sales_leads as l')->where('l.organization_id', $organization)
             ->whereNull('l.archived_at')->whereIn('l.status', ['new', 'contacted', 'qualified', 'offer_sent'])
@@ -123,8 +123,8 @@ final class SalesLeadService
             'sales_leads.view',
         );
         $timezone = (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone');
-        $now = CarbonImmutable::now($timezone);
-        $nowUtc = $now->utc();
+        $nowUtc = CarbonImmutable::now('UTC');
+        $now = $nowUtc->setTimezone($timezone);
         $query = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->whereNull('archived_at');
 
         if ($search !== null) {
