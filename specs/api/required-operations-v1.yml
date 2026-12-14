@@ -73,29 +73,6 @@ operations:
     - { id: calendar.waitlist.accept, method: POST, path: '/calendar/waitlist/{entryId}/accept' }
     - { id: calendar.waitlist.close, method: POST, path: '/calendar/waitlist/{entryId}/close' }
 
-  sales_crm:
-    - { id: sales.privacy.policy.get, method: GET, path: /sales/privacy-policy }
-    - { id: sales.privacy.policy.update, method: PUT, path: /sales/privacy-policy }
-    - { id: sales.privacy.retention.preview, method: GET, path: /sales/retention/preview }
-    - { id: sales.lead.archive, method: POST, path: '/sales/leads/{leadId}/archive' }
-    - { id: sales.lead.restore, method: POST, path: '/sales/leads/{leadId}/restore' }
-    - { id: sales.lead.marketing-consents.list, method: GET, path: '/sales/leads/{leadId}/marketing-consents' }
-    - { id: sales.lead.marketing-consent.grant, method: POST, path: '/sales/leads/{leadId}/marketing-consents' }
-    - { id: sales.lead.marketing-consent.revoke, method: POST, path: '/sales/leads/{leadId}/marketing-consents/revoke' }
-    - { id: sales.lead.privacy-hold.create, method: POST, path: '/sales/leads/{leadId}/privacy-holds' }
-    - { id: sales.lead.privacy-hold.release, method: POST, path: '/sales/leads/{leadId}/privacy-holds/{holdId}/release' }
-    - { id: sales.lead.anonymize, method: POST, path: '/sales/leads/{leadId}/anonymize' }
-    - { id: sales.report.get, method: GET, path: /sales/report }
-    - { id: sales.members.list, method: GET, path: /sales/members }
-    - { id: private_views.get, method: GET, path: '/private-views/{area}' }
-    - { id: private_views.replace, method: PUT, path: '/private-views/{area}' }
-    - { id: sales.contacts.list, method: GET, path: '/sales/leads/{leadId}/contacts' }
-    - { id: sales.contacts.record, method: POST, path: '/sales/leads/{leadId}/contacts' }
-    - { id: sales.leads.list, method: GET, path: /sales/leads }
-    - { id: sales.leads.create, method: POST, path: /sales/leads }
-    - { id: sales.leads.get, method: GET, path: '/sales/leads/{leadId}' }
-    - { id: sales.leads.update, method: PATCH, path: '/sales/leads/{leadId}' }
-
   students:
     - { id: students.list, method: GET, path: /students }
     - { id: students.create, method: POST, path: /students }
@@ -436,6 +413,17 @@ operations:
     - { id: notifications.mark_read, method: POST, path: '/notifications/{notificationId}/read' }
 
   sales_crm:
+    - { id: sales.privacy.policy.get, method: GET, path: /sales/privacy-policy }
+    - { id: sales.privacy.policy.update, method: PUT, path: /sales/privacy-policy }
+    - { id: sales.privacy.retention.preview, method: GET, path: /sales/retention/preview }
+    - { id: sales.lead.archive, method: POST, path: '/sales/leads/{leadId}/archive' }
+    - { id: sales.lead.restore, method: POST, path: '/sales/leads/{leadId}/restore' }
+    - { id: sales.lead.marketing-consents.list, method: GET, path: '/sales/leads/{leadId}/marketing-consents' }
+    - { id: sales.lead.marketing-consent.grant, method: POST, path: '/sales/leads/{leadId}/marketing-consents' }
+    - { id: sales.lead.marketing-consent.revoke, method: POST, path: '/sales/leads/{leadId}/marketing-consents/revoke' }
+    - { id: sales.lead.privacy-hold.create, method: POST, path: '/sales/leads/{leadId}/privacy-holds' }
+    - { id: sales.lead.privacy-hold.release, method: POST, path: '/sales/leads/{leadId}/privacy-holds/{holdId}/release' }
+    - { id: sales.lead.anonymize, method: POST, path: '/sales/leads/{leadId}/anonymize' }
     - { id: sales.report.get, method: GET, path: /sales/report }
     - { id: sales.members.list, method: GET, path: /sales/members }
     - { id: private_views.get, method: GET, path: '/private-views/{area}' }
@@ -464,10 +452,10 @@ coverage_status:
   frozen_at: 2026-09-05
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 229
-  unique_openapi_path_method_operations_required: 215
+  http_requirement_rows: 240
+  unique_openapi_path_method_operations_required: 226
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 229
+  direct_and_shared_http_requirements_with_operationId_mapping: 240
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
