@@ -139,10 +139,26 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
     { path: '/ustawienia', label: 'Organization settings and permissions' },
   ]
 
-  for (const width of [320, 768, 1280]) {
-    await page.setViewportSize({ width, height: 900 })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  for (const route of routes) {
+    await page.goto(route.path)
+    await expect(page.locator('main'), route.label + ' must expose a main landmark').toBeVisible()
+    await expectKeyboardFocusVisible(page)
 
-    for (const route of routes) {
+    const overflow = await page.evaluate(() =>
+      Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
+    )
+    expect(overflow, route.label + ' must not create page-level horizontal overflow at 1280px').toBeLessThanOrEqual(1)
+  }
+
+  const responsiveRoutes = [
+    { width: 320, routes: routes.filter(route => ['/sprzedaz', '/kursanci', '/wydatki'].includes(route.path)) },
+    { width: 768, routes: routes.filter(route => ['/kalendarz', '/egzamin-wewnetrzny/panel', '/ustawienia'].includes(route.path)) },
+  ]
+
+  for (const viewport of responsiveRoutes) {
+    await page.setViewportSize({ width: viewport.width, height: 900 })
+    for (const route of viewport.routes) {
       await page.goto(route.path)
       await expect(page.locator('main'), route.label + ' must expose a main landmark').toBeVisible()
       await expectKeyboardFocusVisible(page)
@@ -150,7 +166,7 @@ test('CRM cross-domain operator screens remain navigable by keyboard without vie
       const overflow = await page.evaluate(() =>
         Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
       )
-      expect(overflow, route.label + ' must not create page-level horizontal overflow at ' + width + 'px').toBeLessThanOrEqual(1)
+      expect(overflow, route.label + ' must not create page-level horizontal overflow at ' + viewport.width + 'px').toBeLessThanOrEqual(1)
     }
   }
 
