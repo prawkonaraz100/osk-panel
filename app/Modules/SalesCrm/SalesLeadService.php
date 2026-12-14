@@ -121,6 +121,8 @@ final class SalesLeadService
             $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'],
             'sales_leads.view',
         );
+        $timezone = (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone');
+        $now = CarbonImmutable::now($timezone);
         $query = DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->whereNull('archived_at');
 
         if ($search !== null) {
@@ -134,16 +136,18 @@ final class SalesLeadService
         }
         if ($overdue !== null) {
             $query->where('status', '<>', 'withdrawn')->whereNotNull('next_follow_up_at');
-            $query->where('next_follow_up_at', $overdue ? '<' : '>=', now());
+            $query->where('next_follow_up_at', $overdue ? '<' : '>=', $now->toIso8601String());
         }
         if ($sourceCode !== null) {
             $query->whereRaw("LOWER(COALESCE(source_code, '')) = ?", [mb_strtolower(trim($sourceCode))]);
         }
         if ($createdFrom !== null) {
-            $query->whereDate('created_at', '>=', $createdFrom);
+            $start = CarbonImmutable::parse($createdFrom, $timezone)->startOfDay();
+            $query->where('created_at', '>=', $start->toIso8601String());
         }
         if ($createdTo !== null) {
-            $query->whereDate('created_at', '<=', $createdTo);
+            $end = CarbonImmutable::parse($createdTo, $timezone)->startOfDay()->addDay();
+            $query->where('created_at', '<', $end->toIso8601String());
         }
         if ($requestedCategoryId !== null) {
             $query->where('requested_category_id', $requestedCategoryId);
@@ -166,7 +170,11 @@ final class SalesLeadService
 
         return [
             'data' => array_values($rows->map(fn ($row): array => $this->present($row))->all()),
-            'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => max(1, (int) ceil($total / $perPage))],
+            'meta' => [
+                'page' => $page, 'per_page' => $perPage, 'total' => $total,
+                'last_page' => max(1, (int) ceil($total / $perPage)),
+                'timezone' => $timezone, 'as_of' => $now->toIso8601String(),
+            ],
         ];
     }
 

@@ -11,6 +11,20 @@ function responseFor(page, path, method = 'GET') {
   )
 }
 
+async function useSimulatedServerClock(page) {
+  await page.route(/\/api\/v1\/sales\/leads(?:\?.*)?$/, async route => {
+    if (route.request().method() !== 'GET') return route.continue()
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    const body = await response.json()
+    if (!body || typeof body !== 'object' || !body.meta || typeof body.meta !== 'object') {
+      return route.fulfill({ response })
+    }
+    body.meta.as_of = new Date(await page.evaluate(() => Date.now())).toISOString()
+    await route.fulfill({ response, json: body })
+  })
+}
+
 async function registerOwner(page) {
   const suffix = randomBytes(6).toString('hex')
   const email = 'browser-sales-crm-' + suffix + '@example.test'
@@ -76,7 +90,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect(createdBody.updated_at).toBeTruthy()
   await expect(page.getByRole('heading', { name: 'Maria CRM Testowa' })).toBeVisible()
   const contactDetails = page.getByRole('region', { name: 'Szczegóły leada' })
-  const createdAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), createdBody.created_at)
+  const createdAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)), createdBody.created_at)
   await expect(contactDetails).toContainText('Dodano do CRM: ' + createdAtLabel)
   const rowCreatedAt = page.getByTestId('lead-list-created-at')
   const rowUpdatedAt = page.getByTestId('lead-list-updated-at')
@@ -108,9 +122,9 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const leadDetails = await page.request.get('/api/v1/sales/leads/' + createdBody.id)
   expect(leadDetails.status()).toBe(200)
   const updatedLeadBody = await leadDetails.json()
-  const expectedFollowUp = await page.evaluate(value => new Date(value).toISOString(), '2030-01-16T13:30')
+  const expectedFollowUp = new Date('2030-01-16T13:30:00+01:00').toISOString()
   expect(new Date(updatedLeadBody.next_follow_up_at).toISOString()).toBe(expectedFollowUp)
-  const updatedAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), updatedLeadBody.updated_at)
+  const updatedAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)), updatedLeadBody.updated_at)
   await expect(contactDetails).toContainText('Ostatnia zmiana: ' + updatedAtLabel)
   await expect(rowUpdatedAt).toHaveText('Ostatnia zmiana: ' + updatedAtLabel)
   await expect(rowUpdatedAt.locator('time')).toHaveAttribute('datetime', updatedLeadBody.updated_at)
@@ -398,7 +412,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   expect((await page.request.get('/api/v1/sales/leads?preferred_contact_channel=carrier')).status()).toBe(422)
   const [earlierDate, laterDate] = await page.evaluate(() => {
-    const formatter = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' })
+    const formatter = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
     return ['2030-01-10T12:00:00Z', '2030-01-20T12:00:00Z'].map(value => 'Dodano do CRM: ' + formatter.format(new Date(value)))
   })
   await expect(rowCreatedAt).toHaveText([laterDate, earlierDate])
@@ -893,6 +907,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   const before = await page.evaluate(() => new Date('2030-01-15T11:58:00').getTime())
   await page.clock.install({ time: before })
+  await useSimulatedServerClock(page)
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
   await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -926,10 +941,11 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   await expect(lastRefresh).not.toHaveAttribute('datetime', previous)
   const current = await lastRefresh.getAttribute('datetime')
   expect(Date.parse(current)).toBeGreaterThanOrEqual(Date.parse(previous) + 180_000)
-  const display = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), current)
+  const display = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)), current)
   await expect(lastRefresh).toHaveText(display)
   const stale = page.getByTestId('lead-list-stale')
   await expect(stale).toHaveCount(0)
+  await page.unroute(/\/api\/v1\/sales\/leads(?:\?.*)?$/)
   await page.context().setOffline(true)
   try {
     await refresh.click()
@@ -938,6 +954,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
     await expect(lastRefresh).toHaveAttribute('datetime', current)
   } finally {
     await page.context().setOffline(false)
+  await useSimulatedServerClock(page)
   }
   await expect(stale).toBeVisible()
   const recovery = responseFor(page, '/api/v1/sales/leads')
@@ -1031,6 +1048,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   const before = await page.evaluate(() => new Date('2030-01-15T11:58:00').getTime())
   await page.clock.install({ time: before })
+  await useSimulatedServerClock(page)
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
   await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1053,7 +1071,7 @@ test('sales CRM highlights only overdue open contact tasks', async ({ page }) =>
     const time = tasks.filter({ hasText: title }).locator('time')
     const expected = await page.evaluate(value => ({
       timestamp: Date.parse(value),
-      label: new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)),
+      label: new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' }).format(new Date(value)),
     }), due)
     await expect(time).toHaveText(expected.label)
     expect(Date.parse(await time.getAttribute('datetime'))).toBe(expected.timestamp)
@@ -1213,6 +1231,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-01-15T23:56:00+01:00') })
+    await useSimulatedServerClock(page)
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1248,6 +1267,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-03-30T23:57:00+01:00') })
+    await useSimulatedServerClock(page)
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1292,6 +1312,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-03-30T23:57:00+01:00') })
+    await useSimulatedServerClock(page)
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -1345,6 +1366,7 @@ test.describe('sales CRM local task dates', () => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
     await page.clock.install({ time: new Date('2030-01-15T12:00:00+01:00') })
+    await useSimulatedServerClock(page)
     const members = [{ id: 'a', label: 'Anna Testowa' }, { id: 'b', label: 'Jan Testowy' }]
     await page.route('**/api/v1/sales/members', route => route.fulfill({ json: { data: members } }))
     const data = [
@@ -1907,3 +1929,46 @@ test('stale CRM tab stops before writing to a changed office context', async ({ 
   expect(fresh.status()).toBe(200)
   expect((await fresh.json()).meta.total).toBe(0)
 })
+
+
+test.describe('sales CRM OSK timezone independent of device', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('lead and task wall times remain in Warsaw time on a Los Angeles browser', async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'set-timezone=Europe/Warsaw'], { cwd: root, env: process.env })
+    const listResponse = await page.request.get('/api/v1/sales/leads')
+    expect(listResponse.status()).toBe(200)
+    const listBody = await listResponse.json()
+    expect(listBody.meta.timezone).toBe('Europe/Warsaw')
+
+    await page.clock.install({ time: new Date('2030-01-15T11:00:00Z') })
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Anna')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Strefa')
+    await page.getByLabel('E-mail', { exact: true }).fill('timezone@example.test')
+    await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-15T12:30')
+    const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+    const lead = await (await page.request.get('/api/v1/sales/leads')).json()
+    const row = lead.data.find(item => item.email === 'timezone@example.test')
+    expect(row).toBeTruthy()
+    expect(new Date(row.next_follow_up_at).toISOString()).toBe('2030-01-15T11:30:00.000Z')
+    await expect(page.getByTestId('lead-list-follow-up').filter({ hasText: '12:30' })).toBeVisible()
+
+    const details = page.getByRole('region', { name: 'Szczegóły leada' })
+    await page.getByLabel('Zadanie', { exact: true }).fill('Telefon OSK')
+    await page.getByLabel('Termin', { exact: true }).fill('2030-01-15T13:15')
+    await page.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })
+    const taskCreated = responseFor(page, '/api/v1/sales/leads/' + row.id + '/tasks', 'POST')
+    await page.getByRole('button', { name: 'Dodaj zadanie' }).click()
+    expect((await taskCreated).status()).toBe(201)
+    const tasks = await (await page.request.get('/api/v1/sales/leads/' + row.id + '/tasks')).json()
+    expect(new Date(tasks.data[0].due_at).toISOString()).toBe('2030-01-15T12:15:00.000Z')
+    await expect(details).toContainText('Telefon OSK')
+    await expect(details).toContainText('13:15')
+  })
+})
+

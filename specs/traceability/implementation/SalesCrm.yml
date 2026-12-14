@@ -650,3 +650,12 @@ changed_scope:
     ui: resources/js/App.vue
     acceptance_test: SalesCrmLeadsApiCoreTest and tests/Browser/specs/sales-crm.spec.js
     status: IMPLEMENTED
+
+  - evidence: docs/239-sales-crm-osk-timezone-a17.md
+    requirement: CRM date-time entry, display, filters, task grouping and overdue projections use the active OSK IANA timezone consistently, independent of browser timezone, including DST boundaries
+    domain_data: organizations.timezone + sales_leads.next_follow_up_at + sales_lead_tasks.due_at + created_at
+    api_use_case: sales.leads.list/create/update + sales.leads.tasks + sales.leads.contact_queue
+    permission: existing_sales_leads_and_sales_lead_tasks_grants
+    ui: SalesCrmWorkspace + SalesContactQueue
+    acceptance_test: Tests\\Unit\\OrganizationLocalDateTimeTest + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_sales_http_local_datetime_inputs_are_resolved_by_the_active_organization_timezone + Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_created_date_filters_use_osk_calendar_day_boundaries_across_dst + Tests\\Browser\\specs\\sales-crm.spec.js::sales CRM OSK timezone independent of device
+    status: IN_PROGRESS

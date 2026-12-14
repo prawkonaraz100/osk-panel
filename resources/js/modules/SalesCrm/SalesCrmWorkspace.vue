@@ -24,6 +24,9 @@ const reasonLabels: Record<string, string> = { competitor: 'Konkurencja', not_in
 const pageSizes = [10, 25, 50]
 const leadsPerPage = ref(25)
 const now = ref(Date.now())
+let serverAsOfEpoch = now.value
+let serverAsOfMonotonic = performance.now()
+const organizationTimezone = ref('')
 const lastListRefresh = ref('')
 const listRefreshFailed = ref(false)
 let initialQuery: URLSearchParams | undefined
@@ -55,11 +58,26 @@ let command: { signature: string; key: string } | null = null
 function fail(caught: unknown): string {
   return caught instanceof Error ? caught.message : 'Operacja nie powiodła się.'
 }
+function dateTimeParts(value: string, timeZone: string): Record<string, string> {
+  return Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(value)).filter(part => part.type !== 'literal').map(part => [part.type, part.value]))
+}
 function localDateTimeValue(value: string | null | undefined): string {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  if (!value || !organizationTimezone.value) return ''
+  const parts = dateTimeParts(value, organizationTimezone.value)
+  if (!parts.year || !parts.month || !parts.day || !parts.hour || !parts.minute) return ''
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+}
+function dateKey(value: string | number, timeZone: string): string {
+  const parts = dateTimeParts(new Date(value).toISOString(), timeZone)
+  return `${parts.year}-${parts.month}-${parts.day}`
+}
+function shiftDateKey(value: string, days: number): string {
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day + days))
+  return [date.getUTCFullYear(), String(date.getUTCMonth() + 1).padStart(2, '0'), String(date.getUTCDate()).padStart(2, '0')].join('-')
 }
 function phoneHref(value: string): string {
   const trimmed = value.trim()
@@ -69,8 +87,8 @@ function phoneHref(value: string): string {
 }
 function formatDateTime(value: string): string {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  if (Number.isNaN(date.getTime()) || !organizationTimezone.value) return value
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: organizationTimezone.value }).format(date)
 }
 function activityDescription(event: Activity): string {
   if (event.event_type !== 'status_transitioned') return event.event_type
@@ -160,7 +178,7 @@ async function load(): Promise<void> {
 async function fetchList(params: URLSearchParams): Promise<void> {
   const firstLoad = !lastListRefresh.value
   if (firstLoad && !initialQuery) initialQuery = params
-  const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number } }>(base + '?' + params)
+  const result = await api<{ data: Lead[]; meta: { page: number; per_page: number; last_page: number; total: number; timezone: string; as_of: string } }>(base + '?' + params)
     .catch((caught: unknown) => {
       listRefreshFailed.value = true
       throw caught
@@ -170,7 +188,10 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   appliedParams.value = params
   page.value = resultPage
   resultOffset.value = (resultPage - 1) * pageSize
-  now.value = Date.now()
+  organizationTimezone.value = result.data.meta.timezone
+  serverAsOfEpoch = Date.parse(result.data.meta.as_of)
+  serverAsOfMonotonic = performance.now()
+  now.value = serverAsOfEpoch
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
@@ -217,22 +238,17 @@ function showAllTasks() {
 }
 const taskOrder = ref<'urgent' | 'asc' | 'desc'>('urgent')
 const datedTasks = computed(() => {
-  const today = new Date(now.value)
-  today.setHours(0, 0, 0, 0)
-  const midnight = (offset: number) => new Date(today).setDate(today.getDate() + offset)
-  const tomorrow = midnight(1)
-  const afterTomorrow = midnight(2)
-  const end = midnight(7)
+  if (!organizationTimezone.value || !Number.isFinite(now.value)) return { today: [], tomorrow: [], next7: [] }
+  const today = dateKey(now.value, organizationTimezone.value)
+  const tomorrow = shiftDateKey(today, 1)
+  const end = shiftDateKey(today, 7)
   const next7 = employeeTasks.value.filter(task => {
-    const due = Date.parse(task.due_at)
-    return task.status === 'open' && due >= today.getTime() && due < end
+    const due = dateKey(task.due_at, organizationTimezone.value)
+    return task.status === 'open' && due >= today && due < end
   })
   return {
-    today: next7.filter(task => Date.parse(task.due_at) < tomorrow),
-    tomorrow: next7.filter(task => {
-      const due = Date.parse(task.due_at)
-      return due >= tomorrow && due < afterTomorrow
-    }),
+    today: next7.filter(task => dateKey(task.due_at, organizationTimezone.value) === today),
+    tomorrow: next7.filter(task => dateKey(task.due_at, organizationTimezone.value) === tomorrow),
     next7,
   }
 })
@@ -437,7 +453,11 @@ async function post(path: string, payload: Record<string, unknown>, version?: nu
 }
 function saveLead(): void {
   void run(async () => {
-    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: editing.value && selected.value?.status === 'withdrawn' ? undefined : (form.value.next_follow_up_at ? new Date(form.value.next_follow_up_at).toISOString() : null) }
+    const followUpUnchanged = editing.value
+      && editBase !== null
+      && editBase.id === selected.value?.id
+      && form.value.next_follow_up_at === editBase.fields.next_follow_up_at
+    const payload = { first_name: form.value.first_name.trim(), last_name: form.value.last_name.trim(), phone: form.value.phone.trim() || null, email: form.value.email.trim() || null, preferred_contact_channel: form.value.preferred_contact_channel || null, requested_category_id: form.value.requested_category_id || null, source_code: form.value.source_code.trim() || null, preferred_location_id: form.value.preferred_location_id || null, next_follow_up_at: editing.value && (selected.value?.status === 'withdrawn' || followUpUnchanged) ? undefined : (form.value.next_follow_up_at || null) }
     if (!payload.phone && !payload.email) throw new Error('Podaj telefon lub e-mail.')
     if (stale.value || conflicts.value.length) return
     let lead: Lead
@@ -478,7 +498,7 @@ function clearTaskDraft(): void {
   taskAssignee.value = ''
 }
 function addTask(): void {
-  mutate('tasks', { title: taskTitle.value, due_at: new Date(taskDue.value).toISOString(), assigned_membership_id: taskAssignee.value })
+  mutate('tasks', { title: taskTitle.value, due_at: taskDue.value, assigned_membership_id: taskAssignee.value })
 }
 function resetCandidates(): void {
   candidatesLoaded.value = false
@@ -505,7 +525,9 @@ let followUpClock: number | undefined
 onUnmounted(() => window.clearInterval(followUpClock))
 onMounted(() => {
   if (!can('sales_leads.view')) return
-  followUpClock = window.setInterval(() => { now.value = Date.now() }, 60_000)
+  followUpClock = window.setInterval(() => {
+    now.value = serverAsOfEpoch + Math.max(0, performance.now() - serverAsOfMonotonic)
+  }, 60_000)
   void run(load)
 })
 const lookupNames = {

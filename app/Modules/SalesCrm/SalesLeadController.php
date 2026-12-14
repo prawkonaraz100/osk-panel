@@ -139,6 +139,7 @@ final class SalesLeadController
         $input = $this->validated($request, $this->rules(true));
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $input = $this->normalizeOrganizationDateTimes($input, $organizationId, ['next_follow_up_at']);
         // A completed request skips the service callback, so authorize replays here too.
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.create');
@@ -173,10 +174,12 @@ final class SalesLeadController
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $input = $this->validated($request, array_diff_key($this->rules(false), ['assigned_membership_id' => true]));
+        $input = $this->normalizeOrganizationDateTimes($input, $organizationId, ['next_follow_up_at']);
         $body = $this->leads->update(
             $sessionId,
             $leadId,
-            $this->validated($request, array_diff_key($this->rules(false), ['assigned_membership_id' => true])),
+            $input,
             $this->requestId($request),
             $request->header('If-Match'),
         );
@@ -339,6 +342,9 @@ final class SalesLeadController
         ]);
         $sessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        if (! $isTaskStatusCommand) {
+            $input = $this->normalizeOrganizationDateTimes($input, $organizationId, ['due_at']);
+        }
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.view');
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
         $result = $this->idempotency->execute(
@@ -368,6 +374,23 @@ final class SalesLeadController
         );
 
         return response()->json($result['body'], $result['status'])->header('ETag', $this->leads->etag($result['body']));
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  list<string>  $fields
+     * @return array<string, mixed>
+     */
+    private function normalizeOrganizationDateTimes(array $input, string $organizationId, array $fields): array
+    {
+        $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
+        foreach ($fields as $field) {
+            if (array_key_exists($field, $input) && (is_string($input[$field]) || $input[$field] === null)) {
+                $input[$field] = OrganizationLocalDateTime::toUtc($input[$field], $timezone);
+            }
+        }
+
+        return $input;
     }
 
     /** @return array<string,array<int,string>> */
