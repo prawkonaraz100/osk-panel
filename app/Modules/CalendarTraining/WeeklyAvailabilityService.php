@@ -22,14 +22,14 @@ final class WeeklyAvailabilityService
     public function generate(string $sessionId, array $input, string $requestId): array
     {
         $actor = $this->scope->requireCreate($sessionId, $input['instructor_id']);
-        $zone = 'Europe/Warsaw';
-        $start = CarbonImmutable::parse($input['starts_at'])->setTimezone($zone);
-        $end = CarbonImmutable::parse($input['ends_at'])->setTimezone($zone);
+        $zone = (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone');
+        $start = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($input['starts_at'], $zone))->setTimezone($zone);
+        $end = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($input['ends_at'], $zone))->setTimezone($zone);
         if ($input['weeks'] < 1 || $input['weeks'] > 12 || $start >= $end || $start->toDateString() !== $end->toDateString()) {
             throw ResourceDomainException::rule('Weekly availability requires 1–12 weeks and a positive same-day interval.');
         }
 
-        return DB::transaction(function () use ($sessionId, $input, $requestId, $actor, $start, $end): array {
+        return DB::transaction(function () use ($sessionId, $input, $requestId, $actor, $start, $end, $zone): array {
             $organizationId = $actor['organization_id'];
             DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
             $current = $this->scope->requireCreate($sessionId, $input['instructor_id']);
@@ -46,8 +46,16 @@ final class WeeklyAvailabilityService
             $created = [];
             $skipped = 0;
             for ($week = 0; $week < $input['weeks']; $week++) {
-                $from = $start->addWeeks($week)->toIso8601String();
-                $to = $end->addWeeks($week)->toIso8601String();
+                $occurrenceStart = $start->addWeeks($week);
+                $occurrenceEnd = $end->addWeeks($week);
+                if (! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceStart->toDateTimeImmutable(), $zone)
+                    || ! OrganizationLocalDateTime::isUniqueLocalMinute($occurrenceEnd->toDateTimeImmutable(), $zone)
+                    || $occurrenceStart->diffInMinutes($occurrenceEnd) !== $start->diffInMinutes($end)) {
+                    $skipped++;
+                    continue;
+                }
+                $from = $occurrenceStart->toIso8601String();
+                $to = $occurrenceEnd->toIso8601String();
                 $occupied = $this->absences->overlaps($organizationId, $input['instructor_id'], $from, $to);
                 foreach ($resources as $column => $id) {
                     $claimed = DB::table('calendar_resource_claims')->where('organization_id', $organizationId)
