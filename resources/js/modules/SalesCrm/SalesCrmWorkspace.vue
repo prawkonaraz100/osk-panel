@@ -67,6 +67,9 @@ const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
 const consentError = ref('')
 const consentLoading = ref(false)
+let consentRequestSequence = 0
+let taskRequestSequence = 0
+let candidateRequestSequence = 0
 const consentWordingVersion = ref('marketing-pl-2026-01')
 const consentSourceCode = ref('signed_form')
 const privacyPolicy = ref<PrivacyPolicy>({ retention_months: null, policy_reference: null, policy_version: 0, effective_at: null, enabled: false })
@@ -331,23 +334,33 @@ async function refreshDetail(id: string): Promise<void> {
   await loadConsentHistory(id)
 }
 async function loadConsentHistory(id: string): Promise<void> {
+  const request = ++consentRequestSequence
   consentLoading.value = true
   consentError.value = ''
   try {
-    consentProjection.value = (await api<ConsentProjection>(base + '/' + id + '/marketing-consents')).data
+    const projection = (await api<ConsentProjection>(base + '/' + id + '/marketing-consents')).data
+    if (request !== consentRequestSequence || selected.value?.id !== id) return
+    consentProjection.value = projection
   } catch (caught: unknown) {
+    if (request !== consentRequestSequence || selected.value?.id !== id) return
     consentError.value = fail(caught)
   } finally {
-    consentLoading.value = false
+    if (request === consentRequestSequence && selected.value?.id === id) consentLoading.value = false
   }
 }
 async function loadTasks(id: string): Promise<void> {
+  const request = ++taskRequestSequence
   if (!can('sales_lead_tasks.view')) return
   try {
-    tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
+    const result = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
+    if (request !== taskRequestSequence || selected.value?.id !== id) return
+    tasks.value = result
     tasksLoaded.value = true
     taskError.value = null
-  } catch (caught: unknown) { taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych') }
+  } catch (caught: unknown) {
+    if (request !== taskRequestSequence || selected.value?.id !== id) return
+    taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych')
+  }
 }
 async function retryTasks(): Promise<void> {
   const lead = selected.value
@@ -683,6 +696,7 @@ function addTask(): void {
   mutate('tasks', { title: taskTitle.value, due_at: taskDue.value, assigned_membership_id: taskAssignee.value })
 }
 function resetCandidates(): void {
+  candidateRequestSequence++
   candidatesLoaded.value = false
   candidateError.value = null
   candidates.value = []
@@ -691,12 +705,19 @@ function resetCandidates(): void {
 }
 function findCandidates(): void {
   void run(async () => {
-    if (!selected.value) return
+    const lead = selected.value
+    if (!lead) return
     resetCandidates()
+    const request = ++candidateRequestSequence
     try {
-      candidates.value = (await api<{ data: Candidate[] }>(base + '/' + selected.value.id + '/duplicate-candidates')).data.data
+      const result = (await api<{ data: Candidate[] }>(base + '/' + lead.id + '/duplicate-candidates')).data.data
+      if (request !== candidateRequestSequence || selected.value?.id !== lead.id || selected.value.version !== lead.version) return
+      candidates.value = result
       candidatesLoaded.value = true
-    } catch (caught: unknown) { candidateError.value = salesCrmReadFailure(caught, 'kandydatów na duplikaty') }
+    } catch (caught: unknown) {
+      if (request !== candidateRequestSequence || selected.value?.id !== lead.id || selected.value.version !== lead.version) return
+      candidateError.value = salesCrmReadFailure(caught, 'kandydatów na duplikaty')
+    }
   })
 }
 function convert(mode: string): void {
