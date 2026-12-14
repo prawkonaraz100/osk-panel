@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -33,7 +34,7 @@ final class SalesLeadPrivacyService
     }
 
     /** @param array{retention_months:?int,policy_reference:?string,effective_at:?string} $input
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     public function updatePolicy(string $sessionId, array $input, int $expectedVersion, string $requestId): array
     {
@@ -476,7 +477,7 @@ final class SalesLeadPrivacyService
         });
     }
 
-    private function eligibleQuery(string $organizationId, CarbonImmutable $cutoff): \Illuminate\Database\Query\Builder
+    private function eligibleQuery(string $organizationId, CarbonImmutable $cutoff): Builder
     {
         return DB::table('sales_leads as l')->where('l.organization_id', $organizationId)
             ->whereNotNull('l.archived_at')->where('l.archived_at', '<=', $cutoff->toIso8601String())
@@ -491,7 +492,6 @@ final class SalesLeadPrivacyService
             });
     }
 
-    /** @return object */
     private function lockedLead(string $organizationId, string $leadId): object
     {
         $lead = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->lockForUpdate()->first();
