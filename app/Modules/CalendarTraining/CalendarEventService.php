@@ -128,9 +128,10 @@ final class CalendarEventService
     public function create(string $sessionId, array $input, string $requestId): array
     {
         $snapshot = $this->scopeAuthorizer->visibility($sessionId)['membership'];
+        $timezone = (string) DB::table('organizations')->where('id', $snapshot['organization_id'])->value('timezone');
 
-        return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId): array {
-            $normalized = $this->normalizeInput($input, null);
+        return DB::transaction(function () use ($sessionId, $snapshot, $input, $requestId, $timezone): array {
+            $normalized = $this->normalizeInput($input, null, $timezone);
             $actor = $this->scopeAuthorizer->requireCreate($sessionId, $normalized['instructor_id']);
             if ($actor['organization_id'] !== $snapshot['organization_id']) {
                 throw ResourceDomainException::notFound();
@@ -209,13 +210,14 @@ final class CalendarEventService
     public function update(string $sessionId, string $eventId, array $input, string $requestId, ?string $expectedTag): array
     {
         $membership = $this->scopeAuthorizer->visibility($sessionId)['membership'];
+        $timezone = (string) DB::table('organizations')->where('id', $membership['organization_id'])->value('timezone');
 
-        return DB::transaction(function () use ($sessionId, $membership, $eventId, $input, $requestId, $expectedTag): array {
+        return DB::transaction(function () use ($sessionId, $membership, $eventId, $input, $requestId, $expectedTag, $timezone): array {
             $row = $this->lockedEvent($membership['organization_id'], $eventId);
             $this->assertManualEvent($row);
             $this->assertScheduled($row);
             $this->assertVersion($row, $expectedTag);
-            $normalized = $this->normalizeInput($input, $row);
+            $normalized = $this->normalizeInput($input, $row, $timezone);
             $actor = $this->scopeAuthorizer->requireManageTarget($sessionId, $row, $normalized['instructor_id']);
             $this->assertResources($actor['organization_id'], $normalized);
 
@@ -397,7 +399,7 @@ final class CalendarEventService
 
         $startsAt = array_key_exists('starts_at', $input) ? (string) $input['starts_at'] : (string) $current?->starts_at;
         $endsAt = array_key_exists('ends_at', $input) ? (string) $input['ends_at'] : (string) $current?->ends_at;
-        [$startsAt, $endsAt] = $this->interval($startsAt, $endsAt);
+        [$startsAt, $endsAt] = $this->interval($startsAt, $endsAt, $timezone);
 
         $locationId = array_key_exists('location_id', $input)
             ? $this->nullableUuid($input['location_id'])
@@ -422,11 +424,11 @@ final class CalendarEventService
     }
 
     /** @return array{0:string,1:string} */
-    private function interval(string $rawStart, string $rawEnd): array
+    private function interval(string $rawStart, string $rawEnd, string $timezone): array
     {
         try {
-            $start = CarbonImmutable::parse($rawStart);
-            $end = CarbonImmutable::parse($rawEnd);
+            $start = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($rawStart, $timezone));
+            $end = CarbonImmutable::parse((string) OrganizationLocalDateTime::toUtc($rawEnd, $timezone));
         } catch (\Throwable) {
             throw ResourceDomainException::rule('Calendar event times must be valid date-time values.');
         }
