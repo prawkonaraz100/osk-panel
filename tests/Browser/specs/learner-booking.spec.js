@@ -84,12 +84,14 @@ test('learner books and cancels a published slot through the real self-service U
   const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await learnerLogin).status()).toBe(200)
+  // Wait for the return_url document navigation (404 while the tenant switch is off)
+  // before evaluating in the new document context.
+  expect((await blockedWorkspaceResponse).status()).toBe(404)
   const learnerReviewQueueStatus = await page.evaluate(async () => {
     const response = await fetch('/api/v1/calendar/learner-booking-requests', { credentials: 'same-origin' })
     return response.status
   })
   expect(learnerReviewQueueStatus).toBe(403)
-  expect((await blockedWorkspaceResponse).status()).toBe(404)
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(0)
   const blockedCourses = await page.request.get('/api/v1/learner/courses')
   expect(blockedCourses.status()).toBe(200)
