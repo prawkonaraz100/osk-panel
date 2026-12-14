@@ -695,3 +695,12 @@ changed_scope:
     ui: Sales CRM lead detail consent evidence panel
     acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm.spec.js
     status: IN_PROGRESS
+
+  - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
+    requirement: A22 extends A12 transactional evidence so lifecycle transitions, follow-up task creation and lead archive roll back all domain, lifecycle, audit, domain-event and outbox writes independently when audit_logs or outbox_messages persistence fails
+    domain_data: existing sales_leads + sales_lead_tasks + sales_lead_lifecycle_events + audit_logs + domain_events + outbox_messages; no new persisted data
+    api_use_case: existing SalesLeadService.transition/createTask + SalesLeadPrivacyService.archive; no new API operation
+    permission: existing sales_leads.transition + sales_lead_tasks.manage + sales_leads.archive; organization-scoped and default-deny
+    ui: no UI change; transactional backend integrity proof only
+    acceptance_test: Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_lead_transition_task_creation_and_archive_roll_back_when_audit_or_outbox_fails
+    status: IN_PROGRESS

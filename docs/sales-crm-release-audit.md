@@ -1,6 +1,6 @@
 # Leady Sales CRM — kontrola przed wydaniem
 
-14.12.2026 · punkt odniesienia `c778d63c7eb3d2b1716c33364713725aaad88b09` (#359 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
+14.12.2026 · punkt odniesienia `0dcedaef999dced4c83082e23bbd67081163ac9e` (#360 scalony) · **Wydanie wstrzymane**. Zgoda Tomasza na wydanie i wybór OSK są odrębne od scalenia kodu. Nie zmieniono istniejącym szkołom dostępu.
 
 ## Metoda i zakres
 
@@ -35,9 +35,11 @@ Rejestr, wyszukiwanie, filtry, sortowanie, stronicowanie, edycja, przypisania, z
 | A16 | Zaimplementowane i scalone w PR #356 (`a7346f15`): zgody osobne dla celu/kanału, jawne, wersjonowane i append-only; wycofanie dopisuje zdarzenie. Brak zgody domyślnej, wysyłki i dostawców. Odbiór operacyjny pozostaje otwarty. |
 | A17 | Baza strefy czasu OSK scalona w PR #358 (`c78477077062fda6105db328394267d355fe17b0`): tenant-scoped `/api/v1/calendar/context`, granice okresów w IANA timezone organizacji, UTC w API, lokalny czas formularza i odrzucanie luk/powtórzeń DST; Chromium `Pacific/Auckland`. | Pełne zamknięcie nadal wymaga audytu wszystkich widoków kalendarza, eksportu ICS, zadań CRM i granic północy/DST w różnych strefach OSK. |
 | A18 | Implementacja stanów odczytu, retry bez powtarzania zapisu oraz izolacja odpowiedzi między rekordami scalone w PR #359 (`c778d63c7eb3d2b1716c33364713725aaad88b09`). Implementation CI `49328119451`, API Contract Gate `49328119929` SUCCESS na tym samym SHA `6a8a0044835985d8c70ea1c9f8504756b5df0bae`; Chromium 90/90. | Zachować regresje i dokończyć odbiór pełnych widoków; A18 nie zmienia statusu NIE WYDAWAĆ ani nie zastępuje testu operacyjnego. |
-| A19 | PR #360 rozszerza automatyczną próbę o widoczny focus ring, klawiaturową drogę odzyskiwania po błędzie, długie wartości i reflow 320/640/768/1280 CSS px. | Nadal wymagany pełny przegląd czytnika ekranu, kontrastu i ręcznej obsługi wszystkich ścieżek; testy Playwright nie są certyfikacją dostępności. |
-| A20 | PR #360 uzgadnia ekran i rzeczywisty route `/sprzedaz`, usuwa `note` z bieżących pól formularza/ekranu i jawnie odracza go do decyzji B3; dodaje próbę bezpośredniego wejścia/odświeżenia oraz raportu po archiwizacji i na granicy DST. | Wciąż wymagany przegląd wszystkich rozbieżności projektu/OpenAPI, historii i raportów; B3/B4 pozostają decyzjami właścicielskimi, nie są rozstrzygane przez kod. |
-| A21 | Runbook i formularz dowodów niezależnego operatora są rozwijane w PR #360; wymagają izolowanej szkoły syntetycznej, drugiego obserwatora, próby odtworzenia i scenariusza odwrotu. | `BLOCKED_EXTERNAL_EVIDENCE`: nie wykonano próby przez niezależną osobę ani odtworzenia na izolowanej kopii. Wymagany podpisany wynik, zakres, uprawnienia, SHA i decyzja właściciela. |
+| A19 | PR #360 scalony (`0dcedaef999dced4c83082e23bbd67081163ac9e`): widoczny focus ring, klawiaturowa droga odzyskiwania po błędzie, długie wartości i reflow 320/640/768/1280 CSS px; Implementation CI `49339754451` i API Contract Gate `49339754513` SUCCESS na SHA `797af8397bd87f813d93efbc7b99c09fd076a69b`. | Nadal wymagany pełny przegląd czytnika ekranu, kontrastu i ręcznej obsługi wszystkich ścieżek; testy Playwright nie są certyfikacją dostępności. |
+| A20 | PR #360 scalony (`0dcedaef999dced4c83082e23bbd67081163ac9e`): ekran i route `/sprzedaz` uzgodnione, `note` jawnie odroczone do decyzji B3, wejście bezpośrednie/reload oraz PostgreSQL test raportu po archiwizacji i na granicy DST. CI SUCCESS na SHA `797af8397bd87f813d93efbc7b99c09fd076a69b`. | Wciąż wymagany przegląd wszystkich rozbieżności projektu/OpenAPI, historii i raportów; B3/B4 pozostają decyzjami właścicielskimi, nie są rozstrzygane przez kod. |
+| A21 | PR #360 scalony: runbook i formularz dowodów niezależnego operatora/obserwatora, izolowane dane syntetyczne, odtworzenie i scenariusz odwrotu. | `BLOCKED_EXTERNAL_EVIDENCE`: niezależna próba człowieka i restore drill nadal niewykonane. Wymagany podpisany wynik, zakres, uprawnienia, SHA i decyzja właściciela. |
+
+| A22 | PR #361 w realizacji: rozszerzenie A12 o transakcyjne rollback testy dla przejścia etapu, utworzenia zadania i archiwizacji, przy osobnej awarii `audit_logs` i `outbox_messages`. | Wymagane zielone Implementation CI + API Contract Gate na tym samym SHA; sprawdzić brak częściowych zmian leada, zadań, lifecycle, audytu, domain events i outbox. |
 
 ## B — decyzje Tomasza do zapisania wraz z datą i zakresem
 

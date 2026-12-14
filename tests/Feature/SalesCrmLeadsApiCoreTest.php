@@ -1803,6 +1803,112 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->assertSame(0, $report->summary($actor['session_id'])['overdue_tasks']);
     }
 
+    public function test_lead_transition_task_creation_and_archive_roll_back_when_audit_or_outbox_fails(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach ([
+            'sales_leads.create',
+            'sales_leads.view',
+            'sales_leads.transition',
+            'sales_leads.archive',
+            'sales_lead_tasks.manage',
+            'sales_lead_tasks.view',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $service = app(SalesLeadService::class);
+        $privacy = app(SalesLeadPrivacyService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Transakcja',
+            'last_name' => 'Atomowa',
+            'email' => 'atomic-lifecycle@example.test',
+        ], (string) Str::uuid7());
+
+        $tables = [
+            'sales_leads',
+            'sales_lead_tasks',
+            'sales_lead_lifecycle_events',
+            'audit_logs',
+            'domain_events',
+            'outbox_messages',
+        ];
+        $counts = static fn (): array => array_map(
+            static fn (string $table): int => DB::table($table)->count(),
+            $tables,
+        );
+        $failAt = null;
+        $eventTypeToFail = null;
+
+        DB::listen(static function (QueryExecuted $query) use (&$failAt, &$eventTypeToFail): void {
+            if (
+                $failAt !== null
+                && str_starts_with($query->sql, 'insert into "'.$failAt.'"')
+                && is_string($eventTypeToFail)
+                && in_array($eventTypeToFail, $query->bindings, true)
+            ) {
+                throw new RuntimeException('Simulated failure after '.$failAt.' for '.$eventTypeToFail);
+            }
+        });
+
+        $operations = [
+            'sales_lead.status_changed' => static fn () => $service->transition(
+                $actor['session_id'],
+                $lead['id'],
+                'contacted',
+                null,
+                (string) Str::uuid7(),
+                '"v1"',
+            ),
+            'sales_lead_task.created' => static fn () => $service->createTask(
+                $actor['session_id'],
+                $lead['id'],
+                [
+                    'title' => 'Pierwszy kontakt',
+                    'due_at' => now()->addDay()->toISOString(),
+                    'assigned_membership_id' => $actor['membership_id'],
+                ],
+                (string) Str::uuid7(),
+            ),
+            'sales_lead.archived' => static fn () => $privacy->archive(
+                $actor['session_id'],
+                $lead['id'],
+                'enquiry_closed',
+                (string) Str::uuid7(),
+                '"v1"',
+            ),
+        ];
+
+        foreach ($operations as $eventType => $operation) {
+            foreach (['audit_logs', 'outbox_messages'] as $table) {
+                $before = $counts();
+                $failAt = $table;
+                $eventTypeToFail = $eventType;
+
+                try {
+                    $operation();
+                    $this->fail('The operation must stop when '.$table.' fails for '.$eventType);
+                } catch (RuntimeException $exception) {
+                    $this->assertSame(
+                        'Simulated failure after '.$table.' for '.$eventType,
+                        $exception->getMessage(),
+                    );
+                } finally {
+                    $failAt = null;
+                    $eventTypeToFail = null;
+                }
+
+                $this->assertSame($before, $counts(), 'A failed '.$eventType.' must leave no partial writes.');
+                $currentLead = DB::table('sales_leads')->where('id', $lead['id'])->first();
+                $this->assertNotNull($currentLead);
+                $this->assertSame('new', $currentLead->status);
+                $this->assertSame(1, (int) $currentLead->version);
+                $this->assertNull($currentLead->archived_at);
+                $this->assertSame(0, DB::table('sales_lead_tasks')->where('sales_lead_id', $lead['id'])->count());
+            }
+        }
+    }
+
     public function test_sales_report_excludes_archived_leads_and_uses_exclusive_overdue_boundary_across_warsaw_dst(): void
     {
         $actor = FoundationSchema::actor();
