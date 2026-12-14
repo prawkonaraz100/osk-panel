@@ -44,6 +44,33 @@ final class OrganizationLocalDateTimeTest extends TestCase
     }
 
     #[Test]
+    #[Test]
+    public function it_resolves_non_warsaw_wall_times_and_local_dates(): void
+    {
+        $this->assertSame(
+            '2026-09-11T17:00:00+00:00',
+            OrganizationLocalDateTime::toUtc('2026-09-11T10:00', 'America/Los_Angeles'),
+        );
+        $this->assertSame(
+            '2026-09-11T07:00:00+00:00',
+            OrganizationLocalDateTime::toUtc('2026-09-11', 'America/Los_Angeles'),
+        );
+    }
+
+    #[Test]
+    public function it_rejects_nonexistent_and_ambiguous_wall_times_in_non_warsaw_zones(): void
+    {
+        try {
+            OrganizationLocalDateTime::toUtc('2026-03-08T02:30', 'America/Los_Angeles');
+            $this->fail('A spring-forward gap must be rejected.');
+        } catch (ValidationException) {
+            $this->assertTrue(true);
+        }
+
+        $this->expectException(ValidationException::class);
+        OrganizationLocalDateTime::toUtc('2026-11-01T01:30', 'America/Los_Angeles');
+    }
+
     public function it_preserves_an_explicit_offset_instant_and_normalizes_it_to_utc(): void
     {
         $this->assertSame(
