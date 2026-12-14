@@ -2220,7 +2220,7 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
   await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
 
-  async function createLead(lastName: string, email: string): Promise<void> {
+  async function createLead(lastName, email) {
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Jan')
     await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
