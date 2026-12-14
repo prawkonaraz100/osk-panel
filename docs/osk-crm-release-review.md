@@ -1,6 +1,6 @@
 # CRM OSK — rejestr odbioru całego produktu
 
-12 grudnia 2026 · baza 6f756903cd3a3665e5fe34a7606c6617e70a4732 · **NIE WYDAWAĆ**. Ustalenia uzupełniają [audyt sprzedaży](sales-crm-release-audit.md), którego A01–A21 i B1–B9 pozostają w mocy. Poniższe rozszerzenia to wymagania odbiorowe i propozycje, nie deklaracja gotowości. Brak wdrożeń lub upoważnienia do aktywacji.
+14 grudnia 2026 · baza c778d63c7eb3d2b1716c33364713725aaad88b09 (#359 scalony) · **NIE WYDAWAĆ**. Ustalenia uzupełniają [audyt sprzedaży](sales-crm-release-audit.md), którego A01–A21 i B1–B9 pozostają w mocy. A18 ma scaloną implementację i 90/90 testów Chromium; A19–A21 są aktualnie w PR #360. A21 wymaga niezależnego odbioru z podpisaną kartą dowodową. Poniższe rozszerzenia to wymagania odbiorowe i propozycje, nie deklaracja gotowości. Brak wdrożeń lub upoważnienia do aktywacji.
 
 ## Metoda
 
