@@ -197,7 +197,7 @@ const studentMap = computed(() => new Map(students.value.map((item) => [item.id,
 const period = computed(() => periodRange(cursor.value, view.value))
 const periodLabel = computed(() => {
   if (view.value === 'month') {
-    return new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: PRODUCT_TIME_ZONE })
+    return new Intl.DateTimeFormat('pl-PL', { month: 'long', year: 'numeric', timeZone: organizationTimezone.value })
       .format(cursor.value)
   }
 
@@ -207,7 +207,7 @@ const periodLabel = computed(() => {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-      timeZone: PRODUCT_TIME_ZONE,
+      timeZone: organizationTimezone.value,
     }).format(cursor.value)
   }
 
@@ -257,7 +257,7 @@ const weekDays = computed(() => {
     return {
       key: dateKey(date),
       date,
-      today: dateKey(date) === dateKey(new Date()),
+      today: dateKey(date) === dateKeyInTimeZone(new Date(), organizationTimezone.value),
       items: eventsByDate.value.get(dateKey(date)) ?? [],
     }
   })
@@ -274,7 +274,7 @@ const dailyPlanEvents = computed(() =>
 const dailyPlanDateLabel = computed(() => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dailyPlanDate.value)) return ''
   const [year, month, day] = dailyPlanDate.value.split('-').map(Number)
-  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: PRODUCT_TIME_ZONE })
+  return new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: organizationTimezone.value })
     .format(new Date(`${dailyPlanDate.value}T12:00:00Z`))
 })
 
