@@ -802,6 +802,49 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_lead_and_task_assignment_reject_revoked_memberships_without_writes(): void
+    {
+        $actor = FoundationSchema::actor();
+        $revoked = FoundationSchema::member($actor['organization_id']);
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Ola',
+            'last_name' => 'Nieaktywny opiekun',
+            'phone' => '+48 500 111 222',
+        ], (string) Str::uuid7());
+
+        DB::table('organization_memberships')->where('id', $revoked)->update(['status' => 'suspended']);
+
+        try {
+            $service->assign($actor['session_id'], $lead['id'], $revoked, (string) Str::uuid7(), '"v1"');
+            $this->fail('A lead cannot be assigned to a revoked membership.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        try {
+            $service->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Kontakt przez nieaktywnego opiekuna',
+                'due_at' => now()->addDay()->toISOString(),
+                'assigned_membership_id' => $revoked,
+            ], (string) Str::uuid7());
+            $this->fail('A task cannot be assigned to a revoked membership.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+
+        $this->assertDatabaseHas('sales_leads', [
+            'id' => $lead['id'], 'assigned_membership_id' => null, 'version' => 1,
+        ]);
+        $this->assertSame(0, DB::table('sales_lead_tasks')->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame(0, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->whereIn('action', ['sales_lead.assigned', 'sales_lead_task.created'])->count());
+        $this->assertSame(0, DB::table('outbox_messages')->where('organization_id', $actor['organization_id'])
+            ->whereIn('event_type', ['sales_lead.assigned', 'sales_lead_task.created'])->count());
+    }
+
     public function test_complete_lead_transition_matrix_preserves_evidence_on_every_rejection(): void
     {
         $actor = FoundationSchema::actor();
