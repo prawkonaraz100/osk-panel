@@ -2079,7 +2079,7 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   expect((await grant).status()).toBe(201)
   await expect(consentPanel).toContainText('Zgoda udzielona')
 
-  const revoke = responseFor(page, /\/api\/v1\/sales\/leads\/[0-9a-f-]+\/marketing-consents\/revoke$/, 'POST')
+  const revoke = responseFor(page, '/api/v1/sales/leads/' + createdLead.id + '/marketing-consents/revoke', 'POST')
   await consentPanel.getByRole('button', { name: 'Wycofaj zgodę' }).first().click()
   expect((await revoke).status()).toBe(201)
   await expect(consentPanel).toContainText('Brak zgody')
