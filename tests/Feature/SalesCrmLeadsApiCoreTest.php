@@ -802,6 +802,71 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_closing_lead_rolls_back_status_and_existing_tasks_when_cancellation_evidence_fails(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $lead = $service->create($actor['session_id'], [
+            'first_name' => 'Rollback',
+            'last_name' => 'Kontaktów',
+            'phone' => '+48 500 111 333',
+            'next_follow_up_at' => now()->addDay()->toISOString(),
+        ], (string) Str::uuid7());
+        $task = $service->createTask($actor['session_id'], $lead['id'], [
+            'title' => 'Otwarty kontakt',
+            'due_at' => now()->addDay()->toISOString(),
+            'assigned_membership_id' => $actor['membership_id'],
+        ], (string) Str::uuid7());
+
+        $tables = ['sales_leads', 'sales_lead_tasks', 'sales_lead_lifecycle_events', 'audit_logs', 'domain_events', 'outbox_messages'];
+        $counts = static fn (): array => array_map(
+            static fn (string $table): int => DB::table($table)->count(),
+            $tables,
+        );
+        $failAt = null;
+        DB::listen(static function (QueryExecuted $query) use (&$failAt): void {
+            if (
+                $failAt !== null
+                && str_starts_with($query->sql, 'insert into "'.$failAt.'"')
+                && in_array('sales_lead_task.cancelled', $query->bindings, true)
+            ) {
+                throw new RuntimeException('Simulated task cancellation evidence failure at '.$failAt);
+            }
+        });
+
+        foreach (['audit_logs', 'outbox_messages'] as $table) {
+            $before = $counts();
+            $failAt = $table;
+            try {
+                $service->transition(
+                    $actor['session_id'],
+                    $lead['id'],
+                    'withdrawn',
+                    'requested_no_contact',
+                    (string) Str::uuid7(),
+                    '"v1"',
+                );
+                $this->fail('Closing a lead must roll back when task cancellation evidence cannot be persisted.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Simulated task cancellation evidence failure at '.$table, $exception->getMessage());
+            } finally {
+                $failAt = null;
+            }
+
+            $this->assertSame($before, $counts());
+            $this->assertDatabaseHas('sales_leads', [
+                'id' => $lead['id'], 'status' => 'new', 'version' => 1,
+            ]);
+            $this->assertNotNull(DB::table('sales_leads')->where('id', $lead['id'])->value('next_follow_up_at'));
+            $this->assertDatabaseHas('sales_lead_tasks', [
+                'id' => $task['id'], 'status' => 'open', 'version' => 1,
+            ]);
+        }
+    }
+
     public function test_lead_and_task_assignment_reject_revoked_memberships_without_writes(): void
     {
         $actor = FoundationSchema::actor();
