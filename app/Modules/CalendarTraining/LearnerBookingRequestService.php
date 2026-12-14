@@ -183,7 +183,6 @@ final class LearnerBookingRequestService
         return ['items'=>$query->orderBy('created_at')->limit(100)->get()->map(fn($row)=>$this->present($row))->all()];
     }
 
-
     public function approve(string $sessionId, string $requestId, int $expectedVersion, string $key, string $requestTraceId): array
     {
         $membership = app(TenantAuthorizer::class)->activeMembershipForSession($sessionId);
