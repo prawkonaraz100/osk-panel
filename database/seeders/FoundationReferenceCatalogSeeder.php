@@ -118,11 +118,10 @@ final class FoundationReferenceCatalogSeeder extends Seeder
                     'policy_hash' => hash('sha256', $action.'|1|'.$validator),
                     'created_at' => now(),
                 ]);
-                DB::table('audit_action_policy_currents')->insertOrIgnore([
-                    'action' => $action,
-                    'policy_version' => 1,
-                    'updated_at' => now(),
-                ]);
+                DB::table('audit_action_policy_currents')->updateOrInsert(
+                    ['action' => $action],
+                    ['policy_version' => 1, 'updated_at' => now()],
+                );
             }
         });
     }
