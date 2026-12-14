@@ -318,5 +318,4 @@ final class DrivingScheduleProposalService
 
         return $conflicts;
     }
-
 }

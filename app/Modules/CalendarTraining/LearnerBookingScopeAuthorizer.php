@@ -357,8 +357,8 @@ SQL);
             ->whereColumn('sl.ends_at', '>', 'sl.starts_at')
             ->whereRaw("sl.starts_at = date_trunc('minute', sl.starts_at) AND sl.ends_at = date_trunc('minute', sl.ends_at)")
             ->where('d.active', true)
-            ->whereRaw("(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE ?)::date)", [$timezone])
-            ->whereRaw("(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE ?)::date)", [$timezone])
+            ->whereRaw('(d.valid_from IS NULL OR d.valid_from <= (sl.starts_at AT TIME ZONE ?)::date)', [$timezone])
+            ->whereRaw('(d.valid_to IS NULL OR d.valid_to >= (sl.ends_at AT TIME ZONE ?)::date)', [$timezone])
             ->whereExists(function (Builder $query): void {
                 $query->selectRaw('1')->from('staff_profiles as staff')
                     ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')

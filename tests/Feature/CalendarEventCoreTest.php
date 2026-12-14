@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarEventService;
-use Carbon\CarbonImmutable;
 use App\Modules\CalendarTraining\CalendarIcsExporter;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\TrainingSessionService;
@@ -13,6 +12,7 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
