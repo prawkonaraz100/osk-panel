@@ -108,7 +108,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   const leadDetails = await page.request.get('/api/v1/sales/leads/' + createdBody.id)
   expect(leadDetails.status()).toBe(200)
   const updatedLeadBody = await leadDetails.json()
-  const expectedFollowUp = await page.evaluate(value => new Date(value).toISOString(), '2030-01-16T13:30')
+  const expectedFollowUp = new Date('2030-01-16T13:30:00+01:00').toISOString()
   expect(new Date(updatedLeadBody.next_follow_up_at).toISOString()).toBe(expectedFollowUp)
   const updatedAtLabel = await page.evaluate(value => new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)), updatedLeadBody.updated_at)
   await expect(contactDetails).toContainText('Ostatnia zmiana: ' + updatedAtLabel)
