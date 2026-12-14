@@ -3,6 +3,7 @@
 namespace App\Modules\CalendarTraining;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
+use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
