@@ -105,6 +105,9 @@ final class LearnerBookingRequestService
             DB::table('organizations')->where('id', $actor['organization_id'])->lockForUpdate()->firstOrFail();
             DB::table('students')->where('organization_id', $actor['organization_id'])
                 ->where('id', $actor['student_id'])->lockForUpdate()->firstOrFail();
+            if (app(LearnerBookingScopeAuthorizer::class)->requireAuditIdentity($sessionId, $frameworkSessionId, $courseId) !== $actor) {
+                throw ResourceDomainException::notFound();
+            }
             $row = DB::table('learner_booking_requests')
                 ->where('organization_id', $actor['organization_id'])
                 ->where('id', $requestId)
@@ -201,6 +204,19 @@ final class LearnerBookingRequestService
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('organization_memberships')->where('id', $membership['id'])->lockForUpdate()->firstOrFail();
+            DB::table('organization_settings')->where('organization_id', $membership['organization_id'])->lockForUpdate()->first();
+            DB::table('membership_permissions')->where('membership_id', $membership['id'])
+                ->where('permission_code', 'learner_booking_requests.review')->lockForUpdate()->first();
+            DB::table('membership_permission_scopes')->where('membership_id', $membership['id'])
+                ->where('permission_code', 'learner_booking_requests.review')->lockForUpdate()->get();
+            if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
+                throw ResourceDomainException::notFound();
+            }
+            app(TenantAuthorizer::class)->requireOrganizationPermission(
+                $sessionId,
+                $membership['organization_id'],
+                'learner_booking_requests.review',
+            );
             $request = DB::table('learner_booking_requests')
                 ->where('organization_id', $membership['organization_id'])
                 ->where('id', $requestId)
@@ -511,6 +527,19 @@ final class LearnerBookingRequestService
             DB::table('organizations')->where('id', $membership['organization_id'])->lockForUpdate()->firstOrFail();
             DB::table('auth_sessions')->where('id', $sessionId)->lockForUpdate()->firstOrFail();
             DB::table('organization_memberships')->where('id', $membership['id'])->lockForUpdate()->firstOrFail();
+            DB::table('organization_settings')->where('organization_id', $membership['organization_id'])->lockForUpdate()->first();
+            DB::table('membership_permissions')->where('membership_id', $membership['id'])
+                ->where('permission_code', 'learner_booking_requests.review')->lockForUpdate()->first();
+            DB::table('membership_permission_scopes')->where('membership_id', $membership['id'])
+                ->where('permission_code', 'learner_booking_requests.review')->lockForUpdate()->get();
+            if (! app(LearnerBookingFeatureAccess::class)->isEnabledForOrganization($membership['organization_id'])) {
+                throw ResourceDomainException::notFound();
+            }
+            app(TenantAuthorizer::class)->requireOrganizationPermission(
+                $sessionId,
+                $membership['organization_id'],
+                'learner_booking_requests.review',
+            );
             $row = DB::table('learner_booking_requests')
                 ->where('organization_id', $membership['organization_id'])
                 ->where('id', $requestId)
