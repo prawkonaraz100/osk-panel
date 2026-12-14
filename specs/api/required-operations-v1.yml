@@ -35,6 +35,11 @@ operations:
     - { id: learner.offers.list, method: GET, path: '/learner/courses/{courseId}/offers' }
     - { id: learner.upcoming.list, method: GET, path: '/learner/courses/{courseId}/upcoming' }
     - { id: learner.booking.book, method: POST, path: '/learner/courses/{courseId}/slots/{slotId}/book' }
+    - { id: learner.booking_request.list, method: GET, path: '/learner/courses/{courseId}/booking-requests' }
+    - { id: learner.booking_request.submit, method: POST, path: '/learner/courses/{courseId}/slots/{slotId}/booking-requests' }
+    - { id: learner.booking_request.withdraw, method: POST, path: '/learner/courses/{courseId}/booking-requests/{requestId}/withdraw' }
+    - { id: learner.booking_request.office_queue, method: GET, path: /calendar/learner-booking-requests }
+    - { id: learner.booking_request.reject, method: POST, path: '/calendar/learner-booking-requests/{requestId}/reject' }
 
   auth_identity:
     - { id: auth.register, method: POST, path: /auth/register }
