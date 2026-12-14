@@ -682,7 +682,7 @@ changed_scope:
   - evidence: specs/database/sales-crm-privacy.yml + app/Modules/SalesCrm/SalesLeadPrivacyService.php + app/Modules/SalesCrm/SalesLeadPrivacyController.php + tests/Feature/SalesCrmPrivacyCoreTest.php
     requirement: A15 organization-scoped retention policy has no implicit period; archive/restore is explicit and versioned; preview excludes open tasks and active privacy holds; anonymization is an audited transaction that retains lead identity linkage, lifecycle/contact/consent evidence, audit/outbox and does not mutate students, courses or formal training documents
     domain_data: sales_crm_privacy_policies + sales_lead_privacy_holds + sales_leads.anonymized_at and archive_reason_code
-    api_use_case: PUT /sales/privacy-policy; GET /sales/retention/preview; POST /sales/leads/{leadId}/archive|restore|anonymize
+    api_use_case: GET /sales/archived-leads; PUT /sales/privacy-policy; GET /sales/retention/preview; POST /sales/leads/{leadId}/archive|restore|anonymize
     permission: sales_leads.archive + sales_leads.privacy.manage; both organization-scoped and default-deny for existing memberships
     ui: Sales CRM lead detail and organization privacy settings
     acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm-privacy.spec.js
