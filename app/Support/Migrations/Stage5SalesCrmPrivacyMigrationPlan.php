@@ -22,11 +22,11 @@ final class Stage5SalesCrmPrivacyMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-privacy-implementations.json';
 
-    private const REGISTRY_BLOB = 'eb79566ec4fbb6b5ef7b1b423849504eafad3ff2';
+    private const REGISTRY_BLOB = 'b9e679336b153112792a0df01fcff38a3e97f574';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-privacy.yml';
 
-    private const AUTHORITY_BLOB = 'f7609f41541f998cfde1d118f334961427871f33';
+    private const AUTHORITY_BLOB = 'c700040f6c37c052c2c547e11747cab6f9191b91';
 
     private const ROOT = 'database/migrations/stage5/sales-crm-privacy';
 
