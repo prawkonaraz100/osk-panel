@@ -311,7 +311,7 @@ async function loadTasks(id: string): Promise<void> {
   try {
     tasks.value = (await api<{ data: Task[] }>(base + '/' + id + '/tasks')).data.data
     tasksLoaded.value = true
-    taskError.value = ''
+    taskError.value = null
   } catch (caught: unknown) { taskError.value = salesCrmReadFailure(caught, 'zadań kontaktowych') }
 }
 async function retryTasks(): Promise<void> {
@@ -713,9 +713,20 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         >
           {{ error }}
         </p>
-        <div v-if="projectionRefreshFailed" class="notice error" data-testid="sales-projection-refresh-failed">
-          <p role="alert">Zmiana została zapisana, ale nie udało się odświeżyć widoku. Nie ponawiaj zapisu — ponów wyłącznie odświeżenie danych.</p>
-          <button type="button" class="button ghost" :disabled="busy" @click="retryProjectionRefresh">
+        <div
+          v-if="projectionRefreshFailed"
+          class="notice error"
+          data-testid="sales-projection-refresh-failed"
+        >
+          <p role="alert">
+            Zmiana została zapisana, ale nie udało się odświeżyć widoku. Nie ponawiaj zapisu — ponów wyłącznie odświeżenie danych.
+          </p>
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="busy"
+            @click="retryProjectionRefresh"
+          >
             Odśwież widok bez ponawiania zapisu
           </button>
         </div>
@@ -1569,8 +1580,8 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               <button
                 type="button"
                 class="button ghost"
-                :disabled="busy"
                 v-if="taskError.retryable"
+                :disabled="busy"
                 @click="retryTasks"
               >
                 Ponów pobieranie zadań
@@ -1677,7 +1688,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               {{ candidateError.message }}
             </p>
             <button
-              v-if="candidateError.retryable"
+              v-if="candidateError && candidateError.retryable"
               type="button"
               class="button ghost"
               :disabled="busy"
