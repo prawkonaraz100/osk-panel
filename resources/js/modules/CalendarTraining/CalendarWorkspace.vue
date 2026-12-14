@@ -106,6 +106,7 @@ const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; instructorId: string; time: string } | null>(null)
+const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
 const studentFilter = ref('')
@@ -576,16 +577,22 @@ function openLessonEditor(item: CalendarItem, target: { date: string; instructor
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   if (!isFormalLesson(item) || item.status !== 'planned' || !event.dataTransfer) return
+  draggedLessonSourceId.value = item.source_id
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('text/plain', item.source_id)
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   event.preventDefault()
-  const id = event.dataTransfer?.getData('text/plain')
+  const id = event.dataTransfer?.getData('text/plain') || draggedLessonSourceId.value
+  draggedLessonSourceId.value = null
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
   openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
+}
+
+function finishLessonDrag(): void {
+  draggedLessonSourceId.value = null
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -1603,6 +1610,7 @@ function handleError(caught: unknown): void {
                   class="instructor-week-item-trigger"
                   :draggable="item.status === 'planned'"
                   @dragstart="startLessonDrag($event, item)"
+                  @dragend="finishLessonDrag"
                   @click="openLesson(item)"
                 >
                   <span>{{ eventMeta(item) }}</span>
