@@ -797,6 +797,7 @@ fieldset legend {
   .sidebar {
     position: static;
     width: 100%;
+    min-width: 0;
     height: auto;
     padding: 16px 20px;
     flex-direction: row;
@@ -806,6 +807,10 @@ fieldset legend {
 
   .main-nav {
     display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
     gap: 5px;
   }
 
