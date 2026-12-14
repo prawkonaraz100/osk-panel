@@ -214,7 +214,7 @@ final class CalendarImportantDateProjectionService
      * upper bound accounts for the local calendar day containing the requested
      * end instant, without changing the Europe/Warsaw overlap semantics.
      *
-     * @param array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>} $filters
+     * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
      */
     private function applyDateRangeToDocumentQuery(Builder $query, array $filters): void
     {
