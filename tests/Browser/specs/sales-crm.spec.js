@@ -246,7 +246,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   page.once('dialog', dialog => {
     expect(dialog.message()).toContain('Kategoria wskazana w zapytaniu: B')
     expect(dialog.message()).toContain('Kategoria potwierdzona: C')
-    expect(dialog.message()).toContain('Oryginalna wartość zapytania pozostanie niezmieniona')
+    expect(dialog.message()).toContain('Kategoria zapytania pozostanie zachowana w historii; potwierdzona kategoria będzie zapisana w audycie')
     return dialog.accept()
   })
   await page.getByRole('button', { name: 'Utwórz kursanta' }).click()
