@@ -37,6 +37,8 @@ async function registerOwner(page, name) {
   await expect(page.getByRole('heading', { name: 'Licencje' })).toBeVisible()
   const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
   expect(fixture.trim()).toBe('BROWSER_FINANCE_GRANTS=PASS')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
   return email
 }
 
