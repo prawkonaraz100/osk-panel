@@ -3,6 +3,8 @@ screen:
   scope: admin_osk
   parent_route_pattern: /kursanci/<student_id>
   entry_action: edit_student_details
+  alternate_entry: CRM converted-student handoff via /kursanci/{student_id}?edit_student=1
+  visibility_permission: students.edit
   title: Edycja kursanta
   confidence: USER_CONFIRMED_AUTH_SCREEN
   verified_at: 2026-09-05
