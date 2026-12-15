@@ -63,7 +63,7 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
     <aside class="sidebar">
       <a class="brand" href="/">OSK <strong>Panel</strong></a>
       <nav class="main-nav" aria-label="Główna nawigacja">
-        <a href="/">Panel główny</a><a href="/sprzedaz">CRM sprzedaży</a><a href="/kursanci">Kursanci</a><a href="/kalendarz">Kalendarz</a><a href="/wydatki">Wydatki OSK</a><a href="/raporty-finansowe">Raporty finansowe</a><a class="active" href="/raporty/wlasciciela" aria-current="page">Pulpit właściciela</a><a href="/ustawienia">Ustawienia</a>
+        <a href="/">Panel główny</a><a v-if="report && report.sales !== null" href="/sprzedaz">CRM sprzedaży</a><a href="/kursanci">Kursanci</a><a href="/kalendarz">Kalendarz</a><a href="/wydatki">Wydatki OSK</a><a v-if="report && report.finance !== null" href="/raporty-finansowe">Raporty finansowe</a><a class="active" href="/raporty/wlasciciela" aria-current="page">Pulpit właściciela</a><a href="/ustawienia">Ustawienia</a>
       </nav><div class="sidebar-foot">CRM · A22.1</div>
     </aside>
     <main class="workspace owner-cockpit-workspace">
