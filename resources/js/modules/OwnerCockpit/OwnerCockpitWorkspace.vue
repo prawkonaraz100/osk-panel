@@ -13,6 +13,7 @@ const salesError = ref(''), financeError = ref('')
 const money = (minor: number | undefined) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format((minor ?? 0) / 100)
 const pct = (current: number | null | undefined, previous: number | null | undefined) => previous === null || previous === undefined || previous === 0 ? 'Brak podstawy do porównania' : ((((current ?? 0) - previous) / Math.abs(previous)) * 100).toFixed(1).replace('.', ',') + '%'
 const delta = (current: number | undefined, previous: number | undefined) => (current ?? 0) - (previous ?? 0)
+const rateDelta = (current: number | null | undefined, previous: number | null | undefined) => current === null || current === undefined || previous === null || previous === undefined ? 'Brak podstawy do porównania' : ((current - previous) > 0 ? '+' : '') + (current - previous).toFixed(2).replace('.', ',') + ' pp'
 const salesAvailable = computed(() => report.value?.sales?.available === true && report.value.sales.current?.available === true)
 const financeAvailable = computed(() => report.value?.finance?.available === true && report.value.finance.current?.available === true)
 onMounted(() => { void load() })
@@ -184,7 +185,7 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
         <p class="cockpit-meta">
           {{ report.period.from }} – {{ report.period.to }} · poprzedni okres:
           {{ report.period.comparison_from }} – {{ report.period.comparison_to }} ·
-          {{ report.period.timezone }} · stan na {{ report.period.as_of }}
+          {{ report.period.timezone }}<span v-if="financeAvailable"> · Waluta: {{ report.finance?.current?.currency }}</span> · stan na {{ report.period.as_of }}
         </p>
 
         <section
@@ -277,6 +278,8 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
               </strong>
               <small>
                 Wskaźnik: {{ report.sales?.current?.conversion_rate_percent === null ? 'Brak podstawy do porównania' : String(report.sales?.current?.conversion_rate_percent) + '%' }} ·
+                poprzednio: {{ report.sales?.comparison?.conversion_rate_percent === null ? 'Brak podstawy do porównania' : String(report.sales?.comparison?.conversion_rate_percent) + '%' }} ·
+                zmiana wskaźnika: {{ rateDelta(report.sales?.current?.conversion_rate_percent, report.sales?.comparison?.conversion_rate_percent) }} ·
                 baza: {{ report.sales?.current?.conversion_denominator }} ·
                 zmiana: {{ delta(report.sales?.current?.converted, report.sales?.comparison?.converted) }} ·
                 {{ pct(report.sales?.current?.converted, report.sales?.comparison?.converted) }}
