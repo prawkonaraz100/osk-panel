@@ -13,7 +13,7 @@ import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 
-type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'vehicles' | 'student'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'instructors' | 'vehicles' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
 
 type CalendarItem = {
@@ -326,6 +326,13 @@ const dayTimeline = computed(() => buildCalendarDayTimeline(
 ))
 const dayTimelineCanvasHeight = computed(() => Math.max(720, dayTimeline.value.durationMinutes))
 
+const weekTimelineDays = computed(() => weekDays.value.map((day) => {
+  const start = calendarDayBoundary(day.key, organizationTimezone.value)
+  const end = calendarDayBoundary(addCalendarDays(day.key, 1), organizationTimezone.value)
+  const timeline = buildCalendarDayTimeline(day.items, start, end, organizationTimezone.value)
+  return { ...day, timeline, canvasHeight: Math.max(720, timeline.durationMinutes) }
+}))
+
 const dailyPlanEvents = computed(() =>
   events.value
     .filter((item) => eventDateKey(item) === dailyPlanDate.value)
@@ -613,7 +620,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
-  } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student') {
+  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -726,6 +733,12 @@ function dailyPlanStatus(item: CalendarItem): string {
     completed: 'Zakończona',
     cancelled: 'Anulowana',
   } as Record<string, string>)[item.status] ?? item.status
+}
+
+function openWeekTimelineSlot(dayKey: string, tick: { time: string; ambiguous: boolean }): void {
+  if (tick.ambiguous || !buildDateTime(dayKey, tick.time)) return
+  openCreate(dateFromCalendarKey(dayKey))
+  form.value.start_time = tick.time
 }
 
 function openTimelineSlot(tick: { time: string; ambiguous: boolean }): void {
@@ -1043,7 +1056,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
   if (mode === 'month') {
     startDay = monthGridStart(value)
     endDay = addDays(startDay, 42)
-  } else if (mode === 'week' || mode === 'instructors' || mode === 'vehicles' || mode === 'student') {
+  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'instructors' || mode === 'vehicles' || mode === 'student') {
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
@@ -1473,6 +1486,16 @@ function handleError(caught: unknown): void {
             </button>
             <button
               type="button"
+              data-testid="calendar-week-timeline-button"
+              aria-label="Oś tygodnia"
+              :class="{ active: view === 'week-timeline' }"
+              :aria-pressed="view === 'week-timeline'"
+              @click="switchView('week-timeline')"
+            >
+              Tydzień · oś
+            </button>
+            <button
+              type="button"
               :class="{ active: view === 'day' }"
               :aria-pressed="view === 'day'"
               @click="switchView('day')"
@@ -1621,6 +1644,103 @@ function handleError(caught: unknown): void {
             </div>
           </div>
         </template>
+
+        <div
+          v-else-if="view === 'week-timeline'"
+          class="week-timeline-board"
+          data-testid="calendar-week-timeline"
+        >
+          <section
+            v-for="(day, index) in weekTimelineDays"
+            :key="day.key"
+            class="week-timeline-day"
+            :class="{ today: day.today }"
+            :data-day-key="day.key"
+          >
+            <header class="week-timeline-day-heading">
+              <button
+                type="button"
+                @click="openCreate(day.date)"
+              >
+                <span>{{ WEEKDAY_LABELS[index] }}</span>
+                <strong>{{ formatDayNumber(day.date) }}</strong>
+              </button>
+              <small>{{ Math.round(day.timeline.durationMinutes / 60) }} h</small>
+            </header>
+            <div
+              v-if="day.timeline.allDay.length"
+              class="week-timeline-all-day"
+              aria-label="Wpisy całodniowe"
+            >
+              <span
+                v-for="item in day.timeline.allDay"
+                :key="item.id"
+                :class="typeClass(item)"
+              >{{ eventLabel(item) }}</span>
+            </div>
+            <div class="week-timeline-scroll">
+              <div
+                class="week-timeline-canvas"
+                :style="{ height: day.canvasHeight + 'px' }"
+              >
+                <div
+                  v-for="tick in day.timeline.ticks"
+                  :key="tick.key"
+                  class="day-timeline-row"
+                  :style="{ top: (tick.elapsedMinutes / day.timeline.durationMinutes * 100) + '%' }"
+                >
+                  <span class="day-timeline-time">{{ tick.label }}</span>
+                  <button
+                    class="day-timeline-slot"
+                    type="button"
+                    :disabled="tick.ambiguous"
+                    :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
+                    :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label"
+                    @click="openWeekTimelineSlot(day.key, tick)"
+                  />
+                </div>
+                <div class="day-timeline-events">
+                  <article
+                    v-for="position in day.timeline.timed"
+                    :key="position.event.id"
+                    class="day-timeline-event"
+                    :class="typeClass(position.event)"
+                    :style="{
+                      top: position.top + '%',
+                      height: position.height + '%',
+                      left: position.left + '%',
+                      width: position.width + '%',
+                    }"
+                  >
+                    <button
+                      class="day-timeline-event-trigger"
+                      type="button"
+                      @click="isFormalLesson(position.event) ? openLesson(position.event) : openCreate(day.date)"
+                    >
+                      <strong>{{ eventLabel(position.event) }}</strong>
+                      <span>{{ position.startLabel }}–{{ position.endLabel }}</span>
+                      <small>{{ eventDetails(position.event) }}</small>
+                    </button>
+                    <button
+                      v-if="isFormalLesson(position.event)"
+                      class="lesson-action"
+                      type="button"
+                      @click="openLesson(position.event)"
+                    >
+                      Szczegóły jazdy
+                    </button>
+                  </article>
+                </div>
+              </div>
+            </div>
+            <p
+              v-if="day.timeline.timed.length === 0 && day.timeline.allDay.length === 0"
+              class="week-timeline-empty"
+            >
+              Brak wpisów
+            </p>
+          </section>
+        </div>
 
         <div
           v-else-if="view === 'week'"
@@ -2808,6 +2928,22 @@ function handleError(caught: unknown): void {
 .week-grid {
   min-height: 620px;
 }
+
+.week-timeline-board { display:grid; grid-template-columns:repeat(7,minmax(210px,1fr)); gap:8px; width:100%; min-width:0; padding:14px; overflow-x:auto; overscroll-behavior-inline:contain; }
+.week-timeline-day { min-width:210px; overflow:hidden; border:1px solid #e5e7eb; border-radius:10px; background:#fff; }
+.week-timeline-day.today { background:#fffdf5; }
+.week-timeline-day-heading { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px; border-bottom:1px solid #e5e7eb; background:#fafafa; }
+.week-timeline-day-heading button { display:flex; align-items:center; gap:8px; border:0; padding:0; background:transparent; color:inherit; cursor:pointer; font:inherit; }
+.week-timeline-day-heading span,.week-timeline-day-heading small { color:#6b7280; font-size:11px; }
+.week-timeline-scroll { max-height:72vh; overflow:auto; overscroll-behavior:contain; }
+.week-timeline-canvas { position:relative; min-width:210px; background:#fff; }
+.week-timeline-canvas .day-timeline-time { left:5px; width:48px; font-size:10px; }
+.week-timeline-canvas .day-timeline-slot { left:58px; width:calc(100% - 58px); }
+.week-timeline-canvas .day-timeline-events { left:58px; right:4px; }
+.week-timeline-canvas .day-timeline-event { padding:4px; font-size:10px; }
+.week-timeline-canvas .day-timeline-event span,.week-timeline-canvas .day-timeline-event small { font-size:9px; }
+.week-timeline-all-day { display:grid; gap:3px; padding:6px; border-bottom:1px solid #e5e7eb; font-size:10px; }
+.week-timeline-empty { padding:8px; color:#9ca3af; font-size:10px; text-align:center; }
 
 .student-week-workspace { padding: 18px; }
 .student-week-summary { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:18px; margin-bottom:16px; }
