@@ -757,3 +757,11 @@ changed_scope:
     ui: canonical converted-student profile creates B and C enrollments; finance panel binds charges to the selected course; existing training and formal-document workspaces remain course-scoped
     acceptance_test: Chromium sales-crm.spec.js converts one lead, creates one student with B and C courses, records a partial payment only against B, verifies separate B/C charge balances and persisted course IDs, completes theory/practical attendance only for B, verifies C training ledger remains zero, and generates/downloads the formal training card for B
     status: IMPLEMENTED
+  - evidence: specs/security/permissions.yml + specs/screens/staff-detail.yml + tests/Browser/specs/tenant-permissions.spec.js
+    requirement: authorized OSK administrators can explicitly grant or revoke each existing CRM lead/task permission on an individual staff account without role-template changes or automatic grants
+    domain_data: existing organization_memberships + membership_permissions + permission_scope_options + audit_logs
+    api_use_case: existing GET/PUT /staff/{staffId}/permissions through MembershipGovernance
+    permission: existing staff.permissions.manage; active owners may explicitly delegate catalogued organization-scoped grants including optional CRM permissions excluded from registration templates; non-owners remain bounded by their own permission ceiling; all ungranted permissions remain default-deny
+    ui: ResourceWorkspace staff detail permission drawer exposes the CRM permission catalog as individually selectable checkboxes; no CRM activation switch or bulk role preset is introduced
+    acceptance_test: tenant-permissions.spec.js verifies sales_leads.view is initially denied, an owner explicitly grants it, list read succeeds while create remains denied, and a later explicit revoke followed by reauthentication restores 403
+    status: IMPLEMENTED

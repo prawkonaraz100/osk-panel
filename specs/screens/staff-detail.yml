@@ -119,3 +119,29 @@ remaining_gaps:
   - add_event_form
   - backend_validations
   - success_error_messages
+
+crm_permission_management:
+  confidence: OWN_PRODUCT_DECISION
+  entrypoint: staff_detail_panel_access
+  authorization: existing staff.permissions.manage; organization membership and tenant scope remain authoritative
+  available_permissions:
+    - sales_leads.view
+    - sales_leads.create
+    - sales_leads.edit
+    - sales_leads.assign
+    - sales_leads.transition
+    - sales_leads.convert
+    - sales_leads.archive
+    - sales_leads.privacy.manage
+    - sales_leads.consent.manage
+    - sales_lead_tasks.view
+    - sales_lead_tasks.manage
+  assignment: explicit_individual_checkbox_and_save
+  defaults: all_new_crm_permissions_unchecked
+  role_template_changes: none
+  automatic_grants: false
+  revocation: explicit_uncheck_and_save_through_existing_membership_governance
+  audit: existing_atomic_membership_permission_audit
+  scope: organization_only
+  acceptance: tenant-permissions.spec.js verifies default-deny, explicit sales_leads.view grant, denied create without sales_leads.create, and explicit revocation after reauthentication
+  remaining: first-owner_onboarding_and_independent_operator_acceptance_remain_open

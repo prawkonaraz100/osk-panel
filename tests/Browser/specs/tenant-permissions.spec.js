@@ -169,6 +169,9 @@ async function configureReader(page) {
   const permissions = page.getByRole('dialog')
   await expect(permissions.getByRole('heading', { name: 'Uprawnienia pracownika' })).toBeVisible()
   await permissions.getByRole('checkbox', { name: 'locations.view', exact: true }).check()
+  await expect(permissions.getByRole('checkbox', { name: 'sales_leads.view', exact: true })).not.toBeChecked()
+  await expect(permissions.getByRole('checkbox', { name: 'sales_lead_tasks.manage', exact: true })).not.toBeChecked()
+  await permissions.getByRole('checkbox', { name: 'sales_leads.view', exact: true }).check()
   await expect(permissions.getByRole('checkbox', { name: 'locations.create', exact: true })).not.toBeChecked()
   await expect(permissions.getByRole('checkbox', { name: 'locations.edit', exact: true })).not.toBeChecked()
   const path = '/api/v1/staff/' + staff.id + '/permissions'
@@ -176,17 +179,17 @@ async function configureReader(page) {
   await permissions.getByRole('button', { name: 'Zapisz uprawnienia' }).click()
   const saved = await save
   expect(saved.status()).toBe(200)
-  expect(saved.request().postDataJSON()).toEqual({ permissions: ['locations.view'] })
-  expect(await saved.json()).toEqual({ permissions: ['locations.view'] })
+  expect(saved.request().postDataJSON()).toEqual({ permissions: ['locations.view', 'sales_leads.view'] })
+  expect(await saved.json()).toEqual({ permissions: ['locations.view', 'sales_leads.view'] })
   await expect(permissions).toHaveCount(0)
-  expect(await getJson(page, path)).toEqual({ permissions: ['locations.view'] })
+  expect(await getJson(page, path)).toEqual({ permissions: ['locations.view', 'sales_leads.view'] })
 
   // Staff provisioning creates a pending account. Activation is fixture-only:
   // real owner UI above assigned the permission; the fixture must not grant any.
   const password = 'Aa1!' + randomBytes(18).toString('hex')
   const result = execFileSync('php', [activationFixture], { input: password, encoding: 'utf8' })
   expect(result.trim()).toBe('BROWSER_RESTRICTED_ACTIVATION=PASS')
-  return { email: restrictedEmail, password }
+  return { email: restrictedEmail, password, staffId: staff.id }
 }
 
 test('same browser changes OSK login without data leakage and read-only staff cannot create a location', async ({ page, browser }) => {
@@ -235,8 +238,15 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await assertDeniedRead(page, locationsPath + '/' + locationA.id, 404, 'RESOURCE_NOT_FOUND', locationA.name)
 
   await loginAs(page, reader, '/lokalizacje')
-  // Positive read control for the restricted identity, not merely a blanket deny.
+  // Positive read controls: only the two explicitly granted capabilities are available.
   await assertLocationList(page, [locationB], [locationA])
+  const crmRead = await page.request.get('/api/v1/sales/leads', { headers: { Accept: 'application/json' } })
+  expect(crmRead.status()).toBe(200)
+  const crmCreateDenied = await page.request.post('/api/v1/sales/leads', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content'), 'Idempotency-Key': randomUUID() },
+    data: { first_name: 'Jan', last_name: 'BezGrantu', phone: '+48500123456' },
+  })
+  expect(crmCreateDenied.status()).toBe(403)
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const bookingSettingDenied = await page.request.patch('/api/v1/organization/settings', {
     headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
@@ -279,6 +289,19 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   await assertLocationList(page, [locationB, positive.location], [locationA])
   await page.reload()
   await assertLocationList(page, [locationB, positive.location], [locationA])
+
+  // CRM read access is revoked explicitly by the owner; a fresh login must deny it.
+  await loginAs(page, ownerB, '/pracownicy/' + reader.staffId)
+  await page.getByRole('button', { name: 'Uprawnienia', exact: true }).click()
+  const revokeDialog = page.getByRole('dialog')
+  await expect(revokeDialog.getByRole('checkbox', { name: 'sales_leads.view', exact: true })).toBeChecked()
+  await revokeDialog.getByRole('checkbox', { name: 'sales_leads.view', exact: true }).uncheck()
+  const revoke = responseFor(page, '/api/v1/staff/' + reader.staffId + '/permissions', 'PUT')
+  await revokeDialog.getByRole('button', { name: 'Zapisz uprawnienia' }).click()
+  expect((await revoke).status()).toBe(200)
+  await loginAs(page, reader, '/lokalizacje')
+  const crmReadAfterRevoke = await page.request.get('/api/v1/sales/leads', { headers: { Accept: 'application/json' } })
+  expect(crmReadAfterRevoke.status()).toBe(403)
 
   // Switch back in the same context; neither of B's records may remain visible.
   await loginAs(page, ownerA, '/kursanci')

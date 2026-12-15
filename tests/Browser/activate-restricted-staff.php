@@ -70,14 +70,14 @@ DB::transaction(function () use ($password): void {
     $scopes = DB::table('membership_permission_scopes')
         ->where('membership_id', $member->membership_id)
         ->get(['permission_code', 'scope_code']);
-    if ($permissions !== ['locations.view']
-        || $scopes->count() !== 1
-        || $scopes->first()->permission_code !== 'locations.view'
-        || $scopes->first()->scope_code !== 'organization'
+    if ($permissions !== ['locations.view', 'sales_leads.view']
+        || $scopes->count() !== 2
+        || $scopes->contains(static fn ($scope): bool => $scope->permission_code === 'locations.view' && $scope->scope_code === 'organization') === false
+        || $scopes->contains(static fn ($scope): bool => $scope->permission_code === 'sales_leads.view' && $scope->scope_code === 'organization') === false
         || DB::table('organization_memberships')->where('user_id', $member->user_id)->count() !== 1
         || DB::table('auth_sessions')->where('user_id', $member->user_id)->exists()
         || DB::table('user_password_management')->where('user_id', $member->user_id)->exists()) {
-        throw new RuntimeException('Unexpected synthetic reader authorization state.');
+        throw new RuntimeException('Unexpected synthetic reader authorization state or explicit CRM grant.');
     }
 
     // Only simulate the unavailable invitation/activation step in test setup.
