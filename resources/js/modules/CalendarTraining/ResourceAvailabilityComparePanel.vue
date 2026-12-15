@@ -133,7 +133,7 @@ async function compare(): Promise<void> {
         <input
           v-model="fromDate"
           type="date"
-          aria-label="Porównanie od dnia"
+          aria-label="Początek zakresu porównania"
           :disabled="loading"
         >
       </label>
@@ -143,7 +143,7 @@ async function compare(): Promise<void> {
           v-model="toDate"
           type="date"
           :min="fromDate"
-          aria-label="Porównanie do dnia"
+          aria-label="Koniec zakresu porównania"
           :disabled="loading"
         >
       </label>

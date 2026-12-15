@@ -2225,8 +2225,8 @@ test('calendar compares published availability across instructors using server-s
   await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
   const compare = page.getByTestId('availability-compare')
   await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
-  await compare.getByLabel('Porównanie od dnia').fill('2026-09-15')
-  await compare.getByLabel('Porównanie do dnia').fill('2026-09-15')
+  await compare.getByLabel('Początek zakresu porównania').fill('2026-09-15')
+  await compare.getByLabel('Koniec zakresu porównania').fill('2026-09-15')
   await compare.locator('[data-instructor-option-id="' + fixture.instructor.id + '"] input[type="checkbox"]').check()
   await compare.locator('[data-instructor-option-id="' + secondInstructor.id + '"] input[type="checkbox"]').check()
 
