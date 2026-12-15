@@ -740,3 +740,12 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesReportPanel.vue
     acceptance_test: SalesCrmFunnelAnalyticsTest verifies historical source-stage reach, exact transition counts, deterministic stage age, OSK-local monthly cohorts, next-action gaps, archived exclusion and permission isolation
     status: IMPLEMENTED
+
+  - evidence: docs/osk-crm-release-review.md + docs/sales-crm-leads-design.md + specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: A01 enquiry requested driving category is explicitly confirmed during lead conversion; operator may confirm the original or choose another active category, the original enquiry category remains unchanged, and requested plus confirmed values are recorded in the atomic conversion audit for both create and attach modes
+    domain_data: existing sales_leads.requested_category_id + audit_logs; no new persisted data
+    api_use_case: POST /sales/leads/{leadId}/convert confirmed_category_id
+    permission: existing sales_leads.convert plus mode-specific student permissions; active organization scope and default-deny unchanged
+    ui: SalesCrmWorkspace conversion panel displays the requested category and requires explicit active-category confirmation
+    acceptance_test: SalesCrmLeadsApiCoreTest covers missing/invalid confirmation, preservation and explicit changed category; Chromium confirms the operator-visible choice and audit-safe handoff
+    status: IMPLEMENTED
