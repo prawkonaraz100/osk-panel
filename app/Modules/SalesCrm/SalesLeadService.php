@@ -706,7 +706,7 @@ final class SalesLeadService
                 throw ResourceDomainException::rule('Confirm the requested driving category before conversion.');
             }
             if ($confirmedCategoryId !== null) {
-                $categoryExists = DB::table('driving_categories')->where('id', $confirmedCategoryId)->where('active', true)->exists();
+                $categoryExists = DB::table('driving_categories')->where('id', $confirmedCategoryId)->where('active', true)->sharedLock()->exists();
                 if (! $categoryExists) {
                     throw ResourceDomainException::rule('Confirmed driving category must be active.');
                 }
