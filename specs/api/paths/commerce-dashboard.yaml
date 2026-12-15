@@ -306,6 +306,7 @@ paths:
                   finance: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /organization/financial-report:
     get:
       tags: [Dashboard]
       operationId: organizationFinancialReportGet
