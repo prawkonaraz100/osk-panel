@@ -34,6 +34,7 @@ async function registerOwner(page) {
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Pulpit właściciela' })).toHaveCount(0)
   return email
 }
 
@@ -49,7 +50,9 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
 
   const fixture = execFileSync('php', ['tests/Browser/owner-cockpit-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
   expect(fixture.trim()).toBe('BROWSER_OWNER_COCKPIT_GRANTS=PASS')
-  await page.reload()
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Pulpit właściciela' })).toBeVisible()
+  await page.goto('/raporty/wlasciciela')
   const sales = page.getByTestId('owner-cockpit-sales')
   const finance = page.getByTestId('owner-cockpit-finance')
   await expect(sales).toBeVisible()
