@@ -1566,7 +1566,7 @@ function messageFor(caught: unknown, fallback: string): string {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px) {\n  .dashboard-workspace { padding-inline: 12px; }\n  .dashboard-card, .metric-card, .sales-work-queue-card, .activity-card, .calendar-card { padding: 16px; }
   .dashboard-card-head,
   .dashboard-calendar-toolbar {
     align-items: stretch;
