@@ -35,6 +35,7 @@ final class OwnerCockpitService
         $days = (int) $start->diffInDays($end) + 1;
         $previousTo = $start->subDay();
         $previousFrom = $previousTo->subDays($days - 1);
+
         return DB::transaction(function () use ($sessionId, $organizationId, $from, $to, $timezone, $start, $end, $previousFrom, $previousTo): array {
             DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $asOf = CarbonImmutable::now('UTC');
