@@ -2268,7 +2268,7 @@ test('calendar compares published availability across instructors using server-s
 test('calendar day view renders a full organization-local timeline and creates from an empty slot', async ({ page }) => {
   await calendarFixture(page, 'calendar-day-timeline')
   const views = page.getByRole('group', { name: 'Widok kalendarza' })
-  const day = views.getByRole('button', { name: 'Dzień' })
+  const day = views.getByRole('button', { name: 'Dzień', exact: true })
   const pending = responseFor(page, '/api/v1/calendar/events')
   await day.click()
   expect((await pending).status()).toBe(200)
