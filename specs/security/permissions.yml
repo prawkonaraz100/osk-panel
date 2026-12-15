@@ -188,6 +188,10 @@ permission_groups:
     - organization_expenses.view
     - organization_expenses.manage
 
+  owner_cockpit:
+    - owner_cockpit.capacity.view
+    - owner_cockpit.training_outcomes.view
+
   sales_crm:
     - sales_leads.view
     - sales_leads.create
@@ -353,6 +357,9 @@ permission_scope_profile_by_code:
   student_finance.record_payment: student_scoped
   student_finance.reverse_payment: student_scoped
 
+  owner_cockpit.capacity.view: organization_only
+  owner_cockpit.training_outcomes.view: organization_only
+
   sales_leads.view: organization_only
   sales_leads.create: organization_only
   sales_leads.edit: organization_only
@@ -398,7 +405,7 @@ role_templates:
   Owner:
     strategy: all_core_permissions_known_in_this_catalog_version
     registration_excludes_groups: [sales_crm, learner_booking_review]
-    registration_excludes_permissions: [student_finance.view, organization_expenses.view]
+    registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view]
     scope_strategy:
       organization_when_profile_allows_it: true
       own_when_permission_profile_is_own_only: true
