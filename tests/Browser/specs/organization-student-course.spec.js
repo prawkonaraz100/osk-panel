@@ -644,6 +644,81 @@ test('course completion is blocked by unmet theory and practical requirements an
   })
 })
 
+
+test('A20 keeps completion gate and formal-document evidence bound to the same student course after reload', async ({ page }) => {
+  await registerOwner(page, 'a20-course-case')
+  const instructor = await instructorFixture(page, 'a20-course-case')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'A20Sprawa')
+  await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+  const pkk = 'BROWSER-A20-PKK-4272'
+  await courseFields(dialog, instructor, pkk)
+  const createPending = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const created = await createPending
+  expect(created.status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const coursesPath = '/api/v1/students/' + studentId + '/course-enrollments'
+  const coursesResponse = await page.request.get(coursesPath)
+  expect(coursesResponse.status()).toBe(200)
+  const courses = await coursesResponse.json()
+  expect(courses).toHaveLength(1)
+  const courseId = courses[0].id
+  const coursePath = '/api/v1/course-enrollments/' + courseId
+  const requirementsPath = coursePath + '/requirements'
+  const documentsPath = coursePath + '/formal-documents'
+  const initialCourse = await (await page.request.get(coursePath)).json()
+  const initialRequirements = await (await page.request.get(requirementsPath)).json()
+  expect(initialCourse).toMatchObject({ id: courseId, student_id: studentId, training_stage: 'unassigned' })
+  expect(initialRequirements).toMatchObject({
+    theory_training_required: true,
+    practical_training_required: true,
+    minimum_theory_minutes: 1350,
+    minimum_practical_minutes: 1800,
+  })
+
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const blocked = await page.request.post(coursePath + '/stage-transitions', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrf,
+      'Idempotency-Key': crypto.randomUUID(),
+      'If-Match': '"v' + initialCourse.version + '"',
+    },
+    data: { target_stage: 'training_completed', reason: 'A20: wymagania nie zostały spełnione' },
+  })
+  expect(blocked.status()).toBe(409)
+  expect((await blocked.json()).error.message).toContain('theory-minute minimum')
+  expect(await (await page.request.get(coursePath)).json()).toMatchObject({
+    id: courseId, student_id: studentId, training_stage: 'unassigned', version: initialCourse.version,
+  })
+  expect(await (await page.request.get(documentsPath)).json()).toEqual([])
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Maria A20Sprawa' })).toBeVisible()
+  const reloadedCourses = await page.request.get(coursesPath)
+  expect(reloadedCourses.status()).toBe(200)
+  expect(await reloadedCourses.json()).toMatchObject([
+    { id: courseId, student_id: studentId, training_stage: 'unassigned' },
+  ])
+  expect(await (await page.request.get(requirementsPath)).json()).toEqual(initialRequirements)
+  expect(await (await page.request.get(documentsPath)).json()).toEqual([])
+
+  const previewPath = documentsPath + '/preview?document_type=training_record_card'
+  const preview = await page.request.get(previewPath)
+  expect(preview.status()).toBe(200)
+  expect(await preview.json()).toMatchObject({
+    course_enrollment_id: courseId,
+    document_type: 'training_record_card',
+  })
+  expect(await (await page.request.get(coursePath)).json()).toMatchObject({
+    id: courseId, student_id: studentId, training_stage: 'unassigned', version: initialCourse.version,
+  })
+})
+
 test('learning progress ignores a late category response and rejects the wrong account', async ({ page }) => {
   await registerOwner(page, 'progress-selection')
   await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
