@@ -659,7 +659,7 @@ test('A20 keeps completion gate and formal-document evidence bound to the same s
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   const created = await createPending
   expect(created.status()).toBe(201)
-  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
   const coursesPath = '/api/v1/students/' + studentId + '/course-enrollments'
   const coursesResponse = await page.request.get(coursesPath)
