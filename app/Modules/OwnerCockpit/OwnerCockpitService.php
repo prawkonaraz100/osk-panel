@@ -82,6 +82,7 @@ final class OwnerCockpitService
             foreach ($permissions as $permission) {
                 $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, $permission);
             }
+
             return true;
         } catch (AuthorizationException) {
             return false;
