@@ -160,6 +160,7 @@ final class CourseAttentionProjection
                     || (int) $course->profile_revision !== (int) $course->requirements_revision
                     || ! DB::table('training_requirement_rule_sets')->where('version', $course->rule_set_version)->exists()) {
                     $needsReview++;
+
                     continue;
                 }
 
