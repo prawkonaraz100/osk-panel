@@ -1457,7 +1457,21 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ]);
         }
 
-        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        try {
+            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+            $this->fail('A requested category must be explicitly confirmed.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        $this->assertSame($before, $this->downstreamState());
+        try {
+            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', '00000000-0000-7000-8000-000000000000');
+            $this->fail('An inactive or unknown category must be rejected.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', $confirmedCategoryId);
+        $this->assertSame($requestedCategoryId, DB::table('sales_leads')->where('id', $lead['id'])->value('requested_category_id'));
         $this->assertSame('enrolled', $converted['status']);
         $this->assertSame($before[0] + 1, DB::table('students')->count());
     }
@@ -1967,12 +1981,17 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         ]);
 
         $service = app(SalesLeadService::class);
+        $requestedCategoryId = (string) DB::table('driving_categories')->where('code', 'B')->where('active', true)->value('id');
+        $confirmedCategoryId = (string) DB::table('driving_categories')->where('code', 'A')->where('active', true)->value('id');
+        $this->assertNotSame('', $requestedCategoryId);
+        $this->assertNotSame('', $confirmedCategoryId);
         $lead = $service->create($actor['session_id'], [
             'first_name' => 'Anna',
             'last_name' => 'Testowa',
             'phone' => '+48 500 111 222',
             'email' => 'anna@example.test',
             'preferred_location_id' => $locationId,
+            'requested_category_id' => $requestedCategoryId,
         ], (string) Str::uuid7());
 
         $before = $this->downstreamState();
@@ -2079,7 +2098,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'title' => 'Kontakt', 'due_at' => now()->addDay()->toISOString(), 'assigned_membership_id' => $actor['membership_id'],
         ], (string) Str::uuid7());
         DB::table('sales_lead_tasks')->where('id', $task['id'])->update(['due_at' => now()->subDay()]);
-        $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', $categoryB);
         $summary = $report->summary($actor['session_id']);
         $this->assertSame(2, $summary['total']);
         $this->assertSame(1, $summary['converted']);
