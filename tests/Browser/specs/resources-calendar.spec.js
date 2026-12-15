@@ -2495,3 +2495,38 @@ test('calendar week time grid shows seven local-day timelines and prefills a sel
   await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
   await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
 })
+
+
+test('A40 dashboard and calendar landmarks reflow without page-level horizontal overflow', async ({ page }) => {
+  await registerOwner(page, 'a40-responsive-accessibility')
+  for (const width of [320, 360, 640, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.getByRole('main', { name: 'Panel główny' })).toBeVisible()
+    const dashboardOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(dashboardOverflow, 'dashboard page overflow at ' + width + 'px').toBe(false)
+  }
+
+  await page.goto('/kalendarz')
+  await expect(page.getByRole('main', { name: 'Kalendarz' })).toBeVisible()
+  for (const width of [320, 360, 640, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const calendarOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(calendarOverflow, 'calendar page overflow at ' + width + 'px').toBe(false)
+  }
+})
+
+test('A40 calendar creation dialog manages keyboard focus and restores its trigger', async ({ page }) => {
+  await calendarFixture(page, 'a40-dialog-focus')
+  const trigger = page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toBeFocused()
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialog.getByRole('button', { name: 'Zamknij' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})
