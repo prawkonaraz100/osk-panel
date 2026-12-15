@@ -1151,7 +1151,9 @@ function handleError(caught: unknown): void {
     <header class="page-header">
       <div>
         <span class="section-kicker">Kalendarz OSK</span>
-        <h1 id="calendar-page-title">Kalendarz</h1>
+        <h1 id="calendar-page-title">
+          Kalendarz
+        </h1>
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
       </div>
       <div class="availability-actions">
