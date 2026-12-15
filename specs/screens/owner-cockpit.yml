@@ -21,7 +21,7 @@ screen:
     A22_2:
       status: CONTRACT_PROPOSAL
       doc: docs/385-crm-owner-cockpit-a22-2-contract.md
-      included: [published_slot_occupancy, internal_exam_first_attempt_pass_rate, internal_exam_all_valid_attempt_pass_rate]
+      included: [recorded_slot_occupancy, internal_exam_first_attempt_pass_rate, internal_exam_all_valid_attempt_pass_rate]
       permissions: [owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view]
       default_deny: true
       auto_grant: false
