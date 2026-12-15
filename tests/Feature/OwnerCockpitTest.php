@@ -91,7 +91,7 @@ final class OwnerCockpitTest extends TestCase
         try {
             $report = app(OwnerCockpitService::class)->report($actor['session_id'], null, null);
             self::assertSame('2027-01-01', $report['period']['to']);
-            self::assertSame('2027-12-03', $report['period']['from']);
+            self::assertSame('2026-12-03', $report['period']['from']);
             self::assertSame('Pacific/Auckland', $report['period']['timezone']);
             self::assertNull($report['sales']);
             self::assertNull($report['finance']);
