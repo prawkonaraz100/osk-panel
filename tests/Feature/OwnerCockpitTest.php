@@ -46,8 +46,8 @@ final class OwnerCockpitTest extends TestCase
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
-        Carbon::setTestNow('2027-03-28T10:00:00Z');
-        CarbonImmutable::setTestNow('2027-03-28T10:00:00Z');
+        Carbon::setTestNow('2027-03-28T08:00:00Z');
+        CarbonImmutable::setTestNow('2027-03-28T08:00:00Z');
         try {
             $leadService = app(SalesLeadService::class);
             $lead = $leadService->create($actor['session_id'], [
@@ -208,6 +208,8 @@ final class OwnerCockpitTest extends TestCase
             $cancelled = $create('2027-03-27');
             $finance->cancelCharge($actor['session_id'], $student['id'], $cancelled['id'], 'Syntetyczna korekta', (string) Str::uuid7());
 
+            Carbon::setTestNow('2027-03-28T10:00:00Z');
+            CarbonImmutable::setTestNow('2027-03-28T10:00:00Z');
             $paymentBeforeCutoff = $finance->recordPayment($actor['session_id'], $student['id'], [
                 'charge_id' => $oneDay['id'],
                 'amount' => ['amount_minor' => 3000, 'currency' => 'PLN'],
