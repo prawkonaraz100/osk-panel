@@ -50,9 +50,21 @@ type DashboardPayload = {
 }
 
 type CalendarView = 'month' | 'week' | 'day'
+type SalesWorkQueueSummary = {
+  next_actions: {
+    unassigned_active_leads: number
+    today_tasks: number
+    overdue_tasks: number
+    overdue_leads: number
+    unplanned_leads: number
+    upcoming_leads: number
+  }
+}
 
 const PRODUCT_TIME_ZONE = 'Europe/Warsaw'
-const salesVisible = (document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(',').includes('sales_leads.view')
+const salesPermissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
+const salesVisible = salesPermissions.has('sales_leads.view')
+const salesWorkQueueVisible = salesVisible && salesPermissions.has('sales_lead_tasks.view')
 const loading = ref(true)
 const calendarLoading = ref(false)
 const error = ref('')
@@ -66,6 +78,9 @@ const notificationTotal = ref(0)
 const notificationsLoading = ref(false)
 const notificationError = ref('')
 const markingRead = ref<string | null>(null)
+const salesSummary = ref<SalesWorkQueueSummary | null>(null)
+const salesSummaryLoading = ref(false)
+const salesSummaryError = ref('')
 let calendarRequest = 0
 
 const period = computed(() => calendarPeriod(calendarCursor.value, calendarView.value))
@@ -88,6 +103,7 @@ const periodLabel = computed(() => {
 onMounted(() => {
   void load()
   void loadNotifications()
+  if (salesWorkQueueVisible) void loadSalesSummary()
 })
 
 async function load(): Promise<void> {
@@ -102,6 +118,20 @@ async function load(): Promise<void> {
     error.value = messageFor(caught, 'Nie udało się pobrać panelu głównego.')
   } finally {
     loading.value = false
+  }
+}
+
+async function loadSalesSummary(): Promise<void> {
+  if (!salesWorkQueueVisible) return
+  salesSummaryLoading.value = true
+  salesSummaryError.value = ''
+  try {
+    const result = await api<SalesWorkQueueSummary>('/api/v1/sales/report')
+    salesSummary.value = result.data
+  } catch (caught: unknown) {
+    salesSummaryError.value = messageFor(caught, 'Nie udało się pobrać kolejki CRM.')
+  } finally {
+    salesSummaryLoading.value = false
   }
 }
 
@@ -541,6 +571,54 @@ function messageFor(caught: unknown, fallback: string): string {
         <FinanceSummaryCard />
 
         <section
+          v-if="salesWorkQueueVisible"
+          class="dashboard-card sales-work-queue-card"
+          data-testid="sales-work-queue"
+          aria-label="Kolejka pracy CRM"
+        >
+          <div class="dashboard-card-head">
+            <div>
+              <span class="section-kicker">CRM · Praca biura</span>
+              <h2>Kolejka sprzedaży</h2>
+            </div>
+            <a class="text-link strong" href="/sprzedaz">Otwórz CRM sprzedaży</a>
+          </div>
+          <p v-if="salesSummaryError" class="sales-work-queue-error" role="alert">
+            {{ salesSummaryError }}
+            <button type="button" @click="loadSalesSummary">Ponów pobieranie</button>
+          </p>
+          <div v-else-if="salesSummaryLoading" class="dashboard-empty">
+            Ładowanie kolejki CRM…
+          </div>
+          <div v-else-if="salesSummary" class="sales-work-queue-grid">
+            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Leady bez opiekuna — otwórz CRM">
+              <strong data-testid="sales-queue-unassigned">{{ salesSummary.next_actions.unassigned_active_leads }}</strong>
+              <span>Leady bez opiekuna</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Zadania kontaktowe na dziś — otwórz CRM">
+              <strong data-testid="sales-queue-today">{{ salesSummary.next_actions.today_tasks }}</strong>
+              <span>Zadania kontaktowe na dziś</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Zadania po terminie — otwórz CRM">
+              <strong data-testid="sales-queue-overdue-tasks">{{ salesSummary.next_actions.overdue_tasks }}</strong>
+              <span>Zadania po terminie</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Kontakty po terminie — otwórz CRM">
+              <strong data-testid="sales-queue-overdue-leads">{{ salesSummary.next_actions.overdue_leads }}</strong>
+              <span>Kontakty po terminie</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Leady bez kolejnego kroku — otwórz CRM">
+              <strong data-testid="sales-queue-unplanned">{{ salesSummary.next_actions.unplanned_leads }}</strong>
+              <span>Leady bez kolejnego kroku</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Zaplanowane kontakty — otwórz CRM">
+              <strong data-testid="sales-queue-upcoming">{{ salesSummary.next_actions.upcoming_leads }}</strong>
+              <span>Zaplanowane kontakty</span>
+            </a>
+          </div>
+        </section>
+
+        <section
           class="dashboard-bottom-grid"
         >
           <article
@@ -901,6 +979,63 @@ function messageFor(caught: unknown, fallback: string): string {
 
 .dashboard-actions.compact {
   justify-content: flex-end;
+}
+
+.sales-work-queue-card {
+  margin-top: 18px;
+  padding: 24px;
+}
+
+.sales-work-queue-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.sales-work-queue-metric {
+  min-width: 0;
+  min-height: 92px;
+  padding: 14px;
+  border: 1px solid #eceae5;
+  border-radius: 12px;
+  background: #fbfaf7;
+  color: inherit;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.sales-work-queue-metric:hover,
+.sales-work-queue-metric:focus-visible {
+  border-color: var(--line-strong);
+  outline-offset: 2px;
+}
+
+.sales-work-queue-metric strong {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.sales-work-queue-metric span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sales-work-queue-error {
+  margin-top: 16px;
+  color: #a33;
+  font-size: 13px;
+}
+
+.sales-work-queue-error button {
+  margin-left: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .activity-card,
