@@ -2517,7 +2517,7 @@ test('A40 dashboard and calendar landmarks reflow without page-level horizontal 
 
 test('A40 calendar creation dialog manages keyboard focus and restores its trigger', async ({ page }) => {
   await calendarFixture(page, 'a40-dialog-focus')
-  const trigger = page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
+  const trigger = page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).first()
   await trigger.focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
