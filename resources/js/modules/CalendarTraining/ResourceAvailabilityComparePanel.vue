@@ -158,7 +158,11 @@ function retryFailed(): void {
     </div>
     <label class="availability-compare-mode">
       Porównuj według
-      <select v-model="compareBy" aria-label="Rodzaj porównywanych zasobów" :disabled="loading">
+      <select
+        v-model="compareBy"
+        aria-label="Rodzaj porównywanych zasobów"
+        :disabled="loading"
+      >
         <option value="instructor">Instruktorów</option>
         <option value="vehicle">Pojazdów</option>
       </select>
@@ -234,9 +238,19 @@ function retryFailed(): void {
       </label>
       <label v-if="compareBy === 'vehicle'">
         Instruktor (opcjonalnie)
-        <select v-model="selectedInstructorFilter" aria-label="Instruktor ograniczający porównanie pojazdów" :disabled="loading">
+        <select
+          v-model="selectedInstructorFilter"
+          aria-label="Instruktor ograniczający porównanie pojazdów"
+          :disabled="loading"
+        >
           <option value="">Dowolny</option>
-          <option v-for="instructor in instructors" :key="instructor.id" :value="instructor.id">{{ instructor.first_name }} {{ instructor.last_name }}</option>
+          <option
+            v-for="instructor in instructors"
+            :key="instructor.id"
+            :value="instructor.id"
+          >
+            {{ instructor.first_name }} {{ instructor.last_name }}
+          </option>
         </select>
       </label>
       <label>
@@ -257,7 +271,10 @@ function retryFailed(): void {
         </select>
       </label>
     </div>
-    <fieldset v-if="compareBy === 'instructor'" class="availability-compare-instructors">
+    <fieldset
+      v-if="compareBy === 'instructor'"
+      class="availability-compare-instructors"
+    >
       <legend>Instruktorzy (maksymalnie 6)</legend>
       <label
         v-for="instructor in instructors"
@@ -273,10 +290,22 @@ function retryFailed(): void {
         {{ instructor.first_name }} {{ instructor.last_name }}
       </label>
     </fieldset>
-    <fieldset v-if="compareBy === 'vehicle'" class="availability-compare-instructors">
+    <fieldset
+      v-if="compareBy === 'vehicle'"
+      class="availability-compare-instructors"
+    >
       <legend>Pojazdy (maksymalnie 6)</legend>
-      <label v-for="vehicle in vehicles" :key="vehicle.id" :data-vehicle-option-id="vehicle.id">
-        <input type="checkbox" :checked="selectedVehicles.includes(vehicle.id)" :disabled="loading || (!selectedVehicles.includes(vehicle.id) && selectedVehicles.length >= 6)" @change="toggleVehicle(vehicle.id, ($event.target as HTMLInputElement).checked)">
+      <label
+        v-for="vehicle in vehicles"
+        :key="vehicle.id"
+        :data-vehicle-option-id="vehicle.id"
+      >
+        <input
+          type="checkbox"
+          :checked="selectedVehicles.includes(vehicle.id)"
+          :disabled="loading || (!selectedVehicles.includes(vehicle.id) && selectedVehicles.length >= 6)"
+          @change="toggleVehicle(vehicle.id, ($event.target as HTMLInputElement).checked)"
+        >
         {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
       </label>
     </fieldset>
