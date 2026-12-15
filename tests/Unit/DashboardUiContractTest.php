@@ -38,7 +38,9 @@ final class DashboardUiContractTest extends TestCase
         $this->assertStringContainsString('markNotificationRead(item)', $dashboard);
         $this->assertStringContainsString('Oznacz jako przeczytane', $dashboard);
         $this->assertStringContainsString('Ostatnia aktywność OSK', $dashboard);
-        $this->assertStringContainsString('Pełny kalendarz', $dashboard);\n        $this->assertStringContainsString('aria-labelledby="dashboard-page-title"', $dashboard);\n        $this->assertStringContainsString('id="dashboard-page-title"', $dashboard);
+        $this->assertStringContainsString('Pełny kalendarz', $dashboard);
+        $this->assertStringContainsString('aria-labelledby="dashboard-page-title"', $dashboard);
+        $this->assertStringContainsString('id="dashboard-page-title"', $dashboard);
         $this->assertStringContainsString('href="/kalendarz?action=create"', $dashboard);
         $this->assertStringContainsString("setCalendarView('month')", $dashboard);
         $this->assertStringContainsString("setCalendarView('week')", $dashboard);
