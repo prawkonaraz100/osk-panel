@@ -898,7 +898,7 @@ final class FormalTrainingDocumentService
                 $result[$documentType] = $latest === null
                     ? 'missing'
                     : (hash_equals((string) $latest->evidence_bundle_hash, $currentHash) ? 'fresh' : 'regeneration_required');
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 $result[$documentType] = 'unavailable';
             }
         }
