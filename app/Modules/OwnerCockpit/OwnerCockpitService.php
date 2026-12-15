@@ -232,7 +232,16 @@ final class OwnerCockpitService
         })->whereIn('a.status', ['passed', 'failed'])
             ->whereRaw("a.status = CASE WHEN r.passed = TRUE THEN 'passed' ELSE 'failed' END");
 
-        $first = (clone $valid)->where('a.course_attempt_sequence', 1);
+        $firstSequenceByPart = DB::table('internal_exam_attempts')
+            ->where('organization_id', $organizationId)
+            ->select(['course_enrollment_id', 'exam_part'])
+            ->selectRaw('MIN(course_attempt_sequence) AS first_sequence')
+            ->groupBy('course_enrollment_id', 'exam_part');
+        $first = (clone $valid)->joinSub($firstSequenceByPart, 'first_part_attempt', function ($join): void {
+            $join->on('first_part_attempt.course_enrollment_id', '=', 'a.course_enrollment_id')
+                ->on('first_part_attempt.exam_part', '=', 'a.exam_part')
+                ->on('first_part_attempt.first_sequence', '=', 'a.course_attempt_sequence');
+        });
         $aggregate = static function ($query): array {
             $rows = (clone $query)->selectRaw("a.exam_part, dc.code AS category, COUNT(*) AS denominator, COUNT(*) FILTER (WHERE r.passed = TRUE) AS passed")
                 ->leftJoin('driving_categories as dc', 'dc.id', '=', 'a.driving_category_id')
