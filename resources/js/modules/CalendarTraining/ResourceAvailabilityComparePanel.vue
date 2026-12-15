@@ -133,7 +133,7 @@ async function compare(): Promise<void> {
     </div>
     <fieldset class="availability-compare-instructors">
       <legend>Instruktorzy (maksymalnie 6)</legend>
-      <label v-for="instructor in instructors" :key="instructor.id">
+      <label v-for="instructor in instructors" :key="instructor.id" :data-instructor-option-id="instructor.id">
         <input type="checkbox" :checked="selectedInstructors.includes(instructor.id)" :disabled="loading || (!selectedInstructors.includes(instructor.id) && selectedInstructors.length >= 6)" @change="toggleInstructor(instructor.id, ($event.target as HTMLInputElement).checked)">
         {{ instructor.first_name }} {{ instructor.last_name }}
       </label>

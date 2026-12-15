@@ -2227,8 +2227,8 @@ test('calendar compares published availability across instructors using server-s
   await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
   await compare.getByLabel('Porównanie od dnia').fill('2026-09-15')
   await compare.getByLabel('Porównanie do dnia').fill('2026-09-15')
-  await compare.locator('.availability-compare-instructors input[type="checkbox"]').nth(0).check()
-  await compare.locator('.availability-compare-instructors input[type="checkbox"]').nth(1).check()
+  await compare.locator('[data-instructor-option-id="' + fixture.instructor.id + '"] input[type="checkbox"]').check()
+  await compare.locator('[data-instructor-option-id="' + secondInstructor.id + '"] input[type="checkbox"]').check()
 
   const comparisons = page.waitForResponse(response => {
     const url = new URL(response.url())
