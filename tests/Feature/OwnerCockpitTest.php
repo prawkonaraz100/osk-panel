@@ -75,6 +75,9 @@ final class OwnerCockpitTest extends TestCase
             $this->withSession(['auth_session_id' => $actor['session_id']])
                 ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28')
                 ->assertOk()->assertJsonPath('sales.current.acquired', 1)->assertJsonPath('finance', null);
+            $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->getJson('/api/v1/owner-cockpit?from=2027-03-29&to=2027-03-28')
+                ->assertUnprocessable();
 
             FoundationSchema::grant($actor['membership_id'], 'student_finance.view', ['organization']);
             FoundationSchema::grant($actor['membership_id'], 'organization_expenses.view', ['organization']);
