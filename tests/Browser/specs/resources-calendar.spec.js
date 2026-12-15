@@ -2230,6 +2230,17 @@ test('calendar compares published availability across instructors using server-s
   await compare.locator('[data-instructor-option-id="' + fixture.instructor.id + '"] input[type="checkbox"]').check()
   await compare.locator('[data-instructor-option-id="' + secondInstructor.id + '"] input[type="checkbox"]').check()
 
+  let failSecondInstructorOnce = true
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('staff_id') === secondInstructor.id && failSecondInstructorOnce) {
+      failSecondInstructorOnce = false
+      await route.abort()
+      return
+    }
+    await route.continue()
+  })
+
   const comparisons = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId
@@ -2237,6 +2248,18 @@ test('calendar compares published availability across instructors using server-s
   await compare.getByTestId('compare-instructors').click()
   expect((await comparisons).status()).toBe(200)
   await expect(compare.locator('[data-instructor-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
+  await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('Nie udało się odczytać terminów')
+  await expect(compare.getByTestId('retry-failed-instructors')).toBeVisible()
+
+  const retried = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('staff_id') === secondInstructor.id
+  })
+  await compare.getByTestId('retry-failed-instructors').click()
+  expect((await retried).status()).toBe(200)
   await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
   await expect(compare).toContainText('To podgląd, nie rezerwacja')
+
+  await compare.getByLabel('Długość porównywanego terminu').selectOption('30')
+  await expect(compare.locator('[data-instructor-id]')).toHaveCount(0)
 })
