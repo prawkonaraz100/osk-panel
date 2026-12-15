@@ -144,6 +144,10 @@ final class OwnerCockpitTest extends TestCase
         self::assertNull($report['capacity']['current']['vehicle_slots']['occupancy_percent']);
         self::assertSame('no_comparison_basis', $report['capacity']['current']['vehicle_slots']['state']);
         self::assertNull($report['training_outcomes']);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28&domain=capacity')
+            ->assertOk()->assertJsonPath('capacity.current.instructor_slots.occupancy_percent', 33.33)
+            ->assertJsonPath('training_outcomes', null)->assertJsonPath('sales', null)->assertJsonPath('finance', null);
         $capacityOnly = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28', 'capacity');
         self::assertTrue($capacityOnly['capacity']['current']['available']);
         self::assertNull($capacityOnly['sales']);
