@@ -3049,7 +3049,7 @@ function handleError(caught: unknown): void {
 .day-timeline-all-day { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; margin-bottom:12px; border:1px solid #e5e7eb; border-radius:9px; background:#fafafa; font-size:12px; }
 .day-timeline-all-day .calendar-chip { margin:0; }
 .day-timeline-scroll { max-height:72vh; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; overscroll-behavior:contain; }
-.day-timeline-canvas { position:relative; min-width:540px; background:repeating-linear-gradient(to bottom, transparent 0, transparent calc(100% / 48 - 1px), #eef0f2 calc(100% / 48 - 1px), #eef0f2 calc(100% / 48)); }
+.day-timeline-canvas { position:relative; min-width:540px; background:#fff; }
 .day-timeline-row { position:absolute; left:0; right:0; height:0; z-index:1; border-top:1px solid #e5e7eb; }
 .day-timeline-time { position:absolute; top:-10px; left:8px; width:58px; color:#6b7280; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; }
