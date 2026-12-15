@@ -778,3 +778,120 @@ test('learning progress ignores a late category response and rejects the wrong a
   await panel.getByRole('button', { name: 'Ponów pobieranie postępu' }).click()
   await expect(passed).toHaveText('12')
 })
+
+
+test('recognized external theory minutes stay course-scoped, auditable and reversible in the student workflow', async ({ page }) => {
+  await registerOwner(page, 'external-theory-' + randomBytes(5).toString('hex'))
+  const instructor = await instructorFixture(page, 'external-theory-' + randomBytes(5).toString('hex'))
+  const providerCalls = watchProviderCalls(page)
+
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'ZewnetrzneGodziny')
+  const studentCreated = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await studentCreated).status()).toBe(201)
+  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-EXTERNAL-THEORY-8127')
+  const courseCreated = responseFor(page, `/api/v1/students/${studentId}/course-enrollments`, 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const created = await courseCreated
+  expect(created.status()).toBe(201)
+  const course = await created.json()
+  const courseId = course.id
+  const coursePath = '/api/v1/course-enrollments/' + courseId
+
+  const readCourse = await page.request.get(coursePath, { headers: { Accept: 'application/json' } })
+  expect(readCourse.status()).toBe(200)
+  const initialTag = readCourse.headers()['etag']
+  expect(initialTag).toBe('"v1"')
+
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const recognize = await page.evaluate(async ({ courseId, csrf, initialTag }) => {
+    const response = await fetch('/api/v1/course-enrollments/' + courseId + '/recognized-external-training', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': csrf,
+        'X-Request-Id': crypto.randomUUID(),
+        'Idempotency-Key': crypto.randomUUID(),
+        'If-Match': initialTag,
+      },
+      body: JSON.stringify({
+        training_part: 'theory',
+        recognized_minutes: 90,
+        source_school_reference: 'OSK-TRANSFER-2026-14',
+        evidence_reference: 'TRANSFER-DOCUMENT-14',
+        reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
+      }),
+    })
+    return { status: response.status, tag: response.headers.get('etag'), data: await response.json() }
+  }, { courseId, csrf, initialTag })
+  expect(recognize.status).toBe(201)
+  expect(recognize.tag).toBe('"v2"')
+  expect(recognize.data).toMatchObject({
+    course_enrollment_id: courseId,
+    training_part: 'theory',
+    recognized_minutes: 90,
+    source_school_reference: 'OSK-TRANSFER-2026-14',
+    evidence_reference: 'TRANSFER-DOCUMENT-14',
+    reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
+    revoked_at: null,
+    superseded_at: null,
+  })
+
+  const recognized = await page.request.get(coursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
+  expect(recognized.status()).toBe(200)
+  expect(await recognized.json()).toEqual([recognize.data])
+  const hoursAfterRecognition = await page.request.get(coursePath + '/training-hours', { headers: { Accept: 'application/json' } })
+  expect(hoursAfterRecognition.status()).toBe(200)
+  expect(await hoursAfterRecognition.json()).toMatchObject({
+    current_osk: { theory_minutes: 0, practical_minutes: 0 },
+    recognized_external: { theory_minutes: 90, practical_minutes: 0 },
+    combined: { theory_minutes: 90, practical_minutes: 0 },
+  })
+
+  const revoke = await page.evaluate(async ({ courseId, recordId, csrf }) => {
+    const current = await fetch('/api/v1/course-enrollments/' + courseId, { headers: { Accept: 'application/json' } })
+    const tag = current.headers.get('etag')
+    const response = await fetch('/api/v1/course-enrollments/' + courseId + '/recognized-external-training/' + recordId + '/revoke', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': csrf,
+        'X-Request-Id': crypto.randomUUID(),
+        'Idempotency-Key': crypto.randomUUID(),
+        'If-Match': tag,
+      },
+      body: JSON.stringify({ reason: 'Wycofanie uznania po weryfikacji dokumentu' }),
+    })
+    return { status: response.status, tag: response.headers.get('etag'), data: await response.json() }
+  }, { courseId, recordId: recognize.data.id, csrf })
+  expect(revoke.status).toBe(200)
+  expect(revoke.tag).toBe('"v3"')
+  expect(revoke.data).toMatchObject({
+    id: recognize.data.id,
+    course_enrollment_id: courseId,
+    recognized_minutes: 90,
+    revoked_at: expect.any(String),
+    revocation_reason: 'Wycofanie uznania po weryfikacji dokumentu',
+  })
+
+  const hoursAfterRevocation = await page.request.get(coursePath + '/training-hours', { headers: { Accept: 'application/json' } })
+  expect(hoursAfterRevocation.status()).toBe(200)
+  expect(await hoursAfterRevocation.json()).toMatchObject({
+    current_osk: { theory_minutes: 0, practical_minutes: 0 },
+    recognized_external: { theory_minutes: 0, practical_minutes: 0 },
+    combined: { theory_minutes: 0, practical_minutes: 0 },
+  })
+  const history = await page.request.get(coursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
+  expect(await history.json()).toHaveLength(1)
+  expect((await history.json())[0]).toMatchObject({ id: recognize.data.id, revoked_at: expect.any(String) })
+  expect(providerCalls).toEqual([])
+})
