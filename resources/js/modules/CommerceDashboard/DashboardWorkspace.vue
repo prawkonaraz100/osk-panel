@@ -351,7 +351,10 @@ function messageFor(caught: unknown, fallback: string): string {
         >
           CRM sprzedaży
         </a>
-        <a v-if="ownerCockpitVisible" href="/raporty/wlasciciela">
+        <a
+          v-if="ownerCockpitVisible"
+          href="/raporty/wlasciciela"
+        >
           Pulpit właściciela
         </a>
         <a
