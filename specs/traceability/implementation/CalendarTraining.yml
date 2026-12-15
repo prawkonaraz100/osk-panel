@@ -331,3 +331,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/InstructorAvailabilityOverlay.vue mounted in CalendarWorkspace instructor week columns; read-only
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js instructor weekly planner overlays saved working hours and absences for each day
     status: IMPLEMENTED
+
+  - evidence: docs/272-calendar-week-time-grid.md
+    requirement: authorized office users can inspect seven organization-local day timelines in parallel, with DST-safe elapsed-time geometry, independent day scrolling, overlap lanes and quick-create from an unambiguous free slot
+    domain_data: existing authorized calendar event projection + organizations.timezone
+    api_use_case: calendar.events.list + existing calendar.driving_lessons.create / calendar.events.create
+    permission: existing calendar.view and existing create permissions; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue week-timeline view reusing buildCalendarDayTimeline
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar week time grid shows seven local-day timelines and prefills a selected free slot; tests/js/calendar-day-timeline.test.mjs
+    status: IMPLEMENTED
