@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -246,7 +247,7 @@ final class OwnerCockpitService
                 ->on('first_part_attempt.exam_part', '=', 'a.exam_part')
                 ->on('first_part_attempt.first_sequence', '=', 'a.course_attempt_sequence');
         });
-        $aggregate = static function ($query): array {
+        $aggregate = static function (Builder $query): array {
             $rows = (clone $query)->selectRaw('a.exam_part, dc.code AS category, COUNT(*) AS denominator, COUNT(*) FILTER (WHERE r.passed = TRUE) AS passed')
                 ->leftJoin('driving_categories as dc', 'dc.id', '=', 'a.driving_category_id')
                 ->groupBy('a.exam_part', 'dc.code')->orderBy('a.exam_part')->orderBy('dc.code')->get();
