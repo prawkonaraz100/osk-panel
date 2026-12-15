@@ -86,6 +86,7 @@ calendar_navigation:
     - week_view
     - day_view
     - instructor_week_view
+    - vehicle_week_view
     - student_week_view
   instructor_week_view:
     scope: selected_active_instructors
@@ -100,6 +101,23 @@ calendar_navigation:
       candidate_step_minutes: 30
       search_window: ["08:00", "19:00"]
       suggestion_considers: instructor_calendar_commitments
+      server_conflict_validation_remains_authoritative: true
+      suggestion_is_not_a_resource_reservation: true
+    responsive: horizontal_scroll
+  vehicle_week_view:
+    confidence: OWN_PRODUCT_DECISION
+    scope: selected_active_vehicles
+    period: monday_to_sunday
+    columns: one_per_selected_vehicle
+    content: chronological_calendar_items_for_selected_vehicle
+    unassigned_items: separate_column
+    quick_create:
+      action: create_formal_practical_lesson
+      prefilled: [vehicle_id, local_date, suggested_start_time]
+      suggested_duration_minutes: 60
+      candidate_step_minutes: 30
+      search_window: ['08:00', '19:00']
+      suggestion_considers: vehicle_calendar_commitments
       server_conflict_validation_remains_authoritative: true
       suggestion_is_not_a_resource_reservation: true
     responsive: horizontal_scroll
@@ -206,6 +224,8 @@ confirmed_actions:
   - calendar_view_week
   - calendar_view_day
   - calendar_view_instructor_week
+  - calendar_view_vehicle_week
+  - quick_create_lesson_from_vehicle_day
   - quick_create_lesson_from_instructor_day
   - select_calendar_event_type
   - set_calendar_event_name
