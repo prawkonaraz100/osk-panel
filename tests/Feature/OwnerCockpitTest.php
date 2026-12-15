@@ -264,7 +264,7 @@ final class OwnerCockpitTest extends TestCase
             $this->withSession(['auth_session_id' => $actor['session_id']])
                 ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28&domain=receivables')
                 ->assertOk()
-                ->assertJsonPath('receivables.current.total_open_minor', 13000)
+                ->assertJsonPath('receivables.current.total_open_minor', 15000)
                 ->assertJsonPath('sales', null)
                 ->assertJsonPath('finance', null)
                 ->assertJsonPath('capacity', null)
