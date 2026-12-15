@@ -62,7 +62,7 @@ async function load(): Promise<void> {
             <div><h3>Kategorie prawa jazdy</h3><ul><li v-for="row in report.sales?.current?.by_category ?? []" :key="String(row.code)">{{ row.label || row.code || 'Nieokreślona' }} <strong>{{ row.total }}</strong></li><li v-if="!report.sales?.current?.by_category?.length">Brak zapytań w okresie.</li></ul></div>
           </div>
         </section>
-        <section v-else class="cockpit-domain"><h2>Lejek CRM</h2><p role="status">Dane CRM są chwilowo niedostępne.</p><button class="button ghost" type="button" :disabled="loading" @click="load">Ponów</button></section>
+        <section v-else-if="report.sales !== null" class="cockpit-domain"><h2>Lejek CRM</h2><p role="status">Dane CRM są chwilowo niedostępne.</p><button class="button ghost" type="button" :disabled="loading" @click="load">Ponów</button></section>
         <section v-if="financeAvailable" class="cockpit-domain" aria-labelledby="cockpit-finance-title" data-testid="owner-cockpit-finance">
           <div class="cockpit-domain-head"><div><span class="eyebrow">Finanse</span><h2 id="cockpit-finance-title">Przepływy pieniężne</h2></div><a class="text-link strong" href="/raporty-finansowe">Raport finansowy</a></div>
           <div class="cockpit-metrics">
@@ -73,7 +73,7 @@ async function load(): Promise<void> {
           <div class="cockpit-breakdowns"><div><h3>Wydatki według kategorii</h3><ul><li v-for="row in report.finance?.current?.expenses_by_category ?? []" :key="row.category">{{ row.category }} <strong>{{ money(row.amount_minor) }} · {{ row.entries }}</strong></li><li v-if="!report.finance?.current?.expenses_by_category?.length">Brak wydatków w okresie.</li></ul></div></div>
           <p class="cockpit-disclaimer">Wpłaty oznaczają faktycznie otrzymane płatności, a wydatki — zarejestrowane koszty. Przepływ netto nie jest zyskiem księgowym ani sprawozdaniem finansowym.</p>
         </section>
-        <section v-else class="cockpit-domain"><h2>Finanse</h2><p role="status">Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.</p><button class="button ghost" type="button" :disabled="loading" @click="load">Ponów</button></section>
+        <section v-else-if="report.finance !== null" class="cockpit-domain"><h2>Finanse</h2><p role="status">Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.</p><button class="button ghost" type="button" :disabled="loading" @click="load">Ponów</button></section>
       </template>
     </main>
   </div>
