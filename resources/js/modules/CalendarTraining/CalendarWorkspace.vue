@@ -323,7 +323,7 @@ const dayTimeline = computed(() => buildCalendarDayTimeline(
   dayTimelineRange.value.end,
   organizationTimezone.value,
 ))
-const dayTimelineCanvasHeight = computed(() => Math.max(720, dayTimeline.durationMinutes))
+const dayTimelineCanvasHeight = computed(() => Math.max(720, dayTimeline.value.durationMinutes))
 
 const dailyPlanEvents = computed(() =>
   events.value
