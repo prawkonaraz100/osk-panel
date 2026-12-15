@@ -2864,7 +2864,7 @@ function handleError(caught: unknown): void {
   min-height: 620px;
 }
 
-.week-timeline-board { display:grid; grid-template-columns:repeat(7,minmax(210px,1fr)); gap:8px; min-width:1540px; padding:14px; overflow-x:auto; overscroll-behavior-inline:contain; }
+.week-timeline-board { display:grid; grid-template-columns:repeat(7,minmax(210px,1fr)); gap:8px; width:100%; min-width:0; padding:14px; overflow-x:auto; overscroll-behavior-inline:contain; }
 .week-timeline-day { min-width:210px; overflow:hidden; border:1px solid #e5e7eb; border-radius:10px; background:#fff; }
 .week-timeline-day.today { background:#fffdf5; }
 .week-timeline-day-heading { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:9px; border-bottom:1px solid #e5e7eb; background:#fafafa; }
