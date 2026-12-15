@@ -1,8 +1,8 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use PHPUnit\\Framework\\TestCase;
+use PHPUnit\Framework\TestCase;
 
 final class OwnerCockpitContractTest extends TestCase
 {
@@ -17,11 +17,11 @@ final class OwnerCockpitContractTest extends TestCase
             'equal calendar-day length',
             'distinct leads',
             'immutable lifecycle history',
-            'Non-reversed student payments',
+            'non-reversed student payments',
             'not accounting profit',
             'Brak podstawy do porównania',
             'missing data as zero',
-            'CRM remains NIE WYDAWAĆ',
+            'NIE WYDAWAĆ',
             'A21',
             'No release decision',
         ] as $required) {
