@@ -63,6 +63,7 @@ const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
 const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false), confirmedCategoryId = ref('')
+const convertedCategoryCode = ref('')
 watch(() => selected.value?.id, () => { confirmedCategoryId.value = selected.value?.requested_category_id ?? '' })
 const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
@@ -710,6 +711,9 @@ function mutate(suffix: string, payload: Record<string, unknown>): void {
     const lead = selected.value
     if (!lead) return
     await post(base + '/' + lead.id + '/' + suffix, payload, lead.version)
+    if (suffix === 'convert' && typeof payload.confirmed_category_id === 'string') {
+      convertedCategoryCode.value = categories.value.find(item => item.id === payload.confirmed_category_id)?.code ?? ''
+    }
     if (suffix === 'tasks' && !payload.action) clearTaskDraft()
     await refreshAfterConfirmedWrite(lead.id, 'Zapisano zmianę.')
   })
@@ -1730,6 +1734,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             :href="'/kursanci/' + selected.converted_student_id"
           >
             Otwórz profil kursanta
+          </a>
+          <a
+            v-if="selected.converted_student_id && convertedCategoryCode && can('students.view') && can('courses.create')"
+            :href="'/kursanci/' + selected.converted_student_id + '?create_course=1&driving_category_code=' + encodeURIComponent(convertedCategoryCode)"
+          >
+            Przejdź do formularza kursu
           </a>
           <a
             v-if="selected.converted_student_id && can('training_sessions.create')"
