@@ -1637,6 +1637,10 @@ components:
         internal_exams: { $ref: '#/components/schemas/GenericObject' }
         activity: { type: array, items: { $ref: '#/components/schemas/ActivityEvent' } }
         calendar: { $ref: '#/components/schemas/GenericObject' }
+        course_attention:
+          oneOf:
+            - { $ref: '#/components/schemas/GenericObject' }
+            - { type: 'null' }
     ActivityEvent:
       type: object
       required: [id, event_type, timestamp, description]

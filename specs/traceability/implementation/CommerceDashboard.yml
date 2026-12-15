@@ -183,3 +183,11 @@ changed_scope:
     ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
     acceptance_test: SalesCrmFunnelAnalyticsTest verifies unassigned active leads and Europe/Warsaw due-today tasks; Chromium sales-crm.spec.js verifies permission-gated visibility and source-derived metrics
     status: IMPLEMENTED
+  - evidence: docs/389-crm-office-course-attention-a23-1-contract.md + app/Modules/CommerceDashboard/CourseAttentionProjection.php + app/Modules/CommerceDashboard/DashboardService.php + resources/js/modules/CommerceDashboard/DashboardWorkspace.vue + specs/screens/main-dashboard.yml + specs/api/paths/commerce-dashboard.yaml + specs/api/openapi-components-v1.yaml + tests/Feature/DashboardCoreTest.php + tests/Unit/DashboardUiContractTest.php + tests/Browser/specs/crm-cross-domain-acceptance.spec.js
+    requirement: A23.1 exposes aggregate-only counts of active course enrollments needing office attention from the existing dashboard read; all metrics share one captured UTC instant and overlap is explicitly non-additive
+    domain_data: course_enrollments + students + training_sessions + training_session_attendance + training_requirement_profiles + training_requirement_rule_sets + internal_exam_attempts + internal_exam_results; no new persistence
+    api_use_case: GET /api/v1/dashboard
+    permission: intersection of existing students.view + courses.view + exams.view + training_sessions.view scopes; omitted unless all four are granted and the current active membership is valid
+    ui: DashboardWorkspace shows as-of timestamp, separate available/unavailable counts, independent retry and existing course/calendar navigation; no row-level identifiers
+    acceptance_test: PostgreSQL metric semantics, exact UTC boundaries, confirmed attendance, immutable attempt-specific evidence, stale/missing profiles, tenant and assigned-student scope intersection, no-auto-grant denial; Chromium verifies labels, aggregate-only output, timestamp and retry
+    status: IMPLEMENTED

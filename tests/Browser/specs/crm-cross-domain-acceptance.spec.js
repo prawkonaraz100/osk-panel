@@ -117,6 +117,46 @@ async function expectKeyboardFocusVisible(page) {
 
 test('CRM cross-domain operator screens remain navigable by keyboard without viewport overflow', async ({ page }) => {
   const ownerEmail = await registerOwner(page)
+  let dashboardReads = 0
+  await page.route('**/api/v1/dashboard', async route => {
+    dashboardReads++
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        licenses: { active_count: 0, available_count: 0 },
+        internal_exams: { available_count: 0 },
+        activity: [],
+        calendar: { period_start: '2026-12-15T00:00:00+01:00', period_end: '2027-01-15T00:00:00+01:00', events: [] },
+        course_attention: {
+          available: true,
+          as_of: '2026-12-15T18:00:00+00:00',
+          timezone: 'Europe/Warsaw',
+          metrics: {
+            no_upcoming_practical_lesson: { state: 'available', count: 4 },
+            unfinished_past_sessions: { state: 'available', count: 2 },
+            no_confirmed_attendance: { state: 'available', count: 3 },
+            exam_requirements_outstanding: { state: 'available', count: 1 },
+            exam_evidence_unavailable: { state: 'available', count: 1 },
+            requirements_profile_needs_review: { state: 'available', count: 2 },
+          },
+        },
+      }),
+    })
+  })
+  await page.reload()
+  const attention = page.getByTestId('course-attention')
+  await expect(attention).toBeVisible()
+  await expect(attention.getByTestId('attention-no-upcoming')).toHaveText('4')
+  await expect(attention.getByTestId('attention-unfinished')).toHaveText('2')
+  await expect(attention.getByTestId('attention-no-attendance')).toHaveText('3')
+  await expect(attention.getByTestId('attention-exams-outstanding')).toHaveText('1')
+  await expect(attention.getByTestId('attention-exam-evidence-unavailable')).toHaveText('1')
+  await expect(attention.getByTestId('attention-profile-review')).toHaveText('2')
+  await expect(attention).toContainText('Europe/Warsaw')
+  await attention.getByRole('button', { name: 'Odśwież' }).click()
+  await expect.poll(() => dashboardReads).toBe(2)
+  await page.unroute('**/api/v1/dashboard')
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', ownerEmail], { cwd: root, env: process.env })
   const instructorId = await createInstructor(page, 'instructor-crm-acceptance@example.test')
   const { studentId, courseId } = await createStudentWithCourse(page, instructorId)

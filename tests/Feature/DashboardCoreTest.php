@@ -125,6 +125,45 @@ final class DashboardCoreTest extends TestCase
             ->assertJsonPath('error.code', 'UNAUTHENTICATED');
     }
 
+    public function test_course_attention_is_omitted_when_any_existing_read_permission_is_missing(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'students.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'courses.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', ['organization']);
+        // training_sessions.view is deliberately not granted: no partial scope may broaden access.
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonMissingPath('course_attention');
+    }
+
+    public function test_course_attention_returns_explicit_zeroes_only_when_all_sources_are_readable_and_all_existing_scopes_are_granted(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach (['students.view', 'courses.view', 'exams.view', 'training_sessions.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('course_attention.available', true)
+            ->assertJsonPath('course_attention.metrics.no_upcoming_practical_lesson.state', 'available')
+            ->assertJsonPath('course_attention.metrics.no_upcoming_practical_lesson.count', 0)
+            ->assertJsonPath('course_attention.metrics.unfinished_past_sessions.count', 0)
+            ->assertJsonPath('course_attention.metrics.no_confirmed_attendance.count', 0)
+            ->assertJsonPath('course_attention.metrics.exam_requirements_outstanding.count', 0)
+            ->assertJsonPath('course_attention.metrics.exam_evidence_unavailable.count', 0)
+            ->assertJsonPath('course_attention.metrics.requirements_profile_needs_review.count', 0);
+
+        $this->assertNotNull($response->json('course_attention.as_of'));
+        $this->assertSame('Europe/Warsaw', $response->json('course_attention.timezone'));
+        $this->assertArrayNotHasKey('student_id', $response->json('course_attention'));
+        $this->assertArrayNotHasKey('course_id', $response->json('course_attention'));
+    }
+
     private function availableLicense(string $organizationId): string
     {
         $id = (string) Str::uuid7();

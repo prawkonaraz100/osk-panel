@@ -6,6 +6,7 @@ use App\Modules\AuditNotification\ActivityNotificationService;
 use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -15,6 +16,7 @@ final class DashboardService
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ActivityNotificationService $activityNotifications,
         private readonly CalendarEventService $calendar,
+        private readonly CourseAttentionProjection $courseAttention,
     ) {}
 
     /** @return array<string,mixed> */
@@ -23,12 +25,21 @@ final class DashboardService
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
 
-        return [
+        $asOf = CarbonImmutable::now('UTC');
+        $projection = $this->courseAttention->get($sessionId, $organizationId, $asOf);
+
+        $dashboard = [
             'licenses' => $this->licenseSummary($organizationId),
             'internal_exams' => $this->internalExamSummary($organizationId),
             'activity' => $this->activityNotifications->listActivity($sessionId, 1, 8, [])['data'],
             'calendar' => $this->calendarSummary($sessionId),
         ];
+
+        if ($projection !== null) {
+            $dashboard['course_attention'] = $projection;
+        }
+
+        return $dashboard;
     }
 
     /** @return array{active_count:int,available_count:int} */

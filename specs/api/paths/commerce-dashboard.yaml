@@ -168,7 +168,7 @@ paths:
       x-permission: active_membership
       responses:
         '200':
-          description: Operational dashboard projection with license widget, exam widget, safe activity preview and embedded calendar
+          description: Operational dashboard projection with license widget, exam widget, safe activity preview and embedded calendar; optional aggregate-only course attention is included only when the current membership has all four existing read permissions and their intersected student scopes
           content:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/DashboardProjection' }
