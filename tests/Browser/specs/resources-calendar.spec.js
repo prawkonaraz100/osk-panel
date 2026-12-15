@@ -1866,8 +1866,8 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await source.dragTo(targetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
-  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
-  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
   await expect(editor.getByLabel('Pojazd')).toHaveValue(secondVehicle.id)
 
   const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
