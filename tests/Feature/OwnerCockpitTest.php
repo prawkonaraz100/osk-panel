@@ -53,6 +53,14 @@ final class OwnerCockpitTest extends TestCase
             $leadService->transition($actor['session_id'], $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v1"');
             $leadService->transition($actor['session_id'], $lead['id'], 'qualified', null, (string) Str::uuid7(), '"v2"');
 
+            $foreign = FoundationSchema::actor();
+            foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_leads.create'] as $permission) {
+                FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
+            }
+            $leadService->create($foreign['session_id'], [
+                'first_name' => 'Obcy', 'last_name' => 'Tenant', 'phone' => '500600702',
+            ], (string) Str::uuid7());
+
             $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
             self::assertSame('2027-03-28', $report['period']['from']);
             self::assertSame('2027-03-28', $report['period']['to']);
