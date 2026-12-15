@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Illuminate\\Contracts\\Console\\Kernel;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\Support\\FoundationSchema;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\FoundationSchema;
 
 require __DIR__.'/../../vendor/autoload.php';
 
@@ -22,7 +22,7 @@ if (PHP_SAPI !== 'cli'
 }
 
 $email = $argv[1] ?? '';
-if (preg_match('/\\Abrowser-[a-z0-9-]+@example\\.test\\z/', $email) !== 1) {
+if (preg_match('/\Abrowser-[a-z0-9-]+@example\.test\z/', $email) !== 1) {
     throw new RuntimeException('Synthetic owner required.');
 }
 
@@ -40,4 +40,4 @@ DB::transaction(function () use ($membership): void {
     }
 });
 
-echo "BROWSER_FINANCE_GRANTS=PASS\\n";
+echo "BROWSER_FINANCE_GRANTS=PASS\n";
