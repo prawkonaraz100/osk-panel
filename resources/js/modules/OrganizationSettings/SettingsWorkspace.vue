@@ -600,28 +600,60 @@ onMounted(loadNotificationPreferences)
           <div class="settings-booking-policy">
             <label>
               Tryb rezerwacji
-              <select v-model="learnerBooking.mode" :disabled="saving || !learnerBooking.can_manage">
+              <select
+                v-model="learnerBooking.mode"
+                :disabled="saving || !learnerBooking.can_manage"
+              >
                 <option value="office_approval">Wniosek do biura — zatwierdzenie przez OSK</option>
                 <option value="instant">Automatyczna rezerwacja — natychmiastowe potwierdzenie</option>
               </select>
             </label>
             <label>
               Maksymalna liczba przyszłych rezerwacji kursanta
-              <input v-model.number="learnerBooking.max_upcoming_bookings" type="number" min="1" max="12" :disabled="saving || !learnerBooking.can_manage">
+              <input
+                v-model.number="learnerBooking.max_upcoming_bookings"
+                type="number"
+                min="1"
+                max="12"
+                :disabled="saving || !learnerBooking.can_manage"
+              >
             </label>
             <label>
               Minimalne wyprzedzenie rezerwacji (godziny)
-              <input v-model.number="learnerBooking.minimum_booking_notice_hours" type="number" min="0" max="168" :disabled="saving || !learnerBooking.can_manage">
+              <input
+                v-model.number="learnerBooking.minimum_booking_notice_hours"
+                type="number"
+                min="0"
+                max="168"
+                :disabled="saving || !learnerBooking.can_manage"
+              >
             </label>
             <label>
               Granica anulowania przed jazdą (godziny)
-              <input v-model.number="learnerBooking.cancellation_cutoff_hours" type="number" min="0" max="168" :disabled="saving || !learnerBooking.can_manage">
+              <input
+                v-model.number="learnerBooking.cancellation_cutoff_hours"
+                type="number"
+                min="0"
+                max="168"
+                :disabled="saving || !learnerBooking.can_manage"
+              >
             </label>
             <label>
               Granica zmiany terminu przed jazdą (godziny)
-              <input v-model.number="learnerBooking.reschedule_cutoff_hours" type="number" min="0" max="168" :disabled="saving || !learnerBooking.can_manage">
+              <input
+                v-model.number="learnerBooking.reschedule_cutoff_hours"
+                type="number"
+                min="0"
+                max="168"
+                :disabled="saving || !learnerBooking.can_manage"
+              >
             </label>
-            <button class="button secondary" type="button" :disabled="saving || !learnerBooking.can_manage || !learnerBooking.global_enabled" @click="saveLearnerBookingPolicy">
+            <button
+              class="button secondary"
+              type="button"
+              :disabled="saving || !learnerBooking.can_manage || !learnerBooking.global_enabled"
+              @click="saveLearnerBookingPolicy"
+            >
               Zapisz reguły rezerwacji
             </button>
           </div>
