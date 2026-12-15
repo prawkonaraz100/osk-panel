@@ -47,9 +47,11 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     }
     DB::table('organizations')->where('id', $membership->organization_id)->update(['timezone' => $timezone]);
     $argumentOffset = 3;
+} elseif (($argv[2] ?? '') === 'revoke-students-edit') {
+    $argumentOffset = 3;
 }
 DB::transaction(function () use ($membership): void {
-    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'training_sessions.create', 'courses.create'] as $permission) {
+    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.edit', 'training_sessions.create', 'courses.create'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
     DB::table('locations')->insert([
@@ -68,6 +70,17 @@ DB::transaction(function () use ($membership): void {
         'updated_at' => now(),
     ]);
 });
+
+if (($argv[2] ?? '') === 'revoke-students-edit') {
+    DB::table('membership_permission_scopes')
+        ->where('membership_id', $membership->id)
+        ->where('permission_code', 'students.edit')
+        ->delete();
+    DB::table('membership_permissions')
+        ->where('membership_id', $membership->id)
+        ->where('permission_code', 'students.edit')
+        ->delete();
+}
 
 $timestampArguments = array_slice($argv, $argumentOffset);
 if (count($timestampArguments) % 2 !== 0) {
