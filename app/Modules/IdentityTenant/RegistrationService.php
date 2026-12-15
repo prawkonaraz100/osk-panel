@@ -327,6 +327,16 @@ final class RegistrationService
             throw new LogicException('Owner template authority is not the expected all-core strategy.');
         }
 
+        $excludedPermissions = $owner['registration_excludes_permissions'] ?? [];
+        if (! is_array($excludedPermissions)) {
+            throw new LogicException('Owner registration permission exclusions must be a list.');
+        }
+        foreach ($excludedPermissions as $excludedPermission) {
+            if (! is_string($excludedPermission) || $excludedPermission === '') {
+                throw new LogicException('Owner registration permission exclusion must be a non-empty code.');
+            }
+        }
+
         /** @var list<string> $permissionCodes */
         $permissionCodes = [];
         foreach ($permissionGroups as $codes) {
@@ -345,8 +355,9 @@ final class RegistrationService
         sort($permissionCodes);
 
         foreach ($permissionCodes as $permissionCode) {
-            // Sales CRM is explicitly granted after registration, never enabled by the owner template.
-            if (in_array($permissionCode, $permissionGroups['sales_crm'] ?? [], true)) {
+            // Sales CRM and owner-cockpit read domains require explicit activation.
+            if (in_array($permissionCode, $permissionGroups['sales_crm'] ?? [], true)
+                || in_array($permissionCode, $excludedPermissions, true)) {
                 continue;
             }
 

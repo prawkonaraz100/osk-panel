@@ -32,11 +32,13 @@
     @php
         $officeContext = null;
         $salesPermissions = [];
+        $financePermissions = [];
+        $ownerCockpitVisible = false;
         if ($learnerBookingHasSession && $learnerBookingSessionId !== null) {
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
             try {
                 $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
-                if (request()->is('/', 'raporty-finansowe', 'sprzedaz', 'kursanci', 'kursanci/*')) {
+                if (request()->is('/', 'raporty-finansowe', 'raporty/wlasciciela', 'sprzedaz', 'kursanci', 'kursanci/*')) {
                     $officeContext = $authorizer::officeContext($membership);
                 }
                 foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.create', 'training_sessions.create', 'locations.view'] as $permission) {
@@ -44,8 +46,17 @@
                         $salesPermissions[] = $permission;
                     }
                 }
+                foreach (['student_finance.view', 'organization_expenses.view'] as $permission) {
+                    if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
+                        $financePermissions[] = $permission;
+                    }
+                }
+                $ownerCockpitVisible = (in_array('sales_leads.view', $salesPermissions, true) && in_array('sales_lead_tasks.view', $salesPermissions, true))
+                    || (in_array('student_finance.view', $financePermissions, true) && in_array('organization_expenses.view', $financePermissions, true));
             } catch (\Illuminate\Auth\Access\AuthorizationException | \Illuminate\Auth\AuthenticationException) {
                 $salesPermissions = [];
+                $financePermissions = [];
+                $ownerCockpitVisible = false;
             }
         }
     @endphp
@@ -53,6 +64,7 @@
         <meta name="office-context" content="{{ $officeContext }}">
     @endif
     <meta name="sales-permissions" content="{{ implode(',', $salesPermissions) }}">
+    <meta name="owner-cockpit-visible" content="{{ $ownerCockpitVisible ? 'true' : 'false' }}">
     <title>OSK Panel</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
 </head>

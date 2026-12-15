@@ -65,6 +65,7 @@ const PRODUCT_TIME_ZONE = 'Europe/Warsaw'
 const salesPermissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const salesVisible = salesPermissions.has('sales_leads.view')
 const salesWorkQueueVisible = salesVisible && salesPermissions.has('sales_lead_tasks.view')
+const ownerCockpitVisible = document.querySelector<HTMLMetaElement>('meta[name="owner-cockpit-visible"]')?.content === 'true'
 const loading = ref(true)
 const calendarLoading = ref(false)
 const error = ref('')
@@ -349,6 +350,12 @@ function messageFor(caught: unknown, fallback: string): string {
           href="/sprzedaz"
         >
           CRM sprzedaży
+        </a>
+        <a
+          v-if="ownerCockpitVisible"
+          href="/raporty/wlasciciela"
+        >
+          Pulpit właściciela
         </a>
         <a
           href="/licencje/panel"

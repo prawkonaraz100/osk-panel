@@ -49,6 +49,8 @@ async function registerOwner(page) {
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+  const financeFixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(financeFixture.trim()).toBe('BROWSER_FINANCE_GRANTS=PASS')
   return { email, password }
 }
 

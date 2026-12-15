@@ -268,6 +268,44 @@ paths:
                   meta: { $ref: '../openapi-components-v1.yaml#/components/schemas/PaginationMeta' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /owner-cockpit:
+    get:
+      tags: [Dashboard, SalesCRM]
+      operationId: ownerCockpitGet
+      x-requirement-id: owner_cockpit.get
+      x-runtime-status: implemented
+      x-permission: active_membership
+      description: Read-only period-comparable owner overview. Sales and finance are independently authorized and omitted when the current active membership lacks that domain's existing organization-scoped grants. No client tenant identifier is accepted.
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Organization-local comparable sales and cash-flow projections with independent domain availability
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [period, sales, finance]
+                properties:
+                  period:
+                    type: object
+                    required: [from, to, timezone, comparison_from, comparison_to, as_of]
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date }
+                      timezone: { type: string }
+                      comparison_from: { type: string, format: date }
+                      comparison_to: { type: string, format: date }
+                      as_of: { type: string, format: date-time }
+                  sales: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
+                  finance: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /organization/financial-report:
     get:
       tags: [Dashboard]

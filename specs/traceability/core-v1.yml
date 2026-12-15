@@ -67,6 +67,31 @@ modules:
       - expenses_use_incurred_on_and_exclude_cancelled_expenses
       - report_net_cash_flow_is_not_accounting_profit
       - tenant_scope_and_both_view_permissions_are_required
+  owner_cockpit:
+    domain: read-only OSK owner comparable-period sales and cash-flow cockpit
+    authority: sales_leads + sales_lead_lifecycle_events + student_payments + student_charges + organization_expenses
+    api_requirements:
+      - owner_cockpit.get
+    permissions:
+      - sales_leads.view
+      - sales_lead_tasks.view
+      - student_finance.view
+      - organization_expenses.view
+    invariants:
+      - each_data_domain_is_independently_authorized_against_current_active_membership
+      - unauthorized_domain_is_omitted_without_leaking_its_records
+      - reporting_periods_are_equal_length_adjacent_osk_local_calendar_days
+      - lifecycle_stage_reach_counts_distinct_acquisition_cohort_leads_by_as_of
+      - conversion_requires_explicit_successful_conversion_evidence
+      - reversed_payments_and_cancelled_charges_are_excluded
+      - cancelled_expenses_are_excluded
+      - missing_sources_are_unavailable_not_zero
+      - net_cash_flow_is_not_accounting_profit
+      - no_auto_grants_or_crm_activation
+    test_obligations:
+      - postgres_tenant_isolation_dst_cohort_and_cash_flow_contract
+      - independent_domain_permission_revocation_and_retry
+      - chromium_period_comparison_empty_and_navigation_flow
   auth_identity:
     documentation_status: CONTRACT_READY
     evidence:

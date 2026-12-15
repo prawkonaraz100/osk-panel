@@ -1,0 +1,12 @@
+module: OwnerCockpit
+core_traceability_modules:
+  - owner_cockpit
+changed_scope:
+  - evidence: docs/383-crm-owner-cockpit-a22.md + specs/screens/owner-cockpit.yml + specs/api/paths/commerce-dashboard.yaml + tests/Feature/OwnerCockpitTest.php
+    requirement: authorized owner/operator sees a read-only OSK-local comparable-period sales funnel and actual student cash-flow projection; each domain is independently authorized, tenant-scoped and omitted when its existing grants are absent
+    domain_data: existing sales_leads + sales_lead_lifecycle_events + student_payments + student_charges + organization_expenses; no new persisted data
+    api_use_case: GET /api/v1/owner-cockpit
+    permission: existing sales_leads.view + sales_lead_tasks.view for sales; existing student_finance.view + organization_expenses.view for finance; each organization-scoped and rechecked against current active membership; no auto-grants
+    ui: resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue at /raporty/wlasciciela; accessible date selection, comparable KPIs, breakdowns, independently hidden unauthorized domains and read-only navigation
+    acceptance_test: OwnerCockpitTest covers equal adjacent local-day windows, DST boundary dates, historical stage reach, conversion denominator, timezone-derived default period and independent domain permission denial
+    status: IMPLEMENTED
