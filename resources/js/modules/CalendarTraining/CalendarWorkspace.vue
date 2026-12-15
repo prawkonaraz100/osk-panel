@@ -1634,7 +1634,7 @@ function handleError(caught: unknown): void {
           </section>
         </div>
 
-        <section
+        <div
           v-else-if="view === 'vehicles'"
           class="instructor-week-board vehicle-week-board"
           data-testid="vehicle-week-board"
@@ -1670,7 +1670,8 @@ function handleError(caught: unknown): void {
           </section>
         </div>
 
-        v-else-if="view === 'student'"
+        <section
+          v-else-if="view === 'student'"
           class="student-week-workspace"
           data-testid="student-week-workspace"
         >
