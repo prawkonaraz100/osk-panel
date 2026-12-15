@@ -65,7 +65,7 @@ Report separately by exam part (`theory`, `practical`) and by driving category w
 
 **First-attempt pass rate**
 
-- denominator: distinct course/exam-part first attempts (`course_attempt_sequence = 1`) whose `finished_at` is inside the selected period, whose current attempt status is `passed` or `failed`, and which have the matching immutable result;
+- denominator: distinct course/exam-part first attempts (the minimum `course_attempt_sequence` within each exact course and exam-part cohort; the sequence itself is course-global) whose `finished_at` is inside the selected period, whose current attempt status is `passed` or `failed`, and which have the matching immutable result;
 - numerator: denominator attempts whose immutable result has `passed = true`;
 - invalidated, technical-abort, in-progress, created, missing-result, or inconsistent attempts are excluded from numerator and denominator and counted in an explicit excluded-evidence diagnostic, never silently treated as failures.
 
@@ -73,9 +73,9 @@ Report separately by exam part (`theory`, `practical`) and by driving category w
 
 - denominator: all attempts whose `finished_at` is inside the selected period, whose current attempt status is `passed` or `failed`, and which have the matching immutable result;
 - numerator: denominator attempts whose immutable result has `passed = true`;
-- invalidated, technical-abort, in-progress, created, missing-result, or inconsistent attempts are excluded and surfaced separately.
+- invalidated, technical-abort, in-progress, created, missing-result, or inconsistent attempts are excluded and surfaced separately through the response field `excluded_evidence_count`.
 
-These are attempt-level measures. Do not describe the all-valid-attempt rate as a student-level final pass rate or as a probability of course completion. A course with multiple attempts contributes multiple rows to the all-valid-attempt denominator but at most one first attempt per exam part.
+These are attempt-level measures. Do not describe the all-valid-attempt rate as a student-level final pass rate or as a probability of course completion. A course with multiple attempts contributes multiple rows to the all-valid-attempt denominator but at most one first attempt per exam part. The stored `course_attempt_sequence` is global to the course, so first-per-part is derived from its minimum within that course and exam part, not by testing for sequence value 1.
 
 A zero denominator returns a null percentage and `no_comparison_basis`. Counts and denominators must always be displayed beside percentages. No student-level detail or identifiers are returned.
 
@@ -111,7 +111,7 @@ Each domain independently rechecks the current active membership, organization s
 ## Acceptance
 
 1. PostgreSQL tests prove period clipping, DST-short/long days, booked/available/cancelled slot treatment, separate instructor/vehicle denominators, and zero-denominator behavior.
-2. Exam tests prove exact course/part cohort selection, immutable result matching, sequence-1 first-attempt semantics, all-valid-attempt semantics, and exclusion of invalidated/technical-abort/inconsistent attempts.
+2. Exam tests prove exact course/part cohort selection, immutable result matching, minimum-sequence-per-course-and-exam-part first-attempt semantics, all-valid-attempt semantics, and exclusion of invalidated/technical-abort/inconsistent attempts.
 3. Tenant and permission tests prove each domain is independently default-deny, cannot cross organizations, and disappears immediately after permission revocation or membership switch.
 4. Chromium covers both period windows, current/comparison counts and rates, separate loading/errors/retries, unavailable versus zero, and no student/resource identifiers in the response or DOM.
 5. API contract, permission catalogue, owner-registration exclusion, traceability and screen specification are updated before implementation.

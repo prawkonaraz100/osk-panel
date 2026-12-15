@@ -11,6 +11,8 @@ final class OwnerCockpitContractTest extends TestCase
         $root = dirname(__DIR__, 2);
         $document = (string) file_get_contents($root.'/docs/383-crm-owner-cockpit-a22.md');
         $screen = (string) file_get_contents($root.'/specs/screens/owner-cockpit.yml');
+        $a22 = (string) file_get_contents($root.'/docs/385-crm-owner-cockpit-a22-2-contract.md');
+        $permissions = (string) file_get_contents($root.'/specs/security/permissions.yml');
 
         foreach ([
             'inclusive OSK-local reporting period',
@@ -39,6 +41,21 @@ final class OwnerCockpitContractTest extends TestCase
             self::assertStringContainsString($required, $screen);
         }
 
+        foreach ([
+            'availability_slots', 'internal_exam_attempts', 'internal_exam_results',
+            'minimum `course_attempt_sequence` within each exact course and exam-part cohort', 'no_comparison_basis', 'excluded_evidence_count',
+            'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view',
+            'CRM remains **NIE WYDAWAĆ**', 'A21 remains `BLOCKED_EXTERNAL_EVIDENCE`',
+        ] as $required) {
+            self::assertStringContainsString($required, $a22);
+        }
+        foreach ([
+            'owner_cockpit.capacity.view: organization_only',
+            'owner_cockpit.training_outcomes.view: organization_only',
+            'owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view',
+        ] as $required) {
+            self::assertStringContainsString($required, $permissions);
+        }
         self::assertStringNotContainsString('automatic CRM activation: true', $document);
     }
 }

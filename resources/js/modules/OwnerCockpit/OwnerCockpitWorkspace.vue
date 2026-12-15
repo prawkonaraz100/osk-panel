@@ -4,18 +4,26 @@ import { ApiError, api } from '../ResourcesCore/api'
 type Period = { from: string; to: string; timezone: string; comparison_from: string; comparison_to: string; as_of: string }
 type SalesMetrics = { available: boolean; acquired?: number; stages?: { qualified: number; offer_sent: number; enrolled: number }; converted?: number; conversion_rate_percent?: number | null; conversion_denominator?: number; by_source?: Array<{ source: string | null; total: number }>; by_category?: Array<{ code: string | null; label: string | null; total: number }> }
 type FinanceMetrics = { available: boolean; currency?: string; received_minor?: number; recorded_expenses_minor?: number; net_cash_flow_minor?: number; expenses_by_category?: Array<{ category: string; amount_minor: number; entries: number }>; definitions?: Record<string, string> }
+type CapacityMetric = { numerator_minutes: number; denominator_minutes: number; occupancy_percent: number | null; state: 'available' | 'no_comparison_basis' }
+type CapacityMetrics = { available: boolean; instructor_slots?: CapacityMetric; vehicle_slots?: CapacityMetric; definition?: string }
+type ExamOutcome = { exam_part: string; category: string | null; passed: number; failed: number; denominator: number; pass_rate_percent: number | null; state: 'available' | 'no_comparison_basis' }
+type TrainingOutcomeMetrics = { available: boolean; first_attempts?: ExamOutcome[]; first_attempts_state?: 'available' | 'no_comparison_basis'; all_valid_attempts?: ExamOutcome[]; all_valid_attempts_state?: 'available' | 'no_comparison_basis'; excluded_evidence_count?: number; definition?: string }
 type Snapshot<T> = { available: boolean; current?: T; comparison?: T }
-type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null }
+type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null }
 const report = ref<Cockpit | null>(null), from = ref(''), to = ref('')
 const loading = ref(false), error = ref('')
-const salesLoading = ref(false), financeLoading = ref(false)
-const salesError = ref(''), financeError = ref('')
+const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false)
+const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref('')
 const money = (minor: number | undefined) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format((minor ?? 0) / 100)
 const pct = (current: number | null | undefined, previous: number | null | undefined) => previous === null || previous === undefined || previous === 0 ? 'Brak podstawy do porównania' : ((((current ?? 0) - previous) / Math.abs(previous)) * 100).toFixed(1).replace('.', ',') + '%'
 const delta = (current: number | undefined, previous: number | undefined) => (current ?? 0) - (previous ?? 0)
 const rateDelta = (current: number | null | undefined, previous: number | null | undefined) => current === null || current === undefined || previous === null || previous === undefined ? 'Brak podstawy do porównania' : ((current - previous) > 0 ? '+' : '') + (current - previous).toFixed(2).replace('.', ',') + ' pp'
 const salesAvailable = computed(() => report.value?.sales?.available === true && report.value.sales.current?.available === true)
 const financeAvailable = computed(() => report.value?.finance?.available === true && report.value.finance.current?.available === true)
+const capacityAvailable = computed(() => report.value?.capacity?.available === true && report.value.capacity.current?.available === true)
+const outcomesAvailable = computed(() => report.value?.training_outcomes?.available === true && report.value.training_outcomes.current?.available === true)
+const percent = (value: number | null | undefined) => value === null || value === undefined ? 'Brak podstawy do porównania' : value.toFixed(2).replace('.', ',') + '%'
+const minutes = (value: number | undefined) => Math.round(value ?? 0).toLocaleString('pl-PL')
 onMounted(() => { void load() })
 async function load(): Promise<void> {
   error.value = ''
@@ -30,7 +38,9 @@ async function load(): Promise<void> {
   loading.value = true
   salesLoading.value = report.value?.sales !== null
   financeLoading.value = report.value?.finance !== null
-  salesError.value = ''; financeError.value = ''
+  capacityLoading.value = report.value?.capacity !== null
+  outcomesLoading.value = report.value?.training_outcomes !== null
+  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''
   try {
     const params = new URLSearchParams()
     if (from.value && to.value) { params.set('from', from.value); params.set('to', to.value) }
@@ -38,19 +48,43 @@ async function load(): Promise<void> {
     const result = await api<Cockpit>('/api/v1/owner-cockpit' + query)
     report.value = result.data
     from.value = result.data.period.from; to.value = result.data.period.to
-    salesLoading.value = false; financeLoading.value = false
+    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false
+    if (result.data.capacity && result.data.capacity.current?.available === false) capacityError.value = 'Dane obłożenia są chwilowo niedostępne.'
+    if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
     if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
     if (result.data.finance && result.data.finance.current?.available === false) financeError.value = 'Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.'
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 422 ? 'Nieprawidłowy zakres dat.' : caught instanceof Error ? caught.message : 'Nie udało się pobrać pulpitu właściciela.'
-  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false }
+  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false }
+}
+async function retryCapacity(): Promise<void> {
+  if (!report.value) return
+  capacityLoading.value = true; capacityError.value = ''
+  try {
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain: 'capacity' })
+    const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
+    report.value = { ...report.value, capacity: result.data.capacity }
+    if (result.data.capacity && result.data.capacity.current?.available === false) capacityError.value = 'Dane obłożenia są chwilowo niedostępne.'
+  } catch (caught: unknown) { capacityError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć obłożenia.' }
+  finally { capacityLoading.value = false }
+}
+async function retryOutcomes(): Promise<void> {
+  if (!report.value) return
+  outcomesLoading.value = true; outcomesError.value = ''
+  try {
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain: 'training_outcomes' })
+    const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
+    report.value = { ...report.value, training_outcomes: result.data.training_outcomes }
+    if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
+  } catch (caught: unknown) { outcomesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć wyników egzaminów.' }
+  finally { outcomesLoading.value = false }
 }
 async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
   if (!report.value) return
   if (domain === 'sales') { salesLoading.value = true; salesError.value = '' }
   else { financeLoading.value = true; financeError.value = '' }
   try {
-    const params = new URLSearchParams({ from: from.value, to: to.value })
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain })
     const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
     if (domain === 'sales') {
       report.value = { ...report.value, sales: result.data.sales }
@@ -351,6 +385,196 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
             type="button"
             :disabled="salesLoading"
             @click="retryDomain('sales')"
+          >
+            Ponów
+          </button>
+        </section>
+
+        <section
+          v-if="capacityAvailable"
+          class="cockpit-domain"
+          aria-labelledby="cockpit-capacity-title"
+          data-testid="owner-cockpit-capacity"
+        >
+          <div class="cockpit-domain-head">
+            <div>
+              <span class="eyebrow">
+                Grafik
+              </span>
+              <h2 id="cockpit-capacity-title">
+                Obłożenie zapisanych okien dostępności
+              </h2>
+            </div>
+            <a
+              class="text-link strong"
+              href="/kalendarz"
+            >
+              Otwórz kalendarz
+            </a>
+          </div>
+          <div class="cockpit-metrics">
+            <article>
+              <span>
+                Instruktorzy
+              </span>
+              <strong>
+                {{ percent(report.capacity?.current?.instructor_slots?.occupancy_percent) }}
+              </strong>
+              <small>
+                {{ minutes(report.capacity?.current?.instructor_slots?.numerator_minutes) }} /
+                {{ minutes(report.capacity?.current?.instructor_slots?.denominator_minutes) }} min ·
+                poprzednio {{ percent(report.capacity?.comparison?.instructor_slots?.occupancy_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(report.capacity?.current?.instructor_slots?.occupancy_percent, report.capacity?.comparison?.instructor_slots?.occupancy_percent) }} ·
+                zmiana minut zajętych:
+                {{ minutes(delta(report.capacity?.current?.instructor_slots?.numerator_minutes, report.capacity?.comparison?.instructor_slots?.numerator_minutes)) }}
+              </small>
+            </article>
+            <article>
+              <span>
+                Pojazdy
+              </span>
+              <strong>
+                {{ percent(report.capacity?.current?.vehicle_slots?.occupancy_percent) }}
+              </strong>
+              <small>
+                {{ minutes(report.capacity?.current?.vehicle_slots?.numerator_minutes) }} /
+                {{ minutes(report.capacity?.current?.vehicle_slots?.denominator_minutes) }} min ·
+                poprzednio {{ percent(report.capacity?.comparison?.vehicle_slots?.occupancy_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(report.capacity?.current?.vehicle_slots?.occupancy_percent, report.capacity?.comparison?.vehicle_slots?.occupancy_percent) }} ·
+                zmiana minut zajętych:
+                {{ minutes(delta(report.capacity?.current?.vehicle_slots?.numerator_minutes, report.capacity?.comparison?.vehicle_slots?.numerator_minutes)) }}
+              </small>
+            </article>
+          </div>
+          <p class="cockpit-disclaimer">
+            {{ report.capacity?.current?.definition }}
+          </p>
+        </section>
+        <section
+          v-else-if="report.capacity !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-capacity-unavailable"
+        >
+          <h2>
+            Obłożenie zapisanych okien dostępności
+          </h2>
+          <p role="status">
+            {{ capacityLoading ? 'Odświeżanie obłożenia…' : capacityError || 'Dane obłożenia są niedostępne.' }}
+          </p>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="capacityLoading"
+            @click="retryCapacity"
+          >
+            Ponów
+          </button>
+        </section>
+
+        <section
+          v-if="outcomesAvailable"
+          class="cockpit-domain"
+          aria-labelledby="cockpit-outcomes-title"
+          data-testid="owner-cockpit-outcomes"
+        >
+          <div class="cockpit-domain-head">
+            <div>
+              <span class="eyebrow">
+                Szkolenie
+              </span>
+              <h2 id="cockpit-outcomes-title">
+                Wyniki egzaminów wewnętrznych
+              </h2>
+            </div>
+            <a
+              class="text-link strong"
+              href="/kursanci"
+            >
+              Otwórz kursantów
+            </a>
+          </div>
+          <h3>
+            Pierwsze podejścia
+          </h3>
+          <div class="cockpit-metrics">
+            <article
+              v-for="row in report.training_outcomes?.current?.first_attempts ?? []"
+              :key="'first-' + row.exam_part + '-' + (row.category ?? 'all')"
+            >
+              <span>
+                {{ row.exam_part === 'theory' ? 'Teoria' : 'Praktyka' }} ·
+                {{ row.category || 'Wszystkie kategorie' }}
+              </span>
+              <strong>
+                {{ percent(row.pass_rate_percent) }}
+              </strong>
+              <small>
+                {{ row.passed }} zdanych / {{ row.denominator }} prób ·
+                niezdane: {{ row.failed }} · poprzednio:
+                {{ percent(report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(row.pass_rate_percent, report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana liczby prób:
+                {{ delta(row.denominator, report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.denominator) }}
+              </small>
+            </article>
+            <p v-if="!report.training_outcomes?.current?.first_attempts?.length">
+              Brak ważnych pierwszych podejść w okresie.
+            </p>
+          </div>
+          <h3>
+            Wszystkie ważne podejścia
+          </h3>
+          <div class="cockpit-metrics">
+            <article
+              v-for="row in report.training_outcomes?.current?.all_valid_attempts ?? []"
+              :key="'all-' + row.exam_part + '-' + (row.category ?? 'all')"
+            >
+              <span>
+                {{ row.exam_part === 'theory' ? 'Teoria' : 'Praktyka' }} ·
+                {{ row.category || 'Wszystkie kategorie' }}
+              </span>
+              <strong>
+                {{ percent(row.pass_rate_percent) }}
+              </strong>
+              <small>
+                {{ row.passed }} zdanych / {{ row.denominator }} prób ·
+                niezdane: {{ row.failed }} · poprzednio:
+                {{ percent(report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(row.pass_rate_percent, report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana liczby prób:
+                {{ delta(row.denominator, report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.denominator) }}
+              </small>
+            </article>
+            <p v-if="!report.training_outcomes?.current?.all_valid_attempts?.length">
+              Brak ważnych podejść w okresie.
+            </p>
+          </div>
+          <p class="cockpit-disclaimer">
+            Wyłączone dowody: {{ report.training_outcomes?.current?.excluded_evidence_count ?? 0 }}.
+            Wskaźniki są liczone na poziomie prób, nie kursantów.
+            Wynik opiera się na niezmiennym zapisie wyniku konkretnej próby.
+          </p>
+        </section>
+        <section
+          v-else-if="report.training_outcomes !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-outcomes-unavailable"
+        >
+          <h2>
+            Wyniki egzaminów wewnętrznych
+          </h2>
+          <p role="status">
+            {{ outcomesLoading ? 'Odświeżanie wyników…' : outcomesError || 'Wyniki egzaminów są niedostępne.' }}
+          </p>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="outcomesLoading"
+            @click="retryOutcomes"
           >
             Ponów
           </button>

@@ -11,6 +11,8 @@ screen:
   canonical_sources:
     sales: [sales_leads, sales_lead_lifecycle_events]
     finance: [student_payments, student_charges, organization_expenses]
+    capacity: [availability_slots]
+    training_outcomes: [internal_exam_attempts, internal_exam_results]
   principles:
     read_only: true
     tenant_scoped: true
@@ -19,15 +21,19 @@ screen:
     no_AI_or_predictive_scoring: true
   phases:
     A22_2:
-      status: CONTRACT_PROPOSAL
+      status: IMPLEMENTED
       doc: docs/385-crm-owner-cockpit-a22-2-contract.md
       included: [recorded_slot_occupancy, internal_exam_first_attempt_pass_rate, internal_exam_all_valid_attempt_pass_rate]
       permissions: [owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view]
       default_deny: true
       auto_grant: false
+      metric_definitions:
+        capacity: recorded_availability_slots_only; clipped_period_minutes; booked_over_available_plus_booked; separate_instructor_and_vehicle
+        exams: immutable_terminal_attempt_results; minimum_course_sequence_per_exam_part; all_valid_attempts; inconsistent_or_invalid_evidence_excluded
+
     A22_1:
       included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
-      deferred: [capacity_utilization, exam_outcomes, receivables_aging, forecasts, targets]
+      deferred: [receivables_aging, forecasts, targets]
   period:
     timezone_source: active_organization_iana_timezone
     dates: inclusive_local_calendar_dates
@@ -63,11 +69,13 @@ screen:
   permissions:
     sales: [sales_leads.view, sales_lead_tasks.view]
     finance: [student_finance.view, organization_expenses.view]
+    capacity: [owner_cockpit.capacity.view]
+    training_outcomes: [owner_cockpit.training_outcomes.view]
     auto_grant: false
     default_deny: true
   privacy:
     aggregate_only: true
-    forbidden_fields: [student_names, contact_details, lead_notes, payment_references, raw_identifiers]
+    forbidden_fields: [student_names, contact_details, lead_notes, payment_references, raw_identifiers, instructor_ids, vehicle_ids, student_ids]
   acceptance:
     - tenant_isolation_and_current_membership_rechecked_per_domain
     - DST_short_and_long_local_day_boundaries
