@@ -129,7 +129,7 @@ calendar_navigation:
     content: chronological_calendar_items_for_selected_student
     summary_metrics: [non_cancelled_lesson_count, planned_lesson_count, completed_lesson_count, scheduled_minutes]
     cancelled_lessons: excluded_from_summary_metrics
-  read_only: true
+    read_only: true
     detail_action: open_existing_formal_training_session_drawer
     authorization: existing_calendar_view_and_student_list_scopes
     additional_api_or_external_provider: none
@@ -399,7 +399,7 @@ learner_booking_read_own_product:
     fields: [id, starts_at, ends_at, duration_minutes]
     course_binding: exact_selected_active_course
     status: planned
-  timezone: Europe/Warsaw
+    timezone: Europe/Warsaw
     horizon_days: 30
     maximum_items: 100
     overflow: explicit_truncated_flag
@@ -567,8 +567,8 @@ instructor_week_availability_overlay:
     weekly_template: GET /api/v1/instructors/{id}/weekly-template
     absences: GET /api/v1/instructors/{id}/absences
   display: seven_day_local_week_grid_per_instructor
-    timezone: active_organization_iana
+  timezone: active_organization_iana
   absence_intervals_split_at_local_day_boundaries: true
-    read_only: true
+  read_only: true
   error_state: explicit_not_empty_data
   doc: docs/271-calendar-instructor-availability-overlay.md
