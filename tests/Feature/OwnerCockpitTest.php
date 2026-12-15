@@ -42,7 +42,8 @@ final class OwnerCockpitTest extends TestCase
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
-        Carbon::setTestNow('2027-03-29T10:00:00Z');
+        Carbon::setTestNow('2027-03-28T10:00:00Z');
+        CarbonImmutable::setTestNow('2027-03-28T10:00:00Z');
         try {
             $leadService = app(SalesLeadService::class);
             $lead = $leadService->create($actor['session_id'], [
@@ -73,6 +74,7 @@ final class OwnerCockpitTest extends TestCase
             self::assertSame(0, $financeOnly['finance']['current']['recorded_expenses_minor']);
         } finally {
             Carbon::setTestNow();
+            CarbonImmutable::setTestNow();
         }
     }
 
@@ -80,7 +82,8 @@ final class OwnerCockpitTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Pacific/Auckland']);
-        Carbon::setTestNow('2027-01-01T11:30:00Z');
+        Carbon::setTestNow('2027-01-01T10:30:00Z');
+        CarbonImmutable::setTestNow('2027-01-01T10:30:00Z');
         try {
             $report = app(OwnerCockpitService::class)->report($actor['session_id'], null, null);
             self::assertSame('2027-01-01', $report['period']['to']);
@@ -90,6 +93,7 @@ final class OwnerCockpitTest extends TestCase
             self::assertNull($report['finance']);
         } finally {
             Carbon::setTestNow();
+            CarbonImmutable::setTestNow();
         }
     }
 }
