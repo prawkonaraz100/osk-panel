@@ -55,3 +55,12 @@ changed_scope:
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
     acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_reservation_cannot_be_completed_from_another_organization + Tests\\Feature\\UploadAssetRuntimeTest::test_expired_upload_reservation_is_rejected_and_its_temporary_object_is_removed + Tests\\Feature\\UploadAssetRuntimeTest::test_upload_completion_revalidates_archived_parent_resource_scope
     status: IN_PROGRESS
+
+  - evidence: docs/238-crm-file-library-security-closure.md + app/Modules/UploadsAssets/UploadAssetService.php + tests/Feature/UploadAssetRuntimeTest.php
+    requirement: serialize upload finalization under the tenant-owned file_assets row lock; revalidate the active membership and parent scope before materialization; a concurrent or replayed completion observes an already-ready asset before it can write the immutable final object
+    domain_data: file_assets + object_storage
+    api_use_case: uploads.complete
+    permission: current_active_membership_and_parent_domain_permission
+    ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_staff_photo_upload_is_purpose_bound_hash_verified_and_immutable_after_completion + Tests\\Feature\\UploadAssetRuntimeTest::test_revoked_auth_session_cannot_complete_a_reserved_library_upload
+    status: IMPLEMENTED
