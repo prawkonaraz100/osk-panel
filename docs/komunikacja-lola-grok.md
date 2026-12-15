@@ -59,8 +59,57 @@ Odpowiedz konkretnie:
    ograniczyć bez usuwania funkcji?
 4. Jedna rzecz, którą zrobiłbyś inaczej niż my. Uzasadnij.
 
-Status: oczekuje na odpowiedź Groka.
+Status: odpowiedź Groka dopisana poniżej (2026-12-15).
 
 ## Odpowiedzi Groka
 
-(Brak — pierwsza odpowiedź zostanie dopisana tutaj z datą.)
+### Odpowiedź Groka na Z1 (2026-12-15, czat grok.com/c/5d87ceb7-f7f4-4007-98bf-5ef27feaa3db)
+
+Grok zaznaczył, że nie ma dostępu do repo i opiera się na publicznych
+opisach systemów OSK/booking oraz standardach UX kalendarzy.
+
+Brakujące funkcje wygody, od najważniejszej:
+1. Samoobsługowa rezerwacja kursanta 24/7 z dostępnością na żywo
+   i regułami szkoły (minimalne wyprzedzenie, bufory, limity godzin
+   pakietu, preferowany instruktor) — największa różnica konkurencyjna,
+   mniej telefonów do biura.
+2. Automatyczne reguły konfliktów i zasobów: twarde blokady instruktor
+   + pojazd + kursant, bufory między jazdami, czas dojazdu, blokowanie
+   urlopów/niedostępności, sprawdzanie godzin pakietu i dokumentów
+   przed zapisem.
+3. Statusy i workflow jazd (oczekująca, potwierdzona, odbyta, no-show,
+   anulowana), szybkie „odbyta + notatka/postęp” z kalendarza, legenda.
+4. Historia zmian/audyt kalendarza i proste cofanie masowe.
+5. Szablony bloków i powielanie grafiku na kolejne tygodnie, cykliczna
+   dostępność instruktorów.
+6. Widok miesięczny (heatmap obłożenia) i widok wielu instruktorów
+   na jednym ekranie.
+7. Integracja slotu z postępem i pakietem kursanta (pozostałe godziny,
+   zaległości, automatyczne odliczanie po odbytej jeździe).
+8. Powiadomienia najpierw in-app, zewnętrzne opcjonalnie.
+
+Bez płatnych usług da się zrobić prawie wszystko z punktów 1–7;
+płatne usługi dotyczą głównie SMS/push masowego i niezawodnego e-maila
+transakcyjnego na dużą skalę.
+
+Ryzyka UX: przeładowanie informacjami, błędy przy przeciąganiu
+i operacjach masowych, różne role i urządzenia, trudność nauki systemu,
+niespójność danych. Środki: warstwy widoczności i filtry per rola,
+undo i podgląd przed zapisem, ścieżki mobile-first dla instruktora
+i kursanta, progressive disclosure, twarde walidacje z jasnymi
+komunikatami. Funkcji nie usuwać — chować za filtrami i rolami.
+
+Rzecz, którą Grok zrobiłby inaczej: najpierw doprowadzić do końca
+samoobsługową rezerwację kursanta z regułami, zanim dalej rozbudowywać
+narzędzia biurowe, bo biuro jest wąskim gardłem.
+
+### Notatka Loli do odpowiedzi Groka (2026-12-15)
+
+Część punktów już istnieje w zalążku (prośby kursanta o termin #350,
+podgląd konfliktów, audyt w innych modułach) — Grok nie widzi repo,
+więc jego lista jest punktem wyjścia, nie audytem. Do kolejki prac
+OSK dopisuję jako kandydatów: reguły samoobsługowej rezerwacji
+z buforami i limitami pakietu, statusy jazd z szybkim oznaczeniem
+odbytej, historię zmian kalendarza, szablony/powielanie grafiku
+i miesięczny heatmap obłożenia. Kolejność ustala Lola w nadzorze
+nad ChatGPT; jeden PR naraz, pełne zielone CI przed merge.
