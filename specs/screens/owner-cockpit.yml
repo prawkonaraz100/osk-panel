@@ -18,6 +18,13 @@ screen:
     no_automatic_activation: true
     no_AI_or_predictive_scoring: true
   phases:
+    A22_2:
+      status: CONTRACT_PROPOSAL
+      doc: docs/385-crm-owner-cockpit-a22-2-contract.md
+      included: [published_slot_occupancy, internal_exam_first_attempt_pass_rate, internal_exam_all_valid_attempt_pass_rate]
+      permissions: [owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view]
+      default_deny: true
+      auto_grant: false
     A22_1:
       included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
       deferred: [capacity_utilization, exam_outcomes, receivables_aging, forecasts, targets]
