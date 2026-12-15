@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { randomBytes } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+
+const root = new URL('../../..', import.meta.url).pathname
 
 function responseFor(page, path, method = 'GET') {
   return page.waitForResponse(response =>
@@ -30,6 +33,8 @@ async function registerOwner(page, name) {
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
+  const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(fixture.trim()).toBe('BROWSER_FINANCE_GRANTS=PASS')
 }
 
 test('organization owner records, filters and reason-cancels OSK expenses', async ({ page }) => {
