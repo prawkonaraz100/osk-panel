@@ -34,6 +34,7 @@ $membership = DB::table('organization_memberships as m')
 
 DB::transaction(function () use ($membership): void {
     FoundationSchema::grant((string) $membership->id, 'external_training.recognize', ['organization']);
+    FoundationSchema::grant((string) $membership->id, 'training_sessions.view', ['organization']);
 });
 
 echo "BROWSER_TRAINING_GRANTS=PASS\n";
