@@ -2041,7 +2041,10 @@ function handleError(caught: unknown): void {
                     <span>{{ eventMeta(position.event) }} · {{ lessonStatus(position.event) }}</span>
                     <small>{{ eventDetails(position.event) }}</small>
                   </button>
-                  <div v-else class="day-timeline-event-content">
+                  <div
+                    v-else
+                    class="day-timeline-event-content"
+                  >
                     <strong>{{ eventLabel(position.event) }}</strong>
                     <span>{{ eventMeta(position.event) }}</span>
                     <small>{{ eventDetails(position.event) }}</small>
