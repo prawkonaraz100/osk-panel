@@ -146,8 +146,8 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         $session = ['auth_session_id' => $actor['session_id']];
 
         $eventsBefore = DB::table('formal_training_document_events')->count();
-        $auditBefore = DB::table('audit_logs')->count();
-        $outboxBefore = DB::table('outbox_messages')->count();
+        $approvedAuditBefore = DB::table('audit_logs')->where('action', 'formal_document.approved')->count();
+        $approvedOutboxBefore = DB::table('outbox_messages')->where('event_type', 'formal_document.approved')->count();
 
         $initial = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
         $initial->assertJsonPath('formal_document_freshness.available', true)
@@ -193,15 +193,21 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         $cardRevisionTwo = $this->approveFromPreview($actor, $course['id'], $cardRevisionTwoPreview, '"v1"');
         $this->assertSame(2, $cardRevisionTwo['revision']);
 
+        $eventsBeforeLatestRead = DB::table('formal_training_document_events')->count();
+        $approvedAuditBeforeLatestRead = DB::table('audit_logs')->where('action', 'formal_document.approved')->count();
+        $approvedOutboxBeforeLatestRead = DB::table('outbox_messages')->where('event_type', 'formal_document.approved')->count();
         $latest = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
         $latest->assertJsonPath('formal_document_freshness.document_types.training_record_card.fresh', 1)
             ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.regeneration_required', 1)
             ->assertJsonPath('formal_document_freshness.courses_requiring_regeneration', 1)
             ->assertJsonPath('formal_document_freshness.courses_both_fresh', 0);
 
-        $this->assertSame($eventsBefore + 6, DB::table('formal_training_document_events')->count());
-        $this->assertSame($auditBefore + 3, DB::table('audit_logs')->where('action', 'formal_document.approved')->count() + $auditBefore);
-        $this->assertSame($outboxBefore + 3, DB::table('outbox_messages')->where('event_type', 'formal_document.approved')->count() + $outboxBefore);
+        $this->assertSame($eventsBefore + 6, $eventsBeforeLatestRead);
+        $this->assertSame($approvedAuditBefore + 3, $approvedAuditBeforeLatestRead);
+        $this->assertSame($approvedOutboxBefore + 3, $approvedOutboxBeforeLatestRead);
+        $this->assertSame($eventsBeforeLatestRead, DB::table('formal_training_document_events')->count());
+        $this->assertSame($approvedAuditBeforeLatestRead, DB::table('audit_logs')->where('action', 'formal_document.approved')->count());
+        $this->assertSame($approvedOutboxBeforeLatestRead, DB::table('outbox_messages')->where('event_type', 'formal_document.approved')->count());
     }
 
     public function test_dashboard_omits_formal_document_freshness_without_existing_view_permission(): void
