@@ -263,6 +263,7 @@ async function book(offer: Offer): Promise<void> {
 async function submitInstantBooking(): Promise<void> {
   const operation = pendingDirectBooking.value
   if (!operation || booking.value) return
+  let operationError = ''
   booking.value = true
   blocked.value = true
   error.value = ''
@@ -277,14 +278,17 @@ async function submitInstantBooking(): Promise<void> {
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
       pendingDirectBooking.value = null
-      if (!requireLogin(caught)) error.value = describeError(caught)
+      if (!requireLogin(caught)) operationError = describeError(caught)
     } else {
-      error.value = 'Nie potwierdzono rezerwacji. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+      operationError = 'Nie potwierdzono rezerwacji. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
     }
   } finally {
     booking.value = false
   }
-  if (!pendingDirectBooking.value) await loadSchedule()
+  if (!pendingDirectBooking.value) {
+    await loadSchedule()
+    if (operationError) error.value = operationError
+  }
 }
 
 async function submitBookingRequest(): Promise<void> {
