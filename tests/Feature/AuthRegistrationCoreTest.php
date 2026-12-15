@@ -96,7 +96,7 @@ final class AuthRegistrationCoreTest extends TestCase
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
         $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view'])->count());
-        $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view'])->count());
+        $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view'])->count());
         $permissionCount = count($expectedPermissions);
         $this->assertSame($permissionCount, DB::table('membership_permissions')->where('membership_id', $membershipId)->count());
         $this->assertSame($permissionCount, DB::table('membership_permissions')->where('membership_id', $membershipId)->where('granted', true)->count());
