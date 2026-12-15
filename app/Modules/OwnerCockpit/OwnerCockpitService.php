@@ -13,7 +13,7 @@ final class OwnerCockpitService
     public function __construct(private readonly TenantAuthorizer $authorizer) {}
 
     /** @return array<string,mixed> */
-    public function report(string $sessionId, string $from, string $to): array
+    public function report(string $sessionId, ?string $from, ?string $to): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
@@ -22,6 +22,9 @@ final class OwnerCockpitService
             throw new \RuntimeException('Organization timezone is not configured with a valid IANA identifier.');
         }
 
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $from ??= $today->subDays(29)->toDateString();
+        $to ??= $today->toDateString();
         $start = CarbonImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $end = CarbonImmutable::createFromFormat('!Y-m-d', $to, $timezone);
         if ($start === false || $end === false || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
