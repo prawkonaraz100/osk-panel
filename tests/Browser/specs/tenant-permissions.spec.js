@@ -243,7 +243,7 @@ test('same browser changes OSK login without data leakage and read-only staff ca
   const crmRead = await page.request.get('/api/v1/sales/leads', { headers: { Accept: 'application/json' } })
   expect(crmRead.status()).toBe(200)
   const crmCreateDenied = await page.request.post('/api/v1/sales/leads', {
-    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content') },
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content'), 'Idempotency-Key': randomUUID() },
     data: { first_name: 'Jan', last_name: 'BezGrantu', phone: '+48500123456' },
   })
   expect(crmCreateDenied.status()).toBe(403)
