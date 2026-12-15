@@ -19,6 +19,16 @@ final class DashboardUiContractTest extends TestCase
         $this->assertStringContainsString('<DashboardWorkspace v-else-if="isDashboardRoute" />', $app);
 
         $this->assertStringContainsString("api<DashboardPayload>('/api/v1/dashboard')", $dashboard);
+        $this->assertStringContainsString('Kursy wymagające uwagi', $dashboard);
+        $this->assertStringContainsString('attention-no-upcoming', $dashboard);
+        $this->assertStringContainsString('attention-unfinished', $dashboard);
+        $this->assertStringContainsString('attention-no-attendance', $dashboard);
+        $this->assertStringContainsString('attention-exams-outstanding', $dashboard);
+        $this->assertStringContainsString('attention-exam-evidence-unavailable', $dashboard);
+        $this->assertStringContainsString('attention-profile-review', $dashboard);
+        $this->assertStringContainsString('retryCourseAttention', $dashboard);
+        $this->assertStringContainsString('Niedostępne', $dashboard);
+        $this->assertStringContainsString('data.course_attention.as_of', $dashboard);
         $this->assertStringContainsString('Aktywne licencje', $dashboard);
         $this->assertStringContainsString('Dostępne licencje', $dashboard);
         $this->assertStringContainsString('Dostępne egzaminy', $dashboard);
