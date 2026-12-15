@@ -144,10 +144,13 @@ watch([drawerOpen, dailyPlanOpen], async ([drawer, dailyPlan], previous) => {
 
   if (isOpen) {
     const dialog = activeCalendarDialog()
-    const firstControl = dialog?.querySelector<HTMLElement>(
-      'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    const firstField = dialog?.querySelector<HTMLElement>(
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
     )
-    ;(firstControl ?? dialog)?.focus()
+    const firstAction = dialog?.querySelector<HTMLElement>(
+      'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    )
+    ;(firstField ?? firstAction ?? dialog)?.focus()
     return
   }
 
