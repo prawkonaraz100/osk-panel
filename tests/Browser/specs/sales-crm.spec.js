@@ -1633,16 +1633,24 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
 
 
+  const formalPanel = page.locator('.formal-documents-panel')
+  const formalCourse = formalPanel.getByLabel('Kurs')
   const listPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
-  const list = responseFor(page, listPath)
   const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
+  const list = responseFor(page, listPath)
   const preview = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === previewPath
       && response.request().method() === 'GET'
       && url.searchParams.get('document_type') === 'training_record_card'
   })
-  await page.getByRole('button', { name: 'Odśwież status' }).click()
+  // The formal-document panel has its own course selector. Do not rely on
+  // whichever enrollment happened to be first in the profile projection.
+  if (await formalCourse.inputValue() !== courseId) {
+    await formalCourse.selectOption(courseId)
+  } else {
+    await formalPanel.getByRole('button', { name: 'Odśwież status' }).click()
+  }
   expect((await list).status()).toBe(200)
   const previewResponse = await preview
   expect(previewResponse.status()).toBe(200)
