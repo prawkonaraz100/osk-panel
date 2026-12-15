@@ -121,6 +121,21 @@ final class OwnerCockpitTest extends TestCase
             ]);
         }
 
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'staff.create', ['organization']);
+        $foreignInstructor = app(StaffService::class)->create($foreign['session_id'], [
+            'email' => 'foreign.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Obcy', 'last_name' => 'Instruktor', 'staff_type_codes' => ['Instructor'],
+            'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        DB::table('availability_slots')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $foreign['organization_id'],
+            'instructor_id' => $foreignInstructor['id'], 'vehicle_id' => null, 'location_id' => null,
+            'starts_at' => '2027-03-28T21:00:00Z', 'ends_at' => '2027-03-28T22:00:00Z', 'status' => 'booked',
+            'booked_student_id' => null, 'booked_at' => null, 'training_session_id' => null,
+            'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
         $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
         self::assertTrue($report['capacity']['current']['available']);
         self::assertSame(30, $report['capacity']['current']['instructor_slots']['numerator_minutes']);
