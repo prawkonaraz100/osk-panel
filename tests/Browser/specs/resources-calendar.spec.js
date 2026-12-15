@@ -1904,7 +1904,8 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
   const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
-  await source.dragTo(targetDay)
+  // Start the native drag on the visible lesson label, not the full-width button box.
+  await source.locator('strong').dragTo(targetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
