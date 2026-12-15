@@ -185,7 +185,11 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
         <p class="cockpit-meta">
           {{ report.period.from }} – {{ report.period.to }} · poprzedni okres:
           {{ report.period.comparison_from }} – {{ report.period.comparison_to }} ·
-          {{ report.period.timezone }}<span v-if="financeAvailable"> · Waluta: {{ report.finance?.current?.currency }}</span> · stan na {{ report.period.as_of }}
+          {{ report.period.timezone }}<span
+            v-if="financeAvailable"
+          >
+            · Waluta: {{ report.finance?.current?.currency }}
+          </span> · stan na {{ report.period.as_of }}
         </p>
 
         <section
