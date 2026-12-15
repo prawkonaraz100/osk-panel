@@ -171,7 +171,7 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
         </a>
       </nav>
       <div class="sidebar-foot">
-        CRM · A22.1
+        CRM · A22.1–A22.3
       </div>
     </aside>
 
