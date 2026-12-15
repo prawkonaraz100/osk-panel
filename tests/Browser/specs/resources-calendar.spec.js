@@ -2247,8 +2247,8 @@ test('calendar compares published availability across instructors using server-s
   })
   await compare.getByTestId('compare-resources').click()
   expect((await comparisons).status()).toBe(200)
-  await expect(compare.locator('[data-instructor-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
-  await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('Nie udało się odczytać terminów')
+  await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('Nie udało się odczytać terminów')
   await expect(compare.getByTestId('retry-failed-instructors')).toBeVisible()
 
   const retried = page.waitForResponse(response => {
@@ -2257,11 +2257,11 @@ test('calendar compares published availability across instructors using server-s
   })
   await compare.getByTestId('retry-failed-instructors').click()
   expect((await retried).status()).toBe(200)
-  await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
   await expect(compare).toContainText('To podgląd, nie rezerwacja')
 
   await compare.getByLabel('Długość porównywanego terminu').selectOption('30')
-  await expect(compare.locator('[data-instructor-id]')).toHaveCount(0)
+  await expect(compare.locator('[data-resource-id]')).toHaveCount(0)
 })
 
 
