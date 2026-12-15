@@ -73,7 +73,7 @@ Report separately by exam part (`theory`, `practical`) and by driving category w
 
 - denominator: all attempts whose `finished_at` is inside the selected period, whose current attempt status is `passed` or `failed`, and which have the matching immutable result;
 - numerator: denominator attempts whose immutable result has `passed = true`;
-- invalidated, technical-abort, in-progress, created, missing-result, or inconsistent attempts are excluded and surfaced separately.
+- invalidated, technical-abort, in-progress, created, missing-result, or inconsistent attempts are excluded and surfaced separately through the response field `excluded_evidence_count`.
 
 These are attempt-level measures. Do not describe the all-valid-attempt rate as a student-level final pass rate or as a probability of course completion. A course with multiple attempts contributes multiple rows to the all-valid-attempt denominator but at most one first attempt per exam part. The stored `course_attempt_sequence` is global to the course, so first-per-part is derived from its minimum within that course and exam part, not by testing for sequence value 1.
 
