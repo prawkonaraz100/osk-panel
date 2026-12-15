@@ -138,7 +138,7 @@ watch([drawerOpen, dailyPlanOpen], async ([drawer, dailyPlan], previous) => {
   if (isOpen) {
     const dialog = document.querySelector<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]')
     const firstControl = dialog?.querySelector<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
     )
     ;(firstControl ?? dialog)?.focus()
     return
