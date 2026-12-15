@@ -16,6 +16,7 @@ Potwierdzić, że konwersja jednego leada tworzy jednego kursanta, a dalsza prac
 - Generator propozycji grafiku również wymaga jawnego wyboru aktywnego kursu przy wielu zapisach tej samej osoby.
 - Zakończone zajęcia teorii i praktyki zasilają wyłącznie ledger wskazanego kursu.
 - Karta szkolenia jest generowana dla wskazanego kursu; drugi kurs nie dziedziczy jego godzin ani dokumentów.
+- Lista kursów udostępnia jawne `completed_at` i `interrupted_at`, aby kalendarz i generator grafiku mogły odfiltrować kursy nieaktywne bez zgadywania po dacie.
 - Wszystkie operacje korzystają z istniejących endpointów, uprawnień, audytu i idempotencji. Bez nowych tabel, automatycznego tworzenia kursu, płatności online ani integracji zewnętrznych.
 
 ## Dowód

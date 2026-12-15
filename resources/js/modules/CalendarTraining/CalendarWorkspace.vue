@@ -47,6 +47,8 @@ type CourseOption = {
   driving_category_code: string
   training_type: 'basic' | 'supplementary'
   started_at: string
+  completed_at?: string | null
+  interrupted_at?: string | null
   cancelled_at: string | null
   completed_at: string | null
   interrupted_at: string | null

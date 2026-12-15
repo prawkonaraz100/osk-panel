@@ -586,6 +586,34 @@ final class StudentsCoursesCoreTest extends TestCase
         $this->assertSame(1, DB::table('course_enrollments')->where('student_id', $studentId)->count());
     }
 
+    public function test_student_course_list_exposes_completion_and_interruption_state_for_safe_course_selection(): void
+    {
+        $actor = $this->studentCourseActor();
+        $student = $this->student($actor);
+        $active = $this->course($actor, $student['id']);
+        $completed = $this->course($actor, $student['id']);
+        $interrupted = $this->course($actor, $student['id']);
+
+        DB::table('course_enrollments')->where('id', $completed['id'])->update([
+            'completed_at' => '2026-09-15 10:00:00',
+        ]);
+        DB::table('course_enrollments')->where('id', $interrupted['id'])->update([
+            'interrupted_at' => '2026-09-16 10:00:00',
+        ]);
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson("/api/v1/students/{$student['id']}/course-enrollments");
+
+        $response->assertOk();
+        $courses = collect($response->json())->keyBy('id');
+        $this->assertNull($courses[$active['id']]['completed_at']);
+        $this->assertNull($courses[$active['id']]['interrupted_at']);
+        $this->assertNotNull($courses[$completed['id']]['completed_at']);
+        $this->assertNull($courses[$completed['id']]['interrupted_at']);
+        $this->assertNull($courses[$interrupted['id']]['completed_at']);
+        $this->assertNotNull($courses[$interrupted['id']]['interrupted_at']);
+    }
+
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     private function studentCourseActor(): array
     {
