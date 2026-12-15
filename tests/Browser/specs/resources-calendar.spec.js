@@ -2263,3 +2263,28 @@ test('calendar compares published availability across instructors using server-s
   await compare.getByLabel('Długość porównywanego terminu').selectOption('30')
   await expect(compare.locator('[data-instructor-id]')).toHaveCount(0)
 })
+
+
+test('calendar day view renders a full organization-local timeline and creates from an empty slot', async ({ page }) => {
+  await calendarFixture(page, 'calendar-day-timeline')
+  const views = page.getByRole('group', { name: 'Widok kalendarza' })
+  const day = views.getByRole('button', { name: 'Dzień' })
+  const pending = responseFor(page, '/api/v1/calendar/events')
+  await day.click()
+  expect((await pending).status()).toBe(200)
+
+  const timeline = page.getByTestId('calendar-day-timeline')
+  await expect(timeline).toBeVisible()
+  await expect(timeline.locator('.day-timeline-row')).toHaveCount(48)
+  await expect(timeline.locator('.day-timeline-time').first()).toHaveText('00:00')
+  await expect(timeline.locator('.day-timeline-time').last()).toHaveText('23:30')
+
+  const firstSlot = timeline.locator('.day-timeline-slot:not(:disabled)').first()
+  await firstSlot.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('00:00')
+  await dialog.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(dialog).toHaveCount(0)
+})
