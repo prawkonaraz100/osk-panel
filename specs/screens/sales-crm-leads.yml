@@ -33,6 +33,12 @@ conversion:
     record_original_and_confirmed_category_in_atomic_conversion_audit: true
     apply_to_modes: [create_student, attach_existing_student]
     create_course_automatically: false
+    course_enrollment_handoff:
+      visible_when: converted_student_and_students_view_and_courses_create
+      target: canonical_student_course_workspace
+      query: [create_course, driving_category_code]
+      preselect_only_if_category_remains_active: true
+      require_explicit_course_form_submission: true
     create_license_or_marketing_consent: false
 lead_fields:
   required: [first_name, last_name]
