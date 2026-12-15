@@ -296,3 +296,11 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/LearnerBookingWorkspace.vue + resources/js/modules/OrganizationSettings/SettingsWorkspace.vue
     acceptance_test: tests/Feature/LearnerBookingScopeCoreTest.php + tests/Browser/specs/learner-booking.spec.js
     status: IMPLEMENTED
+  - evidence: docs/267-calendar-day-timeline-grid.md
+    requirement: authorized office users can inspect a full organization-local day on a time grid with DST-safe elapsed-time geometry, non-overlapping parallel lanes, all-day entries and quick-create from an unambiguous empty slot
+    domain_data: existing authorized calendar event projection + organizations.timezone
+    api_use_case: calendar.events.list + existing calendar.driving_lessons.create / calendar.events.create
+    permission: existing calendar.view and existing create permissions; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue day timeline view
+    acceptance_test: tests/js/calendar-day-timeline.test.mjs + tests/Browser/specs/resources-calendar.spec.js day timeline workflow and organization timezone isolation
+    status: IN_PROGRESS
