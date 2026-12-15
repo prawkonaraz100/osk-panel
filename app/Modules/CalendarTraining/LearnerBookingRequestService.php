@@ -104,6 +104,10 @@ final class LearnerBookingRequestService
                     if ($slot === null || $publication === null) {
                         throw ResourceDomainException::notFound();
                     }
+                    $policy = app(LearnerBookingPolicy::class)->forOrganization($snapshot['organization_id']);
+                    if ($policy['mode'] !== 'office_approval') {
+                        throw ResourceDomainException::rule('This school uses instant learner booking instead of office approval requests.');
+                    }
                     app(LearnerBookingScopeAuthorizer::class)->requirePublishedSlot($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion);
                     if ($slot->status !== 'available' || $slot->booked_student_id !== null || $slot->training_session_id !== null) {
                         throw ResourceDomainException::rule('The published slot is no longer available.');

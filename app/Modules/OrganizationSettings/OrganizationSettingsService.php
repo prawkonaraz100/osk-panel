@@ -3,6 +3,7 @@
 namespace App\Modules\OrganizationSettings;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\CalendarTraining\LearnerBookingPolicy;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
@@ -40,7 +41,7 @@ final class OrganizationSettingsService
     /**
      * @return array{
      *   version:int,
-     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
+     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -68,7 +69,7 @@ final class OrganizationSettingsService
      *
      * @return array{
      *   version:int,
-     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
+     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -93,11 +94,12 @@ final class OrganizationSettingsService
      * Change the per-OSK learner booking switch. The global environment flag
      * remains an emergency kill switch and can never be overridden here.
      *
-     * @return array{version:int,learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool}}
+     * @param  array<string,mixed>  $policyInput
+     * @return array{version:int,learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int}}
      */
-    public function updateLearnerBooking(string $sessionId, int $expectedVersion, bool $enabled, string $requestId): array
+    public function updateLearnerBooking(string $sessionId, int $expectedVersion, bool $enabled, string $requestId, array $policyInput = []): array
     {
-        return DB::transaction(function () use ($sessionId, $expectedVersion, $enabled, $requestId): array {
+        return DB::transaction(function () use ($sessionId, $expectedVersion, $enabled, $requestId, $policyInput): array {
             $snapshot = $this->authorizer->activeMembershipForSession($sessionId);
             $organizationId = $snapshot['organization_id'];
 
@@ -126,8 +128,12 @@ final class OrganizationSettingsService
             $learnerBooking = is_array($preferences['learner_booking'] ?? null)
                 ? $preferences['learner_booking'] : [];
             $beforeEnabled = ($learnerBooking['enabled'] ?? false) === true;
-            if ($beforeEnabled !== $enabled) {
-                $preferences['learner_booking'] = ['enabled' => $enabled];
+            $policyService = app(LearnerBookingPolicy::class);
+            $policy = $policyService->validate($policyInput === [] ? array_intersect_key($learnerBooking, $policyService->defaults()) : $policyInput);
+            $beforePolicy = array_intersect_key($learnerBooking, $policyService->defaults());
+            $nextLearnerBooking = ['enabled' => $enabled, ...$policy];
+            if ($beforeEnabled !== $enabled || $beforePolicy !== $policy) {
+                $preferences['learner_booking'] = $nextLearnerBooking;
                 $newVersion = (int) $settings->version + 1;
                 DB::table('organization_settings')->where('organization_id', $organizationId)->update([
                     'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
@@ -138,12 +144,12 @@ final class OrganizationSettingsService
                     $organizationId, $actor['id'], $actor['user_id'],
                     'organization.settings.updated', 'organization', $organizationId, $requestId,
                     ['fields' => ['learner_booking_enabled='.($beforeEnabled ? 'true' : 'false')], 'version' => (int) $settings->version],
-                    ['fields' => ['learner_booking_enabled='.($enabled ? 'true' : 'false')], 'version' => $newVersion],
+                    ['fields' => ['learner_booking_enabled='.($enabled ? 'true' : 'false'), 'learner_booking_policy='.json_encode($policy, JSON_THROW_ON_ERROR)], 'version' => $newVersion],
                 );
             }
 
             return [
-                'version' => (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
+                'version' => (int) (($beforeEnabled === $enabled && $beforePolicy === $policy) ? $settings->version : $settings->version + 1),
                 'learner_booking' => $this->learnerBookingSettingsProjection(
                     $organizationId, $actor['id'], $enabled,
                 ),
@@ -222,7 +228,7 @@ final class OrganizationSettingsService
         });
     }
 
-    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool} */
+    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int} */
     private function learnerBookingSettingsProjection(string $organizationId, string $membershipId, ?bool $knownEnabled = null): array
     {
         if ($knownEnabled === null) {
@@ -252,11 +258,18 @@ final class OrganizationSettingsService
                 ->exists();
         }
 
+        $storedPreferences = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
+        $storedDecoded = json_decode((string) ($storedPreferences ?? '{}'), true);
+        $storedPolicy = is_array($storedDecoded) && is_array($storedDecoded['learner_booking'] ?? null) ? $storedDecoded['learner_booking'] : [];
+        $policyService = app(LearnerBookingPolicy::class);
+        $policy = $policyService->validate(array_intersect_key($storedPolicy, $policyService->defaults()));
+
         return [
             'enabled' => $knownEnabled,
             'effective_enabled' => $knownEnabled && $globalEnabled,
             'global_enabled' => $globalEnabled,
             'can_manage' => $canManage,
+            ...$policy,
         ];
     }
 
@@ -548,7 +561,7 @@ final class OrganizationSettingsService
     /**
      * @return array{
      *   version:int,
-     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
+     *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>

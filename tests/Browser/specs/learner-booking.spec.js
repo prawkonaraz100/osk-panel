@@ -160,7 +160,7 @@ test('learner books and cancels a published slot through the real self-service U
     },
     data: { publication_id: fixture.publication_id },
   })
-  expect(directBookingBlocked.status()).toBe(404)
+  expect(directBookingBlocked.status()).toBe(422)
 
   const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
   const submittedResponse = responseFor(page, requestPath, 'POST')
@@ -215,4 +215,54 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByTestId('learner-booking-request')).toContainText('Zaakceptowany')
   await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
 
+})
+
+
+test('learner instantly books a published slot under the OSK policy', async ({ page }) => {
+  const owner = await registerOwner(page)
+  await page.goto('/ustawienia')
+  page.once('dialog', dialog => dialog.accept())
+  const enabled = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
+  expect((await enabled).status()).toBe(200)
+
+  const currentSettings = await page.request.get('/api/v1/organization/settings')
+  expect(currentSettings.status()).toBe(200)
+  const version = (await currentSettings.json()).version
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const policyUpdate = await page.request.patch('/api/v1/organization/settings', {
+    headers: { 'X-CSRF-TOKEN': csrfToken, 'If-Match': '"v' + version + '"', 'Idempotency-Key': randomUUID() },
+    data: {
+      learner_booking_enabled: true,
+      learner_booking_mode: 'instant',
+      learner_booking_max_upcoming_bookings: 2,
+      learner_booking_minimum_booking_notice_hours: 12,
+      learner_booking_cancellation_cutoff_hours: 24,
+      learner_booking_reschedule_cutoff_hours: 24,
+    },
+  })
+  expect(policyUpdate.status()).toBe(200)
+  expect((await policyUpdate.json()).learner_booking).toMatchObject({ mode: 'instant', max_upcoming_bookings: 2 })
+
+  const fixture = createLearnerFixture(owner.email)
+  await page.goto('/login?return_url=%2Fmoje-jazdy')
+  await page.getByLabel('Login lub e-mail').fill(fixture.login)
+  await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const login = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await login).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Moje jazdy' })).toBeVisible()
+
+  const offer = page.getByTestId('learner-offer')
+  await expect(offer.getByRole('button', { name: 'Zarezerwuj termin' })).toBeEnabled()
+  await expect(page.locator('.policy-summary')).toContainText('Limit: 2')
+  page.once('dialog', dialog => dialog.accept())
+  const bookingPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/book'
+  const bookedResponse = responseFor(page, bookingPath, 'POST')
+  await offer.getByRole('button', { name: 'Zarezerwuj termin' }).click()
+  const booked = await bookedResponse
+  expect(booked.status()).toBe(201)
+  expect(await booked.json()).toMatchObject({ status: 'booked', course_enrollment_id: fixture.course_id, slot_version: 2 })
+  await expect(page.getByTestId('learner-booking-receipt')).toContainText('Jazda zarezerwowana')
+  await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
 })

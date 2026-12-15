@@ -69,8 +69,34 @@ final class LearnerBookingController
 
     public function book(Request $request, string $courseId, string $slotId): JsonResponse
     {
-        $this->sessionId($request);
-        throw ResourceDomainException::notFound();
+        $session = $this->sessionId($request);
+        try {
+            $actor = $this->scope->requireAuditIdentity($session, $request->session()->getId(), $courseId);
+        } catch (AuthenticationException) {
+            // A revoked learner session must not reveal whether the targeted course or slot exists.
+            // Keep the lower-level service's authentication failure intact for non-HTTP callers.
+            throw ResourceDomainException::notFound();
+        }
+        $input = $this->validateFields($request->all(), ['publication_id' => ['required', 'uuid']]);
+        $key = trim((string) $request->header('Idempotency-Key'));
+        if (! Str::isUuid($key)) {
+            throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
+        }
+        $tag = (string) $request->header('If-Match');
+        if (preg_match('/^"v([1-9][0-9]{0,8})"$/D', $tag, $match) !== 1) {
+            throw ValidationException::withMessages(['If-Match' => ['An exact published slot version ETag is required.']]);
+        }
+        $policy = app(LearnerBookingPolicy::class)->forOrganization($actor['organization_id']);
+        if ($policy['mode'] !== 'instant') {
+            throw ResourceDomainException::rule('This school requires office approval for learner booking requests.');
+        }
+        $result = $this->booking->book(
+            $session, $request->session()->getId(), $courseId, (string) $input['publication_id'], $slotId,
+            (int) $match[1], $key, (string) $request->attributes->get('request_id'),
+        );
+
+        return response()->json($result, 201)->header('Cache-Control', 'no-store')
+            ->header('ETag', '"v'.(int) $result['slot_version'].'"');
     }
 
     public function reschedule(Request $request, string $courseId, string $slotId): JsonResponse

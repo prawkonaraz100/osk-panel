@@ -56,17 +56,33 @@ components:
           readOnly: true
           description: Local/versioned route resolving the exact accepted legal document.
 
+    LearnerBookingSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, effective_enabled, global_enabled, can_manage, mode, max_upcoming_bookings, minimum_booking_notice_hours, cancellation_cutoff_hours, reschedule_cutoff_hours]
+      properties:
+        enabled: { type: boolean }
+        effective_enabled: { type: boolean }
+        global_enabled: { type: boolean }
+        can_manage: { type: boolean }
+        mode: { type: string, enum: [office_approval, instant] }
+        max_upcoming_bookings: { type: integer, minimum: 1, maximum: 12 }
+        minimum_booking_notice_hours: { type: integer, minimum: 0, maximum: 168 }
+        cancellation_cutoff_hours: { type: integer, minimum: 0, maximum: 168 }
+        reschedule_cutoff_hours: { type: integer, minimum: 0, maximum: 168 }
+
     OskSettingsProjection:
       type: object
       description: Provider-neutral settings projection; PKK is composed separately by its dedicated optional integration endpoint.
       additionalProperties: false
-      required: [version, basic_data, company_data, accepted_terms]
+      required: [version, learner_booking, basic_data, company_data, accepted_terms]
       properties:
         version:
           type: integer
           minimum: 1
           readOnly: true
           description: organization_settings.version used for optimistic concurrency / ETag.
+        learner_booking: { $ref: '#/components/schemas/LearnerBookingSettings' }
         basic_data: { $ref: '#/components/schemas/UserBasicData' }
         company_data: { $ref: '#/components/schemas/OrganizationCompanyData' }
         accepted_terms:
@@ -100,6 +116,11 @@ components:
         learner_booking_enabled:
           type: boolean
           description: Per-organization opt-in. Defaults to false; LEARNER_BOOKING_ENABLED=false remains a global emergency kill switch.
+        learner_booking_mode: { type: string, enum: [office_approval, instant] }
+        learner_booking_max_upcoming_bookings: { type: integer, minimum: 1, maximum: 12 }
+        learner_booking_minimum_booking_notice_hours: { type: integer, minimum: 0, maximum: 168 }
+        learner_booking_cancellation_cutoff_hours: { type: integer, minimum: 0, maximum: 168 }
+        learner_booking_reschedule_cutoff_hours: { type: integer, minimum: 0, maximum: 168 }
     UpdatePkkIntegrationSettingsRequest:
       type: object
       additionalProperties: false

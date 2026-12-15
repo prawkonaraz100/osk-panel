@@ -174,16 +174,27 @@ components:
           maxItems: 50
           items: { $ref: '#/components/schemas/LearnerCourse' }
         next_cursor: { type: [string, 'null'], format: uuid }
+    LearnerBookingPolicy:
+      type: object
+      additionalProperties: false
+      required: [mode, max_upcoming_bookings, minimum_booking_notice_hours, cancellation_cutoff_hours, reschedule_cutoff_hours]
+      properties:
+        mode: { type: string, enum: [office_approval, instant] }
+        max_upcoming_bookings: { type: integer, minimum: 1, maximum: 12 }
+        minimum_booking_notice_hours: { type: integer, minimum: 0, maximum: 168 }
+        cancellation_cutoff_hours: { type: integer, minimum: 0, maximum: 168 }
+        reschedule_cutoff_hours: { type: integer, minimum: 0, maximum: 168 }
     LearnerOfferPage:
       type: object
       additionalProperties: false
-      required: [items, truncated]
+      required: [items, truncated, policy]
       properties:
         items:
           type: array
           maxItems: 100
           items: { $ref: '#/components/schemas/LearnerOffer' }
         truncated: { type: boolean }
+        policy: { $ref: '#/components/schemas/LearnerBookingPolicy' }
     LearnerUpcomingPage:
       type: object
       additionalProperties: false

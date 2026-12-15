@@ -58,10 +58,9 @@ paths:
     post:
       tags: [Calendar]
       operationId: learnerSlotBook
-      deprecated: true
       x-requirement-id: learner.booking.book
       x-permission: dedicated_learner_session_and_own_active_course
-      description: Dedicated learner session only. Organization opt-in is disabled by default; the global emergency kill switch can disable all organizations. No staff membership or client-selected tenant/student.
+      description: Dedicated learner session only. Direct booking is allowed only when the organization policy mode is instant; otherwise the learner must submit a booking request for office approval. Global emergency kill switch and tenant opt-in remain authoritative.
       parameters:
         - { name: courseId, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/SlotId' }
@@ -78,8 +77,8 @@ paths:
               properties:
                 publication_id: { type: string, format: uuid }
       responses:
-        '422':
-          description: Direct learner booking is disabled; submit a booking request for office approval instead. retry does not imply current booking state
+        '201':
+          description: Booking committed atomically under school policy, exact publication/version and shared resource locks
           headers:
             Cache-Control: { schema: { type: string, const: no-store } }
             ETag: { schema: { type: string } }

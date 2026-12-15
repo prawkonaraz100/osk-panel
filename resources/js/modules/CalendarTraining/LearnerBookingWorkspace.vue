@@ -9,7 +9,8 @@ type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version
 type Lesson = TimeRange & { id: string }
 type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; slot_version: number; status: string; created_at: string }
 type BookingPage = { items: Booking[]; next_cursor: string | null }
-type Page<T> = { items: T[]; truncated: boolean }
+type LearnerBookingPolicy = { mode: 'office_approval' | 'instant'; max_upcoming_bookings: number; minimum_booking_notice_hours: number; cancellation_cutoff_hours: number; reschedule_cutoff_hours: number }
+type Page<T> = { items: T[]; truncated: boolean; policy?: LearnerBookingPolicy }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
 type BookingRequest = { id: string; course_enrollment_id: string; slot_id: string; publication_id: string; slot_version: number; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'conflict'; version: number; decision_reason: string | null; starts_at: string | null; ends_at: string | null; created_at: string; decided_at: string | null }
 
@@ -23,9 +24,11 @@ const bookings = ref<Booking[]>([])
 const requests = ref<BookingRequest[]>([])
 const requestReceipt = ref<BookingRequest | null>(null)
 const pendingRequest = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
+const pendingDirectBooking = ref<{ courseId: string; offer: Offer; key: string } | null>(null)
 const pendingWithdrawal = ref<{ id: string; version: number; key: string } | null>(null)
 const bookingCursor = ref<string | null>(null)
 const truncated = ref(false)
+const learnerPolicy = ref<LearnerBookingPolicy>({ mode: 'office_approval', max_upcoming_bookings: 4, minimum_booking_notice_hours: 12, cancellation_cutoff_hours: 24, reschedule_cutoff_hours: 24 })
 const receipt = ref<Receipt | null>(null)
 const loading = ref(false)
 const booking = ref(false)
@@ -69,6 +72,7 @@ function describeError(caught: unknown): string {
   if (caught instanceof ApiError) {
     if (caught.status === 403 || caught.status === 404) return 'Nie masz dostępu do tej funkcji lub kursu. Sprawdź konto i odśwież dane.'
     if (caught.status === 409 || caught.status === 428) return 'Termin uległ zmianie. Odśwież dostępne terminy.'
+    if (caught.status === 422) return 'Tej operacji nie pozwalają wykonać aktualne zasady rezerwacji szkoły.'
     if (caught.status === 503) return 'Rezerwacje są chwilowo niedostępne.'
   }
   return 'Nie udało się potwierdzić danych. Spróbuj ponownie.'
@@ -104,7 +108,7 @@ async function loadCourses(more = false): Promise<void> {
   }
 }
 async function loadSchedule(): Promise<void> {
-  if (!enabled || loading.value || booking.value || pending.value || !selected.value) return
+  if (!enabled || loading.value || booking.value || pending.value || pendingDirectBooking.value || !selected.value) return
   loading.value = true
   blocked.value = true
   error.value = ''
@@ -122,6 +126,7 @@ async function loadSchedule(): Promise<void> {
       api<{ items: BookingRequest[] }>(path + '/booking-requests', { cache: 'no-store' }),
     ])
     offers.value = available.data.items
+    if (available.data.policy) learnerPolicy.value = available.data.policy
     lessons.value = upcoming.data.items
     bookings.value = history.data.items
     requests.value = requestHistory.data.items
@@ -245,10 +250,47 @@ async function withdrawRequest(item: BookingRequest): Promise<void> {
 }
 async function book(offer: Offer): Promise<void> {
   if (blocked.value || loading.value || booking.value || pendingRequest.value || !selected.value) return
-  if (!window.confirm('Wysłać do biura OSK wniosek o termin: ' + dateLabel(offer) + '?')) return
+  const instant = learnerPolicy.value.mode === 'instant'
+  if (!window.confirm((instant ? 'Zarezerwować termin' : 'Wysłać do biura OSK wniosek o termin') + ': ' + dateLabel(offer) + '?')) return
+  if (instant) {
+    pendingDirectBooking.value = { courseId: courseId.value, offer, key: crypto.randomUUID() }
+    await submitInstantBooking()
+    return
+  }
   pendingRequest.value = { courseId: courseId.value, offer, key: crypto.randomUUID() }
   await submitBookingRequest()
 }
+async function submitInstantBooking(): Promise<void> {
+  const operation = pendingDirectBooking.value
+  if (!operation || booking.value) return
+  let operationError = ''
+  booking.value = true
+  blocked.value = true
+  error.value = ''
+  try {
+    const { data } = await api<Receipt>(coursePath(operation.courseId) + '/slots/' + encodeURIComponent(operation.offer.slot_id) + '/book', {
+      method: 'POST',
+      headers: { 'If-Match': '"v' + operation.offer.slot_version + '"', 'Idempotency-Key': operation.key },
+      body: JSON.stringify({ publication_id: operation.offer.publication_id }),
+    })
+    receipt.value = data
+    pendingDirectBooking.value = null
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
+      pendingDirectBooking.value = null
+      if (!requireLogin(caught)) operationError = describeError(caught)
+    } else {
+      operationError = 'Nie potwierdzono rezerwacji. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+    }
+  } finally {
+    booking.value = false
+  }
+  if (!pendingDirectBooking.value) {
+    await loadSchedule()
+    if (operationError) error.value = operationError
+  }
+}
+
 async function submitBookingRequest(): Promise<void> {
   const operation = pendingRequest.value
   if (!operation || booking.value) return
@@ -318,6 +360,14 @@ onMounted(() => {
         {{ booking ? 'Rezerwowanie…' : 'Wczytywanie…' }}
       </p>
       <button
+        v-if="pendingDirectBooking"
+        type="button"
+        :disabled="booking"
+        @click="submitInstantBooking"
+      >
+        Ponów potwierdzenie tej samej rezerwacji
+      </button>
+      <button
         v-if="pendingRequest"
         type="button"
         :disabled="booking"
@@ -367,6 +417,15 @@ onMounted(() => {
           </button>
         </section>
         <section
+          v-if="receipt"
+          class="message success"
+          role="status"
+          data-testid="learner-booking-receipt"
+        >
+          <h2>Jazda zarezerwowana</h2>
+          <p>{{ dateLabel(receipt) }}</p>
+        </section>
+        <section
           v-if="requestReceipt"
           class="message success"
           role="status"
@@ -378,6 +437,12 @@ onMounted(() => {
         <template v-if="selected">
           <section>
             <h2>Dostępne terminy</h2>
+            <p class="policy-summary">
+              Limit: {{ learnerPolicy.max_upcoming_bookings }} przyszłych rezerwacji ·
+              rezerwacja najpóźniej {{ learnerPolicy.minimum_booking_notice_hours }} h przed jazdą ·
+              anulowanie do {{ learnerPolicy.cancellation_cutoff_hours }} h przed jazdą ·
+              zmiana terminu do {{ learnerPolicy.reschedule_cutoff_hours }} h przed jazdą.
+            </p>
             <button
               type="button"
               :disabled="loading || booking"
@@ -401,7 +466,7 @@ onMounted(() => {
                 :disabled="blocked || loading || booking"
                 @click="book(offer)"
               >
-                Wyślij wniosek do OSK
+                {{ learnerPolicy.mode === 'instant' ? 'Zarezerwuj termin' : 'Wyślij wniosek do OSK' }}
               </button>
               <button
                 v-for="item in bookings.filter((entry) => entry.status === 'booked' && new Date(entry.starts_at).getTime() > Date.now())"
