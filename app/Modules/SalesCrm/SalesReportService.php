@@ -55,6 +55,15 @@ final class SalesReportService
             })->where('t.organization_id', $organizationId)->whereNull('l.archived_at')
                 ->where('t.status', 'open')->where('t.due_at', '<', $asOfUtc)->count();
 
+            $dayStartUtc = $asOf->startOfDay()->utc();
+            $dayEndUtc = $asOf->addDay()->startOfDay()->utc();
+            $todayTasks = DB::table('sales_lead_tasks as t')->join('sales_leads as l', function ($join): void {
+                $join->on('l.id', '=', 't.sales_lead_id')->on('l.organization_id', '=', 't.organization_id');
+            })->where('t.organization_id', $organizationId)->whereNull('l.archived_at')
+                ->where('t.status', 'open')->where('t.due_at', '>=', $dayStartUtc)->where('t.due_at', '<', $dayEndUtc)->count();
+            $unassignedActiveLeads = (clone $leads)->whereNull('assigned_membership_id')
+                ->whereIn('status', ['new', 'contacted', 'qualified', 'offer_sent'])->count();
+
             // Build stage reach from immutable transitions plus the current state. A lead is counted once per stage.
             $stageReach = DB::table('sales_lead_lifecycle_events')
                 ->where('organization_id', $organizationId)->where('event_type', 'status_transitioned')
@@ -140,6 +149,8 @@ final class SalesReportService
                     'overdue_leads' => (int) ($nextFollowUps->overdue ?? 0),
                     'upcoming_leads' => (int) ($nextFollowUps->upcoming ?? 0),
                     'overdue_tasks' => $overdue,
+                    'today_tasks' => $todayTasks,
+                    'unassigned_active_leads' => $unassignedActiveLeads,
                 ],
             ];
         });

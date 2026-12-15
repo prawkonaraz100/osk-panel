@@ -765,3 +765,12 @@ changed_scope:
     ui: ResourceWorkspace staff detail permission drawer exposes the CRM permission catalog as individually selectable checkboxes; no CRM activation switch or bulk role preset is introduced
     acceptance_test: tenant-permissions.spec.js verifies sales_leads.view is initially denied, an owner explicitly grants it, list read succeeds while create remains denied, and a later explicit revoke followed by reauthentication restores 403
     status: IMPLEMENTED
+
+  - evidence: docs/269-sales-crm-office-work-queue-dashboard.md + app/Modules/SalesCrm/SalesReportService.php + tests/Feature/SalesCrmFunnelAnalyticsTest.php
+    requirement: the existing sales report exposes unassigned active leads and open contact tasks due on the current OSK-local calendar day using half-open UTC boundaries derived from the organization's IANA timezone; archived and foreign-tenant leads are excluded
+    domain_data: existing sales_leads + sales_lead_tasks; no new persisted data
+    api_use_case: GET /api/v1/sales/report next_actions.unassigned_active_leads + next_actions.today_tasks
+    permission: existing sales_leads.view + sales_lead_tasks.view; active organization membership and default-deny unchanged
+    ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
+    acceptance_test: SalesCrmFunnelAnalyticsTest::test_funnel_counts_distinct_historical_stages_and_osk_local_cohorts
+    status: IMPLEMENTED

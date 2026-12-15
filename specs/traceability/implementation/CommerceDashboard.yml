@@ -174,3 +174,12 @@ changed_scope:
     ui: resources/js/modules/CommerceDashboard/PurchaseHistoryWorkspace.vue + resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
     acceptance_test: tests/Browser/specs/commerce-purchase.spec.js (E2E-022; synthetic canonical settlement/fulfillment inputs only, not production execution)
     status: IMPLEMENTED
+
+  - evidence: specs/screens/main-dashboard.yml#sales_work_queue + docs/269-sales-crm-office-work-queue-dashboard.md
+    requirement: the main dashboard exposes a read-only CRM office work queue only when the current membership has both sales_leads.view and sales_lead_tasks.view; counts are derived from the existing repeatable-read sales report, use OSK-local task-day boundaries, and link only to the existing CRM workspace
+    domain_data: existing sales_leads + sales_lead_tasks + sales_lead_lifecycle_events; no new persisted data
+    api_use_case: GET /api/v1/sales/report
+    permission: sales_leads.view + sales_lead_tasks.view with organization scope; default-deny unchanged
+    ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
+    acceptance_test: SalesCrmFunnelAnalyticsTest verifies unassigned active leads and Europe/Warsaw due-today tasks; Chromium sales-crm.spec.js verifies permission-gated visibility and source-derived metrics
+    status: IMPLEMENTED

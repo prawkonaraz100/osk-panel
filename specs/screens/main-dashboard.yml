@@ -11,6 +11,7 @@ layout:
   desktop_cards:
     - licenses
     - internal_exams
+    - sales_work_queue
     - notifications
     - calendar
 
@@ -80,6 +81,26 @@ notifications_card:
   activity_event_model_required: true
   recommended_entity: organization_activity_events
   changed_events_should_support_diff: true
+
+sales_work_queue:
+  visible_when: [sales_leads.view, sales_lead_tasks.view]
+  source: GET /api/v1/sales/report
+  tenant_scoped: true
+  read_only_projection: true
+  metrics:
+    - unassigned_active_leads
+    - today_tasks
+    - overdue_tasks
+    - overdue_leads
+    - unplanned_leads
+    - upcoming_leads
+  date_boundary: organization_iana_timezone
+  links:
+    target: /sprzedaz
+    preserve_existing_permission_scope: true
+  failure_behavior:
+    independent_from_main_dashboard: true
+    retry_without_reloading_dashboard: true
 
 calendar_card:
   source: shared_calendar_module

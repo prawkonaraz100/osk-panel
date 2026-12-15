@@ -52,6 +52,28 @@ async function registerOwner(page) {
   return { email, password }
 }
 
+test('dashboard shows the CRM office work queue only after explicit lead and task read grants', async ({ page }) => {
+  const owner = await registerOwner(page)
+  await expect(page.getByTestId('sales-work-queue')).toHaveCount(0)
+  expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
+
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.reload()
+  const card = page.getByTestId('sales-work-queue')
+  await expect(card).toBeVisible()
+  const response = await page.request.get('/api/v1/sales/report')
+  expect(response.status()).toBe(200)
+  const report = await response.json()
+
+  await expect(card.getByTestId('sales-queue-unassigned')).toHaveText(String(report.next_actions.unassigned_active_leads))
+  await expect(card.getByTestId('sales-queue-today')).toHaveText(String(report.next_actions.today_tasks))
+  await expect(card.getByTestId('sales-queue-overdue-tasks')).toHaveText(String(report.next_actions.overdue_tasks))
+  await expect(card.getByTestId('sales-queue-overdue-leads')).toHaveText(String(report.next_actions.overdue_leads))
+  await expect(card.getByTestId('sales-queue-unplanned')).toHaveText(String(report.next_actions.unplanned_leads))
+  await expect(card.getByRole('link', { name: 'Otwórz CRM sprzedaży' })).toHaveAttribute('href', '/sprzedaz')
+  await expect(card.getByRole('link', { name: 'Leady bez opiekuna — otwórz CRM' })).toHaveAttribute('href', '/sprzedaz')
+})
+
 test('sales CRM is default deny and supports enquiry through conversion', async ({ page }) => {
   const owner = await registerOwner(page)
   await expect(page.getByRole('link', { name: 'CRM sprzedaży' })).toHaveCount(0)
