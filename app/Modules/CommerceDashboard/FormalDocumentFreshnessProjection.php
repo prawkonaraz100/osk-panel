@@ -48,7 +48,8 @@ final class FormalDocumentFreshnessProjection
             return null;
         }
 
-        if (! hash_equals($organizationId, $visibility['membership']['organization_id'])) {
+        if (! hash_equals($organizationId, $visibility['membership']['organization_id'])
+            || ! hash_equals($membership['id'], $visibility['membership']['id'])) {
             throw new AuthorizationException('Dashboard organization context changed.');
         }
 
