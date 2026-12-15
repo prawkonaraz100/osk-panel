@@ -54,12 +54,12 @@ paths:
       x-runtime-status: implemented
       responses:
         '200':
-          description: Current non-archived tenant pipeline snapshot; requires sales_leads.view AND sales_lead_tasks.view
+          description: Repeatable-read tenant report of current lead state plus immutable lifecycle reach, transition flow, current-stage age, OSK-local 12-month acquisition cohorts and next-action gaps; requires sales_leads.view AND sales_lead_tasks.view
           content:
             application/json:
               schema:
                 type: object
-                required: [as_of, timezone, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_contact_channel, by_category, by_assignee]
+                required: [as_of, timezone, total, converted, conversion_rate_percent, overdue_tasks, by_status, by_source, by_contact_channel, by_category, by_assignee, funnel, next_actions]
                 properties:
                   as_of: { type: string, format: date-time }
                   timezone: { type: string, description: Organization IANA timezone used for report calendar boundaries and display }
@@ -110,6 +110,24 @@ paths:
                         assigned_membership_id: { type: [string, 'null'], format: uuid }
                         label: { type: [string, 'null'] }
                         total: { type: integer, minimum: 0 }
+                  funnel:
+                    type: object
+                    required: [basis, stages, transitions, stage_ages, cohort_window_months, cohorts]
+                    properties:
+                      basis: { type: string, enum: [distinct_non_archived_leads_ever_reaching_stage] }
+                      cohort_window_months: { type: integer, const: 12 }
+                      stages: { type: array, items: { type: object, required: [stage, total], properties: { stage: { type: string }, total: { type: integer, minimum: 0 } } } }
+                      transitions: { type: array, items: { type: object, required: [from_status, to_status, total], properties: { from_status: { type: string }, to_status: { type: string }, total: { type: integer, minimum: 0 } } } }
+                      stage_ages: { type: array, items: { type: object, required: [stage, lead_count, average_days_in_stage], properties: { stage: { type: string }, lead_count: { type: integer, minimum: 0 }, average_days_in_stage: { type: number, minimum: 0 } } } }
+                      cohorts: { type: array, items: { type: object, required: [month, leads, qualified, offers, converted, conversion_rate_percent], properties: { month: { type: string }, leads: { type: integer, minimum: 0 }, qualified: { type: integer, minimum: 0 }, offers: { type: integer, minimum: 0 }, converted: { type: integer, minimum: 0 }, conversion_rate_percent: { type: number, minimum: 0, maximum: 100 } } } }
+                  next_actions:
+                    type: object
+                    required: [unplanned_leads, overdue_leads, upcoming_leads, overdue_tasks]
+                    properties:
+                      unplanned_leads: { type: integer, minimum: 0 }
+                      overdue_leads: { type: integer, minimum: 0 }
+                      upcoming_leads: { type: integer, minimum: 0 }
+                      overdue_tasks: { type: integer, minimum: 0 }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/members:
     get:

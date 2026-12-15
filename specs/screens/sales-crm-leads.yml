@@ -415,6 +415,20 @@ privacy:
 permissions: [sales_leads.view, sales_leads.create, sales_leads.edit, sales_leads.assign, sales_leads.transition, sales_leads.convert, sales_leads.archive, sales_lead_tasks.view, sales_lead_tasks.manage]
 acceptance: [tenant_isolation_and_permission_denial, idempotent_create_and_conversion, concurrent_conversion_exactly_once, safe_duplicate_candidate_projection, immutable_audit_outbox, explicit_withdrawal_and_loss_reasons, task_scope_and_overdue_projection, conversion_without_duplicate_learning_or_financial_records, browser_e2e_enquiry_to_student_conversion]
 
+  funnel:
+    label: Lejek sprzedaży — historia etapów
+    source: immutable_sales_lead_lifecycle_events_and_current_non_archived_leads
+    stage_reach: distinct_leads_ever_reaching_each_stage
+    transitions: counts_by_from_and_to_status
+    stage_age: average_elapsed_days_in_current_stage_at_report_as_of
+    cohorts:
+      window_months: 12
+      bucket: lead_created_month_in_organization_IANA_timezone
+      metrics: [leads, ever_qualified, ever_offer_sent, converted_student, conversion_rate_percent]
+      denominator: all_non_archived_leads_created_in_cohort_month
+    next_actions: [unplanned_leads_without_open_task_or_follow_up, overdue_leads, upcoming_leads, overdue_open_tasks]
+    repeatable_read_snapshot: true
+    no_persisted_analytics_or_background_jobs: true
 report:
   label: Raport sprzedaży
   scope: current_active_organization_non_archived_leads
