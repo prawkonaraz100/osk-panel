@@ -182,7 +182,7 @@ async function configureReader(page) {
   expect(saved.request().postDataJSON()).toEqual({ permissions: ['locations.view', 'sales_leads.view'] })
   expect(await saved.json()).toEqual({ permissions: ['locations.view', 'sales_leads.view'] })
   await expect(permissions).toHaveCount(0)
-  expect(await getJson(page, path)).toEqual({ permissions: ['locations.view'] })
+  expect(await getJson(page, path)).toEqual({ permissions: ['locations.view', 'sales_leads.view'] })
 
   // Staff provisioning creates a pending account. Activation is fixture-only:
   // real owner UI above assigned the permission; the fixture must not grant any.
