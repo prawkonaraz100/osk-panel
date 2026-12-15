@@ -64,23 +64,49 @@ watch(
 </script>
 
 <template>
-  <section class="instructor-availability-overlay" data-testid="instructor-availability-overlay" aria-label="Dostępność i nieobecności instruktora">
+  <section
+    class="instructor-availability-overlay"
+    data-testid="instructor-availability-overlay"
+    aria-label="Dostępność i nieobecności instruktora"
+  >
     <div class="overlay-heading">
       <strong>Dostępność / nieobecności</strong>
       <span v-if="loading">Wczytywanie…</span>
-      <span v-else-if="failed" role="status">Nie udało się pobrać danych dostępności.</span>
+      <span
+        v-else-if="failed"
+        role="status"
+      >Nie udało się pobrać danych dostępności.</span>
       <span v-else>Podgląd · {{ organizationTimezone }}</span>
     </div>
-    <div v-if="!loading && !failed" class="overlay-days">
-      <div v-for="(day, index) in dayRows" :key="day.key" class="overlay-day" :data-overlay-day="day.key">
+    <div
+      v-if="!loading && !failed"
+      class="overlay-days"
+    >
+      <div
+        v-for="(day, index) in dayRows"
+        :key="day.key"
+        class="overlay-day"
+        :data-overlay-day="day.key"
+      >
         <strong>{{ ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz'][index] }}</strong>
-        <span v-for="(interval, itemIndex) in day.working" :key="'w' + itemIndex" class="overlay-availability">
+        <span
+          v-for="(interval, itemIndex) in day.working"
+          :key="'w' + itemIndex"
+          class="overlay-availability"
+        >
           {{ interval.start }}–{{ interval.end }}
         </span>
-        <span v-for="(interval, itemIndex) in day.unavailable" :key="'a' + itemIndex" class="overlay-absence">
+        <span
+          v-for="(interval, itemIndex) in day.unavailable"
+          :key="'a' + itemIndex"
+          class="overlay-absence"
+        >
           Nieobecny {{ interval.from }}–{{ interval.to }}
         </span>
-        <span v-if="!day.working.length && !day.unavailable.length" class="overlay-empty">Poza grafikiem</span>
+        <span
+          v-if="!day.working.length && !day.unavailable.length"
+          class="overlay-empty"
+        >Poza grafikiem</span>
       </div>
     </div>
   </section>
