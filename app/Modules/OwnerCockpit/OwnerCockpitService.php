@@ -301,14 +301,15 @@ final class OwnerCockpitService
             ->where(function ($query) use ($cutoff): void {
                 $query->whereNull('p.reversed_at')->orWhere('p.reversed_at', '>', $cutoff);
             })
-            ->select('p.organization_id', 'p.charge_id')
+            ->select('p.organization_id', 'p.charge_id', 'p.student_id')
             ->selectRaw('SUM(p.amount_minor) AS paid_minor')
-            ->groupBy('p.organization_id', 'p.charge_id');
+            ->groupBy('p.organization_id', 'p.charge_id', 'p.student_id');
 
         $charges = DB::table('student_charges as c')
             ->leftJoinSub($payments, 'eligible_payments', function ($join): void {
                 $join->on('eligible_payments.organization_id', '=', 'c.organization_id')
-                    ->on('eligible_payments.charge_id', '=', 'c.id');
+                    ->on('eligible_payments.charge_id', '=', 'c.id')
+                    ->on('eligible_payments.student_id', '=', 'c.student_id');
             })
             ->where('c.organization_id', $organizationId)
             ->where('c.created_at', '<=', $cutoff)
