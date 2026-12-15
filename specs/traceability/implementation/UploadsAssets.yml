@@ -62,5 +62,5 @@ changed_scope:
     api_use_case: uploads.complete
     permission: current_active_membership_and_parent_domain_permission
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
-    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_staff_photo_upload_is_purpose_bound_hash_verified_and_immutable_after_completion + Tests\\Feature\\UploadAssetRuntimeTest::test_revoked_auth_session_cannot_complete_a_reserved_library_upload
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_staff_photo_upload_is_purpose_bound_hash_verified_and_immutable_after_completion (including distinct-idempotency-key service replay with mismatched completion hash) + Tests\\Feature\\UploadAssetRuntimeTest::test_revoked_auth_session_cannot_complete_a_reserved_library_upload
     status: IMPLEMENTED
