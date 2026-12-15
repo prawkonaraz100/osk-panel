@@ -115,6 +115,8 @@ final class CourseAttentionProjection
                 ->whereColumn('ts.organization_id', 'c.organization_id')
                 ->where('ts.status', 'completed')
                 ->whereNotNull('ts.completed_at')
+                ->where('ts.completed_at', '<=', $asOf->toIso8601String())
+                ->whereColumn('a.student_id', 'c.student_id')
                 ->where('a.status', 'present')
                 ->whereNotNull('a.confirmed_at')
                 ->whereNotNull('a.confirmed_by_user_id');
