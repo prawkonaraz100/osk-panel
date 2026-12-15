@@ -171,6 +171,7 @@ final class CourseAttentionProjection
                     ->first();
                 if ($profile === null) {
                     $needsReview++;
+
                     continue;
                 }
 
