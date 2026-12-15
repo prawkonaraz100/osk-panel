@@ -2184,21 +2184,34 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <p>
               Bez automatycznego kursu, licencji i zgód marketingowych.
             </p>
-            <div v-if="selected.requested_category_id" class="sales-fields">
+            <div
+              v-if="selected.requested_category_id"
+              class="sales-fields"
+            >
               <p>
                 Kategoria zgłoszona: <strong>{{ categoryLabel(selected.requested_category_id) }}</strong>.
                 Oryginalna wartość zapytania pozostanie niezmieniona.
               </p>
               <label>
                 Potwierdź kategorię przy konwersji
-                <select v-model="confirmedCategoryId" required>
+                <select
+                  v-model="confirmedCategoryId"
+                  required
+                >
                   <option value="">Wybierz kategorię</option>
-                  <option v-for="category in categories.filter(item => item.active)" :key="category.id" :value="category.id">
+                  <option
+                    v-for="category in categories.filter(item => item.active)"
+                    :key="category.id"
+                    :value="category.id"
+                  >
                     {{ category.label }} ({{ category.code }})
                   </option>
                 </select>
               </label>
-              <p v-if="confirmedCategoryId && confirmedCategoryId !== selected.requested_category_id" role="status">
+              <p
+                v-if="confirmedCategoryId && confirmedCategoryId !== selected.requested_category_id"
+                role="status"
+              >
                 Zmieniasz kategorię względem zapytania. Oryginał zostanie zachowany; wybór będzie zapisany w audycie konwersji.
               </p>
             </div>
