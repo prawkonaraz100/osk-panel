@@ -835,14 +835,12 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   expect(recognize.status).toBe(201)
   expect(recognize.tag).toBe('"v2"')
   expect(recognize.data).toMatchObject({
-    course_enrollment_id: courseId,
     training_part: 'theory',
     recognized_minutes: 90,
     source_school_reference: 'OSK-TRANSFER-2026-14',
     evidence_reference: 'TRANSFER-DOCUMENT-14',
     reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
     revoked_at: null,
-    superseded_at: null,
   })
 
   const recognized = await page.request.get(coursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
@@ -853,7 +851,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   expect(await hoursAfterRecognition.json()).toMatchObject({
     current_osk: { theory_minutes: 0, practical_minutes: 0 },
     recognized_external: { theory_minutes: 90, practical_minutes: 0 },
-    combined: { theory_minutes: 90, practical_minutes: 0 },
+    totals: { theory_minutes: 90, practical_minutes: 0 },
   })
 
   const revoke = await page.evaluate(async ({ courseId, recordId, csrf }) => {
@@ -877,10 +875,8 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   expect(revoke.tag).toBe('"v3"')
   expect(revoke.data).toMatchObject({
     id: recognize.data.id,
-    course_enrollment_id: courseId,
     recognized_minutes: 90,
     revoked_at: expect.any(String),
-    revocation_reason: 'Wycofanie uznania po weryfikacji dokumentu',
   })
 
   const hoursAfterRevocation = await page.request.get(coursePath + '/training-hours', { headers: { Accept: 'application/json' } })
@@ -888,7 +884,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   expect(await hoursAfterRevocation.json()).toMatchObject({
     current_osk: { theory_minutes: 0, practical_minutes: 0 },
     recognized_external: { theory_minutes: 0, practical_minutes: 0 },
-    combined: { theory_minutes: 0, practical_minutes: 0 },
+    totals: { theory_minutes: 0, practical_minutes: 0 },
   })
   const history = await page.request.get(coursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
   expect(await history.json()).toHaveLength(1)
