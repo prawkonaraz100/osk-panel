@@ -17,7 +17,7 @@ Extend the existing read-only owner cockpit with a truthful, organization-wide s
 
 ## Canonical sources and historical reconstruction
 
-- `student_charges`: organization, student, optional exact course enrollment, amount in integer minor units, currency, due_at, created_at and cancelled_at.
+- `student_charges`: organization, student, optional exact course enrollment, amount in integer minor units, currency, due_at (nullable SQL `date` representing an OSK-local civil date), created_at and cancelled_at.
 - `student_payments`: organization, exact charge/student relation, amount in integer minor units, paid_at and reversed_at.
 - The organization scope always comes from the active authenticated membership. Client-supplied organization IDs are forbidden.
 - Use only ledger records that existed by the snapshot cutoff.
@@ -31,14 +31,14 @@ Extend the existing read-only owner cockpit with a truthful, organization-wide s
 For each snapshot:
 
 - **Outstanding amount:** sum of each included charge's original amount minus eligible non-reversed payments, in integer grosze. A negative charge balance is an integrity error, not a negative receivable.
-- **Not due:** outstanding balance on charges with a non-null due_at later than the snapshot's OSK-local civil date, plus charges with no due_at. Keep the no-due-date amount separately visible; do not silently classify it as overdue.
+- **Not due:** outstanding balance on charges with a non-null due_at later than the snapshot's OSK-local civil date. Charges without due_at are reported only in the separate no-due-date bucket. Keep the no-due-date amount separately visible; do not silently classify it as overdue.
 - **Due today:** outstanding balance with due_at equal to the snapshot's OSK-local civil date.
 - **Overdue 1–30 days:** outstanding balance where the due date is 1 through 30 local calendar days before the snapshot date.
 - **Overdue 31–60 days:** 31 through 60 local calendar days before the snapshot date.
 - **Overdue 61–90 days:** 61 through 90 local calendar days before the snapshot date.
 - **Overdue more than 90 days:** outstanding balance where the due date is more than 90 local calendar days before the snapshot date.
 - **Charge count:** distinct included charges with positive outstanding balance in each bucket. A charge appears in exactly one bucket.
-- A charge with zero outstanding balance contributes to no open-balance bucket.
+- A charge with zero outstanding balance contributes to no open-balance bucket. A null due_at is not assumed to be not-due or overdue.
 - Amounts and counts are returned per bucket and in total; no student name, contact, charge ID, course ID, title, payment reference or row-level data is returned.
 - A zero amount is a genuine zero only when all required ledger sources are readable. Missing/unreadable sources return `unavailable`, never zero.
 - Comparison shows absolute amount/count changes and percentage changes only when the comparison denominator is non-zero. Otherwise show `no_comparison_basis`, never infinity or a fabricated 0%.
