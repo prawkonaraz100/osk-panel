@@ -155,6 +155,17 @@ const permissionOptions = [
   'vehicles.view',
   'vehicles.create',
   'vehicles.edit',
+  'sales_leads.view',
+  'sales_leads.create',
+  'sales_leads.edit',
+  'sales_leads.assign',
+  'sales_leads.transition',
+  'sales_leads.convert',
+  'sales_leads.archive',
+  'sales_leads.privacy.manage',
+  'sales_leads.consent.manage',
+  'sales_lead_tasks.view',
+  'sales_lead_tasks.manage',
 ]
 
 const pageTitle = computed(() => {
