@@ -37,7 +37,7 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $other = FoundationSchema::actor();
-        foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_leads.create', 'sales_leads.transition'] as $permission) {
+        foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'sales_leads.create', 'sales_leads.transition'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
@@ -64,6 +64,13 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
             $service->create($session, [
                 'first_name' => 'Beata', 'last_name' => 'Nowa', 'phone' => '500100102',
             ], (string) Str::uuid7());
+            $this->withSession(['auth_session_id' => $session])
+                ->postJson('/api/v1/sales/leads/'.$lead['id'].'/tasks', [
+                    'title' => 'Oddzwonić dzisiaj',
+                    'due_at' => '2026-03-27T10:30:00+01:00',
+                    'assigned_membership_id' => $actor['membership_id'],
+                ], ['Idempotency-Key' => (string) Str::uuid7()])
+                ->assertCreated();
             Carbon::setTestNow('2026-03-27T09:00:00Z');
             CarbonImmutable::setTestNow('2026-03-27T09:00:00Z');
 
@@ -95,6 +102,8 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
             $this->assertSame(0, $march['converted']);
             $this->assertSame(0.0, $march['conversion_rate_percent']);
             $this->assertSame(2, $report['next_actions']['unplanned_leads']);
+            $this->assertSame(2, $report['next_actions']['unassigned_active_leads']);
+            $this->assertSame(1, $report['next_actions']['today_tasks']);
             $this->assertSame('Europe/Warsaw', $report['timezone']);
 
             $this->expectException(AuthorizationException::class);
