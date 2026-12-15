@@ -1690,7 +1690,7 @@ function handleError(caught: unknown): void {
               :class="{ today: day.today }"
               @dragenter.prevent
               @dragover.prevent="allowLessonDrop"
-              @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
+              @drop="dropVehicleLesson($event, day.key, vehicle.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
