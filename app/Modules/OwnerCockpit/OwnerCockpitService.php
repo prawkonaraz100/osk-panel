@@ -218,7 +218,8 @@ final class OwnerCockpitService
         $valid = (clone $cohort)->join('internal_exam_results as r', function ($join): void {
             $join->on('r.organization_id', '=', 'a.organization_id')
                 ->on('r.internal_exam_attempt_id', '=', 'a.id');
-        })->whereIn('a.status', ['passed', 'failed']);
+        })->whereIn('a.status', ['passed', 'failed'])
+            ->whereRaw("a.status = CASE WHEN r.passed = TRUE THEN 'passed' ELSE 'failed' END");
 
         $first = (clone $valid)->where('a.course_attempt_sequence', 1);
         $aggregate = static function ($query): array {
