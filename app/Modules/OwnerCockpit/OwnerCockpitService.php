@@ -177,7 +177,7 @@ final class OwnerCockpitService
                 ->whereIn('status', ['available', 'booked'])
                 ->where('starts_at', '<', $endUtc)
                 ->where('ends_at', '>', $startUtc)
-                ->selectRaw("COALESCE(SUM(EXTRACT(EPOCH FROM (LEAST(ends_at, ?) - GREATEST(starts_at, ?))) / 60), 0) AS denominator_minutes", [$endUtc, $startUtc])
+                ->selectRaw('COALESCE(SUM(EXTRACT(EPOCH FROM (LEAST(ends_at, ?) - GREATEST(starts_at, ?))) / 60), 0) AS denominator_minutes', [$endUtc, $startUtc])
                 ->selectRaw("COALESCE(SUM(CASE WHEN status = 'booked' THEN EXTRACT(EPOCH FROM (LEAST(ends_at, ?) - GREATEST(starts_at, ?))) / 60 ELSE 0 END), 0) AS numerator_minutes", [$endUtc, $startUtc])
                 ->first();
             $denominator = (float) ($row->denominator_minutes ?? 0);
@@ -247,7 +247,7 @@ final class OwnerCockpitService
                 ->on('first_part_attempt.first_sequence', '=', 'a.course_attempt_sequence');
         });
         $aggregate = static function ($query): array {
-            $rows = (clone $query)->selectRaw("a.exam_part, dc.code AS category, COUNT(*) AS denominator, COUNT(*) FILTER (WHERE r.passed = TRUE) AS passed")
+            $rows = (clone $query)->selectRaw('a.exam_part, dc.code AS category, COUNT(*) AS denominator, COUNT(*) FILTER (WHERE r.passed = TRUE) AS passed')
                 ->leftJoin('driving_categories as dc', 'dc.id', '=', 'a.driving_category_id')
                 ->groupBy('a.exam_part', 'dc.code')->orderBy('a.exam_part')->orderBy('dc.code')->get();
 
