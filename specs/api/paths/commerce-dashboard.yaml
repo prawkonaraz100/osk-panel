@@ -275,7 +275,7 @@ paths:
       x-requirement-id: owner_cockpit.get
       x-runtime-status: implemented
       x-permission: active_membership
-      description: Read-only period-comparable owner overview. Sales, finance, recorded-slot capacity and internal-exam outcomes are independently authorized and omitted when the current active membership lacks that domain's exact organization-scoped grant. No client tenant identifier is accepted.
+      description: Read-only period-comparable owner overview. Sales, finance, recorded-slot capacity, internal-exam outcomes and historical receivables are independently authorized and omitted when the current active membership lacks that domain's exact organization-scoped grant. No client tenant identifier is accepted.
       parameters:
         - name: from
           in: query
@@ -286,7 +286,7 @@ paths:
         - name: domain
           in: query
           description: Optional single-domain projection for an isolated retry; omitted domains are not queried.
-          schema: { type: string, enum: [sales, finance, capacity, training_outcomes] }
+          schema: { type: string, enum: [sales, finance, capacity, training_outcomes, receivables] }
       responses:
         '200':
           description: Organization-local comparable projections with independently authorized domains
@@ -294,7 +294,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [period, sales, finance, capacity, training_outcomes]
+                required: [period, sales, finance, capacity, training_outcomes, receivables]
                 properties:
                   period:
                     type: object
@@ -310,6 +310,7 @@ paths:
                   finance: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
                   capacity: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
                   training_outcomes: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
+                  receivables: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
   /organization/financial-report:

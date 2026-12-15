@@ -18,3 +18,11 @@ changed_scope:
     ui: OwnerCockpitWorkspace.vue shows separate instructor/vehicle recorded-slot occupancy, first/all-valid exam attempt rates, period comparisons, exclusions and independent retry
     acceptance_test: PostgreSQL period clipping/DST/tenant/evidence tests; registration default-deny tests; Chromium permission, metric and retry flow
     status: IMPLEMENTED
+  - evidence: docs/387-crm-owner-cockpit-a22-3-receivables-contract.md + app/Modules/OwnerCockpit/OwnerCockpitService.php + resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue + specs/security/permissions.yml + specs/api/paths/commerce-dashboard.yaml + specs/screens/owner-cockpit.yml + tests/Feature/OwnerCockpitTest.php + tests/Feature/AuthRegistrationCoreTest.php + tests/Browser/owner-cockpit-fixture.php + tests/Browser/specs/owner-cockpit.spec.js
+    requirement: A22.3 exposes historical organization-scoped receivables snapshots and aging buckets from the existing charge/payment ledgers at the selected and comparison period end; later payment reversals and charge cancellations do not rewrite earlier snapshots
+    domain_data: student_charges + student_payments; read-only aggregate projection; no new persistence
+    api_use_case: GET /api/v1/owner-cockpit with optional domain=receivables for isolated retry
+    permission: owner_cockpit.receivables.view; organization scope, default deny, excluded from owner registration, explicit audited grant only
+    ui: owner cockpit displays total open receivables, overdue amount, seven disjoint aging buckets, comparison snapshot date and isolated retry; aggregate only
+    acceptance_test: PostgreSQL historical cutoffs, partial payments, cancellation/reversal timing, due-date boundaries, tenant isolation; registration default-deny; Chromium visibility and independent retry
+    status: IMPLEMENTED

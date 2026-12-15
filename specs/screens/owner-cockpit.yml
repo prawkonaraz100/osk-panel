@@ -13,6 +13,7 @@ screen:
     finance: [student_payments, student_charges, organization_expenses]
     capacity: [availability_slots]
     training_outcomes: [internal_exam_attempts, internal_exam_results]
+    receivables: [student_charges, student_payments]
   principles:
     read_only: true
     tenant_scoped: true
@@ -33,7 +34,14 @@ screen:
 
     A22_1:
       included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
-      deferred: [receivables_aging, forecasts, targets]
+    A22_3:
+      status: IMPLEMENTED
+      doc: docs/387-crm-owner-cockpit-a22-3-receivables-contract.md
+      included: [historical_receivables_snapshot, due_today, overdue_1_30, overdue_31_60, overdue_61_90, overdue_over_90, not_due, no_due_date]
+      permission: owner_cockpit.receivables.view
+      default_deny: true
+      auto_grant: false
+      cost_attribution: DEFERRED_NO_CANONICAL_EXPENSE_TO_COURSE_OR_RESOURCE_RELATION
   period:
     timezone_source: active_organization_iana_timezone
     dates: inclusive_local_calendar_dates

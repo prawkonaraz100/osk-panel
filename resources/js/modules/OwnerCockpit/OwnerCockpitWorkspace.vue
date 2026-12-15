@@ -8,12 +8,14 @@ type CapacityMetric = { numerator_minutes: number; denominator_minutes: number; 
 type CapacityMetrics = { available: boolean; instructor_slots?: CapacityMetric; vehicle_slots?: CapacityMetric; definition?: string }
 type ExamOutcome = { exam_part: string; category: string | null; passed: number; failed: number; denominator: number; pass_rate_percent: number | null; state: 'available' | 'no_comparison_basis' }
 type TrainingOutcomeMetrics = { available: boolean; first_attempts?: ExamOutcome[]; first_attempts_state?: 'available' | 'no_comparison_basis'; all_valid_attempts?: ExamOutcome[]; all_valid_attempts_state?: 'available' | 'no_comparison_basis'; excluded_evidence_count?: number; definition?: string }
+type ReceivableBucket = { amount_minor: number; charges: number }
+type ReceivablesMetrics = { available: boolean; snapshot_date?: string; timezone?: string; currency?: string; buckets?: Record<'not_due' | 'due_today' | 'overdue_1_30' | 'overdue_31_60' | 'overdue_61_90' | 'overdue_over_90' | 'no_due_date', ReceivableBucket>; total_open_minor?: number; total_open_charges?: number; overdue_minor?: number; overdue_charges?: number; definition?: string }
 type Snapshot<T> = { available: boolean; current?: T; comparison?: T }
-type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null }
+type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null; receivables: Snapshot<ReceivablesMetrics> | null }
 const report = ref<Cockpit | null>(null), from = ref(''), to = ref('')
 const loading = ref(false), error = ref('')
-const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false)
-const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref('')
+const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false), receivablesLoading = ref(false)
+const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref(''), receivablesError = ref('')
 const money = (minor: number | undefined) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format((minor ?? 0) / 100)
 const pct = (current: number | null | undefined, previous: number | null | undefined) => previous === null || previous === undefined || previous === 0 ? 'Brak podstawy do porównania' : ((((current ?? 0) - previous) / Math.abs(previous)) * 100).toFixed(1).replace('.', ',') + '%'
 const delta = (current: number | undefined, previous: number | undefined) => (current ?? 0) - (previous ?? 0)
@@ -22,6 +24,16 @@ const salesAvailable = computed(() => report.value?.sales?.available === true &&
 const financeAvailable = computed(() => report.value?.finance?.available === true && report.value.finance.current?.available === true)
 const capacityAvailable = computed(() => report.value?.capacity?.available === true && report.value.capacity.current?.available === true)
 const outcomesAvailable = computed(() => report.value?.training_outcomes?.available === true && report.value.training_outcomes.current?.available === true)
+const receivablesAvailable = computed(() => report.value?.receivables?.available === true && report.value.receivables.current?.available === true)
+const receivableBuckets: Array<{ key: keyof NonNullable<ReceivablesMetrics['buckets']>; label: string }> = [
+  { key: 'not_due', label: 'Jeszcze niewymagalne' },
+  { key: 'due_today', label: 'Termin dzisiaj' },
+  { key: 'overdue_1_30', label: 'Zaległe 1–30 dni' },
+  { key: 'overdue_31_60', label: 'Zaległe 31–60 dni' },
+  { key: 'overdue_61_90', label: 'Zaległe 61–90 dni' },
+  { key: 'overdue_over_90', label: 'Zaległe ponad 90 dni' },
+  { key: 'no_due_date', label: 'Bez terminu płatności' },
+]
 const percent = (value: number | null | undefined) => value === null || value === undefined ? 'Brak podstawy do porównania' : value.toFixed(2).replace('.', ',') + '%'
 const minutes = (value: number | undefined) => Math.round(value ?? 0).toLocaleString('pl-PL')
 onMounted(() => { void load() })
@@ -40,7 +52,8 @@ async function load(): Promise<void> {
   financeLoading.value = report.value?.finance !== null
   capacityLoading.value = report.value?.capacity !== null
   outcomesLoading.value = report.value?.training_outcomes !== null
-  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''
+  receivablesLoading.value = report.value?.receivables !== null
+  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''; receivablesError.value = ''
   try {
     const params = new URLSearchParams()
     if (from.value && to.value) { params.set('from', from.value); params.set('to', to.value) }
@@ -48,14 +61,15 @@ async function load(): Promise<void> {
     const result = await api<Cockpit>('/api/v1/owner-cockpit' + query)
     report.value = result.data
     from.value = result.data.period.from; to.value = result.data.period.to
-    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false
+    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false
     if (result.data.capacity && result.data.capacity.current?.available === false) capacityError.value = 'Dane obłożenia są chwilowo niedostępne.'
     if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
     if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
     if (result.data.finance && result.data.finance.current?.available === false) financeError.value = 'Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.'
+    if (result.data.receivables && result.data.receivables.current?.available === false) receivablesError.value = 'Dane należności są chwilowo niedostępne lub niespójne.'
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 422 ? 'Nieprawidłowy zakres dat.' : caught instanceof Error ? caught.message : 'Nie udało się pobrać pulpitu właściciela.'
-  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false }
+  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false }
 }
 async function retryCapacity(): Promise<void> {
   if (!report.value) return
@@ -79,26 +93,32 @@ async function retryOutcomes(): Promise<void> {
   } catch (caught: unknown) { outcomesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć wyników egzaminów.' }
   finally { outcomesLoading.value = false }
 }
-async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
+async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise<void> {
   if (!report.value) return
   if (domain === 'sales') { salesLoading.value = true; salesError.value = '' }
-  else { financeLoading.value = true; financeError.value = '' }
+  else if (domain === 'finance') { financeLoading.value = true; financeError.value = '' }
+  else { receivablesLoading.value = true; receivablesError.value = '' }
   try {
     const params = new URLSearchParams({ from: from.value, to: to.value, domain })
     const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
     if (domain === 'sales') {
       report.value = { ...report.value, sales: result.data.sales }
       if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
-    } else {
+    } else if (domain === 'finance') {
       report.value = { ...report.value, finance: result.data.finance }
       if (result.data.finance && result.data.finance.current?.available === false) financeError.value = 'Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.'
+    } else {
+      report.value = { ...report.value, receivables: result.data.receivables }
+      if (result.data.receivables && result.data.receivables.current?.available === false) receivablesError.value = 'Dane należności są chwilowo niedostępne lub niespójne.'
     }
   } catch (caught: unknown) {
     if (domain === 'sales') salesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć danych CRM.'
-    else financeError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć danych finansowych.'
+    else if (domain === 'finance') financeError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć danych finansowych.'
+    else receivablesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć należności.'
   } finally {
     if (domain === 'sales') salesLoading.value = false
-    else financeLoading.value = false
+    else if (domain === 'finance') financeLoading.value = false
+    else receivablesLoading.value = false
   }
 }
 </script>
@@ -151,7 +171,7 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
         </a>
       </nav>
       <div class="sidebar-foot">
-        CRM · A22.1
+        CRM · A22.1–A22.3
       </div>
     </aside>
 
@@ -575,6 +595,120 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
             type="button"
             :disabled="outcomesLoading"
             @click="retryOutcomes"
+          >
+            Ponów
+          </button>
+        </section>
+
+
+        <section
+          v-if="receivablesAvailable"
+          class="cockpit-domain"
+          aria-labelledby="cockpit-receivables-title"
+          data-testid="owner-cockpit-receivables"
+        >
+          <div class="cockpit-domain-head">
+            <div>
+              <span class="eyebrow">
+                Finanse · należności
+              </span>
+              <h2 id="cockpit-receivables-title">
+                Należności — stan na koniec okresu
+              </h2>
+            </div>
+            <a
+              class="text-link strong"
+              href="/kursanci"
+            >
+              Otwórz finanse kursantów
+            </a>
+          </div>
+          <p
+            v-if="receivablesLoading"
+            role="status"
+          >
+            Odświeżanie należności…
+          </p>
+          <p class="cockpit-disclaimer">
+            Stan na {{ report.receivables?.current?.snapshot_date }} · {{ report.receivables?.current?.timezone }} ·
+            porównanie na {{ report.receivables?.comparison?.snapshot_date }}.
+          </p>
+          <div class="cockpit-metrics">
+            <article>
+              <span>Otwarte należności</span>
+              <strong>{{ money(report.receivables?.current?.total_open_minor) }}</strong>
+              <small>
+                {{ report.receivables?.current?.total_open_charges ?? 0 }} należności · poprzednio
+                {{ money(report.receivables?.comparison?.total_open_minor) }} / {{ report.receivables?.comparison?.total_open_charges ?? 0 }} · zmiana
+                {{ money(delta(report.receivables?.current?.total_open_minor, report.receivables?.comparison?.total_open_minor)) }} ·
+                {{ delta(report.receivables?.current?.total_open_charges, report.receivables?.comparison?.total_open_charges) }} należności ·
+                {{ pct(report.receivables?.current?.total_open_minor, report.receivables?.comparison?.total_open_minor) }}
+              </small>
+            </article>
+            <article>
+              <span>Przeterminowane</span>
+              <strong>{{ money(report.receivables?.current?.overdue_minor) }}</strong>
+              <small>
+                {{ report.receivables?.current?.overdue_charges ?? 0 }} należności · poprzednio
+                {{ money(report.receivables?.comparison?.overdue_minor) }} / {{ report.receivables?.comparison?.overdue_charges ?? 0 }} · zmiana
+                {{ money(delta(report.receivables?.current?.overdue_minor, report.receivables?.comparison?.overdue_minor)) }} ·
+                {{ delta(report.receivables?.current?.overdue_charges, report.receivables?.comparison?.overdue_charges) }} należności ·
+                {{ pct(report.receivables?.current?.overdue_minor, report.receivables?.comparison?.overdue_minor) }}
+              </small>
+            </article>
+          </div>
+          <div class="cockpit-breakdowns">
+            <div>
+              <h3>Struktura należności</h3>
+              <ul>
+                <li
+                  v-for="bucket in receivableBuckets"
+                  :key="bucket.key"
+                >
+                  {{ bucket.label }}
+                  <strong>
+                    {{ money(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor) }}
+                    · {{ report.receivables?.current?.buckets?.[bucket.key]?.charges ?? 0 }}
+                  </strong>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3>Zmiana względem poprzedniego okresu</h3>
+              <ul>
+                <li
+                  v-for="bucket in receivableBuckets"
+                  :key="'delta-' + bucket.key"
+                >
+                  {{ bucket.label }}
+                  <strong>
+                    {{ money(delta(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor, report.receivables?.comparison?.buckets?.[bucket.key]?.amount_minor)) }} ·
+                    {{ delta(report.receivables?.current?.buckets?.[bucket.key]?.charges, report.receivables?.comparison?.buckets?.[bucket.key]?.charges) }} należności ·
+                    {{ pct(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor, report.receivables?.comparison?.buckets?.[bucket.key]?.amount_minor) }}
+                  </strong>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p class="cockpit-disclaimer">
+            {{ report.receivables?.current?.definition }}
+            Nie pokazujemy danych pojedynczych kursantów ani uruchamiamy przypomnień.
+          </p>
+        </section>
+        <section
+          v-else-if="report.receivables !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-receivables-unavailable"
+        >
+          <h2>Należności</h2>
+          <p role="status">
+            {{ receivablesLoading ? 'Odświeżanie należności…' : receivablesError || 'Dane należności są niedostępne.' }}
+          </p>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="receivablesLoading"
+            @click="retryDomain('receivables')"
           >
             Ponów
           </button>
