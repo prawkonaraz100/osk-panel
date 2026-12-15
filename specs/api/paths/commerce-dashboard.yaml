@@ -275,7 +275,7 @@ paths:
       x-requirement-id: owner_cockpit.get
       x-runtime-status: implemented
       x-permission: active_membership
-      description: Read-only period-comparable owner overview. Sales and finance are independently authorized and omitted when the current active membership lacks that domain's existing organization-scoped grants. No client tenant identifier is accepted.
+      description: Read-only period-comparable owner overview. Sales, finance, recorded-slot capacity and internal-exam outcomes are independently authorized and omitted when the current active membership lacks that domain's exact organization-scoped grant. No client tenant identifier is accepted.
       parameters:
         - name: from
           in: query
@@ -290,7 +290,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [period, sales, finance]
+                required: [period, sales, finance, capacity, training_outcomes]
                 properties:
                   period:
                     type: object
@@ -304,6 +304,8 @@ paths:
                       as_of: { type: string, format: date-time }
                   sales: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
                   finance: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
+                  capacity: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
+                  training_outcomes: { oneOf: [{ type: 'null' }, { type: object, additionalProperties: true }] }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
   /organization/financial-report:
