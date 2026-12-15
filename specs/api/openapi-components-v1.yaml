@@ -1641,6 +1641,10 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/GenericObject' }
             - { type: 'null' }
+        formal_document_freshness:
+          oneOf:
+            - { $ref: '#/components/schemas/GenericObject' }
+            - { type: 'null' }
     ActivityEvent:
       type: object
       required: [id, event_type, timestamp, description]
