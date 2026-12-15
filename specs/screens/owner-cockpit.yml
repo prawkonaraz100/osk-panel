@@ -4,7 +4,7 @@ screen:
   route: /raporty/wlasciciela
   title: Pulpit właściciela OSK
   status: PROPOSED
-  confidence: OWN_PRODUCT_DECISION
+  confidence: PROPOSED_OWNER_REVIEW
   current_UI: NOT_IMPLEMENTED
   canonical_sources:
     sales: [sales_leads, sales_lead_lifecycle_events]
