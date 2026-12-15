@@ -3602,6 +3602,15 @@ final class InternalExamCoreTest extends TestCase
             ], (string) Str::uuid7());
             self::assertTrue($secondResult['passed']);
 
+            $this->examFixtures($actor, $course, 'practical');
+            $practical = $service->createAttempt($actor['session_id'], $course['id'], 'practical', 'pl', (string) Str::uuid7());
+            $practicalAccess = $service->createAccess($actor['session_id'], $practical['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+            $service->startLocal($actor['session_id'], $practicalAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+            $practicalResult = $service->submitAsStaff($actor['session_id'], $practical['id'], [
+                ['ordinal' => 1, 'answer' => 'A'], ['ordinal' => 2, 'answer' => true],
+            ], (string) Str::uuid7());
+            self::assertTrue($practicalResult['passed']);
+
             $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28', 'training_outcomes');
             self::assertNull($report['capacity']);
             self::assertNull($report['sales']);
@@ -3611,6 +3620,9 @@ final class InternalExamCoreTest extends TestCase
             self::assertSame(1, $firstTheory['denominator']);
             self::assertSame(0, $firstTheory['passed']);
             self::assertSame(0.0, $firstTheory['pass_rate_percent']);
+            $firstPractical = collect($report['training_outcomes']['current']['first_attempts'])->firstWhere('exam_part', 'practical');
+            self::assertSame(1, $firstPractical['denominator']);
+            self::assertSame(1, $firstPractical['passed']);
             self::assertSame(2, $allTheory['denominator']);
             self::assertSame(1, $allTheory['passed']);
             self::assertSame(50.0, $allTheory['pass_rate_percent']);
