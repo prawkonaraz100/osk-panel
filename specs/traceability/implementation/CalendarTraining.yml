@@ -60,13 +60,13 @@ changed_scope:
     ui: DEFERRED_UNTIL_CALENDAR_UI_GATE
     acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_calendar_create_and_list_project_one_practical_training_session_without_calendar_event_copy
     status: IMPLEMENTED
-  - evidence: specs/database/calendar.yml#DB-CAL-007-course_context_resolution
-    requirement: student-only formal lesson creation resolves a course only when exactly one eligible active CourseEnrollment exists and never chooses latest or first under ambiguity
+  - evidence: specs/database/calendar.yml#DB-CAL-007-course_context_resolution + docs/370-crm-course-finance-continuity-a03.md
+    requirement: formal lesson creation resolves a student-only context only when exactly one eligible active CourseEnrollment exists; when multiple active courses exist the calendar UI requires explicit selection and never chooses latest or first
     domain_data: students + course_enrollments + training_sessions
-    api_use_case: calendar.driving_lessons.create
-    permission: training_sessions.create
-    ui: DEFERRED_UNTIL_CALENDAR_UI_GATE
-    acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_student_only_create_requires_exactly_one_active_course
+    api_use_case: calendar.driving_lessons.create + students.course_enrollments.list
+    permission: training_sessions.create + courses.view, both tenant-scoped and unchanged
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue loads active course options for the selected student, auto-selects only a unique eligible course, and requires explicit course_enrollment_id when more than one exists
+    acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_student_only_create_requires_exactly_one_active_course + Browser sales-crm.spec.js multi-course lead conversion selects B explicitly for a formal driving lesson
     status: IMPLEMENTED
   - evidence: specs/database/calendar.yml#training_session_calendar_details
     requirement: optional calendar name and custom meeting place remain companion metadata under the same TrainingSession version and cannot coexist with managed location

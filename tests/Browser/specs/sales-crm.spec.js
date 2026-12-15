@@ -1585,6 +1585,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   await lessonDialog.getByLabel('Godzina *').fill('10:00')
   await lessonDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
   await lessonDialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
+  await lessonDialog.getByLabel('Kurs *').selectOption(course.id)
   await lessonDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(instructor.id)
   await lessonDialog.getByLabel('Pojazd (opcjonalnie)').selectOption(vehicle.id)
   await lessonDialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(vehicle.location_ids[0])
@@ -1593,6 +1594,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   const lessonResponse = await lessonPending
   expect(lessonResponse.status()).toBe(201)
   expect(lessonResponse.request().headers()['idempotency-key']).toBeTruthy()
+  expect(lessonResponse.request().postDataJSON()).toMatchObject({ student_id: studentId, course_enrollment_id: course.id })
   const lesson = await lessonResponse.json()
   expect(lesson).toMatchObject({
     event_type: 'driving_lesson',

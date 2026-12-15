@@ -12,13 +12,14 @@ Potwierdzić, że konwersja jednego leada tworzy jednego kursanta, a dalsza prac
 - Każda należność wskazuje dokładny kurs; częściowa wpłata do B nie zmienia salda C.
 - Suma sald osoby jest zgodna z osobnymi saldami kursów.
 - Panel teorii wymaga jawnego wyboru kursu, gdy kursant ma więcej niż jeden aktywny zapis; sesja trafia wyłącznie do wskazanego enrollmentu.
+- Formularz kalendarza dla formalnej jazdy pobiera aktywne kursy kursanta, automatycznie wybiera kurs wyłącznie przy jednym kandydacie, a przy wielu wymaga jawnego wskazania course_enrollment_id; brak aktywnego kursu blokuje zapis.
 - Zakończone zajęcia teorii i praktyki zasilają wyłącznie ledger wskazanego kursu.
 - Karta szkolenia jest generowana dla wskazanego kursu; drugi kurs nie dziedziczy jego godzin ani dokumentów.
 - Wszystkie operacje korzystają z istniejących endpointów, uprawnień, audytu i idempotencji. Bez nowych tabel, automatycznego tworzenia kursu, płatności online ani integracji zewnętrznych.
 
 ## Dowód
 
-Chromium E2E w `tests/Browser/specs/sales-crm.spec.js` rozszerza rzeczywistą ścieżkę operatora: lead → konwersja → profil → kurs B i kurs C → należności → częściowa wpłata → obecność i zakończenie sesji dla B → karta szkolenia PDF dla B. Test ponownie odczytuje oba kursy, oba salda i oba ledgery po odświeżeniu.
+Chromium E2E w `tests/Browser/specs/sales-crm.spec.js` rozszerza rzeczywistą ścieżkę operatora: lead → konwersja → profil → kurs B i kurs C → należności → częściowa wpłata → obecność i zakończenie sesji dla B → ręczne utworzenie jazdy z jawnie wybranym kursem B → karta szkolenia PDF dla B. Test ponownie odczytuje oba kursy, oba salda i oba ledgery po odświeżeniu.
 
 ## Granice
 

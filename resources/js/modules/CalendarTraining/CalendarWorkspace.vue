@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
@@ -42,6 +42,16 @@ type Student = {
   archived_at: string | null
 }
 
+type CourseOption = {
+  id: string
+  driving_category_code: string
+  training_type: 'basic' | 'supplementary'
+  started_at: string
+  cancelled_at: string | null
+  completed_at: string | null
+  interrupted_at: string | null
+}
+
 type StaffResource = {
   id: string
   first_name: string
@@ -79,6 +89,7 @@ type EventForm = {
   start_time: string
   duration: string
   student_id: string
+  course_enrollment_id: string
   instructor_id: string
   vehicle_id: string
   location_id: string
@@ -131,6 +142,45 @@ let eventLoadSequence = 0
 const eventsLoaded = ref(false)
 
 const form = ref<EventForm>(emptyForm())
+const studentCourses = ref<CourseOption[]>([])
+const courseLoading = ref(false)
+const courseLoadError = ref('')
+let courseLoadSequence = 0
+
+watch(
+  () => [form.value.event_type, form.value.student_id] as const,
+  async ([eventType, studentId]) => {
+    const sequence = ++courseLoadSequence
+    studentCourses.value = []
+    form.value.course_enrollment_id = ''
+    courseLoadError.value = ''
+
+    if (eventType !== 'driving_lesson' || !studentId) {
+      courseLoading.value = false
+      return
+    }
+
+    courseLoading.value = true
+    try {
+      const result = await api<CourseOption[]>(`/api/v1/students/${encodeURIComponent(studentId)}/course-enrollments`)
+      if (sequence !== courseLoadSequence) return
+
+      studentCourses.value = result.data.filter(course =>
+        !course.cancelled_at && !course.completed_at && !course.interrupted_at,
+      )
+      if (studentCourses.value.length === 1) {
+        form.value.course_enrollment_id = studentCourses.value[0].id
+      }
+    } catch {
+      if (sequence === courseLoadSequence) {
+        courseLoadError.value = 'Nie udało się pobrać aktywnych kursów. Zmień kursanta lub ponów wybór.'
+      }
+    } finally {
+      if (sequence === courseLoadSequence) courseLoading.value = false
+    }
+  },
+)
+
 type ResourceConflict = { resource: string; label: string; startsAt: string; endsAt: string; eventName: string }
 
 const resourceAvailabilityPreview = computed(() => {
@@ -642,6 +692,10 @@ function openCreate(date?: Date): void {
 function closeDrawer(): void {
   drawerOpen.value = false
   customMeetingPlaceMode.value = false
+  courseLoadSequence += 1
+  studentCourses.value = []
+  courseLoading.value = false
+  courseLoadError.value = ''
   error.value = ''
 }
 
@@ -672,6 +726,11 @@ async function saveEvent(): Promise<void> {
     return
   }
 
+  if (form.value.event_type === 'driving_lesson' && !form.value.course_enrollment_id) {
+    error.value = 'Wybierz aktywny kurs, do którego przypisać jazdę.'
+    return
+  }
+
   saving.value = true
   try {
     const endsAt = new Date(start.getTime() + durationMinutes * 60_000)
@@ -698,7 +757,7 @@ async function saveEvent(): Promise<void> {
       await api<CalendarItem>('/api/v1/calendar/driving-lessons', {
         method: 'POST',
         idempotent: true,
-        body: JSON.stringify(common),
+        body: JSON.stringify({ ...common, course_enrollment_id: form.value.course_enrollment_id }),
       })
     }
 
@@ -722,6 +781,7 @@ function emptyForm(): EventForm {
     start_time: '08:00',
     duration: '01:00',
     student_id: '',
+    course_enrollment_id: '',
     instructor_id: '',
     vehicle_id: '',
     location_id: '',
@@ -2008,6 +2068,55 @@ function handleError(caught: unknown): void {
             </select>
           </label>
 
+          <label
+            v-if="form.event_type === 'driving_lesson' && form.student_id"
+            class="full"
+          >
+            Kurs *
+            <select
+              v-model="form.course_enrollment_id"
+              :disabled="courseLoading || studentCourses.length === 0"
+              required
+            >
+              <option value="" disabled>Wybierz aktywny kurs</option>
+              <option
+                v-for="course in studentCourses"
+                :key="course.id"
+                :value="course.id"
+              >
+                {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowe' : 'Uzupełniające' }} · od {{ formatCalendarDateKey(course.started_at.slice(0, 10)) }}
+              </option>
+            </select>
+          </label>
+          <p
+            v-if="courseLoading"
+            class="form-note full"
+            role="status"
+          >
+            Wczytywanie aktywnych kursów kursanta…
+          </p>
+          <p
+            v-else-if="courseLoadError"
+            class="form-note full"
+            role="alert"
+          >
+            {{ courseLoadError }}
+          </p>
+          <p
+            v-else-if="form.event_type === 'driving_lesson' && form.student_id && studentCourses.length === 0"
+            class="form-note full"
+            role="status"
+          >
+            Kursant nie ma aktywnego kursu, do którego można przypisać jazdę.
+          </p>
+          <p
+            v-else-if="form.event_type === 'driving_lesson' && studentCourses.length > 1 && !form.course_enrollment_id"
+            class="form-note full"
+            role="status"
+          >
+            Wybierz kategorię kursu. System nie wybiera automatycznie pierwszego ani najnowszego kursu.
+          </p>
+
           <label class="full">
             Instruktor (opcjonalnie)
             <select v-model="form.instructor_id">
@@ -2120,7 +2229,7 @@ function handleError(caught: unknown): void {
             <button
               class="button primary"
               type="submit"
-              :disabled="saving"
+              :disabled="saving || courseLoading || (form.event_type === 'driving_lesson' && Boolean(form.student_id) && !form.course_enrollment_id)"
             >
               {{ saving ? 'Zapisywanie…' : 'Zapisz' }}
             </button>
