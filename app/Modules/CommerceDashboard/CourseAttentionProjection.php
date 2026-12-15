@@ -190,11 +190,9 @@ final class CourseAttentionProjection
                         ->whereNull('a.technical_aborted_at')
                         ->get(['a.status', 'r.passed']);
 
-                    $hasPass = $attempts->contains(static fn (object $attempt): bool =>
-                        $attempt->status === 'passed' && $attempt->passed !== null && (bool) $attempt->passed
+                    $hasPass = $attempts->contains(static fn (object $attempt): bool => $attempt->status === 'passed' && $attempt->passed !== null && (bool) $attempt->passed
                     );
-                    $hasInconsistentTerminal = $attempts->contains(static fn (object $attempt): bool =>
-                        in_array($attempt->status, ['passed', 'failed'], true)
+                    $hasInconsistentTerminal = $attempts->contains(static fn (object $attempt): bool => in_array($attempt->status, ['passed', 'failed'], true)
                         && ($attempt->passed === null
                             || ($attempt->status === 'passed' && ! (bool) $attempt->passed)
                             || ($attempt->status === 'failed' && (bool) $attempt->passed))
