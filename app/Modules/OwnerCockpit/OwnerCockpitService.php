@@ -16,7 +16,7 @@ final class OwnerCockpitService
     public function __construct(private readonly TenantAuthorizer $authorizer) {}
 
     /** @return array<string,mixed> */
-    public function report(string $sessionId, ?string $from, ?string $to): array
+    public function report(string $sessionId, ?string $from, ?string $to, ?string $onlyDomain = null): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
@@ -39,13 +39,13 @@ final class OwnerCockpitService
         $previousTo = $start->subDay();
         $previousFrom = $previousTo->subDays($days - 1);
 
-        return DB::transaction(function () use ($sessionId, $organizationId, $from, $to, $timezone, $start, $end, $previousFrom, $previousTo): array {
+        return DB::transaction(function () use ($sessionId, $organizationId, $from, $to, $timezone, $start, $end, $previousFrom, $previousTo, $onlyDomain): array {
             DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $asOf = CarbonImmutable::now('UTC');
-            $salesAllowed = $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
-            $financeAllowed = $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
-            $capacityAllowed = $this->allowed($sessionId, $organizationId, ['owner_cockpit.capacity.view']);
-            $trainingOutcomesAllowed = $this->allowed($sessionId, $organizationId, ['owner_cockpit.training_outcomes.view']);
+            $salesAllowed = ($onlyDomain === null || $onlyDomain === 'sales') && $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
+            $financeAllowed = ($onlyDomain === null || $onlyDomain === 'finance') && $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
+            $capacityAllowed = ($onlyDomain === null || $onlyDomain === 'capacity') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.capacity.view']);
+            $trainingOutcomesAllowed = ($onlyDomain === null || $onlyDomain === 'training_outcomes') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.training_outcomes.view']);
 
             return [
                 'period' => [
