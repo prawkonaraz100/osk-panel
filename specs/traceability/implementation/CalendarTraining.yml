@@ -349,3 +349,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue week-timeline drag/drop + CalendarLessonEditor.vue
     acceptance_test: resources-calendar.spec.js verifies drag from a weekly timeline lesson to a target slot, target local start/end, and versioned PATCH/ETag
     status: IMPLEMENTED
+
+  - evidence: docs/393-crm-a40-office-accessibility-contract.md#keyboard-operation
+    requirement: calendar creation and daily-plan modal dialogs move focus into the dialog, contain Tab navigation, close on Escape and restore focus to the invoking control; the calendar main landmark has a page heading name
+    domain_data: existing authorized calendar projections and form state only
+    api_use_case: existing calendar.events.list + existing calendar.driving_lessons.create / calendar.events.create
+    permission: existing calendar.view and existing create permissions; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue modal focus lifecycle and calendar main landmark
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A40 calendar creation dialog manages keyboard focus and restores its trigger
+    status: IMPLEMENTED

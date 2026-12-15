@@ -199,3 +199,12 @@ changed_scope:
     ui: DashboardWorkspace formal-document-freshness card with independent retry and aggregate-only metrics
     acceptance_test: PostgreSQL exact canonical freshness, latest approved revision, missing/stale/unavailable states, assigned scope, tenant isolation, read-only lifecycle invariants; Chromium aggregate rendering and isolated retry
     status: IMPLEMENTED
+
+  - evidence: docs/393-crm-a40-office-accessibility-contract.md#responsive-and-zoom-behavior
+    requirement: dashboard main landmark is named by its page heading and dashboard content reflows without page-level horizontal overflow at 320, 360, 640, 768 and 1280 CSS px with visible keyboard focus
+    domain_data: existing tenant-authorized dashboard projections only
+    api_use_case: existing dashboard.get and existing calendar.events.list
+    permission: existing dashboard and calendar visibility scopes; no permission escalation
+    ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A40 dashboard and calendar landmarks reflow without page-level horizontal overflow; tests/Unit/DashboardUiContractTest.php
+    status: IMPLEMENTED

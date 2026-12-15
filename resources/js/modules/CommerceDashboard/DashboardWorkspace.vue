@@ -488,6 +488,7 @@ function messageFor(caught: unknown, fallback: string): string {
 
     <main
       class="workspace dashboard-workspace"
+      aria-labelledby="dashboard-page-title"
     >
       <header
         class="workspace-header dashboard-header"
@@ -498,7 +499,7 @@ function messageFor(caught: unknown, fallback: string): string {
           >
             PrawkoNaRaz · OSK
           </div>
-          <h1>
+          <h1 id="dashboard-page-title">
             Panel główny
           </h1>
           <p>
@@ -1256,6 +1257,27 @@ function messageFor(caught: unknown, fallback: string): string {
 <style scoped>
 .dashboard-workspace {
   width: min(1540px, 100%);
+  min-width: 0;
+}
+
+.dashboard-workspace,
+.dashboard-workspace * {
+  min-width: 0;
+}
+
+.dashboard-workspace :is(h1, h2, p, a, button, strong, span, time) {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-workspace :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+  scroll-margin-block: 96px;
+}
+
+.dashboard-workspace [role="status"],
+.dashboard-workspace [role="alert"] {
+  overflow-wrap: anywhere;
 }
 
 .dashboard-header {
@@ -1567,6 +1589,8 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 
 @media (max-width: 720px) {
+  .dashboard-workspace { padding-inline: 12px; }
+  .dashboard-card, .metric-card, .sales-work-queue-card, .activity-card, .calendar-card { padding: 16px; }
   .dashboard-card-head,
   .dashboard-calendar-toolbar {
     align-items: stretch;
