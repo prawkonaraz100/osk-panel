@@ -9,6 +9,7 @@ import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEd
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
+import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 
@@ -697,9 +698,9 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
 
 function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
   event.preventDefault()
-  const id = draggedLessonSourceId.value
-    || event.dataTransfer?.getData('application/x-osk-training-session')
+  const id = event.dataTransfer?.getData('application/x-osk-training-session')
     || event.dataTransfer?.getData('text/plain')
+    || draggedLessonSourceId.value
   draggedLessonSourceId.value = null
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
@@ -1689,7 +1690,7 @@ function handleError(caught: unknown): void {
               :class="{ today: day.today }"
               @dragenter.prevent
               @dragover.prevent="allowLessonDrop"
-              @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
+              @drop="dropVehicleLesson($event, day.key, vehicle.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
@@ -1890,6 +1891,11 @@ function handleError(caught: unknown): void {
               <strong>{{ person.first_name }} {{ person.last_name }}</strong>
               <span>Grafik tygodniowy</span>
             </header>
+            <InstructorAvailabilityOverlay
+              :instructor-id="person.id"
+              :days="weekDays"
+              :organization-timezone="organizationTimezone"
+            />
             <section
               v-for="day in person.days"
               :key="day.key"
@@ -2914,9 +2920,17 @@ function handleError(caught: unknown): void {
 }
 
 .instructor-week-item-trigger {
-  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  cursor: grab;
   font: inherit;
 }
+
+.instructor-week-item-trigger:active {
+  cursor: grabbing;
+}
+
 
 .instructor-week-edit {
   min-height: 44px;

@@ -322,3 +322,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue + CalendarLessonEditor.vue
     acceptance_test: resources-calendar.spec.js verifies vehicle/day drag target, selected vehicle, OSK-local time, If-Match/ETag, and keyboard/touch action
     status: IMPLEMENTED
+
+  - evidence: docs/271-calendar-instructor-availability-overlay.md
+    requirement: authorized office users can inspect each selected instructor's recurring weekly working windows and date-specific absences alongside the instructor week planner, without treating the template as guaranteed resource availability
+    domain_data: organization_settings.preferences.instructor_weekly_templates + organization_settings.preferences.instructor_absences + organizations.timezone
+    api_use_case: existing instructor weekly-template and absences GET projections
+    permission: existing availability scope authorizer and tenant-scoped instructor read; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/InstructorAvailabilityOverlay.vue mounted in CalendarWorkspace instructor week columns; read-only
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js instructor weekly planner overlays saved working hours and absences for each day
+    status: IMPLEMENTED

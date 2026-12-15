@@ -202,6 +202,19 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
+async function dragLessonToDay(source, targetDay) {
+  const targetBounds = await targetDay.boundingBox()
+  expect(targetBounds).not.toBeNull()
+  // The day header contains an interactive quick-add button. Drop in the
+  // lower, empty part of the day instead of its center, with intermediate
+  // pointer moves so Chromium performs the native HTML drag sequence.
+  await source.dragTo(targetDay, {
+    sourcePosition: { x: 12, y: 12 },
+    targetPosition: { x: targetBounds.width / 2, y: targetBounds.height - 12 },
+    steps: 8,
+  })
+}
+
 test('calendar creates a complete weekly series of practical driving lessons from the real UI', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-recurring-series')
   await page.getByTestId('open-recurring-series').click()
@@ -1795,6 +1808,47 @@ test('weekly instructor planner groups lessons by instructor and starts a prefil
 })
 
 
+test('instructor weekly planner overlays saved working hours and absences for each day', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'instructor-availability-overlay')
+  await page.clock.setFixedTime(new Date('2026-09-15T07:00:00Z'))
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  await panel.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+  const template = page.getByTestId('weekly-template-editor')
+  await template.getByLabel('Instruktor grafiku').selectOption(fixture.instructor.id)
+  await template.getByRole('button', { name: 'Dodaj przedział' }).click()
+  const working = template.getByTestId('weekly-interval')
+  await working.getByLabel('Dzień tygodnia').selectOption('2')
+  await working.getByLabel('Od', { exact: true }).fill('09:00')
+  await working.getByLabel('Do', { exact: true }).fill('12:00')
+  const templateSaved = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', 'PUT')
+  await template.getByRole('button', { name: 'Zapisz grafik' }).click()
+  expect((await templateSaved).status()).toBe(200)
+
+  await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+  const absence = page.getByTestId('instructor-absence-editor')
+  await absence.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+  await absence.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+  const interval = absence.getByTestId('absence-interval')
+  await interval.getByLabel('Początek nieobecności').fill('2026-09-15T10:00')
+  await interval.getByLabel('Koniec nieobecności').fill('2026-09-15T11:00')
+  page.once('dialog', dialog => dialog.accept())
+  const absenceSaved = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences', 'PUT')
+  await absence.getByRole('button', { name: 'Zapisz nieobecności' }).click()
+  expect((await absenceSaved).status()).toBe(200)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+  const column = page.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+  const overlay = column.getByTestId('instructor-availability-overlay')
+  await expect(overlay).toBeVisible()
+  const tuesday = overlay.locator('[data-overlay-day="2026-09-15"]')
+  await expect(tuesday).toContainText('09:00–12:00')
+  await expect(tuesday).toContainText('Nieobecny 10:00–11:00')
+  await expect(overlay).toContainText('Poza grafikiem')
+})
+
 test('instructor planner drag-reschedules a planned lesson with versioned conflict validation and copies without history', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-drag-edit-copy')
   const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia', '10:00')
@@ -1805,7 +1859,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetDay = column.locator('.instructor-week-day').nth(2)
-  await source.dragTo(targetDay)
+  await dragLessonToDay(source, targetDay)
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
@@ -1863,7 +1917,7 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
   const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
-  await source.dragTo(targetDay)
+  await dragLessonToDay(source, targetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')

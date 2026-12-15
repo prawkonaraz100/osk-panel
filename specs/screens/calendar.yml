@@ -561,3 +561,14 @@ resource_availability_preflight_own_product:
     - concurrent_changes_may_invalidate_preview
   authority: existing_transactional_schedule_claims_and_postgresql_exclusion_constraints
   acceptance: chromium_resource_preflight_preview_without_mutation
+
+instructor_week_availability_overlay:
+  source:
+    weekly_template: GET /api/v1/instructors/{id}/weekly-template
+    absences: GET /api/v1/instructors/{id}/absences
+  display: seven_day_local_week_grid_per_instructor
+  timezone: active_organization_iana
+  absence_intervals_split_at_local_day_boundaries: true
+  read_only: true
+  error_state: explicit_not_empty_data
+  doc: docs/271-calendar-instructor-availability-overlay.md
