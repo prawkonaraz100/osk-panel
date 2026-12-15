@@ -1736,6 +1736,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             Otwórz profil kursanta
           </a>
           <a
+            v-if="selected.converted_student_id && can('students.view') && can('students.edit')"
+            :href="'/kursanci/' + selected.converted_student_id + '?edit_student=1'"
+          >
+            Uzupełnij dane formalne
+          </a>
+          <a
             v-if="selected.converted_student_id && convertedCategoryCode && can('students.view') && can('courses.create')"
             :href="'/kursanci/' + selected.converted_student_id + '?create_course=1&driving_category_code=' + encodeURIComponent(convertedCategoryCode)"
           >
