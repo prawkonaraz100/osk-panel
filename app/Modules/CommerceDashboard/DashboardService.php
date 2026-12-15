@@ -17,6 +17,7 @@ final class DashboardService
         private readonly ActivityNotificationService $activityNotifications,
         private readonly CalendarEventService $calendar,
         private readonly CourseAttentionProjection $courseAttention,
+        private readonly FormalDocumentFreshnessProjection $formalDocumentFreshness,
     ) {}
 
     /** @return array<string,mixed> */
@@ -27,6 +28,7 @@ final class DashboardService
 
         $asOf = CarbonImmutable::now('UTC');
         $projection = $this->courseAttention->get($sessionId, $organizationId, $asOf);
+        $formalFreshness = $this->formalDocumentFreshness->get($sessionId, $organizationId, $asOf);
 
         $dashboard = [
             'licenses' => $this->licenseSummary($organizationId),
@@ -37,6 +39,9 @@ final class DashboardService
 
         if ($projection !== null) {
             $dashboard['course_attention'] = $projection;
+        }
+        if ($formalFreshness !== null) {
+            $dashboard['formal_document_freshness'] = $formalFreshness;
         }
 
         return $dashboard;
