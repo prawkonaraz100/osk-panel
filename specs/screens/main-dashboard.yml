@@ -151,3 +151,17 @@ remaining_gaps:
   - activity_feed_pagination_or_lazy_loading
   - role_based_widget_visibility
   - empty_error_loading_states
+
+
+planned_extensions:
+  A23_1_office_course_attention:
+    status: CONTRACTED_NOT_IMPLEMENTED
+    doc: docs/389-crm-office-course-attention-a23-1-contract.md
+    api: GET /api/v1/dashboard
+    metrics: [no_upcoming_practical_lesson, unfinished_past_sessions, no_confirmed_attendance, exam_requirements_outstanding, requirements_profile_needs_review]
+    permissions: [students.view, courses.view, exams.view, training_sessions.view]
+    aggregate_only: true
+    no_new_endpoint_or_persistence: true
+    default_deny: true
+    auto_grant: false
+    deferred: [formal_document_freshness, receivables_warnings, escalation, automated_follow_up]
