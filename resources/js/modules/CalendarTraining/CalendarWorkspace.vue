@@ -9,6 +9,7 @@ import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEd
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
+import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 
@@ -1890,6 +1891,11 @@ function handleError(caught: unknown): void {
               <strong>{{ person.first_name }} {{ person.last_name }}</strong>
               <span>Grafik tygodniowy</span>
             </header>
+            <InstructorAvailabilityOverlay
+              :instructor-id="person.id"
+              :days="weekDays"
+              :organization-timezone="organizationTimezone"
+            />
             <section
               v-for="day in person.days"
               :key="day.key"
