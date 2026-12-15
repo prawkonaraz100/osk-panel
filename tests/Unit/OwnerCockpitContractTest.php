@@ -43,7 +43,7 @@ final class OwnerCockpitContractTest extends TestCase
 
         foreach ([
             'availability_slots', 'internal_exam_attempts', 'internal_exam_results',
-            'course_attempt_sequence = 1', 'no_comparison_basis', 'excluded_evidence_count',
+            'minimum `course_attempt_sequence` within each exact course and exam-part cohort', 'no_comparison_basis', 'excluded_evidence_count',
             'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view',
             'CRM remains **NIE WYDAWAĆ**', 'A21 remains `BLOCKED_EXTERNAL_EVIDENCE`',
         ] as $required) {
