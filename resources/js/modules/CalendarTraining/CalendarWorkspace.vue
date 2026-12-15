@@ -1649,31 +1649,95 @@ function handleError(caught: unknown): void {
           class="week-timeline-board"
           data-testid="calendar-week-timeline"
         >
-          <section v-for="(day, index) in weekTimelineDays" :key="day.key" class="week-timeline-day" :class="{ today: day.today }" :data-day-key="day.key">
+          <section
+            v-for="(day, index) in weekTimelineDays"
+            :key="day.key"
+            class="week-timeline-day"
+            :class="{ today: day.today }"
+            :data-day-key="day.key"
+          >
             <header class="week-timeline-day-heading">
-              <button type="button" @click="openCreate(day.date)"><span>{{ WEEKDAY_LABELS[index] }}</span><strong>{{ formatDayNumber(day.date) }}</strong></button>
+              <button
+                type="button"
+                @click="openCreate(day.date)"
+              >
+                <span>{{ WEEKDAY_LABELS[index] }}</span>
+                <strong>{{ formatDayNumber(day.date) }}</strong>
+              </button>
               <small>{{ Math.round(day.timeline.durationMinutes / 60) }} h</small>
             </header>
-            <div v-if="day.timeline.allDay.length" class="week-timeline-all-day" aria-label="Wpisy całodniowe">
-              <span v-for="item in day.timeline.allDay" :key="item.id" :class="typeClass(item)">{{ eventLabel(item) }}</span>
+            <div
+              v-if="day.timeline.allDay.length"
+              class="week-timeline-all-day"
+              aria-label="Wpisy całodniowe"
+            >
+              <span
+                v-for="item in day.timeline.allDay"
+                :key="item.id"
+                :class="typeClass(item)"
+              >{{ eventLabel(item) }}</span>
             </div>
             <div class="week-timeline-scroll">
-              <div class="week-timeline-canvas" :style="{ height: day.canvasHeight + 'px' }">
-                <div v-for="tick in day.timeline.ticks" :key="tick.key" class="day-timeline-row" :style="{ top: (tick.elapsedMinutes / day.timeline.durationMinutes * 100) + '%' }">
+              <div
+                class="week-timeline-canvas"
+                :style="{ height: day.canvasHeight + 'px' }"
+              >
+                <div
+                  v-for="tick in day.timeline.ticks"
+                  :key="tick.key"
+                  class="day-timeline-row"
+                  :style="{ top: (tick.elapsedMinutes / day.timeline.durationMinutes * 100) + '%' }"
+                >
                   <span class="day-timeline-time">{{ tick.label }}</span>
-                  <button class="day-timeline-slot" type="button" :disabled="tick.ambiguous" :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label" :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label" @click="openWeekTimelineSlot(day.key, tick)" />
+                  <button
+                    class="day-timeline-slot"
+                    type="button"
+                    :disabled="tick.ambiguous"
+                    :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
+                    :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label"
+                    @click="openWeekTimelineSlot(day.key, tick)"
+                  />
                 </div>
                 <div class="day-timeline-events">
-                  <article v-for="position in day.timeline.timed" :key="position.event.id" class="day-timeline-event" :class="typeClass(position.event)" :style="{ top: position.top + '%', height: position.height + '%', left: position.left + '%', width: position.width + '%' }">
-                    <button class="day-timeline-event-trigger" type="button" @click="isFormalLesson(position.event) ? openLesson(position.event) : openCreate(day.date)">
-                      <strong>{{ eventLabel(position.event) }}</strong><span>{{ position.startLabel }}–{{ position.endLabel }}</span><small>{{ eventDetails(position.event) }}</small>
+                  <article
+                    v-for="position in day.timeline.timed"
+                    :key="position.event.id"
+                    class="day-timeline-event"
+                    :class="typeClass(position.event)"
+                    :style="{
+                      top: position.top + '%',
+                      height: position.height + '%',
+                      left: position.left + '%',
+                      width: position.width + '%',
+                    }"
+                  >
+                    <button
+                      class="day-timeline-event-trigger"
+                      type="button"
+                      @click="isFormalLesson(position.event) ? openLesson(position.event) : openCreate(day.date)"
+                    >
+                      <strong>{{ eventLabel(position.event) }}</strong>
+                      <span>{{ position.startLabel }}–{{ position.endLabel }}</span>
+                      <small>{{ eventDetails(position.event) }}</small>
                     </button>
-                    <button v-if="isFormalLesson(position.event)" class="lesson-action" type="button" @click="openLesson(position.event)">Szczegóły jazdy</button>
+                    <button
+                      v-if="isFormalLesson(position.event)"
+                      class="lesson-action"
+                      type="button"
+                      @click="openLesson(position.event)"
+                    >
+                      Szczegóły jazdy
+                    </button>
                   </article>
                 </div>
               </div>
             </div>
-            <p v-if="day.timeline.timed.length === 0 && day.timeline.allDay.length === 0" class="week-timeline-empty">Brak wpisów</p>
+            <p
+              v-if="day.timeline.timed.length === 0 && day.timeline.allDay.length === 0"
+              class="week-timeline-empty"
+            >
+              Brak wpisów
+            </p>
           </section>
         </div>
 
