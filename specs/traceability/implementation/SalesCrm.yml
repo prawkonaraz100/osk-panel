@@ -749,3 +749,11 @@ changed_scope:
     ui: SalesCrmWorkspace conversion panel requires explicit active-category confirmation and exposes a permission-gated handoff link; StudentCourseWorkspace validates the category remains active and preselects it in the existing course form
     acceptance_test: SalesCrmLeadsApiCoreTest covers missing/invalid confirmation, preservation and explicit changed category; Chromium verifies conversion, original category preservation, handoff URL and preselected CourseEnrollment category
     status: IMPLEMENTED
+  - evidence: docs/370-crm-course-finance-continuity-a03.md + tests/Browser/specs/sales-crm.spec.js + resources/js/modules/StudentsCourses/StudentFinancePanel.vue + app/Modules/StudentsCourses + app/Modules/StudentFinance
+    requirement: A converted lead remains one Student while supporting multiple independent CourseEnrollment records across categories; each course retains its own instructor/category and finance charges/payments, training-hour ledger, and formal-document scope without leaking state between courses
+    domain_data: existing students + course_enrollments + student_charges + student_payments + training_sessions/hour ledger + formal_training_documents; no new persisted data
+    api_use_case: POST /api/v1/students/{studentId}/course-enrollments; POST /api/v1/students/{studentId}/charges; POST /api/v1/students/{studentId}/payments; GET /api/v1/course-enrollments/{courseId}/training-hours; GET /api/v1/course-enrollments/{courseId}/formal-documents
+    permission: existing students.view/edit, courses.create, student_finance.view/manage, training_sessions.view/manage and formal_documents.view/manage grants; organization-scoped and default-deny unchanged
+    ui: canonical converted-student profile creates B and C enrollments; finance panel binds charges to the selected course; existing training and formal-document workspaces remain course-scoped
+    acceptance_test: Chromium sales-crm.spec.js converts one lead, creates one student with B and C courses, records a partial payment only against B, verifies separate B/C charge balances and persisted course IDs, completes theory/practical attendance only for B, verifies C training ledger remains zero, and generates/downloads the formal training card for B
+    status: IMPLEMENTED

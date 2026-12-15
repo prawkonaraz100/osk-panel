@@ -1467,6 +1467,8 @@ final class CourseEnrollmentService
             'driving_category_code' => is_string($categoryCode) ? $categoryCode : '',
             'pkk_reference_masked' => $pkk === null ? null : $this->maskedPkk((string) $pkk->pkk_number_ciphertext),
             'started_at' => (string) ($data['started_at'] ?? ''),
+            'completed_at' => ($data['completed_at'] ?? null) === null ? null : (string) $data['completed_at'],
+            'interrupted_at' => ($data['interrupted_at'] ?? null) === null ? null : (string) $data['interrupted_at'],
             'initial_cost' => $this->studentFinance->courseCostProjection($organizationId, $courseId),
             'declared_theory_minutes' => (int) ($data['declared_theory_minutes'] ?? 0),
             'declared_practical_minutes' => (int) ($data['declared_practical_minutes'] ?? 0),

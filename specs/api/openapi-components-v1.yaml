@@ -641,6 +641,8 @@ components:
         driving_category_code: { type: string }
         pkk_reference_masked: { type: [string, 'null'] }
         started_at: { type: string, format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+        interrupted_at: { type: [string, 'null'], format: date-time }
         initial_cost:
           anyOf: [{ $ref: '#/components/schemas/Money' }, { type: 'null' }]
           description: Optional create-time Student Finance side effect. CourseEnrollment remains a projection only and is not the financial source of truth.

@@ -1550,6 +1550,10 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   const coursePath = '/api/v1/course-enrollments/' + courseId
   await page.getByRole('tab', { name: 'Sesje teorii', exact: true }).click()
   const panel = page.getByTestId('theory-sessions-panel')
+  // With multiple courses, the panel defaults to the first active course;
+  // select the intended B enrollment before creating its theory session.
+  await panel.getByLabel('Kurs').selectOption(courseId)
+  await expect(panel.getByLabel('Kurs')).toHaveValue(courseId)
   await panel.getByRole('button', { name: 'Zaplanuj sesję teorii', exact: true }).click()
   const form = panel.getByTestId('theory-plan')
   await expect(form.getByLabel('Instruktor sesji')).toHaveValue(instructor.id)
@@ -1581,6 +1585,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   await lessonDialog.getByLabel('Godzina *').fill('10:00')
   await lessonDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
   await lessonDialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
+  await lessonDialog.getByLabel('Kurs *').selectOption(courseId)
   await lessonDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(instructor.id)
   await lessonDialog.getByLabel('Pojazd (opcjonalnie)').selectOption(vehicle.id)
   await lessonDialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(vehicle.location_ids[0])
@@ -1589,6 +1594,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   const lessonResponse = await lessonPending
   expect(lessonResponse.status()).toBe(201)
   expect(lessonResponse.request().headers()['idempotency-key']).toBeTruthy()
+  expect(lessonResponse.request().postDataJSON()).toMatchObject({ student_id: studentId, course_enrollment_id: courseId })
   const lesson = await lessonResponse.json()
   expect(lesson).toMatchObject({
     event_type: 'driving_lesson',
@@ -1627,16 +1633,24 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   await expect(page.getByRole('heading', { name: 'Dokumenty formalne' })).toBeVisible()
 
 
+  const formalPanel = page.locator('.formal-documents-panel')
+  const formalCourse = formalPanel.getByLabel('Kurs')
   const listPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents'
-  const list = responseFor(page, listPath)
   const previewPath = '/api/v1/course-enrollments/' + courseId + '/formal-documents/preview'
+  const list = responseFor(page, listPath)
   const preview = page.waitForResponse(response => {
     const url = new URL(response.url())
     return url.pathname === previewPath
       && response.request().method() === 'GET'
       && url.searchParams.get('document_type') === 'training_record_card'
   })
-  await page.getByRole('button', { name: 'Odśwież status' }).click()
+  // The formal-document panel has its own course selector. Do not rely on
+  // whichever enrollment happened to be first in the profile projection.
+  if (await formalCourse.inputValue() !== courseId) {
+    await formalCourse.selectOption(courseId)
+  } else {
+    await formalPanel.getByRole('button', { name: 'Odśwież status' }).click()
+  }
   expect((await list).status()).toBe(200)
   const previewResponse = await preview
   expect(previewResponse.status()).toBe(200)
@@ -1689,6 +1703,7 @@ test('office records contact, completes a task and opens the converted student p
   await staff.getByLabel('Nazwisko *').fill('Instruktor')
   await staff.locator('input[type="checkbox"][value="Instructor"]').check()
   await staff.getByRole('checkbox', { name: 'B', exact: true }).check()
+  await staff.getByRole('checkbox', { name: 'C', exact: true }).check()
   await staff.getByRole('checkbox', { name: 'Oddział CRM', exact: true }).check()
   const staffCreated = responseFor(page, '/api/v1/staff', 'POST')
   await staff.getByRole('button', { name: 'Zapisz', exact: true }).click()
@@ -1761,6 +1776,30 @@ test('office records contact, completes a task and opens the converted student p
   })
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.course-row')).toHaveCount(1)
+
+  // A single converted student may hold multiple independent courses. Keep the
+  // second category on the same instructor so the test exercises the canonical
+  // enrollment path rather than a fixture-only shortcut.
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await dialog.getByLabel('Rodzaj *').selectOption('basic')
+  await dialog.getByLabel('Kategoria *').selectOption('C')
+  await dialog.getByLabel(/^PKK \*/).fill('BROWSER-CRM-PKK-7815')
+  await dialog.getByLabel('Data i godzina rozpoczęcia *').fill('2026-09-12T10:00')
+  await dialog.getByLabel(/^Godzin teorii/).fill('30')
+  await dialog.getByLabel(/^Godzin praktyki/).fill('30')
+  await dialog.getByLabel('Instruktor *').selectOption(instructor.id)
+  const secondEnrollment = responseFor(page, studentPath + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const secondCourseResponse = await secondEnrollment
+  expect(secondCourseResponse.status()).toBe(201)
+  const secondCourse = await secondCourseResponse.json()
+  expect(secondCourse).toMatchObject({
+    student_id: studentId, driving_category_code: 'C', lead_instructor_id: instructor.id,
+    declared_theory_minutes: 1350, declared_practical_minutes: 1800,
+  })
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('.course-row')).toHaveCount(2)
+
   await page.getByRole('button', { name: 'Dodaj należność' }).click()
   await dialog.getByLabel('Tytuł *').fill('Kurs biurowy B')
   await dialog.getByLabel('Kwota *').fill('2500,00')
@@ -1772,7 +1811,22 @@ test('office records contact, completes a task and opens the converted student p
   expect(chargeResponse.status()).toBe(201)
   const charge = await chargeResponse.json()
   expect(charge).toMatchObject({ student_id: studentId, course_enrollment_id: course.id })
+
+  await page.getByRole('button', { name: 'Dodaj należność' }).click()
+  await dialog.getByLabel('Tytuł *').fill('Kurs biurowy C')
+  await dialog.getByLabel('Kwota *').fill('1800,00')
+  await dialog.getByLabel('Termin płatności').fill('2099-12-31')
+  await dialog.getByLabel('Powiązany kurs').selectOption(secondCourse.id)
+  const chargedSecond = responseFor(page, studentPath + '/charges', 'POST')
+  await dialog.getByRole('button', { name: 'Dodaj należność' }).click()
+  const secondChargeResponse = await chargedSecond
+  expect(secondChargeResponse.status()).toBe(201)
+  const secondCharge = await secondChargeResponse.json()
+  expect(secondCharge).toMatchObject({ student_id: studentId, course_enrollment_id: secondCourse.id })
   const row = page.getByRole('row').filter({ hasText: 'Kurs biurowy B' })
+  const secondRow = page.getByRole('row').filter({ hasText: 'Kurs biurowy C' })
+  await expect(secondRow).toContainText('Kurs kat. C')
+  await expect(secondRow).toContainText('Do zapłaty')
   await row.getByRole('button', { name: 'Dodaj wpłatę' }).click()
   await dialog.getByLabel('Kwota wpłaty *').fill('750,00')
   await dialog.getByLabel('Metoda płatności').selectOption('bank_transfer')
@@ -1783,11 +1837,27 @@ test('office records contact, completes a task and opens the converted student p
   expect(await paid.json()).toMatchObject({ student_id: studentId, charge_id: charge.id })
   await expect(row).toContainText('Częściowo opłacona')
   await page.reload()
-  await expect(page.locator('.course-row')).toHaveCount(1)
+  await expect(page.locator('.course-row')).toHaveCount(2)
   await expect(row).toHaveCount(1)
+  await expect(row).toContainText('Kurs kat. B')
   await expect(row).toContainText('Częściowo opłacona')
-  await expect(page.locator('.finance-summary-grid')).toContainText('1750,00 zł')
+  await expect(secondRow).toContainText('Kurs kat. C')
+  await expect(secondRow).toContainText('Do zapłaty')
+  await expect(page.locator('.finance-summary-grid')).toContainText('3550,00 zł')
   await verifyOfficeTraining(page, studentId, course.id, instructor, vehicle)
+  const secondCourseHoursResponse = await page.request.get('/api/v1/course-enrollments/' + secondCourse.id + '/training-hours')
+  expect(secondCourseHoursResponse.status()).toBe(200)
+  expect((await secondCourseHoursResponse.json()).current_osk).toEqual({ theory_minutes: 0, practical_minutes: 0 })
+  const firstCourseHoursResponse = await page.request.get('/api/v1/course-enrollments/' + course.id + '/training-hours')
+  expect(firstCourseHoursResponse.status()).toBe(200)
+  expect((await firstCourseHoursResponse.json()).current_osk).toEqual({ theory_minutes: 45, practical_minutes: 60 })
+  const persistedChargesResponse = await page.request.get(studentPath + '/charges')
+  expect(persistedChargesResponse.status()).toBe(200)
+  const persistedCharges = await persistedChargesResponse.json()
+  expect(persistedCharges).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: charge.id, course_enrollment_id: course.id }),
+    expect.objectContaining({ id: secondCharge.id, course_enrollment_id: secondCourse.id }),
+  ]))
 
   await page.goto('/sprzedaz')
   const convertedLead = page.getByRole('region', { name: 'Lista leadów' })
@@ -1813,6 +1883,7 @@ test('office records contact, completes a task and opens the converted student p
   const generator = page.getByTestId('driving-schedule-proposals')
   await expect(generator).toBeVisible()
   await expect(generator.getByLabel('Kursant')).toHaveValue(studentId)
+  await generator.getByLabel('Aktywny kurs').selectOption(course.id)
   await expect(generator.getByLabel('Aktywny kurs')).toHaveValue(course.id)
   expect(scheduleWrites).toEqual([])
 })
