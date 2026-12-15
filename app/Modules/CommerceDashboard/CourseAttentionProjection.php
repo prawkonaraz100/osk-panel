@@ -96,7 +96,7 @@ final class CourseAttentionProjection
                 ->where('ts.session_type', 'practical')
                 ->where('ts.status', 'planned')
                 ->whereNull('ts.cancelled_at')
-                ->where('ts.starts_at', '>=', $asOf->toDateTimeString());
+                ->where('ts.starts_at', '>=', $asOf->toIso8601String());
 
             $pastPlanned = DB::table('training_sessions as ts')
                 ->whereColumn('ts.course_enrollment_id', 'c.id')
