@@ -623,7 +623,10 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
               Otwórz finanse kursantów
             </a>
           </div>
-          <p v-if="receivablesLoading" role="status">
+          <p
+            v-if="receivablesLoading"
+            role="status"
+          >
             Odświeżanie należności…
           </p>
           <p class="cockpit-disclaimer">
@@ -658,7 +661,10 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
             <div>
               <h3>Struktura należności</h3>
               <ul>
-                <li v-for="bucket in receivableBuckets" :key="bucket.key">
+                <li
+                  v-for="bucket in receivableBuckets"
+                  :key="bucket.key"
+                >
                   {{ bucket.label }}
                   <strong>
                     {{ money(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor) }}
@@ -670,7 +676,10 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
             <div>
               <h3>Zmiana względem poprzedniego okresu</h3>
               <ul>
-                <li v-for="bucket in receivableBuckets" :key="'delta-' + bucket.key">
+                <li
+                  v-for="bucket in receivableBuckets"
+                  :key="'delta-' + bucket.key"
+                >
                   {{ bucket.label }}
                   <strong>
                     {{ money(delta(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor, report.receivables?.comparison?.buckets?.[bucket.key]?.amount_minor)) }} ·
