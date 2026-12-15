@@ -44,6 +44,8 @@ final class OwnerCockpitService
             $asOf = CarbonImmutable::now('UTC');
             $salesAllowed = $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
             $financeAllowed = $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
+            $capacityAllowed = $this->allowed($sessionId, $organizationId, ['owner_cockpit.capacity.view']);
+            $trainingOutcomesAllowed = $this->allowed($sessionId, $organizationId, ['owner_cockpit.training_outcomes.view']);
 
             return [
                 'period' => [
@@ -61,6 +63,16 @@ final class OwnerCockpitService
                     'available' => true,
                     'current' => $this->financePeriod($organizationId, $start, $end),
                     'comparison' => $this->financePeriod($organizationId, $previousFrom, $previousTo),
+                ]) : null,
+                'capacity' => $capacityAllowed ? $this->safeDomain(fn (): array => [
+                    'available' => true,
+                    'current' => $this->capacityPeriod($organizationId, $start, $end, $timezone),
+                    'comparison' => $this->capacityPeriod($organizationId, $previousFrom, $previousTo, $timezone),
+                ]) : null,
+                'training_outcomes' => $trainingOutcomesAllowed ? $this->safeDomain(fn (): array => [
+                    'available' => true,
+                    'current' => $this->trainingOutcomesPeriod($organizationId, $start, $end),
+                    'comparison' => $this->trainingOutcomesPeriod($organizationId, $previousFrom, $previousTo),
                 ]) : null,
             ];
         });
@@ -146,6 +158,99 @@ final class OwnerCockpitService
             'conversion_denominator' => $acquired,
             'by_source' => $bySource,
             'by_category' => $byCategory,
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function capacityPeriod(string $organizationId, CarbonImmutable $from, CarbonImmutable $to, string $timezone): array
+    {
+        if (! Schema::hasTable('availability_slots')) {
+            return ['available' => false, 'reason' => 'source_unavailable'];
+        }
+
+        $startUtc = $from->startOfDay()->utc();
+        $endUtc = $to->addDay()->startOfDay()->utc();
+        $aggregate = static function (string $resourceColumn) use ($organizationId, $startUtc, $endUtc): array {
+            $row = DB::table('availability_slots')
+                ->where('organization_id', $organizationId)
+                ->whereNotNull($resourceColumn)
+                ->whereIn('status', ['available', 'booked'])
+                ->where('starts_at', '<', $endUtc)
+                ->where('ends_at', '>', $startUtc)
+                ->selectRaw("COALESCE(SUM(EXTRACT(EPOCH FROM (LEAST(ends_at, ?) - GREATEST(starts_at, ?))) / 60), 0) AS denominator_minutes", [$endUtc, $startUtc])
+                ->selectRaw("COALESCE(SUM(CASE WHEN status = 'booked' THEN EXTRACT(EPOCH FROM (LEAST(ends_at, ?) - GREATEST(starts_at, ?))) / 60 ELSE 0 END), 0) AS numerator_minutes", [$endUtc, $startUtc])
+                ->first();
+            $denominator = (float) ($row->denominator_minutes ?? 0);
+            $numerator = (float) ($row->numerator_minutes ?? 0);
+
+            return [
+                'numerator_minutes' => (int) round($numerator),
+                'denominator_minutes' => (int) round($denominator),
+                'occupancy_percent' => $denominator <= 0 ? null : round(100 * $numerator / $denominator, 2),
+                'state' => $denominator <= 0 ? 'no_comparison_basis' : 'available',
+            ];
+        };
+
+        return [
+            'available' => true,
+            'timezone' => $timezone,
+            'instructor_slots' => $aggregate('instructor_id'),
+            'vehicle_slots' => $aggregate('vehicle_id'),
+            'definition' => 'Occupancy of recorded availability slots only; excludes unpublished working patterns, unrecorded work and sessions without an availability slot.',
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function trainingOutcomesPeriod(string $organizationId, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        if (! Schema::hasTable('internal_exam_attempts') || ! Schema::hasTable('internal_exam_results')) {
+            return ['available' => false, 'reason' => 'source_unavailable'];
+        }
+
+        $startUtc = $from->startOfDay()->utc();
+        $endUtc = $to->addDay()->startOfDay()->utc();
+        $cohort = DB::table('internal_exam_attempts as a')
+            ->where('a.organization_id', $organizationId)
+            ->whereNotNull('a.finished_at')
+            ->where('a.finished_at', '>=', $startUtc)
+            ->where('a.finished_at', '<', $endUtc);
+
+        $valid = (clone $cohort)->join('internal_exam_results as r', function ($join): void {
+            $join->on('r.organization_id', '=', 'a.organization_id')
+                ->on('r.internal_exam_attempt_id', '=', 'a.id');
+        })->whereIn('a.status', ['passed', 'failed']);
+
+        $first = (clone $valid)->where('a.course_attempt_sequence', 1);
+        $aggregate = static function ($query): array {
+            $rows = (clone $query)->selectRaw("a.exam_part, dc.code AS category, COUNT(*) AS denominator, COUNT(*) FILTER (WHERE r.passed = TRUE) AS passed")
+                ->leftJoin('driving_categories as dc', 'dc.id', '=', 'a.driving_category_id')
+                ->groupBy('a.exam_part', 'dc.code')->orderBy('a.exam_part')->orderBy('dc.code')->get();
+
+            return $rows->map(static function ($row): array {
+                $denominator = (int) $row->denominator;
+                $passed = (int) $row->passed;
+
+                return [
+                    'exam_part' => (string) $row->exam_part,
+                    'category' => $row->category,
+                    'passed' => $passed,
+                    'failed' => $denominator - $passed,
+                    'denominator' => $denominator,
+                    'pass_rate_percent' => $denominator === 0 ? null : round(100 * $passed / $denominator, 2),
+                    'state' => $denominator === 0 ? 'no_comparison_basis' : 'available',
+                ];
+            })->all();
+        };
+
+        $validCount = (clone $valid)->count('a.id');
+        $allCount = (clone $cohort)->count('a.id');
+
+        return [
+            'available' => true,
+            'first_attempts' => $aggregate($first),
+            'all_valid_attempts' => $aggregate($valid),
+            'excluded_evidence_count' => max(0, $allCount - $validCount),
+            'definition' => 'Attempt-level rates use immutable internal_exam_results for terminal passed/failed attempts. First attempts use course_attempt_sequence = 1. Excluded evidence is not treated as failure.',
         ];
     }
 
