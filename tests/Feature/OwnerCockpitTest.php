@@ -62,8 +62,11 @@ final class OwnerCockpitTest extends TestCase
             self::assertSame(1, $report['sales']['current']['acquired']);
             self::assertSame(1, $report['sales']['current']['stages']['qualified']);
             self::assertSame(0, $report['sales']['current']['converted']);
-            self::assertSame(0, $report['sales']['current']['conversion_rate_percent']);
+            self::assertSame(0.0, $report['sales']['current']['conversion_rate_percent']);
             self::assertNull($report['finance']);
+            $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28')
+                ->assertOk()->assertJsonPath('sales.current.acquired', 1)->assertJsonPath('finance', null);
 
             FoundationSchema::grant($actor['membership_id'], 'student_finance.view', ['organization']);
             FoundationSchema::grant($actor['membership_id'], 'organization_expenses.view', ['organization']);
