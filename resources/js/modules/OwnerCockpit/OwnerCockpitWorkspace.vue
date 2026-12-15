@@ -17,7 +17,16 @@ const salesAvailable = computed(() => report.value?.sales?.available === true &&
 const financeAvailable = computed(() => report.value?.finance?.available === true && report.value.finance.current?.available === true)
 onMounted(() => { void load() })
 async function load(): Promise<void> {
-  loading.value = true; error.value = ''
+  error.value = ''
+  if ((from.value && !to.value) || (!from.value && to.value)) {
+    error.value = 'Wybierz początek i koniec okresu.'
+    return
+  }
+  if (from.value && to.value && from.value > to.value) {
+    error.value = 'Data początkowa nie może być późniejsza niż końcowa.'
+    return
+  }
+  loading.value = true
   salesLoading.value = report.value?.sales !== null
   financeLoading.value = report.value?.finance !== null
   salesError.value = ''; financeError.value = ''
