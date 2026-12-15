@@ -70,7 +70,13 @@ final class LearnerBookingController
     public function book(Request $request, string $courseId, string $slotId): JsonResponse
     {
         $session = $this->sessionId($request);
-        $actor = $this->scope->requireAuditIdentity($session, $request->session()->getId(), $courseId);
+        try {
+            $actor = $this->scope->requireAuditIdentity($session, $request->session()->getId(), $courseId);
+        } catch (AuthenticationException) {
+            // A revoked learner session must not reveal whether the targeted course or slot exists.
+            // Keep the lower-level service's authentication failure intact for non-HTTP callers.
+            throw ResourceDomainException::notFound();
+        }
         $input = $this->validateFields($request->all(), ['publication_id' => ['required', 'uuid']]);
         $key = trim((string) $request->header('Idempotency-Key'));
         if (! Str::isUuid($key)) {
