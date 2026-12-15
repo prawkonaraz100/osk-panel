@@ -1,0 +1,77 @@
+screen:
+  id: owner_cockpit
+  scope: admin_osk
+  route: /raporty/wlasciciela
+  title: Pulpit właściciela OSK
+  status: PROPOSED
+  confidence: PROPOSED_OWNER_REVIEW
+  current_UI: NOT_IMPLEMENTED
+  canonical_sources:
+    sales: [sales_leads, sales_lead_lifecycle_events]
+    finance: [student_payments, student_charges, organization_expenses]
+  principles:
+    read_only: true
+    tenant_scoped: true
+    independently_authorized_domains: true
+    no_automatic_activation: true
+    no_AI_or_predictive_scoring: true
+  phases:
+    A22_1:
+      included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
+      deferred: [capacity_utilization, exam_outcomes, receivables_aging, forecasts, targets]
+  period:
+    timezone_source: active_organization_iana_timezone
+    dates: inclusive_local_calendar_dates
+    compare: immediately_preceding_equal_number_of_local_calendar_days
+    overlap: forbidden
+    currency: PLN
+  metric_rules:
+    lead_acquisition:
+      source: sales_leads.created_at
+      cohort: distinct_non_archived_leads_created_in_selected_period
+    stage_reach:
+      source: immutable_sales_lead_lifecycle_events
+      count: distinct_leads_per_stage_as_of_report_timestamp
+    conversion:
+      source: explicit_successful_lead_conversion
+      denominator: acquired_cohort_leads_including_zero_conversion
+    received:
+      source: student_payments.paid_at
+      exclude: [reversed_payments, cancelled_charges]
+      meaning: cash_received_not_revenue
+    expenses:
+      source: organization_expenses.incurred_on
+      exclude: [cancelled_expenses]
+      meaning: recorded_expenses_not_complete_accounting_ledger
+    net_cash_flow:
+      formula: received_minus_recorded_expenses
+      not_equivalent_to: [accounting_profit, statutory_financial_statement]
+    zero_denominator:
+      render: no_comparison_basis
+      infinity_or_fabricated_percent: forbidden
+    missing_source:
+      render: unavailable_not_zero
+  permissions:
+    sales: [sales_leads.view, sales_lead_tasks.view]
+    finance: [student_finance.view, organization_expenses.view]
+    auto_grant: false
+    default_deny: true
+  privacy:
+    aggregate_only: true
+    forbidden_fields: [student_names, contact_details, lead_notes, payment_references, raw_identifiers]
+  acceptance:
+    - tenant_isolation_and_current_membership_rechecked_per_domain
+    - DST_short_and_long_local_day_boundaries
+    - equal_length_adjacent_periods
+    - independent_domain_error_and_retry
+    - accessible_empty_loading_and_error_states
+    - no_cross_tenant_aggregate_leakage
+  exclusions:
+    - capacity_or_exam_metrics_without_verified_denominators
+    - receivables_aging_and_forecasts
+    - imports_exports_and_bulk_actions
+    - public_forms_and_external_communications
+    - AI_or_predictive_scoring
+    - PKK_PWPW
+    - production_or_demo_deployment
+    - CRM_activation
