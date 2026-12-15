@@ -567,6 +567,9 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
             $this->assertSame(1, $reminders->run());
             $this->assertSame(0, $reminders->run());
+            // Reminder-window coverage advances the frozen clock; restore the booking baseline
+            // before asserting cancellation against the configured 24-hour cutoff.
+            CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-10-24T10:00:00+02:00'));
             $this->assertSame(1, DB::table('notifications')->where('type', 'learner_booking.reminder')
                 ->where('organization_membership_id', $instructorMembership)
                 ->where('payload->slot_id', $newSlot['id'])->count());
