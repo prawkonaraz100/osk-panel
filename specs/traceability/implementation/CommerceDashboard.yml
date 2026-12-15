@@ -191,3 +191,11 @@ changed_scope:
     ui: DashboardWorkspace shows as-of timestamp, separate available/unavailable counts, independent retry and existing course/calendar navigation; no row-level identifiers
     acceptance_test: PostgreSQL metric semantics, exact UTC boundaries, confirmed attendance, immutable attempt-specific evidence, stale/missing profiles, tenant and assigned-student scope intersection, no-auto-grant denial; Chromium verifies labels, aggregate-only output, timestamp and retry
     status: IMPLEMENTED
+  - evidence: docs/391-crm-owner-cockpit-a23-2-document-freshness-contract.md + app/Modules/CommerceDashboard/FormalDocumentFreshnessProjection.php + app/Modules/FormalDocuments/FormalTrainingDocumentService.php + resources/js/modules/CommerceDashboard/DashboardWorkspace.vue + specs/api/openapi-components-v1.yaml + specs/api/paths/commerce-dashboard.yaml + specs/screens/main-dashboard.yml + tests/Feature/FormalTrainingDocumentRuntimeTest.php + tests/Browser/specs/crm-cross-domain-acceptance.spec.js
+    requirement: A23.2 dashboard reports exact aggregate freshness of the latest approved immutable training_record_card and theory_delivery_journal revisions by comparing each evidence_bundle_hash with the canonical current evidence rebuilt by FormalDocuments; unavailable source evidence is never classified as missing or stale
+    domain_data: course_enrollments + students + formal_training_documents + canonical FormalDocuments evidence sources
+    api_use_case: GET /api/v1/dashboard.formal_document_freshness
+    permission: existing formal_documents.view with current StudentCourseScopeAuthorizer visibility; no new grant or role preset
+    ui: DashboardWorkspace formal-document-freshness card with independent retry and aggregate-only metrics
+    acceptance_test: PostgreSQL exact canonical freshness, latest approved revision, missing/stale/unavailable states, assigned scope, tenant isolation, read-only lifecycle invariants; Chromium aggregate rendering and isolated retry
+    status: IMPLEMENTED
