@@ -14,6 +14,11 @@ type LearnerBookingSettings = {
   effective_enabled: boolean
   global_enabled: boolean
   can_manage: boolean
+  mode: 'office_approval' | 'instant'
+  max_upcoming_bookings: number
+  minimum_booking_notice_hours: number
+  cancellation_cutoff_hours: number
+  reschedule_cutoff_hours: number
 }
 
 type SettingsProjection = {
@@ -133,7 +138,7 @@ const notice = ref('')
 const version = ref(0)
 const email = ref('')
 const acceptedTerms = ref<AcceptedTerm[]>([])
-const learnerBooking = ref<LearnerBookingSettings>({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false })
+const learnerBooking = ref<LearnerBookingSettings>({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, mode: 'office_approval', max_upcoming_bookings: 4, minimum_booking_notice_hours: 12, cancellation_cutoff_hours: 24, reschedule_cutoff_hours: 24 })
 const form = ref<SettingsForm>(emptyForm())
 const loadedForm = ref<SettingsForm>(emptyForm())
 
@@ -309,6 +314,37 @@ async function updateLearnerBooking(): Promise<void> {
     notice.value = nextEnabled
       ? 'Rezerwacje kursantów zostały włączone dla tej szkoły.'
       : 'Rezerwacje kursantów zostały wyłączone dla tej szkoły.'
+  } catch (cause) {
+    error.value = describeError(cause)
+    await loadSettings()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveLearnerBookingPolicy(): Promise<void> {
+  if (!learnerBooking.value.can_manage || !learnerBooking.value.global_enabled || saving.value) return
+  error.value = ''
+  notice.value = ''
+  saving.value = true
+  try {
+    const current = learnerBooking.value
+    const response = await api<{ version: number; learner_booking: LearnerBookingSettings }>('/api/v1/organization/settings', {
+      method: 'PATCH',
+      idempotent: true,
+      headers: { 'If-Match': `"v${version.value}"` },
+      body: JSON.stringify({
+        learner_booking_enabled: current.enabled,
+        learner_booking_mode: current.mode,
+        learner_booking_max_upcoming_bookings: current.max_upcoming_bookings,
+        learner_booking_minimum_booking_notice_hours: current.minimum_booking_notice_hours,
+        learner_booking_cancellation_cutoff_hours: current.cancellation_cutoff_hours,
+        learner_booking_reschedule_cutoff_hours: current.reschedule_cutoff_hours,
+      }),
+    })
+    version.value = response.data.version
+    learnerBooking.value = response.data.learner_booking
+    notice.value = 'Reguły rezerwacji kursantów zostały zapisane.'
   } catch (cause) {
     error.value = describeError(cause)
     await loadSettings()
@@ -561,6 +597,34 @@ onMounted(loadNotificationPreferences)
           >
             {{ saving ? 'Zapisywanie…' : (learnerBooking.enabled ? 'Wyłącz rezerwacje kursantów' : 'Włącz rezerwacje kursantów') }}
           </button>
+          <div class="settings-booking-policy">
+            <label>
+              Tryb rezerwacji
+              <select v-model="learnerBooking.mode" :disabled="saving || !learnerBooking.can_manage">
+                <option value="office_approval">Wniosek do biura — zatwierdzenie przez OSK</option>
+                <option value="instant">Automatyczna rezerwacja — natychmiastowe potwierdzenie</option>
+              </select>
+            </label>
+            <label>
+              Maksymalna liczba przyszłych rezerwacji kursanta
+              <input v-model.number="learnerBooking.max_upcoming_bookings" type="number" min="1" max="12" :disabled="saving || !learnerBooking.can_manage">
+            </label>
+            <label>
+              Minimalne wyprzedzenie rezerwacji (godziny)
+              <input v-model.number="learnerBooking.minimum_booking_notice_hours" type="number" min="0" max="168" :disabled="saving || !learnerBooking.can_manage">
+            </label>
+            <label>
+              Granica anulowania przed jazdą (godziny)
+              <input v-model.number="learnerBooking.cancellation_cutoff_hours" type="number" min="0" max="168" :disabled="saving || !learnerBooking.can_manage">
+            </label>
+            <label>
+              Granica zmiany terminu przed jazdą (godziny)
+              <input v-model.number="learnerBooking.reschedule_cutoff_hours" type="number" min="0" max="168" :disabled="saving || !learnerBooking.can_manage">
+            </label>
+            <button class="button secondary" type="button" :disabled="saving || !learnerBooking.can_manage || !learnerBooking.global_enabled" @click="saveLearnerBookingPolicy">
+              Zapisz reguły rezerwacji
+            </button>
+          </div>
         </section>
 
         <section class="settings-card">

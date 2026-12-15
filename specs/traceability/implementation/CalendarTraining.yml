@@ -287,3 +287,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue mounted in AvailabilityPanel.vue; read-only comparison with explicit non-reservation warning
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar compares published availability across instructors using server-side student resource claims
     status: IMPLEMENTED
+
+  - evidence: docs/266-learner-booking-school-policy-self-service.md
+    requirement: learner can instantly book, reschedule and cancel only within the organization's explicit mode, booking cap, minimum notice and cancellation/reschedule cutoffs; office approval remains the safe default
+    domain_data: organization_settings.preferences.learner_booking + learner_booking_course_bindings + availability_slots + calendar_resource_claims
+    api_use_case: learner.booking.book/reschedule/cancel + organization.settings.update
+    permission: dedicated learner session for own active course; organization.settings.manage for policy changes
+    ui: resources/js/modules/CalendarTraining/LearnerBookingWorkspace.vue + resources/js/modules/OrganizationSettings/SettingsWorkspace.vue
+    acceptance_test: tests/Feature/LearnerBookingScopeCoreTest.php + tests/Browser/specs/learner-booking.spec.js
+    status: IMPLEMENTED

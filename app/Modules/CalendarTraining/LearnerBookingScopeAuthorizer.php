@@ -268,6 +268,7 @@ SQL);
      */
     public function listPublishedSlots(string $sessionId, string $frameworkSessionId, string $courseId): array
     {
+        $actor = $this->requireCourse($sessionId, $frameworkSessionId, $courseId);
         $rows = $this->publishedSlotQuery($sessionId, $frameworkSessionId, $courseId)
             ->distinct()
             ->orderBy('sl.starts_at')
@@ -278,6 +279,7 @@ SQL);
         return [
             'items' => array_values($rows->take(100)->map(fn (\stdClass $row): array => $this->presentPublishedSlot($row))->all()),
             'truncated' => $rows->count() > 100,
+            'policy' => app(LearnerBookingPolicy::class)->forOrganization($actor['organization_id']),
         ];
     }
 

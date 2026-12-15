@@ -9,7 +9,8 @@ type Offer = TimeRange & { publication_id: string; slot_id: string; slot_version
 type Lesson = TimeRange & { id: string }
 type Booking = TimeRange & { id: string; slot_id: string; course_enrollment_id: string; slot_version: number; status: string; created_at: string }
 type BookingPage = { items: Booking[]; next_cursor: string | null }
-type Page<T> = { items: T[]; truncated: boolean }
+type LearnerBookingPolicy = { mode: 'office_approval' | 'instant'; max_upcoming_bookings: number; minimum_booking_notice_hours: number; cancellation_cutoff_hours: number; reschedule_cutoff_hours: number }
+type Page<T> = { items: T[]; truncated: boolean; policy?: LearnerBookingPolicy }
 type Receipt = Offer & { course_enrollment_id: string; status: 'booked' }
 type BookingRequest = { id: string; course_enrollment_id: string; slot_id: string; publication_id: string; slot_version: number; status: 'pending' | 'approved' | 'rejected' | 'withdrawn' | 'conflict'; version: number; decision_reason: string | null; starts_at: string | null; ends_at: string | null; created_at: string; decided_at: string | null }
 
@@ -26,6 +27,7 @@ const pendingRequest = ref<{ courseId: string; offer: Offer; key: string } | nul
 const pendingWithdrawal = ref<{ id: string; version: number; key: string } | null>(null)
 const bookingCursor = ref<string | null>(null)
 const truncated = ref(false)
+const learnerPolicy = ref<LearnerBookingPolicy>({ mode: 'office_approval', max_upcoming_bookings: 4, minimum_booking_notice_hours: 12, cancellation_cutoff_hours: 24, reschedule_cutoff_hours: 24 })
 const receipt = ref<Receipt | null>(null)
 const loading = ref(false)
 const booking = ref(false)
@@ -122,6 +124,7 @@ async function loadSchedule(): Promise<void> {
       api<{ items: BookingRequest[] }>(path + '/booking-requests', { cache: 'no-store' }),
     ])
     offers.value = available.data.items
+    if (available.data.policy) learnerPolicy.value = available.data.policy
     lessons.value = upcoming.data.items
     bookings.value = history.data.items
     requests.value = requestHistory.data.items
@@ -245,10 +248,34 @@ async function withdrawRequest(item: BookingRequest): Promise<void> {
 }
 async function book(offer: Offer): Promise<void> {
   if (blocked.value || loading.value || booking.value || pendingRequest.value || !selected.value) return
-  if (!window.confirm('Wysłać do biura OSK wniosek o termin: ' + dateLabel(offer) + '?')) return
+  const instant = learnerPolicy.value.mode === 'instant'
+  if (!window.confirm((instant ? 'Zarezerwować termin' : 'Wysłać do biura OSK wniosek o termin') + ': ' + dateLabel(offer) + '?')) return
+  if (instant) {
+    await submitInstantBooking(offer)
+    return
+  }
   pendingRequest.value = { courseId: courseId.value, offer, key: crypto.randomUUID() }
   await submitBookingRequest()
 }
+async function submitInstantBooking(offer: Offer): Promise<void> {
+  booking.value = true
+  blocked.value = true
+  error.value = ''
+  try {
+    const { data } = await api<Receipt>(coursePath(courseId.value) + '/slots/' + encodeURIComponent(offer.slot_id) + '/book', {
+      method: 'POST',
+      headers: { 'If-Match': '"v' + offer.slot_version + '"', 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ publication_id: offer.publication_id }),
+    })
+    receipt.value = data
+  } catch (caught: unknown) {
+    if (!requireLogin(caught)) error.value = describeError(caught)
+  } finally {
+    booking.value = false
+  }
+  await loadSchedule()
+}
+
 async function submitBookingRequest(): Promise<void> {
   const operation = pendingRequest.value
   if (!operation || booking.value) return
@@ -401,7 +428,7 @@ onMounted(() => {
                 :disabled="blocked || loading || booking"
                 @click="book(offer)"
               >
-                Wyślij wniosek do OSK
+                {{ learnerPolicy.mode === 'instant' ? 'Zarezerwuj termin' : 'Wyślij wniosek do OSK' }}
               </button>
               <button
                 v-for="item in bookings.filter((entry) => entry.status === 'booked' && new Date(entry.starts_at).getTime() > Date.now())"

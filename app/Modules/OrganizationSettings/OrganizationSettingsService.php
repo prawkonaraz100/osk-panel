@@ -4,6 +4,7 @@ namespace App\Modules\OrganizationSettings;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\CalendarTraining\LearnerBookingPolicy;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -126,7 +127,7 @@ final class OrganizationSettingsService
             $learnerBooking = is_array($preferences['learner_booking'] ?? null)
                 ? $preferences['learner_booking'] : [];
             $beforeEnabled = ($learnerBooking['enabled'] ?? false) === true;
-            $policyService = app(\\App\\Modules\\CalendarTraining\\LearnerBookingPolicy::class);
+            $policyService = app(LearnerBookingPolicy::class);
             $policy = $policyService->validate($policyInput === [] ? array_intersect_key($learnerBooking, $policyService->defaults()) : $policyInput);
             $beforePolicy = array_intersect_key($learnerBooking, $policyService->defaults());
             $nextLearnerBooking = ['enabled' => $enabled, ...$policy];
@@ -259,7 +260,7 @@ final class OrganizationSettingsService
         $storedPreferences = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
         $storedDecoded = json_decode((string) ($storedPreferences ?? '{}'), true);
         $storedPolicy = is_array($storedDecoded) && is_array($storedDecoded['learner_booking'] ?? null) ? $storedDecoded['learner_booking'] : [];
-        $policyService = app(\\App\\Modules\\CalendarTraining\\LearnerBookingPolicy::class);
+        $policyService = app(LearnerBookingPolicy::class);
         $policy = $policyService->validate(array_intersect_key($storedPolicy, $policyService->defaults()));
 
         return [

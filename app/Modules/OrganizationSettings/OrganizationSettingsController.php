@@ -75,21 +75,10 @@ final class OrganizationSettingsController
             'company_data.postal_code' => ['sometimes', 'string', 'min:1', 'max:20'],
             'company_data.phone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'learner_booking_enabled' => ['sometimes', 'boolean'],
-            'learner_booking_mode' => ['sometimes', 'in:office_approval,instant'],
-            'learner_booking_max_upcoming_bookings' => ['sometimes', 'integer', 'min:1', 'max:12'],
-            'learner_booking_minimum_booking_notice_hours' => ['sometimes', 'integer', 'min:0', 'max:168'],
-            'learner_booking_cancellation_cutoff_hours' => ['sometimes', 'integer', 'min:0', 'max:168'],
-            'learner_booking_reschedule_cutoff_hours' => ['sometimes', 'integer', 'min:0', 'max:168'],
         ]);
 
-        $policyFields = ['learner_booking_mode', 'learner_booking_max_upcoming_bookings', 'learner_booking_minimum_booking_notice_hours', 'learner_booking_cancellation_cutoff_hours', 'learner_booking_reschedule_cutoff_hours'];
-        if (array_intersect(array_keys($input), $policyFields) !== []
-            && (! array_key_exists('learner_booking_enabled', $input) || array_diff(array_keys($input), ['learner_booking_enabled', ...$policyFields]) !== [])) {
-            throw ValidationException::withMessages(['request' => ['Send the current learner booking switch together with the policy update.']]);
-        }
-
         if (array_key_exists('learner_booking_enabled', $input)) {
-            if (array_diff(array_keys($input), ['learner_booking_enabled', ...$policyFields]) !== []) {
+            if (count($input) !== 1) {
                 throw ValidationException::withMessages([
                     'request' => ['The learner booking switch must be changed separately from profile fields.'],
                 ]);
@@ -100,22 +89,18 @@ final class OrganizationSettingsController
             $expectedVersion = $this->expectedVersion($request, 'organization settings');
             $organizationId = $membership['organization_id'];
             $enabled = (bool) $input['learner_booking_enabled'];
-            $policy = [];
-            foreach (['mode' => 'learner_booking_mode', 'max_upcoming_bookings' => 'learner_booking_max_upcoming_bookings', 'minimum_booking_notice_hours' => 'learner_booking_minimum_booking_notice_hours', 'cancellation_cutoff_hours' => 'learner_booking_cancellation_cutoff_hours', 'reschedule_cutoff_hours' => 'learner_booking_reschedule_cutoff_hours'] as $policyKey => $inputKey) {
-                if (array_key_exists($inputKey, $input)) $policy[$policyKey] = $input[$inputKey];
-            }
             $result = $this->idempotency->execute(
                 $organizationId,
                 'organization.settings.update',
                 $this->idempotencyKey($request),
-                ['expected_version' => $expectedVersion, 'learner_booking_enabled' => $enabled, 'policy' => $policy],
-                function () use ($sessionId, $expectedVersion, $enabled, $policy, $request, $organizationId): array {
+                ['expected_version' => $expectedVersion, 'learner_booking_enabled' => $enabled],
+                function () use ($sessionId, $expectedVersion, $enabled, $request, $organizationId): array {
                     return [
                         'status' => 200,
                         'resource_type' => 'organization_settings',
                         'resource_id' => $organizationId,
                         'body' => $this->settings->updateLearnerBooking(
-                            $sessionId, $expectedVersion, $enabled, $this->requestId($request), $policy,
+                            $sessionId, $expectedVersion, $enabled, $this->requestId($request),
                         ),
                     ];
                 },
