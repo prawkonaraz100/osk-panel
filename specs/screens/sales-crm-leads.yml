@@ -22,6 +22,18 @@ pipeline:
   enrolled_requires_successful_conversion: true
   lost_requires_reason_code: true
   withdrawn_suppresses_nonessential_followup: true
+conversion:
+  requested_category_confirmation:
+    show_when: requested_category_id_is_present
+    source: existing_active_driving_categories_dictionary
+    default_selection: original_requested_category_id
+    allow_explicit_change: true
+    require_operator_confirmation_before_conversion: true
+    preserve_original_lead_requested_category: true
+    record_original_and_confirmed_category_in_atomic_conversion_audit: true
+    apply_to_modes: [create_student, attach_existing_student]
+    create_course_automatically: false
+    create_license_or_marketing_consent: false
 lead_fields:
   required: [first_name, last_name]
   at_least_one_required: [phone, email]
