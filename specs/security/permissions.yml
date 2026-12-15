@@ -46,6 +46,9 @@ permission_materialization:
   on_individual_permission_change:
     - update_authoritative_membership_permission_decision
     - granting_requires_explicit_scope_set_allowed_for_that_permission
+    - active_owner_may_explicitly_delegate_any_catalogued_permission_within_its_registered_scope_profile
+    - non_owner_grants_remain_bounded_by_actor_permission_and_scope_ceiling
+    - owner_delegation_does_not_materialize_or_change_permissions_on_the_owner_membership
     - denying_removes_scope_rows_in_same_transaction
     - role_template_provenance_does_not_override_explicit_current_decision
     - audit_change
