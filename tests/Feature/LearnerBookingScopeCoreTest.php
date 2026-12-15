@@ -728,6 +728,45 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertDatabaseHas('availability_slots', ['id' => $requestSlot['id'], 'status' => 'available', 'version' => 1]);
             $this->assertSame(0, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'availability_slot_booking')->where('claim_owner_id', $requestSlot['id'])->count());
 
+            // The organization policy is enforced on direct learner commands, not only in the UI.
+            $preferences = json_decode((string) DB::table('organization_settings')
+                ->where('organization_id', $actor['organization_id'])->value('preferences'), true);
+            $preferences['learner_booking'] = [
+                'enabled' => true,
+                'mode' => 'instant',
+                'max_upcoming_bookings' => 1,
+                'minimum_booking_notice_hours' => 12,
+                'cancellation_cutoff_hours' => 26,
+                'reschedule_cutoff_hours' => 26,
+            ];
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+            try {
+                $service->book($learner['session_id'], $learner['framework_id'], $course['id'],
+                    (string) $requestPublication['id'], $requestSlot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7());
+                $this->fail('School upcoming-booking cap was not enforced.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertStringContainsString('maximum number', $exception->getMessage());
+            }
+            try {
+                $service->cancel($learner['session_id'], $learner['framework_id'], $course['id'],
+                    $slot['id'], 2, (string) Str::uuid7(), (string) Str::uuid7());
+                $this->fail('School cancellation cutoff was not enforced.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertStringContainsString('cancellation deadline', $exception->getMessage());
+            }
+            try {
+                $service->reschedule($learner['session_id'], $learner['framework_id'], $course['id'],
+                    $slot['id'], 2, (string) $requestPublication['id'], $requestSlot['id'], 1,
+                    (string) Str::uuid7(), (string) Str::uuid7());
+                $this->fail('School rescheduling cutoff was not enforced.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertStringContainsString('rescheduling deadline', $exception->getMessage());
+            }
+            $this->assertDatabaseHas('availability_slots', ['id' => $slot['id'], 'status' => 'booked', 'version' => 2]);
+            $this->assertDatabaseHas('availability_slots', ['id' => $requestSlot['id'], 'status' => 'available', 'version' => 1]);
+
             FoundationSchema::grant($actor['membership_id'], 'learner_booking_requests.review', ['organization']);
             $approvalKey = (string) Str::uuid7();
             $approved = $requestService->approve($actor['session_id'], $requestReceipt['id'], 1, $approvalKey, (string) Str::uuid7());

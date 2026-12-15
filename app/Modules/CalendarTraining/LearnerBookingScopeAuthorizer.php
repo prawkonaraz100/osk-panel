@@ -264,7 +264,7 @@ SQL);
      * Publication is neither a reservation nor proof of formal training eligibility.
      * The eventual booking command must repeat the checks under transaction locks.
      *
-     * @return array{items:list<array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int}>,truncated:bool}
+     * @return array{items:list<array{publication_id:string,slot_id:string,slot_version:int,starts_at:string,ends_at:string,duration_minutes:int}>,truncated:bool,policy:array{mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int}}
      */
     public function listPublishedSlots(string $sessionId, string $frameworkSessionId, string $courseId): array
     {
