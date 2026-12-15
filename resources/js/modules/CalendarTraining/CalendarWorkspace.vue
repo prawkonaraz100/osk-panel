@@ -2080,7 +2080,12 @@ function handleError(caught: unknown): void {
               :disabled="courseLoading || studentCourses.length === 0"
               required
             >
-              <option value="" disabled>Wybierz aktywny kurs</option>
+              <option
+                value=""
+                disabled
+              >
+                Wybierz aktywny kurs
+              </option>
               <option
                 v-for="course in studentCourses"
                 :key="course.id"
