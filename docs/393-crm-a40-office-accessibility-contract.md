@@ -1,0 +1,61 @@
+# A40 — office CRM accessibility and responsive operation contract
+
+**Status: contract only. CRM remains NIE WYDAWAĆ; A21 remains BLOCKED_EXTERNAL_EVIDENCE.**
+
+## Goal
+
+Close the repository-owned part of A40 for the two highest-frequency office surfaces: the main dashboard (including the A23.1/A23.2 operational cards and CRM work queue) and the calendar (including day/week timelines, instructor/vehicle boards, lesson edit/reschedule and daily-plan print view).
+
+This is an interaction and information-accessibility contract, not a visual redesign. It must preserve existing domain behavior, authorization, tenant scope and explicit confirmation boundaries.
+
+## Scope
+
+### Keyboard operation
+
+- Every action available by pointer has an equivalent keyboard-operable control. Drag-and-drop lesson rescheduling remains optional convenience; the existing explicit edit/reschedule action is the keyboard path and must produce the same editor state.
+- Logical tab order follows the visible reading and task order; no keyboard trap outside an intentionally modal dialog.
+- Dialogs and drawers move focus to a meaningful heading or first actionable control on open, keep focus within the modal while open, close on Escape where already supported, and restore focus to the invoking control.
+- Focus indicators remain visible at every supported theme and are not obscured by sticky headers, scroll containers or calendar columns.
+- Calendar navigation shortcuts must not intercept keystrokes while focus is inside inputs, selects, textareas, buttons, editable content or dialogs.
+
+### Screen-reader semantics
+
+- Main landmarks, page headings, dashboard cards, calendar navigation, filters, event lists and daily-plan table expose meaningful accessible names and roles.
+- Dynamic loading, retry success/failure, unavailable and empty states are announced through appropriate status/alert semantics without repeatedly announcing unchanged content.
+- Calendar events expose their type, local date/time, status and resource context in text; color or position alone is never the only status indicator.
+- Repeated DST wall-clock times expose their UTC offset in the accessible name, matching the visible label.
+- Icon-only controls have accessible names; decorative icons are hidden from assistive technology.
+- Tables retain header associations and a predictable reading order at narrow widths.
+
+### Responsive and zoom behavior
+
+- No page-level horizontal overflow at 320, 360, 640, 768 and 1280 CSS px, including long names, labels, error messages and populated dashboard cards.
+- At 200% browser zoom, controls remain operable and content reflows without clipping or loss of actions.
+- Calendar-specific horizontal scrolling is allowed inside the explicitly labelled week/resource grid; it must not force the entire page to scroll horizontally.
+- At narrow widths, calendar resource boards remain navigable and each event retains a readable, keyboard-accessible detail/edit action.
+- Print/PDF daily-plan output excludes interactive controls and preserves readable table headers, date, organization timezone and all rows.
+
+## Existing authority and boundaries
+
+- Reuse existing dashboard and calendar endpoints, projections, permissions, scope authorizers and server-side validation.
+- Do not add endpoints, migrations, permissions, role presets, grants, automatic activation, persistence or new background work.
+- Do not change A23.1 course-attention metrics, A23.2 canonical document freshness, CRM work-queue semantics, calendar scheduling claims, If-Match behavior or audit lifecycle.
+- No new notifications, SMS/e-mail/push, paid providers, payments, PKK/PWPW work, production/demo deployment or CRM activation.
+- No change to A21 external evidence. Automated accessibility tests do not count as independent human screen-reader/contrast evidence.
+
+## Acceptance
+
+1. Chromium keyboard tests cover dashboard navigation/cards/retry and calendar navigation, filters, event detail, keyboard lesson rescheduling, modal focus entry/containment/Escape/restoration, and daily-plan print controls.
+2. Accessibility assertions cover landmarks, heading hierarchy, accessible names, table headers, status/error announcements and non-color status text.
+3. Responsive browser tests cover 320/360/640/768/1280 CSS px and 200% zoom for dashboard and calendar populated/error/empty states.
+4. Calendar tests cover both occurrences of a repeated DST wall-clock time and verify visible and accessible offset labels agree.
+5. Tests use synthetic data and prove unauthorized dashboard domains remain omitted; accessibility changes must not expose hidden counts or record data.
+6. Existing backend, frontend, API Contract Gate, traceability, secret scan, PostgreSQL and browser gates remain enabled and unchanged. Full Implementation CI and API Contract Gate must pass on the same final SHA before merge.
+7. Record the remaining manual screen-reader, contrast and real-operator review as external acceptance evidence; do not mark A40 fully closed until that evidence is independently completed.
+
+## Delivery sequence
+
+1. Merge this contract/specification PR after full exact-head CI and API Contract Gate.
+2. Implement the shared interaction/accessibility corrections for dashboard and calendar in a separate PR, with no domain or authorization changes.
+3. Run exact-head Implementation CI and API Contract Gate; fix any failures at source.
+4. Keep CRM **NIE WYDAWAĆ** and A21 **BLOCKED_EXTERNAL_EVIDENCE** until all independent release conditions are satisfied.
