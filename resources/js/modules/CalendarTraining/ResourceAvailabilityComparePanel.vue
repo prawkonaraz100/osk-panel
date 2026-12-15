@@ -248,7 +248,7 @@ async function compare(): Promise<void> {
         >
           {{ result.error }}
         </p>
-        <template v-else>
+        <div v-else>
           <p class="availability-compare-count">
             {{ result.slots.length }} wolnych terminów
           </p>
@@ -263,7 +263,17 @@ async function compare(): Promise<void> {
           <p v-else>
             Brak wolnych terminów w wybranym zakresie.
           </p>
-        </template>
+        </div>
+      </article>
+    </div>
+    <p
+      v-if="comparisons.length && comparisons.every(result => !result.error)"
+      class="availability-note"
+    >
+      To podgląd, nie rezerwacja. Zapis terminu ponownie sprawdza aktualne claims i może odrzucić nieaktualny wynik.
+    </p>
+  </section>
+</template>
 
 <style scoped>
 .availability-compare { display: grid; gap: 1rem; padding: 1rem; margin: 1rem 0; border: 1px solid var(--border, #d6dbe1); border-radius: .75rem; }
