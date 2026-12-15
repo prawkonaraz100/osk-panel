@@ -873,6 +873,39 @@ final class FormalTrainingDocumentService
         ];
     }
 
+    /**
+     * Rebuild canonical FormalDocuments evidence for the dashboard without
+     * exposing hashes, document identifiers or mutating document lifecycle state.
+     *
+     * @return array{training_record_card:string,theory_delivery_journal:string}
+     */
+    public function dashboardFreshnessForCourse(string $organizationId, object $course): array
+    {
+        $courseRow = (array) $course;
+        $result = [];
+
+        foreach (self::DOCUMENT_TYPES as $documentType) {
+            try {
+                $currentHash = $this->evidenceHash($this->buildEvidence($organizationId, $course, $documentType));
+                $latest = DB::table('formal_training_documents')
+                    ->where('organization_id', $organizationId)
+                    ->where('course_enrollment_id', (string) $courseRow['id'])
+                    ->where('document_type', $documentType)
+                    ->whereNotNull('approved_at')
+                    ->orderByDesc('revision')
+                    ->first();
+
+                $result[$documentType] = $latest === null
+                    ? 'missing'
+                    : (hash_equals((string) $latest->evidence_bundle_hash, $currentHash) ? 'fresh' : 'regeneration_required');
+            } catch (Throwable) {
+                $result[$documentType] = 'unavailable';
+            }
+        }
+
+        return $result;
+    }
+
     /** @return array<string,mixed> */
     private function presentEvent(object $row): array
     {

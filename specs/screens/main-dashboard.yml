@@ -161,7 +161,7 @@ planned_extensions:
     metrics: [no_upcoming_practical_lesson, unfinished_past_sessions, no_confirmed_attendance, exam_requirements_outstanding, exam_evidence_unavailable, requirements_profile_needs_review]
     permission_intersection: [students.view, courses.view, exams.view, training_sessions.view]
     unavailable_is_not_zero: true
-    formal_document_freshness: DEFERRED_SEPARATE_CONTRACT
+    formal_document_freshness: IMPLEMENTED_IN_A23_2
     doc: docs/389-crm-office-course-attention-a23-1-contract.md
     api: GET /api/v1/dashboard
     metrics: [no_upcoming_practical_lesson, unfinished_past_sessions, no_confirmed_attendance, exam_requirements_outstanding, requirements_profile_needs_review]
@@ -170,4 +170,22 @@ planned_extensions:
     no_new_endpoint_or_persistence: true
     default_deny: true
     auto_grant: false
-    deferred: [formal_document_freshness, receivables_warnings, escalation, automated_follow_up]
+    deferred: [receivables_warnings, escalation, automated_follow_up]
+  A23_2_formal_document_freshness:
+    status: IMPLEMENTED
+    source_authority: FormalTrainingDocumentService::dashboardFreshnessForCourse using canonical buildEvidence and evidenceHash
+    documents: [training_record_card, theory_delivery_journal]
+    states: [fresh, missing, regeneration_required, unavailable]
+    population: active_non_archived_course_enrollments
+    counts: distinct_course_enrollments_non_additive
+    permission: formal_documents.view
+    scope: StudentCourseScopeAuthorizer_current_visibility
+    aggregate_only: true
+    as_of: one_utc_instant_per_dashboard_response
+    timezone: organization_iana_timezone
+    read_only_no_lifecycle_events: true
+    no_new_endpoint_or_persistence: true
+    no_auto_grant: true
+    doc: docs/391-crm-owner-cockpit-a23-2-document-freshness-contract.md
+    api: GET /api/v1/dashboard
+    deferred: [approval, generation, delivery, student_drill_down, alerts, automated_follow_up]

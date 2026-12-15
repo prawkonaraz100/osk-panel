@@ -269,3 +269,76 @@ test('CRM list recovery remains keyboard reachable with a visible focus indicato
   })
   expect(focusIndicator, 'The failed-list recovery action must have a visible keyboard focus indicator').toBe(true)
 })
+
+test('main dashboard renders aggregate formal document freshness with an isolated retry', async ({ page }) => {
+  await registerOwner(page)
+  let dashboardReads = 0
+  await page.route('**/api/v1/dashboard', async route => {
+    dashboardReads++
+    const available = dashboardReads > 1
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        licenses: { active_count: 0, available_count: 0 },
+        internal_exams: { available_count: 0 },
+        activity: [],
+        calendar: { period_start: '2026-12-15T00:00:00+01:00', period_end: '2027-01-15T00:00:00+01:00', events: [] },
+        course_attention: {
+          available: true,
+          as_of: '2026-12-15T18:00:00+00:00',
+          timezone: 'Europe/Warsaw',
+          metrics: {
+            no_upcoming_practical_lesson: { state: 'available', count: 4 },
+            unfinished_past_sessions: { state: 'available', count: 2 },
+            no_confirmed_attendance: { state: 'available', count: 3 },
+            exam_requirements_outstanding: { state: 'available', count: 1 },
+            exam_evidence_unavailable: { state: 'available', count: 1 },
+            requirements_profile_needs_review: { state: 'available', count: 2 },
+          },
+        },
+        formal_document_freshness: available ? {
+          available: true,
+          as_of: '2026-12-15T18:00:00+00:00',
+          timezone: 'Europe/Warsaw',
+          counts_are_non_additive: true,
+          population_count: 3,
+          document_types: {
+            training_record_card: { fresh: 2, missing: 1, regeneration_required: 0, unavailable: 0 },
+            theory_delivery_journal: { fresh: 1, missing: 1, regeneration_required: 1, unavailable: 0 },
+          },
+          courses_requiring_regeneration: 2,
+          courses_both_fresh: 1,
+          courses_freshness_unavailable: 0,
+        } : {
+          available: false,
+          as_of: '2026-12-15T18:00:00+00:00',
+          timezone: 'Europe/Warsaw',
+          counts_are_non_additive: true,
+          population_count: null,
+          document_types: {
+            training_record_card: { fresh: null, missing: null, regeneration_required: null, unavailable: null },
+            theory_delivery_journal: { fresh: null, missing: null, regeneration_required: null, unavailable: null },
+          },
+          courses_requiring_regeneration: null,
+          courses_both_fresh: null,
+          courses_freshness_unavailable: null,
+        },
+      }),
+    })
+  })
+
+  await page.reload()
+  const card = page.getByTestId('formal-document-freshness')
+  await expect(card).toBeVisible()
+  await expect(card).toContainText('Nie można ustalić świeżości dokumentów')
+  await card.getByRole('button', { name: 'Odśwież' }).click()
+  await expect.poll(() => dashboardReads).toBe(2)
+  await expect(card).toContainText('Karty szkolenia — aktualne')
+  await expect(card).toContainText('Dzienniki teorii — wymagają ponownego wygenerowania')
+  await expect(card).toContainText('Aktywne kursy z dokumentem do przeglądu lub regeneracji')
+  await expect(card).toContainText('Europe/Warsaw')
+  await expect(page.getByTestId('attention-no-upcoming')).toHaveText('4')
+  await expect(card).not.toContainText('evidence_bundle_hash')
+  await expect(card).not.toContainText('course_enrollment_id')
+})

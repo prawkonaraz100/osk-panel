@@ -48,8 +48,26 @@ type CourseAttentionPayload = {
   }
 }
 
+type FormalDocumentFreshnessPayload = {
+  available: boolean
+  as_of: string
+  timezone: string
+  counts_are_non_additive: true
+  population_count: number | null
+  document_types: Record<'training_record_card' | 'theory_delivery_journal', {
+    fresh: number | null
+    missing: number | null
+    regeneration_required: number | null
+    unavailable: number | null
+  }>
+  courses_requiring_regeneration: number | null
+  courses_both_fresh: number | null
+  courses_freshness_unavailable: number | null
+}
+
 type DashboardPayload = {
   course_attention?: CourseAttentionPayload
+  formal_document_freshness?: FormalDocumentFreshnessPayload
   licenses: {
     active_count: number
     available_count: number
@@ -85,6 +103,8 @@ const ownerCockpitVisible = document.querySelector<HTMLMetaElement>('meta[name="
 const loading = ref(true)
 const courseAttentionLoading = ref(false)
 const courseAttentionError = ref('')
+const formalFreshnessLoading = ref(false)
+const formalFreshnessError = ref('')
 const calendarLoading = ref(false)
 const error = ref('')
 const data = ref<DashboardPayload | null>(null)
@@ -153,6 +173,25 @@ async function retryCourseAttention(): Promise<void> {
   } finally {
     courseAttentionLoading.value = false
   }
+}
+
+async function retryFormalFreshness(): Promise<void> {
+  if (!data.value?.formal_document_freshness || formalFreshnessLoading.value) return
+  formalFreshnessLoading.value = true
+  formalFreshnessError.value = ''
+  try {
+    const result = await api<DashboardPayload>('/api/v1/dashboard')
+    if (result.data.formal_document_freshness) data.value.formal_document_freshness = result.data.formal_document_freshness
+    else data.value.formal_document_freshness = undefined
+  } catch (caught: unknown) {
+    formalFreshnessError.value = messageFor(caught, 'Nie udało się odświeżyć świeżości dokumentów formalnych.')
+  } finally {
+    formalFreshnessLoading.value = false
+  }
+}
+
+function formalDocumentCount(value: number | null): string {
+  return value === null ? 'Niedostępne' : String(value)
 }
 
 function courseAttentionDate(value: string): string {
@@ -608,6 +647,107 @@ function messageFor(caught: unknown, fallback: string): string {
               </span>
             </a>
           </div>
+        </section>
+
+        <section
+          v-if="data.formal_document_freshness"
+          class="dashboard-card formal-document-freshness-card"
+          aria-label="Świeżość dokumentów formalnych"
+          data-testid="formal-document-freshness"
+        >
+          <div class="dashboard-card-head">
+            <div>
+              <span class="section-kicker">Praca biura · Dokumentacja</span>
+              <h2>Świeżość dokumentów formalnych</h2>
+              <p>
+                Stan na {{ courseAttentionDate(data.formal_document_freshness.as_of) }} ({{ data.formal_document_freshness.timezone }}).
+                Liczby kursów mogą się nakładać. To kontrola zgodności dowodów, nie potwierdzenie podpisu ani doręczenia.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="formalFreshnessLoading"
+              @click="retryFormalFreshness"
+            >
+              {{ formalFreshnessLoading ? 'Odświeżanie…' : 'Odśwież' }}
+            </button>
+          </div>
+          <p
+            v-if="formalFreshnessError"
+            role="alert"
+            class="notice error"
+          >
+            {{ formalFreshnessError }}
+          </p>
+          <p
+            v-if="!data.formal_document_freshness.available"
+            role="status"
+          >
+            Nie można ustalić świeżości dokumentów z kanonicznych źródeł. Brak danych nie jest traktowany jako zero.
+          </p>
+          <p
+            v-else-if="data.formal_document_freshness.population_count === 0"
+            role="status"
+          >
+            Brak aktywnych kursów wymagających sprawdzenia dokumentów.
+          </p>
+          <div
+            v-if="data.formal_document_freshness.available"
+            class="sales-work-queue-grid"
+          >
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.training_record_card.fresh) }}</strong>
+              <span>Karty szkolenia — aktualne</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.training_record_card.missing) }}</strong>
+              <span>Karty szkolenia — brak zatwierdzonej wersji</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.training_record_card.regeneration_required) }}</strong>
+              <span>Karty szkolenia — wymagają ponownego wygenerowania</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.training_record_card.unavailable) }}</strong>
+              <span>Karty szkolenia — nie można ustalić świeżości</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.fresh) }}</strong>
+              <span>Dzienniki teorii — aktualne</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.missing) }}</strong>
+              <span>Dzienniki teorii — brak zatwierdzonej wersji</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.regeneration_required) }}</strong>
+              <span>Dzienniki teorii — wymagają ponownego wygenerowania</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.unavailable) }}</strong>
+              <span>Dzienniki teorii — nie można ustalić świeżości</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.courses_requiring_regeneration) }}</strong>
+              <span>Aktywne kursy z dokumentem do przeglądu lub regeneracji</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.courses_both_fresh) }}</strong>
+              <span>Kursy z oboma dokumentami aktualnymi</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.courses_freshness_unavailable) }}</strong>
+              <span>Kursy, dla których nie można ustalić świeżości</span>
+            </article>
+          </div>
+          <p
+            v-if="data.formal_document_freshness.available"
+            class="muted"
+          >
+            Brak dokumentu lub niezgodność dowodów wymaga przeglądu w istniejącym obszarze dokumentów kursanta.
+            Odczyt pulpitu nie generuje, nie zatwierdza ani nie dostarcza dokumentów.
+          </p>
         </section>
 
         <section
