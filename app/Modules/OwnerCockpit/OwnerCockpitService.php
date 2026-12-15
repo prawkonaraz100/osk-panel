@@ -209,6 +209,17 @@ final class OwnerCockpitService
 
         $startUtc = $from->startOfDay()->utc();
         $endUtc = $to->addDay()->startOfDay()->utc();
+        $periodEvidence = DB::table('internal_exam_attempts as a')
+            ->where('a.organization_id', $organizationId)
+            ->where(function ($query) use ($startUtc, $endUtc): void {
+                $query->where(function ($finished) use ($startUtc, $endUtc): void {
+                    $finished->where('a.finished_at', '>=', $startUtc)->where('a.finished_at', '<', $endUtc);
+                })->orWhere(function ($aborted) use ($startUtc, $endUtc): void {
+                    $aborted->where('a.technical_aborted_at', '>=', $startUtc)->where('a.technical_aborted_at', '<', $endUtc);
+                })->orWhere(function ($invalidated) use ($startUtc, $endUtc): void {
+                    $invalidated->where('a.invalidated_at', '>=', $startUtc)->where('a.invalidated_at', '<', $endUtc);
+                });
+            });
         $cohort = DB::table('internal_exam_attempts as a')
             ->where('a.organization_id', $organizationId)
             ->whereNotNull('a.finished_at')
@@ -244,7 +255,7 @@ final class OwnerCockpitService
         };
 
         $validCount = (clone $valid)->count('a.id');
-        $allCount = (clone $cohort)->count('a.id');
+        $allCount = (clone $periodEvidence)->count('a.id');
 
         return [
             'available' => true,
