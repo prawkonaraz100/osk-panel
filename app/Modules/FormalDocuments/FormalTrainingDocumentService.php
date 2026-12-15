@@ -885,24 +885,22 @@ final class FormalTrainingDocumentService
         $result = [];
 
         foreach (self::DOCUMENT_TYPES as $documentType) {
-            $currentHash = $this->evidenceHash($this->buildEvidence($organizationId, $course, $documentType));
-            $latest = DB::table('formal_training_documents')
-                ->where('organization_id', $organizationId)
-                ->where('course_enrollment_id', (string) $courseRow['id'])
-                ->where('document_type', $documentType)
-                ->whereNotNull('approved_at')
-                ->orderByDesc('revision')
-                ->first();
+            try {
+                $currentHash = $this->evidenceHash($this->buildEvidence($organizationId, $course, $documentType));
+                $latest = DB::table('formal_training_documents')
+                    ->where('organization_id', $organizationId)
+                    ->where('course_enrollment_id', (string) $courseRow['id'])
+                    ->where('document_type', $documentType)
+                    ->whereNotNull('approved_at')
+                    ->orderByDesc('revision')
+                    ->first();
 
-            if ($latest === null) {
-                $result[$documentType] = 'missing';
-
-                continue;
+                $result[$documentType] = $latest === null
+                    ? 'missing'
+                    : (hash_equals((string) $latest->evidence_bundle_hash, $currentHash) ? 'fresh' : 'regeneration_required');
+            } catch (\\Throwable) {
+                $result[$documentType] = 'unavailable';
             }
-
-            $result[$documentType] = hash_equals((string) $latest->evidence_bundle_hash, $currentHash)
-                ? 'fresh'
-                : 'regeneration_required';
         }
 
         return $result;
