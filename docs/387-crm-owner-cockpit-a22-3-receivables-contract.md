@@ -31,8 +31,8 @@ Extend the existing read-only owner cockpit with a truthful, organization-wide s
 For each snapshot:
 
 - **Outstanding amount:** sum of each included charge's original amount minus eligible non-reversed payments, in integer grosze. A negative charge balance is an integrity error, not a negative receivable.
-- **Not due:** outstanding balance on charges with a non-null due_at later than the snapshot cutoff, plus charges with no due_at. Keep the no-due-date amount separately visible; do not silently classify it as overdue.
-- **Due today:** outstanding balance with due_at on the snapshot's OSK-local civil date.
+- **Not due:** outstanding balance on charges with a non-null due_at later than the snapshot's OSK-local civil date, plus charges with no due_at. Keep the no-due-date amount separately visible; do not silently classify it as overdue.
+- **Due today:** outstanding balance with due_at equal to the snapshot's OSK-local civil date.
 - **Overdue 1–30 days:** outstanding balance where the due date is 1 through 30 local calendar days before the snapshot date.
 - **Overdue 31–60 days:** 31 through 60 local calendar days before the snapshot date.
 - **Overdue 61–90 days:** 61 through 90 local calendar days before the snapshot date.
