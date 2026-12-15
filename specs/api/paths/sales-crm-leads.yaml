@@ -366,13 +366,15 @@ paths:
                   properties:
                     mode: { const: create_student }
                     confirm_duplicate: { type: boolean, default: false }
+                    confirmed_category_id: { type: string, format: uuid, description: Explicit active category confirmation; required when the lead has requested_category_id. The original request remains unchanged. }
                 - type: object
                   required: [mode, student_id]
                   properties:
                     mode: { const: attach_existing_student }
                     student_id: { type: string, format: uuid }
+                    confirmed_category_id: { type: string, format: uuid, description: Explicit active category confirmation; required when the lead has requested_category_id. The original request remains unchanged. }
       responses:
-        '200': { description: Lead bound to exactly one explicitly selected or newly created Student }
+        '200': { description: Lead bound to exactly one explicitly selected or newly created Student; requested category confirmation is recorded in conversion audit without changing the original enquiry category }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads/{leadId}/contacts:
     parameters:
