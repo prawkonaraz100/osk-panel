@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Modules\\CommerceDashboard;
+namespace App\Modules\CommerceDashboard;
 
-use App\\Modules\\FormalDocuments\\FormalTrainingDocumentService;
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use App\\Modules\\StudentsCourses\\StudentCourseScopeAuthorizer;
-use Carbon\\CarbonImmutable;
+use App\Modules\FormalDocuments\FormalTrainingDocumentService;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
+use Carbon\CarbonImmutable;
 use DateTimeZone;
-use Illuminate\\Auth\\Access\\AuthorizationException;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 final class FormalDocumentFreshnessProjection
