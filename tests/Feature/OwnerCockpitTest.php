@@ -129,6 +129,11 @@ final class OwnerCockpitTest extends TestCase
         self::assertNull($report['capacity']['current']['vehicle_slots']['occupancy_percent']);
         self::assertSame('no_comparison_basis', $report['capacity']['current']['vehicle_slots']['state']);
         self::assertNull($report['training_outcomes']);
+        $capacityOnly = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28', 'capacity');
+        self::assertTrue($capacityOnly['capacity']['current']['available']);
+        self::assertNull($capacityOnly['sales']);
+        self::assertNull($capacityOnly['finance']);
+        self::assertNull($capacityOnly['training_outcomes']);
 
         FoundationSchema::grant($actor['membership_id'], 'owner_cockpit.training_outcomes.view', ['organization']);
         $withOutcomes = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
