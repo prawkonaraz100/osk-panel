@@ -1145,6 +1145,7 @@ function handleError(caught: unknown): void {
   <main
     class="calendar-workspace"
     tabindex="-1"
+    aria-labelledby="calendar-page-title"
     @keydown="handleCalendarKeydown"
   >
     <header class="page-header">
@@ -2290,6 +2291,7 @@ function handleError(caught: unknown): void {
       role="dialog"
       aria-modal="true"
       aria-labelledby="daily-plan-title"
+      tabindex="-1"
       data-testid="daily-plan-print"
     >
       <header class="daily-plan-header">
@@ -2417,6 +2419,7 @@ function handleError(caught: unknown): void {
         role="dialog"
         aria-modal="true"
         aria-labelledby="calendar-create-title"
+        tabindex="-1"
       >
         <header class="drawer-header">
           <div>
