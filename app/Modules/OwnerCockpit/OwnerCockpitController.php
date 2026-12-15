@@ -16,6 +16,7 @@ final class OwnerCockpitController
         $input = $request->validate([
             'from' => ['sometimes', 'required_with:to', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'domain' => ['sometimes', 'in:sales,finance,capacity,training_outcomes'],
         ]);
         if (isset($input['from'], $input['to'])
             && (new \DateTimeImmutable($input['to']))->diff(new \DateTimeImmutable($input['from']))->days > 365) {
@@ -27,7 +28,7 @@ final class OwnerCockpitController
             throw new AuthenticationException('Authenticated application session required.');
         }
 
-        return response()->json($this->cockpit->report($sessionId, $input['from'] ?? null, $input['to'] ?? null))
+        return response()->json($this->cockpit->report($sessionId, $input['from'] ?? null, $input['to'] ?? null, $input['domain'] ?? null))
             ->header('Cache-Control', 'private, no-store');
     }
 }
