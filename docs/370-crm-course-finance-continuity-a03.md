@@ -11,6 +11,7 @@ Potwierdzić, że konwersja jednego leada tworzy jednego kursanta, a dalsza prac
 - Ten sam kursant ma dwa aktywne kursy: B i C, z jawnym przypisaniem instruktora.
 - Każda należność wskazuje dokładny kurs; częściowa wpłata do B nie zmienia salda C.
 - Suma sald osoby jest zgodna z osobnymi saldami kursów.
+- Panel teorii wymaga jawnego wyboru kursu, gdy kursant ma więcej niż jeden aktywny zapis; sesja trafia wyłącznie do wskazanego enrollmentu.
 - Zakończone zajęcia teorii i praktyki zasilają wyłącznie ledger wskazanego kursu.
 - Karta szkolenia jest generowana dla wskazanego kursu; drugi kurs nie dziedziczy jego godzin ani dokumentów.
 - Wszystkie operacje korzystają z istniejących endpointów, uprawnień, audytu i idempotencji. Bez nowych tabel, automatycznego tworzenia kursu, płatności online ani integracji zewnętrznych.

@@ -1550,6 +1550,10 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   const coursePath = '/api/v1/course-enrollments/' + courseId
   await page.getByRole('tab', { name: 'Sesje teorii', exact: true }).click()
   const panel = page.getByTestId('theory-sessions-panel')
+  // With multiple courses, the panel defaults to the first active course;
+  // select the intended B enrollment before creating its theory session.
+  await panel.getByLabel('Kurs').selectOption(courseId)
+  await expect(panel.getByLabel('Kurs')).toHaveValue(courseId)
   await panel.getByRole('button', { name: 'Zaplanuj sesję teorii', exact: true }).click()
   const form = panel.getByTestId('theory-plan')
   await expect(form.getByLabel('Instruktor sesji')).toHaveValue(instructor.id)
