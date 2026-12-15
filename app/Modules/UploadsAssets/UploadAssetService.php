@@ -185,38 +185,59 @@ final class UploadAssetService
             $uploadId,
         );
 
-        if (Storage::disk($disk)->put($finalKey, $bytes) !== true) {
-            throw ResourceDomainException::conflict('Verified upload could not be materialized.');
-        }
-
-        $materialized = Storage::disk($disk)->get($finalKey);
-        if (! is_string($materialized) || ! hash_equals($actualHash, hash('sha256', $materialized))) {
-            Storage::disk($disk)->delete($finalKey);
-            throw ResourceDomainException::conflict('Verified upload materialization failed integrity verification.');
-        }
-
         try {
             $asset = DB::transaction(function () use (
+                $sessionId,
                 $membership,
                 $uploadId,
                 $reservationKey,
                 $finalKey,
                 $detectedMime,
                 $actualHash,
+                $disk,
+                $bytes,
+                $purpose,
+                $binding,
             ): array {
+                $currentMembership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+                if ((string) $currentMembership['organization_id'] !== (string) $membership['organization_id']) {
+                    throw ResourceDomainException::notFound();
+                }
+
                 $current = DB::table('file_assets')
                     ->where('organization_id', $membership['organization_id'])
                     ->where('id', $uploadId)
                     ->lockForUpdate()
                     ->first();
-                if ($current === null) {
+                if ($current === null || $current->deleted_at !== null) {
                     throw ResourceDomainException::notFound();
                 }
+
+                $this->authorizeParent(
+                    $sessionId,
+                    $membership['organization_id'],
+                    $purpose,
+                    $binding['parent_type'],
+                    $binding['parent_id'],
+                );
+
                 if ((string) $current->status === 'ready') {
                     return $this->present($current);
                 }
                 if ((string) $current->status !== 'pending' || (string) $current->storage_key !== $reservationKey) {
                     throw ResourceDomainException::conflict('Upload reservation changed during completion.');
+                }
+
+                // Keep the row lock until the immutable final object and ready state commit.
+                // A concurrent/replayed completion must observe "ready" before it can write
+                // to the final key; otherwise it could overwrite an already verified object.
+                if (Storage::disk($disk)->put($finalKey, $bytes) !== true) {
+                    throw ResourceDomainException::conflict('Verified upload could not be materialized.');
+                }
+
+                $materialized = Storage::disk($disk)->get($finalKey);
+                if (! is_string($materialized) || ! hash_equals($actualHash, hash('sha256', $materialized))) {
+                    throw ResourceDomainException::conflict('Verified upload materialization failed integrity verification.');
                 }
 
                 DB::table('file_assets')
@@ -234,7 +255,7 @@ final class UploadAssetService
                     ->where('organization_id', $membership['organization_id'])
                     ->where('id', $uploadId)
                     ->first();
-                if ($ready === null) {
+                if ($ready === null || (string) $ready->status !== 'ready' || (string) $ready->storage_key !== $finalKey) {
                     throw ResourceDomainException::conflict('Ready upload asset was not persisted.');
                 }
 
