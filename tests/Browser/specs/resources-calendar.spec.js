@@ -2447,3 +2447,24 @@ test('calendar day view renders a full organization-local timeline and creates f
   await dialog.getByRole('button', { name: 'Anuluj' }).click()
   await expect(dialog).toHaveCount(0)
 })
+
+
+test('calendar week time grid shows seven local-day timelines and prefills a selected free slot', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-week-time-grid')
+  await createLesson(page, fixture, 'Jazda siatka tygodnia', '10:00')
+
+  await page.getByTestId('calendar-week-timeline-button').click()
+  const board = page.getByTestId('calendar-week-timeline')
+  await expect(board).toBeVisible()
+  await expect(board.locator('[data-day-key]')).toHaveCount(7)
+
+  const selectedDay = board.locator('[data-day-key="2026-09-15"]')
+  await expect(selectedDay.getByText('Jazda siatka tygodnia')).toBeVisible()
+  await expect(selectedDay.getByText('10:00–11:00')).toBeVisible()
+  await selectedDay.getByRole('button', { name: 'Dodaj wpis od 11:00' }).click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
+})
