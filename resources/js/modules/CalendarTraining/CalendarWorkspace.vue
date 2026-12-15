@@ -1639,33 +1639,100 @@ function handleError(caught: unknown): void {
           class="instructor-week-board vehicle-week-board"
           data-testid="vehicle-week-board"
         >
-          <section v-for="vehicle in vehicleWeekColumns" :key="vehicle.id" class="instructor-week-column" data-testid="vehicle-week-column" :data-vehicle-id="vehicle.id">
-            <header class="instructor-week-heading"><strong>{{ vehicle.make }} {{ vehicle.model }}</strong><span>{{ vehicle.registration_number }} · Grafik tygodniowy</span></header>
-            <section v-for="day in vehicle.days" :key="day.key" class="instructor-week-day" :class="{ today: day.today }">
+          <section
+            v-for="vehicle in vehicleWeekColumns"
+            :key="vehicle.id"
+            class="instructor-week-column"
+            data-testid="vehicle-week-column"
+            :data-vehicle-id="vehicle.id"
+          >
+            <header class="instructor-week-heading">
+              <strong>{{ vehicle.make }} {{ vehicle.model }}</strong>
+              <span>{{ vehicle.registration_number }} · Grafik tygodniowy</span>
+            </header>
+            <section
+              v-for="day in vehicle.days"
+              :key="day.key"
+              class="instructor-week-day"
+              :class="{ today: day.today }"
+            >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
-                <button type="button" class="quick-lesson" :disabled="!vehicleStartTime(day.date, vehicle.id)" :aria-label="'Dodaj jazdę pojazdem: ' + vehicle.registration_number + ' · ' + day.key" @click="openVehicleLesson(day.date, vehicle.id)">
+                <button
+                  type="button"
+                  class="quick-lesson"
+                  :disabled="!vehicleStartTime(day.date, vehicle.id)"
+                  :aria-label="'Dodaj jazdę pojazdem: ' + vehicle.registration_number + ' · ' + day.key"
+                  @click="openVehicleLesson(day.date, vehicle.id)"
+                >
                   {{ vehicleStartTime(day.date, vehicle.id) ? '＋ Dodaj jazdę ' + vehicleStartTime(day.date, vehicle.id) : 'Brak wolnego okna' }}
                 </button>
               </div>
-              <article v-for="item in day.items" :key="item.id" class="instructor-week-item" :class="typeClass(item)">
-                <button v-if="isFormalLesson(item)" type="button" class="instructor-week-item-trigger" @click="openLesson(item)">
-                  <span>{{ eventMeta(item) }}</span><strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong><small>{{ eventDetails(item) }}</small>
+              <article
+                v-for="item in day.items"
+                :key="item.id"
+                class="instructor-week-item"
+                :class="typeClass(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  class="instructor-week-item-trigger"
+                  @click="openLesson(item)"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
                 </button>
-                <div v-else><span>{{ eventMeta(item) }}</span><strong>{{ eventLabel(item) }}</strong><small>{{ eventDetails(item) }}</small></div>
+                <div v-else>
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
               </article>
-              <p v-if="day.items.length === 0" class="instructor-week-empty">Brak wpisów</p>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
             </section>
           </section>
-          <div v-if="vehicleWeekColumns.length === 0" class="calendar-state">Wybierz co najmniej jeden pojazd w filtrach, aby zobaczyć jego grafik.</div>
+          <div
+            v-if="vehicleWeekColumns.length === 0"
+            class="calendar-state"
+          >
+            Wybierz co najmniej jeden pojazd w filtrach, aby zobaczyć jego grafik.
+          </div>
           <section class="instructor-week-column unassigned-week-column">
-            <header class="instructor-week-heading"><strong>Bez pojazdu</strong><span>Wpisy nieprzypisane do pojazdu</span></header>
-            <section v-for="day in unassignedVehicleWeekDays" :key="day.key" class="instructor-week-day">
-              <div class="instructor-week-day-heading"><strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong></div>
-              <article v-for="item in day.items" :key="item.id" class="instructor-week-item" :class="typeClass(item)">
-                <span>{{ eventMeta(item) }}</span><strong>{{ eventLabel(item) }}</strong><small>{{ eventDetails(item) }}</small>
+            <header class="instructor-week-heading">
+              <strong>Bez pojazdu</strong>
+              <span>Wpisy nieprzypisane do pojazdu</span>
+            </header>
+            <section
+              v-for="day in unassignedVehicleWeekDays"
+              :key="day.key"
+              class="instructor-week-day"
+            >
+              <div class="instructor-week-day-heading">
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+              </div>
+              <article
+                v-for="item in day.items"
+                :key="item.id"
+                class="instructor-week-item"
+                :class="typeClass(item)"
+              >
+                <span>{{ eventMeta(item) }}</span>
+                <strong>{{ eventLabel(item) }}</strong>
+                <small>{{ eventDetails(item) }}</small>
               </article>
-              <p v-if="day.items.length === 0" class="instructor-week-empty">Brak wpisów</p>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
             </section>
           </section>
         </div>

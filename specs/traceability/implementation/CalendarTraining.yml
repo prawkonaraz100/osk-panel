@@ -287,12 +287,3 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue mounted in AvailabilityPanel.vue; read-only comparison with explicit non-reservation warning
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar compares published availability across instructors using server-side student resource claims
     status: IMPLEMENTED
-
-  - evidence: docs/265-calendar-weekly-vehicle-dispatch-board.md + specs/screens/calendar.yml
-    requirement: office can inspect the complete selected-vehicle week and start a practical lesson from a vehicle/day context without hiding events behind presentation filters
-    domain_data: existing authorized calendar projection + vehicles + training_sessions + calendar_resource_claims
-    api_use_case: calendar.events.list + calendar.driving_lessons.create
-    permission: existing calendar.view and training_sessions.create; no new grant
-    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue (vehicle week board and vehicle-context quick create)
-    acceptance_test: tests/Browser/specs/resources-calendar.spec.js::calendar vehicle week board groups lessons by vehicle and prefills a free vehicle slot
-    status: IMPLEMENTED
