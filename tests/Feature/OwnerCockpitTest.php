@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\OwnerCockpit\OwnerCockpitService;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\ResourcesCore\StaffService;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Carbon\CarbonImmutable;
@@ -72,6 +73,8 @@ final class OwnerCockpitTest extends TestCase
             self::assertSame(0, $report['sales']['current']['converted']);
             self::assertSame(0.0, $report['sales']['current']['conversion_rate_percent']);
             self::assertNull($report['finance']);
+            self::assertNull($report['capacity']);
+            self::assertNull($report['training_outcomes']);
             $this->withSession(['auth_session_id' => $actor['session_id']])
                 ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28')
                 ->assertOk()->assertJsonPath('sales.current.acquired', 1)->assertJsonPath('finance', null);
@@ -91,6 +94,48 @@ final class OwnerCockpitTest extends TestCase
             Carbon::setTestNow();
             CarbonImmutable::setTestNow();
         }
+    }
+
+    public function test_a22_2_capacity_is_default_deny_clipped_and_excludes_cancelled_slots(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'staff.create', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'owner_cockpit.capacity.view', ['organization']);
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'cockpit.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Jan', 'last_name' => 'Grafik', 'staff_type_codes' => ['Instructor'],
+            'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $now = CarbonImmutable::parse('2027-03-28T20:00:00Z');
+        foreach ([
+            ['starts_at' => '2027-03-28T21:30:00Z', 'ends_at' => '2027-03-28T22:30:00Z', 'status' => 'booked'],
+            ['starts_at' => '2027-03-28T21:00:00Z', 'ends_at' => '2027-03-28T22:00:00Z', 'status' => 'available'],
+            ['starts_at' => '2027-03-28T20:00:00Z', 'ends_at' => '2027-03-28T21:30:00Z', 'status' => 'cancelled'],
+        ] as $slot) {
+            DB::table('availability_slots')->insert([
+                'id' => (string) Str::uuid7(), 'organization_id' => $actor['organization_id'],
+                'instructor_id' => $instructor['id'], 'vehicle_id' => null, 'location_id' => null,
+                ...$slot, 'booked_student_id' => null, 'booked_at' => null, 'training_session_id' => null,
+                'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        }
+
+        $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
+        self::assertTrue($report['capacity']['current']['available']);
+        self::assertSame(30, $report['capacity']['current']['instructor_slots']['numerator_minutes']);
+        self::assertSame(90, $report['capacity']['current']['instructor_slots']['denominator_minutes']);
+        self::assertSame(33.33, $report['capacity']['current']['instructor_slots']['occupancy_percent']);
+        self::assertNull($report['capacity']['current']['vehicle_slots']['occupancy_percent']);
+        self::assertSame('no_comparison_basis', $report['capacity']['current']['vehicle_slots']['state']);
+        self::assertNull($report['training_outcomes']);
+
+        FoundationSchema::grant($actor['membership_id'], 'owner_cockpit.training_outcomes.view', ['organization']);
+        $withOutcomes = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
+        self::assertTrue($withOutcomes['training_outcomes']['current']['available']);
+        self::assertSame([], $withOutcomes['training_outcomes']['current']['first_attempts']);
+        self::assertSame([], $withOutcomes['training_outcomes']['current']['all_valid_attempts']);
+        self::assertSame(0, $withOutcomes['training_outcomes']['current']['excluded_evidence_count']);
     }
 
     public function test_default_period_is_derived_from_the_organization_timezone(): void
