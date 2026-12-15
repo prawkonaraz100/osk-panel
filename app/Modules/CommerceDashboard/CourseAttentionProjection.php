@@ -236,6 +236,7 @@ final class CourseAttentionProjection
         }
     }
 
+    /** @param list<string>|null $studentIds */
     private function activeCourses(string $organizationId, ?array $studentIds): Builder
     {
         $query = DB::table('course_enrollments as c')
