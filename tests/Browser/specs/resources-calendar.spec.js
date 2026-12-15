@@ -203,6 +203,10 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 }
 
 async function dragLessonToDay(source, targetDay) {
+  // Bring the drop target into the viewport before pressing the source.
+  // Scrolling it after mouse-down can move the source out from under the pointer
+  // and cancel Chromium's native drag sequence.
+  await targetDay.scrollIntoViewIfNeeded()
   const targetBounds = await targetDay.boundingBox()
   expect(targetBounds).not.toBeNull()
   // The day header contains an interactive quick-add button. Drop in the
