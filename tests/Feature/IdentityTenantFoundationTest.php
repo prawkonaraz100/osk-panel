@@ -103,6 +103,44 @@ final class IdentityTenantFoundationTest extends TestCase
         );
     }
 
+    public function test_active_owner_can_explicitly_delegate_catalogued_permission_excluded_from_registration_template(): void
+    {
+        $actor = FoundationSchema::actor();
+        $target = FoundationSchema::member($actor['organization_id']);
+
+        $this->assertFalse(DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'sales_leads.view')
+            ->where('granted', true)
+            ->exists());
+
+        $result = app(MembershipGovernance::class)->replacePermissionScopes(
+            $actor['session_id'],
+            $target,
+            1,
+            'sales_leads.view',
+            true,
+            ['organization'],
+            (string) Str::uuid7(),
+        );
+
+        $this->assertSame(2, $result['version']);
+        $this->assertSame(2, $result['authorization_version']);
+        $this->assertTrue(DB::table('membership_permissions')
+            ->where('membership_id', $target)
+            ->where('permission_code', 'sales_leads.view')
+            ->where('granted', true)
+            ->exists());
+        $this->assertTrue(DB::table('membership_permission_scopes')
+            ->where('membership_id', $target)
+            ->where('permission_code', 'sales_leads.view')
+            ->where('scope_code', 'organization')
+            ->exists());
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_dbt_iam_016_owner_transfer_requires_materialized_successor_baseline(): void
     {
         $actor = FoundationSchema::actor();
