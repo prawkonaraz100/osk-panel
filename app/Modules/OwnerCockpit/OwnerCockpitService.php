@@ -47,6 +47,7 @@ final class OwnerCockpitService
             $financeAllowed = ($onlyDomain === null || $onlyDomain === 'finance') && $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
             $capacityAllowed = ($onlyDomain === null || $onlyDomain === 'capacity') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.capacity.view']);
             $trainingOutcomesAllowed = ($onlyDomain === null || $onlyDomain === 'training_outcomes') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.training_outcomes.view']);
+            $receivablesAllowed = ($onlyDomain === null || $onlyDomain === 'receivables') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.receivables.view']);
 
             return [
                 'period' => [
@@ -74,6 +75,11 @@ final class OwnerCockpitService
                     'available' => true,
                     'current' => $this->trainingOutcomesPeriod($organizationId, $start, $end),
                     'comparison' => $this->trainingOutcomesPeriod($organizationId, $previousFrom, $previousTo),
+                ]) : null,
+                'receivables' => $receivablesAllowed ? $this->safeDomain(fn (): array => [
+                    'available' => true,
+                    'current' => $this->receivablesSnapshot($organizationId, $end->addDay()->startOfDay()->utc()->subMicrosecond(), $timezone),
+                    'comparison' => $this->receivablesSnapshot($organizationId, $previousTo->addDay()->startOfDay()->utc()->subMicrosecond(), $timezone),
                 ]) : null,
             ];
         });
@@ -279,6 +285,114 @@ final class OwnerCockpitService
             'all_valid_attempts_state' => $validCount === 0 ? 'no_comparison_basis' : 'available',
             'excluded_evidence_count' => max(0, $allCount - $validCount),
             'definition' => 'Attempt-level rates use immutable internal_exam_results for terminal passed/failed attempts. First attempts use course_attempt_sequence = 1. Excluded evidence is not treated as failure.',
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    private function receivablesSnapshot(string $organizationId, CarbonImmutable $cutoff, string $timezone): array
+    {
+        if (! Schema::hasTable('student_charges') || ! Schema::hasTable('student_payments')) {
+            return ['available' => false, 'reason' => 'source_unavailable'];
+        }
+
+        $payments = DB::table('student_payments as p')
+            ->where('p.organization_id', $organizationId)
+            ->where('p.paid_at', '<=', $cutoff)
+            ->where(function ($query) use ($cutoff): void {
+                $query->whereNull('p.reversed_at')->orWhere('p.reversed_at', '>', $cutoff);
+            })
+            ->select('p.organization_id', 'p.charge_id')
+            ->selectRaw('SUM(p.amount_minor) AS paid_minor')
+            ->groupBy('p.organization_id', 'p.charge_id');
+
+        $charges = DB::table('student_charges as c')
+            ->leftJoinSub($payments, 'eligible_payments', function ($join): void {
+                $join->on('eligible_payments.organization_id', '=', 'c.organization_id')
+                    ->on('eligible_payments.charge_id', '=', 'c.id');
+            })
+            ->where('c.organization_id', $organizationId)
+            ->where('c.created_at', '<=', $cutoff)
+            ->where(function ($query) use ($cutoff): void {
+                $query->whereNull('c.cancelled_at')->orWhere('c.cancelled_at', '>', $cutoff);
+            })
+            ->select(['c.currency', 'c.due_at'])
+            ->selectRaw('c.amount_minor - COALESCE(eligible_payments.paid_minor, 0) AS outstanding_minor')
+            ->get();
+
+        $buckets = [
+            'not_due' => ['amount_minor' => 0, 'charges' => 0],
+            'due_today' => ['amount_minor' => 0, 'charges' => 0],
+            'overdue_1_30' => ['amount_minor' => 0, 'charges' => 0],
+            'overdue_31_60' => ['amount_minor' => 0, 'charges' => 0],
+            'overdue_61_90' => ['amount_minor' => 0, 'charges' => 0],
+            'overdue_over_90' => ['amount_minor' => 0, 'charges' => 0],
+            'no_due_date' => ['amount_minor' => 0, 'charges' => 0],
+        ];
+        $snapshotDate = $cutoff->setTimezone($timezone)->toDateString();
+        $snapshotDay = CarbonImmutable::createFromFormat('!Y-m-d', $snapshotDate, $timezone);
+        if (! $snapshotDay instanceof CarbonImmutable) {
+            return ['available' => false, 'reason' => 'invalid_snapshot_date'];
+        }
+
+        foreach ($charges as $charge) {
+            if (trim((string) $charge->currency) !== 'PLN') {
+                return ['available' => false, 'reason' => 'mixed_or_unsupported_currency'];
+            }
+            $amount = (int) $charge->outstanding_minor;
+            if ($amount < 0) {
+                return ['available' => false, 'reason' => 'ledger_integrity_error'];
+            }
+            if ($amount === 0) {
+                continue;
+            }
+
+            if ($charge->due_at === null) {
+                $bucket = 'no_due_date';
+            } else {
+                $dueDate = CarbonImmutable::createFromFormat('!Y-m-d', (string) $charge->due_at, $timezone);
+                if (! $dueDate instanceof CarbonImmutable) {
+                    return ['available' => false, 'reason' => 'invalid_due_date'];
+                }
+                if ($dueDate > $snapshotDay) {
+                    $bucket = 'not_due';
+                } else {
+                    $daysOverdue = (int) $dueDate->diff($snapshotDay)->days;
+                    $bucket = match (true) {
+                        $daysOverdue === 0 => 'due_today',
+                        $daysOverdue <= 30 => 'overdue_1_30',
+                        $daysOverdue <= 60 => 'overdue_31_60',
+                        $daysOverdue <= 90 => 'overdue_61_90',
+                        default => 'overdue_over_90',
+                    };
+                }
+            }
+
+            $buckets[$bucket]['amount_minor'] += $amount;
+            $buckets[$bucket]['charges']++;
+        }
+
+        $totalAmount = array_sum(array_column($buckets, 'amount_minor'));
+        $totalCharges = array_sum(array_column($buckets, 'charges'));
+        $overdueAmount = $buckets['overdue_1_30']['amount_minor']
+            + $buckets['overdue_31_60']['amount_minor']
+            + $buckets['overdue_61_90']['amount_minor']
+            + $buckets['overdue_over_90']['amount_minor'];
+        $overdueCharges = $buckets['overdue_1_30']['charges']
+            + $buckets['overdue_31_60']['charges']
+            + $buckets['overdue_61_90']['charges']
+            + $buckets['overdue_over_90']['charges'];
+
+        return [
+            'available' => true,
+            'snapshot_date' => $snapshotDate,
+            'timezone' => $timezone,
+            'currency' => 'PLN',
+            'buckets' => $buckets,
+            'total_open_minor' => $totalAmount,
+            'total_open_charges' => $totalCharges,
+            'overdue_minor' => $overdueAmount,
+            'overdue_charges' => $overdueCharges,
+            'definition' => 'Point-in-time student charge balances at local period end; payments and cancellations are reconstructed from their effective timestamps. Not cash received, accounting revenue or a debt-warning workflow.',
         ];
     }
 
