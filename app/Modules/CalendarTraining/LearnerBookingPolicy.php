@@ -31,7 +31,7 @@ final class LearnerBookingPolicy
     }
 
     /** @param array<string,mixed> $input
-     *  @return array{mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int}
+     * @return array{mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int}
      */
     public function validate(array $input): array
     {

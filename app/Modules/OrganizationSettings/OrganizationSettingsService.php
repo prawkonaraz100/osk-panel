@@ -3,8 +3,8 @@
 namespace App\Modules\OrganizationSettings;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
-use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\CalendarTraining\LearnerBookingPolicy;
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;

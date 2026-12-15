@@ -102,7 +102,9 @@ final class OrganizationSettingsController
             $enabled = (bool) $input['learner_booking_enabled'];
             $policy = [];
             foreach (['mode' => 'learner_booking_mode', 'max_upcoming_bookings' => 'learner_booking_max_upcoming_bookings', 'minimum_booking_notice_hours' => 'learner_booking_minimum_booking_notice_hours', 'cancellation_cutoff_hours' => 'learner_booking_cancellation_cutoff_hours', 'reschedule_cutoff_hours' => 'learner_booking_reschedule_cutoff_hours'] as $policyKey => $inputKey) {
-                if (array_key_exists($inputKey, $input)) $policy[$policyKey] = $input[$inputKey];
+                if (array_key_exists($inputKey, $input)) {
+                    $policy[$policyKey] = $input[$inputKey];
+                }
             }
             $result = $this->idempotency->execute(
                 $organizationId,
