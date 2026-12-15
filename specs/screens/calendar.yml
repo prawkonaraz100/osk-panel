@@ -87,6 +87,22 @@ calendar_navigation:
     - day_view
     - instructor_week_view
     - student_week_view
+  vehicle_week_view:
+    scope: selected_active_vehicles
+    columns: one_per_selected_vehicle
+    period: monday_to_sunday
+    content: daily_chronological_calendar_items
+    planned_lesson_reschedule:
+      pointer_drag: true
+      target: vehicle_and_day
+      explicit_confirmation: true
+      editor: existing_versioned_training_session_editor
+      optimistic_concurrency: if_match_etag
+      server_conflict_validation: schedule_claim_service_and_postgresql
+      timezone: active_organization_iana
+      keyboard_touch_action: dedicated_44px_edit_reschedule_button
+      completed_or_cancelled_lessons_draggable: false
+    unassigned_items: separate_column
   instructor_week_view:
     scope: selected_active_instructors
     columns: one_per_selected_instructor

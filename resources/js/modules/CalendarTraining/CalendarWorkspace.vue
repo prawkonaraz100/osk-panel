@@ -119,7 +119,7 @@ const exportTo = ref('')
 const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
-const lessonDropTarget = ref<{ date: string; instructorId: string; time: string } | null>(null)
+const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
@@ -664,7 +664,7 @@ function openLesson(item: CalendarItem): void {
   if (isFormalLesson(item)) selectedLesson.value = item
 }
 
-function openLessonEditor(item: CalendarItem, target: { date: string; instructorId: string; time: string } | null = null): void {
+function openLessonEditor(item: CalendarItem, target: { date: string; time: string; instructorId?: string; vehicleId?: string } | null = null): void {
   if (!isFormalLesson(item) || item.status !== 'planned') return
   selectedLesson.value = null
   editingLesson.value = item
@@ -693,6 +693,17 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
   openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
+}
+
+function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
+  event.preventDefault()
+  const id = draggedLessonSourceId.value
+    || event.dataTransfer?.getData('application/x-osk-training-session')
+    || event.dataTransfer?.getData('text/plain')
+  draggedLessonSourceId.value = null
+  const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
+  if (!item || item.status !== 'planned') return
+  openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
 }
 
 function finishLessonDrag(event: DragEvent): void {
@@ -1676,6 +1687,9 @@ function handleError(caught: unknown): void {
               :key="day.key"
               class="instructor-week-day"
               :class="{ today: day.today }"
+              @dragenter.prevent
+              @dragover.prevent="allowLessonDrop"
+              @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
@@ -1699,6 +1713,9 @@ function handleError(caught: unknown): void {
                   v-if="isFormalLesson(item)"
                   type="button"
                   class="instructor-week-item-trigger"
+                  :draggable="item.status === 'planned'"
+                  @dragstart="startLessonDrag($event, item)"
+                  @dragend="finishLessonDrag($event)"
                   @click="openLesson(item)"
                 >
                   <span>{{ eventMeta(item) }}</span>
@@ -1710,6 +1727,15 @@ function handleError(caught: unknown): void {
                   <strong>{{ eventLabel(item) }}</strong>
                   <small>{{ eventDetails(item) }}</small>
                 </div>
+                <button
+                  v-if="isFormalLesson(item) && item.status === 'planned'"
+                  type="button"
+                  class="instructor-week-edit"
+                  :aria-label="'Edytuj / przesuń jazdę: ' + eventLabel(item)"
+                  @click.stop="openLessonEditor(item)"
+                >
+                  Edytuj / przesuń
+                </button>
               </article>
               <p
                 v-if="day.items.length === 0"

@@ -313,3 +313,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue mounted in AvailabilityPanel.vue
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar compares published availability across instructors and vehicles using server-side student/resource filters
     status: IMPLEMENTED
+
+  - evidence: specs/screens/calendar.yml#vehicle_week_view + docs/270-calendar-vehicle-week-rescheduling.md
+    requirement: the vehicle-week board supports explicit drag-to-vehicle/day rescheduling and a keyboard/touch edit action for planned formal lessons; target date/time is interpreted in the organization's IANA timezone and saved only after confirmation through the existing versioned TrainingSession editor
+    domain_data: existing training_sessions + calendar_resource_claims + course_enrollments
+    api_use_case: calendar.driving_lessons.get + training_sessions.update with If-Match
+    permission: existing training_sessions.view/edit with tenant and own/assigned scope; no new grant
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue + CalendarLessonEditor.vue
+    acceptance_test: resources-calendar.spec.js verifies vehicle/day drag target, selected vehicle, OSK-local time, If-Match/ETag, and keyboard/touch action
+    status: IMPLEMENTED

@@ -1849,6 +1849,68 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
 })
 
 
+test('vehicle week planner drag-reschedules a planned lesson with the selected vehicle and OSK-local time', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-vehicle-reschedule')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WX 98765')
+  const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarEvents).status()).toBe(200)
+  const lesson = await createLesson(page, fixture, 'Jazda do innego pojazdu', '10:00')
+  await page.getByTestId('calendar-vehicle-view-button').click()
+  const board = page.getByTestId('vehicle-week-board')
+  const sourceColumn = board.locator('[data-vehicle-id="' + fixture.vehicle.id + '"]')
+  const source = sourceColumn.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do innego pojazdu' })
+  await expect(source).toHaveAttribute('draggable', 'true')
+  const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
+  const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
+  await source.dragTo(targetDay)
+
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(secondVehicle.id)
+
+  const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const updated = await updatePending
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect(updated.headers()['etag']).toBe('"v2"')
+  expect(await updated.json()).toMatchObject({
+    id: lesson.id,
+    status: 'planned',
+    version: 2,
+    vehicle_id: secondVehicle.id,
+    instructor_id: fixture.instructor.id,
+  })
+  await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
+})
+
+test('vehicle week planner exposes a keyboard and touch friendly edit-reschedule action', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-vehicle-keyboard')
+  const lesson = await createLesson(page, fixture, 'Jazda pojazdu klawiaturą', '10:00')
+  await page.getByTestId('calendar-vehicle-view-button').click()
+  const board = page.getByTestId('vehicle-week-board')
+  const column = board.locator('[data-vehicle-id="' + fixture.vehicle.id + '"]')
+  const action = column.getByRole('button', { name: 'Edytuj / przesuń jazdę: Jazda pojazdu klawiaturą' })
+  await expect(action).toBeVisible()
+  await expect(action).toHaveCSS('min-height', '44px')
+  await action.focus()
+  await page.keyboard.press('Enter')
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T10:00')
+  await editor.getByLabel('Rozpoczęcie').fill('2026-09-16T11:00')
+  await editor.getByLabel('Zakończenie').fill('2026-09-16T12:00')
+  const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const updated = await updatePending
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect(updated.headers()['etag']).toBe('"v2"')
+  expect(await updated.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
+})
+
 test('instructor planner exposes a keyboard and touch friendly edit-reschedule action', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-keyboard-reschedule')
   const lesson = await createLesson(page, fixture, 'Jazda dostępna klawiaturą', '10:00')
