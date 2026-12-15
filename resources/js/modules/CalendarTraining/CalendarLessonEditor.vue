@@ -19,7 +19,7 @@ type Lesson = {
   status: string
 }
 type Resource = { id: string; first_name?: string; last_name?: string; make?: string; model?: string; registration_number?: string; name?: string; archived_at: string | null }
-type DropTarget = { date: string; instructorId: string; time: string }
+type DropTarget = { date: string; time: string; instructorId?: string; vehicleId?: string }
 
 const props = defineProps<{
   organizationTimezone: string
