@@ -125,6 +125,13 @@ const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 
+function activeCalendarDialog(): HTMLElement | null {
+  return Array.from(document.querySelectorAll<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]'))
+    .find(dialog => dialog.getAttribute('aria-hidden') !== 'true'
+      && dialog.getClientRects().length > 0
+      && getComputedStyle(dialog).visibility !== 'hidden') ?? null
+}
+
 watch([drawerOpen, dailyPlanOpen], async ([drawer, dailyPlan], previous) => {
   const wasOpen = previous?.some(Boolean) ?? false
   const isOpen = drawer || dailyPlan
@@ -136,7 +143,7 @@ watch([drawerOpen, dailyPlanOpen], async ([drawer, dailyPlan], previous) => {
   await nextTick()
 
   if (isOpen) {
-    const dialog = document.querySelector<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]')
+    const dialog = activeCalendarDialog()
     const firstControl = dialog?.querySelector<HTMLElement>(
       'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
     )
@@ -564,11 +571,11 @@ async function loadEvents(): Promise<void> {
 }
 
 function handleCalendarKeydown(event: KeyboardEvent): void {
-  const dialog = document.querySelector<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]')
+  const dialog = activeCalendarDialog()
   if (dialog && event.key === 'Tab') {
     const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-    )).filter(control => control.getAttribute('aria-hidden') !== 'true' && control.offsetParent !== null)
+    )).filter(control => control.getAttribute('aria-hidden') !== 'true' && control.getClientRects().length > 0)
     const first = controls[0]
     const last = controls[controls.length - 1]
 
