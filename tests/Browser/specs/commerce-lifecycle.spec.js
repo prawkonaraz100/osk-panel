@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 
 const root = new URL('../../..', import.meta.url).pathname
 
