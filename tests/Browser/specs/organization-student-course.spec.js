@@ -781,7 +781,9 @@ test('learning progress ignores a late category response and rejects the wrong a
 
 
 test('recognized external theory minutes stay course-scoped, auditable and reversible in the student workflow', async ({ page }) => {
-  await registerOwner(page, 'external-theory-' + randomBytes(5).toString('hex'))
+  const email = await registerOwner(page, 'external-theory-' + randomBytes(5).toString('hex'))
+  const grants = execFileSync('php', ['tests/Browser/owner-training-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(grants.trim()).toBe('BROWSER_TRAINING_GRANTS=PASS')
   const instructor = await instructorFixture(page, 'external-theory-' + randomBytes(5).toString('hex'))
   const providerCalls = watchProviderCalls(page)
 
