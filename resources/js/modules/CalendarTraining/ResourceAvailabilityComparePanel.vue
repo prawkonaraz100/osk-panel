@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { zonedInstant } from './warsawTime'
 
@@ -32,6 +32,16 @@ const error = ref('')
 const comparisons = ref<Comparison[]>([])
 let requestSequence = 0
 
+watch(
+  [selectedStudent, selectedInstructors, selectedVehicle, selectedLocation, fromDate, toDate, duration],
+  () => {
+    ++requestSequence
+    comparisons.value = []
+    error.value = ''
+  },
+  { deep: true },
+)
+
 const canCompare = computed(() => Boolean(selectedStudent.value)
   && selectedInstructors.value.length > 0
   && selectedInstructors.value.length <= 6
@@ -55,12 +65,12 @@ function toggleInstructor(id: string, checked: boolean): void {
     selectedInstructors.value = selectedInstructors.value.filter(value => value !== id)
   }
 }
-async function compare(): Promise<void> {
-  if (!canCompare.value) return
+async function compare(instructorIds = [...selectedInstructors.value], retryOnly = false): Promise<void> {
+  if ((!retryOnly && !canCompare.value) || loading.value) return
   const sequence = ++requestSequence
   loading.value = true
   error.value = ''
-  comparisons.value = []
+  if (!retryOnly) comparisons.value = []
   try {
     const firstDay = new Date(fromDate.value + 'T00:00:00Z')
     const lastDay = new Date(toDate.value + 'T00:00:00Z')
@@ -72,8 +82,7 @@ async function compare(): Promise<void> {
     const from = zonedInstant(fromDate.value + 'T00:00', props.organizationTimezone)
     const to = zonedInstant(lastDay.toISOString().slice(0, 10) + 'T00:00', props.organizationTimezone)
     if (!from || !to) throw new Error('Nie można ustalić granic zakresu w strefie szkoły.')
-    const ids = [...selectedInstructors.value]
-    const results = await Promise.all(ids.map(async instructorId => {
+    const results = await Promise.all(instructorIds.map(async instructorId => {
       const params = new URLSearchParams({ from, to, staff_id: instructorId, student_id: selectedStudent.value })
       if (selectedVehicle.value) params.set('vehicle_id', selectedVehicle.value)
       if (selectedLocation.value) params.set('location_id', selectedLocation.value)
@@ -89,12 +98,24 @@ async function compare(): Promise<void> {
         return { instructorId, slots: [], error: message }
       }
     }))
-    if (sequence === requestSequence) comparisons.value = results
+    if (sequence === requestSequence) {
+      if (retryOnly) {
+        const retried = new Map(results.map(result => [result.instructorId, result]))
+        comparisons.value = comparisons.value.map(result => retried.get(result.instructorId) ?? result)
+      } else {
+        comparisons.value = results
+      }
+    }
   } catch (caught: unknown) {
     if (sequence === requestSequence) error.value = caught instanceof Error ? caught.message : 'Nie udało się porównać dostępności.'
   } finally {
     if (sequence === requestSequence) loading.value = false
   }
+}
+
+function retryFailed(): void {
+  const failed = comparisons.value.filter(result => result.error).map(result => result.instructorId)
+  if (failed.length) void compare(failed, true)
 }
 </script>
 
@@ -221,6 +242,16 @@ async function compare(): Promise<void> {
       @click="compare"
     >
       {{ loading ? 'Porównywanie…' : 'Porównaj dostępność' }}
+    </button>
+    <button
+      v-if="comparisons.some(result => result.error)"
+      class="button ghost"
+      type="button"
+      data-testid="retry-failed-instructors"
+      :disabled="loading"
+      @click="retryFailed"
+    >
+      {{ loading ? 'Ponawianie…' : 'Ponów błędne odczyty' }}
     </button>
     <p
       v-if="error"
