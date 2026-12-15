@@ -397,17 +397,80 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
           data-testid="owner-cockpit-capacity"
         >
           <div class="cockpit-domain-head">
-            <div><span class="eyebrow">Grafik</span><h2 id="cockpit-capacity-title">Obłożenie zapisanych okien dostępności</h2></div>
-            <a class="text-link strong" href="/kalendarz">Otwórz kalendarz</a>
+            <div>
+              <span class="eyebrow">
+                Grafik
+              </span>
+              <h2 id="cockpit-capacity-title">
+                Obłożenie zapisanych okien dostępności
+              </h2>
+            </div>
+            <a
+              class="text-link strong"
+              href="/kalendarz"
+            >
+              Otwórz kalendarz
+            </a>
           </div>
           <div class="cockpit-metrics">
-            <article><span>Instruktorzy</span><strong>{{ percent(report.capacity?.current?.instructor_slots?.occupancy_percent) }}</strong><small>{{ minutes(report.capacity?.current?.instructor_slots?.numerator_minutes) }} / {{ minutes(report.capacity?.current?.instructor_slots?.denominator_minutes) }} min · poprzednio {{ percent(report.capacity?.comparison?.instructor_slots?.occupancy_percent) }} · zmiana wskaźnika: {{ rateDelta(report.capacity?.current?.instructor_slots?.occupancy_percent, report.capacity?.comparison?.instructor_slots?.occupancy_percent) }} · zmiana minut zajętych: {{ minutes(delta(report.capacity?.current?.instructor_slots?.numerator_minutes, report.capacity?.comparison?.instructor_slots?.numerator_minutes)) }}</small></article>
-            <article><span>Pojazdy</span><strong>{{ percent(report.capacity?.current?.vehicle_slots?.occupancy_percent) }}</strong><small>{{ minutes(report.capacity?.current?.vehicle_slots?.numerator_minutes) }} / {{ minutes(report.capacity?.current?.vehicle_slots?.denominator_minutes) }} min · poprzednio {{ percent(report.capacity?.comparison?.vehicle_slots?.occupancy_percent) }} · zmiana wskaźnika: {{ rateDelta(report.capacity?.current?.vehicle_slots?.occupancy_percent, report.capacity?.comparison?.vehicle_slots?.occupancy_percent) }} · zmiana minut zajętych: {{ minutes(delta(report.capacity?.current?.vehicle_slots?.numerator_minutes, report.capacity?.comparison?.vehicle_slots?.numerator_minutes)) }}</small></article>
+            <article>
+              <span>
+                Instruktorzy
+              </span>
+              <strong>
+                {{ percent(report.capacity?.current?.instructor_slots?.occupancy_percent) }}
+              </strong>
+              <small>
+                {{ minutes(report.capacity?.current?.instructor_slots?.numerator_minutes) }} /
+                {{ minutes(report.capacity?.current?.instructor_slots?.denominator_minutes) }} min ·
+                poprzednio {{ percent(report.capacity?.comparison?.instructor_slots?.occupancy_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(report.capacity?.current?.instructor_slots?.occupancy_percent, report.capacity?.comparison?.instructor_slots?.occupancy_percent) }} ·
+                zmiana minut zajętych:
+                {{ minutes(delta(report.capacity?.current?.instructor_slots?.numerator_minutes, report.capacity?.comparison?.instructor_slots?.numerator_minutes)) }}
+              </small>
+            </article>
+            <article>
+              <span>
+                Pojazdy
+              </span>
+              <strong>
+                {{ percent(report.capacity?.current?.vehicle_slots?.occupancy_percent) }}
+              </strong>
+              <small>
+                {{ minutes(report.capacity?.current?.vehicle_slots?.numerator_minutes) }} /
+                {{ minutes(report.capacity?.current?.vehicle_slots?.denominator_minutes) }} min ·
+                poprzednio {{ percent(report.capacity?.comparison?.vehicle_slots?.occupancy_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(report.capacity?.current?.vehicle_slots?.occupancy_percent, report.capacity?.comparison?.vehicle_slots?.occupancy_percent) }} ·
+                zmiana minut zajętych:
+                {{ minutes(delta(report.capacity?.current?.vehicle_slots?.numerator_minutes, report.capacity?.comparison?.vehicle_slots?.numerator_minutes)) }}
+              </small>
+            </article>
           </div>
-          <p class="cockpit-disclaimer">{{ report.capacity?.current?.definition }}</p>
+          <p class="cockpit-disclaimer">
+            {{ report.capacity?.current?.definition }}
+          </p>
         </section>
-        <section v-else-if="report.capacity !== null" class="cockpit-domain" data-testid="owner-cockpit-capacity-unavailable">
-          <h2>Obłożenie zapisanych okien dostępności</h2><p role="status">{{ capacityLoading ? 'Odświeżanie obłożenia…' : capacityError || 'Dane obłożenia są niedostępne.' }}</p><button class="button ghost" type="button" :disabled="capacityLoading" @click="retryCapacity">Ponów</button>
+        <section
+          v-else-if="report.capacity !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-capacity-unavailable"
+        >
+          <h2>
+            Obłożenie zapisanych okien dostępności
+          </h2>
+          <p role="status">
+            {{ capacityLoading ? 'Odświeżanie obłożenia…' : capacityError || 'Dane obłożenia są niedostępne.' }}
+          </p>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="capacityLoading"
+            @click="retryCapacity"
+          >
+            Ponów
+          </button>
         </section>
 
         <section
@@ -416,15 +479,105 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
           aria-labelledby="cockpit-outcomes-title"
           data-testid="owner-cockpit-outcomes"
         >
-          <div class="cockpit-domain-head"><div><span class="eyebrow">Szkolenie</span><h2 id="cockpit-outcomes-title">Wyniki egzaminów wewnętrznych</h2></div><a class="text-link strong" href="/kursanci">Otwórz kursantów</a></div>
-          <h3>Pierwsze podejścia</h3>
-          <div class="cockpit-metrics"><article v-for="row in report.training_outcomes?.current?.first_attempts ?? []" :key="'first-' + row.exam_part + '-' + (row.category ?? 'all')"><span>{{ row.exam_part === 'theory' ? 'Teoria' : 'Praktyka' }} · {{ row.category || 'Wszystkie kategorie' }}</span><strong>{{ percent(row.pass_rate_percent) }}</strong><small>{{ row.passed }} zdanych / {{ row.denominator }} prób · niezdane: {{ row.failed }} · poprzednio: {{ percent(report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} · zmiana wskaźnika: {{ rateDelta(row.pass_rate_percent, report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} · zmiana liczby prób: {{ delta(row.denominator, report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.denominator) }}</small></article><p v-if="!report.training_outcomes?.current?.first_attempts?.length">Brak ważnych pierwszych podejść w okresie.</p></div>
-          <h3>Wszystkie ważne podejścia</h3>
-          <div class="cockpit-metrics"><article v-for="row in report.training_outcomes?.current?.all_valid_attempts ?? []" :key="'all-' + row.exam_part + '-' + (row.category ?? 'all')"><span>{{ row.exam_part === 'theory' ? 'Teoria' : 'Praktyka' }} · {{ row.category || 'Wszystkie kategorie' }}</span><strong>{{ percent(row.pass_rate_percent) }}</strong><small>{{ row.passed }} zdanych / {{ row.denominator }} prób · niezdane: {{ row.failed }} · poprzednio: {{ percent(report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} · zmiana wskaźnika: {{ rateDelta(row.pass_rate_percent, report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} · zmiana liczby prób: {{ delta(row.denominator, report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.denominator) }}</small></article><p v-if="!report.training_outcomes?.current?.all_valid_attempts?.length">Brak ważnych podejść w okresie.</p></div>
-          <p class="cockpit-disclaimer">Wyłączone dowody: {{ report.training_outcomes?.current?.excluded_evidence_count ?? 0 }}. Wskaźniki są liczone na poziomie prób, nie kursantów. Wynik opiera się na niezmiennym zapisie wyniku konkretnej próby.</p>
+          <div class="cockpit-domain-head">
+            <div>
+              <span class="eyebrow">
+                Szkolenie
+              </span>
+              <h2 id="cockpit-outcomes-title">
+                Wyniki egzaminów wewnętrznych
+              </h2>
+            </div>
+            <a
+              class="text-link strong"
+              href="/kursanci"
+            >
+              Otwórz kursantów
+            </a>
+          </div>
+          <h3>
+            Pierwsze podejścia
+          </h3>
+          <div class="cockpit-metrics">
+            <article
+              v-for="row in report.training_outcomes?.current?.first_attempts ?? []"
+              :key="'first-' + row.exam_part + '-' + (row.category ?? 'all')"
+            >
+              <span>
+                {{ row.exam_part === 'theory' ? 'Teoria' : 'Praktyka' }} ·
+                {{ row.category || 'Wszystkie kategorie' }}
+              </span>
+              <strong>
+                {{ percent(row.pass_rate_percent) }}
+              </strong>
+              <small>
+                {{ row.passed }} zdanych / {{ row.denominator }} prób ·
+                niezdane: {{ row.failed }} · poprzednio:
+                {{ percent(report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(row.pass_rate_percent, report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana liczby prób:
+                {{ delta(row.denominator, report.training_outcomes?.comparison?.first_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.denominator) }}
+              </small>
+            </article>
+            <p v-if="!report.training_outcomes?.current?.first_attempts?.length">
+              Brak ważnych pierwszych podejść w okresie.
+            </p>
+          </div>
+          <h3>
+            Wszystkie ważne podejścia
+          </h3>
+          <div class="cockpit-metrics">
+            <article
+              v-for="row in report.training_outcomes?.current?.all_valid_attempts ?? []"
+              :key="'all-' + row.exam_part + '-' + (row.category ?? 'all')"
+            >
+              <span>
+                {{ row.exam_part === 'theory' ? 'Teoria' : 'Praktyka' }} ·
+                {{ row.category || 'Wszystkie kategorie' }}
+              </span>
+              <strong>
+                {{ percent(row.pass_rate_percent) }}
+              </strong>
+              <small>
+                {{ row.passed }} zdanych / {{ row.denominator }} prób ·
+                niezdane: {{ row.failed }} · poprzednio:
+                {{ percent(report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana wskaźnika:
+                {{ rateDelta(row.pass_rate_percent, report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.pass_rate_percent) }} ·
+                zmiana liczby prób:
+                {{ delta(row.denominator, report.training_outcomes?.comparison?.all_valid_attempts?.find(item => item.exam_part === row.exam_part && item.category === row.category)?.denominator) }}
+              </small>
+            </article>
+            <p v-if="!report.training_outcomes?.current?.all_valid_attempts?.length">
+              Brak ważnych podejść w okresie.
+            </p>
+          </div>
+          <p class="cockpit-disclaimer">
+            Wyłączone dowody: {{ report.training_outcomes?.current?.excluded_evidence_count ?? 0 }}.
+            Wskaźniki są liczone na poziomie prób, nie kursantów.
+            Wynik opiera się na niezmiennym zapisie wyniku konkretnej próby.
+          </p>
         </section>
-        <section v-else-if="report.training_outcomes !== null" class="cockpit-domain" data-testid="owner-cockpit-outcomes-unavailable">
-          <h2>Wyniki egzaminów wewnętrznych</h2><p role="status">{{ outcomesLoading ? 'Odświeżanie wyników…' : outcomesError || 'Wyniki egzaminów są niedostępne.' }}</p><button class="button ghost" type="button" :disabled="outcomesLoading" @click="retryOutcomes">Ponów</button>
+        <section
+          v-else-if="report.training_outcomes !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-outcomes-unavailable"
+        >
+          <h2>
+            Wyniki egzaminów wewnętrznych
+          </h2>
+          <p role="status">
+            {{ outcomesLoading ? 'Odświeżanie wyników…' : outcomesError || 'Wyniki egzaminów są niedostępne.' }}
+          </p>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="outcomesLoading"
+            @click="retryOutcomes"
+          >
+            Ponów
+          </button>
         </section>
 
         <section
