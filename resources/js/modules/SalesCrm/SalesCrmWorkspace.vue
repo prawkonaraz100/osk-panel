@@ -62,7 +62,7 @@ const failedSelectionFailure = ref<SalesCrmReadFailure | null>(null)
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
-const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
+const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false), confirmedCategoryId = ref('')
 const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
 const consentError = ref<SalesCrmReadFailure | null>(null)
@@ -751,8 +751,22 @@ function findCandidates(): void {
   })
 }
 function convert(mode: string): void {
-  if (!window.confirm('Potwierdź konwersję. Nie zostanie przydzielony kurs ani licencja.')) return
-  mutate('convert', mode === 'create_student' ? { mode, confirm_duplicate: confirmDuplicate.value } : { mode, student_id: candidateId.value })
+  const requestedCategoryId = selected.value?.requested_category_id ?? ''
+  const confirmed = requestedCategoryId ? confirmedCategoryId.value || requestedCategoryId : ''
+  const requestedLabel = requestedCategoryId ? categoryLabel(requestedCategoryId) : 'nie wskazano'
+  const confirmedLabel = confirmed ? categoryLabel(confirmed) : 'nie wskazano'
+  if (requestedCategoryId && !confirmed) {
+    notice.value = 'Wybierz kategorię do potwierdzenia przed konwersją.'
+    return
+  }
+  const categoryChange = requestedCategoryId && requestedCategoryId !== confirmed
+    ? ' Kategoria zapytania pozostanie zachowana w historii; potwierdzona kategoria będzie zapisana w audycie.'
+    : ''
+  if (!window.confirm('Kategoria wskazana w zapytaniu: ' + requestedLabel + '. Kategoria potwierdzona: ' + confirmedLabel + '.' + categoryChange + ' Potwierdź konwersję. Nie zostanie przydzielony kurs ani licencja.')) return
+  const categoryPayload = confirmed ? { confirmed_category_id: confirmed } : {}
+  mutate('convert', mode === 'create_student'
+    ? { mode, confirm_duplicate: confirmDuplicate.value, ...categoryPayload }
+    : { mode, student_id: candidateId.value, ...categoryPayload })
 }
 let followUpClock: number | undefined
 onUnmounted(() => window.clearInterval(followUpClock))
@@ -2169,6 +2183,24 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <p>
               Bez automatycznego kursu, licencji i zgód marketingowych.
             </p>
+            <div v-if="selected.requested_category_id" class="sales-fields">
+              <p>
+                Kategoria zgłoszona: <strong>{{ categoryLabel(selected.requested_category_id) }}</strong>.
+                Oryginalna wartość zapytania pozostanie niezmieniona.
+              </p>
+              <label>
+                Potwierdź kategorię przy konwersji
+                <select v-model="confirmedCategoryId" required>
+                  <option value="">Wybierz kategorię</option>
+                  <option v-for="category in categories.filter(item => item.active)" :key="category.id" :value="category.id">
+                    {{ category.label }} ({{ category.code }})
+                  </option>
+                </select>
+              </label>
+              <p v-if="confirmedCategoryId && confirmedCategoryId !== selected.requested_category_id" role="status">
+                Zmieniasz kategorię względem zapytania. Oryginał zostanie zachowany; wybór będzie zapisany w audycie konwersji.
+              </p>
+            </div>
             <button
               v-if="can('students.view')"
               type="button"
