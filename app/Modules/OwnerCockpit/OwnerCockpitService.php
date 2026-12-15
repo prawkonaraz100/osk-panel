@@ -4,6 +4,8 @@ namespace App\Modules\OwnerCockpit;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\Connection;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -28,7 +30,8 @@ final class OwnerCockpitService
         $to ??= $today->toDateString();
         $start = CarbonImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $end = CarbonImmutable::createFromFormat('!Y-m-d', $to, $timezone);
-        if ($start === false || $end === false || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
+        if (! $start instanceof CarbonImmutable || ! $end instanceof CarbonImmutable
+            || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
             throw new \InvalidArgumentException('A valid inclusive organization-local reporting period is required.');
         }
 
@@ -63,13 +66,15 @@ final class OwnerCockpitService
         });
     }
 
-    /** @param callable():array<string,mixed> $projection
+    /** @param Closure():array<string,mixed> $projection
      * @return array<string,mixed>
      */
     private function safeDomain(callable $projection): array
     {
         try {
-            return DB::transaction($projection);
+            return DB::transaction(function (Connection $connection) use ($projection): array {
+                return $projection();
+            });
         } catch (Throwable) {
             return ['available' => false, 'reason' => 'temporarily_unavailable'];
         }
