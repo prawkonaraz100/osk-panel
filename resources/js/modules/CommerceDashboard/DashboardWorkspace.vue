@@ -673,16 +673,29 @@ function messageFor(caught: unknown, fallback: string): string {
               {{ formalFreshnessLoading ? 'Odświeżanie…' : 'Odśwież' }}
             </button>
           </div>
-          <p v-if="formalFreshnessError" role="alert" class="notice error">
+          <p
+            v-if="formalFreshnessError"
+            role="alert"
+            class="notice error"
+          >
             {{ formalFreshnessError }}
           </p>
-          <p v-if="!data.formal_document_freshness.available" role="status">
+          <p
+            v-if="!data.formal_document_freshness.available"
+            role="status"
+          >
             Nie można ustalić świeżości dokumentów z kanonicznych źródeł. Brak danych nie jest traktowany jako zero.
           </p>
-          <p v-else-if="data.formal_document_freshness.population_count === 0" role="status">
+          <p
+            v-else-if="data.formal_document_freshness.population_count === 0"
+            role="status"
+          >
             Brak aktywnych kursów wymagających sprawdzenia dokumentów.
           </p>
-          <div v-if="data.formal_document_freshness.available" class="sales-work-queue-grid">
+          <div
+            v-if="data.formal_document_freshness.available"
+            class="sales-work-queue-grid"
+          >
             <article class="sales-work-queue-metric">
               <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.training_record_card.fresh) }}</strong>
               <span>Karty szkolenia — aktualne</span>
@@ -728,7 +741,10 @@ function messageFor(caught: unknown, fallback: string): string {
               <span>Kursy, dla których nie można ustalić świeżości</span>
             </article>
           </div>
-          <p v-if="data.formal_document_freshness.available" class="muted">
+          <p
+            v-if="data.formal_document_freshness.available"
+            class="muted"
+          >
             Brak dokumentu lub niezgodność dowodów wymaga przeglądu w istniejącym obszarze dokumentów kursanta.
             Odczyt pulpitu nie generuje, nie zatwierdza ani nie dostarcza dokumentów.
           </p>
