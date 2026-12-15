@@ -107,7 +107,7 @@ final class FormalDocumentFreshnessProjection
                 $allFresh = true;
 
                 foreach (self::DOCUMENT_TYPES as $documentType) {
-                    $state = $states[$documentType] ?? 'unavailable';
+                    $state = $states[$documentType];
                     if (! isset($documentCounts[$documentType][$state])) {
                         $state = 'unavailable';
                     }
