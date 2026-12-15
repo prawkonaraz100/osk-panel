@@ -164,7 +164,7 @@ test('create student without PESEL, add manual PKK course and verify masked pers
   const studentResponse = await create
   expect(studentResponse.status()).toBe(201)
   expect(studentResponse.request().headers()['idempotency-key']).toBeTruthy()
-  await expect(page).toHaveURL(new RegExp('^/kursanci/[0-9a-f-]{36}$'))
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
   const persistedStudent = await page.request.get('/api/v1/students/' + studentId, { headers: { Accept: 'application/json' } })
   expect(persistedStudent.status()).toBe(200)
@@ -794,7 +794,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   const studentCreated = responseFor(page, '/api/v1/students', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   expect((await studentCreated).status()).toBe(201)
-  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(new RegExp('^/kursanci/[0-9a-f-]{36}$'))
   const studentId = new URL(page.url()).pathname.split('/').pop()
 
   await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
