@@ -7,7 +7,7 @@ type FinanceMetrics = { available: boolean; currency?: string; received_minor?: 
 type CapacityMetric = { numerator_minutes: number; denominator_minutes: number; occupancy_percent: number | null; state: 'available' | 'no_comparison_basis' }
 type CapacityMetrics = { available: boolean; instructor_slots?: CapacityMetric; vehicle_slots?: CapacityMetric; definition?: string }
 type ExamOutcome = { exam_part: string; category: string | null; passed: number; failed: number; denominator: number; pass_rate_percent: number | null; state: 'available' | 'no_comparison_basis' }
-type TrainingOutcomeMetrics = { available: boolean; first_attempts?: ExamOutcome[]; all_valid_attempts?: ExamOutcome[]; excluded_evidence_count?: number; definition?: string }
+type TrainingOutcomeMetrics = { available: boolean; first_attempts?: ExamOutcome[]; first_attempts_state?: 'available' | 'no_comparison_basis'; all_valid_attempts?: ExamOutcome[]; all_valid_attempts_state?: 'available' | 'no_comparison_basis'; excluded_evidence_count?: number; definition?: string }
 type Snapshot<T> = { available: boolean; current?: T; comparison?: T }
 type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null }
 const report = ref<Cockpit | null>(null), from = ref(''), to = ref('')
