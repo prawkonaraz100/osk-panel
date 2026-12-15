@@ -139,6 +139,81 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'formal_document.downloaded')->count());
     }
 
+    public function test_dashboard_uses_canonical_latest_approved_document_evidence_without_lifecycle_writes(): void
+    {
+        $actor = $this->formalActor();
+        $course = $this->courseFixture($actor);
+        $session = ['auth_session_id' => $actor['session_id']];
+
+        $eventsBefore = DB::table('formal_training_document_events')->count();
+        $auditBefore = DB::table('audit_logs')->count();
+        $outboxBefore = DB::table('outbox_messages')->count();
+
+        $initial = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
+        $initial->assertJsonPath('formal_document_freshness.available', true)
+            ->assertJsonPath('formal_document_freshness.population_count', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.training_record_card.missing', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.missing', 1)
+            ->assertJsonPath('formal_document_freshness.courses_requiring_regeneration', 1)
+            ->assertJsonPath('formal_document_freshness.courses_both_fresh', 0);
+        $this->assertStringNotContainsString($course['id'], json_encode($initial->json('formal_document_freshness'), JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('evidence_bundle_hash', json_encode($initial->json('formal_document_freshness'), JSON_THROW_ON_ERROR));
+
+        $cardPreview = $this->preview($actor, $course['id'], 'training_record_card');
+        $cardRevisionOne = $this->approveFromPreview($actor, $course['id'], $cardPreview, '"v1"');
+        $this->assertSame(1, $cardRevisionOne['revision']);
+
+        $partial = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
+        $partial->assertJsonPath('formal_document_freshness.document_types.training_record_card.fresh', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.missing', 1)
+            ->assertJsonPath('formal_document_freshness.courses_requiring_regeneration', 1)
+            ->assertJsonPath('formal_document_freshness.courses_both_fresh', 0);
+
+        $journalPreview = $this->preview($actor, $course['id'], 'theory_delivery_journal');
+        $journalRevisionOne = $this->approveFromPreview($actor, $course['id'], $journalPreview, '"v1"');
+        $this->assertSame(1, $journalRevisionOne['revision']);
+
+        $fresh = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
+        $fresh->assertJsonPath('formal_document_freshness.document_types.training_record_card.fresh', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.fresh', 1)
+            ->assertJsonPath('formal_document_freshness.courses_requiring_regeneration', 0)
+            ->assertJsonPath('formal_document_freshness.courses_both_fresh', 1)
+            ->assertJsonPath('formal_document_freshness.courses_freshness_unavailable', 0);
+
+        DB::table('course_enrollments')->where('id', $course['id'])->update([
+            'started_at' => now()->subDays(9),
+        ]);
+        $stale = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
+        $stale->assertJsonPath('formal_document_freshness.document_types.training_record_card.regeneration_required', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.regeneration_required', 1)
+            ->assertJsonPath('formal_document_freshness.courses_requiring_regeneration', 1)
+            ->assertJsonPath('formal_document_freshness.courses_both_fresh', 0);
+
+        $cardRevisionTwoPreview = $this->preview($actor, $course['id'], 'training_record_card');
+        $cardRevisionTwo = $this->approveFromPreview($actor, $course['id'], $cardRevisionTwoPreview, '"v1"');
+        $this->assertSame(2, $cardRevisionTwo['revision']);
+
+        $latest = $this->withSession($session)->getJson('/api/v1/dashboard')->assertOk();
+        $latest->assertJsonPath('formal_document_freshness.document_types.training_record_card.fresh', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.regeneration_required', 1)
+            ->assertJsonPath('formal_document_freshness.courses_requiring_regeneration', 1)
+            ->assertJsonPath('formal_document_freshness.courses_both_fresh', 0);
+
+        $this->assertSame($eventsBefore + 6, DB::table('formal_training_document_events')->count());
+        $this->assertSame($auditBefore + 3, DB::table('audit_logs')->where('action', 'formal_document.approved')->count() + $auditBefore);
+        $this->assertSame($outboxBefore + 3, DB::table('outbox_messages')->where('event_type', 'formal_document.approved')->count() + $outboxBefore);
+    }
+
+    public function test_dashboard_omits_formal_document_freshness_without_existing_view_permission(): void
+    {
+        $actor = FoundationSchema::actor();
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonMissingPath('formal_document_freshness');
+    }
+
     public function test_compatibility_initializes_v1_on_a_new_database_and_preserves_issued_pdf(): void
     {
         $this->assertCompatibilityOnFreshDatabase(false);
