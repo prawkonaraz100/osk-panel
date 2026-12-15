@@ -158,7 +158,9 @@ final class OwnerCockpitTest extends TestCase
         $withOutcomes = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
         self::assertTrue($withOutcomes['training_outcomes']['current']['available']);
         self::assertSame([], $withOutcomes['training_outcomes']['current']['first_attempts']);
+        self::assertSame('no_comparison_basis', $withOutcomes['training_outcomes']['current']['first_attempts_state']);
         self::assertSame([], $withOutcomes['training_outcomes']['current']['all_valid_attempts']);
+        self::assertSame('no_comparison_basis', $withOutcomes['training_outcomes']['current']['all_valid_attempts_state']);
         self::assertSame(0, $withOutcomes['training_outcomes']['current']['excluded_evidence_count']);
     }
 
