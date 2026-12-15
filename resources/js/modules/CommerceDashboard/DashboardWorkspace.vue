@@ -578,42 +578,114 @@ function messageFor(caught: unknown, fallback: string): string {
         >
           <div class="dashboard-card-head">
             <div>
-              <span class="section-kicker">CRM · Praca biura</span>
-              <h2>Kolejka sprzedaży</h2>
+              <span class="section-kicker">
+                CRM · Praca biura
+              </span>
+              <h2>
+                Kolejka sprzedaży
+              </h2>
             </div>
-            <a class="text-link strong" href="/sprzedaz">Otwórz CRM sprzedaży</a>
+            <a
+              class="text-link strong"
+              href="/sprzedaz"
+            >
+              Otwórz CRM sprzedaży
+            </a>
           </div>
-          <p v-if="salesSummaryError" class="sales-work-queue-error" role="alert">
+          <p
+            v-if="salesSummaryError"
+            class="sales-work-queue-error"
+            role="alert"
+          >
             {{ salesSummaryError }}
-            <button type="button" @click="loadSalesSummary">Ponów pobieranie</button>
+            <button
+              type="button"
+              @click="loadSalesSummary"
+            >
+              Ponów pobieranie
+            </button>
           </p>
-          <div v-else-if="salesSummaryLoading" class="dashboard-empty">
+          <div
+            v-else-if="salesSummaryLoading"
+            class="dashboard-empty"
+          >
             Ładowanie kolejki CRM…
           </div>
-          <div v-else-if="salesSummary" class="sales-work-queue-grid">
-            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Leady bez opiekuna — otwórz CRM">
-              <strong data-testid="sales-queue-unassigned">{{ salesSummary.next_actions.unassigned_active_leads }}</strong>
-              <span>Leady bez opiekuna</span>
+          <div
+            v-else-if="salesSummary"
+            class="sales-work-queue-grid"
+          >
+            <a
+              class="sales-work-queue-metric"
+              href="/sprzedaz"
+              aria-label="Leady bez opiekuna — otwórz CRM"
+            >
+              <strong data-testid="sales-queue-unassigned">
+                {{ salesSummary.next_actions.unassigned_active_leads }}
+              </strong>
+              <span>
+                Leady bez opiekuna
+              </span>
             </a>
-            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Zadania kontaktowe na dziś — otwórz CRM">
-              <strong data-testid="sales-queue-today">{{ salesSummary.next_actions.today_tasks }}</strong>
-              <span>Zadania kontaktowe na dziś</span>
+            <a
+              class="sales-work-queue-metric"
+              href="/sprzedaz"
+              aria-label="Zadania kontaktowe na dziś — otwórz CRM"
+            >
+              <strong data-testid="sales-queue-today">
+                {{ salesSummary.next_actions.today_tasks }}
+              </strong>
+              <span>
+                Zadania kontaktowe na dziś
+              </span>
             </a>
-            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Zadania po terminie — otwórz CRM">
-              <strong data-testid="sales-queue-overdue-tasks">{{ salesSummary.next_actions.overdue_tasks }}</strong>
-              <span>Zadania po terminie</span>
+            <a
+              class="sales-work-queue-metric"
+              href="/sprzedaz"
+              aria-label="Zadania po terminie — otwórz CRM"
+            >
+              <strong data-testid="sales-queue-overdue-tasks">
+                {{ salesSummary.next_actions.overdue_tasks }}
+              </strong>
+              <span>
+                Zadania po terminie
+              </span>
             </a>
-            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Kontakty po terminie — otwórz CRM">
-              <strong data-testid="sales-queue-overdue-leads">{{ salesSummary.next_actions.overdue_leads }}</strong>
-              <span>Kontakty po terminie</span>
+            <a
+              class="sales-work-queue-metric"
+              href="/sprzedaz"
+              aria-label="Kontakty po terminie — otwórz CRM"
+            >
+              <strong data-testid="sales-queue-overdue-leads">
+                {{ salesSummary.next_actions.overdue_leads }}
+              </strong>
+              <span>
+                Kontakty po terminie
+              </span>
             </a>
-            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Leady bez kolejnego kroku — otwórz CRM">
-              <strong data-testid="sales-queue-unplanned">{{ salesSummary.next_actions.unplanned_leads }}</strong>
-              <span>Leady bez kolejnego kroku</span>
+            <a
+              class="sales-work-queue-metric"
+              href="/sprzedaz"
+              aria-label="Leady bez kolejnego kroku — otwórz CRM"
+            >
+              <strong data-testid="sales-queue-unplanned">
+                {{ salesSummary.next_actions.unplanned_leads }}
+              </strong>
+              <span>
+                Leady bez kolejnego kroku
+              </span>
             </a>
-            <a class="sales-work-queue-metric" href="/sprzedaz" aria-label="Zaplanowane kontakty — otwórz CRM">
-              <strong data-testid="sales-queue-upcoming">{{ salesSummary.next_actions.upcoming_leads }}</strong>
-              <span>Zaplanowane kontakty</span>
+            <a
+              class="sales-work-queue-metric"
+              href="/sprzedaz"
+              aria-label="Zaplanowane kontakty — otwórz CRM"
+            >
+              <strong data-testid="sales-queue-upcoming">
+                {{ salesSummary.next_actions.upcoming_leads }}
+              </strong>
+              <span>
+                Zaplanowane kontakty
+              </span>
             </a>
           </div>
         </section>
