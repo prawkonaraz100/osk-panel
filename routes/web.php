@@ -24,6 +24,7 @@ use App\Modules\InternalExams\InternalExamController;
 use App\Modules\LearningAccess\LearningAccessController;
 use App\Modules\OrganizationExpenses\OrganizationExpenseController;
 use App\Modules\OrganizationFinancialReports\OrganizationFinancialReportController;
+use App\Modules\OwnerCockpit\OwnerCockpitController;
 use App\Modules\OrganizationSettings\OrganizationSettingsController;
 use App\Modules\ResourcesCore\ResourceApiMiddleware;
 use App\Modules\ResourcesCore\ResourceController;
@@ -56,6 +57,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization', [OrganizationSettingsController::class, 'organizationGet']);
     Route::patch('/organization', [OrganizationSettingsController::class, 'organizationUpdate']);
     Route::get('/organization/financial-report', [OrganizationFinancialReportController::class, 'show']);
+    Route::get('/owner-cockpit', [OwnerCockpitController::class, 'show']);
     Route::get('/organization/settings/finance-reminders', [OrganizationSettingsController::class, 'financeRemindersGet']);
     Route::put('/organization/settings/finance-reminders', [OrganizationSettingsController::class, 'financeRemindersUpdate']);
     Route::get('/organization/settings', [OrganizationSettingsController::class, 'settingsGet']);
@@ -366,6 +368,7 @@ Route::get('/learner-sw.js', function (Request $request, LearnerBookingFeatureAc
 Route::view('/historia-zakupow', 'app');
 Route::view('/wydatki', 'app');
 Route::view('/raporty-finansowe', 'app');
+Route::view('/raporty/wlasciciela', 'app');
 Route::view('/ustawienia', 'app');
 Route::view('/licencje/wykup', 'app');
 Route::view('/licencje/panel', 'app');
