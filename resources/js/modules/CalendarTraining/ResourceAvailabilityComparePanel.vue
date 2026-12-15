@@ -8,7 +8,7 @@ type Student = { id: string; first_name: string; last_name: string }
 type Vehicle = { id: string; make: string; model: string; registration_number: string }
 type Location = { id: string; name: string }
 type Slot = { id: string; instructor_id: string | null; starts_at: string; ends_at: string; status: string; training_session_id: string | null }
-type Comparison = { instructorId: string; slots: Slot[]; error: string }
+type Comparison = { resourceId: string; resourceName: string; slots: Slot[]; error: string }
 
 const props = defineProps<{
   organizationTimezone: string
@@ -20,7 +20,10 @@ const props = defineProps<{
 }>()
 
 const selectedStudent = ref('')
+const compareBy = ref<'instructor' | 'vehicle'>('instructor')
 const selectedInstructors = ref<string[]>([])
+const selectedVehicles = ref<string[]>([])
+const selectedInstructorFilter = ref('')
 const selectedVehicle = ref('')
 const selectedLocation = ref('')
 const fromDate = ref(props.initialMonth + '-01')
@@ -33,7 +36,7 @@ const comparisons = ref<Comparison[]>([])
 let requestSequence = 0
 
 watch(
-  [selectedStudent, selectedInstructors, selectedVehicle, selectedLocation, fromDate, toDate, duration],
+  [selectedStudent, compareBy, selectedInstructors, selectedVehicles, selectedInstructorFilter, selectedVehicle, selectedLocation, fromDate, toDate, duration],
   () => {
     ++requestSequence
     comparisons.value = []
@@ -42,15 +45,20 @@ watch(
   { deep: true },
 )
 
+const selectedResourceIds = computed(() => compareBy.value === 'instructor' ? selectedInstructors.value : selectedVehicles.value)
 const canCompare = computed(() => Boolean(selectedStudent.value)
-  && selectedInstructors.value.length > 0
-  && selectedInstructors.value.length <= 6
+  && selectedResourceIds.value.length > 0
+  && selectedResourceIds.value.length <= 6
   && Boolean(fromDate.value && toDate.value && fromDate.value <= toDate.value)
   && !loading.value)
 
 function instructorName(id: string): string {
   const item = props.instructors.find(value => value.id === id)
   return item ? item.first_name + ' ' + item.last_name : 'Instruktor'
+}
+function vehicleName(id: string): string {
+  const item = props.vehicles.find(value => value.id === id)
+  return item ? item.make + ' ' + item.model + ' · ' + item.registration_number : 'Pojazd'
 }
 function dateTime(value: string): string {
   return new Intl.DateTimeFormat('pl-PL', {
@@ -65,7 +73,14 @@ function toggleInstructor(id: string, checked: boolean): void {
     selectedInstructors.value = selectedInstructors.value.filter(value => value !== id)
   }
 }
-async function compare(instructorIds = [...selectedInstructors.value], retryOnly = false): Promise<void> {
+function toggleVehicle(id: string, checked: boolean): void {
+  if (checked) {
+    if (selectedVehicles.value.length < 6 && !selectedVehicles.value.includes(id)) selectedVehicles.value = [...selectedVehicles.value, id]
+  } else {
+    selectedVehicles.value = selectedVehicles.value.filter(value => value !== id)
+  }
+}
+async function compare(resourceIds = [...selectedResourceIds.value], retryOnly = false): Promise<void> {
   if ((!retryOnly && !canCompare.value) || loading.value) return
   const sequence = ++requestSequence
   loading.value = true
@@ -82,26 +97,36 @@ async function compare(instructorIds = [...selectedInstructors.value], retryOnly
     const from = zonedInstant(fromDate.value + 'T00:00', props.organizationTimezone)
     const to = zonedInstant(lastDay.toISOString().slice(0, 10) + 'T00:00', props.organizationTimezone)
     if (!from || !to) throw new Error('Nie można ustalić granic zakresu w strefie szkoły.')
-    const results = await Promise.all(instructorIds.map(async instructorId => {
-      const params = new URLSearchParams({ from, to, staff_id: instructorId, student_id: selectedStudent.value })
-      if (selectedVehicle.value) params.set('vehicle_id', selectedVehicle.value)
+    const targets = resourceIds.map(resourceId => ({
+      resourceId,
+      resourceName: compareBy.value === 'instructor' ? instructorName(resourceId) : vehicleName(resourceId),
+    }))
+    const results = await Promise.all(targets.map(async target => {
+      const params = new URLSearchParams({ from, to, student_id: selectedStudent.value })
+      if (compareBy.value === 'instructor') {
+        params.set('staff_id', target.resourceId)
+        if (selectedVehicle.value) params.set('vehicle_id', selectedVehicle.value)
+      } else {
+        params.set('vehicle_id', target.resourceId)
+        if (selectedInstructorFilter.value) params.set('staff_id', selectedInstructorFilter.value)
+      }
       if (selectedLocation.value) params.set('location_id', selectedLocation.value)
       try {
         const response = await api<Slot[]>('/api/v1/availability-slots?' + params.toString())
         const free = response.data.filter(slot => slot.status === 'available' && !slot.training_session_id)
           .filter(slot => !duration.value || Math.round((Date.parse(slot.ends_at) - Date.parse(slot.starts_at)) / 60000) === Number(duration.value))
-        return { instructorId, slots: free, error: '' }
+        return { ...target, slots: free, error: '' }
       } catch (caught: unknown) {
         const message = caught instanceof ApiError && caught.status === 403
-          ? 'Brak uprawnienia do odczytu terminów tego instruktora.'
+          ? 'Brak uprawnienia do odczytu terminów tego zasobu.'
           : 'Nie udało się odczytać terminów. Wynik nie jest traktowany jako brak dostępności.'
-        return { instructorId, slots: [], error: message }
+        return { ...target, slots: [], error: message }
       }
     }))
     if (sequence === requestSequence) {
       if (retryOnly) {
-        const retried = new Map(results.map(result => [result.instructorId, result]))
-        comparisons.value = comparisons.value.map(result => retried.get(result.instructorId) ?? result)
+        const retried = new Map(results.map(result => [result.resourceId, result]))
+        comparisons.value = comparisons.value.map(result => retried.get(result.resourceId) ?? result)
       } else {
         comparisons.value = results
       }
@@ -114,7 +139,7 @@ async function compare(instructorIds = [...selectedInstructors.value], retryOnly
 }
 
 function retryFailed(): void {
-  const failed = comparisons.value.filter(result => result.error).map(result => result.instructorId)
+  const failed = comparisons.value.filter(result => result.error).map(result => result.resourceId)
   if (failed.length) void compare(failed, true)
 }
 </script>
@@ -125,12 +150,23 @@ function retryFailed(): void {
     data-testid="availability-compare"
   >
     <div>
-      <h3>Porównaj instruktorów dla kursanta</h3>
+      <h3>Porównaj dostępność zasobów dla kursanta</h3>
       <p>
         Porównanie korzysta z aktualnych opublikowanych terminów i serwerowej kontroli kolizji.
         Nie rezerwuje terminów.
       </p>
     </div>
+    <label class="availability-compare-mode">
+      Porównuj według
+      <select
+        v-model="compareBy"
+        aria-label="Rodzaj porównywanych zasobów"
+        :disabled="loading"
+      >
+        <option value="instructor">Instruktorów</option>
+        <option value="vehicle">Pojazdów</option>
+      </select>
+    </label>
     <div class="availability-compare-filters">
       <label>
         Kursant
@@ -183,7 +219,7 @@ function retryFailed(): void {
           <option value="120">120 minut</option>
         </select>
       </label>
-      <label>
+      <label v-if="compareBy === 'instructor'">
         Pojazd (opcjonalnie)
         <select
           v-model="selectedVehicle"
@@ -197,6 +233,23 @@ function retryFailed(): void {
             :value="vehicle.id"
           >
             {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
+          </option>
+        </select>
+      </label>
+      <label v-if="compareBy === 'vehicle'">
+        Instruktor (opcjonalnie)
+        <select
+          v-model="selectedInstructorFilter"
+          aria-label="Instruktor ograniczający porównanie pojazdów"
+          :disabled="loading"
+        >
+          <option value="">Dowolny</option>
+          <option
+            v-for="instructor in instructors"
+            :key="instructor.id"
+            :value="instructor.id"
+          >
+            {{ instructor.first_name }} {{ instructor.last_name }}
           </option>
         </select>
       </label>
@@ -218,7 +271,10 @@ function retryFailed(): void {
         </select>
       </label>
     </div>
-    <fieldset class="availability-compare-instructors">
+    <fieldset
+      v-if="compareBy === 'instructor'"
+      class="availability-compare-instructors"
+    >
       <legend>Instruktorzy (maksymalnie 6)</legend>
       <label
         v-for="instructor in instructors"
@@ -234,10 +290,29 @@ function retryFailed(): void {
         {{ instructor.first_name }} {{ instructor.last_name }}
       </label>
     </fieldset>
+    <fieldset
+      v-if="compareBy === 'vehicle'"
+      class="availability-compare-instructors"
+    >
+      <legend>Pojazdy (maksymalnie 6)</legend>
+      <label
+        v-for="vehicle in vehicles"
+        :key="vehicle.id"
+        :data-vehicle-option-id="vehicle.id"
+      >
+        <input
+          type="checkbox"
+          :checked="selectedVehicles.includes(vehicle.id)"
+          :disabled="loading || (!selectedVehicles.includes(vehicle.id) && selectedVehicles.length >= 6)"
+          @change="toggleVehicle(vehicle.id, ($event.target as HTMLInputElement).checked)"
+        >
+        {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
+      </label>
+    </fieldset>
     <button
       class="button primary"
       type="button"
-      data-testid="compare-instructors"
+      data-testid="compare-resources"
       :disabled="!canCompare"
       @click="compare()"
     >
@@ -267,11 +342,11 @@ function retryFailed(): void {
     >
       <article
         v-for="result in comparisons"
-        :key="result.instructorId"
+        :key="result.resourceId"
         class="availability-compare-result"
-        :data-instructor-id="result.instructorId"
+        :data-resource-id="result.resourceId"
       >
-        <h4>{{ instructorName(result.instructorId) }}</h4>
+        <h4>{{ result.resourceName }}</h4>
         <p
           v-if="result.error"
           class="flash error"

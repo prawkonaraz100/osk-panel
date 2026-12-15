@@ -116,11 +116,11 @@ async function createInstructor(page, location, name) {
   return data
 }
 
-async function createVehicle(page, location) {
+async function createVehicle(page, location, registration = 'WZ 12345') {
   await page.goto('/pojazdy')
   await page.getByRole('button', { name: 'Dodaj pojazd' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Nr rejestracyjny *').fill('WZ 12345')
+  await dialog.getByLabel('Nr rejestracyjny *').fill(registration)
   await dialog.getByLabel('Marka *').fill('Toyota')
   await dialog.getByLabel('Model *').fill('Yaris')
   await dialog.getByLabel('Rok produkcji').fill('2024')
@@ -130,7 +130,7 @@ async function createVehicle(page, location) {
   await dialog.getByRole('checkbox', { name: location.name, exact: true }).check()
   const { data } = await submitResource(page, '/api/v1/vehicles')
   expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id] })
-  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' })).toHaveCount(1)
+  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).first()).toBeVisible()
   return data
 }
 
@@ -2245,10 +2245,10 @@ test('calendar compares published availability across instructors using server-s
     const url = new URL(response.url())
     return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId
   })
-  await compare.getByTestId('compare-instructors').click()
+  await compare.getByTestId('compare-resources').click()
   expect((await comparisons).status()).toBe(200)
-  await expect(compare.locator('[data-instructor-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
-  await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('Nie udało się odczytać terminów')
+  await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('Nie udało się odczytać terminów')
   await expect(compare.getByTestId('retry-failed-instructors')).toBeVisible()
 
   const retried = page.waitForResponse(response => {
@@ -2257,13 +2257,56 @@ test('calendar compares published availability across instructors using server-s
   })
   await compare.getByTestId('retry-failed-instructors').click()
   expect((await retried).status()).toBe(200)
-  await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
   await expect(compare).toContainText('To podgląd, nie rezerwacja')
 
   await compare.getByLabel('Długość porównywanego terminu').selectOption('30')
-  await expect(compare.locator('[data-instructor-id]')).toHaveCount(0)
+  await expect(compare.locator('[data-resource-id]')).toHaveCount(0)
 })
 
+
+test('calendar availability comparison can compare multiple vehicles for one learner', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-vehicle-compare')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WZ 67890')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+
+  for (const [vehicleId, start, end] of [
+    [fixture.vehicle.id, '2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00'],
+    [secondVehicle.id, '2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00'],
+  ]) {
+    const response = await page.request.post('/api/v1/availability-slots', {
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+      data: { instructor_id: fixture.instructor.id, vehicle_id: vehicleId, location_id: fixture.location.id, starts_at: start, ends_at: end },
+    })
+    expect(response.status()).toBe(201)
+  }
+
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const compare = page.getByTestId('availability-compare')
+  await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
+  await compare.getByLabel('Początek zakresu porównania').fill('2026-09-15')
+  await compare.getByLabel('Koniec zakresu porównania').fill('2026-09-15')
+  await compare.getByLabel('Rodzaj porównywanych zasobów').selectOption('vehicle')
+  await compare.getByLabel('Instruktor ograniczający porównanie pojazdów').selectOption(fixture.instructor.id)
+  await compare.locator('[data-vehicle-option-id="' + fixture.vehicle.id + '"] input[type="checkbox"]').check()
+  await compare.locator('[data-vehicle-option-id="' + secondVehicle.id + '"] input[type="checkbox"]').check()
+
+  const firstRequest = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('vehicle_id') === fixture.vehicle.id
+  })
+  const secondRequest = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('vehicle_id') === secondVehicle.id
+  })
+  await compare.getByTestId('compare-resources').click()
+  expect((await firstRequest).status()).toBe(200)
+  expect((await secondRequest).status()).toBe(200)
+  await expect(compare.locator('[data-resource-id="' + fixture.vehicle.id + '"]')).toContainText('1 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondVehicle.id + '"]')).toContainText('1 wolnych terminów')
+  await expect(compare).toContainText('To podgląd, nie rezerwacja')
+})
 
 test('calendar day view renders a full organization-local timeline and creates from an empty slot', async ({ page }) => {
   await calendarFixture(page, 'calendar-day-timeline')
