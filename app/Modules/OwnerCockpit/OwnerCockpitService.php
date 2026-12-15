@@ -34,28 +34,31 @@ final class OwnerCockpitService
         $days = $start->diffInDays($end) + 1;
         $previousTo = $start->subDay();
         $previousFrom = $previousTo->subDays($days - 1);
-        $asOf = CarbonImmutable::now('UTC');
-        $salesAllowed = $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
-        $financeAllowed = $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
+        return DB::transaction(function () use ($sessionId, $organizationId, $from, $to, $timezone, $start, $end, $previousFrom, $previousTo): array {
+            DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $asOf = CarbonImmutable::now('UTC');
+            $salesAllowed = $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
+            $financeAllowed = $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
 
-        return [
-            'period' => [
-                'from' => $from, 'to' => $to, 'timezone' => $timezone,
-                'comparison_from' => $previousFrom->toDateString(),
-                'comparison_to' => $previousTo->toDateString(),
-                'as_of' => $asOf->setTimezone($timezone)->toIso8601String(),
-            ],
-            'sales' => $salesAllowed ? [
-                'available' => true,
-                'current' => $this->salesPeriod($organizationId, $start, $end->addDay(), $asOf),
-                'comparison' => $this->salesPeriod($organizationId, $previousFrom, $previousTo->addDay(), $asOf),
-            ] : null,
-            'finance' => $financeAllowed ? [
-                'available' => true,
-                'current' => $this->financePeriod($organizationId, $start, $end),
-                'comparison' => $this->financePeriod($organizationId, $previousFrom, $previousTo),
-            ] : null,
-        ];
+            return [
+                'period' => [
+                    'from' => $from, 'to' => $to, 'timezone' => $timezone,
+                    'comparison_from' => $previousFrom->toDateString(),
+                    'comparison_to' => $previousTo->toDateString(),
+                    'as_of' => $asOf->setTimezone($timezone)->toIso8601String(),
+                ],
+                'sales' => $salesAllowed ? [
+                    'available' => true,
+                    'current' => $this->salesPeriod($organizationId, $start, $end->addDay(), $asOf),
+                    'comparison' => $this->salesPeriod($organizationId, $previousFrom, $previousTo->addDay(), $asOf),
+                ] : null,
+                'finance' => $financeAllowed ? [
+                    'available' => true,
+                    'current' => $this->financePeriod($organizationId, $start, $end),
+                    'comparison' => $this->financePeriod($organizationId, $previousFrom, $previousTo),
+                ] : null,
+            ];
+        });
     }
 
     /** @param list<string> $permissions */
