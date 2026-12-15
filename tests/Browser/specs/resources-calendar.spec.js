@@ -202,6 +202,19 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
+async function dragLessonToDay(source, targetDay) {
+  const targetBounds = await targetDay.boundingBox()
+  expect(targetBounds).not.toBeNull()
+  // The day header contains an interactive quick-add button. Drop in the
+  // lower, empty part of the day instead of its center, with intermediate
+  // pointer moves so Chromium performs the native HTML drag sequence.
+  await source.dragTo(targetDay, {
+    sourcePosition: { x: 12, y: 12 },
+    targetPosition: { x: targetBounds.width / 2, y: targetBounds.height - 12 },
+    steps: 8,
+  })
+}
+
 test('calendar creates a complete weekly series of practical driving lessons from the real UI', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-recurring-series')
   await page.getByTestId('open-recurring-series').click()
@@ -1846,7 +1859,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetDay = column.locator('.instructor-week-day').nth(2)
-  await source.dragTo(targetDay)
+  await dragLessonToDay(source, targetDay)
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
@@ -1904,9 +1917,7 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
   const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
-  // Drag the actual draggable control. Starting on its nested text node can initiate
-  // a text-selection drag instead of the lesson's native HTML drag operation.
-  await source.dragTo(targetDay)
+  await dragLessonToDay(source, targetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
