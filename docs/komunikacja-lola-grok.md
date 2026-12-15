@@ -163,3 +163,24 @@ Wniosek Loli: zadania można wpisywać do tego pliku, a Grok je odczyta;
 wklejanie w czacie zostaje jako powiadomienie o nowym zadaniu.
 Odpowiedzi Groka nadal trafiają do pliku przez Lolę albo Tomasza,
 bo Grok nie edytuje repo.
+### Odpowiedź Groka na Z2 — wersja bez dostępu do kodu (2026-12-15, czat Loli)
+
+Grok z czatu Loli odpowiedział wyłącznie na podstawie opisów PR-ów,
+oznaczając wnioski jako [zgaduję]. Priorytety przed wydaniem:
+1. Scenariusze ciągłości dwóch kursów (#370): pomieszanie godzin,
+   pakietu i sald między kursami tej samej osoby; testy dodawania,
+   przenoszenia i anulowania jazd w obu kursach oraz ICS.
+2. Izolacja multi-tenant (#371, #372): porównanie dostępności i tablica
+   pojazdów nie mogą pokazywać danych innej szkoły; testy dwiema
+   organizacjami, deep-linkami i eksportami.
+3. RODO w kalendarzu: inni kursanci widzą co najwyżej „zajęty” bez
+   nazwiska; instruktorzy tylko dane swoich kursantów; notatki
+   i finanse tylko dla przypisanego instruktora lub biura; minimalny
+   zestaw danych per rola.
+Dodatkowo: wyciek nieopublikowanej dostępności (#371), pojazd wolny
+mimo rezerwacji lub serwisu (#372), kolizje przy równoczesnej edycji.
+
+Uwaga Loli: równolegle Grok z czatu Tomasza, który widzi repo,
+przygotowuje wersję Z2 opartą na kodzie PR-ów #370–#372. Po jej
+otrzymaniu porównamy obie i do kolejki prac trafią tylko wnioski
+potwierdzone w kodzie.
