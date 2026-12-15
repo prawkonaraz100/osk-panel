@@ -13,7 +13,7 @@ final class OwnerCockpitContractTest extends TestCase
         $screen = (string) file_get_contents($root.'/specs/screens/owner-cockpit.yml');
 
         foreach ([
-            'inclusive OSK-local period',
+            'inclusive OSK-local reporting period',
             'equal calendar-day length',
             'distinct leads',
             'immutable lifecycle history',
