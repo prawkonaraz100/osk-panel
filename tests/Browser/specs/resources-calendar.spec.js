@@ -2202,3 +2202,41 @@ test('calendar mobile agenda, keyboard period navigation and retryable loading e
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+
+test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-instructor-compare')
+  const secondInstructor = await createInstructor(page, fixture.location, 'calendar-instructor-compare-second')
+  await page.goto('/kalendarz')
+  await createLesson(page, fixture, 'Zajęta jazda porównania', '10:00')
+
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  for (const [instructorId, start, end] of [
+    [fixture.instructor.id, '2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00'],
+    [secondInstructor.id, '2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00'],
+  ]) {
+    const response = await page.request.post('/api/v1/availability-slots', {
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+      data: { instructor_id: instructorId, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id, starts_at: start, ends_at: end },
+    })
+    expect(response.status()).toBe(201)
+  }
+
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const compare = page.getByTestId('availability-compare')
+  await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
+  await compare.getByLabel('Porównanie od dnia').fill('2026-09-15')
+  await compare.getByLabel('Porównanie do dnia').fill('2026-09-15')
+  await compare.locator('.availability-compare-instructors input[type="checkbox"]').nth(0).check()
+  await compare.locator('.availability-compare-instructors input[type="checkbox"]').nth(1).check()
+
+  const comparisons = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId
+  })
+  await compare.getByTestId('compare-instructors').click()
+  expect((await comparisons).status()).toBe(200)
+  await expect(compare.locator('[data-instructor-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
+  await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
+  await expect(compare).toContainText('To podgląd, nie rezerwacja')
+})

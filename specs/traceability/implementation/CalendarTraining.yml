@@ -278,3 +278,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/calendar-index.js + CalendarWorkspace.vue
     acceptance_test: tests/js/calendar-index.test.mjs (10,000-event grouping benchmark and deterministic date/instructor indexes); CalendarImportantDateProjectionCoreTest date-boundary regression; CalendarDrivingLessonCoreTest projection regression
     status: IMPLEMENTED
+
+  - evidence: docs/264-calendar-multi-instructor-availability-comparison.md
+    requirement: authorized office users can compare up to six instructors for one selected student across a bounded organization-local date range, with server-filtered conflict-free published slots and per-instructor read errors kept distinct from zero availability
+    domain_data: availability_slots + calendar_resource_claims + students + active organization timezone + calendar visibility scopes
+    api_use_case: availability.list with student_id and one staff_id per instructor comparison request
+    permission: existing calendar.view and own/assigned student/resource scopes; no permission grants or scope widening
+    ui: resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue mounted in AvailabilityPanel.vue; read-only comparison with explicit non-reservation warning
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar compares published availability across instructors using server-side student resource claims
+    status: IMPLEMENTED

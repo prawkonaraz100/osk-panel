@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+import { zonedInstant } from './warsawTime'
+
+type Instructor = { id: string; first_name: string; last_name: string }
+type Student = { id: string; first_name: string; last_name: string }
+type Vehicle = { id: string; make: string; model: string; registration_number: string }
+type Location = { id: string; name: string }
+type Slot = { id: string; instructor_id: string | null; starts_at: string; ends_at: string; status: string; training_session_id: string | null }
+type Comparison = { instructorId: string; slots: Slot[]; error: string }
+
+const props = defineProps<{
+  organizationTimezone: string
+  instructors: Instructor[]
+  students: Student[]
+  vehicles: Vehicle[]
+  locations: Location[]
+  initialMonth: string
+}>()
+
+const selectedStudent = ref('')
+const selectedInstructors = ref<string[]>([])
+const selectedVehicle = ref('')
+const selectedLocation = ref('')
+const fromDate = ref(props.initialMonth + '-01')
+const monthParts = props.initialMonth.split('-').map(Number)
+const toDate = ref(new Date(Date.UTC(monthParts[0], monthParts[1], 0)).toISOString().slice(0, 10))
+const duration = ref('60')
+const loading = ref(false)
+const error = ref('')
+const comparisons = ref<Comparison[]>([])
+let requestSequence = 0
+
+const canCompare = computed(() => Boolean(selectedStudent.value)
+  && selectedInstructors.value.length > 0
+  && selectedInstructors.value.length <= 6
+  && Boolean(fromDate.value && toDate.value && fromDate.value <= toDate.value)
+  && !loading.value)
+
+function instructorName(id: string): string {
+  const item = props.instructors.find(value => value.id === id)
+  return item ? item.first_name + ' ' + item.last_name : 'Instruktor'
+}
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', {
+    weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+    timeZone: props.organizationTimezone,
+  }).format(new Date(value))
+}
+function toggleInstructor(id: string, checked: boolean): void {
+  if (checked) {
+    if (selectedInstructors.value.length < 6 && !selectedInstructors.value.includes(id)) selectedInstructors.value = [...selectedInstructors.value, id]
+  } else {
+    selectedInstructors.value = selectedInstructors.value.filter(value => value !== id)
+  }
+}
+async function compare(): Promise<void> {
+  if (!canCompare.value) return
+  const sequence = ++requestSequence
+  loading.value = true
+  error.value = ''
+  comparisons.value = []
+  try {
+    const firstDay = new Date(fromDate.value + 'T00:00:00Z')
+    const lastDay = new Date(toDate.value + 'T00:00:00Z')
+    const calendarDays = Math.floor((lastDay.getTime() - firstDay.getTime()) / 86400000) + 1
+    if (!Number.isFinite(firstDay.getTime()) || !Number.isFinite(lastDay.getTime()) || calendarDays < 1 || calendarDays > 90) {
+      throw new Error('Zakres porównania musi obejmować od 1 do 90 dni.')
+    }
+    lastDay.setUTCDate(lastDay.getUTCDate() + 1)
+    const from = zonedInstant(fromDate.value + 'T00:00', props.organizationTimezone)
+    const to = zonedInstant(lastDay.toISOString().slice(0, 10) + 'T00:00', props.organizationTimezone)
+    if (!from || !to) throw new Error('Nie można ustalić granic zakresu w strefie szkoły.')
+    const ids = [...selectedInstructors.value]
+    const results = await Promise.all(ids.map(async instructorId => {
+      const params = new URLSearchParams({ from, to, staff_id: instructorId, student_id: selectedStudent.value })
+      if (selectedVehicle.value) params.set('vehicle_id', selectedVehicle.value)
+      if (selectedLocation.value) params.set('location_id', selectedLocation.value)
+      try {
+        const response = await api<Slot[]>('/api/v1/availability-slots?' + params.toString())
+        const free = response.data.filter(slot => slot.status === 'available' && !slot.training_session_id)
+          .filter(slot => !duration.value || Math.round((Date.parse(slot.ends_at) - Date.parse(slot.starts_at)) / 60000) === Number(duration.value))
+        return { instructorId, slots: free, error: '' }
+      } catch (caught: unknown) {
+        const message = caught instanceof ApiError && caught.status === 403
+          ? 'Brak uprawnienia do odczytu terminów tego instruktora.'
+          : 'Nie udało się odczytać terminów. Wynik nie jest traktowany jako brak dostępności.'
+        return { instructorId, slots: [], error: message }
+      }
+    }))
+    if (sequence === requestSequence) comparisons.value = results
+  } catch (caught: unknown) {
+    if (sequence === requestSequence) error.value = caught instanceof Error ? caught.message : 'Nie udało się porównać dostępności.'
+  } finally {
+    if (sequence === requestSequence) loading.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="availability-compare" data-testid="availability-compare">
+    <div>
+      <h3>Porównaj instruktorów dla kursanta</h3>
+      <p>Porównanie korzysta z aktualnych opublikowanych terminów i serwerowej kontroli kolizji. Nie rezerwuje terminów.</p>
+    </div>
+    <div class="availability-compare-filters">
+      <label>Kursant
+        <select v-model="selectedStudent" aria-label="Kursant do porównania" :disabled="loading">
+          <option value="">Wybierz kursanta</option>
+          <option v-for="student in students" :key="student.id" :value="student.id">{{ student.first_name }} {{ student.last_name }}</option>
+        </select>
+      </label>
+      <label>Od dnia <input v-model="fromDate" type="date" aria-label="Porównanie od dnia" :disabled="loading"></label>
+      <label>Do dnia <input v-model="toDate" type="date" :min="fromDate" aria-label="Porównanie do dnia" :disabled="loading"></label>
+      <label>Długość terminu
+        <select v-model="duration" aria-label="Długość porównywanego terminu" :disabled="loading">
+          <option value="">Dowolna</option><option value="30">30 minut</option><option value="45">45 minut</option>
+          <option value="60">60 minut</option><option value="90">90 minut</option><option value="120">120 minut</option>
+        </select>
+      </label>
+      <label>Pojazd (opcjonalnie)
+        <select v-model="selectedVehicle" aria-label="Pojazd do porównania" :disabled="loading">
+          <option value="">Dowolny</option>
+          <option v-for="vehicle in vehicles" :key="vehicle.id" :value="vehicle.id">{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</option>
+        </select>
+      </label>
+      <label>Lokalizacja (opcjonalnie)
+        <select v-model="selectedLocation" aria-label="Lokalizacja do porównania" :disabled="loading">
+          <option value="">Dowolna</option><option v-for="location in locations" :key="location.id" :value="location.id">{{ location.name }}</option>
+        </select>
+      </label>
+    </div>
+    <fieldset class="availability-compare-instructors">
+      <legend>Instruktorzy (maksymalnie 6)</legend>
+      <label v-for="instructor in instructors" :key="instructor.id">
+        <input type="checkbox" :checked="selectedInstructors.includes(instructor.id)" :disabled="loading || (!selectedInstructors.includes(instructor.id) && selectedInstructors.length >= 6)" @change="toggleInstructor(instructor.id, ($event.target as HTMLInputElement).checked)">
+        {{ instructor.first_name }} {{ instructor.last_name }}
+      </label>
+    </fieldset>
+    <button class="button primary" type="button" data-testid="compare-instructors" :disabled="!canCompare" @click="compare">{{ loading ? 'Porównywanie…' : 'Porównaj dostępność' }}</button>
+    <p v-if="error" class="flash error" role="alert">{{ error }}</p>
+    <div v-if="comparisons.length" class="availability-compare-results" aria-live="polite">
+      <article v-for="result in comparisons" :key="result.instructorId" class="availability-compare-result" :data-instructor-id="result.instructorId">
+        <h4>{{ instructorName(result.instructorId) }}</h4>
+        <p v-if="result.error" class="flash error" role="alert">{{ result.error }}</p>
+        <template v-else>
+          <p class="availability-compare-count">{{ result.slots.length }} wolnych terminów</p>
+          <ul v-if="result.slots.length"><li v-for="slot in result.slots.slice(0, 3)" :key="slot.id">{{ dateTime(slot.starts_at) }}–{{ dateTime(slot.ends_at) }}</li></ul>
+          <p v-else>Brak wolnych terminów w wybranym zakresie.</p>
+        </template>
+      </article>
+    </div>
+    <p v-if="comparisons.length && comparisons.every(result => !result.error)" class="availability-note">To podgląd, nie rezerwacja. Zapis terminu ponownie sprawdza aktualne claims i może odrzucić nieaktualny wynik.</p>
+  </section>
+</template>
+
+<style scoped>
+.availability-compare { display: grid; gap: 1rem; padding: 1rem; margin: 1rem 0; border: 1px solid var(--border, #d6dbe1); border-radius: .75rem; }
+.availability-compare h3, .availability-compare h4, .availability-compare p { margin: 0; }
+.availability-compare-filters, .availability-compare-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.availability-compare-filters label { display: grid; gap: .35rem; }
+.availability-compare-instructors { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
+.availability-compare-instructors label { display: inline-flex; align-items: center; gap: .4rem; }
+.availability-compare-result { padding: .75rem; border: 1px solid var(--border, #d6dbe1); border-radius: .5rem; }
+.availability-compare-result ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+.availability-compare-count { font-weight: 600; }
+@media (max-width: 640px) { .availability-compare { padding: .75rem; } .availability-compare-instructors { display: grid; grid-template-columns: 1fr 1fr; } }
+</style>

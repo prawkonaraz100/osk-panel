@@ -5,6 +5,7 @@ import { localMinute, zonedInstant } from './warsawTime'
 import LearnerPublicationPanel from './LearnerPublicationPanel.vue'
 import WeeklyTemplateEditor from './WeeklyTemplateEditor.vue'
 import InstructorAbsenceEditor from './InstructorAbsenceEditor.vue'
+import ResourceAvailabilityComparePanel from './ResourceAvailabilityComparePanel.vue'
 
 type Slot = {
   id: string
@@ -429,6 +430,14 @@ onMounted(() => {
         Zamknij dostępność
       </button>
     </header>
+    <ResourceAvailabilityComparePanel
+      :organization-timezone="props.organizationTimezone"
+      :initial-month="month"
+      :instructors="instructors"
+      :students="students"
+      :vehicles="vehicles"
+      :locations="locations"
+    />
     <button
       class="button ghost"
       type="button"
