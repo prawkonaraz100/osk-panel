@@ -191,6 +191,7 @@ permission_groups:
   owner_cockpit:
     - owner_cockpit.capacity.view
     - owner_cockpit.training_outcomes.view
+    - owner_cockpit.receivables.view
 
   sales_crm:
     - sales_leads.view
