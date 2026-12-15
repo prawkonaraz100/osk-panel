@@ -636,8 +636,10 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
               <strong>{{ money(report.receivables?.current?.total_open_minor) }}</strong>
               <small>
                 {{ report.receivables?.current?.total_open_charges ?? 0 }} należności · poprzednio
-                {{ money(report.receivables?.comparison?.total_open_minor) }} · zmiana
-                {{ money(delta(report.receivables?.current?.total_open_minor, report.receivables?.comparison?.total_open_minor)) }}
+                {{ money(report.receivables?.comparison?.total_open_minor) }} / {{ report.receivables?.comparison?.total_open_charges ?? 0 }} · zmiana
+                {{ money(delta(report.receivables?.current?.total_open_minor, report.receivables?.comparison?.total_open_minor)) }} ·
+                {{ delta(report.receivables?.current?.total_open_charges, report.receivables?.comparison?.total_open_charges) }} należności ·
+                {{ pct(report.receivables?.current?.total_open_minor, report.receivables?.comparison?.total_open_minor) }}
               </small>
             </article>
             <article>
@@ -645,8 +647,10 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
               <strong>{{ money(report.receivables?.current?.overdue_minor) }}</strong>
               <small>
                 {{ report.receivables?.current?.overdue_charges ?? 0 }} należności · poprzednio
-                {{ money(report.receivables?.comparison?.overdue_minor) }} · zmiana
-                {{ money(delta(report.receivables?.current?.overdue_minor, report.receivables?.comparison?.overdue_minor)) }}
+                {{ money(report.receivables?.comparison?.overdue_minor) }} / {{ report.receivables?.comparison?.overdue_charges ?? 0 }} · zmiana
+                {{ money(delta(report.receivables?.current?.overdue_minor, report.receivables?.comparison?.overdue_minor)) }} ·
+                {{ delta(report.receivables?.current?.overdue_charges, report.receivables?.comparison?.overdue_charges) }} należności ·
+                {{ pct(report.receivables?.current?.overdue_minor, report.receivables?.comparison?.overdue_minor) }}
               </small>
             </article>
           </div>
@@ -669,7 +673,9 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
                 <li v-for="bucket in receivableBuckets" :key="'delta-' + bucket.key">
                   {{ bucket.label }}
                   <strong>
-                    {{ money(delta(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor, report.receivables?.comparison?.buckets?.[bucket.key]?.amount_minor)) }}
+                    {{ money(delta(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor, report.receivables?.comparison?.buckets?.[bucket.key]?.amount_minor)) }} ·
+                    {{ delta(report.receivables?.current?.buckets?.[bucket.key]?.charges, report.receivables?.comparison?.buckets?.[bucket.key]?.charges) }} należności ·
+                    {{ pct(report.receivables?.current?.buckets?.[bucket.key]?.amount_minor, report.receivables?.comparison?.buckets?.[bucket.key]?.amount_minor) }}
                   </strong>
                 </li>
               </ul>
