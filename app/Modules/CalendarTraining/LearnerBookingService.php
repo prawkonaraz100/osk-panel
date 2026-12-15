@@ -84,6 +84,8 @@ final class LearnerBookingService
                     $locationId = $slot->location_id === null ? null : (string) $slot->location_id;
                     $this->claims->lockAvailabilityBookingResources($actor['organization_id'], $actor['student_id'], $instructorId, $vehicleId, $locationId);
                     $offer = $this->scope->requirePublishedSlot($sessionId, $frameworkSessionId, $courseId, $publicationId, $slotId, $slotVersion);
+                    $policy = app(LearnerBookingPolicy::class)->forOrganization($actor['organization_id']);
+                    app(LearnerBookingPolicy::class)->assertCanBook($actor['organization_id'], $actor['student_id'], (string) $slot->starts_at, $policy);
 
                     $now = now();
                     DB::table('availability_slots')->where('organization_id', $actor['organization_id'])->where('id', $slotId)->update([
@@ -229,6 +231,11 @@ final class LearnerBookingService
                     $offer = $this->scope->requirePublishedSlot(
                         $sessionId, $frameworkSessionId, $courseId, $publicationId, $newSlotId, $newSlotVersion,
                     );
+                    $policy = app(LearnerBookingPolicy::class)->forOrganization($actor['organization_id']);
+                    app(LearnerBookingPolicy::class)->assertCanReschedule(
+                        $actor['organization_id'], $actor['student_id'], (string) $oldSlot->starts_at,
+                        (string) $newSlot->starts_at, $oldSlotId, $policy,
+                    );
 
                     // The old booking is released only after the new offer has been fully revalidated.
                     // Both transitions, claims, immutable bindings, lifecycle events and audit rows commit together.
@@ -363,6 +370,8 @@ final class LearnerBookingService
                         throw ResourceDomainException::conflict('A booking that has already started cannot be cancelled online.');
                     }
 
+                    $policy = app(LearnerBookingPolicy::class)->forOrganization($actor['organization_id']);
+                    app(LearnerBookingPolicy::class)->assertCanCancel((string) $slot->starts_at, $policy);
                     $this->claims->releaseAvailabilityBooking($actor['organization_id'], $slotId);
                     $now = now();
                     $nextVersion = $slotVersion + 1;
