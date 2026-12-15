@@ -29,7 +29,7 @@ screen:
       auto_grant: false
       metric_definitions:
         capacity: recorded_availability_slots_only; clipped_period_minutes; booked_over_available_plus_booked; separate_instructor_and_vehicle
-        exams: immutable_terminal_attempt_results; first_attempt_sequence_1; all_valid_attempts; inconsistent_or_invalid_evidence_excluded
+        exams: immutable_terminal_attempt_results; minimum_course_sequence_per_exam_part; all_valid_attempts; inconsistent_or_invalid_evidence_excluded
 
     A22_1:
       included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
