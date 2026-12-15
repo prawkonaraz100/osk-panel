@@ -122,12 +122,14 @@ paths:
                       cohorts: { type: array, items: { type: object, required: [month, leads, qualified, offers, converted, conversion_rate_percent], properties: { month: { type: string }, leads: { type: integer, minimum: 0 }, qualified: { type: integer, minimum: 0 }, offers: { type: integer, minimum: 0 }, converted: { type: integer, minimum: 0 }, conversion_rate_percent: { type: number, minimum: 0, maximum: 100 } } } }
                   next_actions:
                     type: object
-                    required: [unplanned_leads, overdue_leads, upcoming_leads, overdue_tasks]
+                    required: [unplanned_leads, overdue_leads, upcoming_leads, overdue_tasks, today_tasks, unassigned_active_leads]
                     properties:
                       unplanned_leads: { type: integer, minimum: 0 }
                       overdue_leads: { type: integer, minimum: 0 }
                       upcoming_leads: { type: integer, minimum: 0 }
                       overdue_tasks: { type: integer, minimum: 0 }
+                      today_tasks: { type: integer, minimum: 0, description: Open contact tasks due within the current organization's local calendar day }
+                      unassigned_active_leads: { type: integer, minimum: 0, description: Non-archived leads in active stages without an assigned membership }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/members:
     get:
