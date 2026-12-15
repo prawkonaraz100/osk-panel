@@ -139,6 +139,8 @@ type CourseForm = {
 const pathParts = window.location.pathname.split('/').filter(Boolean)
 const detailId = pathParts[0] === 'kursanci' ? (pathParts[1] ?? null) : null
 const pageQuery = new URLSearchParams(window.location.search)
+const pagePermissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
+const canEditStudent = pagePermissions.has('students.edit')
 const examHandoff = !detailId && pageQuery.get('exam_handoff') === '1'
 
 const loading = ref(false)
@@ -251,6 +253,10 @@ onMounted(async () => {
     } else {
       error.value = 'Potwierdzona kategoria z CRM nie jest już aktywna. Wybierz kategorię ręcznie.'
     }
+  }
+  if (detailId && pageQuery.get('edit_student') === '1') {
+    if (canEditStudent && currentStudent.value?.archived_at === null) openStudentEdit()
+    else if (!canEditStudent) error.value = 'Nie masz uprawnień do edycji danych kursanta.'
   }
   if (examHandoff) {
     openStudentCreate()
@@ -432,7 +438,7 @@ function openStudentCreate(): void {
 }
 
 function openStudentEdit(): void {
-  if (!currentStudent.value) return
+  if (!currentStudent.value || !canEditStudent) return
   resetInitialLicense()
   editingStudent.value = true
   studentForm.value = {
@@ -1327,7 +1333,7 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
           </div>
           <div class="detail-actions">
             <button
-              v-if="!currentStudent.archived_at"
+              v-if="!currentStudent.archived_at && canEditStudent"
               class="button ghost"
               type="button"
               @click="openStudentEdit"
