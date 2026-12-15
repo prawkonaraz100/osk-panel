@@ -2525,7 +2525,7 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
   await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toBeFocused()
 
   await page.keyboard.press('Shift+Tab')
-  await expect(dialog.getByRole('button', { name: 'Zamknij' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
