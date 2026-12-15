@@ -239,7 +239,7 @@ function retryFailed(): void {
       type="button"
       data-testid="compare-instructors"
       :disabled="!canCompare"
-      @click="compare"
+      @click="compare()"
     >
       {{ loading ? 'Porównywanie…' : 'Porównaj dostępność' }}
     </button>
