@@ -14,8 +14,8 @@ final class OwnerCockpitController
     public function show(Request $request): JsonResponse
     {
         $input = $request->validate([
-            'from' => ['required', 'date_format:Y-m-d'],
-            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'from' => ['sometimes', 'required_with:to', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
         if ((new \DateTimeImmutable($input['to']))->diff(new \DateTimeImmutable($input['from']))->days > 365) {
             throw ValidationException::withMessages(['to' => ['The selected period cannot exceed 366 calendar days.']]);
@@ -26,7 +26,7 @@ final class OwnerCockpitController
             throw new AuthenticationException('Authenticated application session required.');
         }
 
-        return response()->json($this->cockpit->report($sessionId, $input['from'], $input['to']))
+        return response()->json($this->cockpit->report($sessionId, $input['from'] ?? null, $input['to'] ?? null))
             ->header('Cache-Control', 'private, no-store');
     }
 }
