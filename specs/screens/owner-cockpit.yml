@@ -2,10 +2,12 @@ screen:
   id: owner_cockpit
   scope: admin_osk
   route: /raporty/wlasciciela
+  api: GET /api/v1/owner-cockpit
+  implementation: app/Modules/OwnerCockpit + resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue
   title: Pulpit właściciela OSK
-  status: PROPOSED
-  confidence: PROPOSED_OWNER_REVIEW
-  current_UI: NOT_IMPLEMENTED
+  status: IMPLEMENTED
+  confidence: IMPLEMENTED_CONTRACT_A22_1
+  current_UI: IMPLEMENTED
   canonical_sources:
     sales: [sales_leads, sales_lead_lifecycle_events]
     finance: [student_payments, student_charges, organization_expenses]
