@@ -70,6 +70,7 @@ final class LearnerBookingController
     public function book(Request $request, string $courseId, string $slotId): JsonResponse
     {
         $session = $this->sessionId($request);
+        $actor = $this->scope->requireAuditIdentity($session, $request->session()->getId(), $courseId);
         $input = $this->validateFields($request->all(), ['publication_id' => ['required', 'uuid']]);
         $key = trim((string) $request->header('Idempotency-Key'));
         if (! Str::isUuid($key)) {
@@ -79,7 +80,6 @@ final class LearnerBookingController
         if (preg_match('/^"v([1-9][0-9]{0,8})"$/D', $tag, $match) !== 1) {
             throw ValidationException::withMessages(['If-Match' => ['An exact published slot version ETag is required.']]);
         }
-        $actor = $this->scope->requireAuditIdentity($session, $request->session()->getId(), $courseId);
         $policy = app(LearnerBookingPolicy::class)->forOrganization($actor['organization_id']);
         if ($policy['mode'] !== 'instant') {
             throw ResourceDomainException::rule('This school requires office approval for learner booking requests.');

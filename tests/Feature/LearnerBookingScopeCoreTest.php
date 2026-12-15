@@ -505,10 +505,10 @@ final class LearnerBookingScopeCoreTest extends TestCase
             DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
                 ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
 
-            $this->postJson($book, $payload, $headers)->assertNotFound();
-            $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertNotFound();
-            $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertNotFound();
-            $this->postJson($book, [...$payload, 'organization_id' => $foreignActor['organization_id']], $headers)->assertNotFound();
+            $this->postJson($book, $payload, $headers)->assertUnprocessable();
+            $this->postJson($book, $payload, [...$headers, 'If-Match' => '*'])->assertUnprocessable();
+            $this->postJson($book, [...$payload, 'student_id' => $otherStudent['student_id']], $headers)->assertUnprocessable();
+            $this->postJson($book, [...$payload, 'organization_id' => $foreignActor['organization_id']], $headers)->assertUnprocessable();
             $this->assertSame(0, DB::table('learner_booking_course_bindings')->count());
 
             $requestPath = $base.'/'.$course['id'].'/slots/'.$slot['id'].'/booking-requests';
