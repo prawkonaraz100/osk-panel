@@ -77,7 +77,7 @@ final class FormalDocumentFreshnessProjection
                 ->whereNull('s.archived_at')
                 ->whereNull('c.cancelled_at')
                 ->whereNull('c.completed_at')
-                ->whereNull('c.interrupted_at);
+                ->whereNull('c.interrupted_at');
 
             if (! $visibility['unrestricted']) {
                 $courses->whereIn('c.student_id', $visibility['student_ids']);
