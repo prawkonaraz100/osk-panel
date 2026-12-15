@@ -274,7 +274,7 @@ paths:
       operationId: ownerCockpitGet
       x-requirement-id: owner_cockpit.get
       x-runtime-status: implemented
-      x-permission: [sales_leads.view, sales_lead_tasks.view, student_finance.view, organization_expenses.view]
+      x-permission: active_membership
       description: Read-only period-comparable owner overview. Sales and finance are independently authorized and omitted when the current active membership lacks that domain's existing organization-scoped grants. No client tenant identifier is accepted.
       parameters:
         - name: from
