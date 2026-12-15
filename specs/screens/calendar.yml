@@ -280,6 +280,23 @@ completed_capabilities:
     component: resources/js/modules/CalendarTraining/CalendarWorkspace.vue
     acceptance: student_selected_week_view_and_summary_metrics
 
+day_timeline_view_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_gate: CALENDAR-DAY-TIMELINE-001
+  entrypoint: calendar_view_day
+  timezone: active_organization_iana_timezone
+  range: local_midnight_to_next_local_midnight_as_utc_instants
+  elapsed_day_length_hours: [23, 24, 25]
+  grid_step_minutes: 30
+  repeated_dst_hour: show_offset_to_disambiguate
+  nonexistent_dst_hour: not_rendered
+  overlapping_events: deterministic_parallel_lanes
+  all_day_events: separate_header_lane
+  empty_slot_action: open_existing_create_form_with_local_date_and_unambiguous_time
+  event_source: existing_authorized_calendar_projection
+  no_new_api_or_reservation: true
+  acceptance: chromium_day_timeline_and_frontend_dst_geometry_tests
+
 remaining_gaps:
   - duration_exact_validation
   - driving_lesson_backend_required_resources
