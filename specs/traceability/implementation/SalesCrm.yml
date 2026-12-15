@@ -742,10 +742,10 @@ changed_scope:
     status: IMPLEMENTED
 
   - evidence: docs/osk-crm-release-review.md + docs/sales-crm-leads-design.md + specs/screens/sales-crm-leads.yml + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
-    requirement: A01 enquiry requested driving category is explicitly confirmed during lead conversion; operator may confirm the original or choose another active category, the original enquiry category remains unchanged, and requested plus confirmed values are recorded in the atomic conversion audit for both create and attach modes
-    domain_data: existing sales_leads.requested_category_id + audit_logs; no new persisted data
-    api_use_case: POST /sales/leads/{leadId}/convert confirmed_category_id
-    permission: existing sales_leads.convert plus mode-specific student permissions; active organization scope and default-deny unchanged
-    ui: SalesCrmWorkspace conversion panel displays the requested category and requires explicit active-category confirmation
-    acceptance_test: SalesCrmLeadsApiCoreTest covers missing/invalid confirmation, preservation and explicit changed category; Chromium confirms the operator-visible choice and audit-safe handoff
+    requirement: A01 enquiry requested driving category is explicitly confirmed during lead conversion; operator may confirm the original or choose another active category, the original enquiry category remains unchanged, requested plus confirmed values are recorded in the atomic conversion audit for both create and attach modes, and the confirmed category is handed off to the canonical CourseEnrollment form without automatic course creation
+    domain_data: existing sales_leads.requested_category_id + atomic conversion audit; no additional persisted data
+    api_use_case: POST /sales/leads/{leadId}/convert confirmed_category_id; UI handoff to /kursanci/{studentId}?create_course=1&driving_category_code={confirmedCode}
+    permission: existing sales_leads.convert plus students.view and courses.create for the handoff; active organization scope and default-deny unchanged
+    ui: SalesCrmWorkspace conversion panel requires explicit active-category confirmation and exposes a permission-gated handoff link; StudentCourseWorkspace validates the category remains active and preselects it in the existing course form
+    acceptance_test: SalesCrmLeadsApiCoreTest covers missing/invalid confirmation, preservation and explicit changed category; Chromium verifies conversion, original category preservation, handoff URL and preselected CourseEnrollment category
     status: IMPLEMENTED
