@@ -13,6 +13,7 @@ Potwierdzić, że konwersja jednego leada tworzy jednego kursanta, a dalsza prac
 - Suma sald osoby jest zgodna z osobnymi saldami kursów.
 - Panel teorii wymaga jawnego wyboru kursu, gdy kursant ma więcej niż jeden aktywny zapis; sesja trafia wyłącznie do wskazanego enrollmentu.
 - Formularz kalendarza dla formalnej jazdy pobiera aktywne kursy kursanta, automatycznie wybiera kurs wyłącznie przy jednym kandydacie, a przy wielu wymaga jawnego wskazania course_enrollment_id; brak aktywnego kursu blokuje zapis.
+- Generator propozycji grafiku również wymaga jawnego wyboru aktywnego kursu przy wielu zapisach tej samej osoby.
 - Zakończone zajęcia teorii i praktyki zasilają wyłącznie ledger wskazanego kursu.
 - Karta szkolenia jest generowana dla wskazanego kursu; drugi kurs nie dziedziczy jego godzin ani dokumentów.
 - Wszystkie operacje korzystają z istniejących endpointów, uprawnień, audytu i idempotencji. Bez nowych tabel, automatycznego tworzenia kursu, płatności online ani integracji zewnętrznych.

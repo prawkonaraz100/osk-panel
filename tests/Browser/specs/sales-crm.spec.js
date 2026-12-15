@@ -1875,6 +1875,7 @@ test('office records contact, completes a task and opens the converted student p
   const generator = page.getByTestId('driving-schedule-proposals')
   await expect(generator).toBeVisible()
   await expect(generator.getByLabel('Kursant')).toHaveValue(studentId)
+  await generator.getByLabel('Aktywny kurs').selectOption(course.id)
   await expect(generator.getByLabel('Aktywny kurs')).toHaveValue(course.id)
   expect(scheduleWrites).toEqual([])
 })
