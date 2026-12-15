@@ -696,6 +696,10 @@ function messageFor(caught: unknown, fallback: string): string {
               <span>Karty szkolenia — wymagają ponownego wygenerowania</span>
             </article>
             <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.training_record_card.unavailable) }}</strong>
+              <span>Karty szkolenia — nie można ustalić świeżości</span>
+            </article>
+            <article class="sales-work-queue-metric">
               <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.fresh) }}</strong>
               <span>Dzienniki teorii — aktualne</span>
             </article>
@@ -706,6 +710,10 @@ function messageFor(caught: unknown, fallback: string): string {
             <article class="sales-work-queue-metric">
               <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.regeneration_required) }}</strong>
               <span>Dzienniki teorii — wymagają ponownego wygenerowania</span>
+            </article>
+            <article class="sales-work-queue-metric">
+              <strong>{{ formalDocumentCount(data.formal_document_freshness.document_types.theory_delivery_journal.unavailable) }}</strong>
+              <span>Dzienniki teorii — nie można ustalić świeżości</span>
             </article>
             <article class="sales-work-queue-metric">
               <strong>{{ formalDocumentCount(data.formal_document_freshness.courses_requiring_regeneration) }}</strong>
