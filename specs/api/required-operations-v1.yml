@@ -58,6 +58,7 @@ operations:
       requirement: only_local_allowlisted_application_paths_after_password_or_social_auth
 
   dashboard:
+    - { id: owner_cockpit.get, method: GET, path: /owner-cockpit, sources: [docs/383-crm-owner-cockpit-a22.md, specs/screens/owner-cockpit.yml] }
     - { id: dashboard.get, method: GET, path: /dashboard, sources: [docs/74-main-dashboard.md, specs/screens/main-dashboard.yml] }
     - { id: activity.list, method: GET, path: /activity, sources: [docs/74-main-dashboard.md] }
     - id: dashboard.safe_activity_projection
