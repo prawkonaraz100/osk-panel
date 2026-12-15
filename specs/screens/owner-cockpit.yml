@@ -34,6 +34,14 @@ screen:
 
     A22_1:
       included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
+    A23_2:
+      status: CONTRACTED_NOT_IMPLEMENTED
+      doc: docs/391-crm-owner-cockpit-a23-2-document-freshness-contract.md
+      included: [training_record_card_freshness, theory_delivery_journal_freshness, courses_requiring_regeneration, courses_with_both_documents_fresh, unavailable_freshness]
+      permission: formal_documents.view
+      default_deny: true
+      auto_grant: false
+      source_authority: FormalTrainingDocumentService::freshness
     A22_3:
       status: IMPLEMENTED
       doc: docs/387-crm-owner-cockpit-a22-3-receivables-contract.md
