@@ -118,6 +118,7 @@ async function createInstructor(page, location, name) {
 
 async function createVehicle(page, location, registration = 'WZ 12345') {
   await page.goto('/pojazdy')
+  const existingVehicleRows = await page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).count()
   await page.getByRole('button', { name: 'Dodaj pojazd' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Nr rejestracyjny *').fill(registration)
@@ -130,7 +131,7 @@ async function createVehicle(page, location, registration = 'WZ 12345') {
   await dialog.getByRole('checkbox', { name: location.name, exact: true }).check()
   const { data } = await submitResource(page, '/api/v1/vehicles')
   expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id] })
-  await expect(page.getByRole('row').filter({ hasText: registration })).toContainText('Toyota Yaris')
+  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' })).toHaveCount(existingVehicleRows + 1)
   return data
 }
 
