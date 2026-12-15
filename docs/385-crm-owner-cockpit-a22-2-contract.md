@@ -1,4 +1,4 @@
-# A22.2 — Owner cockpit: published-slot occupancy and internal exam outcomes
+# A22.2 — Owner cockpit: recorded-slot occupancy and internal exam outcomes
 
 **Status: contract proposal only.** A22.1 is implemented in PR #384. CRM remains **NIE WYDAWAĆ** and A21 remains `BLOCKED_EXTERNAL_EVIDENCE`. This proposal does not activate any school, grant permissions, deploy, or authorize release.
 
@@ -6,7 +6,7 @@
 
 Extend the existing read-only owner cockpit with two independently authorized domains:
 
-1. truthful occupancy of explicitly published availability slots;
+1. truthful occupancy of explicitly recorded availability slots;
 2. internal-exam outcomes based on immutable terminal attempt evidence.
 
 This is deliberately not a claim about total employee working time, full vehicle utilization, course completion probability, or statutory training outcomes.
@@ -19,11 +19,11 @@ This is deliberately not a claim about total employee working time, full vehicle
 - Current and comparison windows are non-overlapping.
 - No new table, migration, background job, external provider, notification channel, or write action.
 
-## Domain 1 — occupancy of published availability slots
+## Domain 1 — occupancy of recorded availability slots
 
 ### Canonical source
 
-`availability_slots` is the business source. Its closed lifecycle is `available`, `booked`, `cancelled`. `calendar_resource_claims` is only a technical conflict projection and is not an occupancy ledger. `training_sessions` is not substituted for published availability.
+`availability_slots` is the business source. Its closed lifecycle is `available`, `booked`, `cancelled`. `calendar_resource_claims` is only a technical conflict projection and is not an occupancy ledger. `training_sessions` is not substituted for recorded availability.
 
 ### Definition
 
@@ -45,7 +45,7 @@ Zero denominator returns a null percentage and the state `no_comparison_basis`, 
 
 ### Mandatory labels and limits
 
-Use the label **„Obłożenie opublikowanych terminów”**. Do not label this metric „wykorzystanie całego czasu pracy” or „pełne obłożenie floty”. It excludes ungenerated work hours, unpublished working patterns, manually planned sessions without an availability slot, and any capacity not represented by an availability slot. A22.2 must show this limitation adjacent to the metric.
+Use the label **„Obłożenie zapisanych okien dostępności”**. Do not label this metric „wykorzystanie całego czasu pracy” or „pełne obłożenie floty”. It excludes ungenerated work hours, unpublished working patterns, manually planned sessions without an availability slot, and any capacity not represented by an availability slot. A22.2 must show this limitation adjacent to the metric.
 
 No instructor or vehicle names, IDs, individual schedules, student names, or booking details are returned. This is an organization-wide aggregate only.
 
@@ -83,7 +83,7 @@ A zero denominator returns a null percentage and `no_comparison_basis`. Counts a
 
 A22.2 uses separate domain permissions, proposed for the implementation slice:
 
-- `owner_cockpit.capacity.view` — organization scope, gates the published-slot occupancy domain;
+- `owner_cockpit.capacity.view` — organization scope, gates the recorded-slot occupancy domain;
 - `owner_cockpit.training_outcomes.view` — organization scope, gates the internal-exam outcomes domain.
 
 Both permissions are **default deny**. They must be excluded from every registration/owner role template and from any automatic role preset. Activation requires an explicit owner/authorized administrator action through the existing permission-management workflow and is audited. Do not infer access from `is_owner`, `calendar.view`, `training_sessions.view`, `exams.view`, or any other broad operational permission.
@@ -102,7 +102,7 @@ Each domain independently rechecks the current active membership, organization s
 
 ## Explicit exclusions
 
-- Total employee working time, contractual hours, vehicle utilization outside published slots, or inferred capacity.
+- Total employee working time, contractual hours, vehicle utilization outside recorded slots, or inferred capacity.
 - Course completion forecasts, probability scores, targets, debt/receivables aging, cost attribution and profit.
 - Student names, contact data, notes, identifiers, per-student outcomes or individual instructor rankings.
 - New tables/migrations, new endpoints, write actions, imports/exports, bulk actions, external providers, SMS/e-mail/push, paid services, AI or predictive scoring.
