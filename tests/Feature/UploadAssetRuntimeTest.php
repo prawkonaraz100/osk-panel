@@ -113,6 +113,18 @@ final class UploadAssetRuntimeTest extends TestCase
             ->assertOk();
 
         $this->assertEquals($completed->json(), $replayed->json());
+
+        // Exercise the service-level ready replay with a new idempotency key;
+        // the HTTP idempotency cache must not be the only immutability boundary.
+        $replayedWithNewKey = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/uploads/{$uploadId}/complete", [
+                'sha256' => hash('sha256', 'different replay payload'),
+            ])
+            ->assertOk();
+
+        $this->assertEquals($completed->json(), $replayedWithNewKey->json());
+        $this->assertSame($hash, hash('sha256', (string) Storage::disk('s3')->get($finalKey)));
         $this->assertSame(1, DB::table('file_assets')->where('id', $uploadId)->count());
     }
 
