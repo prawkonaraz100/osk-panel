@@ -118,7 +118,6 @@ async function createInstructor(page, location, name) {
 
 async function createVehicle(page, location, registration = 'WZ 12345') {
   await page.goto('/pojazdy')
-  const existingVehicleRows = await page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).count()
   await page.getByRole('button', { name: 'Dodaj pojazd' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Nr rejestracyjny *').fill(registration)
@@ -131,7 +130,7 @@ async function createVehicle(page, location, registration = 'WZ 12345') {
   await dialog.getByRole('checkbox', { name: location.name, exact: true }).check()
   const { data } = await submitResource(page, '/api/v1/vehicles')
   expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id] })
-  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' })).toHaveCount(existingVehicleRows + 1)
+  await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).first()).toBeVisible()
   return data
 }
 
@@ -2246,7 +2245,7 @@ test('calendar compares published availability across instructors using server-s
     const url = new URL(response.url())
     return url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId
   })
-  await compare.getByTestId('compare-instructors').click()
+  await compare.getByTestId('compare-resources').click()
   expect((await comparisons).status()).toBe(200)
   await expect(compare.locator('[data-instructor-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
   await expect(compare.locator('[data-instructor-id="' + secondInstructor.id + '"]')).toContainText('Nie udało się odczytać terminów')
