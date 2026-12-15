@@ -218,6 +218,10 @@ final class OwnerCockpitService
                     $aborted->where('a.technical_aborted_at', '>=', $startUtc)->where('a.technical_aborted_at', '<', $endUtc);
                 })->orWhere(function ($invalidated) use ($startUtc, $endUtc): void {
                     $invalidated->where('a.invalidated_at', '>=', $startUtc)->where('a.invalidated_at', '<', $endUtc);
+                })->orWhere(function ($started) use ($startUtc, $endUtc): void {
+                    $started->where('a.started_at', '>=', $startUtc)->where('a.started_at', '<', $endUtc);
+                })->orWhere(function ($created) use ($startUtc, $endUtc): void {
+                    $created->where('a.created_at', '>=', $startUtc)->where('a.created_at', '<', $endUtc);
                 });
             });
         $cohort = DB::table('internal_exam_attempts as a')
