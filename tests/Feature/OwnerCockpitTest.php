@@ -166,7 +166,6 @@ final class OwnerCockpitTest extends TestCase
         self::assertSame(0, $withOutcomes['training_outcomes']['current']['excluded_evidence_count']);
     }
 
-
     public function test_a22_3_receivables_are_historically_reconstructed_and_independently_default_deny(): void
     {
         $actor = FoundationSchema::actor();
