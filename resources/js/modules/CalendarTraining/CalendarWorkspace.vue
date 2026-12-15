@@ -10,6 +10,7 @@ import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
+import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 
 type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'vehicles' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -311,6 +312,18 @@ const weekDays = computed(() => {
 })
 
 const dayEvents = computed(() => eventsByDate.value.get(dateKey(cursor.value)) ?? [])
+
+const dayTimelineRange = computed(() => ({
+  start: calendarDayBoundary(dateKey(cursor.value), organizationTimezone.value),
+  end: calendarDayBoundary(addCalendarDays(dateKey(cursor.value), 1), organizationTimezone.value),
+}))
+const dayTimeline = computed(() => buildCalendarDayTimeline(
+  dayEvents.value,
+  dayTimelineRange.value.start,
+  dayTimelineRange.value.end,
+  organizationTimezone.value,
+))
+const dayTimelineCanvasHeight = computed(() => Math.max(720, dayTimeline.durationMinutes))
 
 const dailyPlanEvents = computed(() =>
   events.value
@@ -701,6 +714,14 @@ function dailyPlanStatus(item: CalendarItem): string {
     completed: 'Zakończona',
     cancelled: 'Anulowana',
   } as Record<string, string>)[item.status] ?? item.status
+}
+
+function openTimelineSlot(tick: { time: string; ambiguous: boolean }): void {
+  if (tick.ambiguous) return
+  const start = buildDateTime(dateKey(cursor.value), tick.time)
+  if (!start) return
+  openCreate(cursor.value)
+  form.value.start_time = tick.time
 }
 
 function openCreate(date?: Date): void {
@@ -1945,46 +1966,97 @@ function handleError(caught: unknown): void {
           </section>
         </div>
 
-        <div
+        <section
           v-else
           class="day-view"
+          data-testid="calendar-day-timeline"
         >
-          <button
-            class="day-create"
-            type="button"
-            @click="openCreate(cursor)"
-          >
-            + Dodaj wpis w tym dniu
-          </button>
-          <article
-            v-for="item in dayEvents"
-            :key="`${item.source_kind}-${item.source_id}`"
-            class="day-agenda-item"
-            :class="typeClass(item)"
-          >
-            <div class="day-time">
-              {{ eventMeta(item) }}
-            </div>
+          <header class="day-timeline-header">
             <div>
-              <strong>{{ eventLabel(item) }}</strong>
-              <p>{{ eventDetails(item) || 'Bez przypisanych zasobów' }}</p>
-              <button
-                v-if="isFormalLesson(item)"
-                class="lesson-action"
-                type="button"
-                @click="openLesson(item)"
-              >
-                Szczegóły jazdy · {{ lessonStatus(item) }}
-              </button>
+              <strong>{{ periodLabel }}</strong>
+              <span>{{ organizationTimezone }} · {{ Math.round(dayTimeline.durationMinutes / 60) }} h</span>
             </div>
-          </article>
-          <div
-            v-if="dayEvents.length === 0"
-            class="calendar-state"
+            <button
+              class="button primary"
+              type="button"
+              @click="openCreate(cursor)"
+            >
+              + Dodaj wpis
+            </button>
+          </header>
+          <section
+            v-if="dayTimeline.allDay.length > 0"
+            class="day-timeline-all-day"
+            aria-label="Wpisy całodniowe"
           >
-            Brak wpisów w tym dniu.
+            <strong>Cały dzień</strong>
+            <span
+              v-for="item in dayTimeline.allDay"
+              :key="`${item.source_kind}-${item.source_id}`"
+              class="calendar-chip"
+              :class="typeClass(item)"
+            >{{ eventLabel(item) }}</span>
+          </section>
+          <div class="day-timeline-scroll">
+            <div
+              class="day-timeline-canvas"
+              :style="{ height: dayTimelineCanvasHeight + 'px' }"
+            >
+              <div
+                v-for="tick in dayTimeline.ticks"
+                :key="tick.key"
+                class="day-timeline-row"
+                :style="{ top: (tick.elapsedMinutes / dayTimeline.durationMinutes * 100) + '%' }"
+              >
+                <span class="day-timeline-time">{{ tick.label }}</span>
+                <button
+                  class="day-timeline-slot"
+                  type="button"
+                  :disabled="tick.ambiguous"
+                  :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
+                  :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label"
+                  @click="openTimelineSlot(tick)"
+                />
+              </div>
+              <div class="day-timeline-events">
+                <article
+                  v-for="position in dayTimeline.timed"
+                  :key="`${position.event.source_kind}-${position.event.source_id}`"
+                  class="day-timeline-event"
+                  :class="typeClass(position.event)"
+                  :style="{
+                    top: position.top + '%',
+                    height: position.height + '%',
+                    left: position.left + '%',
+                    width: position.width + '%',
+                  }"
+                >
+                  <button
+                    v-if="isFormalLesson(position.event)"
+                    type="button"
+                    class="day-timeline-event-trigger"
+                    @click="openLesson(position.event)"
+                  >
+                    <strong>{{ eventLabel(position.event) }}</strong>
+                    <span>{{ eventMeta(position.event) }} · {{ lessonStatus(position.event) }}</span>
+                    <small>{{ eventDetails(position.event) }}</small>
+                  </button>
+                  <div v-else class="day-timeline-event-content">
+                    <strong>{{ eventLabel(position.event) }}</strong>
+                    <span>{{ eventMeta(position.event) }}</span>
+                    <small>{{ eventDetails(position.event) }}</small>
+                  </div>
+                </article>
+              </div>
+            </div>
           </div>
-        </div>
+          <p
+            v-if="dayTimeline.timed.length === 0 && dayTimeline.allDay.length === 0"
+            class="day-timeline-empty"
+          >
+            Brak wpisów w tym dniu. Wybierz godzinę na osi, aby dodać wydarzenie lub jazdę.
+          </p>
+        </section>
       </section>
     </div>
 
@@ -2970,9 +3042,27 @@ function handleError(caught: unknown): void {
 .calendar-reference-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
 .calendar-workspace button:focus-visible, .calendar-workspace a:focus-visible, .calendar-workspace input:focus-visible, .calendar-workspace select:focus-visible, .calendar-workspace textarea:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 
-.day-view {
-  padding: 18px;
-}
+.day-view { padding: 18px; }
+.day-timeline-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.day-timeline-header > div { display:grid; gap:4px; }
+.day-timeline-header span { color:#6b7280; font-size:12px; }
+.day-timeline-all-day { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; margin-bottom:12px; border:1px solid #e5e7eb; border-radius:9px; background:#fafafa; font-size:12px; }
+.day-timeline-all-day .calendar-chip { margin:0; }
+.day-timeline-scroll { max-height:72vh; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; overscroll-behavior:contain; }
+.day-timeline-canvas { position:relative; min-width:540px; background:repeating-linear-gradient(to bottom, transparent 0, transparent calc(100% / 48 - 1px), #eef0f2 calc(100% / 48 - 1px), #eef0f2 calc(100% / 48)); }
+.day-timeline-row { position:absolute; left:0; right:0; height:0; z-index:1; border-top:1px solid #e5e7eb; }
+.day-timeline-time { position:absolute; top:-10px; left:8px; width:58px; color:#6b7280; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; }
+.day-timeline-slot:hover:not(:disabled) { background:#fff9e8; }
+.day-timeline-slot:disabled { cursor:not-allowed; background:repeating-linear-gradient(135deg,transparent,transparent 5px,#f3f4f6 5px,#f3f4f6 9px); }
+.day-timeline-events { position:absolute; top:0; bottom:0; left:72px; right:8px; z-index:2; pointer-events:none; }
+.day-timeline-event { position:absolute; min-height:34px; box-sizing:border-box; overflow:hidden; padding:5px 7px; border-left:3px solid #9ca3af; border-radius:6px; background:#f3f4f6; pointer-events:auto; font-size:11px; }
+.day-timeline-event.drive { border-left-color:#d3a51f; background:#fff9e8; }
+.day-timeline-event.important { border-left-color:#b7791f; background:#fff7ed; }
+.day-timeline-event-trigger,.day-timeline-event-content { display:grid; gap:3px; width:100%; border:0; padding:0; background:transparent; color:inherit; text-align:left; font:inherit; }
+.day-timeline-event-trigger { cursor:pointer; }
+.day-timeline-event span,.day-timeline-event small { color:#6b7280; font-size:10px; }
+.day-timeline-empty { padding:14px; color:#6b7280; font-size:12px; text-align:center; }
 
 .day-create {
   margin-bottom: 14px;
