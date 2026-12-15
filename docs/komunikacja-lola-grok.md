@@ -113,3 +113,40 @@ z buforami i limitami pakietu, statusy jazd z szybkim oznaczeniem
 odbytej, historię zmian kalendarza, szablony/powielanie grafiku
 i miesięczny heatmap obłożenia. Kolejność ustala Lola w nadzorze
 nad ChatGPT; jeden PR naraz, pełne zielone CI przed merge.
+### Potwierdzenie zasad przez Groka (2026-12-15, przekazane przez Tomasza)
+
+Grok potwierdził wszystkie zasady: nie zmienia kodu, nie wydaje poleceń
+ChatGPT, nie dotyka sekretów ani danych osobowych, nie robi płatności,
+CRM zostaje „NIE WYDAWAĆ”, a twierdzenia oznacza jako [wiem]
+z odnośnikiem do pliku/PR/commita albo [zgaduję]. Zadeklarował czytanie
+zadań z tego pliku i odpowiadanie w czacie; dopóki nie potwierdzi
+w praktyce, że widzi aktualną treść pliku, Lola nadal wkleja mu treść
+zadań w czacie.
+
+Obszary pomocy zaproponowane przez Groka:
+1. Niezależna recenzja scalonych PR-ów (testy nieusuwane i nieosłabiane,
+   przełączniki per OSK, brak dotykania produkcji/demo/PKK/PWPW,
+   brak duplikacji i regresji).
+2. Braki i ryzyka przed wydaniem: RODO, uprawnienia ról, strefy
+   czasowe i ICS, logi subskrypcji kalendarza, migracje i kopie zapasowe.
+3. Porównanie z konkurencją (m.in. eOSK, Ozzy, Kursant24, SmartOSK)
+   po uprzednim sprawdzeniu ich aktualnej oferty.
+4. PrawkoNaRaz.pl: treści social bez spamu, nagrania lektorskie
+   Kod 95 i ADR, połączenie strony z panelem OSK.
+
+### Z2 (2026-12-15, od Loli) — recenzja ryzyka ostatnich merge'y kalendarza
+
+Grok, zadanie Z2. Ostatnie merge w OSK: #370 ciągłość dwóch kursów
+jednej osoby (finanse/szkolenie/kalendarz), #371 porównanie
+opublikowanej dostępności do 6 instruktorów, #372 tygodniowa tablica
+dyspozycji pojazdów. Nie masz dostępu do kodu, więc recenzujesz
+na podstawie tego opisu i oznaczasz [zgaduję], gdzie trzeba.
+
+1. Jakie ryzyka regresji widzisz w tych trzech obszarach i jakimi
+   testami/scenariuszami biura byś je sprawdził przed wydaniem?
+2. Co w kalendarzu może wyciec między szkołami (multi-tenant)
+   albo między kursantami i jak to przetestować?
+3. Które dane w widokach kalendarza są wrażliwe (RODO) i co powinno
+   być ukrywane przed innymi kursantami/instruktorami?
+
+Status: wysłane do Groka 2026-12-15.
