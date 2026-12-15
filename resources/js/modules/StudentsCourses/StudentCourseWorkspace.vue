@@ -242,6 +242,16 @@ onMounted(async () => {
     if (course) await openCourseDetail(course)
     else error.value = 'Ten kurs nie jest dostępny na profilu kursanta.'
   }
+  if (detailId && pageQuery.get('create_course') === '1') {
+    const requestedCategoryCode = pageQuery.get('driving_category_code')
+    const category = categories.value.find(item => item.active && item.code === requestedCategoryCode)
+    if (category) {
+      openCourseCreate()
+      courseForm.value.driving_category_code = category.code
+    } else {
+      error.value = 'Potwierdzona kategoria z CRM nie jest już aktywna. Wybierz kategorię ręcznie.'
+    }
+  }
   if (examHandoff) {
     openStudentCreate()
   }
