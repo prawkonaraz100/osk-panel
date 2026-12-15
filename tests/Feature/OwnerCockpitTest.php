@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Modules\OwnerCockpit\OwnerCockpitService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\StudentFinance\StudentFinanceService;
+use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Carbon\CarbonImmutable;
@@ -162,6 +164,119 @@ final class OwnerCockpitTest extends TestCase
         self::assertSame([], $withOutcomes['training_outcomes']['current']['all_valid_attempts']);
         self::assertSame('no_comparison_basis', $withOutcomes['training_outcomes']['current']['all_valid_attempts_state']);
         self::assertSame(0, $withOutcomes['training_outcomes']['current']['excluded_evidence_count']);
+    }
+
+
+    public function test_a22_3_receivables_are_historically_reconstructed_and_independently_default_deny(): void
+    {
+        $actor = FoundationSchema::actor();
+        foreach ([
+            'students.view', 'students.create',
+            'student_finance.create_charge', 'student_finance.cancel_charge',
+            'student_finance.record_payment', 'student_finance.reverse_payment',
+            'owner_cockpit.receivables.view',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        Carbon::setTestNow('2027-03-28T10:00:00Z');
+        CarbonImmutable::setTestNow('2027-03-28T10:00:00Z');
+        try {
+            $student = app(StudentService::class)->create($actor['session_id'], [
+                'first_name' => 'Alicja', 'last_name' => 'Należności',
+                'pesel' => '02070803628', 'no_pesel' => false,
+            ], (string) Str::uuid7());
+            $finance = app(StudentFinanceService::class);
+            $create = static fn (?string $due, int $amount = 1000): array => $finance->createCharge(
+                $actor['session_id'], $student['id'], [
+                    'title' => 'Syntetyczna należność',
+                    'amount' => ['amount_minor' => $amount, 'currency' => 'PLN'],
+                    'due_at' => $due,
+                ], (string) Str::uuid7(),
+            );
+
+            $notDue = $create('2027-03-29');
+            $dueToday = $create('2027-03-28');
+            $oneDay = $create('2027-03-27', 10000);
+            $thirtyDays = $create('2027-02-26');
+            $thirtyOneDays = $create('2027-02-25');
+            $sixtyDays = $create('2027-01-27');
+            $sixtyOneDays = $create('2027-01-26');
+            $ninetyDays = $create('2026-12-28');
+            $ninetyOneDays = $create('2026-12-27');
+            $noDueDate = $create(null);
+            $cancelled = $create('2027-03-27');
+            $finance->cancelCharge($actor['session_id'], $student['id'], $cancelled['id'], 'Syntetyczna korekta', (string) Str::uuid7());
+
+            $paymentBeforeCutoff = $finance->recordPayment($actor['session_id'], $student['id'], [
+                'charge_id' => $oneDay['id'],
+                'amount' => ['amount_minor' => 3000, 'currency' => 'PLN'],
+                'paid_at' => '2027-03-28T09:00:00Z',
+            ], (string) Str::uuid7());
+            $reversedBeforeCutoff = $finance->recordPayment($actor['session_id'], $student['id'], [
+                'charge_id' => $thirtyDays['id'],
+                'amount' => ['amount_minor' => 500, 'currency' => 'PLN'],
+                'paid_at' => '2027-03-27T09:00:00Z',
+            ], (string) Str::uuid7());
+            Carbon::setTestNow('2027-03-29T10:00:00Z');
+            CarbonImmutable::setTestNow('2027-03-29T10:00:00Z');
+            $finance->reversePayment($actor['session_id'], $student['id'], $paymentBeforeCutoff['id'], 'Odwrócenie po dacie raportu', (string) Str::uuid7());
+            $finance->reversePayment($actor['session_id'], $student['id'], $reversedBeforeCutoff['id'], 'Odwrócenie przed końcem raportu', (string) Str::uuid7());
+            $finance->cancelCharge($actor['session_id'], $student['id'], $dueToday['id'], 'Anulowanie po dacie raportu', (string) Str::uuid7());
+
+            $foreign = FoundationSchema::actor();
+            foreach (['students.view', 'students.create', 'student_finance.create_charge'] as $permission) {
+                FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
+            }
+            $foreignStudent = app(StudentService::class)->create($foreign['session_id'], [
+                'first_name' => 'Obcy', 'last_name' => 'Tenant',
+                'pesel' => '03070803629', 'no_pesel' => false,
+            ], (string) Str::uuid7());
+            app(StudentFinanceService::class)->createCharge($foreign['session_id'], $foreignStudent['id'], [
+                'title' => 'Obca należność',
+                'amount' => ['amount_minor' => 990000, 'currency' => 'PLN'],
+                'due_at' => '2027-03-01',
+            ], (string) Str::uuid7());
+
+            $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
+            self::assertTrue($report['receivables']['current']['available']);
+            $snapshot = $report['receivables']['current'];
+            self::assertSame('2027-03-28', $snapshot['snapshot_date']);
+            self::assertSame(1000, $snapshot['buckets']['not_due']['amount_minor']);
+            self::assertSame(1, $snapshot['buckets']['not_due']['charges']);
+            self::assertSame(1000, $snapshot['buckets']['due_today']['amount_minor']);
+            self::assertSame(7000, $snapshot['buckets']['overdue_1_30']['amount_minor']);
+            self::assertSame(1, $snapshot['buckets']['overdue_1_30']['charges']);
+            self::assertSame(1000, $snapshot['buckets']['overdue_31_60']['amount_minor']);
+            self::assertSame(1000, $snapshot['buckets']['overdue_61_90']['amount_minor']);
+            self::assertSame(1000, $snapshot['buckets']['overdue_over_90']['amount_minor']);
+            self::assertSame(1000, $snapshot['buckets']['no_due_date']['amount_minor']);
+            self::assertSame(13000, $snapshot['total_open_minor']);
+            self::assertSame(9, $snapshot['total_open_charges']);
+            self::assertSame(11000, $snapshot['overdue_minor']);
+            self::assertArrayNotHasKey('student_id', $snapshot);
+            self::assertArrayNotHasKey('charge_id', $snapshot);
+            self::assertNull($report['sales']);
+            self::assertNull($report['finance']);
+            self::assertNull($report['capacity']);
+            self::assertNull($report['training_outcomes']);
+
+            $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28&domain=receivables')
+                ->assertOk()
+                ->assertJsonPath('receivables.current.total_open_minor', 13000)
+                ->assertJsonPath('sales', null)
+                ->assertJsonPath('finance', null)
+                ->assertJsonPath('capacity', null)
+                ->assertJsonPath('training_outcomes', null);
+
+            DB::table('membership_permissions')->where('membership_id', $actor['membership_id'])
+                ->where('permission_code', 'owner_cockpit.receivables.view')->update(['granted' => false]);
+            self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['receivables']);
+        } finally {
+            Carbon::setTestNow();
+            CarbonImmutable::setTestNow();
+        }
     }
 
     public function test_default_period_is_derived_from_the_organization_timezone(): void
