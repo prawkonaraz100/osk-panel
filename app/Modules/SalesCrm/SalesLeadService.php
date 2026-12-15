@@ -698,6 +698,9 @@ final class SalesLeadService
                 throw ResourceDomainException::notFound();
             }
             $this->assertExpectedVersion($row, $expectedTag);
+            if ($row->converted_student_id !== null || ! in_array($row->status, ['new', 'contacted', 'qualified', 'offer_sent'], true)) {
+                throw ResourceDomainException::conflict('Lead is not eligible for conversion.');
+            }
             $requestedCategoryId = $row->requested_category_id === null ? null : (string) $row->requested_category_id;
             if ($requestedCategoryId !== null && $confirmedCategoryId === null) {
                 throw ResourceDomainException::rule('Confirm the requested driving category before conversion.');
@@ -707,9 +710,6 @@ final class SalesLeadService
                 if (! $categoryExists) {
                     throw ResourceDomainException::rule('Confirmed driving category must be active.');
                 }
-            }
-            if ($row->converted_student_id !== null || ! in_array($row->status, ['new', 'contacted', 'qualified', 'offer_sent'], true)) {
-                throw ResourceDomainException::conflict('Lead is not eligible for conversion.');
             }
             $students = app(StudentService::class);
             if ($mode === 'create_student' && $studentId === null) {
