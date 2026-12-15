@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 final class OwnerCockpitService
 {
@@ -47,18 +48,30 @@ final class OwnerCockpitService
                     'comparison_to' => $previousTo->toDateString(),
                     'as_of' => $asOf->setTimezone($timezone)->toIso8601String(),
                 ],
-                'sales' => $salesAllowed ? [
+                'sales' => $salesAllowed ? $this->safeDomain(fn (): array => [
                     'available' => true,
                     'current' => $this->salesPeriod($organizationId, $start, $end->addDay(), $asOf),
                     'comparison' => $this->salesPeriod($organizationId, $previousFrom, $previousTo->addDay(), $asOf),
-                ] : null,
-                'finance' => $financeAllowed ? [
+                ]) : null,
+                'finance' => $financeAllowed ? $this->safeDomain(fn (): array => [
                     'available' => true,
                     'current' => $this->financePeriod($organizationId, $start, $end),
                     'comparison' => $this->financePeriod($organizationId, $previousFrom, $previousTo),
-                ] : null,
+                ]) : null,
             ];
         });
+    }
+
+    /** @param callable():array<string,mixed> $projection
+     * @return array<string,mixed>
+     */
+    private function safeDomain(callable $projection): array
+    {
+        try {
+            return DB::transaction($projection);
+        } catch (Throwable) {
+            return ['available' => false, 'reason' => 'temporarily_unavailable'];
+        }
     }
 
     /** @param list<string> $permissions */
@@ -99,7 +112,15 @@ final class OwnerCockpitService
         $qualified = (int) ($stageRows['qualified']->total ?? 0);
         $offers = (int) ($stageRows['offer_sent']->total ?? 0);
         $enrolled = (int) ($stageRows['enrolled']->total ?? 0);
-        $converted = (clone $cohort)->whereNotNull('converted_student_id')->count();
+        $converted = (clone $cohort)->whereNotNull('converted_student_id')
+            ->whereExists(function ($query) use ($organizationId, $asOf): void {
+                $query->selectRaw('1')->from('sales_lead_lifecycle_events as converted_event')
+                    ->whereColumn('converted_event.sales_lead_id', 'sales_leads.id')
+                    ->where('converted_event.organization_id', $organizationId)
+                    ->where('converted_event.event_type', 'status_transitioned')
+                    ->where('converted_event.to_status', 'enrolled')
+                    ->where('converted_event.occurred_at', '<=', $asOf);
+            })->count();
 
         $bySource = (clone $cohort)->selectRaw('source_code, COUNT(*) AS total')
             ->groupBy('source_code')->orderBy('source_code')->get()
