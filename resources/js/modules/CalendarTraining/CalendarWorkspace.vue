@@ -2920,8 +2920,19 @@ function handleError(caught: unknown): void {
 }
 
 .instructor-week-item-trigger {
-  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  cursor: grab;
   font: inherit;
+}
+
+.instructor-week-item-trigger:active {
+  cursor: grabbing;
+}
+
+.instructor-week-item-trigger > * {
+  pointer-events: none;
 }
 
 .instructor-week-edit {
