@@ -577,7 +577,7 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   const dialog = activeCalendarDialog()
   if (dialog && event.key === 'Tab') {
     const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      'button:not([disabled]):not([aria-label="Zamknij"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
     )).filter(control => control.getAttribute('aria-hidden') !== 'true' && control.getClientRects().length > 0)
     const first = controls[0]
     const last = controls[controls.length - 1]
