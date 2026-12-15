@@ -685,11 +685,11 @@ final class SalesLeadService
     /**
      * @return array<string, mixed>
      */
-    public function convert(string $sessionId, string $leadId, string $mode, ?string $studentId, bool $confirmDuplicate, string $requestId, ?string $expectedTag): array
+    public function convert(string $sessionId, string $leadId, string $mode, ?string $studentId, bool $confirmDuplicate, string $requestId, ?string $expectedTag, ?string $confirmedCategoryId = null): array
     {
         $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
 
-        return DB::transaction(function () use ($sessionId, $snapshot, $leadId, $mode, $studentId, $confirmDuplicate, $requestId, $expectedTag): array {
+        return DB::transaction(function () use ($sessionId, $snapshot, $leadId, $mode, $studentId, $confirmDuplicate, $requestId, $expectedTag, $confirmedCategoryId): array {
             $organizationId = $snapshot['organization_id'];
             DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
             $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.convert');
@@ -700,6 +700,16 @@ final class SalesLeadService
             $this->assertExpectedVersion($row, $expectedTag);
             if ($row->converted_student_id !== null || ! in_array($row->status, ['new', 'contacted', 'qualified', 'offer_sent'], true)) {
                 throw ResourceDomainException::conflict('Lead is not eligible for conversion.');
+            }
+            $requestedCategoryId = $row->requested_category_id === null ? null : (string) $row->requested_category_id;
+            if ($requestedCategoryId !== null && $confirmedCategoryId === null) {
+                throw ResourceDomainException::rule('Confirm the requested driving category before conversion.');
+            }
+            if ($confirmedCategoryId !== null) {
+                $categoryExists = DB::table('driving_categories')->where('id', $confirmedCategoryId)->where('active', true)->sharedLock()->exists();
+                if (! $categoryExists) {
+                    throw ResourceDomainException::rule('Confirmed driving category must be active.');
+                }
             }
             $students = app(StudentService::class);
             if ($mode === 'create_student' && $studentId === null) {
@@ -742,7 +752,7 @@ final class SalesLeadService
                 $organizationId, $actor['id'], $actor['user_id'],
                 'sales_lead.converted', 'sales_lead', $leadId, $requestId,
                 ['fields' => ['converted_student_id' => null], 'state' => (string) $row->status, 'archived' => false],
-                ['fields' => ['converted_student_id' => $studentId, 'mode' => $mode], 'state' => 'enrolled', 'archived' => false],
+                ['fields' => ['converted_student_id' => $studentId, 'mode' => $mode, 'requested_category_id' => $requestedCategoryId, 'confirmed_category_id' => $confirmedCategoryId], 'state' => 'enrolled', 'archived' => false],
             );
             DB::table('sales_lead_lifecycle_events')->insert([
                 'id' => (string) Str::uuid7(),

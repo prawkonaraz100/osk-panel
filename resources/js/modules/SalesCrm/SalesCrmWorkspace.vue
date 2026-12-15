@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ContactHistory from './ContactHistory.vue'
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
@@ -62,7 +62,9 @@ const failedSelectionFailure = ref<SalesCrmReadFailure | null>(null)
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
-const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false)
+const candidateId = ref(''), confirmDuplicate = ref(false), candidatesLoaded = ref(false), confirmedCategoryId = ref('')
+const convertedCategoryCode = ref('')
+watch(() => selected.value?.id, () => { confirmedCategoryId.value = selected.value?.requested_category_id ?? '' })
 const base = '/api/v1/sales/leads'
 const consentProjection = ref<ConsentProjection>({ current: {}, history: [] })
 const consentError = ref<SalesCrmReadFailure | null>(null)
@@ -709,6 +711,9 @@ function mutate(suffix: string, payload: Record<string, unknown>): void {
     const lead = selected.value
     if (!lead) return
     await post(base + '/' + lead.id + '/' + suffix, payload, lead.version)
+    if (suffix === 'convert' && typeof payload.confirmed_category_id === 'string') {
+      convertedCategoryCode.value = categories.value.find(item => item.id === payload.confirmed_category_id)?.code ?? ''
+    }
     if (suffix === 'tasks' && !payload.action) clearTaskDraft()
     await refreshAfterConfirmedWrite(lead.id, 'Zapisano zmianę.')
   })
@@ -751,8 +756,22 @@ function findCandidates(): void {
   })
 }
 function convert(mode: string): void {
-  if (!window.confirm('Potwierdź konwersję. Nie zostanie przydzielony kurs ani licencja.')) return
-  mutate('convert', mode === 'create_student' ? { mode, confirm_duplicate: confirmDuplicate.value } : { mode, student_id: candidateId.value })
+  const requestedCategoryId = selected.value?.requested_category_id ?? ''
+  const confirmed = requestedCategoryId ? confirmedCategoryId.value || requestedCategoryId : ''
+  const requestedLabel = requestedCategoryId ? categoryLabel(requestedCategoryId) : 'nie wskazano'
+  const confirmedLabel = confirmed ? categoryLabel(confirmed) : 'nie wskazano'
+  if (requestedCategoryId && !confirmed) {
+    notice.value = 'Wybierz kategorię do potwierdzenia przed konwersją.'
+    return
+  }
+  const categoryChange = requestedCategoryId && requestedCategoryId !== confirmed
+    ? ' Kategoria zapytania pozostanie zachowana w historii; potwierdzona kategoria będzie zapisana w audycie.'
+    : ''
+  if (!window.confirm('Kategoria wskazana w zapytaniu: ' + requestedLabel + '. Kategoria potwierdzona: ' + confirmedLabel + '.' + categoryChange + ' Potwierdź konwersję. Nie zostanie przydzielony kurs ani licencja.')) return
+  const categoryPayload = confirmed ? { confirmed_category_id: confirmed } : {}
+  mutate('convert', mode === 'create_student'
+    ? { mode, confirm_duplicate: confirmDuplicate.value, ...categoryPayload }
+    : { mode, student_id: candidateId.value, ...categoryPayload })
 }
 let followUpClock: number | undefined
 onUnmounted(() => window.clearInterval(followUpClock))
@@ -1717,6 +1736,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             Otwórz profil kursanta
           </a>
           <a
+            v-if="selected.converted_student_id && convertedCategoryCode && can('students.view') && can('courses.create')"
+            :href="'/kursanci/' + selected.converted_student_id + '?create_course=1&driving_category_code=' + encodeURIComponent(convertedCategoryCode)"
+          >
+            Przejdź do formularza kursu
+          </a>
+          <a
             v-if="selected.converted_student_id && can('training_sessions.create')"
             :href="'/kalendarz?student=' + encodeURIComponent(selected.converted_student_id) + '#driving-schedule-proposals'"
           >
@@ -2169,6 +2194,37 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <p>
               Bez automatycznego kursu, licencji i zgód marketingowych.
             </p>
+            <div
+              v-if="selected.requested_category_id"
+              class="sales-fields"
+            >
+              <p>
+                Kategoria zgłoszona: <strong>{{ categoryLabel(selected.requested_category_id) }}</strong>.
+                Oryginalna wartość zapytania pozostanie niezmieniona.
+              </p>
+              <label>
+                Potwierdź kategorię przy konwersji
+                <select
+                  v-model="confirmedCategoryId"
+                  required
+                >
+                  <option value="">Wybierz kategorię</option>
+                  <option
+                    v-for="category in categories.filter(item => item.active)"
+                    :key="category.id"
+                    :value="category.id"
+                  >
+                    {{ category.label }} ({{ category.code }})
+                  </option>
+                </select>
+              </label>
+              <p
+                v-if="confirmedCategoryId && confirmedCategoryId !== selected.requested_category_id"
+                role="status"
+              >
+                Zmieniasz kategorię względem zapytania. Oryginał zostanie zachowany; wybór będzie zapisany w audycie konwersji.
+              </p>
+            </div>
             <button
               v-if="can('students.view')"
               type="button"

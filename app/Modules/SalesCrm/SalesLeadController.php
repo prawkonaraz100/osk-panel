@@ -227,6 +227,7 @@ final class SalesLeadController
             'mode' => ['required', 'in:create_student,attach_existing_student'],
             'student_id' => ['required_if:mode,attach_existing_student', 'prohibited_if:mode,create_student', 'uuid'],
             'confirm_duplicate' => ['sometimes', 'boolean'],
+            'confirmed_category_id' => ['sometimes', 'nullable', 'uuid'],
             'create_course' => ['prohibited'],
             'course' => ['prohibited'],
         ]);
@@ -247,7 +248,7 @@ final class SalesLeadController
             $this->idempotencyKey($request),
             ['lead_id' => $leadId, 'if_match' => $request->header('If-Match'), ...$input],
             function () use ($sessionId, $leadId, $input, $request): array {
-                $body = $this->leads->convert($sessionId, $leadId, $input['mode'], $input['student_id'] ?? null, (bool) ($input['confirm_duplicate'] ?? false), $this->requestId($request), $request->header('If-Match'));
+                $body = $this->leads->convert($sessionId, $leadId, $input['mode'], $input['student_id'] ?? null, (bool) ($input['confirm_duplicate'] ?? false), $this->requestId($request), $request->header('If-Match'), $input['confirmed_category_id'] ?? null);
 
                 return ['status' => 200, 'resource_type' => 'sales_lead', 'resource_id' => $leadId, 'body' => $body];
             },

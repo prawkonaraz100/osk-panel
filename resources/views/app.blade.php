@@ -39,7 +39,7 @@
                 if (request()->is('/', 'raporty-finansowe', 'sprzedaz', 'kursanci', 'kursanci/*')) {
                     $officeContext = $authorizer::officeContext($membership);
                 }
-                foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'training_sessions.create', 'locations.view'] as $permission) {
+                foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.create', 'training_sessions.create', 'locations.view'] as $permission) {
                     if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
                         $salesPermissions[] = $permission;
                     }
