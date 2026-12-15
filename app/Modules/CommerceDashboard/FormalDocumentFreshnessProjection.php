@@ -93,11 +93,13 @@ final class FormalDocumentFreshnessProjection
                 ];
             }
 
+            $populationCount = 0;
             $requiringRegeneration = 0;
             $bothFresh = 0;
             $courseUnavailable = 0;
 
             foreach ($courses->select('c.*')->orderBy('c.id')->cursor() as $course) {
+                $populationCount++;
                 $states = $this->documents->dashboardFreshnessForCourse($organizationId, $course);
                 $hasRegeneration = false;
                 $hasUnavailable = false;
@@ -131,9 +133,7 @@ final class FormalDocumentFreshnessProjection
                 'as_of' => $asOf->toIso8601String(),
                 'timezone' => $timezone,
                 'counts_are_non_additive' => true,
-                'population_count' => array_sum(array_map(static fn (array $counts): int => array_sum($counts), $documentCounts)) > 0
-                    ? null
-                    : 0,
+                'population_count' => $populationCount,
                 'document_types' => $documentCounts,
                 'courses_requiring_regeneration' => $requiringRegeneration,
                 'courses_both_fresh' => $bothFresh,
