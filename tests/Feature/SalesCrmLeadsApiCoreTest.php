@@ -1457,21 +1457,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ]);
         }
 
-        try {
-            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
-            $this->fail('A requested category must be explicitly confirmed.');
-        } catch (ResourceDomainException $exception) {
-            $this->assertSame(422, $exception->httpStatus);
-        }
-        $this->assertSame($before, $this->downstreamState());
-        try {
-            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', '00000000-0000-7000-8000-000000000000');
-            $this->fail('An inactive or unknown category must be rejected.');
-        } catch (ResourceDomainException $exception) {
-            $this->assertSame(422, $exception->httpStatus);
-        }
-        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', $confirmedCategoryId);
-        $this->assertSame($requestedCategoryId, DB::table('sales_leads')->where('id', $lead['id'])->value('requested_category_id'));
+        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
         $this->assertSame('enrolled', $converted['status']);
         $this->assertSame($before[0] + 1, DB::table('students')->count());
     }
@@ -2011,7 +1997,21 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $this->assertSame(404, $exception->httpStatus);
         }
         $this->assertSame($before, $this->downstreamState());
-        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+        try {
+            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"');
+            $this->fail('A requested category must be explicitly confirmed.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        $this->assertSame($before, $this->downstreamState());
+        try {
+            $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', '00000000-0000-7000-8000-000000000000');
+            $this->fail('An inactive or unknown category must be rejected.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(422, $exception->httpStatus);
+        }
+        $converted = $service->convert($actor['session_id'], $lead['id'], 'create_student', null, false, (string) Str::uuid7(), '"v1"', $confirmedCategoryId);
+        $this->assertSame($requestedCategoryId, DB::table('sales_leads')->where('id', $lead['id'])->value('requested_category_id'));
         $this->assertSame('enrolled', $converted['status']);
         $this->assertNotNull($converted['converted_student_id']);
         $this->assertSame($before, $this->downstreamState());
