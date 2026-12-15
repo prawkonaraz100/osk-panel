@@ -8,6 +8,8 @@ type Snapshot<T> = { available: boolean; current?: T; comparison?: T }
 type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null }
 const report = ref<Cockpit | null>(null), from = ref(''), to = ref('')
 const loading = ref(false), error = ref('')
+const salesLoading = ref(false), financeLoading = ref(false)
+const salesError = ref(''), financeError = ref('')
 const money = (minor: number | undefined) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format((minor ?? 0) / 100)
 const pct = (current: number | null | undefined, previous: number | null | undefined) => previous === null || previous === undefined || previous === 0 ? 'Brak podstawy do porównania' : ((((current ?? 0) - previous) / Math.abs(previous)) * 100).toFixed(1).replace('.', ',') + '%'
 const delta = (current: number | undefined, previous: number | undefined) => (current ?? 0) - (previous ?? 0)
@@ -16,6 +18,9 @@ const financeAvailable = computed(() => report.value?.finance?.available === tru
 onMounted(() => { void load() })
 async function load(): Promise<void> {
   loading.value = true; error.value = ''
+  salesLoading.value = report.value?.sales !== null
+  financeLoading.value = report.value?.finance !== null
+  salesError.value = ''; financeError.value = ''
   try {
     const params = new URLSearchParams()
     if (from.value && to.value) { params.set('from', from.value); params.set('to', to.value) }
@@ -23,9 +28,34 @@ async function load(): Promise<void> {
     const result = await api<Cockpit>('/api/v1/owner-cockpit' + query)
     report.value = result.data
     from.value = result.data.period.from; to.value = result.data.period.to
+    salesLoading.value = false; financeLoading.value = false
+    if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
+    if (result.data.finance && result.data.finance.current?.available === false) financeError.value = 'Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.'
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 422 ? 'Nieprawidłowy zakres dat.' : caught instanceof Error ? caught.message : 'Nie udało się pobrać pulpitu właściciela.'
-  } finally { loading.value = false }
+  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false }
+}
+async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
+  if (!report.value) return
+  if (domain === 'sales') { salesLoading.value = true; salesError.value = '' }
+  else { financeLoading.value = true; financeError.value = '' }
+  try {
+    const params = new URLSearchParams({ from: from.value, to: to.value })
+    const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
+    if (domain === 'sales') {
+      report.value = { ...report.value, sales: result.data.sales }
+      if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
+    } else {
+      report.value = { ...report.value, finance: result.data.finance }
+      if (result.data.finance && result.data.finance.current?.available === false) financeError.value = 'Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.'
+    }
+  } catch (caught: unknown) {
+    if (domain === 'sales') salesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć danych CRM.'
+    else financeError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć danych finansowych.'
+  } finally {
+    if (domain === 'sales') salesLoading.value = false
+    else financeLoading.value = false
+  }
 }
 </script>
 <template>
@@ -62,7 +92,7 @@ async function load(): Promise<void> {
             <div><h3>Kategorie prawa jazdy</h3><ul><li v-for="row in report.sales?.current?.by_category ?? []" :key="String(row.code)">{{ row.label || row.code || 'Nieokreślona' }} <strong>{{ row.total }}</strong></li><li v-if="!report.sales?.current?.by_category?.length">Brak zapytań w okresie.</li></ul></div>
           </div>
         </section>
-        <section v-else-if="report.sales !== null" class="cockpit-domain"><h2>Lejek CRM</h2><p role="status">Dane CRM są chwilowo niedostępne.</p><button class="button ghost" type="button" :disabled="loading" @click="load">Ponów</button></section>
+        <section v-else-if="report.sales !== null" class="cockpit-domain"><h2>Lejek CRM</h2><p role="status">{{ salesLoading ? 'Odświeżanie danych CRM…' : salesError || 'Dane CRM są niedostępne.' }}</p><button class="button ghost" type="button" :disabled="salesLoading" @click="retryDomain('sales')">Ponów</button></section>
         <section v-if="financeAvailable" class="cockpit-domain" aria-labelledby="cockpit-finance-title" data-testid="owner-cockpit-finance">
           <div class="cockpit-domain-head"><div><span class="eyebrow">Finanse</span><h2 id="cockpit-finance-title">Przepływy pieniężne</h2></div><a class="text-link strong" href="/raporty-finansowe">Raport finansowy</a></div>
           <div class="cockpit-metrics">
@@ -73,7 +103,7 @@ async function load(): Promise<void> {
           <div class="cockpit-breakdowns"><div><h3>Wydatki według kategorii</h3><ul><li v-for="row in report.finance?.current?.expenses_by_category ?? []" :key="row.category">{{ row.category }} <strong>{{ money(row.amount_minor) }} · {{ row.entries }}</strong></li><li v-if="!report.finance?.current?.expenses_by_category?.length">Brak wydatków w okresie.</li></ul></div></div>
           <p class="cockpit-disclaimer">Wpłaty oznaczają faktycznie otrzymane płatności, a wydatki — zarejestrowane koszty. Przepływ netto nie jest zyskiem księgowym ani sprawozdaniem finansowym.</p>
         </section>
-        <section v-else-if="report.finance !== null" class="cockpit-domain"><h2>Finanse</h2><p role="status">Dane finansowe są chwilowo niedostępne lub używają nieobsługiwanej waluty.</p><button class="button ghost" type="button" :disabled="loading" @click="load">Ponów</button></section>
+        <section v-else-if="report.finance !== null" class="cockpit-domain"><h2>Finanse</h2><p role="status">{{ financeLoading ? 'Odświeżanie danych finansowych…' : financeError || 'Dane finansowe są niedostępne.' }}</p><button class="button ghost" type="button" :disabled="financeLoading" @click="retryDomain('finance')">Ponów</button></section>
       </template>
     </main>
   </div>
