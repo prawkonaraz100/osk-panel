@@ -829,6 +829,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
         recognized_minutes: 90,
         source_school_reference: 'OSK-TRANSFER-2026-14',
         evidence_reference: 'TRANSFER-DOCUMENT-14',
+        reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
           }),
     })
     return { status: response.status, tag: response.headers.get('etag'), data: await response.json() }
