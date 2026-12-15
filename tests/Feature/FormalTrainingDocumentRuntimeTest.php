@@ -218,6 +218,55 @@ final class FormalTrainingDocumentRuntimeTest extends TestCase
             ->getJson('/api/v1/dashboard')
             ->assertOk()
             ->assertJsonMissingPath('formal_document_freshness');
+
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.view', ['organization']);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonPath('formal_document_freshness.available', true);
+
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.view', []);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk()
+            ->assertJsonMissingPath('formal_document_freshness');
+    }
+
+    public function test_dashboard_formal_freshness_is_tenant_scoped_and_respects_assigned_student_visibility(): void
+    {
+        $actor = $this->formalActor();
+        $assignedCourse = $this->courseFixture($actor);
+        $unassignedCourse = $this->courseFixture($actor);
+        $assignedInstructor = DB::table('course_enrollments')->where('id', $assignedCourse['id'])->value('lead_instructor_id');
+
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.view', ['assigned_students']);
+        DB::table('staff_membership_links')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $actor['organization_id'],
+            'staff_profile_id' => $assignedInstructor,
+            'organization_membership_id' => $actor['membership_id'],
+            'linked_at' => now(),
+            'linked_by_user_id' => $actor['user_id'],
+            'unlinked_at' => null,
+            'unlinked_by_user_id' => null,
+        ]);
+
+        $scoped = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk();
+        $scoped->assertJsonPath('formal_document_freshness.available', true)
+            ->assertJsonPath('formal_document_freshness.population_count', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.training_record_card.missing', 1)
+            ->assertJsonPath('formal_document_freshness.document_types.theory_delivery_journal.missing', 1);
+
+        $foreign = $this->formalActor();
+        $this->courseFixture($foreign);
+        FoundationSchema::grant($actor['membership_id'], 'formal_documents.view', ['organization']);
+        $organizationScoped = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/dashboard')
+            ->assertOk();
+        $organizationScoped->assertJsonPath('formal_document_freshness.population_count', 2);
+        $this->assertStringNotContainsString($foreign['organization_id'], json_encode($organizationScoped->json('formal_document_freshness'), JSON_THROW_ON_ERROR));
     }
 
     public function test_compatibility_initializes_v1_on_a_new_database_and_preserves_issued_pdf(): void
