@@ -1487,6 +1487,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               data-testid="calendar-week-timeline-button"
+              aria-label="Oś tygodnia"
               :class="{ active: view === 'week-timeline' }"
               :aria-pressed="view === 'week-timeline'"
               @click="switchView('week-timeline')"
