@@ -1064,6 +1064,13 @@ final class LearnerBookingScopeCoreTest extends TestCase
                     'duration_minutes' => 60,
                 ]],
                 'truncated' => false,
+                'policy' => [
+                    'mode' => 'office_approval',
+                    'max_upcoming_bookings' => 4,
+                    'minimum_booking_notice_hours' => 12,
+                    'cancellation_cutoff_hours' => 24,
+                    'reschedule_cutoff_hours' => 24,
+                ],
             ], $result);
 
             $this->assertSame($result['items'][0], $scope->requirePublishedSlot(
