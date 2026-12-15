@@ -33,7 +33,23 @@ type CalendarItem = {
   status: string
 }
 
+type CourseAttentionMetric = { state: 'available' | 'unavailable'; count: number | null }
+type CourseAttentionPayload = {
+  available: boolean
+  as_of: string
+  timezone: string
+  metrics: {
+    no_upcoming_practical_lesson: CourseAttentionMetric
+    unfinished_past_sessions: CourseAttentionMetric
+    no_confirmed_attendance: CourseAttentionMetric
+    exam_requirements_outstanding: CourseAttentionMetric
+    exam_evidence_unavailable: CourseAttentionMetric
+    requirements_profile_needs_review: CourseAttentionMetric
+  }
+}
+
 type DashboardPayload = {
+  course_attention?: CourseAttentionPayload
   licenses: {
     active_count: number
     available_count: number
@@ -67,6 +83,8 @@ const salesVisible = salesPermissions.has('sales_leads.view')
 const salesWorkQueueVisible = salesVisible && salesPermissions.has('sales_lead_tasks.view')
 const ownerCockpitVisible = document.querySelector<HTMLMetaElement>('meta[name="owner-cockpit-visible"]')?.content === 'true'
 const loading = ref(true)
+const courseAttentionLoading = ref(false)
+const courseAttentionError = ref('')
 const calendarLoading = ref(false)
 const error = ref('')
 const data = ref<DashboardPayload | null>(null)
@@ -120,6 +138,29 @@ async function load(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+async function retryCourseAttention(): Promise<void> {
+  if (!data.value?.course_attention || courseAttentionLoading.value) return
+  courseAttentionLoading.value = true
+  courseAttentionError.value = ''
+  try {
+    const result = await api<DashboardPayload>('/api/v1/dashboard')
+    if (result.data.course_attention) data.value.course_attention = result.data.course_attention
+    else data.value.course_attention = undefined
+  } catch (caught: unknown) {
+    courseAttentionError.value = messageFor(caught, 'Nie udało się odświeżyć kursów wymagających uwagi.')
+  } finally {
+    courseAttentionLoading.value = false
+  }
+}
+
+function courseAttentionDate(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(value))
+}
+
+function attentionCount(metric: CourseAttentionMetric): string {
+  return metric.state === 'available' && metric.count !== null ? String(metric.count) : 'Niedostępne'
 }
 
 async function loadSalesSummary(): Promise<void> {
@@ -454,6 +495,52 @@ function messageFor(caught: unknown, fallback: string): string {
       <template
         v-else-if="data"
       >
+        <section
+          v-if="data.course_attention"
+          class="dashboard-card course-attention-card"
+          aria-label="Kursy wymagające uwagi"
+          data-testid="course-attention"
+        >
+          <div class="dashboard-card-head">
+            <div>
+              <span class="section-kicker">Praca biura · Postęp szkolenia</span>
+              <h2>Kursy wymagające uwagi</h2>
+              <p>Stan na {{ courseAttentionDate(data.course_attention.as_of) }} ({{ data.course_attention.timezone }}). Kategorie mogą się nakładać.</p>
+            </div>
+            <button type="button" class="button ghost" :disabled="courseAttentionLoading" @click="retryCourseAttention">
+              {{ courseAttentionLoading ? 'Odświeżanie…' : 'Odśwież' }}
+            </button>
+          </div>
+          <p v-if="courseAttentionError" role="alert" class="notice error">{{ courseAttentionError }}</p>
+          <p v-if="!data.course_attention.available" role="status">Dane kursów wymagających uwagi są obecnie niedostępne. Nie zastępujemy braku danych zerem.</p>
+          <div class="sales-work-queue-grid">
+            <a class="sales-work-queue-metric" href="/kursanci">
+              <strong data-testid="attention-no-upcoming">{{ attentionCount(data.course_attention.metrics.no_upcoming_practical_lesson) }}</strong>
+              <span>Aktywne kursy bez nadchodzącej jazdy praktycznej</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/kalendarz">
+              <strong data-testid="attention-unfinished">{{ attentionCount(data.course_attention.metrics.unfinished_past_sessions) }}</strong>
+              <span>Kursy z niedokończonymi przeszłymi sesjami</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/kursanci">
+              <strong data-testid="attention-no-attendance">{{ attentionCount(data.course_attention.metrics.no_confirmed_attendance) }}</strong>
+              <span>Kursy bez potwierdzonej obecności</span>
+            </a>
+            <a class="sales-work-queue-metric" href="/kursanci">
+              <strong data-testid="attention-exams-outstanding">{{ attentionCount(data.course_attention.metrics.exam_requirements_outstanding) }}</strong>
+              <span>Kursy z zaległymi wymaganymi egzaminami</span>
+            </a>
+            <div class="sales-work-queue-metric">
+              <strong data-testid="attention-exam-evidence-unavailable">{{ attentionCount(data.course_attention.metrics.exam_evidence_unavailable) }}</strong>
+              <span>Kursy z niedostępnymi lub niespójnymi dowodami egzaminu</span>
+            </div>
+            <a class="sales-work-queue-metric" href="/kursanci">
+              <strong data-testid="attention-profile-review">{{ attentionCount(data.course_attention.metrics.requirements_profile_needs_review) }}</strong>
+              <span>Kursy z profilem wymogów do przeglądu</span>
+            </a>
+          </div>
+        </section>
+
         <section
           class="dashboard-top-grid"
           aria-label="Podsumowanie"
