@@ -89,7 +89,7 @@ final class IdentityTenantFoundationTest extends TestCase
 
     public function test_dbt_iam_017_actor_cannot_grant_permission_above_own_ceiling(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actor(owner: false);
         $target = FoundationSchema::member($actor['organization_id']);
         $this->expectException(AuthorizationException::class);
         app(MembershipGovernance::class)->replacePermissionScopes(
