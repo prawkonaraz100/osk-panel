@@ -303,4 +303,13 @@ changed_scope:
     permission: existing calendar.view and existing create permissions; no new grants or scope widening
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue day timeline view
     acceptance_test: tests/js/calendar-day-timeline.test.mjs + tests/Browser/specs/resources-calendar.spec.js day timeline workflow and organization timezone isolation
-    status: IN_PROGRESS
+    status: IMPLEMENTED
+
+  - evidence: docs/268-calendar-resource-availability-matrix.md
+    requirement: authorized office users can compare up to six vehicles or six instructors for one selected student, with the opposite resource as an optional server-side filter, organization-local date bounds, independent per-resource errors and retry limited to failed reads
+    domain_data: availability_slots + calendar_resource_claims + students + active organization timezone + calendar visibility scopes
+    api_use_case: availability.list with student_id and one staff_id or vehicle_id per comparison request
+    permission: existing calendar.view and own/assigned student/resource scopes; no permission grants or scope widening
+    ui: resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue mounted in AvailabilityPanel.vue
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar compares published availability across instructors and vehicles using server-side student/resource filters
+    status: IMPLEMENTED
