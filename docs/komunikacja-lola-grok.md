@@ -150,3 +150,16 @@ na podstawie tego opisu i oznaczasz [zgaduję], gdzie trzeba.
    być ukrywane przed innymi kursantami/instruktorami?
 
 Status: wysłane do Groka 2026-12-15.
+### Potwierdzenie odczytu pliku przez Groka (2026-12-15, przekazane przez Tomasza)
+
+Grok potwierdził, że widzi aktualną treść tego pliku: wskazał ostatni
+commit na main fd77535d z 05:19 czasu PL oraz obecność Z1, potwierdzenia
+zasad i Z2 — zgodne ze stanem repo zweryfikowanym przez Lolę. Zadeklarował
+dostęp do odczytu publicznego kodu i sprawdzanie Z2 w kodzie PR-ów
+#370–#372, z oznaczeniami [wiem] i odnośnikami albo [zgaduję].
+Zauważył też, że na Z1 odpowiadał inny czat Groka bez widoku repo.
+
+Wniosek Loli: zadania można wpisywać do tego pliku, a Grok je odczyta;
+wklejanie w czacie zostaje jako powiadomienie o nowym zadaniu.
+Odpowiedzi Groka nadal trafiają do pliku przez Lolę albo Tomasza,
+bo Grok nie edytuje repo.
