@@ -761,7 +761,7 @@ changed_scope:
     requirement: authorized OSK administrators can explicitly grant or revoke each existing CRM lead/task permission on an individual staff account without role-template changes or automatic grants
     domain_data: existing organization_memberships + membership_permissions + permission_scope_options + audit_logs
     api_use_case: existing GET/PUT /staff/{staffId}/permissions through MembershipGovernance
-    permission: existing staff.permissions.manage; all CRM grants remain organization-scoped and default-deny for every other membership
+    permission: existing staff.permissions.manage; active owners may explicitly delegate catalogued organization-scoped grants including optional CRM permissions excluded from registration templates; non-owners remain bounded by their own permission ceiling; all ungranted permissions remain default-deny
     ui: ResourceWorkspace staff detail permission drawer exposes the CRM permission catalog as individually selectable checkboxes; no CRM activation switch or bulk role preset is introduced
     acceptance_test: tenant-permissions.spec.js verifies sales_leads.view is initially denied, an owner explicitly grants it, list read succeeds while create remains denied, and a later explicit revoke followed by reauthentication restores 403
     status: IMPLEMENTED
