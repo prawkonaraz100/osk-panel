@@ -3,18 +3,18 @@ core_traceability_modules:
   - owner_cockpit
 changed_scope:
   - evidence: docs/383-crm-owner-cockpit-a22.md + specs/screens/owner-cockpit.yml + specs/api/paths/commerce-dashboard.yaml + tests/Feature/OwnerCockpitTest.php
-  - evidence: docs/385-crm-owner-cockpit-a22-2-contract.md + app/Modules/OwnerCockpit/OwnerCockpitService.php + tests/Feature/OwnerCockpitTest.php
     requirement: authorized owner/operator sees a read-only OSK-local comparable-period sales funnel and actual student cash-flow projection; each domain is independently authorized, tenant-scoped and omitted when its existing grants are absent
-    domain_data: existing sales_leads + sales_lead_lifecycle_events + student_payments + student_charges + organization_expenses + availability_slots + internal_exam_attempts + internal_exam_results; no new persisted data
+    domain_data: existing sales_leads + sales_lead_lifecycle_events + student_payments + student_charges + organization_expenses; no new persisted data
     api_use_case: GET /api/v1/owner-cockpit
-    permission: sales_leads.view + sales_lead_tasks.view for sales; student_finance.view + organization_expenses.view for finance; owner_cockpit.capacity.view for capacity; owner_cockpit.training_outcomes.view for exam outcomes; each organization-scoped and rechecked against current active membership; both A22.2 permissions default-deny and explicitly excluded from owner registration; no auto-grants
+    permission: sales_leads.view + sales_lead_tasks.view for sales; student_finance.view + organization_expenses.view for finance; each organization-scoped and rechecked against current active membership; no auto-grants
     ui: resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue at /raporty/wlasciciela; accessible date selection, comparable KPIs, breakdowns, independently hidden unauthorized domains and read-only navigation
     acceptance_test: OwnerCockpitTest covers equal adjacent local-day windows, DST boundary dates, historical stage reach, conversion denominator, timezone-derived default period and independent domain permission denial
     status: IMPLEMENTED
-
-  - requirement: A22.2 adds organization-wide recorded availability-slot occupancy and immutable internal-exam attempt outcome rates to the existing owner cockpit endpoint and adjacent local-period comparison.
-    domain_data: availability_slots + internal_exam_attempts + internal_exam_results; read-only projections only; no new persistence.
-    permissions: owner_cockpit.capacity.view and owner_cockpit.training_outcomes.view; independent organization scope, default deny, owner-registration exclusion, immediate recheck.
-    invariants: [clip_slot_minutes_to_each_period, exclude_cancelled_slots, separate_instructor_and_vehicle_denominators, immutable_result_status_must_match_attempt, first_attempt_is_minimum_course_global_sequence_per_exact_exam_part, invalid_or_inconsistent_attempts_are_excluded_not_failed, no_student_or_resource_identifiers]
-    acceptance_test: PostgreSQL period/DST/tenant/evidence cases plus Chromium authorization and metric presentation.
-    status: IMPLEMENTED_IN_PR
+  - evidence: docs/385-crm-owner-cockpit-a22-2-contract.md + app/Modules/OwnerCockpit/OwnerCockpitService.php + resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue + specs/security/permissions.yml + specs/api/paths/commerce-dashboard.yaml + tests/Feature/OwnerCockpitTest.php + tests/Feature/InternalExamCoreTest.php + tests/Feature/AuthRegistrationCoreTest.php + tests/Browser/specs/owner-cockpit.spec.js
+    requirement: A22.2 adds organization-wide recorded availability-slot occupancy and immutable internal-exam attempt outcome rates to the existing owner cockpit endpoint and adjacent local-period comparison; the first attempt is derived as the minimum course-global sequence within each exact course and exam part
+    domain_data: availability_slots + internal_exam_attempts + internal_exam_results; read-only projections only; no new persistence
+    api_use_case: GET /api/v1/owner-cockpit with optional domain selector for isolated retry
+    permission: owner_cockpit.capacity.view and owner_cockpit.training_outcomes.view; independent organization scope, default deny, excluded from owner registration, rechecked on every request
+    ui: OwnerCockpitWorkspace.vue shows separate instructor/vehicle recorded-slot occupancy, first/all-valid exam attempt rates, period comparisons, exclusions and independent retry
+    acceptance_test: PostgreSQL period clipping/DST/tenant/evidence tests; registration default-deny tests; Chromium permission, metric and retry flow
+    status: IMPLEMENTED
