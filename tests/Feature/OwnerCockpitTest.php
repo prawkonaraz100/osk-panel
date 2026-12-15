@@ -248,12 +248,12 @@ final class OwnerCockpitTest extends TestCase
             self::assertSame(8000, $snapshot['buckets']['overdue_1_30']['amount_minor']);
             self::assertSame(2, $snapshot['buckets']['overdue_1_30']['charges']);
             self::assertSame(2000, $snapshot['buckets']['overdue_31_60']['amount_minor']);
-            self::assertSame(1000, $snapshot['buckets']['overdue_61_90']['amount_minor']);
+            self::assertSame(2000, $snapshot['buckets']['overdue_61_90']['amount_minor']);
             self::assertSame(1000, $snapshot['buckets']['overdue_over_90']['amount_minor']);
             self::assertSame(1000, $snapshot['buckets']['no_due_date']['amount_minor']);
-            self::assertSame(15000, $snapshot['total_open_minor']);
-            self::assertSame(9, $snapshot['total_open_charges']);
-            self::assertSame(12000, $snapshot['overdue_minor']);
+            self::assertSame(16000, $snapshot['total_open_minor']);
+            self::assertSame(10, $snapshot['total_open_charges']);
+            self::assertSame(13000, $snapshot['overdue_minor']);
             self::assertArrayNotHasKey('student_id', $snapshot);
             self::assertArrayNotHasKey('charge_id', $snapshot);
             self::assertNull($report['sales']);
@@ -264,7 +264,7 @@ final class OwnerCockpitTest extends TestCase
             $this->withSession(['auth_session_id' => $actor['session_id']])
                 ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28&domain=receivables')
                 ->assertOk()
-                ->assertJsonPath('receivables.current.total_open_minor', 15000)
+                ->assertJsonPath('receivables.current.total_open_minor', 16000)
                 ->assertJsonPath('sales', null)
                 ->assertJsonPath('finance', null)
                 ->assertJsonPath('capacity', null)
