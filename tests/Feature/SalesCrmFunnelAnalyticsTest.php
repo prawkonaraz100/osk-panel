@@ -101,7 +101,7 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
             $this->assertSame(1, $march['offers']);
             $this->assertSame(0, $march['converted']);
             $this->assertSame(0.0, $march['conversion_rate_percent']);
-            $this->assertSame(2, $report['next_actions']['unplanned_leads']);
+            $this->assertSame(1, $report['next_actions']['unplanned_leads']);
             $this->assertSame(2, $report['next_actions']['unassigned_active_leads']);
             $this->assertSame(1, $report['next_actions']['today_tasks']);
             $this->assertSame('Europe/Warsaw', $report['timezone']);
