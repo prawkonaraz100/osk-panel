@@ -2449,6 +2449,33 @@ test('calendar day view renders a full organization-local timeline and creates f
 })
 
 
+test('calendar week time grid drag-reschedules a planned lesson to the selected local time', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-week-timeline-reschedule')
+  const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia w osi', '10:00')
+
+  await page.getByTestId('calendar-week-timeline-button').click()
+  const board = page.getByTestId('calendar-week-timeline')
+  const day = board.locator('[data-day-key="2026-09-15"]')
+  const source = day.locator('.day-timeline-event-trigger').filter({ hasText: 'Jazda do przesunięcia w osi' })
+  const target = day.getByRole('button', { name: 'Dodaj wpis od 12:00' })
+
+  await expect(source).toHaveAttribute('draggable', 'true')
+  await source.dragTo(target, { steps: 8 })
+
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T13:00')
+
+  const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const updated = await updatePending
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect(updated.headers()['etag']).toBe('"v2"')
+  expect(await updated.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
+  await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
+})
+
 test('calendar week time grid shows seven local-day timelines and prefills a selected free slot', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-week-time-grid')
   await createLesson(page, fixture, 'Jazda siatka tygodnia', '10:00')
