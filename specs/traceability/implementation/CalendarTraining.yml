@@ -287,3 +287,5 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue mounted in AvailabilityPanel.vue; read-only comparison with explicit non-reservation warning
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar compares published availability across instructors using server-side student resource claims
     status: IMPLEMENTED
+
+# Contract note: the vehicle week board reuses existing calendar and formal lesson API operations; no OpenAPI delta.

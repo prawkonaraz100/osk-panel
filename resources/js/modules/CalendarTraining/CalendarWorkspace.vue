@@ -11,7 +11,7 @@ import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 
-type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'student'
+type CalendarView = 'month' | 'week' | 'day' | 'instructors' | 'vehicles' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
 
 type CalendarItem = {
@@ -343,6 +343,11 @@ const unassignedWeekDays = computed(() =>
   })),
 )
 
+const vehicleWeekColumns = computed(() =>
+  activeVehicles.value.filter((vehicle) => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length)).map((vehicle) => ({ ...vehicle, days: weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => item.vehicle_id === vehicle.id) })) })),
+)
+const unassignedVehicleWeekDays = computed(() => weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => !item.vehicle_id) })))
+
 const studentWeekDays = computed(() =>
   weekDays.value.map((day) => ({
     ...day,
@@ -365,6 +370,26 @@ const selectedStudentLabel = computed(() => {
   const student = activeStudents.value.find((item) => item.id === studentFilter.value)
   return student ? `${student.first_name} ${student.last_name}` : ''
 })
+
+function vehicleStartTime(date: Date, vehicleId: string): string | null {
+  const dayKey = dateKey(date)
+  const occupied = (allEventIndexes.value.byDate.get(dayKey) ?? []).filter((item) => item.vehicle_id === vehicleId && ['scheduled', 'planned', 'booked', 'booked_unformalized'].includes(item.status)).map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const start = buildDateTime(dayKey, String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0'))
+    if (!start) continue
+    const end = new Date(start.getTime() + 60 * 60_000)
+    if (!occupied.some((slot) => start.getTime() < slot.end && end.getTime() > slot.start)) return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+  }
+  return null
+}
+function openVehicleLesson(date: Date, vehicleId: string): void {
+  const startTime = vehicleStartTime(date, vehicleId)
+  if (!startTime) return
+  form.value = { ...emptyForm(), event_type: 'driving_lesson', start_date: dateKey(date), start_time: startTime, vehicle_id: vehicleId }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
 
 function instructorStartTime(date: Date, instructorId: string): string | null {
   const dayKey = dateKey(date)
@@ -574,7 +599,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
-  } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'student') {
+  } else if (view.value === 'week' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -985,7 +1010,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
   if (mode === 'month') {
     startDay = monthGridStart(value)
     endDay = addDays(startDay, 42)
-  } else if (mode === 'week' || mode === 'instructors' || mode === 'student') {
+  } else if (mode === 'week' || mode === 'instructors' || mode === 'vehicles' || mode === 'student') {
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
@@ -1431,6 +1456,15 @@ function handleError(caught: unknown): void {
             </button>
             <button
               type="button"
+              data-testid="calendar-vehicle-view-button"
+              :class="{ active: view === 'vehicles' }"
+              :aria-pressed="view === 'vehicles'"
+              @click="switchView('vehicles')"
+            >
+              Pojazdy
+            </button>
+            <button
+              type="button"
               data-testid="calendar-student-view-button"
               :class="{ active: view === 'student' }"
               :aria-pressed="view === 'student'"
@@ -1597,6 +1631,109 @@ function handleError(caught: unknown): void {
             >
               Brak wpisów
             </p>
+          </section>
+        </div>
+
+        <div
+          v-else-if="view === 'vehicles'"
+          class="instructor-week-board vehicle-week-board"
+          data-testid="vehicle-week-board"
+        >
+          <section
+            v-for="vehicle in vehicleWeekColumns"
+            :key="vehicle.id"
+            class="instructor-week-column"
+            data-testid="vehicle-week-column"
+            :data-vehicle-id="vehicle.id"
+          >
+            <header class="instructor-week-heading">
+              <strong>{{ vehicle.make }} {{ vehicle.model }}</strong>
+              <span>{{ vehicle.registration_number }} · Grafik tygodniowy</span>
+            </header>
+            <section
+              v-for="day in vehicle.days"
+              :key="day.key"
+              class="instructor-week-day"
+              :class="{ today: day.today }"
+            >
+              <div class="instructor-week-day-heading">
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+                <button
+                  type="button"
+                  class="quick-lesson"
+                  :disabled="!vehicleStartTime(day.date, vehicle.id)"
+                  :aria-label="'Dodaj jazdę pojazdem: ' + vehicle.registration_number + ' · ' + day.key"
+                  @click="openVehicleLesson(day.date, vehicle.id)"
+                >
+                  {{ vehicleStartTime(day.date, vehicle.id) ? '＋ Dodaj jazdę ' + vehicleStartTime(day.date, vehicle.id) : 'Brak wolnego okna' }}
+                </button>
+              </div>
+              <article
+                v-for="item in day.items"
+                :key="item.id"
+                class="instructor-week-item"
+                :class="typeClass(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  class="instructor-week-item-trigger"
+                  @click="openLesson(item)"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </button>
+                <div v-else>
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
+              </article>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
+            </section>
+          </section>
+          <div
+            v-if="vehicleWeekColumns.length === 0"
+            class="calendar-state"
+          >
+            Wybierz co najmniej jeden pojazd w filtrach, aby zobaczyć jego grafik.
+          </div>
+          <section class="instructor-week-column unassigned-week-column">
+            <header class="instructor-week-heading">
+              <strong>Bez pojazdu</strong>
+              <span>Wpisy nieprzypisane do pojazdu</span>
+            </header>
+            <section
+              v-for="day in unassignedVehicleWeekDays"
+              :key="day.key"
+              class="instructor-week-day"
+            >
+              <div class="instructor-week-day-heading">
+                <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
+              </div>
+              <article
+                v-for="item in day.items"
+                :key="item.id"
+                class="instructor-week-item"
+                :class="typeClass(item)"
+              >
+                <span>{{ eventMeta(item) }}</span>
+                <strong>{{ eventLabel(item) }}</strong>
+                <small>{{ eventDetails(item) }}</small>
+              </article>
+              <p
+                v-if="day.items.length === 0"
+                class="instructor-week-empty"
+              >
+                Brak wpisów
+              </p>
+            </section>
           </section>
         </div>
 
