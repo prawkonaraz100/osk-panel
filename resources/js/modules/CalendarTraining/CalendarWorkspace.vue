@@ -698,9 +698,9 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
 
 function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
   event.preventDefault()
-  const id = draggedLessonSourceId.value
-    || event.dataTransfer?.getData('application/x-osk-training-session')
+  const id = event.dataTransfer?.getData('application/x-osk-training-session')
     || event.dataTransfer?.getData('text/plain')
+    || draggedLessonSourceId.value
   draggedLessonSourceId.value = null
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
