@@ -61,7 +61,7 @@ async function retryCapacity(): Promise<void> {
   if (!report.value) return
   capacityLoading.value = true; capacityError.value = ''
   try {
-    const params = new URLSearchParams({ from: from.value, to: to.value })
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain: 'capacity' })
     const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
     report.value = { ...report.value, capacity: result.data.capacity }
     if (result.data.capacity && result.data.capacity.current?.available === false) capacityError.value = 'Dane obłożenia są chwilowo niedostępne.'
@@ -72,7 +72,7 @@ async function retryOutcomes(): Promise<void> {
   if (!report.value) return
   outcomesLoading.value = true; outcomesError.value = ''
   try {
-    const params = new URLSearchParams({ from: from.value, to: to.value })
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain: 'training_outcomes' })
     const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
     report.value = { ...report.value, training_outcomes: result.data.training_outcomes }
     if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
@@ -84,7 +84,7 @@ async function retryDomain(domain: 'sales' | 'finance'): Promise<void> {
   if (domain === 'sales') { salesLoading.value = true; salesError.value = '' }
   else { financeLoading.value = true; financeError.value = '' }
   try {
-    const params = new URLSearchParams({ from: from.value, to: to.value })
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain })
     const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
     if (domain === 'sales') {
       report.value = { ...report.value, sales: result.data.sales }
