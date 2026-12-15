@@ -2931,9 +2931,6 @@ function handleError(caught: unknown): void {
   cursor: grabbing;
 }
 
-.instructor-week-item-trigger > * {
-  pointer-events: none;
-}
 
 .instructor-week-edit {
   min-height: 44px;
