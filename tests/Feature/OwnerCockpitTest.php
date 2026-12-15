@@ -218,10 +218,10 @@ final class OwnerCockpitTest extends TestCase
                 'amount' => ['amount_minor' => 500, 'currency' => 'PLN'],
                 'paid_at' => '2027-03-27T09:00:00Z',
             ], (string) Str::uuid7());
+            $finance->reversePayment($actor['session_id'], $student['id'], $reversedBeforeCutoff['id'], 'Odwrócenie przed końcem raportu', (string) Str::uuid7());
             Carbon::setTestNow('2027-03-29T10:00:00Z');
             CarbonImmutable::setTestNow('2027-03-29T10:00:00Z');
             $finance->reversePayment($actor['session_id'], $student['id'], $paymentBeforeCutoff['id'], 'Odwrócenie po dacie raportu', (string) Str::uuid7());
-            $finance->reversePayment($actor['session_id'], $student['id'], $reversedBeforeCutoff['id'], 'Odwrócenie przed końcem raportu', (string) Str::uuid7());
             $finance->cancelCharge($actor['session_id'], $student['id'], $dueToday['id'], 'Anulowanie po dacie raportu', (string) Str::uuid7());
 
             $foreign = FoundationSchema::actor();
