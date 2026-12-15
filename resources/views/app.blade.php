@@ -46,8 +46,17 @@
                         $salesPermissions[] = $permission;
                     }
                 }
+                foreach (['student_finance.view', 'organization_expenses.view'] as $permission) {
+                    if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
+                        $financePermissions[] = $permission;
+                    }
+                }
+                $ownerCockpitVisible = (in_array('sales_leads.view', $salesPermissions, true) && in_array('sales_lead_tasks.view', $salesPermissions, true))
+                    || (in_array('student_finance.view', $financePermissions, true) && in_array('organization_expenses.view', $financePermissions, true));
             } catch (\Illuminate\Auth\Access\AuthorizationException | \Illuminate\Auth\AuthenticationException) {
                 $salesPermissions = [];
+                $financePermissions = [];
+                $ownerCockpitVisible = false;
             }
         }
     @endphp
