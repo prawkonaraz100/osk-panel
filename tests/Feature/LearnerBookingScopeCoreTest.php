@@ -780,6 +780,9 @@ final class LearnerBookingScopeCoreTest extends TestCase
                 'publication_id' => $requestPublication['id'],
             ]);
             $this->assertSame(2, DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->count());
+            $preferences['learner_booking']['mode'] = 'office_approval';
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
             try {
                 DB::transaction(fn () => DB::table('learner_booking_request_events')->where('request_id', $requestReceipt['id'])->delete());
                 $this->fail('Learner booking request history must be immutable.');
