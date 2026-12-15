@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
@@ -113,6 +113,7 @@ const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const dailyPlanDate = ref('')
+const lastModalTrigger = ref<HTMLElement | null>(null)
 const exportBusy = ref(false)
 const exportError = ref('')
 const exportFrom = ref('')
@@ -123,6 +124,37 @@ const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
+
+watch([drawerOpen, dailyPlanOpen], async ([drawer, dailyPlan], previous) => {
+  const wasOpen = previous?.some(Boolean) ?? false
+  const isOpen = drawer || dailyPlan
+
+  if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
+    lastModalTrigger.value = document.activeElement
+  }
+
+  await nextTick()
+
+  if (isOpen) {
+    const dialog = document.querySelector<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]')
+    const firstControl = dialog?.querySelector<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    )
+    ;(firstControl ?? dialog)?.focus()
+    return
+  }
+
+  if (wasOpen) {
+    const trigger = lastModalTrigger.value
+    lastModalTrigger.value = null
+    if (trigger?.isConnected) trigger.focus()
+  }
+}, { flush: 'sync' })
+
+onBeforeUnmount(() => {
+  lastModalTrigger.value = null
+})
+
 const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
 const studentFilter = ref('')
 const customMeetingPlaceMode = ref(false)
@@ -532,6 +564,27 @@ async function loadEvents(): Promise<void> {
 }
 
 function handleCalendarKeydown(event: KeyboardEvent): void {
+  const dialog = document.querySelector<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]')
+  if (dialog && event.key === 'Tab') {
+    const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    )).filter(control => control.getAttribute('aria-hidden') !== 'true' && control.offsetParent !== null)
+    const first = controls[0]
+    const last = controls[controls.length - 1]
+
+    if (controls.length === 0) {
+      event.preventDefault()
+      dialog.focus()
+    } else if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      event.preventDefault()
+      first?.focus()
+    }
+    return
+  }
+
   if (event.key === 'Escape') {
     if (drawerOpen.value) closeDrawer()
     else if (dailyPlanOpen.value) dailyPlanOpen.value = false
@@ -1097,7 +1150,7 @@ function handleError(caught: unknown): void {
     <header class="page-header">
       <div>
         <span class="section-kicker">Kalendarz OSK</span>
-        <h1>Kalendarz</h1>
+        <h1 id="calendar-page-title">Kalendarz</h1>
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
       </div>
       <div class="availability-actions">
