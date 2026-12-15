@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Modules\\CommerceDashboard;
+namespace App\Modules\CommerceDashboard;
 
-use App\\Modules\\CalendarTraining\\TrainingSessionScopeAuthorizer;
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use App\\Modules\\StudentsCourses\\StudentCourseScopeAuthorizer;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Auth\\Access\\AuthorizationException;
-use Illuminate\\Database\\Query\\Builder;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Schema;
+use App\Modules\CalendarTraining\TrainingSessionScopeAuthorizer;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 final class CourseAttentionProjection
