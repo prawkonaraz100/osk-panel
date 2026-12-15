@@ -2338,3 +2338,132 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   await expect(queue.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kolejki kontaktów.')
   await expect(queue.getByRole('button', { name: 'Ponów pobieranie kolejki' })).toHaveCount(0)
 })
+
+test('CRM converted student profile handoff completes formal identity without creating another student', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  const branchResponse = await page.request.get('/api/v1/locations')
+  expect(branchResponse.status()).toBe(200)
+  const branch = (await branchResponse.json()).find(location => location.name === 'Oddział CRM')
+  expect(branch).toBeTruthy()
+
+  async function convertLead(lastName, email) {
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Ewa')
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('E-mail', { exact: true }).fill(email)
+    await page.getByLabel('Preferowana lokalizacja').selectOption({ label: 'Oddział CRM' })
+    const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    const createdResponse = await created
+    expect(createdResponse.status()).toBe(201)
+    const lead = await createdResponse.json()
+
+    await page.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
+    await expect(page.getByText('Brak pasujących kursantów.')).toBeVisible()
+    page.once('dialog', dialog => dialog.accept())
+    const conversion = responseFor(page, '/api/v1/sales/leads/' + lead.id + '/convert', 'POST')
+    await page.getByRole('button', { name: 'Utwórz kursanta' }).click()
+    expect((await conversion).status()).toBe(200)
+
+    const persistedLead = await page.request.get('/api/v1/sales/leads/' + lead.id)
+    expect(persistedLead.status()).toBe(200)
+    const converted = await persistedLead.json()
+    expect(converted.status).toBe('enrolled')
+    expect(converted.converted_student_id).toBeTruthy()
+    return { leadId: lead.id, studentId: converted.converted_student_id }
+  }
+
+  const peselEmail = 'profile-pesel@example.test'
+  const first = await convertLead('PESEL', peselEmail)
+  const firstProfileHandoff = page.getByRole('link', { name: 'Uzupełnij dane formalne' })
+  await expect(firstProfileHandoff).toHaveAttribute('href', '/kursanci/' + first.studentId + '?edit_student=1')
+  await firstProfileHandoff.click()
+  const firstDialog = page.getByRole('dialog')
+  await expect(firstDialog.getByLabel('PESEL', { exact: true })).toBeVisible()
+  const pesel = '99051712345'
+  await firstDialog.getByLabel('PESEL', { exact: true }).fill(pesel)
+  const firstUpdate = responseFor(page, '/api/v1/students/' + first.studentId, 'PATCH')
+  await firstDialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const firstUpdated = await firstUpdate
+  expect(firstUpdated.status()).toBe(200)
+  const firstStudent = await firstUpdated.json()
+  expect(firstStudent).toMatchObject({
+    id: first.studentId,
+    no_pesel: false,
+    birth_date: null,
+    pesel_masked: '***********',
+    default_location_id: branch.id,
+  })
+  expect(JSON.stringify(firstStudent)).not.toContain(pesel)
+  const firstReload = await page.request.get('/api/v1/students/' + first.studentId)
+  expect(firstReload.status()).toBe(200)
+  expect(await firstReload.json()).toMatchObject({ id: first.studentId, pesel_masked: '***********', default_location_id: branch.id })
+  const firstLead = await page.request.get('/api/v1/sales/leads/' + first.leadId)
+  expect((await firstLead.json()).converted_student_id).toBe(first.studentId)
+  const firstStudentList = await page.request.get('/api/v1/students?per_page=100')
+  expect(firstStudentList.status()).toBe(200)
+  expect((await firstStudentList.json()).data.filter(student => student.contact_email === peselEmail)).toHaveLength(1)
+
+  const noPeselEmail = 'profile-no-pesel@example.test'
+  const second = await convertLead('BezPESEL', noPeselEmail)
+  const secondProfileHandoff = page.getByRole('link', { name: 'Uzupełnij dane formalne' })
+  await expect(secondProfileHandoff).toHaveAttribute('href', '/kursanci/' + second.studentId + '?edit_student=1')
+  await secondProfileHandoff.click()
+  const secondDialog = page.getByRole('dialog')
+  await secondDialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).check()
+  await secondDialog.getByLabel('Data urodzenia *').fill('1999-05-17')
+  const secondUpdate = responseFor(page, '/api/v1/students/' + second.studentId, 'PATCH')
+  await secondDialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const secondUpdated = await secondUpdate
+  expect(secondUpdated.status()).toBe(200)
+  const secondStudent = await secondUpdated.json()
+  expect(secondStudent).toMatchObject({
+    id: second.studentId,
+    no_pesel: true,
+    birth_date: '1999-05-17',
+    pesel_masked: null,
+    default_location_id: branch.id,
+  })
+  const secondLead = await page.request.get('/api/v1/sales/leads/' + second.leadId)
+  expect((await secondLead.json()).converted_student_id).toBe(second.studentId)
+  const secondStudentList = await page.request.get('/api/v1/students?per_page=100')
+  expect(secondStudentList.status()).toBe(200)
+  expect((await secondStudentList.json()).data.filter(student => student.contact_email === noPeselEmail)).toHaveLength(1)
+})
+
+test('CRM formal profile handoff and student editor are hidden without students.edit', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'revoke-students-edit'], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  await page.getByLabel('Imię', { exact: true }).fill('Jan')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('BezEdycji')
+  await page.getByLabel('E-mail', { exact: true }).fill('profile-readonly@example.test')
+  const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  const lead = await (await created).json()
+  await page.getByRole('button', { name: 'Sprawdź duplikaty' }).click()
+  await expect(page.getByText('Brak pasujących kursantów.')).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  const conversion = responseFor(page, '/api/v1/sales/leads/' + lead.id + '/convert', 'POST')
+  await page.getByRole('button', { name: 'Utwórz kursanta' }).click()
+  expect((await conversion).status()).toBe(200)
+  const converted = await (await page.request.get('/api/v1/sales/leads/' + lead.id)).json()
+  expect(converted.converted_student_id).toBeTruthy()
+  await expect(page.getByRole('link', { name: 'Otwórz profil kursanta' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Uzupełnij dane formalne' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Otwórz profil kursanta' }).click()
+  await expect(page.getByRole('button', { name: 'Edytuj dane', exact: true })).toHaveCount(0)
+  const student = await page.request.get('/api/v1/students/' + converted.converted_student_id)
+  expect(student.status()).toBe(200)
+  const etag = student.headers()['etag']
+  const denied = await page.request.patch('/api/v1/students/' + converted.converted_student_id, {
+    headers: { 'If-Match': etag },
+    data: { first_name: 'Niedozwolona zmiana' },
+  })
+  expect(denied.status()).toBe(403)
+  const unchanged = await page.request.get('/api/v1/students/' + converted.converted_student_id)
+  expect((await unchanged.json()).first_name).toBe('Jan')
+})
