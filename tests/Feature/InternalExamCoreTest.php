@@ -7,6 +7,7 @@ use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\InternalExams\ExamStationCredentialService;
 use App\Modules\InternalExams\InternalExamAnswerSheetService;
 use App\Modules\InternalExams\InternalExamService;
+use App\Modules\OwnerCockpit\OwnerCockpitService;
 use App\Modules\InternalExams\InternalExamTokenService;
 use App\Modules\LearningAccess\LearningAccountService;
 use App\Modules\ResourcesCore\ResourceDomainException;
@@ -3573,6 +3574,54 @@ final class InternalExamCoreTest extends TestCase
     }
 
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
+    public function test_owner_cockpit_exam_outcomes_use_immutable_first_and_all_valid_attempt_evidence(): void
+    {
+        $actor = $this->examActor();
+        FoundationSchema::grant($actor['membership_id'], 'owner_cockpit.training_outcomes.view', ['organization']);
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        CarbonImmutable::setTestNow('2027-03-28T10:00:00Z');
+        try {
+            $course = $this->course($actor);
+            $this->examFixtures($actor, $course, 'theory');
+            $service = app(InternalExamService::class);
+            $station = $this->station($actor);
+            $first = $service->createAttempt($actor['session_id'], $course['id'], 'theory', 'pl', (string) Str::uuid7());
+            $firstAccess = $service->createAccess($actor['session_id'], $first['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+            $service->startLocal($actor['session_id'], $firstAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+            $firstResult = $service->submitAsStaff($actor['session_id'], $first['id'], [
+                ['ordinal' => 1, 'answer' => 'B'], ['ordinal' => 2, 'answer' => false],
+            ], (string) Str::uuid7());
+            self::assertFalse($firstResult['passed']);
+
+            $this->grantInventory($actor);
+            $second = $service->createAttempt($actor['session_id'], $course['id'], 'theory', 'pl', (string) Str::uuid7());
+            $secondAccess = $service->createAccess($actor['session_id'], $second['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7());
+            $service->startLocal($actor['session_id'], $secondAccess['id'], $this->stationCredential($station), (string) Str::uuid7());
+            $secondResult = $service->submitAsStaff($actor['session_id'], $second['id'], [
+                ['ordinal' => 1, 'answer' => 'A'], ['ordinal' => 2, 'answer' => true],
+            ], (string) Str::uuid7());
+            self::assertTrue($secondResult['passed']);
+
+            $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28', 'training_outcomes');
+            self::assertNull($report['capacity']);
+            self::assertNull($report['sales']);
+            self::assertNull($report['finance']);
+            $firstTheory = collect($report['training_outcomes']['current']['first_attempts'])->firstWhere('exam_part', 'theory');
+            $allTheory = collect($report['training_outcomes']['current']['all_valid_attempts'])->firstWhere('exam_part', 'theory');
+            self::assertSame(1, $firstTheory['denominator']);
+            self::assertSame(0, $firstTheory['passed']);
+            self::assertSame(0.0, $firstTheory['pass_rate_percent']);
+            self::assertSame(2, $allTheory['denominator']);
+            self::assertSame(1, $allTheory['passed']);
+            self::assertSame(50.0, $allTheory['pass_rate_percent']);
+            self::assertSame(0, $report['training_outcomes']['current']['excluded_evidence_count']);
+            self::assertArrayNotHasKey('student_id', $allTheory);
+            self::assertArrayNotHasKey('internal_exam_attempt_id', $allTheory);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
     private function examActor(): array
     {
         $actor = FoundationSchema::actor();
