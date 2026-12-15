@@ -161,7 +161,7 @@ planned_extensions:
     metrics: [no_upcoming_practical_lesson, unfinished_past_sessions, no_confirmed_attendance, exam_requirements_outstanding, exam_evidence_unavailable, requirements_profile_needs_review]
     permission_intersection: [students.view, courses.view, exams.view, training_sessions.view]
     unavailable_is_not_zero: true
-    formal_document_freshness: DEFERRED_SEPARATE_CONTRACT
+    formal_document_freshness: IMPLEMENTED_IN_A23_2
     doc: docs/389-crm-office-course-attention-a23-1-contract.md
     api: GET /api/v1/dashboard
     metrics: [no_upcoming_practical_lesson, unfinished_past_sessions, no_confirmed_attendance, exam_requirements_outstanding, requirements_profile_needs_review]
