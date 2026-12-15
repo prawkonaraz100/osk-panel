@@ -76,11 +76,14 @@ async function refresh(): Promise<void> {
     etag.value = result.etag
     assignLesson(result.data)
     if (props.dropTarget) {
-      const start = new Date(`${props.dropTarget.date}T${props.dropTarget.time}:00`)
+      const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
+      if (!targetInstant) throw new Error('Wybrana godzina jest niejednoznaczna lub nie istnieje w strefie czasowej szkoły.')
+      const start = new Date(targetInstant)
       const duration = new Date(result.data.ends_at).getTime() - new Date(result.data.starts_at).getTime()
       startsAt.value = localInput(start.toISOString())
       endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
-      instructorId.value = props.dropTarget.instructorId
+      if (props.dropTarget.instructorId) instructorId.value = props.dropTarget.instructorId
+      if (props.dropTarget.vehicleId) vehicleId.value = props.dropTarget.vehicleId
     }
   } catch (caught) {
     error.value = message(caught)
