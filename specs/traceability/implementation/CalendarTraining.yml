@@ -340,3 +340,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue week-timeline view reusing buildCalendarDayTimeline
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar week time grid shows seven local-day timelines and prefills a selected free slot; tests/js/calendar-day-timeline.test.mjs
     status: IMPLEMENTED
+
+  - evidence: docs/272-calendar-week-time-grid.md + docs/270-calendar-vehicle-week-rescheduling.md
+    requirement: a planned formal driving lesson can be dragged from the weekly time grid onto an unambiguous organization-local time slot; dropping opens the existing versioned editor with the target date and time, and saving remains explicit
+    domain_data: existing authorized calendar event projection + training_sessions
+    api_use_case: existing calendar.events.list + training_sessions.update with If-Match
+    permission: existing training_sessions.view/edit with tenant and own/assigned scope; no new grants
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue week-timeline drag/drop + CalendarLessonEditor.vue
+    acceptance_test: resources-calendar.spec.js verifies drag from a weekly timeline lesson to a target slot, target local start/end, and versioned PATCH/ETag
+    status: IMPLEMENTED

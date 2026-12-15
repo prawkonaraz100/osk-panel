@@ -11,6 +11,7 @@ Biuro widzi siedem dni tygodnia równolegle na osi czasu. Pozwala to porównać 
 - Etykiety co 30 minut pochodzą z rzeczywistych instants. Powtórzone godziny DST są oznaczane offsetem i nie można ich wybrać jako niejednoznacznego czasu rozpoczęcia.
 - Jazdy i wydarzenia zachowują geometrię czasu trwania; nakładające się wpisy wykorzystują istniejące deterministyczne tory osi dnia.
 - Wpisy formalnych jazd otwierają istniejący drawer szczegółów. Kliknięcie wolnego slotu otwiera istniejący formularz z datą i godziną lokalną wybranego dnia.
+- Zaplanowaną formalną jazdę można przeciągnąć bezpośrednio na wybrany slot osi czasu (data i godzina lokalna); upuszczenie otwiera istniejący edytor z przygotowaną zmianą, a zapis wymaga jawnego potwierdzenia i istniejącej kontroli wersji/kolizji po stronie serwera.
 - Każda kolumna przewija się pionowo niezależnie, a cały tydzień poziomo; szerokość siatki nie powoduje poziomego overflow całej strony.
 - Widok korzysta z istniejącej projekcji wydarzeń, filtrów i uprawnień. Nie dodaje zapytań API, nie zapisuje zmian ani nie tworzy rezerwacji.
 

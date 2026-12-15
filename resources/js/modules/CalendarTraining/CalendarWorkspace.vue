@@ -714,6 +714,17 @@ function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): v
   openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
 }
 
+function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): void {
+  event.preventDefault()
+  const id = event.dataTransfer?.getData('application/x-osk-training-session')
+    || event.dataTransfer?.getData('text/plain')
+    || draggedLessonSourceId.value
+  draggedLessonSourceId.value = null
+  const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
+  if (!item || item.status !== 'planned' || !buildDateTime(date, time)) return
+  openLessonEditor(item, { date, time })
+}
+
 function finishLessonDrag(event: DragEvent): void {
   if (event.dataTransfer?.dropEffect === 'none') draggedLessonSourceId.value = null
 }
@@ -1695,8 +1706,10 @@ function handleError(caught: unknown): void {
                     type="button"
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
-                    :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label"
+                    :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
+                    @dragover.prevent="allowLessonDrop"
+                    @drop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">
@@ -1715,6 +1728,9 @@ function handleError(caught: unknown): void {
                     <button
                       class="day-timeline-event-trigger"
                       type="button"
+                      :draggable="isFormalLesson(position.event) && position.event.status === 'planned'"
+                      @dragstart="startLessonDrag($event, position.event)"
+                      @dragend="finishLessonDrag($event)"
                       @click="isFormalLesson(position.event) ? openLesson(position.event) : openCreate(day.date)"
                     >
                       <strong>{{ eventLabel(position.event) }}</strong>
