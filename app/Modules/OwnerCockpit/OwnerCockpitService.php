@@ -269,7 +269,9 @@ final class OwnerCockpitService
         return [
             'available' => true,
             'first_attempts' => $aggregate($first),
+            'first_attempts_state' => $first->count() === 0 ? 'no_comparison_basis' : 'available',
             'all_valid_attempts' => $aggregate($valid),
+            'all_valid_attempts_state' => $validCount === 0 ? 'no_comparison_basis' : 'available',
             'excluded_evidence_count' => max(0, $allCount - $validCount),
             'definition' => 'Attempt-level rates use immutable internal_exam_results for terminal passed/failed attempts. First attempts use course_attempt_sequence = 1. Excluded evidence is not treated as failure.',
         ];
