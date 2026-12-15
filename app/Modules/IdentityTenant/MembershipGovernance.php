@@ -129,14 +129,21 @@ final class MembershipGovernance
                     throw new AuthorizationException('Unsupported permission scope pair.');
                 }
 
-                $actorScopes = $this->authorizer->grantedScopes($actor['id'], $permission);
-                sort($actorScopes);
-                if (! DB::table('membership_permissions')
-                    ->where('membership_id', $actor['id'])
-                    ->where('permission_code', $permission)
-                    ->where('granted', true)
-                    ->exists() || array_diff($requestedScopes, $actorScopes) !== []) {
-                    throw new AuthorizationException('Grant exceeds actor permission ceiling.');
+                // An active owner may explicitly delegate any catalogued permission
+                // within its registered scope profile. Owner registration deliberately
+                // excludes optional groups such as Sales CRM, so applying the ordinary
+                // actor-permission ceiling here would make those grants impossible:
+                // owners cannot self-grant, while non-owners remain ceiling-bound.
+                if (! $actor['is_owner']) {
+                    $actorScopes = $this->authorizer->grantedScopes($actor['id'], $permission);
+                    sort($actorScopes);
+                    if (! DB::table('membership_permissions')
+                        ->where('membership_id', $actor['id'])
+                        ->where('permission_code', $permission)
+                        ->where('granted', true)
+                        ->exists() || array_diff($requestedScopes, $actorScopes) !== []) {
+                        throw new AuthorizationException('Grant exceeds actor permission ceiling.');
+                    }
                 }
 
                 if ($broadening && ! $actor['is_owner']) {
