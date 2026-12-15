@@ -99,56 +99,181 @@ async function compare(): Promise<void> {
 </script>
 
 <template>
-  <section class="availability-compare" data-testid="availability-compare">
+  <section
+    class="availability-compare"
+    data-testid="availability-compare"
+  >
     <div>
       <h3>Porównaj instruktorów dla kursanta</h3>
-      <p>Porównanie korzysta z aktualnych opublikowanych terminów i serwerowej kontroli kolizji. Nie rezerwuje terminów.</p>
+      <p>
+        Porównanie korzysta z aktualnych opublikowanych terminów i serwerowej kontroli kolizji.
+        Nie rezerwuje terminów.
+      </p>
     </div>
     <div class="availability-compare-filters">
-      <label>Kursant
-        <select v-model="selectedStudent" aria-label="Kursant do porównania" :disabled="loading">
+      <label>
+        Kursant
+        <select
+          v-model="selectedStudent"
+          aria-label="Kursant do porównania"
+          :disabled="loading"
+        >
           <option value="">Wybierz kursanta</option>
-          <option v-for="student in students" :key="student.id" :value="student.id">{{ student.first_name }} {{ student.last_name }}</option>
+          <option
+            v-for="student in students"
+            :key="student.id"
+            :value="student.id"
+          >
+            {{ student.first_name }} {{ student.last_name }}
+          </option>
         </select>
       </label>
-      <label>Od dnia <input v-model="fromDate" type="date" aria-label="Porównanie od dnia" :disabled="loading"></label>
-      <label>Do dnia <input v-model="toDate" type="date" :min="fromDate" aria-label="Porównanie do dnia" :disabled="loading"></label>
-      <label>Długość terminu
-        <select v-model="duration" aria-label="Długość porównywanego terminu" :disabled="loading">
-          <option value="">Dowolna</option><option value="30">30 minut</option><option value="45">45 minut</option>
-          <option value="60">60 minut</option><option value="90">90 minut</option><option value="120">120 minut</option>
+      <label>
+        Od dnia
+        <input
+          v-model="fromDate"
+          type="date"
+          aria-label="Porównanie od dnia"
+          :disabled="loading"
+        >
+      </label>
+      <label>
+        Do dnia
+        <input
+          v-model="toDate"
+          type="date"
+          :min="fromDate"
+          aria-label="Porównanie do dnia"
+          :disabled="loading"
+        >
+      </label>
+      <label>
+        Długość terminu
+        <select
+          v-model="duration"
+          aria-label="Długość porównywanego terminu"
+          :disabled="loading"
+        >
+          <option value="">Dowolna</option>
+          <option value="30">30 minut</option>
+          <option value="45">45 minut</option>
+          <option value="60">60 minut</option>
+          <option value="90">90 minut</option>
+          <option value="120">120 minut</option>
         </select>
       </label>
-      <label>Pojazd (opcjonalnie)
-        <select v-model="selectedVehicle" aria-label="Pojazd do porównania" :disabled="loading">
+      <label>
+        Pojazd (opcjonalnie)
+        <select
+          v-model="selectedVehicle"
+          aria-label="Pojazd do porównania"
+          :disabled="loading"
+        >
           <option value="">Dowolny</option>
-          <option v-for="vehicle in vehicles" :key="vehicle.id" :value="vehicle.id">{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</option>
+          <option
+            v-for="vehicle in vehicles"
+            :key="vehicle.id"
+            :value="vehicle.id"
+          >
+            {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
+          </option>
         </select>
       </label>
-      <label>Lokalizacja (opcjonalnie)
-        <select v-model="selectedLocation" aria-label="Lokalizacja do porównania" :disabled="loading">
-          <option value="">Dowolna</option><option v-for="location in locations" :key="location.id" :value="location.id">{{ location.name }}</option>
+      <label>
+        Lokalizacja (opcjonalnie)
+        <select
+          v-model="selectedLocation"
+          aria-label="Lokalizacja do porównania"
+          :disabled="loading"
+        >
+          <option value="">Dowolna</option>
+          <option
+            v-for="location in locations"
+            :key="location.id"
+            :value="location.id"
+          >
+            {{ location.name }}
+          </option>
         </select>
       </label>
     </div>
     <fieldset class="availability-compare-instructors">
       <legend>Instruktorzy (maksymalnie 6)</legend>
-      <label v-for="instructor in instructors" :key="instructor.id" :data-instructor-option-id="instructor.id">
-        <input type="checkbox" :checked="selectedInstructors.includes(instructor.id)" :disabled="loading || (!selectedInstructors.includes(instructor.id) && selectedInstructors.length >= 6)" @change="toggleInstructor(instructor.id, ($event.target as HTMLInputElement).checked)">
+      <label
+        v-for="instructor in instructors"
+        :key="instructor.id"
+        :data-instructor-option-id="instructor.id"
+      >
+        <input
+          type="checkbox"
+          :checked="selectedInstructors.includes(instructor.id)"
+          :disabled="loading || (!selectedInstructors.includes(instructor.id) && selectedInstructors.length >= 6)"
+          @change="toggleInstructor(instructor.id, ($event.target as HTMLInputElement).checked)"
+        >
         {{ instructor.first_name }} {{ instructor.last_name }}
       </label>
     </fieldset>
-    <button class="button primary" type="button" data-testid="compare-instructors" :disabled="!canCompare" @click="compare">{{ loading ? 'Porównywanie…' : 'Porównaj dostępność' }}</button>
-    <p v-if="error" class="flash error" role="alert">{{ error }}</p>
-    <div v-if="comparisons.length" class="availability-compare-results" aria-live="polite">
-      <article v-for="result in comparisons" :key="result.instructorId" class="availability-compare-result" :data-instructor-id="result.instructorId">
+    <button
+      class="button primary"
+      type="button"
+      data-testid="compare-instructors"
+      :disabled="!canCompare"
+      @click="compare"
+    >
+      {{ loading ? 'Porównywanie…' : 'Porównaj dostępność' }}
+    </button>
+    <p
+      v-if="error"
+      class="flash error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <div
+      v-if="comparisons.length"
+      class="availability-compare-results"
+      aria-live="polite"
+    >
+      <article
+        v-for="result in comparisons"
+        :key="result.instructorId"
+        class="availability-compare-result"
+        :data-instructor-id="result.instructorId"
+      >
         <h4>{{ instructorName(result.instructorId) }}</h4>
-        <p v-if="result.error" class="flash error" role="alert">{{ result.error }}</p>
+        <p
+          v-if="result.error"
+          class="flash error"
+          role="alert"
+        >
+          {{ result.error }}
+        </p>
         <template v-else>
-          <p class="availability-compare-count">{{ result.slots.length }} wolnych terminów</p>
-          <ul v-if="result.slots.length"><li v-for="slot in result.slots.slice(0, 3)" :key="slot.id">{{ dateTime(slot.starts_at) }}–{{ dateTime(slot.ends_at) }}</li></ul>
-          <p v-else>Brak wolnych terminów w wybranym zakresie.</p>
+          <p class="availability-compare-count">
+            {{ result.slots.length }} wolnych terminów
+          </p>
+          <ul v-if="result.slots.length">
+            <li
+              v-for="slot in result.slots.slice(0, 3)"
+              :key="slot.id"
+            >
+              {{ dateTime(slot.starts_at) }}–{{ dateTime(slot.ends_at) }}
+            </li>
+          </ul>
+          <p v-else>
+            Brak wolnych terminów w wybranym zakresie.
+          </p>
         </template>
+      </article>
+    </div>
+    <p
+      v-if="comparisons.length && comparisons.every(result => !result.error)"
+      class="availability-note"
+    >
+      To podgląd, nie rezerwacja. Zapis terminu ponownie sprawdza aktualne claims i może odrzucić nieaktualny wynik.
+    </p>
+  </section>
+</template>
       </article>
     </div>
     <p v-if="comparisons.length && comparisons.every(result => !result.error)" class="availability-note">To podgląd, nie rezerwacja. Zapis terminu ponownie sprawdza aktualne claims i może odrzucić nieaktualny wynik.</p>
