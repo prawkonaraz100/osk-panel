@@ -32,7 +32,7 @@ final class OwnerCockpitService
             throw new \InvalidArgumentException('A valid inclusive organization-local reporting period is required.');
         }
 
-        $days = $start->diffInDays($end) + 1;
+        $days = (int) $start->diffInDays($end) + 1;
         $previousTo = $start->subDay();
         $previousFrom = $previousTo->subDays($days - 1);
         return DB::transaction(function () use ($sessionId, $organizationId, $from, $to, $timezone, $start, $end, $previousFrom, $previousTo): array {
