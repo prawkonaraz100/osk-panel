@@ -94,7 +94,7 @@ final class OrganizationSettingsService
      * Change the per-OSK learner booking switch. The global environment flag
      * remains an emergency kill switch and can never be overridden here.
      *
-     * @param array<string,mixed> $policyInput
+     * @param  array<string,mixed>  $policyInput
      * @return array{version:int,learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int}}
      */
     public function updateLearnerBooking(string $sessionId, int $expectedVersion, bool $enabled, string $requestId, array $policyInput = []): array
