@@ -198,6 +198,7 @@ paths:
 
   /staff: { $ref: './paths/resources.yaml#/paths/~1staff' }
   /staff/{staffId}: { $ref: './paths/resources.yaml#/paths/~1staff~1{staffId}' }
+  /staff/{staffId}/archive-impact: { $ref: './paths/resources.yaml#/paths/~1staff~1{staffId}~1archive-impact' }
   /staff/{staffId}/archive: { $ref: './paths/resources.yaml#/paths/~1staff~1{staffId}~1archive' }
   /staff/{staffId}/restore: { $ref: './paths/resources.yaml#/paths/~1staff~1{staffId}~1restore' }
   /staff/{staffId}/user-account: { $ref: './paths/resources.yaml#/paths/~1staff~1{staffId}~1user-account' }
@@ -206,6 +207,7 @@ paths:
 
   /vehicles: { $ref: './paths/resources.yaml#/paths/~1vehicles' }
   /vehicles/{vehicleId}: { $ref: './paths/resources.yaml#/paths/~1vehicles~1{vehicleId}' }
+  /vehicles/{vehicleId}/archive-impact: { $ref: './paths/resources.yaml#/paths/~1vehicles~1{vehicleId}~1archive-impact' }
   /vehicles/{vehicleId}/archive: { $ref: './paths/resources.yaml#/paths/~1vehicles~1{vehicleId}~1archive' }
   /vehicles/{vehicleId}/restore: { $ref: './paths/resources.yaml#/paths/~1vehicles~1{vehicleId}~1restore' }
   /vehicles/{vehicleId}/documents: { $ref: './paths/resources.yaml#/paths/~1vehicles~1{vehicleId}~1documents' }
