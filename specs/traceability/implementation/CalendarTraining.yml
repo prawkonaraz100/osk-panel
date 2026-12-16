@@ -393,3 +393,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue daily-plan dialog provides a dedicated PDF download beside browser printing
     acceptance_test: CalendarEventCoreTest daily-plan PDF tenant/scope/local-day tests; CalendarDailyPlanPdfRendererTest pagination/Polish/empty-day tests; resources-calendar.spec.js downloads the daily-plan PDF and verifies all rows
     status: IMPLEMENTED
+
+  - evidence: docs/278-calendar-instructor-absence-conflict-preview.md
+    requirement: authorized operators can inspect the existing instructor claims and published available slots overlapping a proposed absence interval before attempting the write; preview is advisory, read-only and bounded to 90 days/100 results
+    domain_data: existing calendar_resource_claims + availability_slots + training_sessions/course_enrollments/students; no new persistence
+    api_use_case: existing GET /instructors/{instructorId}/absences with explicit preview=1, from and to query parameters; existing PUT remains authoritative
+    permission: existing AvailabilityScopeAuthorizer requireCreate tenant-scoped instructor access; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/InstructorAbsenceEditor.vue explicit per-interval preview with organization-local times and conflict labels
+    acceptance_test: Tests\\Feature\\AvailabilitySlotCoreTest::test_instructor_absence_conflict_preview_is_read_only_and_tenant_scoped
+    status: IMPLEMENTED
