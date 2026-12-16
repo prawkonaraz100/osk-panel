@@ -481,6 +481,66 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertSame($hash, hash('sha256', (string) Storage::disk('s3')->get((string) $ready->storage_key)));
     }
 
+    public function test_database_failure_after_materialization_rolls_back_ready_state_and_removes_final_object(): void
+    {
+        $actor = FoundationSchema::actor();
+        $bytes = $this->pngBytes();
+        $hash = hash('sha256', $bytes);
+
+        $presign = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/uploads/presign', [
+                'purpose' => 'staff_photo',
+                'filename' => 'rollback.png',
+                'declared_mime' => 'image/png',
+                'size_bytes' => strlen($bytes),
+                'sha256' => $hash,
+                'parent_type' => 'organization',
+                'parent_id' => $actor['organization_id'],
+            ])
+            ->assertCreated();
+
+        $uploadId = (string) $presign->json('upload_id');
+        $reservationKey = (string) DB::table('file_assets')->where('id', $uploadId)->value('storage_key');
+        $finalKey = str_replace('upload-reservations/', 'assets/', $reservationKey);
+        Storage::disk('s3')->put($reservationKey, $bytes);
+
+        DB::unprepared('DROP TRIGGER IF EXISTS test_fail_upload_ready_transition ON file_assets');
+        DB::unprepared('DROP FUNCTION IF EXISTS test_fail_upload_ready_transition()');
+        DB::unprepared(<<<'SQL'
+            CREATE FUNCTION test_fail_upload_ready_transition() RETURNS trigger AS $$
+            BEGIN
+                IF NEW.status = 'ready' THEN
+                    RAISE EXCEPTION 'injected upload ready-state persistence failure';
+                END IF;
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql
+            SQL);
+        DB::unprepared(<<<'SQL'
+            CREATE TRIGGER test_fail_upload_ready_transition
+            BEFORE UPDATE OF status ON file_assets
+            FOR EACH ROW EXECUTE FUNCTION test_fail_upload_ready_transition()
+            SQL);
+
+        try {
+            $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->withHeader('Idempotency-Key', (string) Str::uuid7())
+                ->postJson("/api/v1/uploads/{$uploadId}/complete", ['sha256' => $hash]);
+
+            $response->assertServerError();
+        } finally {
+            DB::unprepared('DROP TRIGGER IF EXISTS test_fail_upload_ready_transition ON file_assets');
+            DB::unprepared('DROP FUNCTION IF EXISTS test_fail_upload_ready_transition()');
+        }
+
+        $asset = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertNull($asset->ready_at);
+        $this->assertSame($reservationKey, $asset->storage_key);
+        $this->assertTrue(Storage::disk('s3')->exists($reservationKey));
+        $this->assertFalse(Storage::disk('s3')->exists($finalKey));
+    }
+
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor */
     private function paperFormalDocument(array $actor, string $instructorId): string
     {

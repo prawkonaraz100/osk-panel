@@ -73,3 +73,12 @@ changed_scope:
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
     acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_revoked_parent_permission_cannot_complete_a_reserved_upload + Tests\\Feature\\UploadAssetRuntimeTest::test_missing_reservation_object_can_be_retried_without_promoting_an_unverified_asset
     status: IMPLEMENTED
+
+  - evidence: docs/238-crm-file-library-security-closure.md + app/Modules/UploadsAssets/UploadAssetService.php + tests/Feature/UploadAssetRuntimeTest.php
+    requirement: if database persistence of the ready transition fails after final-object materialization, rollback leaves the reservation pending and cleanup removes the final object without deleting the reservation object
+    domain_data: file_assets + object_storage
+    api_use_case: uploads.complete
+    permission: current_active_membership_and_parent_domain_permission
+    ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_database_failure_after_materialization_rolls_back_ready_state_and_removes_final_object
+    status: IMPLEMENTED
