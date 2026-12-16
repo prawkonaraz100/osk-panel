@@ -499,3 +499,11 @@ coverage_status:
     - specs/api/openapi-settings-components.yaml
   schema_detail_may_evolve_during_module_implementation: true
   schema_changes_must_keep_validator_green: true
+
+  group_theory_attendance:
+    - { id: group_training_sessions.create, method: POST, path: /group-training-sessions }
+    - { id: group_training_sessions.get, method: GET, path: '/group-training-sessions/{groupSessionId}' }
+    - { id: group_training_attendance.record, method: PUT, path: '/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance' }
+    - { id: group_training_attendance.correct, method: POST, path: '/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance-corrections' }
+    - { id: group_training_sessions.complete, method: POST, path: '/group-training-sessions/{groupSessionId}/complete' }
+    - { id: group_training_attendance.debt, method: GET, path: /group-training-attendance/debt }
