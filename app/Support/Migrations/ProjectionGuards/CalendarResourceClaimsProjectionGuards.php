@@ -68,6 +68,25 @@ BEGIN
                OR (NEW.vehicle_id IS NOT NULL AND NEW.vehicle_id = slot.vehicle_id)
                OR (NEW.location_id IS NOT NULL AND NEW.location_id = slot.location_id)
            );
+    ELSIF NEW.claim_owner_kind = 'group_training_session' THEN
+        SELECT COUNT(*)
+          INTO v_match_count
+          FROM group_training_sessions session
+          LEFT JOIN group_training_session_participants participant
+            ON participant.group_training_session_id = session.id
+           AND participant.organization_id = session.organization_id
+          LEFT JOIN course_enrollments course
+            ON course.id = participant.course_enrollment_id
+           AND course.organization_id = participant.organization_id
+         WHERE session.id = NEW.claim_owner_id
+           AND session.organization_id = NEW.organization_id
+           AND session.status = 'planned'
+           AND session.starts_at IS NOT DISTINCT FROM NEW.starts_at
+           AND session.ends_at IS NOT DISTINCT FROM NEW.ends_at
+           AND (
+               (NEW.instructor_id IS NOT NULL AND NEW.instructor_id = session.instructor_id)
+               OR (NEW.student_id IS NOT NULL AND NEW.student_id = course.student_id)
+           );
     ELSIF NEW.claim_owner_kind = 'training_session' THEN
         SELECT COUNT(*)
           INTO v_match_count
