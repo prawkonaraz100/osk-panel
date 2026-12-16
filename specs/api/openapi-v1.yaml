@@ -129,6 +129,7 @@ paths:
   /formal-training-documents/{documentId}/delivery-events: { $ref: './paths/formal-documents.yaml#/paths/~1formal-training-documents~1{documentId}~1delivery-events' }
   /formal-training-documents/{documentId}/file: { $ref: './paths/formal-documents.yaml#/paths/~1formal-training-documents~1{documentId}~1file' }
 
+  /group-training-attendance/courses: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-attendance~1courses' }
   /group-training-sessions: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions' }
   /group-training-sessions/{groupSessionId}: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions~1{groupSessionId}' }
   /group-training-sessions/{groupSessionId}/participants/{participantId}/attendance: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions~1{groupSessionId}~1participants~1{participantId}~1attendance' }
