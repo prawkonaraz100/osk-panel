@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
-use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Aws\S3\S3Client;
