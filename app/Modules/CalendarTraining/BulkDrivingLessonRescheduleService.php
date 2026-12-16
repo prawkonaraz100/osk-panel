@@ -2,6 +2,7 @@
 
 namespace App\Modules\CalendarTraining;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class BulkDrivingLessonRescheduleService
