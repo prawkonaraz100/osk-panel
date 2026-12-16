@@ -185,29 +185,62 @@ async function assignSelected(): Promise<void> {
       <div class="unassigned-bulk-controls">
         <label>
           Wspólny instruktor
-          <select v-model="replacementInstructor" :disabled="busy">
+          <select
+            v-model="replacementInstructor"
+            :disabled="busy"
+          >
             <option value="">Zachowaj obecnych</option>
-            <option v-for="item in instructors" :key="item.id" :value="item.id">
+            <option
+              v-for="item in instructors"
+              :key="item.id"
+              :value="item.id"
+            >
               {{ item.first_name }} {{ item.last_name }}
             </option>
           </select>
         </label>
         <label>
           Wspólny pojazd
-          <select v-model="replacementVehicle" :disabled="busy">
+          <select
+            v-model="replacementVehicle"
+            :disabled="busy"
+          >
             <option value="">Zachowaj obecne</option>
-            <option v-for="item in vehicles" :key="item.id" :value="item.id">
+            <option
+              v-for="item in vehicles"
+              :key="item.id"
+              :value="item.id"
+            >
               {{ item.registration_number }} · {{ item.make }} {{ item.model }}
             </option>
           </select>
         </label>
-        <button class="button primary" type="button" :disabled="busy || !assignmentReady" @click="assignSelected">
+        <button
+          class="button primary"
+          type="button"
+          :disabled="busy || !assignmentReady"
+          @click="assignSelected"
+        >
           {{ busy ? 'Przydzielanie…' : `Przydziel zasoby (${selectedIds.length}/20)` }}
         </button>
       </div>
-      <p class="unassigned-queue-note">Wybierz 2–20 jazd. Puste pole zachowuje przydział danej jazdy; brakujący zasób musi zostać wskazany. Zapis jest atomowy.</p>
-      <p v-if="assignmentError" class="flash error" role="alert">{{ assignmentError }}</p>
-      <p v-if="assignmentNotice" class="flash success" role="status">{{ assignmentNotice }}</p>
+      <p class="unassigned-queue-note">
+        Wybierz 2–20 jazd. Puste pole zachowuje przydział danej jazdy; brakujący zasób musi zostać wskazany. Zapis jest atomowy.
+      </p>
+      <p
+        v-if="assignmentError"
+        class="flash error"
+        role="alert"
+      >
+        {{ assignmentError }}
+      </p>
+      <p
+        v-if="assignmentNotice"
+        class="flash success"
+        role="status"
+      >
+        {{ assignmentNotice }}
+      </p>
     </div>
     <div
       v-if="lessons.length"
