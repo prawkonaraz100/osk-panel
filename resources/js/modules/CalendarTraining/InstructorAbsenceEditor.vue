@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
@@ -7,7 +7,7 @@ type Interval = { starts_at: string; ends_at: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 type Draft = { start: string; end: string; original?: Interval }
 
-const props = defineProps<{ instructors: Instructor[]; disabled: boolean; organizationTimezone: string }>()
+const props = defineProps<{ instructors: Instructor[]; disabled: boolean; organizationTimezone: string; initialInstructorId?: string | null }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
 const instructorId = ref('')
 const loadedId = ref('')
@@ -61,6 +61,12 @@ function instant(value: string, original?: string): string | null {
   if (original && localMinute(original, props.organizationTimezone) === value) return original
   return zonedInstant(value, props.organizationTimezone)?.replace('.000Z', '+00:00') ?? null
 }
+onMounted(() => {
+  if (!props.initialInstructorId) return
+  instructorId.value = props.initialInstructorId
+  void load()
+})
+
 async function save(): Promise<void> {
   if (busy.value || props.disabled || !loadedId.value || loadedId.value !== instructorId.value || !dirty.value) return
   notice.value = ''
