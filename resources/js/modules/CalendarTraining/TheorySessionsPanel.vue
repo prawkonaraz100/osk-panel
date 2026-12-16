@@ -205,7 +205,7 @@ function statusLabel(status: string): string {
       :organization-timezone="organizationTimezone"
       :timezone-ready="timezoneReady"
     />
-    <template v-else>
+    <template v-if="courses.length">
       <label class="course-picker">
         Kurs
         <select
