@@ -2887,9 +2887,9 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
 
 test('vehicle week planner surfaces document expiry warnings without blocking schedule actions', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-vehicle-document-readiness')
-  const today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date())
+  // calendarFixture fixes the browser clock to 2026-09-15; seed dates must
+  // use that same OSK-local civil day rather than the test runner's wall clock.
+  const today = '2026-09-15'
   const shiftDate = (value, days) => {
     const date = new Date(value + 'T00:00:00Z')
     date.setUTCDate(date.getUTCDate() + days)
