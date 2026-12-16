@@ -7,9 +7,9 @@ use LogicException;
 final class Stage5GroupTheoryAttendanceMigrationPlan
 {
     private const PLAN_FILE = 'database/migration-plan/stage5-group-theory-attendance-plan.json';
-    private const PLAN_BLOB = 'd5b51f27d1e5126fa0bf3fe1ad4e220ce30ec39c';
+    private const PLAN_BLOB = '03162d5f8b8efcd20ade8e556943b813b4f65f87';
     private const AUTHORITY_FILE = 'specs/database/group-theory-attendance.yml';
-    private const AUTHORITY_BLOB = 'd4dcead0769796e4003b0d44880f5247391a4d5d';
+    private const AUTHORITY_BLOB = 'c67f51369796db935af942d48fa4f8dc0cfecaab';
     private const REGISTRY_FILE = 'database/migration-plan/stage5-group-theory-attendance-implementations.json';
     private const ROOT = 'database/migrations/stage5/group-theory-attendance';
     private const NODE = 'A14-TBL-GROUP-TRAINING';
