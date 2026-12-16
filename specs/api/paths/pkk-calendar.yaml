@@ -278,7 +278,7 @@ paths:
           description: Complete paginated PDF for the selected organization-local day
           headers:
             Cache-Control:
-              schema: { type: string, const: private, no-store }
+              schema: { type: string, const: "private, no-store" }
             Content-Disposition:
               schema: { type: string }
           content:
