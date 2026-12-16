@@ -2773,5 +2773,5 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
   expect(bytes.subarray(0, 8).toString()).toBe('%PDF-1.4')
   expect(bytes.toString('latin1')).toContain('PNR-CALENDAR-DAILY-PLAN-V1')
   expect(bytes.toString('latin1')).toContain(Buffer.from('Jazda do planu PDF').toString('hex'))
-  expect(bytes.toString('latin1')).toContain(Buffer.from('Toyota Yaris · WZ 12345').toString('hex'))
+  expect(bytes.toString('latin1')).toContain(Buffer.concat([Buffer.from('Toyota Yaris '), Buffer.from([0xb7]), Buffer.from(' WZ 12345')]).toString('hex'))
 })
