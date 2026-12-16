@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "plan_git_blob": "d5b51f27d1e5126fa0bf3fe1ad4e220ce30ec39c",
-  "authority_git_blob": "d4dcead0769796e4003b0d44880f5247391a4d5d",
+  "plan_git_blob": "03162d5f8b8efcd20ade8e556943b813b4f65f87",
+  "authority_git_blob": "c67f51369796db935af942d48fa4f8dc0cfecaab",
   "stage5_root": "database/migrations/stage5/group-theory-attendance",
   "implemented_steps": [
     {
