@@ -358,3 +358,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue modal focus lifecycle and calendar main landmark
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A40 calendar creation dialog manages keyboard focus and restores its trigger
     status: IMPLEMENTED
+
+  - evidence: specs/database/group-theory-attendance.yml
+    requirement: group theory attendance is represented by one shared organization-scoped session and independently enrolled participants; attendance corrections are append-only and completed present participants receive one theory ledger credit each
+    domain_data: group_training_sessions + group_training_session_participants + group_training_attendance_events + training_hour_ledger_entries.group_training_session_id
+    api_use_case: group_training_sessions.create/get/complete + group_training_attendance.record/correct + group_training_attendance.debt
+    permission: group_training_sessions.view/create/attendance/correct_attendance/view_debt (new permissions are default-deny and require explicit organization scope)
+    ui: DEFERRED_UNTIL_GROUP_THEORY_ATTENDANCE_BROWSER_GATE
+    acceptance_test: Tests\\Feature\\GroupTrainingSessionCoreTest (PostgreSQL tenant isolation, participant uniqueness, ledger idempotency and append-only correction history)
+    status: IMPLEMENTATION_IN_PROGRESS
