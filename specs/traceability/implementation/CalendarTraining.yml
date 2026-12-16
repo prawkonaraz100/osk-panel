@@ -364,6 +364,6 @@ changed_scope:
     domain_data: group_training_sessions + group_training_session_participants + group_training_attendance_events + training_hour_ledger_entries.group_training_session_id
     api_use_case: group_training_sessions.create/get/complete + group_training_attendance.record/correct + group_training_attendance.debt
     permission: group_training_sessions.view/create/attendance/correct_attendance/view_debt (new permissions are default-deny and require explicit organization scope)
-    ui: DEFERRED_UNTIL_GROUP_THEORY_ATTENDANCE_BROWSER_GATE
-    acceptance_test: Tests\\Feature\\TrainingSessionCoreTest::test_group_theory_attendance_credits_each_course_once_and_records_append_only_corrections (PostgreSQL tenant-scoped participant uniqueness, ledger idempotency and append-only correction history)
+    ui: tests/Browser/specs/resources-calendar.spec.js group theory attendance workflow via Chromium
+    acceptance_test: Tests\\Feature\\TrainingSessionCoreTest::test_group_theory_attendance_credits_each_course_once_and_records_append_only_corrections + tests/Browser/specs/resources-calendar.spec.js group theory attendance workflow (PostgreSQL and Chromium)
     status: IMPLEMENTATION_IN_PROGRESS
