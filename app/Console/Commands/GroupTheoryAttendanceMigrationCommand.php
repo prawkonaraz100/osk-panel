@@ -138,6 +138,7 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
                 'execution_identity' => $plan->executionIdentity(),
                 'phase' => $phase,
             ]);
+
             return self::SUCCESS;
         } catch (\Throwable $exception) {
             $journal->append([
