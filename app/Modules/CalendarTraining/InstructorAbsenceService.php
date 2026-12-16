@@ -71,7 +71,7 @@ final class InstructorAbsenceService
                 'students.last_name',
             ]);
 
-        $conflicts = $claims->map(static function (\\stdClass $row): array {
+        $conflicts = $claims->map(static function (\stdClass $row): array {
             $studentName = trim(implode(' ', array_filter([$row->first_name, $row->last_name])));
             $kind = match ($row->claim_owner_kind) {
                 'training_session' => 'driving_lesson',
