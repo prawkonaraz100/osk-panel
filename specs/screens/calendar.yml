@@ -349,6 +349,26 @@ shareable_operator_view_state:
   no_new_api_or_database: true
   acceptance: chromium_student_filter_survives_reload_and_clear_removes_query_parameter
 
+resource_weekly_workload_summary:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_gate: CALENDAR-RESOURCE-WEEKLY-WORKLOAD-001
+  views: [instructors, vehicles]
+  period: visible_monday_to_sunday_week
+  source: existing_authorized_calendar_projection
+  counted_records:
+    event_type: driving_lesson
+    source_kind: training_session
+    excluded_statuses: [cancelled]
+  metrics:
+    - total_non_cancelled_lessons
+    - planned_lessons
+    - completed_lessons
+    - elapsed_minutes_from_actual_instants
+  independent_of_presentation_filters: true
+  availability_claim: false
+  additional_api_or_database: none
+  acceptance: chromium_resource_weekly_workload_and_unit_duration_tests
+
 remaining_gaps:
   - duration_exact_validation
   - driving_lesson_backend_required_resources
