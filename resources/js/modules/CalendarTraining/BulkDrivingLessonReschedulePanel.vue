@@ -111,7 +111,7 @@ async function save(): Promise<void> {
       }
     })
 
-    const result = await api<{ count: number; updated: Lesson[] }>('/api/v1/calendar/driving-lessons/bulk-reschedule', {
+    const result = await api<{ count: number; updated: { id: string; starts_at: string; ends_at: string; version: number; course_enrollment_id: string }[] }>('/api/v1/calendar/driving-lessons/bulk-reschedule', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ updates }),
