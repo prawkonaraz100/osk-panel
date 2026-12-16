@@ -112,7 +112,7 @@ final class CalendarDailyPlanPdfRenderer
         $this->text($commands, 24, 570, 15, $continued ? 'Plan dnia — ciąg dalszy' : 'Plan dnia OSK', true);
         $this->text($commands, 24, 550, 9, $metadata['organization_name'].' · '.$metadata['date'].' · '.$metadata['timezone']);
         $this->text($commands, 24, 536, 8, 'Wygenerowano: '.$metadata['generated_at'].' · Wpisów: '.$count);
-        $y = self::TOP - 16;
+        $y = (float) self::TOP - 16.0;
         $x = (float) self::LEFT;
         $height = 20.0;
         $totalWidth = array_sum(array_column(self::COLUMNS, 'width'));
