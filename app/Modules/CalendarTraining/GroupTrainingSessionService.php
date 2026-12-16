@@ -66,6 +66,12 @@ final class GroupTrainingSessionService
             if ($courses->count() !== count(array_unique($input['course_enrollment_ids']))) {
                 throw new AuthorizationException('Every participant course must be active in the current organization.');
             }
+            $studentIds = $courses->pluck('student_id')->map(static fn ($id): string => (string) $id)->all();
+            if (count($studentIds) !== count(array_unique($studentIds))) {
+                throw ValidationException::withMessages([
+                    'course_enrollment_ids' => ['A student may participate only once in a group theory session.'],
+                ]);
+            }
             $instructor = DB::table('staff_profiles')->where('organization_id', $membership['organization_id'])->where('id', $input['instructor_id'])->exists();
             if (! $instructor) {
                 throw new AuthorizationException('Instructor is outside the current organization.');
@@ -87,6 +93,7 @@ final class GroupTrainingSessionService
                 $membership['organization_id'],
                 $id,
                 $input['instructor_id'],
+                $studentIds,
                 $starts->toIso8601String(),
                 $ends->toIso8601String(),
             );
