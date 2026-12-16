@@ -1,9 +1,9 @@
 <?php
 
-namespace Tests\\Unit;
+namespace Tests\Unit;
 
-use App\\Modules\\CalendarTraining\\CalendarDailyPlanPdfRenderer;
-use PHPUnit\\Framework\\TestCase;
+use App\Modules\CalendarTraining\CalendarDailyPlanPdfRenderer;
+use PHPUnit\Framework\TestCase;
 
 final class CalendarDailyPlanPdfRendererTest extends TestCase
 {
@@ -46,7 +46,7 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
             'generated_at' => '2026-12-16 10:00:00 +01:00',
         ], $rows);
 
-        preg_match('/\\/Count (\\d+)/', $pdf, $pageCount);
+        preg_match('/\/Count (\d+)/', $pdf, $pageCount);
         self::assertGreaterThanOrEqual(2, (int) ($pageCount[1] ?? 0));
         self::assertGreaterThanOrEqual(2, substr_count($pdf, bin2hex('Wydarzenie')));
         self::assertStringContainsString(bin2hex('Wydarzenie numer 90'), $pdf);
