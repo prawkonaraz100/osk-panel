@@ -106,6 +106,23 @@ CREATE TABLE IF NOT EXISTS group_training_attendance_events (
 )
 SQL);
 
+            DB::statement(<<<'SQL'
+CREATE OR REPLACE FUNCTION group_training_attendance_events_reject_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $a14$
+BEGIN
+    RAISE EXCEPTION 'group training attendance history is append-only';
+END;
+$a14$
+SQL);
+            DB::statement('DROP TRIGGER IF EXISTS group_training_attendance_events_immutable ON group_training_attendance_events');
+            DB::statement(<<<'SQL'
+CREATE TRIGGER group_training_attendance_events_immutable
+BEFORE UPDATE OR DELETE ON group_training_attendance_events
+FOR EACH ROW EXECUTE FUNCTION group_training_attendance_events_reject_mutation()
+SQL);
+
             DB::statement('ALTER TABLE training_hour_ledger_entries ADD COLUMN IF NOT EXISTS group_training_session_id uuid NULL');
             DB::statement('ALTER TABLE training_hour_ledger_entries ALTER COLUMN training_session_id DROP NOT NULL');
             DB::statement(<<<'SQL'
