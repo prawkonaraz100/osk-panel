@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
 
 type Lesson = {
   id: string
@@ -34,7 +35,14 @@ const props = defineProps<{
   organizationTimezone: string
 }>()
 
-const emit = defineEmits<{ edit: [lesson: Lesson] }>()
+const emit = defineEmits<{ edit: [lesson: Lesson]; saved: [count: number] }>()
+
+const selectedIds = ref<string[]>([])
+const replacementInstructor = ref('')
+const replacementVehicle = ref('')
+const busy = ref(false)
+const assignmentError = ref('')
+const assignmentNotice = ref('')
 
 const lessons = computed(() => props.events
   .filter(lesson => lesson.source_kind === 'training_session'
@@ -81,6 +89,59 @@ function missingLabel(lesson: Lesson): string {
   if (!lesson.instructor_id && !lesson.vehicle_id) return 'Brak instruktora i pojazdu'
   return !lesson.instructor_id ? 'Brak instruktora' : 'Brak pojazdu'
 }
+
+function toggleSelection(id: string, checked: boolean): void {
+  if (checked && !selectedIds.value.includes(id) && selectedIds.value.length < 20) {
+    selectedIds.value = [...selectedIds.value, id]
+  } else if (!checked) {
+    selectedIds.value = selectedIds.value.filter(value => value !== id)
+  }
+}
+
+const selectedLessons = computed(() => lessons.value.filter(lesson => selectedIds.value.includes(lesson.source_id)))
+const assignmentReady = computed(() => selectedLessons.value.length >= 2
+  && selectedLessons.value.length <= 20
+  && selectedLessons.value.every(lesson => Boolean(replacementInstructor.value || lesson.instructor_id)
+    && Boolean(replacementVehicle.value || lesson.vehicle_id)))
+
+async function assignSelected(): Promise<void> {
+  if (busy.value || !assignmentReady.value) return
+  const count = selectedLessons.value.length
+  if (!window.confirm(`Przydzielić zasoby do ${count} jazd? Wszystkie zmiany zostaną sprawdzone i zapisane razem; przy konflikcie żadna jazda nie zostanie zmieniona.`)) return
+  busy.value = true
+  assignmentError.value = ''
+  assignmentNotice.value = ''
+  try {
+    const result = await api<{ count: number }>('/api/v1/calendar/driving-lessons/bulk-assign', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({
+        assignments: selectedLessons.value.map(lesson => ({
+          training_session_id: lesson.source_id,
+          version: lesson.version,
+          instructor_id: replacementInstructor.value || lesson.instructor_id,
+          vehicle_id: replacementVehicle.value || lesson.vehicle_id,
+          location_id: lesson.location_id,
+        })),
+      }),
+    })
+    selectedIds.value = []
+    replacementInstructor.value = ''
+    replacementVehicle.value = ''
+    assignmentNotice.value = `Przydzielono zasoby do ${result.data.count} jazd. Wszystkie zmiany zapisano atomowo.`
+    emit('saved', result.data.count)
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) {
+      assignmentError.value = 'Grafik lub wersja jednej z jazd zmieniły się albo zasób jest zajęty. Żadna pozycja nie została zmieniona; odśwież kalendarz.'
+    } else if (caught instanceof ApiError) {
+      assignmentError.value = Object.values(caught.fields).flat()[0] ?? caught.message
+    } else {
+      assignmentError.value = caught instanceof Error ? caught.message : 'Nie udało się zbiorczo przydzielić zasobów.'
+    }
+  } finally {
+    busy.value = false
+  }
+}
 </script>
 
 <template>
@@ -118,6 +179,38 @@ function missingLabel(lesson: Lesson): string {
 
     <div
       v-if="lessons.length"
+      class="unassigned-bulk-assignment"
+      data-testid="unassigned-bulk-assignment"
+    >
+      <div class="unassigned-bulk-controls">
+        <label>
+          Wspólny instruktor
+          <select v-model="replacementInstructor" :disabled="busy">
+            <option value="">Zachowaj obecnych</option>
+            <option v-for="item in instructors.filter(item => item.archived_at === null)" :key="item.id" :value="item.id">
+              {{ item.first_name }} {{ item.last_name }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Wspólny pojazd
+          <select v-model="replacementVehicle" :disabled="busy">
+            <option value="">Zachowaj obecne</option>
+            <option v-for="item in vehicles" :key="item.id" :value="item.id">
+              {{ item.registration_number }} · {{ item.make }} {{ item.model }}
+            </option>
+          </select>
+        </label>
+        <button class="button primary" type="button" :disabled="busy || !assignmentReady" @click="assignSelected">
+          {{ busy ? 'Przydzielanie…' : `Przydziel zasoby (${selectedIds.length}/20)` }}
+        </button>
+      </div>
+      <p class="unassigned-queue-note">Wybierz 2–20 jazd. Puste pole zachowuje przydział danej jazdy; brakujący zasób musi zostać wskazany. Zapis jest atomowy.</p>
+      <p v-if="assignmentError" class="flash error" role="alert">{{ assignmentError }}</p>
+      <p v-if="assignmentNotice" class="flash success" role="status">{{ assignmentNotice }}</p>
+    </div>
+    <div
+      v-if="lessons.length"
       class="unassigned-queue-list"
     >
       <article
@@ -127,6 +220,15 @@ function missingLabel(lesson: Lesson): string {
         data-testid="unassigned-lesson-card"
         :data-lesson-id="lesson.source_id"
       >
+        <label class="unassigned-select">
+          <input
+            type="checkbox"
+            :checked="selectedIds.includes(lesson.source_id)"
+            :disabled="busy || (!selectedIds.includes(lesson.source_id) && selectedIds.length >= 20)"
+            @change="toggleSelection(lesson.source_id, ($event.target as HTMLInputElement).checked)"
+          >
+          Wybierz
+        </label>
         <div class="unassigned-lesson-time">
           <strong>{{ localDateTime(lesson.starts_at) }}</strong>
           <span>{{ localDateTime(lesson.ends_at) }}</span>
@@ -177,7 +279,12 @@ function missingLabel(lesson: Lesson): string {
 .unassigned-queue-summary strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .unassigned-queue-summary span { color: #64748b; font-size: 11px; }
 .unassigned-queue-list { display: grid; gap: 8px; }
-.unassigned-lesson-card { display: grid; grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.4fr) minmax(180px, .8fr); align-items: center; gap: 14px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 9px; }
+.unassigned-lesson-card { display: grid; grid-template-columns: auto minmax(150px, .8fr) minmax(220px, 1.4fr) minmax(180px, .8fr); align-items: center; gap: 14px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 9px; }
+.unassigned-bulk-assignment { display: grid; gap: 8px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.unassigned-bulk-controls { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.unassigned-bulk-controls label { display: grid; gap: 4px; min-width: 190px; color: #475569; font-size: 12px; font-weight: 700; }
+.unassigned-bulk-controls select { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 9px; background: #fff; font: inherit; }
+.unassigned-select { display: flex; align-items: center; gap: 6px; color: #475569; font-size: 12px; white-space: nowrap; }
 .unassigned-lesson-time, .unassigned-lesson-details, .unassigned-lesson-action { display: grid; gap: 4px; min-width: 0; }
 .unassigned-lesson-time strong, .unassigned-lesson-details strong { color: #1f2937; font-size: 13px; }
 .unassigned-lesson-time span, .unassigned-lesson-details span { color: #64748b; font-size: 12px; overflow-wrap: anywhere; }
@@ -191,6 +298,7 @@ function missingLabel(lesson: Lesson): string {
 .button.primary { border-color: #efc54f; background: #efc54f; color: #2b2515; }
 @media (max-width: 760px) {
   .unassigned-lesson-card { grid-template-columns: 1fr; gap: 10px; }
+  .unassigned-select { order: -1; }
   .unassigned-queue-summary { width: 100%; }
   .unassigned-queue-summary > div { flex: 1 1 100px; }
   .unassigned-lesson-action { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
