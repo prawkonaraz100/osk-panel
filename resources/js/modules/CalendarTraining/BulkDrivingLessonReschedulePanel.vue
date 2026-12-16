@@ -133,7 +133,11 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <section class="bulk-reschedule-backdrop" role="presentation" data-testid="bulk-reschedule-backdrop">
+  <section
+    class="bulk-reschedule-backdrop"
+    role="presentation"
+    data-testid="bulk-reschedule-backdrop"
+  >
     <div
       class="bulk-reschedule-dialog"
       role="dialog"
@@ -143,43 +147,103 @@ async function save(): Promise<void> {
     >
       <header>
         <div>
-          <h2 id="bulk-reschedule-title">Zbiorcze przeplanowanie jazd</h2>
-          <p>Przesunięcie zachowuje lokalną godzinę, czas trwania i bieżące przydziały. Strefa szkoły: {{ organizationTimezone }}.</p>
+          <h2 id="bulk-reschedule-title">
+            Zbiorcze przeplanowanie jazd
+          </h2>
+          <p>
+            Przesunięcie zachowuje lokalną godzinę, czas trwania i bieżące
+            przydziały. Strefa szkoły: {{ organizationTimezone }}.
+          </p>
         </div>
-        <button class="button ghost" type="button" :disabled="busy" @click="emit('close')">Zamknij</button>
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Zamknij
+        </button>
       </header>
 
       <div class="bulk-reschedule-controls">
         <label>
           Przesuń o liczbę dni
-          <input v-model.number="shiftDays" type="number" min="1" max="14" step="1" :disabled="busy">
+          <input
+            v-model.number="shiftDays"
+            type="number"
+            min="1"
+            max="14"
+            step="1"
+            :disabled="busy"
+          >
         </label>
         <label>
           Zastępczy instruktor (opcjonalnie)
-          <select v-model="replacementInstructor" :disabled="busy">
-            <option value="">Bez zmian dla każdej jazdy</option>
-            <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+          <select
+            v-model="replacementInstructor"
+            :disabled="busy"
+          >
+            <option value="">
+              Bez zmian dla każdej jazdy
+            </option>
+            <option
+              v-for="item in activeInstructors"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.first_name }} {{ item.last_name }}
+            </option>
           </select>
         </label>
         <label>
           Zastępczy pojazd (opcjonalnie)
-          <select v-model="replacementVehicle" :disabled="busy">
-            <option value="">Bez zmian dla każdej jazdy</option>
-            <option v-for="item in activeVehicles" :key="item.id" :value="item.id">{{ item.registration_number }} · {{ item.make }} {{ item.model }}</option>
+          <select
+            v-model="replacementVehicle"
+            :disabled="busy"
+          >
+            <option value="">
+              Bez zmian dla każdej jazdy
+            </option>
+            <option
+              v-for="item in activeVehicles"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.registration_number }} · {{ item.make }} {{ item.model }}
+            </option>
           </select>
         </label>
         <label>
           Zastępcza lokalizacja (opcjonalnie)
-          <select v-model="replacementLocation" :disabled="busy">
-            <option value="">Bez zmian dla każdej jazdy</option>
-            <option v-for="item in activeLocations" :key="item.id" :value="item.id">{{ item.name }} · {{ item.city_name }}</option>
+          <select
+            v-model="replacementLocation"
+            :disabled="busy"
+          >
+            <option value="">
+              Bez zmian dla każdej jazdy
+            </option>
+            <option
+              v-for="item in activeLocations"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.name }} · {{ item.city_name }}
+            </option>
           </select>
         </label>
       </div>
 
-      <p class="bulk-reschedule-help">Zaznacz od 2 do 20 zaplanowanych jazd z aktualnie załadowanego okresu. Możesz wskazać wspólny zasób zastępczy; puste pole zachowuje przydział każdej jazdy.</p>
+      <p class="bulk-reschedule-help">
+        Zaznacz od 2 do 20 zaplanowanych jazd z aktualnie załadowanego okresu.
+        Możesz wskazać wspólny zasób zastępczy; puste pole zachowuje przydział
+        każdej jazdy.
+      </p>
       <div class="bulk-reschedule-list">
-        <label v-for="lesson in lessons" :key="lesson.source_id" class="bulk-reschedule-row">
+        <label
+          v-for="lesson in lessons"
+          :key="lesson.source_id"
+          class="bulk-reschedule-row"
+        >
           <input
             type="checkbox"
             :value="lesson.source_id"
@@ -189,19 +253,48 @@ async function save(): Promise<void> {
           >
           <span>
             <strong>{{ lesson.name || 'Jazda praktyczna' }}</strong>
-            <small>{{ localMinute(lesson.starts_at, organizationTimezone) }}–{{ localMinute(lesson.ends_at, organizationTimezone) }} · {{ resourceLabel(lesson) }}</small>
+            <small>
+              {{ localMinute(lesson.starts_at, organizationTimezone) }}–{{ localMinute(lesson.ends_at, organizationTimezone) }}
+              · {{ resourceLabel(lesson) }}
+            </small>
           </span>
         </label>
-        <p v-if="lessons.length === 0">W aktualnie załadowanym okresie nie ma zaplanowanych jazd.</p>
+        <p v-if="lessons.length === 0">
+          W aktualnie załadowanym okresie nie ma zaplanowanych jazd.
+        </p>
       </div>
 
-      <p v-if="error" class="bulk-reschedule-error" role="alert">{{ error }}</p>
-      <p v-if="notice" class="bulk-reschedule-notice" role="status">{{ notice }}</p>
+      <p
+        v-if="error"
+        class="bulk-reschedule-error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="notice"
+        class="bulk-reschedule-notice"
+        role="status"
+      >
+        {{ notice }}
+      </p>
 
       <footer>
         <span>{{ selectedLessons.length }} / 20 zaznaczonych</span>
-        <button class="button ghost" type="button" :disabled="busy" @click="emit('close')">Anuluj</button>
-        <button class="button primary" type="button" :disabled="busy || selectedLessons.length < 2 || selectedLessons.length > 20 || shiftDays < 1 || shiftDays > 14 || !Number.isInteger(shiftDays)" @click="save">
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Anuluj
+        </button>
+        <button
+          class="button primary"
+          type="button"
+          :disabled="busy || selectedLessons.length < 2 || selectedLessons.length > 20 || shiftDays < 1 || shiftDays > 14 || !Number.isInteger(shiftDays)"
+          @click="save"
+        >
           {{ busy ? 'Zapisywanie…' : 'Przesuń zaznaczone jazdy' }}
         </button>
       </footer>
