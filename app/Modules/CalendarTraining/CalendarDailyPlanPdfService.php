@@ -29,6 +29,7 @@ final class CalendarDailyPlanPdfService
         $items = $this->calendar->list($sessionId, ['from' => $from, 'to' => $to]);
         usort($items, static function (array $left, array $right): int {
             $time = strcmp((string) $left['starts_at'], (string) $right['starts_at']);
+
             return $time !== 0 ? $time : strcmp((string) $left['id'], (string) $right['id']);
         });
 
