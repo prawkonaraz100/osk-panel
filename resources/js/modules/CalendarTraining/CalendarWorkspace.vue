@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
+import BulkDrivingLessonReschedulePanel from './BulkDrivingLessonReschedulePanel.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
@@ -119,6 +120,7 @@ const availabilitySection = ref<'weekly' | 'absence' | null>(null)
 const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
+const bulkRescheduleOpen = ref(false)
 const dailyPlanDate = ref('')
 const lastModalTrigger = ref<HTMLElement | null>(null)
 const exportBusy = ref(false)
@@ -131,6 +133,13 @@ const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
+
+const bulkRescheduleEligibleCount = computed(() => events.value.filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned').length)
+
+function onBulkRescheduleSaved(): void {
+  bulkRescheduleOpen.value = false
+  loadEvents()
+}
 
 function openInstructorAvailability(instructorId: string, section: 'weekly' | 'absence'): void {
   availabilityInstructorId.value = instructorId
@@ -1399,6 +1408,15 @@ function handleError(caught: unknown): void {
           Dostępność i rezerwacje
         </button>
         <button
+          class="button ghost"
+          type="button"
+          :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading"
+          data-testid="open-bulk-reschedule"
+          @click="bulkRescheduleOpen = true"
+        >
+          Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
+        </button>
+        <button
           class="button primary"
           type="button"
           @click="openCreate()"
@@ -2646,6 +2664,17 @@ function handleError(caught: unknown): void {
       :locations="locations"
       :initial-student-id="initialStudentId"
       @accepted="loadEvents"
+    />
+
+    <BulkDrivingLessonReschedulePanel
+      v-if="bulkRescheduleOpen"
+      :events="events"
+      :instructors="staff"
+      :vehicles="vehicles"
+      :locations="locations"
+      :organization-timezone="organizationTimezone"
+      @close="bulkRescheduleOpen = false"
+      @saved="onBulkRescheduleSaved"
     />
 
     <RecurringDrivingLessonSeriesEditor
