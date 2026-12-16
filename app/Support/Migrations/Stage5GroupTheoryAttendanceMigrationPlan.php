@@ -7,12 +7,19 @@ use LogicException;
 final class Stage5GroupTheoryAttendanceMigrationPlan
 {
     private const PLAN_FILE = 'database/migration-plan/stage5-group-theory-attendance-plan.json';
+
     private const PLAN_BLOB = '03162d5f8b8efcd20ade8e556943b813b4f65f87';
+
     private const AUTHORITY_FILE = 'specs/database/group-theory-attendance.yml';
+
     private const AUTHORITY_BLOB = 'c67f51369796db935af942d48fa4f8dc0cfecaab';
+
     private const REGISTRY_FILE = 'database/migration-plan/stage5-group-theory-attendance-implementations.json';
+
     private const ROOT = 'database/migrations/stage5/group-theory-attendance';
+
     private const NODE = 'A14-TBL-GROUP-TRAINING';
+
     private const PHASES = ['preflight', 'expand', 'validate'];
 
     /** @var array<string,mixed> */
@@ -83,6 +90,7 @@ final class Stage5GroupTheoryAttendanceMigrationPlan
         if (! in_array($phase, self::PHASES, true)) {
             throw new LogicException('Unknown A14 migration phase.');
         }
+
         return array_values(array_filter($this->registry['implemented_steps'], static fn (array $step): bool => $step['phase'] === $phase));
     }
 
@@ -108,6 +116,7 @@ final class Stage5GroupTheoryAttendanceMigrationPlan
             throw new LogicException('Missing A14 migration authority file: '.$path);
         }
         $bytes = (string) file_get_contents(base_path($path));
+
         return sha1('blob '.strlen($bytes)."\0".$bytes);
     }
 }
