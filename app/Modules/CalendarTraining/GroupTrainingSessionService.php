@@ -12,6 +12,26 @@ final class GroupTrainingSessionService
 {
     public function __construct(private readonly TenantAuthorizer $tenants) {}
 
+    /** @return list<array<string,mixed>> */
+    public function list(string $authSessionId): array
+    {
+        $membership = $this->tenants->activeMembershipForSession($authSessionId);
+        $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
+
+        return DB::table('group_training_sessions as s')
+            ->where('s.organization_id', $membership['organization_id'])
+            ->select(['s.id', 's.starts_at', 's.ends_at', 's.duration_minutes', 's.status', 's.version'])
+            ->selectSub(
+                DB::table('group_training_session_participants as p')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('p.group_training_session_id', 's.id')
+                    ->whereColumn('p.organization_id', 's.organization_id'),
+                'participant_count',
+            )
+            ->orderByDesc('s.starts_at')->limit(50)->get()
+            ->map(static fn ($row): array => (array) $row)->all();
+    }
+
     /** @return array<string,mixed> */
     public function create(string $authSessionId, array $input): array
     {
