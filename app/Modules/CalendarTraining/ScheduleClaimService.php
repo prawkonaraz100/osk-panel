@@ -48,6 +48,28 @@ final class ScheduleClaimService
         $this->release($organizationId, 'training_session', $trainingSessionId);
     }
 
+    public function replaceForGroupTrainingSession(
+        string $organizationId,
+        string $groupTrainingSessionId,
+        string $instructorId,
+        string $startsAt,
+        string $endsAt,
+    ): void {
+        $this->replace(
+            $organizationId,
+            'group_training_session',
+            $groupTrainingSessionId,
+            $this->desiredResources(null, $instructorId, null, null),
+            $startsAt,
+            $endsAt,
+        );
+    }
+
+    public function releaseGroupTrainingSession(string $organizationId, string $groupTrainingSessionId): void
+    {
+        $this->release($organizationId, 'group_training_session', $groupTrainingSessionId);
+    }
+
     public function replaceForCalendarEvent(
         string $organizationId,
         string $eventId,
