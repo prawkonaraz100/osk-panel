@@ -79,8 +79,20 @@ watch(
       >Nie udało się pobrać danych dostępności.</span>
       <span v-else>Podgląd · {{ organizationTimezone }}</span>
       <div class="overlay-actions">
-        <button type="button" class="button ghost" @click="emit('editWeekly')">Edytuj grafik</button>
-        <button type="button" class="button ghost" @click="emit('editAbsences')">Edytuj nieobecności</button>
+        <button
+          type="button"
+          class="button ghost"
+          @click="emit('editWeekly')"
+        >
+          Edytuj grafik
+        </button>
+        <button
+          type="button"
+          class="button ghost"
+          @click="emit('editAbsences')"
+        >
+          Edytuj nieobecności
+        </button>
       </div>
     </div>
     <div
