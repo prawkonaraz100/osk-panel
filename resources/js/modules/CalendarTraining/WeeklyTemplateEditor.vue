@@ -81,6 +81,7 @@ async function save(): Promise<void> {
     intervals.value = data.intervals
     savedSnapshot.value = JSON.stringify(data.intervals)
     notice.value = 'Grafik tygodniowy zapisany.'
+    emit('changed')
   } catch (cause) {
     failure(cause)
   } finally {
@@ -131,7 +132,7 @@ async function generate(): Promise<void> {
       Instruktor grafiku
       <select
         v-model="instructorId"
-        :disabled="busy"
+        :disabled="busy || dirty"
         @change="load"
       >
         <option value="">
@@ -210,6 +211,13 @@ async function generate(): Promise<void> {
           @click="add"
         >
           Dodaj przedział
+        </button>
+        <button
+          type="button"
+          :disabled="busy || !dirty"
+          @click="intervals = JSON.parse(savedSnapshot) as Interval[]"
+        >
+          Odrzuć niezapisane zmiany
         </button>
         <button
           class="button primary"
