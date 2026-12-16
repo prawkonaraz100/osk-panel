@@ -86,13 +86,18 @@ final class CalendarEventController
         ]);
         $result = $pdf->download($this->sessionId($request), $input['date']);
 
-        return response($result['bytes'], 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$result['filename'].'"',
-            'Cache-Control' => 'private, no-store',
-            'X-Calendar-Timezone' => $result['timezone'],
-            'X-Calendar-Row-Count' => (string) $result['row_count'],
-        ]);
+        return response()->streamDownload(
+            static function () use ($result): void {
+                echo $result['bytes'];
+            },
+            $result['filename'],
+            [
+                'Content-Type' => 'application/pdf',
+                'Cache-Control' => 'private, no-store',
+                'X-Calendar-Timezone' => $result['timezone'],
+                'X-Calendar-Row-Count' => (string) $result['row_count'],
+            ],
+        );
     }
 
     public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response
