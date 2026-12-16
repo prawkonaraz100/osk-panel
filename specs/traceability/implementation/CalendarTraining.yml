@@ -396,7 +396,7 @@ changed_scope:
 
   - evidence: docs/278-calendar-instructor-absence-conflict-preview.md
     requirement: authorized operators can inspect the existing instructor claims and published available slots overlapping a proposed absence interval before attempting the write; preview is advisory, read-only and bounded to 90 days/100 results
-    domain_data: existing calendar_resource_claims + availability_slots + training_sessions/course_enrollments/students; no new persistence
+    domain_data: existing calendar_resource_claims + availability_slots + training_sessions; no student identity projection and no new persistence
     api_use_case: existing GET /instructors/{instructorId}/absences with explicit preview=1, from and to query parameters; existing PUT remains authoritative
     permission: existing AvailabilityScopeAuthorizer requireCreate tenant-scoped instructor access; no new grants or scope widening
     ui: resources/js/modules/CalendarTraining/InstructorAbsenceEditor.vue explicit per-interval preview with organization-local times and conflict labels
