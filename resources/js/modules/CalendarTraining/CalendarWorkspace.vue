@@ -10,6 +10,8 @@ import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
+import WeeklyTemplateEditor from './WeeklyTemplateEditor.vue'
+import InstructorAbsenceEditor from './InstructorAbsenceEditor.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 
@@ -109,6 +111,9 @@ const view = ref<CalendarView>('month')
 const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
+const weeklyTemplateBusy = ref(false)
+const absenceEditorBusy = ref(false)
+const availabilityOverlayVersion = ref(0)
 const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
@@ -486,6 +491,11 @@ function openInstructorLesson(date: Date, instructorId: string): void {
   customMeetingPlaceMode.value = false
   error.value = ''
   drawerOpen.value = true
+}
+
+function refreshAvailabilityContext(): void {
+  availabilityOverlayVersion.value++
+  void loadEvents()
 }
 
 async function loadCalendarContext(): Promise<boolean> {
@@ -1500,6 +1510,26 @@ function handleError(caught: unknown): void {
       @close="availabilityOpen = false"
     />
 
+    <details class="calendar-availability-operations">
+      <summary>Zarządzanie grafikami i nieobecnościami instruktorów</summary>
+      <p>Zmiany zapisują się w istniejącym grafiku instruktora. Zapis grafiku tygodniowego nie tworzy terminów ani nie publikuje ich kursantom. Nieobecność nie anuluje istniejących jazd.</p>
+      <WeeklyTemplateEditor
+        :instructors="activeStaff"
+        :vehicles="activeVehicles"
+        :locations="activeLocations"
+        :organization-timezone="organizationTimezone"
+        @busy="weeklyTemplateBusy = $event"
+        @changed="refreshAvailabilityContext"
+      />
+      <InstructorAbsenceEditor
+        :instructors="activeStaff"
+        :disabled="absenceEditorBusy || weeklyTemplateBusy"
+        :organization-timezone="organizationTimezone"
+        @busy="absenceEditorBusy = $event"
+        @changed="refreshAvailabilityContext"
+      />
+    </details>
+
     <div class="calendar-layout">
       <aside
         class="calendar-sidebar"
@@ -2278,6 +2308,7 @@ function handleError(caught: unknown): void {
               <span>Grafik tygodniowy</span>
             </header>
             <InstructorAvailabilityOverlay
+              :key="`${instructor.id}:${availabilityOverlayVersion}`"
               :instructor-id="person.id"
               :days="weekDays"
               :organization-timezone="organizationTimezone"
