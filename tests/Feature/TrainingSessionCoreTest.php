@@ -353,6 +353,10 @@ final class TrainingSessionCoreTest extends TestCase
             'course_enrollment_ids' => [$fixture['course']['id'], $secondCourse['id']],
         ]);
         $this->assertCount(2, $group['participants']);
+        $this->assertSame(3, DB::table('calendar_resource_claims')
+            ->where('organization_id', $fixture['actor']['organization_id'])
+            ->where('claim_owner_kind', 'group_training_session')
+            ->where('claim_owner_id', $group['id'])->count());
         try {
             DB::transaction(function () use ($group, $fixture): void {
                 DB::table('group_training_session_participants')->insert([
