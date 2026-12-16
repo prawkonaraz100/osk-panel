@@ -260,6 +260,32 @@ paths:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/CalendarEvent' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/day-plan.pdf:
+    get:
+      tags: [Calendar]
+      description: Downloads a complete read-only daily plan PDF for a civil date in the active organization's IANA timezone. The server applies the existing calendar visibility scopes and local-day DST boundaries.
+      operationId: calendarDailyPlanPdfDownload
+      x-requirement-id: calendar.day_plan_pdf.download
+      x-permission: calendar.view
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Organization-local civil date in YYYY-MM-DD format; client timezone and tenant overrides are not accepted.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Complete paginated PDF for the selected organization-local day
+          headers:
+            Cache-Control:
+              schema: { type: string, const: private, no-store }
+            Content-Disposition:
+              schema: { type: string }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /calendar/context:
     get:
       tags: [Calendar]
