@@ -402,3 +402,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/InstructorAbsenceEditor.vue explicit per-interval preview with organization-local times and conflict labels
     acceptance_test: Tests\\Feature\\AvailabilitySlotCoreTest::test_instructor_absence_conflict_preview_is_read_only_and_tenant_scoped
     status: IMPLEMENTED
+
+  - evidence: docs/280-calendar-bulk-driving-lesson-reschedule.md + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-reschedule
+    requirement: office operators can explicitly shift 2-20 planned practical lessons by 1-14 OSK-local days as one all-or-nothing operation while preserving local wall time, duration, course and learner identity
+    domain_data: training_sessions + course_enrollments + calendar_resource_claims + existing training-session lifecycle/audit records
+    api_use_case: calendar.driving_lessons.bulk_reschedule
+    permission: existing training_sessions.edit with each session's canonical organization/own-scope authorization; no new grant
+    ui: resources/js/modules/CalendarTraining/BulkDrivingLessonReschedulePanel.vue, integrated into CalendarWorkspace.vue; optional common replacement instructor/vehicle/location are explicitly selected by the operator
+    acceptance_test: Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_reschedule_moves_selected_lessons_atomically_and_preserves_their_courses + Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_reschedule_rolls_back_every_lesson_when_one_target_conflicts + tests/Browser/specs/resources-calendar.spec.js office bulk reschedule
+    status: IMPLEMENTED
