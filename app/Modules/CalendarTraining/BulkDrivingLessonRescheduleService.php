@@ -1,8 +1,8 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use Illuminate\\Support\\Facades\\DB;
+use Illuminate\Support\Facades\DB;
 
 final class BulkDrivingLessonRescheduleService
 {
