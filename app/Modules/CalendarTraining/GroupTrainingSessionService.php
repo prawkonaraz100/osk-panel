@@ -13,6 +13,25 @@ final class GroupTrainingSessionService
     public function __construct(private readonly TenantAuthorizer $tenants) {}
 
     /** @return list<array<string,mixed>> */
+    public function eligibleCourses(string $authSessionId): array
+    {
+        $membership = $this->tenants->activeMembershipForSession($authSessionId);
+        $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
+
+        return DB::table('course_enrollments as c')
+            ->join('students as s', function ($join): void {
+                $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
+            })
+            ->where('c.organization_id', $membership['organization_id'])
+            ->whereNull('c.completed_at')->whereNull('c.cancelled_at')
+            ->where('c.training_stage', '<>', 'training_completed')
+            ->select(['c.id', 'c.student_id', 'c.driving_category_code', 'c.training_type', 'c.training_stage',
+                's.first_name as student_first_name', 's.last_name as student_last_name'])
+            ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.id')->limit(500)->get()
+            ->map(static fn ($row): array => (array) $row)->all();
+    }
+
+    /** @return list<array<string,mixed>> */
     public function list(string $authSessionId): array
     {
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
