@@ -27,6 +27,11 @@ return new class extends Migration
         if (count($indexes) !== 4) {
             throw new LogicException('A14 group attendance required indexes are incomplete.');
         }
+
+        $trigger = DB::selectOne("SELECT COUNT(*) AS aggregate FROM pg_trigger WHERE tgname = 'group_training_attendance_events_immutable' AND NOT tgisinternal");
+        if ((int) ($trigger->aggregate ?? 0) !== 1) {
+            throw new LogicException('A14 append-only attendance history trigger is missing.');
+        }
     }
 
     public function down(): void
