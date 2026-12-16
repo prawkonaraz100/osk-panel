@@ -586,21 +586,23 @@ final class ResourcesCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         FoundationSchema::grant($actor['membership_id'], 'staff.archive', ['organization']);
-        $staff = $this->createStaff($actor);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
+        $staff = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
         $claimId = (string) Str::uuid7();
-        DB::table('calendar_resource_claims')->insert([
-            'id' => (string) Str::uuid7(),
-            'organization_id' => $actor['organization_id'],
-            'claim_owner_kind' => 'training_session',
-            'claim_owner_id' => $claimId,
-            'student_id' => (string) Str::uuid7(),
+        $start = now()->addDays(2)->utc();
+        $event = app(CalendarEventService::class)->create($actor['session_id'], [
+            'event_type' => 'general_event',
+            'name' => 'Zajęty termin',
+            'starts_at' => $start->toIso8601String(),
+            'ends_at' => $start->addHour()->toIso8601String(),
+            'student_id' => null,
             'instructor_id' => $staff['id'],
             'vehicle_id' => null,
             'location_id' => null,
-            'starts_at' => now()->addDays(2),
-            'ends_at' => now()->addDays(2)->addHour(),
-            'created_at' => now(),
-        ]);
+            'custom_meeting_place' => null,
+        ], (string) Str::uuid7());
+        $claimId = $event['id'];
 
         $response = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/staff/'.$staff['id'].'/archive-impact');
@@ -623,20 +625,22 @@ final class ResourcesCoreTest extends TestCase
         $other = FoundationSchema::actor();
         FoundationSchema::grant($actor['membership_id'], 'vehicles.archive', ['organization']);
         FoundationSchema::grant($other['membership_id'], 'vehicles.archive', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
+        $instructor = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
         $vehicle = $this->createVehicle($actor);
-        DB::table('calendar_resource_claims')->insert([
-            'id' => (string) Str::uuid7(),
-            'organization_id' => $actor['organization_id'],
-            'claim_owner_kind' => 'calendar_event',
-            'claim_owner_id' => (string) Str::uuid7(),
+        $start = now()->addDay()->utc();
+        app(CalendarEventService::class)->create($actor['session_id'], [
+            'event_type' => 'general_event',
+            'name' => 'Zajęty pojazd',
+            'starts_at' => $start->toIso8601String(),
+            'ends_at' => $start->addHour()->toIso8601String(),
             'student_id' => null,
-            'instructor_id' => null,
+            'instructor_id' => $instructor['id'],
             'vehicle_id' => $vehicle['id'],
             'location_id' => null,
-            'starts_at' => now()->addDays(1),
-            'ends_at' => now()->addDays(1)->addHour(),
-            'created_at' => now(),
-        ]);
+            'custom_meeting_place' => null,
+        ], (string) Str::uuid7());
 
         $allowed = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/vehicles/'.$vehicle['id'].'/archive-impact');
