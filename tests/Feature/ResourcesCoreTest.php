@@ -612,7 +612,7 @@ final class ResourcesCoreTest extends TestCase
             ->assertJsonPath('resource_id', $staff['id'])
             ->assertJsonPath('total', 1)
             ->assertJsonPath('truncated', false)
-            ->assertJsonPath('upcoming_claims.0.claim_kind', 'training_session')
+            ->assertJsonPath('upcoming_claims.0.claim_kind', 'calendar_event')
             ->assertJsonPath('upcoming_claims.0.claim_id', $claimId);
         $this->assertArrayNotHasKey('student_id', $response->json('upcoming_claims.0'));
         $this->assertSame(1, DB::table('calendar_resource_claims')->where('instructor_id', $staff['id'])->count());
