@@ -2461,6 +2461,48 @@ test('vehicle archive confirmation previews future lessons before preserving the
   expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
 })
 
+test('office bulk reschedule shifts selected planned lessons by OSK-local days and preserves duration and course', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'bulk-driving-lesson-reschedule')
+  const first = await createLesson(page, fixture, 'Jazda zbiorcza pierwsza', '10:00')
+  const second = await createLesson(page, fixture, 'Jazda zbiorcza druga', '12:00')
+
+  await page.getByTestId('open-bulk-reschedule').click()
+  const panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  await panel.getByRole('checkbox').nth(0).check()
+  await panel.getByRole('checkbox').nth(1).check()
+  await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+  let confirmation = ''
+  page.once('dialog', async dialog => {
+    confirmation = dialog.message()
+    await dialog.accept()
+  })
+
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(confirmation).toContain('Przesunąć 2 jazdy o 1 dni?')
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([first.source_id, second.source_id])
+  expect(body.updated.map(item => item.starts_at)).toEqual([
+    '2026-09-16T08:00:00+00:00',
+    '2026-09-16T10:00:00+00:00',
+  ])
+  expect(body.updated.every(item => item.version === 2 && item.course_enrollment_id === fixture.courseId)).toBeTruthy()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('Zbiorczo przeplanowano 2 jazdy. Grafik został odświeżony.', { exact: true })).toBeVisible()
+
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  const firstEvent = events.find(item => item.source_id === first.source_id)
+  const secondEvent = events.find(item => item.source_id === second.source_id)
+  expect(firstEvent.status).toBe('planned')
+  expect(secondEvent.status).toBe('planned')
+  expect(new Date(firstEvent.starts_at).toISOString()).toBe('2026-09-16T08:00:00.000Z')
+  expect(new Date(secondEvent.starts_at).toISOString()).toBe('2026-09-16T10:00:00.000Z')
+})
+
 test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-instructor-compare')
   const secondInstructor = await createInstructor(page, fixture.location, 'calendar-instructor-compare-second')
