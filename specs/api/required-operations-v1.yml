@@ -169,6 +169,7 @@ operations:
     - { id: calendar.driving_schedule_proposals.accept, method: POST, path: /calendar/driving-schedule-proposals/accept }
     - { id: calendar.driving_lessons.get, method: GET, path: '/calendar/driving-lessons/{sessionId}' }
     - { id: calendar.context.read, method: GET, path: /calendar/context }
+    - { id: calendar.day_plan_pdf.download, method: GET, path: /calendar/day-plan.pdf }
     - { id: calendar.events.list, method: GET, path: /calendar/events }
     - { id: calendar.events.create, method: POST, path: /calendar/events }
     - { id: calendar.events.get, method: GET, path: '/calendar/events/{eventId}' }
