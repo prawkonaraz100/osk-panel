@@ -143,9 +143,9 @@ final class CalendarDailyPlanPdfService
 
     private function formatRegistrationNumber(string $value): string
     {
-        $normalized = (string) preg_replace('/\\s+/', '', trim($value));
+        $normalized = (string) preg_replace('/\s+/', '', trim($value));
 
-        return (string) preg_replace('/^([A-Z]{1,3})(?=\\d)/i', '$1 ', $normalized);
+        return (string) preg_replace('/^([A-Z]{1,3})(?=\d)/i', '$1 ', $normalized);
     }
 
     /**
