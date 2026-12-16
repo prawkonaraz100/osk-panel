@@ -353,6 +353,18 @@ final class TrainingSessionCoreTest extends TestCase
             'course_enrollment_ids' => [$fixture['course']['id'], $secondCourse['id']],
         ]);
         $this->assertCount(2, $group['participants']);
+        $this->expectException(QueryException::class);
+        DB::table('group_training_session_participants')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => (string) Str::uuid7(),
+            'group_training_session_id' => $group['id'],
+            'course_enrollment_id' => $fixture['course']['id'],
+            'attendance_status' => 'pending',
+            'credited_minutes' => 0,
+            'version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         foreach ($group['participants'] as $participant) {
             $groups->attendance($fixture['actor']['session_id'], $group['id'], $participant['id'], 'present', 'Lista obecności', false);
         }
@@ -399,7 +411,8 @@ CREATE TABLE group_training_session_participants (
     FOREIGN KEY (organization_id, group_training_session_id) REFERENCES group_training_sessions (organization_id, id),
     FOREIGN KEY (organization_id, course_enrollment_id) REFERENCES course_enrollments (organization_id, id),
     UNIQUE (organization_id, id),
-    UNIQUE (group_training_session_id, course_enrollment_id)
+    UNIQUE (group_training_session_id, course_enrollment_id),
+    UNIQUE (organization_id, group_training_session_id, course_enrollment_id)
 )
 SQL);
         DB::statement(<<<'SQL'
