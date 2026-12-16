@@ -337,6 +337,23 @@ final class RegistrationService
             }
         }
 
+        $excludedGroups = $owner['registration_excludes_groups'] ?? [];
+        if (! is_array($excludedGroups)) {
+            throw new LogicException('Owner registration group exclusions must be a list.');
+        }
+        $excludedGroupPermissions = [];
+        foreach ($excludedGroups as $excludedGroup) {
+            if (! is_string($excludedGroup) || ! isset($permissionGroups[$excludedGroup]) || ! is_array($permissionGroups[$excludedGroup])) {
+                throw new LogicException('Owner registration group exclusion must reference a known permission group.');
+            }
+            foreach ($permissionGroups[$excludedGroup] as $excludedGroupPermission) {
+                if (! is_string($excludedGroupPermission) || $excludedGroupPermission === '') {
+                    throw new LogicException('Owner registration group must contain non-empty permission codes.');
+                }
+                $excludedGroupPermissions[] = $excludedGroupPermission;
+            }
+        }
+
         /** @var list<string> $permissionCodes */
         $permissionCodes = [];
         foreach ($permissionGroups as $codes) {
@@ -355,8 +372,7 @@ final class RegistrationService
         sort($permissionCodes);
 
         foreach ($permissionCodes as $permissionCode) {
-            // Sales CRM and owner-cockpit read domains require explicit activation.
-            if (in_array($permissionCode, $permissionGroups['sales_crm'] ?? [], true)
+            if (in_array($permissionCode, $excludedGroupPermissions, true)
                 || in_array($permissionCode, $excludedPermissions, true)) {
                 continue;
             }
