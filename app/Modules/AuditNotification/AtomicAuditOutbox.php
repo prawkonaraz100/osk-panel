@@ -238,17 +238,29 @@ final class AtomicAuditOutbox
     }
 
     /** @param array<array-key, mixed> $payload */
+    private function isSensitiveAuditName(string $name): bool
+    {
+        $normalized = strtolower($name);
+
+        // This is a field-name marker only; no PESEL value is ever stored in the audit payload.
+        if ($normalized === 'pesel_changed') {
+            return false;
+        }
+
+        foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
+            if (str_contains($normalized, $forbidden)) {
+                return true;
+            }
+        }
+
+        return preg_match('/(^|_)(url|content|bytes|file|blob|raw|base64)(_|$)/', $normalized) === 1;
+    }
+
+    /** @param array<array-key, mixed> $payload */
     private function assertNoSensitiveKeys(array $payload): void
     {
         foreach ($payload as $key => $value) {
-            $normalized = strtolower((string) $key);
-            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
-                if (str_contains($normalized, $forbidden)) {
-                    throw new LogicException('Sensitive audit payload key rejected.');
-                }
-            }
-
-            if (preg_match('/(^|_)(url|content|bytes|file|blob|raw|base64)(_|$)/', $normalized)) {
+            if ($this->isSensitiveAuditName((string) $key)) {
                 throw new LogicException('Sensitive audit payload key rejected.');
             }
 
@@ -260,14 +272,11 @@ final class AtomicAuditOutbox
 
     private function assertSafeMetadataName(string $name): void
     {
-        foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
-            if (str_contains($name, $forbidden)) {
-                throw new LogicException('Sensitive audit payload key rejected.');
-            }
+        if ($this->isSensitiveAuditName($name)) {
+            throw new LogicException('Sensitive audit payload key rejected.');
         }
 
-        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name)
-            || preg_match('/(^|_)(url|content|bytes|file|blob|raw|base64)(_|$)/', $name)) {
+        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name)) {
             throw new LogicException('Audit metadata must contain only safe field or scope names.');
         }
     }
