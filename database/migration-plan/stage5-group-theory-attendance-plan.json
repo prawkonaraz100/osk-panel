@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "extension_id": "group_theory_attendance_v1",
+  "source": {
+    "authority_path": "specs/database/group-theory-attendance.yml",
+    "authority_git_blob": "c67f51369796db935af942d48fa4f8dc0cfecaab"
+  },
+  "phase_order": ["preflight", "expand", "validate"],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "A14-TBL-GROUP-TRAINING",
+      "type": "tenant_tables_and_ledger_extension",
+      "object_name": "group_training_sessions,group_training_session_participants,group_training_attendance_events,training_hour_ledger_entries.group_training_session_id",
+      "phases": ["preflight", "expand", "validate"],
+      "restart_classification": "manual_review"
+    }
+  ]
+}

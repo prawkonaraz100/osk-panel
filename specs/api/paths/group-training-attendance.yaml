@@ -1,0 +1,119 @@
+paths:
+  /group-training-attendance/courses:
+    get:
+      tags: [Training]
+      operationId: groupTrainingEligibleCoursesList
+      x-requirement-id: group_training_attendance.courses
+      x-permission: group_training_sessions.view
+      responses:
+        '200': { description: Active courses in the current organization eligible for group theory sessions }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /group-training-sessions:
+    get:
+      tags: [Training]
+      operationId: groupTrainingSessionsList
+      x-requirement-id: group_training_sessions.list
+      x-permission: group_training_sessions.view
+      responses:
+        '200': { description: Recent organization-scoped group theory sessions }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [Training]
+      operationId: groupTrainingSessionsCreate
+      x-requirement-id: group_training_sessions.create
+      x-permission: group_training_sessions.create
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [starts_at, ends_at, instructor_id, course_enrollment_ids]
+              properties:
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                instructor_id: { type: string, format: uuid }
+                course_enrollment_ids: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '201': { description: Shared theory session with tenant-scoped participants }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /group-training-sessions/{groupSessionId}:
+    get:
+      tags: [Training]
+      operationId: groupTrainingSessionsGet
+      x-requirement-id: group_training_sessions.get
+      x-permission: group_training_sessions.view
+      parameters:
+        - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      responses:
+        '200': { description: Group session and per-course attendance state }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /group-training-sessions/{groupSessionId}/participants/{participantId}/attendance:
+    put:
+      tags: [Training]
+      operationId: groupTrainingAttendanceRecord
+      x-requirement-id: group_training_attendance.record
+      x-permission: group_training_sessions.attendance
+      parameters:
+        - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: participantId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [present, absent, excused] }
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        '200': { description: Updated participant attendance }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /group-training-sessions/{groupSessionId}/participants/{participantId}/attendance-corrections:
+    post:
+      tags: [Training]
+      operationId: groupTrainingAttendanceCorrect
+      x-requirement-id: group_training_attendance.correct
+      x-permission: group_training_sessions.correct_attendance
+      parameters:
+        - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: participantId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, reason]
+              properties:
+                status: { type: string, enum: [present, absent, excused] }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Corrected attendance with append-only history }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /group-training-sessions/{groupSessionId}/complete:
+    post:
+      tags: [Training]
+      operationId: groupTrainingSessionsComplete
+      x-requirement-id: group_training_sessions.complete
+      x-permission: group_training_sessions.attendance
+      parameters:
+        - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Completed session and idempotent participant credits }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /group-training-attendance/debt:
+    get:
+      tags: [Training]
+      operationId: groupTrainingAttendanceDebt
+      x-requirement-id: group_training_attendance.debt
+      x-permission: group_training_sessions.view_debt
+      responses:
+        '200': { description: Per-course required, credited and outstanding theory minutes }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

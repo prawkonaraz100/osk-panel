@@ -129,6 +129,14 @@ paths:
   /formal-training-documents/{documentId}/delivery-events: { $ref: './paths/formal-documents.yaml#/paths/~1formal-training-documents~1{documentId}~1delivery-events' }
   /formal-training-documents/{documentId}/file: { $ref: './paths/formal-documents.yaml#/paths/~1formal-training-documents~1{documentId}~1file' }
 
+  /group-training-attendance/courses: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-attendance~1courses' }
+  /group-training-sessions: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions' }
+  /group-training-sessions/{groupSessionId}: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions~1{groupSessionId}' }
+  /group-training-sessions/{groupSessionId}/participants/{participantId}/attendance: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions~1{groupSessionId}~1participants~1{participantId}~1attendance' }
+  /group-training-sessions/{groupSessionId}/participants/{participantId}/attendance-corrections: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions~1{groupSessionId}~1participants~1{participantId}~1attendance-corrections' }
+  /group-training-sessions/{groupSessionId}/complete: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-sessions~1{groupSessionId}~1complete' }
+  /group-training-attendance/debt: { $ref: './paths/group-training-attendance.yaml#/paths/~1group-training-attendance~1debt' }
+
   /course-enrollments/{courseEnrollmentId}/pkk: { $ref: './paths/pkk-calendar.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}~1pkk' }
   /course-enrollments/{courseEnrollmentId}/pkk/fetch: { $ref: './paths/pkk-calendar.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}~1pkk~1fetch' }
   /course-enrollments/{courseEnrollmentId}/pkk/update-and-return: { $ref: './paths/pkk-calendar.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}~1pkk~1update-and-return' }
@@ -281,6 +289,7 @@ x-contract-files:
     - ./paths/auth-organization.yaml
     - ./paths/students-courses.yaml
     - ./paths/formal-documents.yaml
+    - ./paths/group-training-attendance.yaml
     - ./paths/pkk-calendar.yaml
     - ./paths/learner-booking.yaml
     - ./paths/calendar-internal-waitlist.yaml

@@ -17,6 +17,45 @@ use LogicException;
 final class TriggerWriteFence
 {
     /**
+     * Replace an explicitly reviewed guard contract inside a controlled migration.
+     * The surrounding migration transaction keeps the old guard active until the
+     * exact replacement function and trigger have been installed.
+     *
+     * @param  list<array{
+     *   name: string,
+     *   body: string,
+     *   triggers: list<array{
+     *     table: string,
+     *     timing: 'BEFORE'|'AFTER',
+     *     events: list<'INSERT'|'UPDATE'|'DELETE'>,
+     *     constraint?: bool,
+     *     deferrable?: bool,
+     *     initially_deferred?: bool,
+     *     when?: string|null
+     *   }>
+     * }>  $guards
+     */
+    public static function replaceReviewed(string $nodeId, array $guards): void
+    {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            throw new LogicException($nodeId.' reviewed trigger replacement requires PostgreSQL.');
+        }
+
+        foreach ($guards as $guard) {
+            $functionName = self::functionName($guard['name']);
+            foreach ($guard['triggers'] as $trigger) {
+                $events = array_values(array_unique($trigger['events']));
+                sort($events);
+                $triggerName = self::triggerName($guard['name'], $trigger, $events);
+                $table = DB::connection()->getQueryGrammar()->wrapTable($trigger['table']);
+                DB::statement('DROP TRIGGER IF EXISTS '.self::quoteIdentifier($triggerName).' ON '.$table);
+            }
+            DB::statement('DROP FUNCTION IF EXISTS '.self::quoteIdentifier($functionName).'()');
+            self::installGuard($nodeId, $guard);
+        }
+    }
+
+    /**
      * @param  list<array{
      *   name: string,
      *   body: string,

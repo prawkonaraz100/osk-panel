@@ -450,15 +450,25 @@ operations:
       type: invariant
       requirement: formal_financial_pkk_exam_license_role_changes_create_immutable_audit_records_without_plaintext_secrets
 
+  group_theory_attendance:
+    - { id: group_training_attendance.courses, method: GET, path: /group-training-attendance/courses }
+    - { id: group_training_sessions.list, method: GET, path: /group-training-sessions }
+    - { id: group_training_sessions.create, method: POST, path: /group-training-sessions }
+    - { id: group_training_sessions.get, method: GET, path: '/group-training-sessions/{groupSessionId}' }
+    - { id: group_training_attendance.record, method: PUT, path: '/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance' }
+    - { id: group_training_attendance.correct, method: POST, path: '/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance-corrections' }
+    - { id: group_training_sessions.complete, method: POST, path: '/group-training-sessions/{groupSessionId}/complete' }
+    - { id: group_training_attendance.debt, method: GET, path: /group-training-attendance/debt }
+
 coverage_status:
   stage3_contract_gate: PASS
   frozen_at: 2026-12-14
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 243
-  unique_openapi_path_method_operations_required: 229
+  http_requirement_rows: 251
+  unique_openapi_path_method_operations_required: 237
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 242
+  direct_and_shared_http_requirements_with_operationId_mapping: 250
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
@@ -485,6 +495,7 @@ coverage_status:
     - specs/api/paths/auth-organization.yaml
     - specs/api/paths/students-courses.yaml
     - specs/api/paths/formal-documents.yaml
+    - specs/api/paths/group-training-attendance.yaml
     - specs/api/paths/pkk-calendar.yaml
     - specs/api/paths/learner-booking.yaml
     - specs/api/paths/calendar-internal-waitlist.yaml

@@ -48,6 +48,35 @@ final class ScheduleClaimService
         $this->release($organizationId, 'training_session', $trainingSessionId);
     }
 
+    /** @param list<string> $studentIds */
+    public function replaceForGroupTrainingSession(
+        string $organizationId,
+        string $groupTrainingSessionId,
+        string $instructorId,
+        array $studentIds,
+        string $startsAt,
+        string $endsAt,
+    ): void {
+        $desired = [['kind' => 'instructor', 'id' => $instructorId]];
+        foreach (array_values(array_unique($studentIds)) as $studentId) {
+            $desired[] = ['kind' => 'student', 'id' => $studentId];
+        }
+
+        $this->replace(
+            $organizationId,
+            'group_training_session',
+            $groupTrainingSessionId,
+            $desired,
+            $startsAt,
+            $endsAt,
+        );
+    }
+
+    public function releaseGroupTrainingSession(string $organizationId, string $groupTrainingSessionId): void
+    {
+        $this->release($organizationId, 'group_training_session', $groupTrainingSessionId);
+    }
+
     public function replaceForCalendarEvent(
         string $organizationId,
         string $eventId,

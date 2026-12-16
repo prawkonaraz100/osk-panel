@@ -1,0 +1,30 @@
+module: GroupTheoryAttendance
+status: IMPLEMENTED
+authority:
+  requirement: A group theory session is one shared scheduled event with independently enrolled course participants and independently credited minutes.
+  rollout: disabled_by_default
+  permissions:
+    - group_training_sessions.view
+    - group_training_sessions.create
+    - group_training_sessions.attendance
+    - group_training_sessions.correct_attendance
+    - group_training_sessions.view_debt
+  default_grants: none
+invariants:
+  - Every group session and participant is organization-scoped.
+  - A participant references one course enrollment in the same organization.
+  - A participant can occur only once in a group session.
+  - Group attendance never inserts multiple training_session_attendance rows for one individual training session.
+  - A credited group attendance produces at most one base ledger credit per group session and course enrollment.
+  - Attendance corrections are append-only and preserve the original attendance decision.
+  - Individual training sessions and their ledger source remain unchanged.
+  - Group sessions reserve the instructor and each participant under one shared resource-claim owner.
+  - Group resource claims permit the group_training_session owner kind while retaining exactly one non-null resource and the canonical owner guard.
+  - Group session and resource-claim timestamps persist as identical timezone-aware instants.
+  - A planned group session has exactly one instructor claim and one student claim per participant, enforced by a deferred PostgreSQL final-state guard.
+  - Completed or cancelled group sessions have zero resource claims; attendance corrections never reacquire schedule claims.
+  - Group ledger credits are limited to one base credit per participant and group session; the ledger net must equal the participant's credited minutes.
+  - Group ledger credits are created only for present attendance and must match the group's theory duration.
+  - Group corrections and reversals retain the same organization, course enrollment, group session and theory part as their source entry.
+  - Group ledger entries use group_training_session_id only and never masquerade as individual training-session credits.
+  - Planned or cancelled group sessions have no ledger entries; completed sessions require fully marked attendance and a consistent append-only ledger.

@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 
 function responseFor(page, path, method = 'GET') {
@@ -152,8 +155,16 @@ async function createStudentCourse(page, instructor, surname, courseStart) {
   return { studentId, courseId: courses[0].id }
 }
 
+const browserTestRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+function grantGroupAttendance(email) {
+  const fixture = resolve(browserTestRoot, 'group-attendance-fixture.php')
+  const result = execFileSync('php', [fixture, email], { cwd: browserTestRoot, encoding: 'utf8' })
+  expect(result.trim()).toBe('BROWSER_GROUP_ATTENDANCE_GRANTS=PASS')
+}
+
 async function calendarFixture(page, name, secondStudent = false) {
-  await registerOwner(page, name)
+  const email = await registerOwner(page, name)
   const location = await createLocation(page)
   const instructor = await createInstructor(page, location, name)
   const vehicle = await createVehicle(page, location)
@@ -164,7 +175,7 @@ async function calendarFixture(page, name, secondStudent = false) {
   const pending = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz')
   expect((await pending).status()).toBe(200)
-  return { location, instructor, vehicle, ...student, other }
+  return { location, instructor, vehicle, ...student, other, email }
 }
 
 async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
@@ -2533,4 +2544,101 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
+})
+
+test('group theory attendance credits every course once and preserves correction history', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'groupattendance', true)
+  grantGroupAttendance(fixture.email)
+  expect(fixture.other).not.toBeNull()
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+
+  const created = await page.request.post('/api/v1/group-training-sessions', {
+    headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-TOKEN': csrf },
+    data: {
+      starts_at: '2026-09-16T10:00:00+02:00',
+      ends_at: '2026-09-16T11:00:00+02:00',
+      instructor_id: fixture.instructor.id,
+      course_enrollment_ids: [fixture.courseId, fixture.other.courseId],
+    },
+  })
+  expect(created.status()).toBe(201)
+  const group = await created.json()
+  expect(group.participants).toHaveLength(2)
+
+  for (const participant of group.participants) {
+    const marked = await page.request.put(
+      '/api/v1/group-training-sessions/' + group.id + '/participants/' + participant.id + '/attendance',
+      { headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-TOKEN': csrf }, data: { status: 'present', reason: 'Obecny na teorii' } },
+    )
+    expect(marked.status()).toBe(200)
+  }
+
+  const completed = await page.request.post('/api/v1/group-training-sessions/' + group.id + '/complete', { headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-TOKEN': csrf }, data: {} })
+  expect(completed.status()).toBe(200)
+
+  const correctedParticipant = group.participants[0]
+  const corrected = await page.request.post(
+    '/api/v1/group-training-sessions/' + group.id + '/participants/' + correctedParticipant.id + '/attendance-corrections',
+    { headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-TOKEN': csrf }, data: { status: 'absent', reason: 'Korekta podpisanej listy obecności' } },
+  )
+  expect(corrected.status()).toBe(200)
+  const refreshed = await corrected.json()
+  expect(refreshed.attendance_history).toHaveLength(3)
+  expect(refreshed.attendance_history.at(-1)).toMatchObject({
+    event_type: 'corrected',
+    previous_status: 'present',
+    new_status: 'absent',
+  })
+
+  const debt = await page.request.get('/api/v1/group-training-attendance/debt')
+  expect(debt.status()).toBe(200)
+  const balances = await debt.json()
+  const first = balances.find(row => row.course_enrollment_id === fixture.courseId)
+  const second = balances.find(row => row.course_enrollment_id === fixture.other.courseId)
+  expect(first.outstanding_minutes).toBeGreaterThan(second.outstanding_minutes)
+})
+
+test('group theory attendance workspace creates, marks, completes and corrects a group session', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'groupattendanceui', true)
+  grantGroupAttendance(fixture.email)
+  await page.goto('/kursanci/' + fixture.studentId)
+  await page.getByRole('tab', { name: 'Sesje teorii' }).click()
+  const panel = page.getByTestId('group-theory-attendance')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Utwórz sesję grupową' }).click()
+  const checkboxes = panel.locator('input[type="checkbox"]')
+  await expect(checkboxes).toHaveCount(2)
+  await checkboxes.nth(0).check()
+  await checkboxes.nth(1).check()
+  await panel.locator('select').nth(0).selectOption(fixture.instructor.id)
+  await panel.locator('input[type="datetime-local"]').nth(0).fill('2026-09-16T10:00')
+  await panel.locator('input[type="datetime-local"]').nth(1).fill('2026-09-16T11:00')
+  await panel.getByRole('button', { name: 'Zapisz sesję' }).click()
+  await expect(panel.locator('.participant-list li')).toHaveCount(2)
+  await panel.getByRole('button', { name: 'Oznacz wszystkich obecnych' }).click()
+  await expect(panel.locator('.participant-list')).not.toContainText('Nieoznaczona')
+  await panel.getByRole('button', { name: 'Zakończ i nalicz minuty' }).click()
+  await expect(panel.getByText('Zakończono sesję i rozliczono obecnych kursantów.')).toBeVisible()
+  await panel.locator('form select').nth(0).selectOption({ index: 1 })
+  await panel.locator('form select').nth(1).selectOption('absent')
+  await panel.locator('form input').fill('Korekta podpisanej listy obecności')
+  await panel.getByRole('button', { name: 'Zapisz korektę' }).click()
+  const attendanceHistory = panel.locator('details')
+  await expect(attendanceHistory.locator('summary')).toContainText('Historia korekt i obecności (3)')
+  await attendanceHistory.locator('summary').click()
+  await expect(attendanceHistory.locator('li')).toHaveCount(3)
+  await expect(attendanceHistory.getByText(/Korekta podpisanej listy obecności/)).toBeVisible()
+})
+
+test('group theory attendance remains default-deny until explicitly granted to the organization', async ({ page }) => {
+  await registerOwner(page, 'group-attendance-default-deny')
+  const location = await createLocation(page)
+  const instructor = await createInstructor(page, location, 'group-attendance-default-deny')
+  await createStudentCourse(page, instructor, 'BezGrupowychUprawnien')
+  const student = await createStudentCourse(page, instructor, 'DrugiBezGrupowychUprawnien')
+  await page.goto('/kursanci/' + student.studentId)
+  await page.getByRole('tab', { name: 'Sesje teorii' }).click()
+  await expect(page.getByTestId('group-theory-attendance')).toHaveCount(0)
+  const response = await page.request.get('/api/v1/group-training-attendance/courses', { headers: { Accept: 'application/json' } })
+  expect(response.status()).toBe(403)
 })

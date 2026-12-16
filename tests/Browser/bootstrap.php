@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
@@ -143,6 +144,21 @@ try {
         }
     }
 
+    // A14 group attendance uses its own explicit Stage-5 migration plan.
+    // Apply it only to this empty, isolated browser database; default Laravel
+    // migration discovery must never execute these migrations implicitly.
+    $groupAttendancePlan = app(Stage5GroupTheoryAttendanceMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:group-theory-attendance:controlled', [
+            '--plan' => $groupAttendancePlan->identity(),
+            '--execution' => $groupAttendancePlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser group attendance schema migration failed: '.Artisan::output());
+        }
+    }
+
     // CRM browser tests need the real controlled schema, only in this isolated database.
     $salesPlan = app(Stage5SalesCrmLeadsMigrationPlan::class);
     foreach (['preflight', 'expand', 'validate'] as $phase) {
@@ -168,6 +184,10 @@ try {
         'sales_leads' => Schema::hasTable('sales_leads'),
         'sales_lead_tasks' => Schema::hasTable('sales_lead_tasks'),
         'sales_lead_lifecycle_events' => Schema::hasTable('sales_lead_lifecycle_events'),
+        'group_training_sessions' => Schema::hasTable('group_training_sessions'),
+        'group_training_session_participants' => Schema::hasTable('group_training_session_participants'),
+        'group_training_attendance_events' => Schema::hasTable('group_training_attendance_events'),
+        'training_hour_ledger_entries.group_training_session_id' => Schema::hasColumn('training_hour_ledger_entries', 'group_training_session_id'),
     ] as $object => $present) {
         if ($present === false) {
             throw new RuntimeException('Browser learner schema assertion failed: '.$object.' is missing after controlled migrations.');

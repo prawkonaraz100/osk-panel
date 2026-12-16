@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
+import GroupTheoryAttendancePanel from './GroupTheoryAttendancePanel.vue'
 import { zonedInstant } from './warsawTime'
 
 type CourseOption = {
@@ -198,7 +199,13 @@ function statusLabel(status: string): string {
     <p v-if="!courses.length">
       Brak przypisanego kursu.
     </p>
-    <template v-else>
+    <GroupTheoryAttendancePanel
+      :instructors="instructors"
+      :archived="false"
+      :organization-timezone="organizationTimezone"
+      :timezone-ready="timezoneReady"
+    />
+    <template v-if="courses.length">
       <label class="course-picker">
         Kurs
         <select
