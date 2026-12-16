@@ -12,7 +12,7 @@ return new class extends Migration
         ControlledMigrationContext::assertActive('expand', 'A14-TBL-GROUP-TRAINING');
 
         if (DB::connection()->getDriverName() !== 'pgsql') {
-            throw new \\LogicException('A14-TBL-GROUP-TRAINING requires PostgreSQL.');
+            throw new \LogicException('A14-TBL-GROUP-TRAINING requires PostgreSQL.');
         }
 
         foreach ([
@@ -21,7 +21,7 @@ return new class extends Migration
             'training_hour_ledger_entries',
         ] as $table) {
             if (! Schema::hasTable($table)) {
-                throw new \\LogicException("A14-TBL-GROUP-TRAINING prerequisite {$table} is missing.");
+                throw new \LogicException("A14-TBL-GROUP-TRAINING prerequisite {$table} is missing.");
             }
         }
 
@@ -206,13 +206,13 @@ SQL);
             'group_training_attendance_events',
         ] as $table) {
             if (! Schema::hasTable($table)) {
-                throw new \\LogicException("A14-TBL-GROUP-TRAINING postcondition failed for {$table}.");
+                throw new \LogicException("A14-TBL-GROUP-TRAINING postcondition failed for {$table}.");
             }
         }
     }
 
     public function down(): void
     {
-        throw new \\LogicException('Automatic destructive down is forbidden for A14 group attendance.');
+        throw new \LogicException('Automatic destructive down is forbidden for A14 group attendance.');
     }
 };
