@@ -794,7 +794,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   const studentCreated = responseFor(page, '/api/v1/students', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   expect((await studentCreated).status()).toBe(201)
-  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
 
   await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
@@ -813,37 +813,60 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   expect(initialTag).toBe('"v1"')
 
   const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
-  const recognize = await page.evaluate(async ({ courseId, csrf, initialTag }) => {
+  const recognitionIdempotencyKey = randomBytes(18).toString('hex')
+  const recognize = await page.evaluate(async ({ courseId, csrf, initialTag, idempotencyKey }) => {
+    const payload = {
+      training_part: 'theory',
+      recognized_minutes: 90,
+      source_school_reference: 'OSK-TRANSFER-2026-14',
+      evidence_reference: 'TRANSFER-DOCUMENT-14',
+      reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
+    }
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': csrf,
+      'Idempotency-Key': idempotencyKey,
+      'If-Match': initialTag,
+    }
     const response = await fetch('/api/v1/course-enrollments/' + courseId + '/recognized-external-training', {
       method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': csrf,
-        'X-Request-Id': crypto.randomUUID(),
-        'Idempotency-Key': crypto.randomUUID(),
-        'If-Match': initialTag,
-      },
-      body: JSON.stringify({
-        training_part: 'theory',
-        recognized_minutes: 90,
-        source_school_reference: 'OSK-TRANSFER-2026-14',
-        evidence_reference: 'TRANSFER-DOCUMENT-14',
-        reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
-          }),
+      headers: { ...headers, 'X-Request-Id': crypto.randomUUID() },
+      body: JSON.stringify(payload),
     })
-    return { status: response.status, tag: response.headers.get('etag'), data: await response.json() }
-  }, { courseId, csrf, initialTag })
+    const data = await response.json()
+    const replay = await fetch('/api/v1/course-enrollments/' + courseId + '/recognized-external-training', {
+      method: 'POST',
+      headers: { ...headers, 'X-Request-Id': crypto.randomUUID() },
+      body: JSON.stringify(payload),
+    })
+    return {
+      status: response.status,
+      data,
+      requestPayload: payload,
+      replayStatus: replay.status,
+      replayData: await replay.json(),
+    }
+  }, { courseId, csrf, initialTag, idempotencyKey: recognitionIdempotencyKey })
   expect(recognize.status).toBe(201)
-  expect(recognize.tag).toBe('"v2"')
+  expect(recognize.requestPayload).toMatchObject({
+    training_part: 'theory',
+    recognized_minutes: 90,
+    reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
+  })
   expect(recognize.data).toMatchObject({
     training_part: 'theory',
     recognized_minutes: 90,
     source_school_reference: 'OSK-TRANSFER-2026-14',
     evidence_reference: 'TRANSFER-DOCUMENT-14',
-    reason: 'Udokumentowane wcześniejsze szkolenie teoretyczne',
     revoked_at: null,
   })
+  expect(recognize.replayStatus).toBe(201)
+  expect(recognize.replayData).toEqual(recognize.data)
+
+  const courseAfterRecognition = await page.request.get(coursePath, { headers: { Accept: 'application/json' } })
+  expect(courseAfterRecognition.status()).toBe(200)
+  expect(courseAfterRecognition.headers()['etag']).toBe('"v2"')
 
   const recognized = await page.request.get(coursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
   expect(recognized.status()).toBe(200)
@@ -856,31 +879,50 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
     totals: { theory_minutes: 90, practical_minutes: 0 },
   })
 
-  const revoke = await page.evaluate(async ({ courseId, recordId, csrf }) => {
+  const revocationIdempotencyKey = randomBytes(18).toString('hex')
+  const revoke = await page.evaluate(async ({ courseId, recordId, csrf, idempotencyKey }) => {
     const current = await fetch('/api/v1/course-enrollments/' + courseId, { headers: { Accept: 'application/json' } })
     const tag = current.headers.get('etag')
+    const payload = { reason: 'Wycofanie uznania po weryfikacji dokumentu' }
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': csrf,
+      'If-Match': tag,
+      'Idempotency-Key': idempotencyKey,
+    }
     const response = await fetch('/api/v1/course-enrollments/' + courseId + '/recognized-external-training/' + recordId + '/revoke', {
       method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': csrf,
-        'X-Request-Id': crypto.randomUUID(),
-        'Idempotency-Key': crypto.randomUUID(),
-        'If-Match': tag,
-      },
-      body: JSON.stringify({ reason: 'Wycofanie uznania po weryfikacji dokumentu' }),
+      headers: { ...headers, 'X-Request-Id': crypto.randomUUID() },
+      body: JSON.stringify(payload),
     })
-    return { status: response.status, tag: response.headers.get('etag'), data: await response.json() }
-  }, { courseId, recordId: recognize.data.id, csrf })
+    const data = await response.json()
+    const replay = await fetch('/api/v1/course-enrollments/' + courseId + '/recognized-external-training/' + recordId + '/revoke', {
+      method: 'POST',
+      headers: { ...headers, 'X-Request-Id': crypto.randomUUID() },
+      body: JSON.stringify(payload),
+    })
+    return {
+      status: response.status,
+      data,
+      requestPayload: payload,
+      replayStatus: replay.status,
+      replayData: await replay.json(),
+    }
+  }, { courseId, recordId: recognize.data.id, csrf, idempotencyKey: revocationIdempotencyKey })
   expect(revoke.status).toBe(200)
-  expect(revoke.tag).toBe('"v3"')
+  expect(revoke.requestPayload).toEqual({ reason: 'Wycofanie uznania po weryfikacji dokumentu' })
   expect(revoke.data).toMatchObject({
     id: recognize.data.id,
     recognized_minutes: 90,
     revoked_at: expect.any(String),
   })
+  expect(revoke.replayStatus).toBe(200)
+  expect(revoke.replayData).toEqual(revoke.data)
 
+  const courseAfterRevocation = await page.request.get(coursePath, { headers: { Accept: 'application/json' } })
+  expect(courseAfterRevocation.status()).toBe(200)
+  expect(courseAfterRevocation.headers()['etag']).toBe('"v3"')
   const hoursAfterRevocation = await page.request.get(coursePath + '/training-hours', { headers: { Accept: 'application/json' } })
   expect(hoursAfterRevocation.status()).toBe(200)
   expect(await hoursAfterRevocation.json()).toMatchObject({
