@@ -6,7 +6,7 @@ import { localMinute, zonedInstant } from './warsawTime'
 type Interval = { starts_at: string; ends_at: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 type Draft = { start: string; end: string; original?: Interval }
-type Conflict = { kind: string; id: string; starts_at: string; ends_at: string; status: string | null; student_name: string | null }
+type Conflict = { kind: string; id: string; starts_at: string; ends_at: string; status: string | null }
 
 const props = defineProps<{ instructors: Instructor[]; disabled: boolean; organizationTimezone: string; initialInstructorId?: string | null }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
@@ -64,6 +64,7 @@ async function load(): Promise<void> {
 function clearPreview(): void {
   conflicts.value = []
   previewKey.value = ''
+  notice.value = ''
 }
 async function previewConflicts(row: Draft, index: number): Promise<void> {
   const from = instant(row.start, row.original?.starts_at)
@@ -235,7 +236,6 @@ async function save(): Promise<void> {
           <ul v-else>
             <li v-for="item in conflicts" :key="item.kind + ':' + item.id">
               <strong>{{ conflictLabel(item.kind) }}</strong>
-              <span v-if="item.student_name"> — {{ item.student_name }}</span>
               <span> · {{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(item.starts_at)) }}–{{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(item.ends_at)) }}</span>
               <span v-if="item.status"> · {{ item.status }}</span>
             </li>
