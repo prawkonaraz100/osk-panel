@@ -26,7 +26,7 @@ const props = defineProps<{
   locations: Location[]
   organizationTimezone: string
 }>()
-const emit = defineEmits<{ close: []; saved: [] }>()
+const emit = defineEmits<{ close: []; saved: [count: number] }>()
 
 const selectedIds = ref<string[]>([])
 const shiftDays = ref(1)
@@ -117,7 +117,7 @@ async function save(): Promise<void> {
       body: JSON.stringify({ updates }),
     })
     notice.value = `Przesunięto ${result.data.count} jazdy. Wszystkie zmiany zapisano atomowo.`
-    emit('saved')
+    emit('saved', result.data.count)
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) {
       error.value = 'Grafik lub wersja jednej z jazd zmieniły się. Żadna jazda nie została przesunięta; odśwież kalendarz i spróbuj ponownie.'
