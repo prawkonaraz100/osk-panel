@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 
 function responseFor(page, path, method = 'GET') {
@@ -152,10 +153,13 @@ async function createStudentCourse(page, instructor, surname, courseStart) {
   return { studentId, courseId: courses[0].id }
 }
 
+function grantGroupAttendance(email) {
+  const result = execFileSync('php', ['tests/Browser/group-attendance-fixture.php', email], { encoding: 'utf8' })
+  expect(result.trim()).toBe('BROWSER_GROUP_ATTENDANCE_GRANTS=PASS')
+}
+
 async function calendarFixture(page, name, secondStudent = false) {
   const email = await registerOwner(page, name)
-  const groupAttendanceGrants = execFileSync('php', ['tests/Browser/group-attendance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
-  expect(groupAttendanceGrants.trim()).toBe('BROWSER_GROUP_ATTENDANCE_GRANTS=PASS')
   const location = await createLocation(page)
   const instructor = await createInstructor(page, location, name)
   const vehicle = await createVehicle(page, location)
@@ -2539,6 +2543,7 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
 
 test('group theory attendance credits every course once and preserves correction history', async ({ page }) => {
   const fixture = await calendarFixture(page, 'GroupAttendance', true)
+  grantGroupAttendance(fixture.email)
   expect(fixture.other).not.toBeNull()
   const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
 
@@ -2590,6 +2595,7 @@ test('group theory attendance credits every course once and preserves correction
 
 test('group theory attendance workspace creates, marks, completes and corrects a group session', async ({ page }) => {
   const fixture = await calendarFixture(page, 'GroupAttendanceUI', true)
+  grantGroupAttendance(fixture.email)
   await page.goto('/kursanci/' + fixture.studentId)
   await page.getByRole('tab', { name: 'Sesje teorii' }).click()
   const panel = page.getByTestId('group-theory-attendance')
