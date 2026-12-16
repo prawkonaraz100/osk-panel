@@ -63,7 +63,6 @@ final class CalendarDailyPlanPdfRenderer
                 }
                 $rowHeight = max(20.0, ($lineCount * self::LINE_HEIGHT) + 8.0);
                 if ($y - $rowHeight < 38) {
-                    $this->footer($commands, count($pages) + 1, 0);
                     $pages[] = implode("\n", $commands)."\n";
                     $commands = [];
                     $this->startPage($commands, $y, $metadata, count($rows), true);
@@ -125,12 +124,6 @@ final class CalendarDailyPlanPdfRenderer
             }
         }
         $y -= $height;
-    }
-
-    /** @param list<string> $commands */
-    private function footer(array &$commands, int $page, int $total): void
-    {
-        // Page numbering is added after all page streams are known.
     }
 
     /** @return list<string> */
