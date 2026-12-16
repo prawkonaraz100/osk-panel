@@ -249,14 +249,13 @@ paths:
                         maxItems: 100
                         items:
                           type: object
-                          required: [kind, id, starts_at, ends_at, status, student_name]
+                          required: [kind, id, starts_at, ends_at, status]
                           properties:
                             kind: { type: string }
                             id: { type: string, format: uuid }
                             starts_at: { type: string, format: date-time }
                             ends_at: { type: string, format: date-time }
                             status: { type: [string, 'null'] }
-                            student_name: { type: [string, 'null'] }
                       truncated: { type: boolean }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
