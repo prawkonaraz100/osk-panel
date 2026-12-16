@@ -2591,6 +2591,7 @@ test('group theory attendance credits every course once and preserves correction
 test('group theory attendance workspace creates, marks, completes and corrects a group session', async ({ page }) => {
   const fixture = await calendarFixture(page, 'GroupAttendanceUI', true)
   await page.goto('/kursanci/' + fixture.studentId)
+  await page.getByRole('tab', { name: 'Sesje teorii' }).click()
   const panel = page.getByTestId('group-theory-attendance')
   await expect(panel).toBeVisible()
   await panel.getByRole('button', { name: 'Utwórz sesję grupową' }).click()
@@ -2621,6 +2622,7 @@ test('group theory attendance remains default-deny until explicitly granted to t
   await createStudentCourse(page, instructor, 'BezGrupowychUprawnien')
   const student = await createStudentCourse(page, instructor, 'DrugiBezGrupowychUprawnien')
   await page.goto('/kursanci/' + student.studentId)
+  await page.getByRole('tab', { name: 'Sesje teorii' }).click()
   await expect(page.getByTestId('group-theory-attendance')).toHaveCount(0)
   const response = await page.request.get('/api/v1/group-training-attendance/courses', { headers: { Accept: 'application/json' } })
   expect(response.status()).toBe(403)
