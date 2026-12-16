@@ -132,7 +132,7 @@ final class GroupTrainingSessionController
     }
 
     /**
-     * @param array<string,list<string>> $rules
+     * @param  array<string,list<string>>  $rules
      * @return array<string,mixed>
      */
     private function validate(Request $request, array $rules): array
