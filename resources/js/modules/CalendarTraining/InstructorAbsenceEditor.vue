@@ -6,6 +6,7 @@ import { localMinute, zonedInstant } from './warsawTime'
 type Interval = { starts_at: string; ends_at: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 type Draft = { start: string; end: string; original?: Interval }
+type Conflict = { kind: string; id: string; starts_at: string; ends_at: string; status: string | null; student_name: string | null }
 
 const props = defineProps<{ instructors: Instructor[]; disabled: boolean; organizationTimezone: string; initialInstructorId?: string | null }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
@@ -16,6 +17,9 @@ const snapshot = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const conflicts = ref<Conflict[]>([])
+const previewKey = ref('')
+const previewBusy = ref(false)
 const dirty = computed(() => JSON.stringify(rows.value) !== snapshot.value)
 
 function path(): string {
@@ -56,6 +60,41 @@ async function load(): Promise<void> {
   } finally {
     setBusy(false)
   }
+}
+function clearPreview(): void {
+  conflicts.value = []
+  previewKey.value = ''
+}
+async function previewConflicts(row: Draft, index: number): Promise<void> {
+  const from = instant(row.start, row.original?.starts_at)
+  const to = instant(row.end, row.original?.ends_at)
+  if (!from || !to || Date.parse(from) >= Date.parse(to)) {
+    error.value = 'Wprowadź poprawny przedział czasu przed sprawdzeniem kolizji.'
+    return
+  }
+  previewBusy.value = true
+  error.value = ''
+  clearPreview()
+  try {
+    const query = new URLSearchParams({ preview: '1', from, to })
+    const { data } = await api<{ conflicts: Conflict[]; truncated: boolean }>(path() + '?' + query.toString())
+    conflicts.value = data.conflicts
+    previewKey.value = String(index) + ':' + row.start + ':' + row.end
+    if (data.truncated) notice.value = 'Pokazano pierwsze 100 kolizji. Zawęź przedział, aby zobaczyć pozostałe.'
+    else notice.value = data.conflicts.length === 0 ? 'Brak istniejących kolizji w wybranym przedziale.' : 'Znaleziono istniejące terminy wymagające ręcznego rozwiązania.'
+  } catch (cause) {
+    failure(cause)
+  } finally {
+    previewBusy.value = false
+  }
+}
+function conflictLabel(kind: string): string {
+  if (kind === 'driving_lesson') return 'Jazda'
+  if (kind === 'calendar_event') return 'Wydarzenie kalendarza'
+  if (kind === 'group_training_session') return 'Zajęcia grupowe'
+  if (kind === 'availability_booking') return 'Rezerwacja terminu'
+  if (kind === 'available_slot') return 'Opublikowany wolny termin'
+  return 'Zajęty zasób'
 }
 function instant(value: string, original?: string): string | null {
   if (original && localMinute(original, props.organizationTimezone) === value) return original
@@ -164,6 +203,7 @@ async function save(): Promise<void> {
               v-model="row.start"
               type="datetime-local"
               required
+              @input="clearPreview"
             >
           </label>
           <label>
@@ -172,6 +212,7 @@ async function save(): Promise<void> {
               v-model="row.end"
               type="datetime-local"
               required
+              @input="clearPreview"
             >
           </label>
           <button
@@ -180,7 +221,27 @@ async function save(): Promise<void> {
           >
             Usuń nieobecność
           </button>
+          <button
+            type="button"
+            :disabled="busy || previewBusy || !row.start || !row.end"
+            @click="previewConflicts(row, index)"
+          >
+            {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź kolizje' }}
+          </button>
         </div>
+        <section v-if="previewKey !== ''" class="absence-conflicts" aria-live="polite">
+          <h4>Istniejące terminy w przedziale</h4>
+          <p v-if="!conflicts.length">Nie znaleziono kolizji.</p>
+          <ul v-else>
+            <li v-for="item in conflicts" :key="item.kind + ':' + item.id">
+              <strong>{{ conflictLabel(item.kind) }}</strong>
+              <span v-if="item.student_name"> — {{ item.student_name }}</span>
+              <span> · {{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: organizationTimezone }).format(new Date(item.starts_at)) }}–{{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: organizationTimezone }).format(new Date(item.ends_at)) }}</span>
+              <span v-if="item.status"> · {{ item.status }}</span>
+            </li>
+          </ul>
+          <p>Kolizje trzeba rozwiązać ręcznie w grafiku. Podgląd nie przesuwa ani nie anuluje zajęć.</p>
+        </section>
         <button
           type="button"
           :disabled="rows.length >= 100"
