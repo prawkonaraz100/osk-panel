@@ -2759,7 +2759,7 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
 
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toContain('application/pdf')
-  expect(response.headers()['cache-control']).toBe('private, no-store')
+  expect(response.headers()['cache-control']).toBe('no-store, private')
   expect(response.headers()['x-calendar-timezone']).toBe('Europe/Warsaw')
   expect(response.headers()['x-calendar-row-count']).toBe('1')
   expect(download.suggestedFilename()).toBe('plan-dnia-2026-09-15.pdf')
