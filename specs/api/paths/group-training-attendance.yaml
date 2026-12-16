@@ -47,6 +47,7 @@ paths:
       x-permission: group_training_sessions.view
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       responses:
         '200': { description: Group session and per-course attendance state }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
@@ -59,6 +60,7 @@ paths:
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: participantId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -81,6 +83,7 @@ paths:
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: participantId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
