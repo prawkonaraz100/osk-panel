@@ -794,7 +794,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   const studentCreated = responseFor(page, '/api/v1/students', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   expect((await studentCreated).status()).toBe(201)
-  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
 
   await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
