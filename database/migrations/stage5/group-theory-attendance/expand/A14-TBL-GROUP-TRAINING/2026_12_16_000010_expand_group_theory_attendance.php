@@ -27,6 +27,7 @@ return new class extends Migration
         }
 
         DB::transaction(static function (): void {
+            DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS course_enrollments_org_id_unique ON course_enrollments (organization_id, id)');
             DB::statement(<<<'SQL'
 CREATE TABLE IF NOT EXISTS group_training_sessions (
     id uuid PRIMARY KEY,
