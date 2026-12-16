@@ -129,8 +129,12 @@ BEGIN
         ALTER TABLE training_hour_ledger_entries
             ADD CONSTRAINT training_hour_ledger_source_xor_check
             CHECK (
-                (training_session_id IS NOT NULL AND group_training_session_id IS NULL)
-                OR (training_session_id IS NULL AND group_training_session_id IS NOT NULL)
+                NOT (training_session_id IS NOT NULL AND group_training_session_id IS NOT NULL)
+                AND (
+                    entry_type <> 'credit'
+                    OR training_session_id IS NOT NULL
+                    OR group_training_session_id IS NOT NULL
+                )
             ) NOT VALID;
     END IF;
 END
