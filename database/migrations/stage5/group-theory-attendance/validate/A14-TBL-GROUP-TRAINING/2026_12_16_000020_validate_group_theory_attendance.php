@@ -4,6 +4,8 @@ use App\Support\Migrations\ConstraintWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\ProjectionGuards\CalendarResourceClaimsProjectionGuards;
 use App\Support\Migrations\TriggerGuards\CalendarTriggerGuards;
+use App\Support\Migrations\TriggerGuards\GroupTrainingLedgerEntryShapeGuards;
+use App\Support\Migrations\TriggerGuards\GroupTrainingLedgerFinalStateGuards;
 use App\Support\Migrations\TriggerGuards\GroupTrainingSessionFinalStateGuards;
 use App\Support\Migrations\TriggerWriteFence;
 use Illuminate\Database\Migrations\Migration;
@@ -18,7 +20,7 @@ return new class extends Migration
         if (DB::connection()->getDriverName() !== 'pgsql') {
             throw new LogicException('A14 group attendance validation requires PostgreSQL.');
         }
-        foreach (['calendar_resource_claims', 'group_training_sessions', 'group_training_session_participants', 'group_training_attendance_events'] as $table) {
+        foreach (['calendar_resource_claims', 'training_hour_ledger_entries', 'group_training_sessions', 'group_training_session_participants', 'group_training_attendance_events'] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("A14 group attendance table {$table} is missing.");
             }
@@ -39,6 +41,8 @@ return new class extends Migration
         }
         TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', $calendarFinalStateGuards);
         TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', GroupTrainingSessionFinalStateGuards::definitions());
+        TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', GroupTrainingLedgerEntryShapeGuards::definitions());
+        TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', GroupTrainingLedgerFinalStateGuards::definitions());
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_session_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_course_org_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_participant_fk');

@@ -23,3 +23,8 @@ invariants:
   - Group session and resource-claim timestamps persist as identical timezone-aware instants.
   - A planned group session has exactly one instructor claim and one student claim per participant, enforced by a deferred PostgreSQL final-state guard.
   - Completed or cancelled group sessions have zero resource claims; attendance corrections never reacquire schedule claims.
+  - Group ledger credits are limited to one base credit per participant and group session; the ledger net must equal the participant's credited minutes.
+  - Group ledger credits are created only for present attendance and must match the group's theory duration.
+  - Group corrections and reversals retain the same organization, course enrollment, group session and theory part as their source entry.
+  - Group ledger entries use group_training_session_id only and never masquerade as individual training-session credits.
+  - Planned or cancelled group sessions have no ledger entries; completed sessions require fully marked attendance and a consistent append-only ledger.

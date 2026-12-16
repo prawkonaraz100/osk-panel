@@ -4,6 +4,8 @@ use App\Support\Migrations\ConstraintWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\ProjectionGuards\CalendarResourceClaimsProjectionGuards;
 use App\Support\Migrations\TriggerGuards\CalendarTriggerGuards;
+use App\Support\Migrations\TriggerGuards\GroupTrainingLedgerEntryShapeGuards;
+use App\Support\Migrations\TriggerGuards\GroupTrainingLedgerFinalStateGuards;
 use App\Support\Migrations\TriggerGuards\GroupTrainingSessionFinalStateGuards;
 use App\Support\Migrations\TriggerWriteFence;
 use Illuminate\Database\Migrations\Migration;
@@ -108,6 +110,8 @@ SQL);
             }
             TriggerWriteFence::replaceReviewed('A14-TBL-GROUP-TRAINING', $calendarFinalStateGuards);
             TriggerWriteFence::install('A14-TBL-GROUP-TRAINING', GroupTrainingSessionFinalStateGuards::definitions());
+            TriggerWriteFence::replaceReviewed('A14-TBL-GROUP-TRAINING', GroupTrainingLedgerEntryShapeGuards::definitions());
+            TriggerWriteFence::install('A14-TBL-GROUP-TRAINING', GroupTrainingLedgerFinalStateGuards::definitions());
 
             DB::statement(<<<'SQL'
 CREATE TABLE IF NOT EXISTS group_training_attendance_events (

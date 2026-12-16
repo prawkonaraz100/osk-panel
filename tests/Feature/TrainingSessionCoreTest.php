@@ -379,13 +379,14 @@ final class TrainingSessionCoreTest extends TestCase
             $this->assertNotSame('', $exception->getMessage());
         }
         foreach ($group['participants'] as $participant) {
-            $groups->attendance($fixture['actor']['session_id'], $group['id'], $participant['id'], 'present', 'Lista obecności', false);
+            $status = $participant['course_enrollment_id'] === $fixture['course']['id'] ? 'present' : 'absent';
+            $groups->attendance($fixture['actor']['session_id'], $group['id'], $participant['id'], $status, 'Lista obecności', false);
         }
 
         $completed = $groups->complete($fixture['actor']['session_id'], $group['id']);
         $this->assertSame('completed', $completed['status']);
         $this->assertSame(0, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'group_training_session')->where('claim_owner_id', $group['id'])->count());
-        $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
+        $this->assertSame(1, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
         $replacement = $this->training()->create(
             $fixture['actor']['session_id'],
             $fixture['course']['id'],
@@ -394,7 +395,7 @@ final class TrainingSessionCoreTest extends TestCase
         );
         $this->assertSame('planned', $replacement['status'], 'Completed group sessions must release participant and instructor claims.');
         $groups->complete($fixture['actor']['session_id'], $group['id']);
-        $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
+        $this->assertSame(1, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
 
         $first = collect($group['participants'])->firstWhere('course_enrollment_id', $fixture['course']['id']);
         $this->assertNotNull($first);
@@ -408,14 +409,34 @@ final class TrainingSessionCoreTest extends TestCase
         }
         $this->assertSame(0, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
             ->where('course_enrollment_id', $first['course_enrollment_id'])->sum('minutes'));
-        $this->assertSame(60, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+        $firstCredit = DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+            ->where('course_enrollment_id', $first['course_enrollment_id'])->where('entry_type', 'credit')->first();
+        $firstCorrection = DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+            ->where('course_enrollment_id', $first['course_enrollment_id'])->where('entry_type', 'correction')->first();
+        $this->assertNotNull($firstCredit);
+        $this->assertNotNull($firstCorrection);
+        $this->assertSame($firstCredit->id, $firstCorrection->source_entry_id);
+        $this->assertSame($group['id'], $firstCorrection->group_training_session_id);
+        $this->assertSame(0, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
             ->where('course_enrollment_id', $secondCourse['id'])->sum('minutes'));
 
         $debt = $groups->debt($fixture['actor']['session_id']);
         $firstDebt = collect($debt)->firstWhere('course_enrollment_id', $fixture['course']['id']);
         $secondDebt = collect($debt)->firstWhere('course_enrollment_id', $secondCourse['id']);
         $this->assertSame(120, $firstDebt['outstanding_minutes']);
-        $this->assertSame(60, $secondDebt['outstanding_minutes']);
+        $this->assertSame(120, $secondDebt['outstanding_minutes']);
+
+        $second = collect($group['participants'])->firstWhere('course_enrollment_id', $secondCourse['id']);
+        $this->assertNotNull($second);
+        $groups->attendance($fixture['actor']['session_id'], $group['id'], $second['id'], 'present', 'Korekta nieobecności', true);
+        $this->assertSame(4, DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->count());
+        $this->assertSame(60, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+            ->where('course_enrollment_id', $secondCourse['id'])->sum('minutes'));
+        $this->assertSame(1, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+            ->where('course_enrollment_id', $secondCourse['id'])->where('entry_type', 'credit')->count());
+        $updatedDebt = $groups->debt($fixture['actor']['session_id']);
+        $updatedSecondDebt = collect($updatedDebt)->firstWhere('course_enrollment_id', $secondCourse['id']);
+        $this->assertSame(60, $updatedSecondDebt['outstanding_minutes']);
     }
 
     private function prepareGroupAttendanceSchema(): void
