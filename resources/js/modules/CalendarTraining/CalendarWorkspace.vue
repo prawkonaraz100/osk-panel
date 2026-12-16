@@ -2393,17 +2393,36 @@ function handleError(caught: unknown): void {
           </button>
         </div>
       </header>
-      <table class="daily-plan-table" aria-label="Wpisy kalendarza w wybranym dniu">
+      <table
+        class="daily-plan-table"
+        aria-label="Wpisy kalendarza w wybranym dniu"
+      >
         <thead>
           <tr>
-            <th scope="col">Godzina</th>
-            <th scope="col">Typ</th>
-            <th scope="col">Wpis</th>
-            <th scope="col">Kursant</th>
-            <th scope="col">Instruktor</th>
-            <th scope="col">Pojazd</th>
-            <th scope="col">Miejsce</th>
-            <th scope="col">Status</th>
+            <th scope="col">
+              Godzina
+            </th>
+            <th scope="col">
+              Typ
+            </th>
+            <th scope="col">
+              Wpis
+            </th>
+            <th scope="col">
+              Kursant
+            </th>
+            <th scope="col">
+              Instruktor
+            </th>
+            <th scope="col">
+              Pojazd
+            </th>
+            <th scope="col">
+              Miejsce
+            </th>
+            <th scope="col">
+              Status
+            </th>
           </tr>
         </thead>
         <tbody>
