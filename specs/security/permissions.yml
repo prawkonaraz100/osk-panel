@@ -193,6 +193,13 @@ permission_groups:
     - owner_cockpit.training_outcomes.view
     - owner_cockpit.receivables.view
 
+  group_theory_attendance:
+    - group_training_sessions.view
+    - group_training_sessions.create
+    - group_training_sessions.attendance
+    - group_training_sessions.correct_attendance
+    - group_training_sessions.view_debt
+
   sales_crm:
     - sales_leads.view
     - sales_leads.create
