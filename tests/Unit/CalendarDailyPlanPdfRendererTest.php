@@ -9,7 +9,7 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
 {
     public function test_renderer_emits_a_valid_pdf_with_polish_text_and_empty_day_message(): void
     {
-        $pdf = (new CalendarDailyPlanPdfRenderer())->render([
+        $pdf = (new CalendarDailyPlanPdfRenderer)->render([
             'organization_name' => 'Żółta Szkoła',
             'date' => '2026-12-16',
             'timezone' => 'Europe/Warsaw',
@@ -39,7 +39,7 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
             ];
         }
 
-        $pdf = (new CalendarDailyPlanPdfRenderer())->render([
+        $pdf = (new CalendarDailyPlanPdfRenderer)->render([
             'organization_name' => 'OSK Test',
             'date' => '2026-12-16',
             'timezone' => 'Europe/Warsaw',
