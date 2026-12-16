@@ -53,14 +53,25 @@ final class SalesLeadController
     {
         if ($request->has('contact_queue')) {
             Validator::make($request->query(), [
-                'contact_queue' => ['required', 'string', 'in:all,today,overdue,upcoming,day,unplanned'],
+                'contact_queue' => ['required', 'string', 'in:all,today,overdue,upcoming,day,unplanned,needs_schedule'],
                 'queue_scope' => ['sometimes', 'string', 'in:team,mine,unassigned'],
                 'queue_date' => ['required_if:contact_queue,day', 'date_format:Y-m-d', 'prohibited_unless:contact_queue,day,upcoming'],
                 'assigned_membership_id' => ['sometimes', 'uuid', 'prohibited_if:queue_scope,mine,unassigned'],
             ])->validate();
 
+            $sessionId = $this->sessionId($request);
+            if ($request->query('contact_queue') === 'needs_schedule') {
+                return response()->json($this->leads->firstLessonQueue(
+                    $sessionId,
+                    (string) $request->query('queue_scope', 'team'),
+                    $this->nullableQuery($request, 'assigned_membership_id'),
+                    max(1, (int) $request->query('page', 1)),
+                    min(100, max(1, (int) $request->query('per_page', 25))),
+                ))->header('Cache-Control', 'private, no-store');
+            }
+
             return response()->json($this->leads->contactQueue(
-                $this->sessionId($request),
+                $sessionId,
                 (string) $request->query('contact_queue'),
                 (string) $request->query('queue_scope', 'team'),
                 $this->nullableQuery($request, 'queue_date'),

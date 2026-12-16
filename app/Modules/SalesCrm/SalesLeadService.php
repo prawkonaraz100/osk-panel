@@ -112,6 +112,92 @@ final class SalesLeadService
     }
 
     /**
+     * Converted students with an active course and no non-cancelled practical
+     * session. This is an office dispatch queue, not an automatic scheduler.
+     *
+     * @return array{data:list<array<string,mixed>>,meta:array{page:int,per_page:int,total:int,last_page:int,timezone:string,as_of:string}}
+     */
+    public function firstLessonQueue(
+        string $sessionId,
+        string $scope,
+        ?string $assignee,
+        int $page,
+        int $perPage,
+    ): array {
+        $organization = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $actor = $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'sales_leads.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organization, 'training_sessions.create');
+        $timezone = (string) DB::table('organizations')->where('id', $organization)->value('timezone');
+        $now = CarbonImmutable::now('UTC')->setTimezone($timezone);
+
+        $query = DB::table('sales_leads as l')
+            ->join('students as s', static function ($join): void {
+                $join->on('s.id', '=', 'l.converted_student_id')
+                    ->on('s.organization_id', '=', 'l.organization_id');
+            })
+            ->join('course_enrollments as c', static function ($join): void {
+                $join->on('c.student_id', '=', 's.id')
+                    ->on('c.organization_id', '=', 's.organization_id');
+            })
+            ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
+            ->where('l.organization_id', $organization)
+            ->where('l.status', 'enrolled')
+            ->whereNull('l.archived_at')
+            ->whereNull('s.archived_at')
+            ->whereNull('c.cancelled_at')
+            ->whereNull('c.completed_at')
+            ->whereNull('c.interrupted_at')
+            ->whereNotExists(static function (Builder $sessions): void {
+                $sessions->selectRaw('1')
+                    ->from('training_sessions as ts')
+                    ->whereColumn('ts.organization_id', 'c.organization_id')
+                    ->whereColumn('ts.course_enrollment_id', 'c.id')
+                    ->where('ts.session_type', 'practical')
+                    ->whereIn('ts.status', ['planned', 'completed']);
+            })
+            ->select([
+                'l.id as lead_id', 'l.assigned_membership_id',
+                's.id as student_id', 's.first_name', 's.last_name',
+                'c.id as course_enrollment_id', 'c.started_at', 'c.training_stage',
+                'd.code as driving_category_code',
+            ]);
+
+        if ($scope === 'mine') {
+            $query->where('l.assigned_membership_id', $actor['id']);
+        } elseif ($scope === 'unassigned') {
+            $query->whereNull('l.assigned_membership_id');
+        } elseif ($assignee !== null) {
+            $query->where('l.assigned_membership_id', $assignee);
+        }
+
+        $total = (clone $query)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+        $items = $query->orderBy('c.started_at')->orderBy('l.id')->orderBy('c.id')
+            ->forPage($page, $perPage)->get();
+        $data = array_values($items->map(static fn ($row): array => [
+            'lead_id' => (string) $row->lead_id,
+            'student_id' => (string) $row->student_id,
+            'course_enrollment_id' => (string) $row->course_enrollment_id,
+            'first_name' => (string) $row->first_name,
+            'last_name' => (string) $row->last_name,
+            'driving_category_code' => (string) $row->driving_category_code,
+            'started_at' => (string) $row->started_at,
+            'training_stage' => (string) $row->training_stage,
+            'assigned_membership_id' => $row->assigned_membership_id === null ? null : (string) $row->assigned_membership_id,
+            'mine' => $row->assigned_membership_id === $actor['id'],
+        ])->all());
+
+        return [
+            'data' => $data,
+            'meta' => [
+                'page' => $page, 'per_page' => $perPage, 'total' => $total,
+                'last_page' => $lastPage, 'timezone' => $timezone, 'as_of' => $now->toIso8601String(),
+            ],
+        ];
+    }
+
+    /**
      * @param  list<string>  $statuses
      * @return array{data: list<array<string, mixed>>, meta: array{page: int, per_page: int, total: int, last_page: int}}
      */

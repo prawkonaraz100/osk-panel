@@ -14,6 +14,11 @@ type Item = {
   overdue: boolean
   mine: boolean
   assigned_membership_id: string | null
+  student_id?: string
+  course_enrollment_id?: string
+  driving_category_code?: string
+  started_at?: string
+  training_stage?: string
 }
 type Result = {
   data: Item[]
@@ -80,7 +85,12 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
     :aria-busy="loading"
   >
     <h2>Kalendarz kontaktów</h2>
-    <p>Otwarte zapytania ze wszystkich stron listy. Gdy termin zadania pokrywa się z datą kontaktu, widzisz tylko zadanie.</p>
+    <p v-if="period === 'needs_schedule'">
+      Kursanci po konwersji z aktywnym kursem, którzy nie mają jeszcze zaplanowanej ani odbytej jazdy praktycznej. Kolejka niczego nie rezerwuje.
+    </p>
+    <p v-else>
+      Otwarte zapytania ze wszystkich stron listy. Gdy termin zadania pokrywa się z datą kontaktu, widzisz tylko zadanie.
+    </p>
     <PrivateViews
       area="queue"
       label="kontakty"
@@ -107,7 +117,10 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
             Wybrany dzień
           </option>
           <option value="unplanned">
-            Bez planu
+            Bez planu kontaktu
+          </option>
+          <option value="needs_schedule">
+            Kursanci bez pierwszej jazdy
           </option>
         </select>
       </label>
@@ -183,11 +196,23 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
           :key="item.task_id ?? item.lead_id"
         >
           <div>
-            <strong>{{ item.due_at ? format(item.due_at, result.meta.timezone) : 'Bez planu' }}</strong>
+            <strong>{{ period === 'needs_schedule' ? 'Do zaplanowania' : (item.due_at ? format(item.due_at, result.meta.timezone) : 'Bez planu') }}</strong>
             <span v-if="item.overdue"> · Po terminie</span>
-            <div>{{ item.title ?? (item.due_at ? 'Następny kontakt' : 'Ustal termin kontaktu') }}</div>
+            <div v-if="period === 'needs_schedule'">
+              Kurs {{ item.driving_category_code }} · etap: {{ item.training_stage }} · rozpoczęcie {{ item.started_at ? format(item.started_at, result.meta.timezone) : '—' }}
+            </div>
+            <div v-else>
+              {{ item.title ?? (item.due_at ? 'Następny kontakt' : 'Ustal termin kontaktu') }}
+            </div>
           </div>
           <span>{{ item.task_id ? 'Wykonawca' : 'Opiekun' }}: {{ assignee(item) }}</span>
+          <a
+            v-if="period === 'needs_schedule' && item.student_id"
+            class="button ghost"
+            :href="'/kalendarz?student=' + encodeURIComponent(item.student_id) + '#driving-schedule-proposals'"
+          >
+            Zaplanuj jazdy
+          </a>
           <button
             type="button"
             class="button ghost"

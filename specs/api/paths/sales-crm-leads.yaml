@@ -145,7 +145,7 @@ paths:
     get:
       tags: [SalesCRM]
       operationId: salesLeadsList
-      description: Optional contact_queue uses active leads, open tasks and distinct follow-up times. Requires both sales_leads.view and sales_lead_tasks.view. Queue filters are independent of register filters.
+      description: Optional contact_queue uses active leads, open tasks and distinct follow-up times. The needs_schedule variant projects converted students with active courses and no planned or completed practical session; it requires sales_leads.view and training_sessions.create. Other contact queue variants require sales_leads.view and sales_lead_tasks.view. Queue filters are independent of register filters.
       x-requirement-id: sales.leads.list
       x-permission: sales_leads.view
       x-runtime-status: implemented
@@ -153,7 +153,7 @@ paths:
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/Page' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/PerPage' }
         - { $ref: '../openapi-components-v1.yaml#/components/parameters/Search' }
-        - { name: contact_queue, in: query, schema: { type: string, enum: [all, today, overdue, day, upcoming, unplanned] } }
+        - { name: contact_queue, in: query, schema: { type: string, enum: [all, today, overdue, day, upcoming, unplanned, needs_schedule] } }
         - { name: queue_scope, in: query, schema: { type: string, enum: [team, mine, unassigned], default: team } }
         - name: queue_date
           in: query
