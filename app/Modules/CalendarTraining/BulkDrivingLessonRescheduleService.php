@@ -22,7 +22,7 @@ final class BulkDrivingLessonRescheduleService
 
             foreach ($ordered as $update) {
                 $id = $update['training_session_id'];
-                $updatedById[$id] = $this->training->update(
+                $updated = $this->training->update(
                     $sessionId,
                     $id,
                     [
@@ -35,6 +35,9 @@ final class BulkDrivingLessonRescheduleService
                     $requestId,
                     '"v'.$update['version'].'"',
                 );
+                $updated['starts_at'] = CarbonImmutable::parse((string) $updated['starts_at'])->utc()->toIso8601String();
+                $updated['ends_at'] = CarbonImmutable::parse((string) $updated['ends_at'])->utc()->toIso8601String();
+                $updatedById[$id] = $updated;
             }
 
             return [
