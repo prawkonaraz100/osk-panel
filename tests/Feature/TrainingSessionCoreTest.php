@@ -420,6 +420,12 @@ CREATE TABLE group_training_session_participants (
 )
 SQL);
         DB::statement(<<<'SQL'
+ALTER TABLE training_hour_ledger_entries
+ADD CONSTRAINT training_hour_ledger_group_participant_fk
+FOREIGN KEY (organization_id, group_training_session_id, course_enrollment_id)
+REFERENCES group_training_session_participants (organization_id, group_training_session_id, course_enrollment_id)
+SQL);
+        DB::statement(<<<'SQL'
 CREATE TABLE group_training_attendance_events (
     id uuid PRIMARY KEY, organization_id uuid NOT NULL, group_training_session_id uuid NOT NULL,
     participant_id uuid NOT NULL,
