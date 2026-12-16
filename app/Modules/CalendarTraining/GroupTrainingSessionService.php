@@ -60,6 +60,7 @@ final class GroupTrainingSessionService
     {
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.create');
+        $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
         return DB::transaction(function () use ($membership, $input): array {
             $courses = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
@@ -147,6 +148,7 @@ final class GroupTrainingSessionService
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $permission = $correction ? 'group_training_sessions.correct_attendance' : 'group_training_sessions.attendance';
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], $permission);
+        $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
         return DB::transaction(function () use ($membership, $sessionId, $participantId, $status, $reason, $correction): array {
             $session = DB::table('group_training_sessions')->where('organization_id', $membership['organization_id'])->where('id', $sessionId)->lockForUpdate()->first();
@@ -208,6 +210,7 @@ final class GroupTrainingSessionService
     {
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.attendance');
+        $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
         return DB::transaction(function () use ($membership, $id, $authSessionId): array {
             $session = DB::table('group_training_sessions')->where('organization_id', $membership['organization_id'])->where('id', $id)->lockForUpdate()->first();
