@@ -181,80 +181,281 @@ onMounted(refresh)
 </script>
 
 <template>
-  <section v-if="visible" class="group-attendance" data-testid="group-theory-attendance">
+  <section
+    v-if="visible"
+    class="group-attendance"
+    data-testid="group-theory-attendance"
+  >
     <div class="group-heading">
       <div>
         <span class="section-kicker">Teoria</span>
         <h3>Obecność grupowa</h3>
       </div>
-      <button type="button" class="button ghost" :disabled="loading || busy" @click="refresh">Odśwież</button>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="loading || busy"
+        @click="refresh"
+      >
+        Odśwież
+      </button>
     </div>
-    <p v-if="notice" role="status" class="flash success">{{ notice }}</p>
-    <p v-if="error" role="alert" class="flash error">{{ error }}</p>
-    <button v-if="canCreate && !creating && !selected" type="button" class="button primary" :disabled="busy" @click="creating = true">Utwórz sesję grupową</button>
-    <form v-if="creating" class="group-form" @submit.prevent="create">
+    <p
+      v-if="notice"
+      role="status"
+      class="flash success"
+    >
+      {{ notice }}
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+      class="flash error"
+    >
+      {{ error }}
+    </p>
+    <button
+      v-if="canCreate && !creating && !selected"
+      type="button"
+      class="button primary"
+      :disabled="busy"
+      @click="creating = true"
+    >
+      Utwórz sesję grupową
+    </button>
+    <form
+      v-if="creating"
+      class="group-form"
+      @submit.prevent="create"
+    >
       <fieldset :disabled="busy">
         <legend>Kursanci uczestniczący w jednej sesji</legend>
-        <label v-for="course in eligibleCourses" :key="course.id" class="course-option">
-          <input v-model="courseIds" type="checkbox" :value="course.id">
+        <label
+          v-for="course in eligibleCourses"
+          :key="course.id"
+          class="course-option"
+        >
+          <input
+            v-model="courseIds"
+            type="checkbox"
+            :value="course.id"
+          >
           {{ course.student_first_name }} {{ course.student_last_name }} · {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.id.slice(0, 8) }}
         </label>
-        <label>Instruktor
-          <select v-model="form.instructor_id" required>
+        <label>
+          Instruktor
+          <select
+            v-model="form.instructor_id"
+            required
+          >
             <option value="">Wybierz instruktora</option>
-            <option v-for="item in instructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+            <option
+              v-for="item in instructors"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.first_name }} {{ item.last_name }}
+            </option>
           </select>
         </label>
-        <label>Początek <input v-model="form.starts_at" type="datetime-local" required></label>
-        <label>Koniec <input v-model="form.ends_at" type="datetime-local" required></label>
-        <button class="button primary" type="submit">Zapisz sesję</button>
-        <button class="button ghost" type="button" @click="creating = false">Anuluj</button>
+        <label>
+          Początek
+          <input
+            v-model="form.starts_at"
+            type="datetime-local"
+            required
+          >
+        </label>
+        <label>
+          Koniec
+          <input
+            v-model="form.ends_at"
+            type="datetime-local"
+            required
+          >
+        </label>
+        <button
+          class="button primary"
+          type="submit"
+        >
+          Zapisz sesję
+        </button>
+        <button
+          class="button ghost"
+          type="button"
+          @click="creating = false"
+        >
+          Anuluj
+        </button>
       </fieldset>
     </form>
-    <p v-if="loading">Wczytywanie sesji grupowych…</p>
-    <ul v-else-if="!selected && sessions.length" class="group-list">
-      <li v-for="item in sessions" :key="item.id">
+    <p v-if="loading">
+      Wczytywanie sesji grupowych…
+    </p>
+    <ul
+      v-else-if="!selected && sessions.length"
+      class="group-list"
+    >
+      <li
+        v-for="item in sessions"
+        :key="item.id"
+      >
         <span>{{ dateTime(item.starts_at) }} · {{ item.participant_count }} kursantów · {{ item.duration_minutes }} min · {{ label(item.status) }}</span>
-        <button type="button" class="button ghost" :disabled="busy" @click="open(item.id)">Otwórz</button>
+        <button
+          type="button"
+          class="button ghost"
+          :disabled="busy"
+          @click="open(item.id)"
+        >
+          Otwórz
+        </button>
       </li>
     </ul>
-    <p v-else-if="!selected && !creating">Brak sesji grupowych.</p>
+    <p v-else-if="!selected && !creating">
+      Brak sesji grupowych.
+    </p>
     <template v-if="selected">
       <div class="group-heading">
         <strong>{{ dateTime(selected.starts_at) }} · {{ selected.duration_minutes }} min · {{ label(selected.status) }}</strong>
-        <button type="button" class="button ghost" :disabled="busy" @click="selected = null">Wróć do listy</button>
+        <button
+          type="button"
+          class="button ghost"
+          :disabled="busy"
+          @click="selected = null"
+        >
+          Wróć do listy
+        </button>
       </div>
-      <button v-if="selected.status === 'planned' && selected.participants.some(item => item.attendance_status === 'pending')" type="button" class="button ghost" :disabled="busy" @click="markAllPresent">Oznacz wszystkich obecnych</button>
+      <button
+        v-if="selected.status === 'planned' && selected.participants.some(item => item.attendance_status === 'pending')"
+        type="button"
+        class="button ghost"
+        :disabled="busy"
+        @click="markAllPresent"
+      >
+        Oznacz wszystkich obecnych
+      </button>
       <ul class="participant-list">
-        <li v-for="participant in selected.participants" :key="participant.id">
+        <li
+          v-for="participant in selected.participants"
+          :key="participant.id"
+        >
           <span>{{ participant.student_first_name }} {{ participant.student_last_name }} · Kurs {{ participant.course_enrollment_id.slice(0, 8) }} · {{ label(participant.attendance_status) }} · {{ participant.credited_minutes }} min</span>
-          <div v-if="selected.status === 'planned'" class="participant-actions">
-            <button type="button" class="button ghost" :disabled="busy" @click="mark(participant, 'present')">Obecny</button>
-            <button type="button" class="button ghost" :disabled="busy" @click="mark(participant, 'absent')">Nieobecny</button>
-            <button type="button" class="button ghost" :disabled="busy" @click="mark(participant, 'excused')">Usprawiedliwiony</button>
+          <div
+            v-if="selected.status === 'planned'"
+            class="participant-actions"
+          >
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="mark(participant, 'present')"
+            >
+              Obecny
+            </button>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="mark(participant, 'absent')"
+            >
+              Nieobecny
+            </button>
+            <button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="mark(participant, 'excused')"
+            >
+              Usprawiedliwiony
+            </button>
           </div>
         </li>
       </ul>
-      <button v-if="selected.status === 'planned'" type="button" class="button primary" :disabled="busy || selected.participants.some(item => item.attendance_status === 'pending')" @click="complete">Zakończ i nalicz minuty</button>
-      <form v-if="selected.status === 'completed'" class="group-form" @submit.prevent="correct">
+      <button
+        v-if="selected.status === 'planned'"
+        type="button"
+        class="button primary"
+        :disabled="busy || selected.participants.some(item => item.attendance_status === 'pending')"
+        @click="complete"
+      >
+        Zakończ i nalicz minuty
+      </button>
+      <form
+        v-if="selected.status === 'completed'"
+        class="group-form"
+        @submit.prevent="correct"
+      >
         <legend>Korekta obecności (wymaga uzasadnienia)</legend>
-        <label>Kursant
-          <select v-model="correction.participant_id" required>
+        <label>
+          Kursant
+          <select
+            v-model="correction.participant_id"
+            required
+          >
             <option value="">Wybierz kursanta</option>
-            <option v-for="item in selected.participants" :key="item.id" :value="item.id">{{ item.course_enrollment_id.slice(0, 8) }}</option>
+            <option
+              v-for="item in selected.participants"
+              :key="item.id"
+              :value="item.id"
+            >
+              {{ item.course_enrollment_id.slice(0, 8) }}
+            </option>
           </select>
         </label>
-        <label>Status
-          <select v-model="correction.status"><option value="present">Obecny</option><option value="absent">Nieobecny</option><option value="excused">Usprawiedliwiony</option></select>
+        <label>
+          Status
+          <select v-model="correction.status">
+            <option value="present">Obecny</option>
+            <option value="absent">Nieobecny</option>
+            <option value="excused">Usprawiedliwiony</option>
+          </select>
         </label>
-        <label>Uzasadnienie <input v-model="correction.reason" required minlength="3" maxlength="1000"></label>
-        <button class="button ghost" type="submit" :disabled="busy">Zapisz korektę</button>
+        <label>
+          Uzasadnienie
+          <input
+            v-model="correction.reason"
+            required
+            minlength="3"
+            maxlength="1000"
+          >
+        </label>
+        <button
+          class="button ghost"
+          type="submit"
+          :disabled="busy"
+        >
+          Zapisz korektę
+        </button>
       </form>
       <details>
         <summary>Historia korekt i obecności ({{ selected.attendance_history.length }})</summary>
-        <ol><li v-for="event in selected.attendance_history" :key="event.id">{{ label(event.previous_status ?? 'pending') }} → {{ label(event.new_status) }} · {{ event.reason }} · {{ dateTime(event.created_at) }}</li></ol>
+        <ol>
+          <li
+            v-for="event in selected.attendance_history"
+            :key="event.id"
+          >
+            {{ label(event.previous_status ?? 'pending') }} → {{ label(event.new_status) }} · {{ event.reason }} · {{ dateTime(event.created_at) }}
+          </li>
+        </ol>
       </details>
     </template>
+    <div
+      v-if="!selected && debt.length"
+      class="group-debt"
+    >
+      <h4>Zaległości minut teorii</h4>
+      <ul>
+        <li
+          v-for="row in debt"
+          :key="row.course_enrollment_id"
+        >
+          Kurs {{ row.course_enrollment_id.slice(0, 8) }} · {{ row.credited_minutes }}/{{ row.required_minutes }} min · zaległość {{ row.outstanding_minutes }} min
+        </li>
+      </ul>
+    </div>
+  </section>
+</template>
     <div v-if="!selected && debt.length" class="group-debt">
       <h4>Zaległości minut teorii</h4>
       <ul><li v-for="row in debt" :key="row.course_enrollment_id">Kurs {{ row.course_enrollment_id.slice(0, 8) }} · {{ row.credited_minutes }}/{{ row.required_minutes }} min · zaległość {{ row.outstanding_minutes }} min</li></ul>
