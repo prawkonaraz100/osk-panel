@@ -164,14 +164,14 @@ final class GroupTrainingSessionService
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.attendance');
 
-        return DB::transaction(function () use ($membership, $id): array {
+        return DB::transaction(function () use ($membership, $id, $authSessionId): array {
             $session = DB::table('group_training_sessions')->where('organization_id', $membership['organization_id'])->where('id', $id)->lockForUpdate()->first();
             if ($session === null) {
                 throw new AuthorizationException('Group session not found in current organization.');
             }
             if ($session->status === 'completed') {
 
-                return $this->showForOrganization($membership['organization_id'], $id);
+                return $this->show($authSessionId, $id);
             }
             DB::table('group_training_sessions')->where('id', $id)->update(['status' => 'completed', 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
             $participants = DB::table('group_training_session_participants')->where('organization_id', $membership['organization_id'])
@@ -189,15 +189,6 @@ final class GroupTrainingSessionService
 
             return $this->showForOrganization($membership['organization_id'], $id);
         });
-    }
-
-    /** @return array<string,mixed> */
-    private function showForOrganization(string $organizationId, string $id): array
-    {
-        $session = DB::table('group_training_sessions')->where('organization_id', $organizationId)->where('id', $id)->first();
-        $participants = DB::table('group_training_session_participants')->where('organization_id', $organizationId)->where('group_training_session_id', $id)->get()->map(static fn ($row): array => (array) $row)->all();
-
-        return ['id' => $id, 'status' => $session->status, 'version' => (int) $session->version, 'participants' => $participants];
     }
 
     /** @return list<array<string,mixed>> */
