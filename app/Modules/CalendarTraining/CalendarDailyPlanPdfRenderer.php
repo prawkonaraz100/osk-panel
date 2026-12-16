@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
 /**
  * @phpstan-type DailyPlanMetadata array{organization_name:string,date:string,timezone:string,generated_at:string}
@@ -126,7 +126,7 @@ final class CalendarDailyPlanPdfRenderer
     private function wrap(string $value, float $width): array
     {
         $limit = max(8, (int) floor(($width - 8) / 4.1));
-        $words = preg_split('/\\s+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $words = preg_split('/\s+/u', trim($value), -1, PREG_SPLIT_NO_EMPTY) ?: [];
         if ($words === []) {
             return ['—'];
         }
