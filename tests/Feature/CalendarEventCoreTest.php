@@ -60,7 +60,7 @@ final class CalendarEventCoreTest extends TestCase
 
         $this->calendar()->create(
             $actor['session_id'],
-            [...$this->payload($fixture['instructor']['id'], '2026-09-03T06:30:00Z', '2026-09-03T07:30:00Z'), 'name' => 'Spotkanie na granicy lokalnego dnia'],
+            [...$this->payload($fixture['instructor']['id'], '2026-09-03T06:30:00Z', '2026-09-03T07:30:00Z'), 'name' => 'Granica lokalnego dnia'],
             (string) Str::uuid7(),
         );
         $this->calendar()->create(
@@ -85,7 +85,7 @@ final class CalendarEventCoreTest extends TestCase
 
         $pdf = (string) $response->getContent();
         $this->assertStringStartsWith('%PDF-1.4', $pdf);
-        $this->assertStringContainsString(bin2hex('Spotkanie na granicy lokalnego dnia'), $pdf);
+        $this->assertStringContainsString(bin2hex('Granica lokalnego dnia'), $pdf);
         $this->assertStringNotContainsString(bin2hex('Poza wybranym dniem'), $pdf);
 
         $this->assertSame($before, [
@@ -100,7 +100,7 @@ final class CalendarEventCoreTest extends TestCase
             ->get('/api/v1/calendar/day-plan.pdf?date=2026-09-03')
             ->assertOk()
             ->assertHeader('X-Calendar-Row-Count', '0');
-        $this->assertStringNotContainsString(bin2hex('Spotkanie na granicy lokalnego dnia'), (string) $foreignPdf->getContent());
+        $this->assertStringNotContainsString(bin2hex('Granica lokalnego dnia'), (string) $foreignPdf->getContent());
 
         $this->get('/api/v1/calendar/day-plan.pdf?date=2026-02-30')->assertUnprocessable();
         $this->get('/api/v1/calendar/day-plan.pdf?date=2026-09-03&timezone=UTC')->assertUnprocessable();
