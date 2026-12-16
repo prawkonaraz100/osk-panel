@@ -384,3 +384,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue event labels, repeated-wall-clock offset rendering and daily-plan table semantics
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A40 calendar event accessibility distinguishes both repeated DST times in an America/Los_Angeles browser for a Europe/Warsaw OSK and verifies daily-plan column headers
     status: IMPLEMENTED
+
+  - evidence: docs/274-calendar-daily-plan-pdf.md
+    requirement: an authorized operator can download a complete paginated daily-plan PDF for an organization-local civil date, including all authorized overlapping calendar projections and DST-safe local times
+    domain_data: existing calendar_events + training_sessions + availability_slots + staff/vehicle document projections; no new persistence
+    api_use_case: calendar.day_plan_pdf.download
+    permission: existing calendar.view and CalendarEventScopeAuthorizer organization/own/assigned visibility; no new grants
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue daily-plan dialog provides a dedicated PDF download beside browser printing
+    acceptance_test: CalendarEventCoreTest daily-plan PDF tenant/scope/local-day tests; CalendarDailyPlanPdfRendererTest pagination/Polish/empty-day tests; resources-calendar.spec.js downloads the daily-plan PDF and verifies all rows
+    status: IMPLEMENTED
