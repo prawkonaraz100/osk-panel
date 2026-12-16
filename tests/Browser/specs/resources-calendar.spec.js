@@ -2534,3 +2534,52 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
 })
+
+test('group theory attendance credits every course once and preserves correction history', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'GroupAttendance', true)
+  expect(fixture.other).not.toBeNull()
+
+  const created = await page.request.post('/api/v1/group-training-sessions', {
+    data: {
+      starts_at: '2026-09-16T10:00:00+02:00',
+      ends_at: '2026-09-16T11:00:00+02:00',
+      instructor_id: fixture.instructor.id,
+      course_enrollment_ids: [fixture.courseId, fixture.other.courseId],
+    },
+  })
+  expect(created.status()).toBe(201)
+  const group = await created.json()
+  expect(group.participants).toHaveLength(2)
+
+  for (const participant of group.participants) {
+    const marked = await page.request.put(
+      '/api/v1/group-training-sessions/' + group.id + '/participants/' + participant.id + '/attendance',
+      { data: { status: 'present', reason: 'Obecny na teorii' } },
+    )
+    expect(marked.status()).toBe(200)
+  }
+
+  const completed = await page.request.post('/api/v1/group-training-sessions/' + group.id + '/complete')
+  expect(completed.status()).toBe(200)
+
+  const correctedParticipant = group.participants[0]
+  const corrected = await page.request.post(
+    '/api/v1/group-training-sessions/' + group.id + '/participants/' + correctedParticipant.id + '/attendance-corrections',
+    { data: { status: 'absent', reason: 'Korekta podpisanej listy obecności' } },
+  )
+  expect(corrected.status()).toBe(200)
+  const refreshed = await corrected.json()
+  expect(refreshed.attendance_history).toHaveLength(3)
+  expect(refreshed.attendance_history.at(-1)).toMatchObject({
+    event_type: 'corrected',
+    previous_status: 'present',
+    new_status: 'absent',
+  })
+
+  const debt = await page.request.get('/api/v1/group-training-attendance/debt')
+  expect(debt.status()).toBe(200)
+  const balances = await debt.json()
+  const first = balances.find(row => row.course_enrollment_id === fixture.courseId)
+  const second = balances.find(row => row.course_enrollment_id === fixture.other.courseId)
+  expect(first.outstanding_minutes).toBeGreaterThan(second.outstanding_minutes)
+})
