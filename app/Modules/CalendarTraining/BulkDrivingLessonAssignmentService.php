@@ -14,7 +14,7 @@ final class BulkDrivingLessonAssignmentService
     ) {}
 
     /**
-     * @param list<array{training_session_id:string,version:int,instructor_id:string,vehicle_id:?string,location_id:?string}> $assignments
+     * @param  list<array{training_session_id:string,version:int,instructor_id:string,vehicle_id:?string,location_id:?string}>  $assignments
      * @return array{count:int,updated:list<array<string,mixed>>}
      */
     public function assign(string $sessionId, array $assignments, string $requestId): array
