@@ -26,10 +26,11 @@ final class GroupTrainingSessionService
             ->join('students as s', function ($join): void {
                 $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
             })
+            ->join('driving_categories as dc', 'dc.id', '=', 'c.driving_category_id')
             ->where('c.organization_id', $membership['organization_id'])
             ->whereNull('c.completed_at')->whereNull('c.cancelled_at')
             ->where('c.training_stage', '<>', 'training_completed')
-            ->select(['c.id', 'c.student_id', 'c.driving_category_code', 'c.training_type', 'c.training_stage',
+            ->select(['c.id', 'c.student_id', 'dc.code as driving_category_code', 'c.training_type', 'c.training_stage',
                 's.first_name as student_first_name', 's.last_name as student_last_name'])
             ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.id')->limit(500)->get()
             ->map(static fn ($row): array => (array) $row)->all());
