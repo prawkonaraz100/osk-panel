@@ -6,6 +6,7 @@ use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\CalendarWaitlistController;
+use App\Modules\CalendarTraining\GroupTrainingSessionController;
 use App\Modules\CalendarTraining\DrivingScheduleProposalController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
