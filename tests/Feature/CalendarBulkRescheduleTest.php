@@ -129,6 +129,76 @@ final class CalendarBulkRescheduleTest extends TestCase
         );
     }
 
+    public function test_bulk_assignment_fills_missing_vehicle_atomically_and_replay_does_not_increment_versions(): void
+    {
+        $fixture = $this->fixture();
+        $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota',
+            'model' => 'Yaris',
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        $key = (string) Str::uuid7();
+        $payload = ['assignments' => [
+            $this->assignmentPayload($first, $vehicle['id']),
+            $this->assignmentPayload($second, $vehicle['id']),
+        ]];
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-assign', $payload);
+        $response->assertOk()->assertJsonPath('count', 2)->assertJsonCount(2, 'updated');
+
+        $replay = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-assign', $payload);
+        $replay->assertOk()->assertExactJson($response->json());
+
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('vehicle_id', $vehicle['id'])->count());
+        $claims = DB::table('calendar_resource_claims')
+            ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('claim_owner_kind', 'training_session')
+            ->get();
+        $this->assertCount(6, $claims);
+        $this->assertSame(2, $claims->whereNotNull('student_id')->count());
+        $this->assertSame(2, $claims->whereNotNull('instructor_id')->count());
+        $this->assertSame(2, $claims->where('vehicle_id', $vehicle['id'])->count());
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])
+            ->where('course_enrollment_id', $fixture['course']['id'])->count());
+    }
+
+    public function test_bulk_assignment_rolls_back_all_selected_lessons_when_one_version_is_stale(): void
+    {
+        $fixture = $this->fixture();
+        $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota',
+            'model' => 'Yaris',
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        $stale = $this->assignmentPayload($second, $vehicle['id']);
+        $stale['version'] = 99;
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-assign', [
+                'assignments' => [$this->assignmentPayload($first, $vehicle['id']), $stale],
+            ]);
+
+        $response->assertStatus(409);
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $first['id'])->value('version'));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $second['id'])->value('version'));
+        $this->assertSame(0, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->whereNotNull('vehicle_id')->count());
+        $this->assertSame(4, DB::table('calendar_resource_claims')->count());
+    }
+
     public function test_bulk_reschedule_requires_at_least_two_distinct_lessons_and_an_idempotency_key(): void
     {
         $fixture = $this->fixture();
@@ -207,6 +277,18 @@ final class CalendarBulkRescheduleTest extends TestCase
             'instructor_id' => $fixture['instructor']['id'],
             'name' => 'Jazda do przeplanowania',
         ], (string) Str::uuid7());
+    }
+
+    /** @param array<string,mixed> $lesson @return array<string,mixed> */
+    private function assignmentPayload(array $lesson, string $vehicleId): array
+    {
+        return [
+            'training_session_id' => $lesson['id'],
+            'version' => $lesson['version'],
+            'instructor_id' => $lesson['instructor_id'],
+            'vehicle_id' => $vehicleId,
+            'location_id' => $lesson['location_id'],
+        ];
     }
 
     /**
