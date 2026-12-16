@@ -43,10 +43,10 @@ final class BulkDrivingLessonRescheduleService
 
             return [
                 'count' => count($updates),
-                'updated' => array_values(array_map(
+                'updated' => array_map(
                     static fn (array $update): array => $updatedById[$update['training_session_id']],
                     $updates,
-                )),
+                ),
             ];
         });
     }
