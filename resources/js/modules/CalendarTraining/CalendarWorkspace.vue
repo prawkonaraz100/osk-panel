@@ -949,7 +949,57 @@ function eventLabel(item: CalendarItem): string {
 
 function eventMeta(item: CalendarItem): string {
   if (item.all_day) return 'Cały dzień'
-  return `${formatTime(item.starts_at)}–${formatTime(item.ends_at)}`
+  return `${formatEventTime(item.starts_at)}–${formatEventTime(item.ends_at)}`
+}
+
+function eventAccessibleLabel(item: CalendarItem): string {
+  const type = item.event_type === 'driving_lesson'
+    ? 'Jazda'
+    : item.event_type === 'important_date' ? 'Ważna data' : 'Wydarzenie'
+  const date = formatCalendarDateKey(eventDateKey(item))
+  const time = item.all_day
+    ? 'Cały dzień'
+    : `${formatEventTime(item.starts_at)}–${formatEventTime(item.ends_at)}`
+  const details = eventDetails(item)
+  return [type, eventLabel(item), date, time, dailyPlanStatus(item), details]
+    .filter(Boolean)
+    .join('. ')
+}
+
+function localWallClockKey(value: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: organizationTimezone.value,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(value))
+  return ['year', 'month', 'day', 'hour', 'minute']
+    .map(type => parts.find(part => part.type === type)?.value ?? '')
+    .join('-')
+}
+
+function timeZoneOffsetLabel(value: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: organizationTimezone.value,
+    timeZoneName: 'shortOffset',
+  }).formatToParts(new Date(value)).find(part => part.type === 'timeZoneName')?.value ?? ''
+}
+
+function formatEventTime(value: string): string {
+  const wallClock = localWallClockKey(value)
+  const offset = timeZoneOffsetLabel(value)
+  const repeated = events.value.some(item =>
+    [item.starts_at, item.ends_at].some(candidate =>
+      new Date(candidate).getTime() !== new Date(value).getTime()
+      && localWallClockKey(candidate) === wallClock
+      && timeZoneOffsetLabel(candidate) !== offset,
+    ),
+  )
+  const time = formatTime(value)
+  return repeated ? `${time} (${offset})` : time
 }
 
 function eventDetails(item: CalendarItem): string {
@@ -1663,6 +1713,7 @@ function handleError(caught: unknown): void {
                 :key="`${item.source_kind}-${item.source_id}`"
                 type="button"
                 class="mobile-agenda-item"
+                :aria-label="eventAccessibleLabel(item)"
                 @click="isFormalLesson(item) ? openLesson(item) : undefined"
               >
                 <span>{{ eventMeta(item) }}</span>
@@ -1697,6 +1748,7 @@ function handleError(caught: unknown): void {
                   class="calendar-chip lesson-trigger"
                   :class="typeClass(item)"
                   :title="eventDetails(item)"
+                  :aria-label="eventAccessibleLabel(item)"
                   type="button"
                   @click.stop="openLesson(item)"
                   @dblclick.stop
@@ -1784,6 +1836,7 @@ function handleError(caught: unknown): void {
                     :key="position.event.id"
                     class="day-timeline-event"
                     :class="typeClass(position.event)"
+                    :aria-label="eventAccessibleLabel(position.event)"
                     :style="{
                       top: position.top + '%',
                       height: position.height + '%',
@@ -1793,6 +1846,7 @@ function handleError(caught: unknown): void {
                   >
                     <button
                       class="day-timeline-event-trigger"
+                      :aria-label="eventAccessibleLabel(position.event)"
                       type="button"
                       :draggable="isFormalLesson(position.event) && position.event.status === 'planned'"
                       @dragstart="startLessonDrag($event, position.event)"
@@ -1807,6 +1861,7 @@ function handleError(caught: unknown): void {
                       v-if="isFormalLesson(position.event)"
                       class="lesson-action"
                       type="button"
+                      :aria-label="'Szczegóły jazdy: ' + eventAccessibleLabel(position.event)"
                       @click="openLesson(position.event)"
                     >
                       Szczegóły jazdy
@@ -1847,6 +1902,7 @@ function handleError(caught: unknown): void {
               :key="`${item.source_kind}-${item.source_id}`"
               class="agenda-item"
               :class="typeClass(item)"
+              :aria-label="eventAccessibleLabel(item)"
             >
               <small>{{ eventMeta(item) }}</small>
               <strong>{{ eventLabel(item) }}</strong>
@@ -1911,6 +1967,7 @@ function handleError(caught: unknown): void {
                 :key="item.id"
                 class="instructor-week-item"
                 :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
               >
                 <button
                   v-if="isFormalLesson(item)"
@@ -1972,6 +2029,7 @@ function handleError(caught: unknown): void {
                 :key="item.id"
                 class="instructor-week-item"
                 :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
               >
                 <span>{{ eventMeta(item) }}</span>
                 <strong>{{ eventLabel(item) }}</strong>
@@ -2052,6 +2110,7 @@ function handleError(caught: unknown): void {
                 :key="`${item.source_kind}-${item.source_id}`"
                 class="student-week-item"
                 :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
               >
                 <button
                   v-if="isFormalLesson(item)"
@@ -2124,6 +2183,7 @@ function handleError(caught: unknown): void {
                 :key="`${item.source_kind}-${item.source_id}`"
                 class="instructor-week-item"
                 :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
               >
                 <button
                   v-if="isFormalLesson(item)"
@@ -2185,6 +2245,7 @@ function handleError(caught: unknown): void {
                 :key="`${item.source_kind}-${item.source_id}`"
                 class="instructor-week-item"
                 :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
               >
                 <span>{{ eventMeta(item) }}</span>
                 <strong>{{ eventLabel(item) }}</strong>
@@ -2332,17 +2393,17 @@ function handleError(caught: unknown): void {
           </button>
         </div>
       </header>
-      <table class="daily-plan-table">
+      <table class="daily-plan-table" aria-label="Wpisy kalendarza w wybranym dniu">
         <thead>
           <tr>
-            <th>Godzina</th>
-            <th>Typ</th>
-            <th>Wpis</th>
-            <th>Kursant</th>
-            <th>Instruktor</th>
-            <th>Pojazd</th>
-            <th>Miejsce</th>
-            <th>Status</th>
+            <th scope="col">Godzina</th>
+            <th scope="col">Typ</th>
+            <th scope="col">Wpis</th>
+            <th scope="col">Kursant</th>
+            <th scope="col">Instruktor</th>
+            <th scope="col">Pojazd</th>
+            <th scope="col">Miejsce</th>
+            <th scope="col">Status</th>
           </tr>
         </thead>
         <tbody>
