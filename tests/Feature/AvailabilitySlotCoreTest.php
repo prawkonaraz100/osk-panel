@@ -130,6 +130,43 @@ final class AvailabilitySlotCoreTest extends TestCase
         $this->assertDatabaseCount('availability_slots', 1);
     }
 
+    public function test_instructor_absence_conflict_preview_is_read_only_and_tenant_scoped(): void
+    {
+        $fixture = $this->fixture();
+        $session = $fixture['actor']['session_id'];
+        $instructorId = $fixture['instructor']['id'];
+        $organizationId = $fixture['actor']['organization_id'];
+        $interval = [
+            'starts_at' => '2026-09-14T07:00:00+00:00',
+            'ends_at' => '2026-09-14T10:00:00+00:00',
+        ];
+        $event = app(CalendarEventService::class)->create($session, [
+            'event_type' => 'general_event',
+            'name' => 'Zajęty termin instruktora',
+            'instructor_id' => $instructorId,
+            ...$interval,
+        ], (string) Str::uuid7());
+
+        $beforeClaims = DB::table('calendar_resource_claims')
+            ->where('organization_id', $organizationId)
+            ->count();
+        $preview = app(InstructorAbsenceService::class)->previewConflicts(
+            $session,
+            $instructorId,
+            $interval['starts_at'],
+            $interval['ends_at'],
+        );
+
+        $this->assertSame(1, count($preview['conflicts']));
+        $this->assertFalse($preview['truncated']);
+        $this->assertSame('calendar_event', $preview['conflicts'][0]['kind']);
+        $this->assertSame($event['id'], $preview['conflicts'][0]['id']);
+        $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')
+            ->where('organization_id', $organizationId)
+            ->count());
+        $this->assertDatabaseCount('organization_audit_events', 0);
+    }
+
     public function test_saved_template_generates_individual_slots_and_skips_duplicates(): void
     {
         $fixture = $this->fixture();
