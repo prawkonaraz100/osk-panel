@@ -2895,13 +2895,20 @@ test('vehicle week planner surfaces document expiry warnings without blocking sc
     date.setUTCDate(date.getUTCDate() + days)
     return date.toISOString().slice(0, 10)
   }
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
+  const requestHeaders = {
+    'Idempotency-Key': randomUUID(),
+    'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+    'X-Requested-With': 'XMLHttpRequest',
+  }
   const expired = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
-    headers: { 'Idempotency-Key': randomUUID() },
+    headers: requestHeaders,
     data: { document_type: 'technical_inspection', valid_until: shiftDate(today, -1), asset_id: null },
   })
   expect(expired.status()).toBe(201)
   const expiring = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
-    headers: { 'Idempotency-Key': randomUUID() },
+    headers: { ...requestHeaders, 'Idempotency-Key': randomUUID() },
     data: { document_type: 'oc_insurance', valid_until: shiftDate(today, 10), asset_id: null },
   })
   expect(expiring.status()).toBe(201)
