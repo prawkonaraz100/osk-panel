@@ -81,6 +81,7 @@ final class CalendarBulkRescheduleTest extends TestCase
     {
         $fixture = $this->fixture();
         $lesson = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
         $payload = ['updates' => [$this->updatePayload($lesson, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00')]];
 
         $tooSmall = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
@@ -91,12 +92,13 @@ final class CalendarBulkRescheduleTest extends TestCase
             ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', [
                 'updates' => [
                     $this->updatePayload($lesson, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00'),
-                    $this->updatePayload($lesson, '2027-01-17T10:00:00+01:00', '2027-01-17T11:00:00+01:00'),
+                    $this->updatePayload($second, '2027-01-17T12:00:00+01:00', '2027-01-17T13:00:00+01:00'),
                 ],
             ]);
         $missingKey->assertUnprocessable();
-        $this->assertSame(1, DB::table('training_sessions')->count());
+        $this->assertSame(2, DB::table('training_sessions')->count());
         $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $second['id'])->value('version'));
     }
 
     /** @return array<string,mixed> */
