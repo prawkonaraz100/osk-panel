@@ -199,6 +199,12 @@ function statusLabel(status: string): string {
     <p v-if="!courses.length">
       Brak przypisanego kursu.
     </p>
+    <GroupTheoryAttendancePanel
+      :instructors="instructors"
+      :archived="false"
+      :organization-timezone="organizationTimezone"
+      :timezone-ready="timezoneReady"
+    />
     <template v-else>
       <label class="course-picker">
         Kurs
@@ -215,12 +221,6 @@ function statusLabel(status: string): string {
           </option>
         </select>
       </label>
-      <GroupTheoryAttendancePanel
-        :instructors="instructors"
-        :archived="archived"
-        :organization-timezone="organizationTimezone"
-        :timezone-ready="timezoneReady"
-      />
       <p
         v-if="notice"
         role="status"
