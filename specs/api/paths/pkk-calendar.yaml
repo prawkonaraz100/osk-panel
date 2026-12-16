@@ -279,6 +279,53 @@ paths:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/CalendarEvent' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lessons/bulk-reschedule:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonsBulkReschedule
+      x-requirement-id: calendar.driving_lessons.bulk_reschedule
+      x-permission: training_sessions.edit
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [updates]
+              properties:
+                updates:
+                  type: array
+                  minItems: 2
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [training_session_id, version, starts_at, ends_at, instructor_id, vehicle_id, location_id]
+                    properties:
+                      training_session_id: { type: string, format: uuid }
+                      version: { type: integer, minimum: 1 }
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                      instructor_id: { type: string, format: uuid }
+                      vehicle_id: { type: [string, 'null'], format: uuid }
+                      location_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '200':
+          description: All selected planned lessons updated atomically after version and resource-claim revalidation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, updated]
+                properties:
+                  count: { type: integer, minimum: 2, maximum: 20 }
+                  updated:
+                    type: array
+                    items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons/series:
     post:
       tags: [Calendar, Training]
