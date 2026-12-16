@@ -1,0 +1,34 @@
+<?php
+
+use App\Support\Migrations\ControlledMigrationContext;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use LogicException;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        ControlledMigrationContext::assertActive('validate', 'A14-TBL-GROUP-TRAINING');
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            throw new LogicException('A14 group attendance validation requires PostgreSQL.');
+        }
+        foreach (['group_training_sessions', 'group_training_session_participants', 'group_training_attendance_events'] as $table) {
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("A14 group attendance table {$table} is missing.");
+            }
+        }
+        DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_session_fk');
+        DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_source_xor_check');
+        $indexes = DB::select("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname IN ('training_hour_ledger_group_credit_unique', 'group_training_sessions_org_starts_idx', 'group_training_participants_org_course_idx', 'group_training_attendance_events_org_session_idx')");
+        if (count($indexes) !== 4) {
+            throw new LogicException('A14 group attendance required indexes are incomplete.');
+        }
+    }
+
+    public function down(): void
+    {
+        throw new LogicException('Automatic destructive down is forbidden for A14 validation.');
+    }
+};

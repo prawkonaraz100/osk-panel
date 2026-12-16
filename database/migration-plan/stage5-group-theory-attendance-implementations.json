@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "d5b51f27d1e5126fa0bf3fe1ad4e220ce30ec39c",
+  "authority_git_blob": "d4dcead0769796e4003b0d44880f5247391a4d5d",
+  "stage5_root": "database/migrations/stage5/group-theory-attendance",
+  "implemented_steps": [
+    {
+      "node_id": "A14-TBL-GROUP-TRAINING",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/group-theory-attendance/preflight/A14-TBL-GROUP-TRAINING/2026_12_16_000001_preflight_group_theory_attendance.php",
+      "migration_name": "2026_12_16_000001_preflight_group_theory_attendance",
+      "file_git_blob": "6cac2923efd46870a94b4b8c55bfc3318ba36a74",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "A14-TBL-GROUP-TRAINING",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/group-theory-attendance/expand/A14-TBL-GROUP-TRAINING/2026_12_16_000010_expand_group_theory_attendance.php",
+      "migration_name": "2026_12_16_000010_expand_group_theory_attendance",
+      "file_git_blob": "a7c8e422e5c437ffb72b452e960ffdaa3a72ac59",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "A14-TBL-GROUP-TRAINING",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/group-theory-attendance/validate/A14-TBL-GROUP-TRAINING/2026_12_16_000020_validate_group_theory_attendance.php",
+      "migration_name": "2026_12_16_000020_validate_group_theory_attendance",
+      "file_git_blob": "257ff0656c49ba84efe983a72e666cf91b050ab7",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

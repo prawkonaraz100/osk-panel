@@ -1,0 +1,21 @@
+module: GroupTheoryAttendance
+status: IMPLEMENTATION_IN_PROGRESS
+authority:
+  requirement: A group theory session is one shared scheduled event with independently enrolled course participants and independently credited minutes.
+  rollout: disabled_by_default
+  permissions:
+    - group_training_sessions.view
+    - group_training_sessions.create
+    - group_training_sessions.attendance
+    - group_training_sessions.correct_attendance
+    - group_training_sessions.view_debt
+  default_grants: none
+invariants:
+  - Every group session and participant is organization-scoped.
+  - A participant references one course enrollment in the same organization.
+  - A participant can occur only once in a group session.
+  - Group attendance never inserts multiple training_session_attendance rows for one individual training session.
+  - A credited group attendance produces at most one base ledger credit per group session and course enrollment.
+  - Attendance corrections are append-only and preserve the original attendance decision.
+  - Individual training sessions and their ledger source remain unchanged.
+  - Group sessions reserve their instructor as one shared event, not one claim per participant.
