@@ -6,10 +6,6 @@ namespace App\\Modules\\CalendarTraining;
  * @phpstan-type DailyPlanMetadata array{organization_name:string,date:string,timezone:string,generated_at:string}
  * @phpstan-type DailyPlanRow array{time:string,type:string,status:string,title:string,student:string,instructor:string,vehicle:string,location:string}
  */
-/**
- * @phpstan-type DailyPlanMetadata array{organization_name:string,date:string,timezone:string,generated_at:string}
- * @phpstan-type DailyPlanRow array{time:string,type:string,status:string,title:string,student:string,instructor:string,vehicle:string,location:string}
- */
 final class CalendarDailyPlanPdfRenderer
 {
     private const PAGE_WIDTH = 842;
