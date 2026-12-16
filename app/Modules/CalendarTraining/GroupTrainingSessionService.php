@@ -155,6 +155,12 @@ final class GroupTrainingSessionService
             if ($session === null || $participant === null) {
                 throw new AuthorizationException('Participant is outside the current group session.');
             }
+            if (! $correction && $session->status !== 'planned') {
+                throw ValidationException::withMessages(['status' => ['Completed group sessions require an audited attendance correction.']]);
+            }
+            if ($correction && $session->status !== 'completed') {
+                throw ValidationException::withMessages(['status' => ['Attendance can be corrected only after the group session is completed.']]);
+            }
             if ($correction && trim($reason) === '') {
                 throw new LogicException('Attendance correction requires a reason.');
             }
