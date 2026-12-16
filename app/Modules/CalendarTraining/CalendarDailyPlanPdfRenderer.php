@@ -28,7 +28,7 @@ final class CalendarDailyPlanPdfRenderer
         ['label' => 'Wydarzenie', 'width' => 150.0, 'key' => 'title'],
         ['label' => 'Kursant', 'width' => 110.0, 'key' => 'student'],
         ['label' => 'Instruktor', 'width' => 110.0, 'key' => 'instructor'],
-        ['label' => 'Pojazd', 'width' => 100.0, 'key' => 'vehicle'],
+        ['label' => 'Pojazd', 'width' => 112.0, 'key' => 'vehicle'],
         ['label' => 'Miejsce', 'width' => 80.0, 'key' => 'location'],
     ];
 
