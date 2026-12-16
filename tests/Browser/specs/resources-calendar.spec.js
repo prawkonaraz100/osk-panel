@@ -2750,19 +2750,22 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
   await createLesson(page, fixture, 'Jazda do planu PDF', '10:00')
 
   await page.getByTestId('open-daily-plan-print').click()
-  const responsePending = page.waitForResponse(response =>
-    new URL(response.url()).pathname === '/api/v1/calendar/day-plan.pdf',
-  )
   const downloadPending = page.waitForEvent('download')
   await page.getByTestId('download-daily-plan-pdf').click()
-  const [response, download] = await Promise.all([responsePending, downloadPending])
+  const download = await downloadPending
+  const downloadUrl = new URL(download.url())
 
+  expect(downloadUrl.pathname).toBe('/api/v1/calendar/day-plan.pdf')
+  expect(downloadUrl.searchParams.get('date')).toBe('2026-09-15')
+  expect(download.suggestedFilename()).toBe('plan-dnia-2026-09-15.pdf')
+
+  const response = await page.request.get(download.url())
   expect(response.status()).toBe(200)
   expect(response.headers()['content-type']).toContain('application/pdf')
+  expect(response.headers()['content-disposition']).toContain('attachment')
   expect(response.headers()['cache-control']).toBe('no-store, private')
   expect(response.headers()['x-calendar-timezone']).toBe('Europe/Warsaw')
   expect(response.headers()['x-calendar-row-count']).toBe('1')
-  expect(download.suggestedFilename()).toBe('plan-dnia-2026-09-15.pdf')
 
   const path = await download.path()
   expect(path).not.toBeNull()
