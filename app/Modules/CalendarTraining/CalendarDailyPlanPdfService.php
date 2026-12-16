@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class CalendarDailyPlanPdfService
 {
@@ -21,7 +21,7 @@ final class CalendarDailyPlanPdfService
         $timezone = $context['timezone'];
         $localStart = CarbonImmutable::createFromFormat('!Y-m-d', $date, $timezone);
         if (! $localStart instanceof CarbonImmutable || $localStart->format('Y-m-d') !== $date) {
-            throw new \\InvalidArgumentException('Daily plan date must be a valid organization-local date.');
+            throw new \InvalidArgumentException('Daily plan date must be a valid organization-local date.');
         }
 
         $from = $localStart->startOfDay()->utc()->toIso8601String();
