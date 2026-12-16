@@ -1,6 +1,8 @@
 <?php
 
 use App\Support\Migrations\ControlledMigrationContext;
+use App\Support\Migrations\ProjectionGuards\CalendarResourceClaimsProjectionGuards;
+use App\Support\Migrations\TriggerWriteFence;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -79,6 +81,11 @@ CREATE TABLE IF NOT EXISTS group_training_session_participants (
         CHECK (version > 0)
 )
 SQL);
+
+            TriggerWriteFence::replaceReviewed(
+                'A14-TBL-GROUP-TRAINING',
+                CalendarResourceClaimsProjectionGuards::definitions(),
+            );
 
             DB::statement(<<<'SQL'
 CREATE TABLE IF NOT EXISTS group_training_attendance_events (
