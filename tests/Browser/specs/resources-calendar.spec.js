@@ -153,7 +153,9 @@ async function createStudentCourse(page, instructor, surname, courseStart) {
 }
 
 async function calendarFixture(page, name, secondStudent = false) {
-  await registerOwner(page, name)
+  const email = await registerOwner(page, name)
+  const groupAttendanceGrants = execFileSync('php', ['tests/Browser/group-attendance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(groupAttendanceGrants.trim()).toBe('BROWSER_GROUP_ATTENDANCE_GRANTS=PASS')
   const location = await createLocation(page)
   const instructor = await createInstructor(page, location, name)
   const vehicle = await createVehicle(page, location)
@@ -164,7 +166,7 @@ async function calendarFixture(page, name, secondStudent = false) {
   const pending = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz')
   expect((await pending).status()).toBe(200)
-  return { location, instructor, vehicle, ...student, other }
+  return { location, instructor, vehicle, ...student, other, email }
 }
 
 async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
