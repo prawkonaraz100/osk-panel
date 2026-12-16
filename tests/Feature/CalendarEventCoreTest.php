@@ -591,4 +591,54 @@ final class CalendarEventCoreTest extends TestCase
         $this->assertSame(2, DB::table('calendar_events')->where('organization_id', $fixture['actor']['organization_id'])->count());
         $this->assertNotSame($previousLocalDay['id'], $localDay['id']);
     }
+
+    public function test_ics_export_uses_half_open_organization_local_days_across_dst_changes(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        $instructorId = $fixture['instructor']['id'];
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+
+        $events = [
+            ['2026-03-28T22:30:00Z', '2026-03-28T22:45:00Z'],
+            ['2026-03-28T23:00:00Z', '2026-03-28T23:15:00Z'],
+            ['2026-03-29T01:30:00Z', '2026-03-29T01:45:00Z'],
+            ['2026-03-29T22:00:00Z', '2026-03-29T22:15:00Z'],
+            ['2026-10-24T21:30:00Z', '2026-10-24T21:45:00Z'],
+            ['2026-10-24T22:00:00Z', '2026-10-24T22:15:00Z'],
+            ['2026-10-25T00:30:00Z', '2026-10-25T00:45:00Z'],
+            ['2026-10-25T01:30:00Z', '2026-10-25T01:45:00Z'],
+            ['2026-10-25T23:00:00Z', '2026-10-25T23:15:00Z'],
+        ];
+
+        foreach ($events as [$startsAt, $endsAt]) {
+            $this->calendar()->create(
+                $actor['session_id'],
+                $this->payload($instructorId, $startsAt, $endsAt),
+                (string) Str::uuid7(),
+            );
+        }
+
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+
+        $spring = (string) $this->get('/api/v1/calendar/export.ics?from=2026-03-29&to=2026-03-29')
+            ->assertOk()
+            ->getContent();
+        $this->assertSame(2, substr_count($spring, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20260328T230000Z', $spring);
+        $this->assertStringContainsString('DTSTART:20260329T013000Z', $spring);
+        $this->assertStringNotContainsString('DTSTART:20260328T223000Z', $spring);
+        $this->assertStringNotContainsString('DTSTART:20260329T220000Z', $spring);
+
+        $fall = (string) $this->get('/api/v1/calendar/export.ics?from=2026-10-25&to=2026-10-25')
+            ->assertOk()
+            ->getContent();
+        $this->assertSame(3, substr_count($fall, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20261024T220000Z', $fall);
+        $this->assertStringContainsString('DTSTART:20261025T003000Z', $fall);
+        $this->assertStringContainsString('DTSTART:20261025T013000Z', $fall);
+        $this->assertStringNotContainsString('DTSTART:20261024T213000Z', $fall);
+        $this->assertStringNotContainsString('DTSTART:20261025T230000Z', $fall);
+    }
+
 }
