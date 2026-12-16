@@ -46,7 +46,7 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
                 return [];
             }
 
-            return DB::table('migrations')->pluck('migration')->map(static fn ($name): string => (string) $name)->values()->all();
+            return array_values(DB::table('migrations')->pluck('migration')->map(static fn ($name): string => (string) $name)->all());
         };
         try {
             $plan->assertPhaseEntry($phase, $loadApplied());
