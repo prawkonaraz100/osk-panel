@@ -1410,7 +1410,7 @@ function handleError(caught: unknown): void {
         <button
           class="button ghost"
           type="button"
-          :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading"
+          :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading || !referencesLoaded"
           data-testid="open-bulk-reschedule"
           @click="bulkRescheduleOpen = true"
         >
