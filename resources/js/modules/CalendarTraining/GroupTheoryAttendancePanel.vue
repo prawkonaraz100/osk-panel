@@ -150,15 +150,15 @@ async function complete(): Promise<void> {
 }
 
 async function correct(): Promise<void> {
-  if (!selected.value || busy.value || !correction.participant_id || correction.reason.trim().length < 3) return
+  if (!selected.value || busy.value || !correction.value.participant_id || correction.value.reason.trim().length < 3) return
   busy.value = true
   error.value = ''
   try {
     selected.value = (await api<GroupSession>(
-      '/api/v1/group-training-sessions/' + selected.value.id + '/participants/' + correction.participant_id + '/attendance-corrections',
-      { method: 'POST', idempotent: true, body: JSON.stringify({ status: correction.status, reason: correction.reason.trim() }) },
+      '/api/v1/group-training-sessions/' + selected.value.id + '/participants/' + correction.value.participant_id + '/attendance-corrections',
+      { method: 'POST', idempotent: true, body: JSON.stringify({ status: correction.value.status, reason: correction.value.reason.trim() }) },
     )).data
-    correction.reason = ''
+    correction.value.reason = ''
     notice.value = 'Zapisano korektę z historią audytową.'
     await refresh()
   } catch (caught) {
@@ -238,15 +238,15 @@ onMounted(refresh)
       <form v-if="selected.status === 'completed'" class="group-form" @submit.prevent="correct">
         <legend>Korekta obecności (wymaga uzasadnienia)</legend>
         <label>Kursant
-          <select v-model="correction.participant_id" required>
+          <select v-model="correction.value.participant_id" required>
             <option value="">Wybierz kursanta</option>
             <option v-for="item in selected.participants" :key="item.id" :value="item.id">{{ item.course_enrollment_id.slice(0, 8) }}</option>
           </select>
         </label>
         <label>Status
-          <select v-model="correction.status"><option value="present">Obecny</option><option value="absent">Nieobecny</option><option value="excused">Usprawiedliwiony</option></select>
+          <select v-model="correction.value.status"><option value="present">Obecny</option><option value="absent">Nieobecny</option><option value="excused">Usprawiedliwiony</option></select>
         </label>
-        <label>Uzasadnienie <input v-model="correction.reason" required minlength="3" maxlength="1000"></label>
+        <label>Uzasadnienie <input v-model="correction.value.reason" required minlength="3" maxlength="1000"></label>
         <button class="button ghost" type="submit" :disabled="busy">Zapisz korektę</button>
       </form>
       <details>
