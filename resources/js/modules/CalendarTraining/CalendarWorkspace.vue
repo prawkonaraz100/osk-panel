@@ -134,8 +134,6 @@ const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 
-const bulkRescheduleEligibleCount = computed(() => events.value.filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned').length)
-
 function onBulkRescheduleSaved(): void {
   bulkRescheduleOpen.value = false
   loadEvents()
@@ -192,6 +190,8 @@ const studentFilter = ref('')
 const customMeetingPlaceMode = ref(false)
 
 const events = ref<CalendarItem[]>([])
+const bulkRescheduleEligibleCount = computed(() => events.value.filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned').length)
+
 const students = ref<Student[]>([])
 const staff = ref<StaffResource[]>([])
 const vehicles = ref<VehicleResource[]>([])
