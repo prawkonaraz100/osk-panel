@@ -66,9 +66,17 @@ final class GroupTrainingSessionService
             })->where('p.organization_id', $membership['organization_id'])->where('p.group_training_session_id', $id)
             ->select(['p.id', 'p.course_enrollment_id', 'c.student_id', 'p.attendance_status', 'p.credited_minutes', 'p.version'])
             ->orderBy('p.id')->get()->map(static fn ($row): array => (array) $row)->all();
+        $history = DB::table('group_training_attendance_events as e')
+            ->join('group_training_session_participants as p', 'p.id', '=', 'e.participant_id')
+            ->where('e.organization_id', $membership['organization_id'])
+            ->where('e.group_training_session_id', $id)
+            ->orderBy('e.created_at')->orderBy('e.id')
+            ->select(['e.id', 'e.participant_id', 'e.event_type', 'e.previous_status', 'e.new_status',
+                'e.previous_minutes', 'e.new_minutes', 'e.reason', 'e.actor_user_id', 'e.created_at'])->get()
+            ->map(static fn ($row): array => (array) $row)->all();
         return ['id' => $session->id, 'starts_at' => $session->starts_at, 'ends_at' => $session->ends_at,
             'duration_minutes' => (int) $session->duration_minutes, 'status' => $session->status,
-            'version' => (int) $session->version, 'participants' => $participants];
+            'version' => (int) $session->version, 'participants' => $participants, 'attendance_history' => $history];
     }
 
     /** @return array<string,mixed> */
