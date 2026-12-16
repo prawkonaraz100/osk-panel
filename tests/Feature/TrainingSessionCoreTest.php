@@ -382,7 +382,15 @@ final class TrainingSessionCoreTest extends TestCase
 
         $completed = $groups->complete($fixture['actor']['session_id'], $group['id']);
         $this->assertSame('completed', $completed['status']);
+        $this->assertSame(0, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'group_training_session')->where('claim_owner_id', $group['id'])->count());
         $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
+        $replacement = $this->training()->create(
+            $fixture['actor']['session_id'],
+            $fixture['course']['id'],
+            $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T10:00:00+02:00', '2026-09-11T11:00:00+02:00'),
+            (string) Str::uuid7(),
+        );
+        $this->assertSame('planned', $replacement['status'], 'Completed group sessions must release participant and instructor claims.');
         $groups->complete($fixture['actor']['session_id'], $group['id']);
         $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
 

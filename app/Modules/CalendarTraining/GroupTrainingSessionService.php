@@ -223,14 +223,19 @@ final class GroupTrainingSessionService
                 throw new AuthorizationException('Group session not found in current organization.');
             }
             if ($session->status === 'completed') {
+                $this->scheduleClaims->releaseGroupTrainingSession($membership['organization_id'], $id);
 
                 return $this->show($authSessionId, $id);
+            }
+            if ($session->status !== 'planned') {
+                throw ValidationException::withMessages(['status' => ['Only planned group sessions can be completed.']]);
             }
             if (DB::table('group_training_session_participants')->where('organization_id', $membership['organization_id'])
                 ->where('group_training_session_id', $id)->where('attendance_status', 'pending')->exists()) {
                 throw ValidationException::withMessages(['attendance' => ['Mark every participant present, absent or excused before completing the group session.']]);
             }
             DB::table('group_training_sessions')->where('id', $id)->update(['status' => 'completed', 'version' => DB::raw('version + 1'), 'updated_at' => now()]);
+            $this->scheduleClaims->releaseGroupTrainingSession($membership['organization_id'], $id);
             $participants = DB::table('group_training_session_participants')->where('organization_id', $membership['organization_id'])
                 ->where('group_training_session_id', $id)->where('attendance_status', 'present')->lockForUpdate()->get();
             foreach ($participants as $participant) {
