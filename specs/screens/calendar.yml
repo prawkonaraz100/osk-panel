@@ -606,6 +606,19 @@ resource_availability_preflight_own_product:
   authority: existing_transactional_schedule_claims_and_postgresql_exclusion_constraints
   acceptance: chromium_resource_preflight_preview_without_mutation
 
+resource_availability_combination_comparison:
+  source: existing_tenant_scoped_availability_slots_endpoint
+  query_filters: [student_id, staff_id, vehicle_id, location_id, from, to]
+  comparison_modes: [instructor, vehicle, instructor_vehicle_pair]
+  maximum_selection: 4_instructors_by_4_vehicles
+  result_identity: exact_instructor_and_vehicle_pair
+  concurrency: parallel_independent_reads
+  partial_failure: isolate_failed_pair_and_retry_only_failed_pair
+  availability: server_filtered_against_student_instructor_vehicle_location_claims
+  read_only: true
+  creates_reservations_or_claims: false
+  acceptance: chromium_exact_four_pair_matrix_and_isolated_retry
+
 instructor_week_availability_overlay:
   source:
     weekly_template: GET /api/v1/instructors/{id}/weekly-template
