@@ -11,12 +11,13 @@ import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
+import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
 import { formatVehicleDocumentWarning, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'instructors' | 'vehicles' | 'student'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'instructors' | 'vehicles' | 'student' | 'unassigned'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
 
 type CalendarItem = {
@@ -192,6 +193,7 @@ const customMeetingPlaceMode = ref(false)
 
 const events = ref<CalendarItem[]>([])
 const bulkRescheduleEligibleCount = computed(() => events.value.filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned').length)
+const unassignedLessonCount = computed(() => events.value.filter((event) => event.source_kind === 'training_session' && event.event_type === 'driving_lesson' && event.status === 'planned' && (!event.instructor_id || !event.vehicle_id)).length)
 
 const students = ref<Student[]>([])
 const staff = ref<StaffResource[]>([])
@@ -574,7 +576,7 @@ async function loadReferences(): Promise<void> {
   referencesLoading.value = false
 }
 
-const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'instructors', 'vehicles', 'student']
+const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'instructors', 'vehicles', 'student', 'unassigned']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
 const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'important_date']
 const initialCalendarStateApplied = ref(false)
@@ -825,7 +827,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
-  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student') {
+  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -1322,7 +1324,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
   if (mode === 'month') {
     startDay = monthGridStart(value)
     endDay = addDays(startDay, 42)
-  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'instructors' || mode === 'vehicles' || mode === 'student') {
+  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned') {
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
@@ -1818,6 +1820,15 @@ function handleError(caught: unknown): void {
               @click="switchView('vehicles')"
             >
               Pojazdy
+            </button>
+            <button
+              type="button"
+              data-testid="calendar-unassigned-view-button"
+              :class="{ active: view === 'unassigned' }"
+              :aria-pressed="view === 'unassigned'"
+              @click="switchView('unassigned')"
+            >
+              Do przydzielenia ({{ unassignedLessonCount }})
             </button>
             <button
               type="button"
@@ -2322,6 +2333,16 @@ function handleError(caught: unknown): void {
             </section>
           </div>
         </section>
+
+        <UnassignedLessonsQueue
+          v-else-if="view === 'unassigned'"
+          :events="events"
+          :students="students"
+          :instructors="activeStaff"
+          :vehicles="activeVehicles"
+          :organization-timezone="organizationTimezone"
+          @edit="openLessonEditor($event)"
+        />
 
         <div
           v-else-if="view === 'instructors'"
