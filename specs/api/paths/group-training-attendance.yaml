@@ -26,7 +26,7 @@ paths:
     get:
       tags: [Training]
       operationId: groupTrainingSessionsGet
-      x-requirement-id: group_training_sessions.view
+      x-requirement-id: group_training_sessions.get
       x-permission: group_training_sessions.view
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
