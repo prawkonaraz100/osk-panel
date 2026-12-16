@@ -9,7 +9,7 @@
       "phase": "preflight",
       "migration_file": "database/migrations/stage5/group-theory-attendance/preflight/A14-TBL-GROUP-TRAINING/2026_12_16_000001_preflight_group_theory_attendance.php",
       "migration_name": "2026_12_16_000001_preflight_group_theory_attendance",
-      "file_git_blob": "efc7a8528808af57ac8626b555aeb3f0c5f12177",
+      "file_git_blob": "f0c6adc720aee6504857f5d90d978f07ffe34447",
       "restart_classification": "manual_review",
       "safe_down": false
     },
@@ -18,7 +18,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/group-theory-attendance/expand/A14-TBL-GROUP-TRAINING/2026_12_16_000010_expand_group_theory_attendance.php",
       "migration_name": "2026_12_16_000010_expand_group_theory_attendance",
-      "file_git_blob": "7d56445101e9da9d7ddbb714d86025001119deee",
+      "file_git_blob": "f33a03be81fc3ab7bdb2303f4cad7c7b033f11d3",
       "restart_classification": "manual_review",
       "safe_down": false
     },
@@ -27,7 +27,7 @@
       "phase": "validate",
       "migration_file": "database/migrations/stage5/group-theory-attendance/validate/A14-TBL-GROUP-TRAINING/2026_12_16_000020_validate_group_theory_attendance.php",
       "migration_name": "2026_12_16_000020_validate_group_theory_attendance",
-      "file_git_blob": "a8fa7b7982fc614be654591508385180c1a37fff",
+      "file_git_blob": "e148c865a3011e88968559b4f6924ddbe30ee832",
       "restart_classification": "manual_review",
       "safe_down": false
     }
