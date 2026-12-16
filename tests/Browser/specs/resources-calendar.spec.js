@@ -1649,6 +1649,37 @@ test('staff manages instructor absences and cannot create overlapping availabili
 })
 
 
+test('instructor absence editor previews existing schedule conflicts without mutation', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'absence-conflict-preview')
+  const lesson = await createLesson(page, fixture, 'Jazda do przeniesienia', '10:00')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+  const editor = page.getByTestId('instructor-absence-editor')
+  await editor.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+  await editor.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+  const row = editor.getByTestId('absence-interval')
+  await row.getByLabel('Początek nieobecności').fill('2026-09-15T09:00')
+  await row.getByLabel('Koniec nieobecności').fill('2026-09-15T12:00')
+  const preview = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+  await row.getByRole('button', { name: 'Sprawdź kolizje' }).click()
+  const response = await preview
+  expect(response.status()).toBe(200)
+  const data = await response.json()
+  expect(data.truncated).toBe(false)
+  expect(data.conflicts).toContainEqual(expect.objectContaining({
+    kind: 'driving_lesson',
+    id: lesson.id,
+    status: 'planned',
+  }))
+  await expect(editor).toContainText('Istniejące terminy w przedziale')
+  await expect(editor).toContainText('Jazda')
+  await expect(editor).toContainText('Kolizje trzeba rozwiązać ręcznie w grafiku')
+  expect(await getJson(page, '/api/v1/calendar/events?event_type%5B%5D=driving_lesson')).toEqual(expect.arrayContaining([
+    expect.objectContaining({ source_id: lesson.source_id, status: 'planned' }),
+  ]))
+});
+
 test('calendar ICS export downloads scoped redacted events from real backend', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-ics-export')
   await createLesson(page, fixture, 'Prywatna nazwa jazdy')
