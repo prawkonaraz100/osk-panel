@@ -43,7 +43,7 @@ final class ResourceArchiveImpactService
                 'claim_id' => (string) $row->claim_owner_id,
                 'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->utc()->toIso8601String(),
                 'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->utc()->toIso8601String(),
-            ])->all();
+            ])->values()->all();
 
         return [
             'resource_kind' => $kind,
