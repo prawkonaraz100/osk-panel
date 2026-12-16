@@ -187,7 +187,7 @@ async function assignSelected(): Promise<void> {
           Wspólny instruktor
           <select v-model="replacementInstructor" :disabled="busy">
             <option value="">Zachowaj obecnych</option>
-            <option v-for="item in instructors.filter(item => item.archived_at === null)" :key="item.id" :value="item.id">
+            <option v-for="item in instructors" :key="item.id" :value="item.id">
               {{ item.first_name }} {{ item.last_name }}
             </option>
           </select>
@@ -225,7 +225,7 @@ async function assignSelected(): Promise<void> {
             type="checkbox"
             :checked="selectedIds.includes(lesson.source_id)"
             :disabled="busy || (!selectedIds.includes(lesson.source_id) && selectedIds.length >= 20)"
-            @change="toggleSelection(lesson.source_id, ($event.target as HTMLInputElement).checked)"
+            @change="toggleSelection(lesson.source_id, !selectedIds.includes(lesson.source_id))"
           >
           Wybierz
         </label>
