@@ -163,7 +163,7 @@ operations:
       requirement: redacted_ui_projection_and_encrypted_or_minimized_sensitive_provider_snapshot
 
   calendar:
-    - { id: instructorAbsencesGet, method: GET, path: '/instructors/{instructorId}/absences' }
+    - { id: calendar.instructor_absences.get, method: GET, path: '/instructors/{instructorId}/absences' }
     - { id: calendar.driving_lessons.create, method: POST, path: /calendar/driving-lessons }
     - { id: calendar.driving_lessons.create_series, method: POST, path: /calendar/driving-lessons/series }
     - { id: calendar.driving_schedule_proposals.preview, method: POST, path: /calendar/driving-schedule-proposals/preview }
