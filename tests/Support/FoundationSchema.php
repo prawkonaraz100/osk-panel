@@ -87,7 +87,10 @@ final class FoundationSchema
         'availability_slots',
         'calendar_event_lifecycle_events',
         'calendar_events',
+        'group_training_attendance_events',
         'training_hour_ledger_entries',
+        'group_training_session_participants',
+        'group_training_sessions',
         'training_session_attendance',
         'training_sessions',
         'course_cost_charge_origins',
@@ -404,7 +407,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events'], true)) {
+            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'group_training_attendance_events'], true)) {
                 DB::table($table)->truncate();
 
                 continue;

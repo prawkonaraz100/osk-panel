@@ -64,3 +64,12 @@ changed_scope:
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
     acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_staff_photo_upload_is_purpose_bound_hash_verified_and_immutable_after_completion (including distinct-idempotency-key service replay with mismatched completion hash) + Tests\\Feature\\UploadAssetRuntimeTest::test_revoked_auth_session_cannot_complete_a_reserved_library_upload
     status: IMPLEMENTED
+
+  - evidence: docs/238-crm-file-library-security-closure.md + tests/Feature/UploadAssetRuntimeTest.php
+    requirement: completion rechecks the exact parent permission after presign and safely retries a transiently missing reservation object without promoting unverified bytes
+    domain_data: file_assets + object_storage + current membership permission grants
+    api_use_case: uploads.complete
+    permission: current_active_membership_and_parent_domain_permission
+    ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_revoked_parent_permission_cannot_complete_a_reserved_upload + Tests\\Feature\\UploadAssetRuntimeTest::test_missing_reservation_object_can_be_retried_without_promoting_an_unverified_asset
+    status: IMPLEMENTED
