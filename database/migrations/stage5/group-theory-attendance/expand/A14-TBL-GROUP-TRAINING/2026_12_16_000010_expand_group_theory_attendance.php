@@ -124,7 +124,7 @@ END
 $$
 SQL);
             DB::statement(<<<'SQL'
-DO $
+DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'training_hour_ledger_course_org_fk'
@@ -136,7 +136,7 @@ BEGIN
             NOT VALID;
     END IF;
 END
-$
+$$
 SQL);
             DB::statement(<<<'SQL'
 DO $$
@@ -154,7 +154,7 @@ END
 $$
 SQL);
             DB::statement(<<<'SQL'
-DO $
+DO $$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'training_hour_ledger_source_xor_check'
