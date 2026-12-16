@@ -21,6 +21,7 @@ return new class extends Migration
         }
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_session_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_course_org_fk');
+        DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_participant_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_source_xor_check');
         $indexes = DB::select("SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname IN ('training_hour_ledger_group_credit_unique', 'group_training_sessions_org_starts_idx', 'group_training_participants_org_course_idx', 'group_training_attendance_events_org_session_idx')");
         if (count($indexes) !== 4) {
