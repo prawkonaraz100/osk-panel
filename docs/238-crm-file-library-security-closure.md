@@ -40,3 +40,8 @@ The upload completion boundary now has PostgreSQL-backed regression coverage for
 - If the reservation object is temporarily absent at completion, the API returns a conflict without promoting or rejecting the asset. Restoring the verified bytes and retrying with a fresh idempotency key completes the same reservation exactly once and verifies the final object hash.
 
 Acceptance remains **IN PROGRESS** until the full UploadsAssets failure-injection, cleanup, concurrency and payload-boundary evidence is complete. These tests do not close A38B or authorize CRM release.
+
+
+## Additional failure-injection evidence — database transition failure
+
+A PostgreSQL trigger injected immediately before the `pending → ready` update forces the database transaction to fail after the verified bytes have been materialized at the final object key. The regression requires the transaction to roll back, the reservation row to remain pending and bound to its reservation key, the temporary reservation object to remain available for a safe retry, and the final object to be removed. This closes only the database-transition rollback case; it does not close the remaining audit/outbox payload-boundary or other storage failure-injection evidence.
