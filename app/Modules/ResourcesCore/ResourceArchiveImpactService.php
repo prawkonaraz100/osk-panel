@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Modules\\ResourcesCore;
+namespace App\Modules\ResourcesCore;
 
-use App\\Modules\\IdentityTenant\\TenantAuthorizer;
-use App\\Modules\\ResourcesCore\\ResourceDomainException;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class ResourceArchiveImpactService
 {
