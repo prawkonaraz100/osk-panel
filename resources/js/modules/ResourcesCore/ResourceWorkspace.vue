@@ -637,9 +637,13 @@ async function confirmArchiveImpact(kind: 'staff' | 'vehicle', id: string, label
             : 'Wydarzenie kalendarza'
       return `• ${kindLabel}: ${formatter.format(new Date(claim.starts_at))}–${formatter.format(new Date(claim.ends_at))}`
     })
+    const omitted = impact.total > entries.length
+      ? `\\nPokazano ${entries.length} pierwszych pozycji z ${impact.total}.`
+      : ''
+    const capNotice = impact.truncated ? '\\nOdczyt serwera ograniczono do pierwszych 100 pozycji.' : ''
     const impactText = impact.total === 0
       ? 'Nie znaleziono przyszłych ani trwających zajęć przypisanych do tego zasobu.'
-      : `Znaleziono ${impact.total} przyszłych lub trwających pozycji grafiku:\\n${entries.join('\\n')}${impact.truncated ? '\\nLista jest skrócona do pierwszych 100 pozycji.' : ''}`
+      : `Znaleziono ${impact.total} przyszłych lub trwających pozycji grafiku:\\n${entries.join('\\n')}${omitted}${capNotice}`
     return window.confirm(`Archiwizacja: ${label}\\n\\n${impactText}\\n\\nArchiwizacja nie przenosi ani nie anuluje tych pozycji. Czy mimo to kontynuować?`)
   } catch (caught: unknown) {
     handleError(caught)
