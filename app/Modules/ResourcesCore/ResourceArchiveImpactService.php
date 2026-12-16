@@ -36,14 +36,14 @@ final class ResourceArchiveImpactService
             ->where('ends_at', '>', $asOf->toIso8601String());
 
         $total = (clone $base)->count();
-        $claims = $base->orderBy('starts_at')->orderBy('id')->limit(100)
+        $claims = array_values($base->orderBy('starts_at')->orderBy('id')->limit(100)
             ->get(['claim_owner_kind', 'claim_owner_id', 'starts_at', 'ends_at'])
             ->map(static fn (object $row): array => [
                 'claim_kind' => (string) $row->claim_owner_kind,
                 'claim_id' => (string) $row->claim_owner_id,
                 'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->utc()->toIso8601String(),
                 'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->utc()->toIso8601String(),
-            ])->values()->all();
+            ])->all());
 
         return [
             'resource_kind' => $kind,
