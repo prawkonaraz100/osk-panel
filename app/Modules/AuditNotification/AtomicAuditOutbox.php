@@ -260,8 +260,10 @@ final class AtomicAuditOutbox
 
     private function assertSafeMetadataName(string $name): void
     {
-        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name)) {
-            throw new LogicException('Audit metadata must contain only field or scope names.');
+        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name)
+            || in_array($name, ['password', 'token', 'pesel', 'pkk', 'secret'], true)
+            || preg_match('/(^|_)(url|content|bytes|file|blob|raw|base64)(_|$)/', $name)) {
+            throw new LogicException('Audit metadata must contain only safe field or scope names.');
         }
     }
 
