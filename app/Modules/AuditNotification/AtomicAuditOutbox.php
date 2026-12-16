@@ -242,7 +242,7 @@ final class AtomicAuditOutbox
     {
         foreach ($payload as $key => $value) {
             $normalized = strtolower((string) $key);
-            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
+            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login', 'url', 'content', 'bytes', 'file', 'blob', 'raw', 'base64'] as $forbidden) {
                 if (str_contains($normalized, $forbidden)) {
                     throw new LogicException('Sensitive audit payload key rejected.');
                 }
@@ -251,6 +251,31 @@ final class AtomicAuditOutbox
             if (is_array($value)) {
                 $this->assertNoSensitiveKeys($value);
             }
+        }
+    }
+
+    private function assertSafeMetadataName(string $name): void
+    {
+        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name)) {
+            throw new LogicException('Audit metadata must contain only field or scope names.');
+        }
+    }
+
+    private function assertSafeMetadataScalar(mixed $value): void
+    {
+        if (is_array($value) || is_object($value) || is_resource($value)) {
+            throw new LogicException('Complex audit payload rejected.');
+        }
+
+        if (! is_string($value)) {
+            return;
+        }
+
+        if (strlen($value) > 255
+            || preg_match('/[\\x00-\\x1F\\x7F]/', $value)
+            || preg_match('/(?:https?|s3|file):\\/\\//i', $value)
+            || preg_match('/^[A-Za-z0-9+\\/]{64,}={0,2}$/D', $value)) {
+            throw new LogicException('Audit payload scalar exceeds the safe metadata boundary.');
         }
     }
 
@@ -272,26 +297,47 @@ final class AtomicAuditOutbox
             if (! in_array((string) $key, $allowed, true)) {
                 throw new LogicException("Audit payload key {$key} is not allowlisted.");
             }
-            if ($key === 'fields' || $key === 'scopes') {
+            if ($key === 'scopes') {
                 if (! is_array($value) || ! array_is_list($value)) {
-                    throw new LogicException('Audit payload metadata lists must be sequential lists.');
+                    throw new LogicException('Audit scope metadata must be a sequential list.');
                 }
-                foreach ($value as $item) {
-                    if (! is_string($item)
-                        || ! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $item)) {
-                        throw new LogicException('Audit payload metadata lists may contain only field or scope names.');
+
+                foreach ($value as $scopeName) {
+                    if (! is_string($scopeName)) {
+                        throw new LogicException('Audit scope metadata must contain scope names.');
+                    }
+                    $this->assertSafeMetadataName($scopeName);
+                }
+
+                continue;
+            }
+
+            if ($key === 'fields') {
+                if (! is_array($value)) {
+                    throw new LogicException('Audit field metadata must be a list or scalar field map.');
+                }
+
+                if (array_is_list($value)) {
+                    foreach ($value as $fieldName) {
+                        if (! is_string($fieldName)) {
+                            throw new LogicException('Audit field metadata lists must contain field names.');
+                        }
+                        $this->assertSafeMetadataName($fieldName);
+                    }
+                } else {
+                    foreach ($value as $fieldName => $fieldValue) {
+                        if (! is_string($fieldName)) {
+                            throw new LogicException('Audit field metadata map keys must be field names.');
+                        }
+                        $this->assertSafeMetadataName($fieldName);
+                        $this->assertSafeMetadataScalar($fieldValue);
                     }
                 }
 
                 continue;
             }
 
-            if (is_array($value) || is_object($value) || is_resource($value)) {
-                throw new LogicException('Complex audit payload rejected.');
-            }
-            if (is_string($value) && (strlen($value) > 255 || preg_match('/[\\x00-\\x1F\\x7F]/', $value))) {
-                throw new LogicException('Audit payload scalar exceeds the safe metadata boundary.');
-            }
+            $this->assertSafeMetadataScalar($value);
         }
     }
 }
