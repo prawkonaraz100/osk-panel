@@ -582,6 +582,71 @@ final class ResourcesCoreTest extends TestCase
             ->count());
     }
 
+    public function test_staff_archive_impact_preview_lists_future_claims_without_exposing_student_data_or_mutating_schedule(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'staff.archive', ['organization']);
+        $staff = $this->createStaff($actor);
+        $claimId = (string) Str::uuid7();
+        DB::table('calendar_resource_claims')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $actor['organization_id'],
+            'claim_owner_kind' => 'training_session',
+            'claim_owner_id' => $claimId,
+            'student_id' => (string) Str::uuid7(),
+            'instructor_id' => $staff['id'],
+            'vehicle_id' => null,
+            'location_id' => null,
+            'starts_at' => now()->addDays(2),
+            'ends_at' => now()->addDays(2)->addHour(),
+            'created_at' => now(),
+        ]);
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/staff/'.$staff['id'].'/archive-impact');
+
+        $response->assertOk()
+            ->assertJsonPath('resource_kind', 'staff')
+            ->assertJsonPath('resource_id', $staff['id'])
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('truncated', false)
+            ->assertJsonPath('upcoming_claims.0.claim_kind', 'training_session')
+            ->assertJsonPath('upcoming_claims.0.claim_id', $claimId);
+        $this->assertArrayNotHasKey('student_id', $response->json('upcoming_claims.0'));
+        $this->assertSame(1, DB::table('calendar_resource_claims')->where('instructor_id', $staff['id'])->count());
+        $this->assertNull(DB::table('staff_profiles')->where('id', $staff['id'])->value('archived_at'));
+    }
+
+    public function test_vehicle_archive_impact_preview_is_tenant_scoped_and_requires_archive_permission(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'vehicles.archive', ['organization']);
+        $vehicle = $this->createVehicle($actor);
+        DB::table('calendar_resource_claims')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $actor['organization_id'],
+            'claim_owner_kind' => 'calendar_event',
+            'claim_owner_id' => (string) Str::uuid7(),
+            'student_id' => null,
+            'instructor_id' => null,
+            'vehicle_id' => $vehicle['id'],
+            'location_id' => null,
+            'starts_at' => now()->addDays(1),
+            'ends_at' => now()->addDays(1)->addHour(),
+            'created_at' => now(),
+        ]);
+
+        $allowed = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/vehicles/'.$vehicle['id'].'/archive-impact');
+        $allowed->assertOk()->assertJsonPath('total', 1)->assertJsonPath('upcoming_claims.0.claim_kind', 'calendar_event');
+
+        $denied = $this->withSession(['auth_session_id' => $other['session_id']])
+            ->getJson('/api/v1/vehicles/'.$vehicle['id'].'/archive-impact');
+        $denied->assertNotFound();
+        $this->assertNull(DB::table('vehicles')->where('id', $vehicle['id'])->value('archived_at'));
+    }
+
     /**
      * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      * @param  array<string,mixed>  $overrides
