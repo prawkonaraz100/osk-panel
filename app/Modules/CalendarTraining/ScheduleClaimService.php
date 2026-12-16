@@ -52,14 +52,20 @@ final class ScheduleClaimService
         string $organizationId,
         string $groupTrainingSessionId,
         string $instructorId,
+        array $studentIds,
         string $startsAt,
         string $endsAt,
     ): void {
+        $desired = [['kind' => 'instructor', 'id' => $instructorId]];
+        foreach (array_values(array_unique($studentIds)) as $studentId) {
+            $desired[] = ['kind' => 'student', 'id' => $studentId];
+        }
+
         $this->replace(
             $organizationId,
             'group_training_session',
             $groupTrainingSessionId,
-            $this->desiredResources(null, $instructorId, null, null),
+            $desired,
             $startsAt,
             $endsAt,
         );
