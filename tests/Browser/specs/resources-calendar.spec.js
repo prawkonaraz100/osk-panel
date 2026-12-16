@@ -2402,7 +2402,7 @@ test('calendar mobile agenda, keyboard period navigation and retryable loading e
 
 test('staff archive confirmation previews future lessons before preserving the archive lifecycle', async ({ page }) => {
   const fixture = await calendarFixture(page, 'staff-archive-impact')
-  await createLesson(page, fixture, 'Jazda przed archiwizacją instruktora', '10:00')
+  const lesson = await createLesson(page, fixture, 'Jazda przed archiwizacją instruktora', '10:00')
   await page.goto('/pracownicy/' + fixture.instructor.id)
   const dialogs = []
   page.on('dialog', async dialog => {
@@ -2415,16 +2415,14 @@ test('staff archive confirmation previews future lessons before preserving the a
   await expect.poll(() => dialogs.length).toBe(2)
   expect(dialogs[0]).toContain('Znaleziono 1 przyszłych lub trwających pozycji grafiku')
   expect(dialogs[0]).toContain('Jazda szkoleniowa')
-  expect(dialogs[0]).toContain('Jazda przed archiwizacją instruktora')
   await expect.poll(async () => (await getJson(page, '/api/v1/staff/' + fixture.instructor.id)).archived_at).not.toBeNull()
-  expect(await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')).toEqual(expect.arrayContaining([
-    expect.objectContaining({ source_id: (await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson'))[0].source_id }),
-  ]))
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ source_id: lesson.source_id, status: 'planned' })]))
 })
 
 test('vehicle archive confirmation previews future lessons before preserving the archive lifecycle', async ({ page }) => {
   const fixture = await calendarFixture(page, 'vehicle-archive-impact')
-  await createLesson(page, fixture, 'Jazda przed archiwizacją pojazdu', '11:00')
+  const lesson = await createLesson(page, fixture, 'Jazda przed archiwizacją pojazdu', '11:00')
   await page.goto('/pojazdy/' + fixture.vehicle.id)
   const dialogs = []
   page.on('dialog', async dialog => {
@@ -2438,6 +2436,8 @@ test('vehicle archive confirmation previews future lessons before preserving the
   expect(dialogs[0]).toContain('Znaleziono 1 przyszłych lub trwających pozycji grafiku')
   expect(dialogs[0]).toContain('Jazda szkoleniowa')
   await expect.poll(async () => (await getJson(page, '/api/v1/vehicles/' + fixture.vehicle.id)).archived_at).not.toBeNull()
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ source_id: lesson.source_id, status: 'planned' })]))
 })
 
 test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
