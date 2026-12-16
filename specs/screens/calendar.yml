@@ -599,3 +599,27 @@ instructor_week_availability_overlay:
   read_only: true
   error_state: explicit_not_empty_data
   doc: docs/271-calendar-instructor-availability-overlay.md
+
+instructor_availability_operations_a41:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_contract: docs/407-calendar-instructor-availability-operations-contract.md
+  entrypoint: instructor_week_calendar_lane
+  existing_authorities:
+    weekly_template:
+      read: GET /api/v1/instructors/{instructorId}/weekly-template
+      replace: PUT /api/v1/instructors/{instructorId}/weekly-template
+      generate_slots: POST /api/v1/instructors/{instructorId}/weekly-template/generate
+    absences:
+      read: GET /api/v1/instructors/{instructorId}/absences
+      replace: PUT /api/v1/instructors/{instructorId}/absences
+  timezone: active_organization_iana
+  write_permission: calendar.publish_student_slots
+  server_authorization_is_authoritative: true
+  weekly_template_save_creates_slots: false
+  generation_requires_separate_explicit_confirmation: true
+  absence_conflicts:
+    existing_reservations_are_cancelled: false
+    overlapping_availability_or_claims: reject
+  no_new_permission_or_default_grant: true
+  no_new_api_or_database: true
+  acceptance: full_calendar_instructor_availability_browser_workflow_and_postgresql_authorization_conflict_dst_tests
