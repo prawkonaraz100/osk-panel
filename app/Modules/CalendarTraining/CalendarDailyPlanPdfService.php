@@ -132,10 +132,10 @@ final class CalendarDailyPlanPdfService
             return [];
         }
         $rows = DB::table('vehicles')->where('organization_id', $organizationId)->whereIn('id', $ids)
-            ->get(['id', 'make', 'model', 'registration_number']);
+            ->get(['id', 'make', 'model', 'registration_number_normalized']);
         $result = [];
         foreach ($rows as $row) {
-            $result[(string) $row->id] = trim((string) $row->make.' '.(string) $row->model.' · '.(string) $row->registration_number);
+            $result[(string) $row->id] = trim((string) $row->make.' '.(string) $row->model.' · '.(string) $row->registration_number_normalized);
         }
 
         return $result;
