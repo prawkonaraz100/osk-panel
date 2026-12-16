@@ -2883,3 +2883,37 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
   expect(bytes.toString('latin1')).toContain(Buffer.from('Jazda do planu PDF').toString('hex'))
   expect(bytes.toString('latin1')).toContain(Buffer.concat([Buffer.from('Toyota Yaris '), Buffer.from([0xb7]), Buffer.from(' WZ 12345')]).toString('hex'))
 })
+
+
+test('vehicle week planner surfaces document expiry warnings without blocking schedule actions', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-vehicle-document-readiness')
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date())
+  const shiftDate = (value, days) => {
+    const date = new Date(value + 'T00:00:00Z')
+    date.setUTCDate(date.getUTCDate() + days)
+    return date.toISOString().slice(0, 10)
+  }
+  const expired = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+    headers: { 'Idempotency-Key': randomUUID() },
+    data: { document_type: 'technical_inspection', valid_until: shiftDate(today, -1), asset_id: null },
+  })
+  expect(expired.status()).toBe(201)
+  const expiring = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+    headers: { 'Idempotency-Key': randomUUID() },
+    data: { document_type: 'oc_insurance', valid_until: shiftDate(today, 10), asset_id: null },
+  })
+  expect(expiring.status()).toBe(201)
+
+  const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarEvents).status()).toBe(200)
+  await page.getByTestId('calendar-vehicle-view-button').click()
+
+  const column = page.locator('[data-vehicle-id="' + fixture.vehicle.id + '"]')
+  const warning = column.getByTestId('vehicle-document-warning')
+  await expect(warning).toContainText('Badanie techniczne: wygasło ' + shiftDate(today, -1))
+  await expect(warning).toContainText('OC: wygasa za 10 dni (' + shiftDate(today, 10) + ')')
+  await expect(column.getByRole('button', { name: /Dodaj jazdę pojazdem:/ }).first()).toBeEnabled()
+})
