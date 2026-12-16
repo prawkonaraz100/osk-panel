@@ -152,7 +152,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $id = $actor['membership_id'];
-        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.edit', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'exams.view'] as $permission) {
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.edit', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'training_sessions.create', 'exams.view'] as $permission) {
             FoundationSchema::grant($id, $permission, ['organization']);
         }
         $session = $actor['session_id'];
@@ -184,6 +184,17 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             'declared_theory_minutes' => 60, 'declared_practical_minutes' => 0,
             'lead_instructor_id' => $staff['id'],
         ], (string) Str::uuid7());
+        $dispatch = $this->withSession($auth)->getJson('/api/v1/sales/leads?contact_queue=needs_schedule')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.lead_id', $lead['id'])
+            ->assertJsonPath('data.0.student_id', $converted['converted_student_id'])
+            ->assertJsonPath('data.0.course_enrollment_id', $course['id'])
+            ->assertJsonPath('data.0.driving_category_code', 'B')
+            ->json();
+        $this->assertSame('unassigned', $dispatch['data'][0]['training_stage']);
+        $this->withSession($auth)->getJson('/api/v1/sales/leads?contact_queue=needs_schedule&queue_scope=mine')
+            ->assertOk()->assertJsonPath('meta.total', 0);
         $url = '/api/v1/students?course_progress=true&category=B&contact_on=';
         $this->withSession($auth)->getJson($url.'2026-03-29')->assertOk()->assertJsonPath('meta.total', 0);
         $this->withSession($auth)->getJson($url.'2026-03-30')->assertOk()->assertJsonPath('data.0.course_id', $course['id']);
