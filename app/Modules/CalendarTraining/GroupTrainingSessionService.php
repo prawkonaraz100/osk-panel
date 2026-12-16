@@ -95,6 +95,15 @@ final class GroupTrainingSessionService
                 'starts_at' => $starts, 'ends_at' => $ends, 'duration_minutes' => $minutes, 'status' => 'planned',
                 'version' => 1, 'created_by_user_id' => $membership['user_id'], 'created_at' => $now, 'updated_at' => $now,
             ]);
+            foreach ($courses as $course) {
+                DB::table('group_training_session_participants')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
+                    'group_training_session_id' => $id, 'course_enrollment_id' => $course->id,
+                    'attendance_status' => 'pending', 'credited_minutes' => 0, 'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+                ]);
+            }
+
+
             $this->scheduleClaims->replaceForGroupTrainingSession(
                 $membership['organization_id'],
                 $id,
@@ -103,13 +112,6 @@ final class GroupTrainingSessionService
                 $starts->toIso8601String(),
                 $ends->toIso8601String(),
             );
-            foreach ($courses as $course) {
-                DB::table('group_training_session_participants')->insert([
-                    'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
-                    'group_training_session_id' => $id, 'course_enrollment_id' => $course->id,
-                    'attendance_status' => 'pending', 'credited_minutes' => 0, 'version' => 1, 'created_at' => $now, 'updated_at' => $now,
-                ]);
-            }
 
             return $this->show($authSessionId, $id);
         });
