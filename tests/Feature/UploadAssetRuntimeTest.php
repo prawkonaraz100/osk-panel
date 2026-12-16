@@ -393,6 +393,94 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertFalse(Storage::disk('s3')->exists(str_replace('upload-reservations/', 'assets/', $reservationKey)));
     }
 
+    public function test_revoked_parent_permission_cannot_complete_a_reserved_upload(): void
+    {
+        $actor = FoundationSchema::actor();
+        $staffId = $this->staffProfile($actor['organization_id'], 'Revoked', 'Upload');
+        FoundationSchema::grant($actor['membership_id'], 'staff.edit', ['organization']);
+        $bytes = $this->pngBytes();
+        $hash = hash('sha256', $bytes);
+
+        $presign = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/uploads/presign', [
+                'purpose' => 'staff_photo',
+                'filename' => 'revoked-parent.png',
+                'declared_mime' => 'image/png',
+                'size_bytes' => strlen($bytes),
+                'sha256' => $hash,
+                'parent_type' => 'staff_profile',
+                'parent_id' => $staffId,
+            ])
+            ->assertCreated();
+
+        $uploadId = (string) $presign->json('upload_id');
+        $reservationKey = (string) DB::table('file_assets')->where('id', $uploadId)->value('storage_key');
+        Storage::disk('s3')->put($reservationKey, $bytes);
+
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'staff.edit')
+            ->update(['granted' => false]);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/uploads/{$uploadId}/complete", ['sha256' => $hash])
+            ->assertForbidden();
+
+        $asset = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertSame($reservationKey, $asset->storage_key);
+        $this->assertNull($asset->ready_at);
+        $this->assertTrue(Storage::disk('s3')->exists($reservationKey));
+        $this->assertFalse(Storage::disk('s3')->exists(str_replace('upload-reservations/', 'assets/', $reservationKey)));
+    }
+
+    public function test_missing_reservation_object_can_be_retried_without_promoting_an_unverified_asset(): void
+    {
+        $actor = FoundationSchema::actor();
+        $bytes = $this->pngBytes();
+        $hash = hash('sha256', $bytes);
+
+        $presign = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/uploads/presign', [
+                'purpose' => 'staff_photo',
+                'filename' => 'retryable.png',
+                'declared_mime' => 'image/png',
+                'size_bytes' => strlen($bytes),
+                'sha256' => $hash,
+                'parent_type' => 'organization',
+                'parent_id' => $actor['organization_id'],
+            ])
+            ->assertCreated();
+
+        $uploadId = (string) $presign->json('upload_id');
+        $reservationKey = (string) DB::table('file_assets')->where('id', $uploadId)->value('storage_key');
+        Storage::disk('s3')->delete($reservationKey);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/uploads/{$uploadId}/complete", ['sha256' => $hash])
+            ->assertStatus(409);
+
+        $pending = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
+        $this->assertSame('pending', $pending->status);
+        $this->assertNull($pending->ready_at);
+        $this->assertFalse(Storage::disk('s3')->exists(str_replace('upload-reservations/', 'assets/', $reservationKey)));
+
+        Storage::disk('s3')->put($reservationKey, $bytes);
+        $retried = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson("/api/v1/uploads/{$uploadId}/complete", ['sha256' => $hash])
+            ->assertOk();
+
+        $this->assertSame('ready', $retried->json('status'));
+        $ready = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
+        $this->assertSame('ready', $ready->status);
+        $this->assertSame($hash, $ready->sha256);
+        $this->assertFalse(Storage::disk('s3')->exists($reservationKey));
+        $this->assertSame($hash, hash('sha256', (string) Storage::disk('s3')->get((string) $ready->storage_key)));
+    }
+
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor */
     private function paperFormalDocument(array $actor, string $instructorId): string
     {
