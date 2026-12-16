@@ -78,6 +78,23 @@ final class CalendarEventController
         return response()->json($subscriptions->change($this->sessionId($request), $instructorId, (bool) $input['enabled'], $this->requestId($request)))->header('Cache-Control', 'private, no-store');
     }
 
+    public function exportDailyPlanPdf(Request $request, CalendarDailyPlanPdfService $pdf): Response
+    {
+        /** @var array{date:string} $input */
+        $input = $this->validatedInput($request->query(), [
+            'date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $result = $pdf->download($this->sessionId($request), $input['date']);
+
+        return response($result['bytes'], 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$result['filename'].'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Calendar-Timezone' => $result['timezone'],
+            'X-Calendar-Row-Count' => (string) $result['row_count'],
+        ]);
+    }
+
     public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response
     {
         /** @var array{from:string,to:string,staff_id?:?string} $input */
