@@ -203,6 +203,13 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/course-enrollments/{courseEnrollmentId}/training-hours', [TrainingSessionController::class, 'hours']);
     Route::post('/course-enrollments/{courseEnrollmentId}/training-hour-corrections', [TrainingSessionController::class, 'correctHours']);
 
+    Route::post('/group-training-sessions', [GroupTrainingSessionController::class, 'create']);
+    Route::get('/group-training-sessions/{groupSessionId}', [GroupTrainingSessionController::class, 'show'])->whereUuid('groupSessionId');
+    Route::put('/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance', [GroupTrainingSessionController::class, 'attendance'])->whereUuid('groupSessionId')->whereUuid('participantId');
+    Route::post('/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance-corrections', [GroupTrainingSessionController::class, 'correctAttendance'])->whereUuid('groupSessionId')->whereUuid('participantId');
+    Route::post('/group-training-sessions/{groupSessionId}/complete', [GroupTrainingSessionController::class, 'complete'])->whereUuid('groupSessionId');
+    Route::get('/group-training-attendance/debt', [GroupTrainingSessionController::class, 'debt']);
+
     Route::get('/learner/courses', [LearnerBookingController::class, 'courses']);
     Route::post('/learner/courses/{courseId}/slots/{slotId}/reschedule', [LearnerBookingController::class, 'reschedule']);
     Route::post('/learner/courses/{courseId}/slots/{slotId}/cancel', [LearnerBookingController::class, 'cancel']);
