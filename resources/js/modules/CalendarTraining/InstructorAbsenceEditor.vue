@@ -217,7 +217,7 @@ async function save(): Promise<void> {
           </label>
           <button
             type="button"
-            @click="rows.splice(index, 1)"
+            @click="rows.splice(index, 1); clearPreview()"
           >
             Usuń nieobecność
           </button>
@@ -236,7 +236,7 @@ async function save(): Promise<void> {
             <li v-for="item in conflicts" :key="item.kind + ':' + item.id">
               <strong>{{ conflictLabel(item.kind) }}</strong>
               <span v-if="item.student_name"> — {{ item.student_name }}</span>
-              <span> · {{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: organizationTimezone }).format(new Date(item.starts_at)) }}–{{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: organizationTimezone }).format(new Date(item.ends_at)) }}</span>
+              <span> · {{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(item.starts_at)) }}–{{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(item.ends_at)) }}</span>
               <span v-if="item.status"> · {{ item.status }}</span>
             </li>
           </ul>
