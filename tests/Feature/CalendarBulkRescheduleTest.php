@@ -231,7 +231,7 @@ final class CalendarBulkRescheduleTest extends TestCase
         foreach ([
             'calendar.view', 'calendar.manage.organization',
             'students.view', 'students.create', 'courses.view', 'courses.create',
-            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit',
+            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit', 'vehicles.create',
         ] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
