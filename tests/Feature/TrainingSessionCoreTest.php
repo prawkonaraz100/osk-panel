@@ -398,13 +398,15 @@ CREATE TABLE group_training_session_participants (
     credited_minutes integer NOT NULL, version integer NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
     FOREIGN KEY (organization_id, group_training_session_id) REFERENCES group_training_sessions (organization_id, id),
     FOREIGN KEY (organization_id, course_enrollment_id) REFERENCES course_enrollments (organization_id, id),
+    UNIQUE (organization_id, id),
     UNIQUE (group_training_session_id, course_enrollment_id)
 )
 SQL);
         DB::statement(<<<'SQL'
 CREATE TABLE group_training_attendance_events (
     id uuid PRIMARY KEY, organization_id uuid NOT NULL, group_training_session_id uuid NOT NULL,
-    participant_id uuid NOT NULL REFERENCES group_training_session_participants (id),
+    participant_id uuid NOT NULL,
+    FOREIGN KEY (organization_id, participant_id) REFERENCES group_training_session_participants (organization_id, id),
     event_type varchar(24) NOT NULL, previous_status varchar(24) NULL, new_status varchar(24) NOT NULL,
     previous_minutes integer NULL, new_minutes integer NOT NULL, reason text NOT NULL,
     actor_user_id uuid NOT NULL, created_at timestamptz NOT NULL
