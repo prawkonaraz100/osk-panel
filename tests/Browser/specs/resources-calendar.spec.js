@@ -2505,7 +2505,7 @@ test('calendar compares exact instructor and vehicle combinations for one learne
   await compare.locator('[data-vehicle-option-id="' + secondVehicle.id + '"] input[type="checkbox"]').check()
 
   let failPairOnce = true
-  const requestedPairs = new Set<string>()
+  const requestedPairs = new Set()
   await page.route('**/api/v1/availability-slots?*', async route => {
     const url = new URL(route.request().url())
     const instructorId = url.searchParams.get('staff_id')
