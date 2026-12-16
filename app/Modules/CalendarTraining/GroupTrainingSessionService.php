@@ -22,7 +22,7 @@ final class GroupTrainingSessionService
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
-        return DB::table('course_enrollments as c')
+        return array_values(DB::table('course_enrollments as c')
             ->join('students as s', function ($join): void {
                 $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
             })
@@ -32,7 +32,7 @@ final class GroupTrainingSessionService
             ->select(['c.id', 'c.student_id', 'c.driving_category_code', 'c.training_type', 'c.training_stage',
                 's.first_name as student_first_name', 's.last_name as student_last_name'])
             ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.id')->limit(500)->get()
-            ->map(static fn ($row): array => (array) $row)->all();
+            ->map(static fn ($row): array => (array) $row)->all());
     }
 
     /** @return list<array<string,mixed>> */
@@ -41,7 +41,7 @@ final class GroupTrainingSessionService
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
-        return DB::table('group_training_sessions as s')
+        return array_values(DB::table('group_training_sessions as s')
             ->where('s.organization_id', $membership['organization_id'])
             ->select(['s.id', 's.starts_at', 's.ends_at', 's.duration_minutes', 's.status', 's.version'])
             ->selectSub(
@@ -52,11 +52,9 @@ final class GroupTrainingSessionService
                 'participant_count',
             )
             ->orderByDesc('s.starts_at')->limit(50)->get()
-            ->map(static fn ($row): array => (array) $row)->all();
+            ->map(static fn ($row): array => (array) $row)->all());
     }
 
-    /** @return array<string,mixed> */
-    /** @param array<string,mixed> $input */
     /**
      * @param array<string,mixed> $input
      * @return array<string,mixed>
