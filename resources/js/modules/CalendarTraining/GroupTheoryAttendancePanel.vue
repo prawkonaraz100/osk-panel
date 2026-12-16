@@ -238,15 +238,15 @@ onMounted(refresh)
       <form v-if="selected.status === 'completed'" class="group-form" @submit.prevent="correct">
         <legend>Korekta obecności (wymaga uzasadnienia)</legend>
         <label>Kursant
-          <select v-model="correction.value.participant_id" required>
+          <select v-model="correction.participant_id" required>
             <option value="">Wybierz kursanta</option>
             <option v-for="item in selected.participants" :key="item.id" :value="item.id">{{ item.course_enrollment_id.slice(0, 8) }}</option>
           </select>
         </label>
         <label>Status
-          <select v-model="correction.value.status"><option value="present">Obecny</option><option value="absent">Nieobecny</option><option value="excused">Usprawiedliwiony</option></select>
+          <select v-model="correction.status"><option value="present">Obecny</option><option value="absent">Nieobecny</option><option value="excused">Usprawiedliwiony</option></select>
         </label>
-        <label>Uzasadnienie <input v-model="correction.value.reason" required minlength="3" maxlength="1000"></label>
+        <label>Uzasadnienie <input v-model="correction.reason" required minlength="3" maxlength="1000"></label>
         <button class="button ghost" type="submit" :disabled="busy">Zapisz korektę</button>
       </form>
       <details>
