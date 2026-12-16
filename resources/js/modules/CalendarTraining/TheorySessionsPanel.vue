@@ -216,7 +216,6 @@ function statusLabel(status: string): string {
         </select>
       </label>
       <GroupTheoryAttendancePanel
-        :courses="courses"
         :instructors="instructors"
         :archived="archived"
         :organization-timezone="organizationTimezone"
