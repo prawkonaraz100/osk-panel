@@ -91,10 +91,63 @@ final class AuditOutboxFoundationTest extends TestCase
         });
 
         $audit = DB::table('audit_logs')->firstOrFail();
+        $actual = json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $expected = ['fields' => ['status' => 'qualified', 'lost_reason_code' => null], 'state' => 'qualified', 'archived' => false];
+        ksort($actual);
+        ksort($expected);
+        $this->assertSame($expected, $actual);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_pesel_changed_is_a_safe_field_name_marker_but_raw_pesel_is_rejected(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+
+        DB::transaction(function () use ($actor, $requestId): void {
+            app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'],
+                $actor['membership_id'],
+                $actor['user_id'],
+                'staff.created',
+                'staff_profile',
+                (string) Str::uuid7(),
+                $requestId,
+                ['fields' => [], 'state' => 'absent', 'has_login_account' => false],
+                ['fields' => ['first_name', 'pesel_changed'], 'state' => 'active', 'has_login_account' => false],
+            );
+        });
+
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+        $audit = DB::table('audit_logs')->firstOrFail();
         $this->assertSame(
-            ['fields' => ['status' => 'qualified', 'lost_reason_code' => null], 'state' => 'qualified', 'archived' => false],
+            ['fields' => ['first_name', 'pesel_changed'], 'state' => 'active', 'has_login_account' => false],
             json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR),
         );
+
+        try {
+            DB::transaction(function () use ($actor, $requestId): void {
+                app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                    $actor['organization_id'],
+                    $actor['membership_id'],
+                    $actor['user_id'],
+                    'staff.created',
+                    'staff_profile',
+                    (string) Str::uuid7(),
+                    $requestId,
+                    ['fields' => [], 'state' => 'absent', 'has_login_account' => false],
+                    ['fields' => ['pesel'], 'state' => 'active', 'has_login_account' => false],
+                );
+            });
+            $this->fail('Expected raw PESEL field metadata rejection.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Sensitive audit payload key rejected.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('audit_logs', 1);
         $this->assertDatabaseCount('domain_events', 1);
         $this->assertDatabaseCount('outbox_messages', 1);
     }
@@ -195,7 +248,7 @@ final class AuditOutboxFoundationTest extends TestCase
                     'Complex audit payload rejected.',
                     'Audit field metadata must be a list or scalar field map.',
                     'Audit field metadata map keys must be field names.',
-                    'Audit metadata must contain only field or scope names.',
+                    'Audit metadata must contain only safe field or scope names.',
                     'Audit payload scalar exceeds the safe metadata boundary.',
                 ]);
             }
