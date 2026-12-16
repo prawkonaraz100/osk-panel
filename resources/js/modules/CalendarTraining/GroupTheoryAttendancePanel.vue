@@ -112,6 +112,25 @@ async function mark(participant: Participant, status: 'present' | 'absent' | 'ex
   }
 }
 
+async function markAllPresent(): Promise<void> {
+  if (!selected.value || busy.value || selected.value.status !== 'planned') return
+  busy.value = true
+  error.value = ''
+  try {
+    for (const participant of selected.value.participants.filter(item => item.attendance_status === 'pending')) {
+      selected.value = (await api<GroupSession>(
+        '/api/v1/group-training-sessions/' + selected.value.id + '/participants/' + participant.id + '/attendance',
+        { method: 'PUT', idempotent: true, body: JSON.stringify({ status: 'present' }) },
+      )).data
+    }
+    notice.value = 'Oznaczono obecnych kursantów. Sprawdź listę przed zakończeniem sesji.'
+  } catch (caught) {
+    error.value = describe(caught)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function complete(): Promise<void> {
   if (!selected.value || busy.value || selected.value.status !== 'planned') return
   busy.value = true
@@ -204,6 +223,7 @@ onMounted(refresh)
         <strong>{{ dateTime(selected.starts_at) }} · {{ selected.duration_minutes }} min · {{ label(selected.status) }}</strong>
         <button type="button" class="button ghost" :disabled="busy" @click="selected = null">Wróć do listy</button>
       </div>
+      <button v-if="selected.status === 'planned' && selected.participants.some(item => item.attendance_status === 'pending')" type="button" class="button ghost" :disabled="busy" @click="markAllPresent">Oznacz wszystkich obecnych</button>
       <ul class="participant-list">
         <li v-for="participant in selected.participants" :key="participant.id">
           <span>{{ participant.student_first_name }} {{ participant.student_last_name }} · Kurs {{ participant.course_enrollment_id.slice(0, 8) }} · {{ label(participant.attendance_status) }} · {{ participant.credited_minutes }} min</span>
