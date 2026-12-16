@@ -2642,3 +2642,53 @@ test('group theory attendance remains default-deny until explicitly granted to t
   const response = await page.request.get('/api/v1/group-training-attendance/courses', { headers: { Accept: 'application/json' } })
   expect(response.status()).toBe(403)
 })
+
+
+test.describe('A40 calendar event accessibility', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('event names expose OSK-local status and resources and distinguish both repeated DST times', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'a40-accessible-dst-events', true)
+    await page.clock.setFixedTime(new Date('2026-10-25T00:15:00+02:00'))
+
+    const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.courseId,
+      name: 'Pierwsza powtórzona godzina',
+      starts_at: '2026-10-25T02:30:00+02:00',
+      ends_at: '2026-10-25T02:50:00+02:00',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    })
+    const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.other.courseId,
+      name: 'Druga powtórzona godzina',
+      starts_at: '2026-10-25T02:30:00+01:00',
+      ends_at: '2026-10-25T02:50:00+01:00',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    })
+    expect(first.starts_at).not.toBe(second.starts_at)
+
+    await page.goto('/kalendarz')
+    const firstEvent = page.locator('button.calendar-chip.lesson-trigger').filter({ hasText: first.name })
+    const secondEvent = page.locator('button.calendar-chip.lesson-trigger').filter({ hasText: second.name })
+    await expect(firstEvent).toBeVisible()
+    await expect(secondEvent).toBeVisible()
+    await expect(firstEvent).toContainText('02:30 (GMT+2)–02:50 (GMT+2)')
+    await expect(secondEvent).toContainText('02:30 (GMT+1)–02:50 (GMT+1)')
+    await expect(firstEvent).toHaveAttribute('aria-label', /Jazda.*25\.10\.2026.*GMT\+2.*Zaplanowana.*Maria Kalendarzowa.*Jan Instruktor/s)
+    await expect(secondEvent).toHaveAttribute('aria-label', /Jazda.*25\.10\.2026.*GMT\+1.*Zaplanowana.*Kolizyjna.*Jan Instruktor/s)
+
+    await page.getByTestId('open-daily-plan-print').click()
+    const table = page.getByRole('table', { name: 'Wpisy kalendarza w wybranym dniu' })
+    await expect(table).toBeVisible()
+    await expect(table.getByRole('columnheader')).toHaveCount(8)
+    for (const header of await table.getByRole('columnheader').all()) {
+      await expect(header).toHaveAttribute('scope', 'col')
+    }
+    expect(providerCalls).toEqual([])
+  })
+})
