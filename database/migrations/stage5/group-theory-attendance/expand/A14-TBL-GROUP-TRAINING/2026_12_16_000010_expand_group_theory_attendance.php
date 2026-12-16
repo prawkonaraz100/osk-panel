@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS group_training_session_participants (
     CONSTRAINT group_training_participants_org_id_unique UNIQUE (organization_id, id),
     CONSTRAINT group_training_participants_session_course_unique
         UNIQUE (group_training_session_id, course_enrollment_id),
+    CONSTRAINT group_training_participants_org_session_course_unique
+        UNIQUE (organization_id, group_training_session_id, course_enrollment_id),
     CONSTRAINT group_training_participants_status_check
         CHECK (attendance_status IN ('pending', 'present', 'absent', 'excused')),
     CONSTRAINT group_training_participants_minutes_check
@@ -135,6 +137,21 @@ BEGIN
     END IF;
 END
 $
+SQL);
+            DB::statement(<<<'SQL'
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'training_hour_ledger_group_participant_fk'
+    ) THEN
+        ALTER TABLE training_hour_ledger_entries
+            ADD CONSTRAINT training_hour_ledger_group_participant_fk
+            FOREIGN KEY (organization_id, group_training_session_id, course_enrollment_id)
+            REFERENCES group_training_session_participants (organization_id, group_training_session_id, course_enrollment_id)
+            NOT VALID;
+    END IF;
+END
+$$
 SQL);
             DB::statement(<<<'SQL'
 DO $
