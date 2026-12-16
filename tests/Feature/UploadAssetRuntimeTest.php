@@ -507,14 +507,14 @@ final class UploadAssetRuntimeTest extends TestCase
         DB::unprepared('DROP TRIGGER IF EXISTS test_fail_upload_ready_transition ON file_assets');
         DB::unprepared('DROP FUNCTION IF EXISTS test_fail_upload_ready_transition()');
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION test_fail_upload_ready_transition() RETURNS trigger AS $
+            CREATE FUNCTION test_fail_upload_ready_transition() RETURNS trigger AS $$
             BEGIN
                 IF NEW.status = 'ready' THEN
                     RAISE EXCEPTION 'injected upload ready-state persistence failure';
                 END IF;
                 RETURN NEW;
             END;
-            $ LANGUAGE plpgsql
+            $$ LANGUAGE plpgsql
             SQL);
         DB::unprepared(<<<'SQL'
             CREATE TRIGGER test_fail_upload_ready_transition
