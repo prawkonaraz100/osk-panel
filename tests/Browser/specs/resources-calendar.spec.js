@@ -2525,7 +2525,7 @@ test('calendar compares exact instructor and vehicle combinations for one learne
   const failedPair = secondInstructor.id + ':' + secondVehicle.id
   await expect(compare.locator('[data-resource-id]')).toHaveCount(4)
   expect(requestedPairs.size).toBe(4)
-  for (const [instructorId, vehicleId] of combinations.map(([instructorId, vehicleId]) => [instructorId, vehicleId])) {
+  for (const [instructorId, vehicleId] of combinations) {
     const result = compare.locator('[data-resource-id="' + instructorId + ':' + vehicleId + '"]')
     if (instructorId + ':' + vehicleId === failedPair) {
       await expect(result).toContainText('Nie udało się odczytać terminów')
