@@ -2508,6 +2508,13 @@ function handleError(caught: unknown): void {
           >
             Zamknij
           </button>
+          <a
+            class="button ghost"
+            data-testid="download-daily-plan-pdf"
+            :href="`/api/v1/calendar/day-plan.pdf?date=${encodeURIComponent(dailyPlanDate)}`"
+          >
+            Pobierz PDF
+          </a>
           <button
             type="button"
             class="button primary"
