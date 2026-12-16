@@ -230,17 +230,28 @@ async function save(): Promise<void> {
             {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź kolizje' }}
           </button>
         </div>
-        <section v-if="previewKey !== ''" class="absence-conflicts" aria-live="polite">
+        <section
+          v-if="previewKey !== ''"
+          class="absence-conflicts"
+          aria-live="polite"
+        >
           <h4>Istniejące terminy w przedziale</h4>
-          <p v-if="!conflicts.length">Nie znaleziono kolizji.</p>
+          <p v-if="!conflicts.length">
+            Nie znaleziono kolizji.
+          </p>
           <ul v-else>
-            <li v-for="item in conflicts" :key="item.kind + ':' + item.id">
+            <li
+              v-for="item in conflicts"
+              :key="item.kind + ':' + item.id"
+            >
               <strong>{{ conflictLabel(item.kind) }}</strong>
               <span> · {{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(item.starts_at)) }}–{{ new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'short', timeZone: props.organizationTimezone }).format(new Date(item.ends_at)) }}</span>
               <span v-if="item.status"> · {{ item.status }}</span>
             </li>
           </ul>
-          <p>Kolizje trzeba rozwiązać ręcznie w grafiku. Podgląd nie przesuwa ani nie anuluje zajęć.</p>
+          <p>
+            Kolizje trzeba rozwiązać ręcznie w grafiku. Podgląd nie przesuwa ani nie anuluje zajęć.
+          </p>
         </section>
         <button
           type="button"
