@@ -2464,6 +2464,88 @@ test('calendar availability comparison can compare multiple vehicles for one lea
   await expect(compare).toContainText('To podgląd, nie rezerwacja')
 })
 
+test('calendar compares exact instructor and vehicle combinations for one learner with isolated retry', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-resource-combination-matrix')
+  const secondInstructor = await createInstructor(page, fixture.location, 'calendar-resource-combination-second')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const combinations = [
+    [fixture.instructor.id, fixture.vehicle.id, '10:00'],
+    [fixture.instructor.id, secondVehicle.id, '11:00'],
+    [secondInstructor.id, fixture.vehicle.id, '12:00'],
+    [secondInstructor.id, secondVehicle.id, '13:00'],
+  ]
+
+  for (const [instructorId, vehicleId, start] of combinations) {
+    const [hour, minute] = start.split(':').map(Number)
+    const end = String(hour + 1).padStart(2, '0') + ':' + String(minute).padStart(2, '0')
+    const response = await page.request.post('/api/v1/availability-slots', {
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+      data: {
+        instructor_id: instructorId,
+        vehicle_id: vehicleId,
+        location_id: fixture.location.id,
+        starts_at: '2026-09-15T' + start + ':00+02:00',
+        ends_at: '2026-09-15T' + end + ':00+02:00',
+      },
+    })
+    expect(response.status()).toBe(201)
+  }
+
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const compare = page.getByTestId('availability-compare')
+  await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
+  await compare.getByLabel('Początek zakresu porównania').fill('2026-09-15')
+  await compare.getByLabel('Koniec zakresu porównania').fill('2026-09-15')
+  await compare.getByLabel('Rodzaj porównywanych zasobów').selectOption('combination')
+  await compare.locator('[data-instructor-option-id="' + fixture.instructor.id + '"] input[type="checkbox"]').check()
+  await compare.locator('[data-instructor-option-id="' + secondInstructor.id + '"] input[type="checkbox"]').check()
+  await compare.locator('[data-vehicle-option-id="' + fixture.vehicle.id + '"] input[type="checkbox"]').check()
+  await compare.locator('[data-vehicle-option-id="' + secondVehicle.id + '"] input[type="checkbox"]').check()
+
+  let failPairOnce = true
+  const requestedPairs = new Set()
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    const url = new URL(route.request().url())
+    const instructorId = url.searchParams.get('staff_id')
+    const vehicleId = url.searchParams.get('vehicle_id')
+    if (url.searchParams.get('student_id') === fixture.studentId && instructorId && vehicleId) {
+      requestedPairs.add(instructorId + ':' + vehicleId)
+      if (instructorId === secondInstructor.id && vehicleId === secondVehicle.id && failPairOnce) {
+        failPairOnce = false
+        await route.abort()
+        return
+      }
+    }
+    await route.continue()
+  })
+
+  await compare.getByTestId('compare-resources').click()
+  const failedPair = secondInstructor.id + ':' + secondVehicle.id
+  await expect(compare.locator('[data-resource-id]')).toHaveCount(4)
+  expect(requestedPairs.size).toBe(4)
+  for (const [instructorId, vehicleId] of combinations) {
+    const result = compare.locator('[data-resource-id="' + instructorId + ':' + vehicleId + '"]')
+    if (instructorId + ':' + vehicleId === failedPair) {
+      await expect(result).toContainText('Nie udało się odczytać terminów')
+    } else {
+      await expect(result).toContainText('1 wolnych terminów')
+    }
+  }
+
+  const retry = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/availability-slots'
+      && url.searchParams.get('staff_id') === secondInstructor.id
+      && url.searchParams.get('vehicle_id') === secondVehicle.id
+  })
+  await compare.getByTestId('retry-failed-instructors').click()
+  expect((await retry).status()).toBe(200)
+  await expect(compare.locator('[data-resource-id="' + failedPair + '"]')).toContainText('1 wolnych terminów')
+  await expect(compare).toContainText('To podgląd, nie rezerwacja')
+})
+
 test('calendar day view renders a full organization-local timeline and creates from an empty slot', async ({ page }) => {
   await calendarFixture(page, 'calendar-day-timeline')
   const views = page.getByRole('group', { name: 'Widok kalendarza' })
