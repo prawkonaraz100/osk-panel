@@ -24,6 +24,87 @@ final class InstructorAbsenceService
         return ['intervals' => $this->intervals($actor['organization_id'], $instructorId)];
     }
 
+    /**
+     * Return a read-only, tenant-scoped preview of claims that would prevent
+     * an instructor absence from being saved. No schedule state is changed.
+     *
+     * @return array{conflicts:list<array{kind:string,id:string,starts_at:string,ends_at:string,status:?string}>,truncated:bool}
+     */
+    public function previewConflicts(string $sessionId, string $instructorId, string $from, string $to): array
+    {
+        $actor = $this->scope->requireCreate($sessionId, $instructorId);
+        $this->assertInstructor($actor['organization_id'], $instructorId);
+        $start = CarbonImmutable::parse($from);
+        $end = CarbonImmutable::parse($to);
+        if ($end <= $start || $start->diffInDays($end) > 90) {
+            throw ResourceDomainException::rule('Absence conflict preview range must be positive and no longer than 90 days.');
+        }
+
+        $organizationId = $actor['organization_id'];
+        $claims = DB::table('calendar_resource_claims as claims')
+            ->leftJoin('training_sessions as sessions', function ($join): void {
+                $join->on('sessions.id', '=', 'claims.claim_owner_id')
+                    ->on('sessions.organization_id', '=', 'claims.organization_id')
+                    ->where('claims.claim_owner_kind', '=', 'training_session');
+            })
+            ->where('claims.organization_id', $organizationId)
+            ->where('claims.instructor_id', $instructorId)
+            ->where('claims.starts_at', '<', $end->toIso8601String())
+            ->where('claims.ends_at', '>', $start->toIso8601String())
+            ->orderBy('claims.starts_at')
+            ->limit(101)
+            ->get([
+                'claims.claim_owner_kind',
+                'claims.claim_owner_id',
+                'claims.starts_at',
+                'claims.ends_at',
+                'sessions.status',
+            ]);
+
+        $conflicts = $claims->map(static function (\stdClass $row): array {
+            $kind = match ($row->claim_owner_kind) {
+                'training_session' => 'driving_lesson',
+                'calendar_event' => 'calendar_event',
+                'group_training_session' => 'group_training_session',
+                'availability_slot_booking' => 'availability_booking',
+                default => 'calendar_claim',
+            };
+
+            return [
+                'kind' => $kind,
+                'id' => (string) $row->claim_owner_id,
+                'starts_at' => (string) $row->starts_at,
+                'ends_at' => (string) $row->ends_at,
+                'status' => $row->status === null ? null : (string) $row->status,
+            ];
+        })->all();
+
+        $availableSlots = DB::table('availability_slots')
+            ->where('organization_id', $organizationId)
+            ->where('instructor_id', $instructorId)
+            ->where('status', 'available')
+            ->where('starts_at', '<', $end->toIso8601String())
+            ->where('ends_at', '>', $start->toIso8601String())
+            ->orderBy('starts_at')
+            ->limit(101)
+            ->get(['id', 'starts_at', 'ends_at']);
+
+        foreach ($availableSlots as $slot) {
+            $conflicts[] = [
+                'kind' => 'available_slot',
+                'id' => (string) $slot->id,
+                'starts_at' => (string) $slot->starts_at,
+                'ends_at' => (string) $slot->ends_at,
+                'status' => 'available',
+            ];
+        }
+
+        usort($conflicts, static fn (array $left, array $right): int => $left['starts_at'] <=> $right['starts_at']);
+        $truncated = count($conflicts) > 100;
+
+        return ['conflicts' => array_slice($conflicts, 0, 100), 'truncated' => $truncated];
+    }
+
     /** @return list<array{starts_at:string,ends_at:string}> */
     private function intervals(string $organizationId, string $instructorId): array
     {
