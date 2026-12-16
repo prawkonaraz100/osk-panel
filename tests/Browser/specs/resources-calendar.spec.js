@@ -2790,7 +2790,7 @@ test('calendar unassigned lesson queue exposes missing vehicle and saves assignm
   await expect(queue.getByTestId('unassigned-total')).toHaveText('1')
   await expect(queue.getByTestId('unassigned-instructor-count')).toHaveText('0')
   await expect(queue.getByTestId('unassigned-vehicle-count')).toHaveText('1')
-  const card = queue.getByTestId('unassigned-lesson-card').filter({ has: page.locator('[data-lesson-id="' + lesson.id + '"]') })
+  const card = queue.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + lesson.id + '"]')
   await expect(card).toHaveCount(1)
   await expect(card).toContainText('Jazda bez pojazdu')
   await expect(card).toContainText('Maria Kalendarzowa')
