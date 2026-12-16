@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 
 function responseFor(page, path, method = 'GET') {
@@ -153,8 +155,11 @@ async function createStudentCourse(page, instructor, surname, courseStart) {
   return { studentId, courseId: courses[0].id }
 }
 
+const browserTestRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
 function grantGroupAttendance(email) {
-  const result = execFileSync('php', ['tests/Browser/group-attendance-fixture.php', email], { encoding: 'utf8' })
+  const fixture = resolve(browserTestRoot, 'group-attendance-fixture.php')
+  const result = execFileSync('php', [fixture, email], { cwd: browserTestRoot, encoding: 'utf8' })
   expect(result.trim()).toBe('BROWSER_GROUP_ATTENDANCE_GRANTS=PASS')
 }
 
