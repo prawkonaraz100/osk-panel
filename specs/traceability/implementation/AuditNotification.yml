@@ -69,3 +69,12 @@ changed_scope:
     ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
     acceptance_test: DashboardNotificationCoreTest, SalesCrmLeadsApiCoreTest, FormalTrainingDocumentRuntimeTest and OrganizationFinancialReportTest
     status: IMPLEMENTED
+
+  - evidence: docs/238-crm-file-library-security-closure.md + app/Modules/AuditNotification/AtomicAuditOutbox.php
+    requirement: audit scopes remain sequential name lists; audit fields accept name lists or safe scalar field maps, permit only the explicit pesel_changed marker, and reject raw sensitive identifiers, nested values, signed URLs, raw file content and encoded bytes
+    domain_data: audit_logs + domain_events + outbox_messages
+    api_use_case: shared atomic audit/outbox writer
+    permission: inherited_from_authorized_business_command
+    ui: NOT_APPLICABLE_FOUNDATION_NO_UI
+    acceptance_test: Tests\\Feature\\AuditOutboxFoundationTest::test_arbitrary_content_and_urls_cannot_hide_inside_audit_metadata_lists + Tests\\Feature\\AuditOutboxFoundationTest::test_pesel_changed_is_a_safe_field_name_marker_but_raw_pesel_is_rejected + Tests\\Feature\\AuditOutboxFoundationTest::test_existing_scalar_audit_field_maps_remain_supported
+    status: IMPLEMENTED

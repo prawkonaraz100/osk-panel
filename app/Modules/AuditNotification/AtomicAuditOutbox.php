@@ -237,20 +237,64 @@ final class AtomicAuditOutbox
         ];
     }
 
+    private function isSensitiveAuditName(string $name): bool
+    {
+        $normalized = strtolower($name);
+
+        // This is a field-name marker only; no PESEL value is ever stored in the audit payload.
+        if ($normalized === 'pesel_changed') {
+            return false;
+        }
+
+        foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
+            if (str_contains($normalized, $forbidden)) {
+                return true;
+            }
+        }
+
+        return preg_match('/(^|_)(url|content|bytes|file|blob|raw|base64)(_|$)/', $normalized) === 1;
+    }
+
     /** @param array<array-key, mixed> $payload */
     private function assertNoSensitiveKeys(array $payload): void
     {
         foreach ($payload as $key => $value) {
-            $normalized = strtolower((string) $key);
-            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
-                if (str_contains($normalized, $forbidden)) {
-                    throw new LogicException('Sensitive audit payload key rejected.');
-                }
+            if ($this->isSensitiveAuditName((string) $key)) {
+                throw new LogicException('Sensitive audit payload key rejected.');
             }
 
             if (is_array($value)) {
                 $this->assertNoSensitiveKeys($value);
             }
+        }
+    }
+
+    private function assertSafeMetadataName(string $name): void
+    {
+        if ($this->isSensitiveAuditName($name)) {
+            throw new LogicException('Sensitive audit payload key rejected.');
+        }
+
+        if (! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $name)) {
+            throw new LogicException('Audit metadata must contain only safe field or scope names.');
+        }
+    }
+
+    private function assertSafeMetadataScalar(mixed $value): void
+    {
+        if (is_array($value) || is_object($value) || is_resource($value)) {
+            throw new LogicException('Complex audit payload rejected.');
+        }
+
+        if (! is_string($value)) {
+            return;
+        }
+
+        if (strlen($value) > 255
+            || preg_match('/[\\x00-\\x1F\\x7F]/', $value)
+            || preg_match('/(?:https?|s3|file):\\/\\//i', $value)
+            || preg_match('/^[A-Za-z0-9+\\/]{64,}={0,2}$/D', $value)) {
+            throw new LogicException('Audit payload scalar exceeds the safe metadata boundary.');
         }
     }
 
@@ -272,15 +316,47 @@ final class AtomicAuditOutbox
             if (! in_array((string) $key, $allowed, true)) {
                 throw new LogicException("Audit payload key {$key} is not allowlisted.");
             }
-            if (is_array($value)) {
-                foreach ($value as $nested) {
-                    if (is_array($nested) || is_object($nested) || is_resource($nested)) {
-                        throw new LogicException('Nested complex audit payload rejected.');
+            if ($key === 'scopes') {
+                if (! is_array($value) || ! array_is_list($value)) {
+                    throw new LogicException('Audit scope metadata must be a sequential list.');
+                }
+
+                foreach ($value as $scopeName) {
+                    if (! is_string($scopeName)) {
+                        throw new LogicException('Audit scope metadata must contain scope names.');
+                    }
+                    $this->assertSafeMetadataName($scopeName);
+                }
+
+                continue;
+            }
+
+            if ($key === 'fields') {
+                if (! is_array($value)) {
+                    throw new LogicException('Audit field metadata must be a list or scalar field map.');
+                }
+
+                if (array_is_list($value)) {
+                    foreach ($value as $fieldName) {
+                        if (! is_string($fieldName)) {
+                            throw new LogicException('Audit field metadata lists must contain field names.');
+                        }
+                        $this->assertSafeMetadataName($fieldName);
+                    }
+                } else {
+                    foreach ($value as $fieldName => $fieldValue) {
+                        if (! is_string($fieldName)) {
+                            throw new LogicException('Audit field metadata map keys must be field names.');
+                        }
+                        $this->assertSafeMetadataName($fieldName);
+                        $this->assertSafeMetadataScalar($fieldValue);
                     }
                 }
-            } elseif (is_object($value) || is_resource($value)) {
-                throw new LogicException('Complex audit payload rejected.');
+
+                continue;
             }
+
+            $this->assertSafeMetadataScalar($value);
         }
     }
 }

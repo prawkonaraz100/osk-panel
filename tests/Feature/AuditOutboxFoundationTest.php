@@ -71,6 +71,88 @@ final class AuditOutboxFoundationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 3);
     }
 
+    public function test_existing_scalar_audit_field_maps_remain_supported(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+
+        DB::transaction(function () use ($actor, $requestId): void {
+            app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'],
+                $actor['membership_id'],
+                $actor['user_id'],
+                'sales_lead.status_changed',
+                'sales_lead',
+                (string) Str::uuid7(),
+                $requestId,
+                ['fields' => ['status' => 'new', 'lost_reason_code' => null], 'state' => 'new', 'archived' => false],
+                ['fields' => ['status' => 'qualified', 'lost_reason_code' => null], 'state' => 'qualified', 'archived' => false],
+            );
+        });
+
+        $audit = DB::table('audit_logs')->firstOrFail();
+        $actual = json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $expected = ['fields' => ['status' => 'qualified', 'lost_reason_code' => null], 'state' => 'qualified', 'archived' => false];
+        ksort($actual);
+        ksort($expected);
+        $this->assertSame($expected, $actual);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
+    public function test_pesel_changed_is_a_safe_field_name_marker_but_raw_pesel_is_rejected(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+
+        DB::transaction(function () use ($actor, $requestId): void {
+            app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'],
+                $actor['membership_id'],
+                $actor['user_id'],
+                'staff.created',
+                'staff_profile',
+                (string) Str::uuid7(),
+                $requestId,
+                ['fields' => [], 'state' => 'absent', 'has_login_account' => false],
+                ['fields' => ['first_name', 'pesel_changed'], 'state' => 'active', 'has_login_account' => false],
+            );
+        });
+
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+        $audit = DB::table('audit_logs')->firstOrFail();
+        $actual = json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $expected = ['fields' => ['first_name', 'pesel_changed'], 'state' => 'active', 'has_login_account' => false];
+        ksort($actual);
+        ksort($expected);
+        $this->assertSame($expected, $actual);
+
+        try {
+            DB::transaction(function () use ($actor, $requestId): void {
+                app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                    $actor['organization_id'],
+                    $actor['membership_id'],
+                    $actor['user_id'],
+                    'staff.created',
+                    'staff_profile',
+                    (string) Str::uuid7(),
+                    $requestId,
+                    ['fields' => [], 'state' => 'absent', 'has_login_account' => false],
+                    ['fields' => ['pesel'], 'state' => 'active', 'has_login_account' => false],
+                );
+            });
+            $this->fail('Expected raw PESEL field metadata rejection.');
+        } catch (LogicException $exception) {
+            $this->assertSame('Sensitive audit payload key rejected.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('audit_logs', 1);
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_sensitive_credentials_are_rejected_before_any_audit_or_outbox_record_is_written(): void
     {
         $actor = FoundationSchema::actor();
@@ -122,6 +204,55 @@ final class AuditOutboxFoundationTest extends TestCase
             $this->fail('Expected nested sensitive audit payload rejection.');
         } catch (LogicException $exception) {
             $this->assertSame('Sensitive audit payload key rejected.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('domain_events', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
+    public function test_arbitrary_content_and_urls_cannot_hide_inside_audit_metadata_lists(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+        $payloads = [
+            ['fields' => ['signed_url' => 'https://storage.example.test/signed?token=synthetic-secret']],
+            ['fields' => ['document_content' => 'synthetic-personal-document-content']],
+            ['fields' => ['file_bytes' => base64_encode(str_repeat('synthetic-file-bytes', 20))]],
+            ['fields' => ['status' => ['personal_data' => 'synthetic']]],
+            ['fields' => 'not-a-list'],
+            ['fields' => [0 => 'phone', 2 => 'email']],
+            ['fields' => ['status' => 'https://storage.example.test/signed?token=synthetic-secret']],
+            ['fields' => ['status' => base64_encode(str_repeat('synthetic-file-bytes', 20))]],
+            ['fields' => ['signed_url']],
+        ];
+
+        foreach ($payloads as $after) {
+            try {
+                DB::transaction(function () use ($actor, $requestId, $after): void {
+                    app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                        $actor['organization_id'],
+                        $actor['membership_id'],
+                        $actor['user_id'],
+                        'organization.settings.updated',
+                        'organization',
+                        $actor['organization_id'],
+                        $requestId,
+                        ['fields' => ['phone'], 'version' => 1],
+                        [...$after, 'version' => 2],
+                    );
+                });
+                $this->fail('Expected unsafe audit metadata rejection.');
+            } catch (LogicException $exception) {
+                $this->assertContains($exception->getMessage(), [
+                    'Sensitive audit payload key rejected.',
+                    'Complex audit payload rejected.',
+                    'Audit field metadata must be a list or scalar field map.',
+                    'Audit field metadata map keys must be field names.',
+                    'Audit metadata must contain only safe field or scope names.',
+                    'Audit payload scalar exceeds the safe metadata boundary.',
+                ]);
+            }
         }
 
         $this->assertDatabaseCount('audit_logs', 0);
