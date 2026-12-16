@@ -1640,7 +1640,7 @@ function handleError(caught: unknown): void {
         aria-labelledby="calendar-results-heading"
         data-testid="calendar-card"
       >
-        <h2 id="calendar-results-heading" class="visually-hidden">Wydarzenia w okresie: {{ periodLabel }}</h2>
+        <h2 id="calendar-results-heading" class="visually-hidden" tabindex="-1">Wydarzenia w okresie: {{ periodLabel }}</h2>
         <div class="calendar-toolbar">
           <label class="calendar-student-filter">Kursant
             <select
