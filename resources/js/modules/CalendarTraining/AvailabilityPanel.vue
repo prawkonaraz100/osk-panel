@@ -27,7 +27,12 @@ type Course = { id: string; driving_category_code: string; training_type: string
 type Page<T> = { data: T[]; meta: { last_page: number } }
 type SlotForm = { instructor_id: string; vehicle_id: string; location_id: string; starts_at: string; ends_at: string }
 
-const props = defineProps<{ initialMonth: string; organizationTimezone: string }>()
+const props = defineProps<{
+  initialMonth: string
+  organizationTimezone: string
+  initialInstructorId?: string | null
+  initialSection?: 'weekly' | 'absence' | null
+}>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const root = '/api/v1/availability-slots'
 const month = ref(props.initialMonth)
@@ -50,9 +55,9 @@ const referencesLoading = ref(true)
 const coursesLoading = ref(false)
 const slotBusy = ref(false)
 const publicationBusy = ref(false)
-const templateOpen = ref(false)
+const templateOpen = ref(props.initialSection === 'weekly')
 const templateBusy = ref(false)
-const absenceOpen = ref(false)
+const absenceOpen = ref(props.initialSection === 'absence')
 const absenceBusy = ref(false)
 const busy = computed(() => slotBusy.value || publicationBusy.value || templateBusy.value || absenceBusy.value)
 const learnerBookingEnabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
@@ -450,6 +455,7 @@ onMounted(() => {
       v-if="templateOpen"
       :organization-timezone="props.organizationTimezone"
       :instructors="instructors"
+      :initial-instructor-id="props.initialInstructorId"
       :vehicles="vehicles"
       :locations="locations"
       @busy="templateBusy = $event"
@@ -467,6 +473,7 @@ onMounted(() => {
       v-if="absenceOpen"
       :organization-timezone="props.organizationTimezone"
       :instructors="instructors"
+      :initial-instructor-id="props.initialInstructorId"
       :disabled="slotBusy || publicationBusy || templateBusy"
       @busy="absenceBusy = $event"
     />
