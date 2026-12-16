@@ -63,8 +63,8 @@ CREATE TABLE IF NOT EXISTS group_training_session_participants (
         FOREIGN KEY (organization_id, group_training_session_id)
         REFERENCES group_training_sessions (organization_id, id),
     CONSTRAINT group_training_participants_course_fk
-        FOREIGN KEY (course_enrollment_id)
-        REFERENCES course_enrollments (id),
+        FOREIGN KEY (organization_id, course_enrollment_id)
+        REFERENCES course_enrollments (organization_id, id),
     CONSTRAINT group_training_participants_session_course_unique
         UNIQUE (group_training_session_id, course_enrollment_id),
     CONSTRAINT group_training_participants_status_check
@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS group_training_attendance_events (
 SQL);
 
             DB::statement('ALTER TABLE training_hour_ledger_entries ADD COLUMN IF NOT EXISTS group_training_session_id uuid NULL');
+            DB::statement('ALTER TABLE training_hour_ledger_entries ALTER COLUMN training_session_id DROP NOT NULL');
             DB::statement(<<<'SQL'
 DO $$
 BEGIN
