@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Symfony\Component\Yaml\Yaml;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
@@ -90,11 +91,27 @@ final class AuthRegistrationCoreTest extends TestCase
             $query->where('code', 'like', 'sales_leads.%')->orWhere('code', 'like', 'sales_lead_tasks.%');
         })->pluck('code')->all();
         $this->assertCount(11, $salesPermissions);
-        $registrationExclusions = [...$salesPermissions, 'student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view'];
+        $permissionCatalog = Yaml::parseFile(base_path('specs/security/permissions.yml'));
+        $ownerRegistration = $permissionCatalog['role_templates']['Owner'];
+        $excludedGroupPermissions = [];
+        foreach ($ownerRegistration['registration_excludes_groups'] as $groupCode) {
+            $excludedGroupPermissions = [...$excludedGroupPermissions, ...$permissionCatalog['permission_groups'][$groupCode]];
+        }
+        $registrationExclusions = [
+            ...$salesPermissions,
+            ...$excludedGroupPermissions,
+            'student_finance.view',
+            'organization_expenses.view',
+            'owner_cockpit.capacity.view',
+            'owner_cockpit.training_outcomes.view',
+            'owner_cockpit.receivables.view',
+        ];
         $expectedPermissions = DB::table('permissions')->whereNotIn('code', $registrationExclusions)->orderBy('code')->pluck('code')->all();
         $this->assertSame($expectedPermissions, DB::table('membership_permissions')->where('membership_id', $membershipId)->where('granted', true)->orderBy('permission_code')->pluck('permission_code')->all());
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
         $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', $salesPermissions)->count());
+        $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', $excludedGroupPermissions)->count());
+        $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', $excludedGroupPermissions)->count());
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view'])->count());
         $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view'])->count());
         $permissionCount = count($expectedPermissions);
