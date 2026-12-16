@@ -622,6 +622,7 @@ final class ResourcesCoreTest extends TestCase
         $actor = FoundationSchema::actor();
         $other = FoundationSchema::actor();
         FoundationSchema::grant($actor['membership_id'], 'vehicles.archive', ['organization']);
+        FoundationSchema::grant($other['membership_id'], 'vehicles.archive', ['organization']);
         $vehicle = $this->createVehicle($actor);
         DB::table('calendar_resource_claims')->insert([
             'id' => (string) Str::uuid7(),
