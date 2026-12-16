@@ -111,6 +111,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/staff', [ResourceController::class, 'staffCreate']);
     Route::get('/staff/{staffId}', [ResourceController::class, 'staffGet']);
     Route::patch('/staff/{staffId}', [ResourceController::class, 'staffUpdate']);
+    Route::get('/staff/{staffId}/archive-impact', [ResourceController::class, 'staffArchiveImpact'])->whereUuid('staffId');
     Route::post('/staff/{staffId}/archive', [ResourceController::class, 'staffArchive']);
     Route::post('/staff/{staffId}/restore', [ResourceController::class, 'staffRestore']);
     Route::post('/staff/{staffId}/user-account', [ResourceController::class, 'staffAccountCreate']);
@@ -123,6 +124,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/vehicles', [ResourceController::class, 'vehiclesCreate']);
     Route::get('/vehicles/{vehicleId}', [ResourceController::class, 'vehiclesGet']);
     Route::patch('/vehicles/{vehicleId}', [ResourceController::class, 'vehiclesUpdate']);
+    Route::get('/vehicles/{vehicleId}/archive-impact', [ResourceController::class, 'vehiclesArchiveImpact'])->whereUuid('vehicleId');
     Route::post('/vehicles/{vehicleId}/archive', [ResourceController::class, 'vehiclesArchive']);
     Route::post('/vehicles/{vehicleId}/restore', [ResourceController::class, 'vehiclesRestore']);
     Route::get('/vehicles/{vehicleId}/documents', [ResourceController::class, 'vehicleDocumentsList']);

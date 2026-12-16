@@ -224,6 +224,41 @@ paths:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/StaffProfile' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /staff/{staffId}/archive-impact:
+    get:
+      tags: [Staff]
+      operationId: staffArchiveImpact
+      x-requirement-id: staff.archive_impact
+      x-permission: staff.archive
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/StaffId' }
+      responses:
+        '200':
+          description: Read-only summary of future and ongoing calendar claims for the staff profile
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resource_kind, resource_id, timezone, as_of, total, truncated, upcoming_claims]
+                properties:
+                  resource_kind: { type: string, enum: [staff] }
+                  resource_id: { type: string, format: uuid }
+                  timezone: { type: string }
+                  as_of: { type: string, format: date-time }
+                  total: { type: integer, minimum: 0 }
+                  truncated: { type: boolean }
+                  upcoming_claims:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [claim_kind, claim_id, starts_at, ends_at]
+                      properties:
+                        claim_kind: { type: string, enum: [training_session, group_training_session, calendar_event, availability_slot_booking] }
+                        claim_id: { type: string, format: uuid }
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /staff/{staffId}/archive:
     post:
       tags: [Staff]
@@ -398,6 +433,41 @@ paths:
           content:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/Vehicle' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /vehicles/{vehicleId}/archive-impact:
+    get:
+      tags: [Vehicles]
+      operationId: vehiclesArchiveImpact
+      x-requirement-id: vehicles.archive_impact
+      x-permission: vehicles.archive
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/VehicleId' }
+      responses:
+        '200':
+          description: Read-only summary of future and ongoing calendar claims for the vehicle
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resource_kind, resource_id, timezone, as_of, total, truncated, upcoming_claims]
+                properties:
+                  resource_kind: { type: string, enum: [vehicle] }
+                  resource_id: { type: string, format: uuid }
+                  timezone: { type: string }
+                  as_of: { type: string, format: date-time }
+                  total: { type: integer, minimum: 0 }
+                  truncated: { type: boolean }
+                  upcoming_claims:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [claim_kind, claim_id, starts_at, ends_at]
+                      properties:
+                        claim_kind: { type: string, enum: [training_session, group_training_session, calendar_event, availability_slot_booking] }
+                        claim_id: { type: string, format: uuid }
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /vehicles/{vehicleId}/archive:
     post:

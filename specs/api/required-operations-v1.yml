@@ -220,6 +220,7 @@ operations:
     - { id: staff.create, method: POST, path: /staff }
     - { id: staff.get, method: GET, path: '/staff/{staffId}' }
     - { id: staff.update, method: PATCH, path: '/staff/{staffId}' }
+    - { id: staff.archive_impact, method: GET, path: '/staff/{staffId}/archive-impact' }
     - { id: staff.archive, method: POST, path: '/staff/{staffId}/archive' }
     - { id: staff.restore, method: POST, path: '/staff/{staffId}/restore' }
     - { id: staff.account.create, method: POST, path: '/staff/{staffId}/user-account' }
@@ -242,6 +243,7 @@ operations:
     - { id: vehicles.create, method: POST, path: /vehicles }
     - { id: vehicles.get, method: GET, path: '/vehicles/{vehicleId}' }
     - { id: vehicles.update, method: PATCH, path: '/vehicles/{vehicleId}' }
+    - { id: vehicles.archive_impact, method: GET, path: '/vehicles/{vehicleId}/archive-impact' }
     - { id: vehicles.archive, method: POST, path: '/vehicles/{vehicleId}/archive' }
     - { id: vehicles.restore, method: POST, path: '/vehicles/{vehicleId}/restore' }
     - { id: vehicle_documents.list, method: GET, path: '/vehicles/{vehicleId}/documents' }
@@ -467,10 +469,10 @@ coverage_status:
   frozen_at: 2026-12-14
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 253
-  unique_openapi_path_method_operations_required: 239
+  http_requirement_rows: 255
+  unique_openapi_path_method_operations_required: 241
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 251
+  direct_and_shared_http_requirements_with_operationId_mapping: 253
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true

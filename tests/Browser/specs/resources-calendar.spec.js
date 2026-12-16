@@ -2400,6 +2400,67 @@ test('calendar mobile agenda, keyboard period navigation and retryable loading e
 })
 
 
+test('staff archive confirmation previews future lessons before preserving the archive lifecycle', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'staff-archive-impact')
+  await page.goto('/kalendarz')
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const eventDialog = page.getByRole('dialog')
+  await eventDialog.getByLabel('Rodzaj wydarzenia *').selectOption('general_event')
+  await eventDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Wydarzenie przed archiwizacją instruktora')
+  await eventDialog.getByLabel('Data rozpoczęcia *').fill('2027-01-15')
+  await eventDialog.getByLabel('Godzina *').fill('10:00')
+  await eventDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await eventDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await submitResource(page, '/api/v1/calendar/events')
+  const event = (await getJson(page, '/api/v1/calendar/events?event_type[]=general_event'))[0]
+  await page.goto('/pracownicy/' + fixture.instructor.id)
+  const dialogs = []
+  page.on('dialog', async dialog => {
+    dialogs.push(dialog.message())
+    await dialog.accept()
+  })
+
+  await page.getByRole('button', { name: 'Archiwizuj', exact: true }).click()
+
+  await expect.poll(() => dialogs.length).toBe(2)
+  expect(dialogs[0]).toContain('Znaleziono 1 przyszłych lub trwających pozycji grafiku')
+  expect(dialogs[0]).toContain('Wydarzenie kalendarza')
+  await expect.poll(async () => (await getJson(page, '/api/v1/staff/' + fixture.instructor.id)).archived_at).not.toBeNull()
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=general_event')
+  expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
+})
+
+test('vehicle archive confirmation previews future lessons before preserving the archive lifecycle', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'vehicle-archive-impact')
+  await page.goto('/kalendarz')
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const eventDialog = page.getByRole('dialog')
+  await eventDialog.getByLabel('Rodzaj wydarzenia *').selectOption('general_event')
+  await eventDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Wydarzenie przed archiwizacją pojazdu')
+  await eventDialog.getByLabel('Data rozpoczęcia *').fill('2027-01-15')
+  await eventDialog.getByLabel('Godzina *').fill('11:00')
+  await eventDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await eventDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await eventDialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await submitResource(page, '/api/v1/calendar/events')
+  const event = (await getJson(page, '/api/v1/calendar/events?event_type[]=general_event')).find(item => item.vehicle_id === fixture.vehicle.id)
+  await page.goto('/pojazdy/' + fixture.vehicle.id)
+  const dialogs = []
+  page.on('dialog', async dialog => {
+    dialogs.push(dialog.message())
+    await dialog.accept()
+  })
+
+  await page.getByRole('button', { name: 'Archiwizuj', exact: true }).click()
+
+  await expect.poll(() => dialogs.length).toBe(2)
+  expect(dialogs[0]).toContain('Znaleziono 1 przyszłych lub trwających pozycji grafiku')
+  expect(dialogs[0]).toContain('Wydarzenie kalendarza')
+  await expect.poll(async () => (await getJson(page, '/api/v1/vehicles/' + fixture.vehicle.id)).archived_at).not.toBeNull()
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=general_event')
+  expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
+})
+
 test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-instructor-compare')
   const secondInstructor = await createInstructor(page, fixture.location, 'calendar-instructor-compare-second')

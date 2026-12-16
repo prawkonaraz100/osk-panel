@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
@@ -580,6 +581,75 @@ final class ResourcesCoreTest extends TestCase
             ->where('organization_id', $actor['organization_id'])
             ->where('name', 'Idempotent Branch')
             ->count());
+    }
+
+    public function test_staff_archive_impact_preview_lists_future_claims_without_exposing_student_data_or_mutating_schedule(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'staff.archive', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
+        $staff = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
+        $start = now()->addDays(2)->utc();
+        $event = app(CalendarEventService::class)->create($actor['session_id'], [
+            'event_type' => 'general_event',
+            'name' => 'Zajęty termin',
+            'starts_at' => $start->toIso8601String(),
+            'ends_at' => $start->addHour()->toIso8601String(),
+            'student_id' => null,
+            'instructor_id' => $staff['id'],
+            'vehicle_id' => null,
+            'location_id' => null,
+            'custom_meeting_place' => null,
+        ], (string) Str::uuid7());
+        $claimId = $event['id'];
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/staff/'.$staff['id'].'/archive-impact');
+
+        $response->assertOk()
+            ->assertJsonPath('resource_kind', 'staff')
+            ->assertJsonPath('resource_id', $staff['id'])
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('truncated', false)
+            ->assertJsonPath('upcoming_claims.0.claim_kind', 'calendar_event')
+            ->assertJsonPath('upcoming_claims.0.claim_id', $claimId);
+        $this->assertArrayNotHasKey('student_id', $response->json('upcoming_claims.0'));
+        $this->assertSame(1, DB::table('calendar_resource_claims')->where('instructor_id', $staff['id'])->count());
+        $this->assertNull(DB::table('staff_profiles')->where('id', $staff['id'])->value('archived_at'));
+    }
+
+    public function test_vehicle_archive_impact_preview_is_tenant_scoped_and_requires_archive_permission(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'vehicles.archive', ['organization']);
+        FoundationSchema::grant($other['membership_id'], 'vehicles.archive', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
+        $instructor = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
+        $vehicle = $this->createVehicle($actor);
+        $start = now()->addDay()->utc();
+        app(CalendarEventService::class)->create($actor['session_id'], [
+            'event_type' => 'general_event',
+            'name' => 'Zajęty pojazd',
+            'starts_at' => $start->toIso8601String(),
+            'ends_at' => $start->addHour()->toIso8601String(),
+            'student_id' => null,
+            'instructor_id' => $instructor['id'],
+            'vehicle_id' => $vehicle['id'],
+            'location_id' => null,
+            'custom_meeting_place' => null,
+        ], (string) Str::uuid7());
+
+        $allowed = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/vehicles/'.$vehicle['id'].'/archive-impact');
+        $allowed->assertOk()->assertJsonPath('total', 1)->assertJsonPath('upcoming_claims.0.claim_kind', 'calendar_event');
+
+        $denied = $this->withSession(['auth_session_id' => $other['session_id']])
+            ->getJson('/api/v1/vehicles/'.$vehicle['id'].'/archive-impact');
+        $denied->assertNotFound();
+        $this->assertNull(DB::table('vehicles')->where('id', $vehicle['id'])->value('archived_at'));
     }
 
     /**

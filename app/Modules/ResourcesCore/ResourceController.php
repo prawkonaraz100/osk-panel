@@ -20,6 +20,7 @@ final class ResourceController
         private readonly LocationService $locations,
         private readonly StaffService $staff,
         private readonly VehicleService $vehicles,
+        private readonly ResourceArchiveImpactService $archiveImpact,
     ) {}
 
     public function locationsList(Request $request): JsonResponse
@@ -210,6 +211,11 @@ final class ResourceController
         return response()->json($body)->header('ETag', $this->staff->etag($body));
     }
 
+    public function staffArchiveImpact(Request $request, string $staffId): JsonResponse
+    {
+        return response()->json($this->archiveImpact->preview($this->sessionId($request), 'staff', $staffId));
+    }
+
     public function staffArchive(Request $request, string $staffId): JsonResponse
     {
         $input = $this->validated($request, ['reason' => ['sometimes', 'nullable', 'string', 'max:1000']]);
@@ -374,6 +380,11 @@ final class ResourceController
         );
 
         return response()->json($body)->header('ETag', $this->vehicles->etag($body));
+    }
+
+    public function vehiclesArchiveImpact(Request $request, string $vehicleId): JsonResponse
+    {
+        return response()->json($this->archiveImpact->preview($this->sessionId($request), 'vehicle', $vehicleId));
     }
 
     public function vehiclesArchive(Request $request, string $vehicleId): JsonResponse

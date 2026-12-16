@@ -56,6 +56,16 @@ type VehicleResource = {
   archived_at: string | null
 }
 
+type ArchiveImpact = {
+  resource_kind: 'staff' | 'vehicle'
+  resource_id: string
+  timezone: string
+  as_of: string
+  total: number
+  truncated: boolean
+  upcoming_claims: { claim_kind: string; claim_id: string; starts_at: string; ends_at: string }[]
+}
+
 type Paginated<T> = {
   data: T[]
   meta: { page: number; per_page: number; total: number; last_page: number }
@@ -605,9 +615,46 @@ async function restoreLocation(item: LocationResource): Promise<void> {
   await command(`/api/v1/locations/${item.id}/restore`, 'Lokalizacja została przywrócona.')
 }
 
+async function confirmArchiveImpact(kind: 'staff' | 'vehicle', id: string, label: string): Promise<boolean> {
+  try {
+    const endpoint = kind === 'staff'
+      ? `/api/v1/staff/${encodeURIComponent(id)}/archive-impact`
+      : `/api/v1/vehicles/${encodeURIComponent(id)}/archive-impact`
+    const result = await api<ArchiveImpact>(endpoint)
+    const impact = result.data
+    const formatter = new Intl.DateTimeFormat('pl-PL', {
+      timeZone: impact.timezone,
+      dateStyle: 'short',
+      timeStyle: 'short',
+    })
+    const entries = impact.upcoming_claims.slice(0, 8).map((claim) => {
+      const kindLabel = claim.claim_kind === 'training_session'
+        ? 'Jazda szkoleniowa'
+        : claim.claim_kind === 'group_training_session'
+          ? 'Zajęcia grupowe'
+          : claim.claim_kind === 'availability_slot_booking'
+            ? 'Rezerwacja terminu'
+            : 'Wydarzenie kalendarza'
+      return `• ${kindLabel}: ${formatter.format(new Date(claim.starts_at))}–${formatter.format(new Date(claim.ends_at))}`
+    })
+    const omitted = impact.total > entries.length
+      ? `\nPokazano ${entries.length} pierwszych pozycji z ${impact.total}.`
+      : ''
+    const capNotice = impact.truncated ? '\nOdczyt serwera ograniczono do pierwszych 100 pozycji.' : ''
+    const impactText = impact.total === 0
+      ? 'Nie znaleziono przyszłych ani trwających zajęć przypisanych do tego zasobu.'
+      : `Znaleziono ${impact.total} przyszłych lub trwających pozycji grafiku:\n${entries.join('\n')}${omitted}${capNotice}`
+    return window.confirm(`Archiwizacja: ${label}\n\n${impactText}\n\nArchiwizacja nie przenosi ani nie anuluje tych pozycji. Czy mimo to kontynuować?`)
+  } catch (caught: unknown) {
+    handleError(caught)
+    return false
+  }
+}
+
 async function archiveStaff(): Promise<void> {
   if (!currentStaff.value) return
-  if (!window.confirm('Archiwizować profil pracownika? Historia zostanie zachowana, a aktywne powiązanie z panelem zostanie zakończone.')) return
+  if (!await confirmArchiveImpact('staff', currentStaff.value.id, `${currentStaff.value.first_name} ${currentStaff.value.last_name}`)) return
+  if (!window.confirm('Historia zostanie zachowana, a aktywne powiązanie z panelem zostanie zakończone. Potwierdź archiwizację profilu.')) return
 
   await command(`/api/v1/staff/${currentStaff.value.id}/archive`, 'Profil pracownika został zarchiwizowany.')
 }
@@ -619,9 +666,10 @@ async function restoreStaff(): Promise<void> {
 
 async function archiveVehicle(deleteLabel = false): Promise<void> {
   if (!currentVehicle.value) return
+  if (!await confirmArchiveImpact('vehicle', currentVehicle.value.id, currentVehicle.value.registration_number)) return
   const prompt = deleteLabel
     ? 'Ta bezpieczna akcja nie usuwa historii. Pojazd zostanie zarchiwizowany. Kontynuować?'
-    : 'Archiwizować pojazd? Historia i ważności pozostaną zachowane.'
+    : 'Historia i ważności pozostaną zachowane. Potwierdź archiwizację pojazdu.'
   if (!window.confirm(prompt)) return
 
   await command(
