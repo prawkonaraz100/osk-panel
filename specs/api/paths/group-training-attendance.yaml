@@ -37,7 +37,7 @@ paths:
     put:
       tags: [Training]
       operationId: groupTrainingAttendanceRecord
-      x-requirement-id: group_training_sessions.attendance
+      x-requirement-id: group_training_attendance.record
       x-permission: group_training_sessions.attendance
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -59,7 +59,7 @@ paths:
     post:
       tags: [Training]
       operationId: groupTrainingAttendanceCorrect
-      x-requirement-id: group_training_sessions.correct_attendance
+      x-requirement-id: group_training_attendance.correct
       x-permission: group_training_sessions.correct_attendance
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
