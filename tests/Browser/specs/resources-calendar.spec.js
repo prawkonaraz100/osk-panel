@@ -2542,7 +2542,7 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
 })
 
 test('group theory attendance credits every course once and preserves correction history', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'GroupAttendance', true)
+  const fixture = await calendarFixture(page, 'groupattendance', true)
   grantGroupAttendance(fixture.email)
   expect(fixture.other).not.toBeNull()
   const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
@@ -2594,7 +2594,7 @@ test('group theory attendance credits every course once and preserves correction
 })
 
 test('group theory attendance workspace creates, marks, completes and corrects a group session', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'GroupAttendanceUI', true)
+  const fixture = await calendarFixture(page, 'groupattendanceui', true)
   grantGroupAttendance(fixture.email)
   await page.goto('/kursanci/' + fixture.studentId)
   await page.getByRole('tab', { name: 'Sesje teorii' }).click()
