@@ -2827,6 +2827,51 @@ test('calendar unassigned lesson queue exposes missing vehicle and saves assignm
   expect(providerCalls).toEqual([])
 })
 
+test('calendar unassigned queue atomically assigns one vehicle to multiple selected lessons', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'unassigned-bulk-assignment')
+  const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Pierwsza jazda bez pojazdu',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+  })
+  const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Druga jazda bez pojazdu',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+  })
+  expect(first.vehicle_id).toBeNull()
+  expect(second.vehicle_id).toBeNull()
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-unassigned-view-button').click()
+  const queue = page.getByTestId('unassigned-lesson-queue')
+  await expect(queue.getByTestId('unassigned-total')).toHaveText('2')
+  await queue.locator('[data-testid="unassigned-lesson-card"]').nth(0).getByRole('checkbox').check()
+  await queue.locator('[data-testid="unassigned-lesson-card"]').nth(1).getByRole('checkbox').check()
+  await queue.getByLabel('Wspólny pojazd').selectOption(fixture.vehicle.id)
+  page.on('dialog', dialog => dialog.accept())
+
+  const assignment = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-assign', 'POST')
+  await queue.getByRole('button', { name: 'Przydziel zasoby (2/20)' }).click()
+  const response = await assignment
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await response.json()).toMatchObject({ count: 2 })
+  await expect(queue.getByRole('status')).toContainText('Przydzielono zasoby do 2 jazd')
+  await expect(queue.getByTestId('unassigned-total')).toHaveText('0')
+  await expect(queue.getByTestId('unassigned-lesson-empty')).toBeVisible()
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + first.id)).toMatchObject({ version: 2, vehicle_id: fixture.vehicle.id })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + second.id)).toMatchObject({ version: 2, vehicle_id: fixture.vehicle.id })
+  expect(providerCalls).toEqual([])
+})
+
 test('A40 dashboard and calendar landmarks reflow without page-level horizontal overflow', async ({ page }) => {
   await registerOwner(page, 'a40-responsive-accessibility')
   for (const width of [320, 360, 640, 768, 1280]) {

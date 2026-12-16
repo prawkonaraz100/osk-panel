@@ -258,6 +258,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
     Route::post('/calendar/driving-lessons/series', [RecurringDrivingLessonSeriesController::class, 'create']);
     Route::post('/calendar/driving-lessons/bulk-reschedule', [TrainingSessionController::class, 'bulkReschedule']);
+    Route::post('/calendar/driving-lessons/bulk-assign', [TrainingSessionController::class, 'bulkAssign']);
     Route::post('/calendar/driving-schedule-proposals/preview', [DrivingScheduleProposalController::class, 'preview']);
     Route::post('/calendar/driving-schedule-proposals/accept', [DrivingScheduleProposalController::class, 'accept']);
     Route::get('/calendar/driving-lessons/{sessionId}', [CalendarDrivingLessonController::class, 'get']);
