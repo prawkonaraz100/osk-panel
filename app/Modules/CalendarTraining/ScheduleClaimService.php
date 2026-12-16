@@ -48,6 +48,7 @@ final class ScheduleClaimService
         $this->release($organizationId, 'training_session', $trainingSessionId);
     }
 
+    /** @param list<string> $studentIds */
     public function replaceForGroupTrainingSession(
         string $organizationId,
         string $groupTrainingSessionId,
