@@ -382,6 +382,12 @@ final class TrainingSessionCoreTest extends TestCase
         $first = $group['participants'][0];
         $groups->attendance($fixture['actor']['session_id'], $group['id'], $first['id'], 'absent', 'Korekta podpisanej listy', true);
         $this->assertSame(3, DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->count());
+        try {
+            DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->update(['reason' => 'tampering']);
+            $this->fail('Attendance history update should be rejected by the database trigger.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('append-only', $exception->getMessage());
+        }
         $this->assertSame(0, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
             ->where('course_enrollment_id', $first['course_enrollment_id'])->sum('minutes'));
         $this->assertSame(60, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
@@ -434,6 +440,21 @@ CREATE TABLE group_training_attendance_events (
     previous_minutes integer NULL, new_minutes integer NOT NULL, reason text NOT NULL,
     actor_user_id uuid NOT NULL, created_at timestamptz NOT NULL
 )
+SQL);
+        DB::statement(<<<'SQL'
+CREATE OR REPLACE FUNCTION group_training_attendance_events_reject_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $a14$
+BEGIN
+    RAISE EXCEPTION 'group training attendance history is append-only';
+END;
+$a14$
+SQL);
+        DB::statement(<<<'SQL'
+CREATE TRIGGER group_training_attendance_events_immutable
+BEFORE UPDATE OR DELETE ON group_training_attendance_events
+FOR EACH ROW EXECUTE FUNCTION group_training_attendance_events_reject_mutation()
 SQL);
         DB::statement(<<<'SQL'
 CREATE UNIQUE INDEX training_hour_ledger_group_credit_unique
