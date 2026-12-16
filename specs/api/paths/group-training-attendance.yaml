@@ -1,4 +1,13 @@
 paths:
+  /group-training-attendance/courses:
+    get:
+      tags: [Training]
+      operationId: groupTrainingEligibleCoursesList
+      x-requirement-id: group_training_attendance.courses
+      x-permission: group_training_sessions.view
+      responses:
+        '200': { description: Active courses in the current organization eligible for group theory sessions }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /group-training-sessions:
     get:
       tags: [Training]
