@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
 use App\Modules\ResourcesCore\StaffService;
+use App\Modules\ResourcesCore\VehicleService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Support\Facades\DB;
