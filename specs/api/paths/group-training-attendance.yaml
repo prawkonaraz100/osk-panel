@@ -92,7 +92,7 @@ paths:
     get:
       tags: [Training]
       operationId: groupTrainingAttendanceDebt
-      x-requirement-id: group_training_sessions.view_debt
+      x-requirement-id: group_training_attendance.debt
       x-permission: group_training_sessions.view_debt
       responses:
         '200': { description: Per-course required, credited and outstanding theory minutes }
