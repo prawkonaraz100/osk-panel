@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS group_training_session_participants (
     CONSTRAINT group_training_participants_course_fk
         FOREIGN KEY (organization_id, course_enrollment_id)
         REFERENCES course_enrollments (organization_id, id),
+    CONSTRAINT group_training_participants_org_id_unique UNIQUE (organization_id, id),
     CONSTRAINT group_training_participants_session_course_unique
         UNIQUE (group_training_session_id, course_enrollment_id),
     CONSTRAINT group_training_participants_status_check
@@ -92,8 +93,8 @@ CREATE TABLE IF NOT EXISTS group_training_attendance_events (
     actor_user_id uuid NOT NULL,
     created_at timestamptz NOT NULL,
     CONSTRAINT group_training_attendance_events_participant_fk
-        FOREIGN KEY (participant_id)
-        REFERENCES group_training_session_participants (id),
+        FOREIGN KEY (organization_id, participant_id)
+        REFERENCES group_training_session_participants (organization_id, id),
     CONSTRAINT group_training_attendance_events_type_check
         CHECK (event_type IN ('marked', 'corrected')),
     CONSTRAINT group_training_attendance_events_minutes_check
@@ -113,15 +114,30 @@ BEGIN
     ) THEN
         ALTER TABLE training_hour_ledger_entries
             ADD CONSTRAINT training_hour_ledger_group_session_fk
-            FOREIGN KEY (group_training_session_id)
-            REFERENCES group_training_sessions (id)
+            FOREIGN KEY (organization_id, group_training_session_id)
+            REFERENCES group_training_sessions (organization_id, id)
             NOT VALID;
     END IF;
 END
 $$
 SQL);
             DB::statement(<<<'SQL'
-DO $$
+DO $
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'training_hour_ledger_course_org_fk'
+    ) THEN
+        ALTER TABLE training_hour_ledger_entries
+            ADD CONSTRAINT training_hour_ledger_course_org_fk
+            FOREIGN KEY (organization_id, course_enrollment_id)
+            REFERENCES course_enrollments (organization_id, id)
+            NOT VALID;
+    END IF;
+END
+$
+SQL);
+            DB::statement(<<<'SQL'
+DO $
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_constraint WHERE conname = 'training_hour_ledger_source_xor_check'
