@@ -2,6 +2,10 @@
 
 use App\Support\Migrations\ConstraintWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
+use App\Support\Migrations\ProjectionGuards\CalendarResourceClaimsProjectionGuards;
+use App\Support\Migrations\TriggerGuards\CalendarTriggerGuards;
+use App\Support\Migrations\TriggerGuards\GroupTrainingSessionFinalStateGuards;
+use App\Support\Migrations\TriggerWriteFence;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -14,7 +18,7 @@ return new class extends Migration
         if (DB::connection()->getDriverName() !== 'pgsql') {
             throw new LogicException('A14 group attendance validation requires PostgreSQL.');
         }
-        foreach (['group_training_sessions', 'group_training_session_participants', 'group_training_attendance_events'] as $table) {
+        foreach (['calendar_resource_claims', 'group_training_sessions', 'group_training_session_participants', 'group_training_attendance_events'] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("A14 group attendance table {$table} is missing.");
             }
@@ -25,6 +29,16 @@ return new class extends Migration
             'columns' => ['claim_owner_kind', 'student_id', 'instructor_id', 'vehicle_id', 'location_id', 'starts_at', 'ends_at'],
             'predicate' => "src.ends_at > src.starts_at AND src.claim_owner_kind IN ('calendar_event','availability_slot_booking','training_session','group_training_session') AND num_nonnulls(src.student_id,src.instructor_id,src.vehicle_id,src.location_id) = 1",
         ]]);
+        TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', CalendarResourceClaimsProjectionGuards::definitions());
+        $calendarFinalStateGuards = array_values(array_filter(
+            CalendarTriggerGuards::definitions(),
+            static fn (array $guard): bool => $guard['name'] === 'calendar_schedule_claim_final_state',
+        ));
+        if (count($calendarFinalStateGuards) !== 1) {
+            throw new LogicException('A14 calendar final-state guard validation definition is missing.');
+        }
+        TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', $calendarFinalStateGuards);
+        TriggerWriteFence::assertInstalled('A14-TBL-GROUP-TRAINING', GroupTrainingSessionFinalStateGuards::definitions());
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_session_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_course_org_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_participant_fk');

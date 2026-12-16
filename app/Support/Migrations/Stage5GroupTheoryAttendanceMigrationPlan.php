@@ -12,7 +12,7 @@ final class Stage5GroupTheoryAttendanceMigrationPlan
 
     private const AUTHORITY_FILE = 'specs/database/group-theory-attendance.yml';
 
-    private const AUTHORITY_BLOB = '9a24cdc6131061c53afe357ee42bf400eabf01c8';
+    private const AUTHORITY_BLOB = '69f81fe621c4951d2969190b157fd1bdb85cc84d';
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-group-theory-attendance-implementations.json';
 

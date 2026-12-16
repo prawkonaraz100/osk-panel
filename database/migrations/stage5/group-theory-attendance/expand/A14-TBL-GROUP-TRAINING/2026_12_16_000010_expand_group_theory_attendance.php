@@ -3,6 +3,8 @@
 use App\Support\Migrations\ConstraintWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\ProjectionGuards\CalendarResourceClaimsProjectionGuards;
+use App\Support\Migrations\TriggerGuards\CalendarTriggerGuards;
+use App\Support\Migrations\TriggerGuards\GroupTrainingSessionFinalStateGuards;
 use App\Support\Migrations\TriggerWriteFence;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
@@ -96,6 +98,16 @@ SQL);
                 'A14-TBL-GROUP-TRAINING',
                 CalendarResourceClaimsProjectionGuards::definitions(),
             );
+
+            $calendarFinalStateGuards = array_values(array_filter(
+                CalendarTriggerGuards::definitions(),
+                static fn (array $guard): bool => $guard['name'] === 'calendar_schedule_claim_final_state',
+            ));
+            if (count($calendarFinalStateGuards) !== 1) {
+                throw new LogicException('A14 could not resolve the reviewed calendar final-state guard.');
+            }
+            TriggerWriteFence::replaceReviewed('A14-TBL-GROUP-TRAINING', $calendarFinalStateGuards);
+            TriggerWriteFence::install('A14-TBL-GROUP-TRAINING', GroupTrainingSessionFinalStateGuards::definitions());
 
             DB::statement(<<<'SQL'
 CREATE TABLE IF NOT EXISTS group_training_attendance_events (

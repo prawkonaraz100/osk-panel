@@ -92,7 +92,7 @@ final class GroupTrainingSessionService
             $now = now();
             DB::table('group_training_sessions')->insert([
                 'id' => $id, 'organization_id' => $membership['organization_id'], 'instructor_id' => $input['instructor_id'],
-                'starts_at' => $starts, 'ends_at' => $ends, 'duration_minutes' => $minutes, 'status' => 'planned',
+                'starts_at' => $starts->toIso8601String(), 'ends_at' => $ends->toIso8601String(), 'duration_minutes' => $minutes, 'status' => 'planned',
                 'version' => 1, 'created_by_user_id' => $membership['user_id'], 'created_at' => $now, 'updated_at' => $now,
             ]);
             foreach ($courses as $course) {

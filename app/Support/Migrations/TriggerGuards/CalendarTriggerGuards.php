@@ -638,6 +638,11 @@ BEGIN
         RETURN NULL;
     END IF;
 
+    IF v_owner_kind = 'group_training_session' THEN
+        -- A14's dedicated deferred guard validates the exact group-session claim set.
+        RETURN NULL;
+    END IF;
+
     RAISE EXCEPTION USING
         ERRCODE = '23514',
         MESSAGE = 'unknown calendar resource claim owner kind';

@@ -20,3 +20,6 @@ invariants:
   - Individual training sessions and their ledger source remain unchanged.
   - Group sessions reserve the instructor and each participant under one shared resource-claim owner.
   - Group resource claims permit the group_training_session owner kind while retaining exactly one non-null resource and the canonical owner guard.
+  - Group session and resource-claim timestamps persist as identical timezone-aware instants.
+  - A planned group session has exactly one instructor claim and one student claim per participant, enforced by a deferred PostgreSQL final-state guard.
+  - Completed or cancelled group sessions have zero resource claims; attendance corrections never reacquire schedule claims.

@@ -353,6 +353,8 @@ final class TrainingSessionCoreTest extends TestCase
             'instructor_id' => $fixture['instructor']['id'],
             'course_enrollment_ids' => [$fixture['course']['id'], $secondCourse['id']],
         ]);
+        $this->assertSame(strtotime('2026-09-11T10:00:00+02:00'), strtotime((string) $group['starts_at']));
+        $this->assertSame(strtotime('2026-09-11T11:00:00+02:00'), strtotime((string) $group['ends_at']));
         $this->assertCount(2, $group['participants']);
         $this->assertSame(3, DB::table('calendar_resource_claims')
             ->where('organization_id', $fixture['actor']['organization_id'])
