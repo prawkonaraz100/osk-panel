@@ -32,7 +32,7 @@ final class GroupTrainingSessionService
             ->select(['c.id', 'c.student_id', 'c.driving_category_code', 'c.training_type', 'c.training_stage',
                 's.first_name as student_first_name', 's.last_name as student_last_name'])
             ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.id')->limit(500)->get()
-            ->map(static fn ($row): array => (array) $row)->all();
+            ->values()->map(static fn ($row): array => (array) $row)->all();
     }
 
     /** @return list<array<string,mixed>> */
@@ -52,17 +52,18 @@ final class GroupTrainingSessionService
                 'participant_count',
             )
             ->orderByDesc('s.starts_at')->limit(50)->get()
-            ->map(static fn ($row): array => (array) $row)->all();
+            ->values()->map(static fn ($row): array => (array) $row)->all();
     }
 
     /** @return array<string,mixed> */
+    /** @param array<string,mixed> $input */
     public function create(string $authSessionId, array $input): array
     {
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.create');
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
-        return DB::transaction(function () use ($membership, $input): array {
+        return DB::transaction(function () use ($membership, $input, $authSessionId): array {
             $courses = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
                 ->whereIn('id', $input['course_enrollment_ids'])->whereNull('completed_at')->whereNull('cancelled_at')->lockForUpdate()->get();
             if ($courses->count() !== count(array_unique($input['course_enrollment_ids']))) {
@@ -150,7 +151,7 @@ final class GroupTrainingSessionService
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], $permission);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view');
 
-        return DB::transaction(function () use ($membership, $sessionId, $participantId, $status, $reason, $correction): array {
+        return DB::transaction(function () use ($membership, $sessionId, $participantId, $status, $reason, $correction, $authSessionId): array {
             $session = DB::table('group_training_sessions')->where('organization_id', $membership['organization_id'])->where('id', $sessionId)->lockForUpdate()->first();
             $participant = DB::table('group_training_session_participants')->where('organization_id', $membership['organization_id'])
                 ->where('group_training_session_id', $sessionId)->where('id', $participantId)->lockForUpdate()->first();
@@ -239,7 +240,7 @@ final class GroupTrainingSessionService
                 ]);
             }
 
-            return $this->showForOrganization($membership['organization_id'], $id);
+            return $this->show($authSessionId, $id);
         });
     }
 
@@ -259,6 +260,6 @@ final class GroupTrainingSessionService
 
                 return ['course_enrollment_id' => $row->course_enrollment_id, 'student_id' => $row->student_id,
                     'required_minutes' => $required, 'credited_minutes' => $credited, 'outstanding_minutes' => max(0, $required - $credited)];
-            })->all();
+            })->values()->all();
     }
 }
