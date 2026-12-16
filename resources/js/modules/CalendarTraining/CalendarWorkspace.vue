@@ -2084,8 +2084,8 @@ function handleError(caught: unknown): void {
               <strong>{{ vehicle.make }} {{ vehicle.model }}</strong>
               <span>{{ vehicle.registration_number }} · Grafik tygodniowy</span>
               <small
-                     class="resource-week-workload"
-                     data-testid="vehicle-week-workload"
+                class="resource-week-workload"
+                data-testid="vehicle-week-workload"
               >
                 Jazdy: {{ vehicle.workload.total }} · zaplanowane: {{ vehicle.workload.planned }} · zakończone: {{ vehicle.workload.completed }} · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}
               </small>
@@ -2301,8 +2301,8 @@ function handleError(caught: unknown): void {
               <strong>{{ person.first_name }} {{ person.last_name }}</strong>
               <span>Grafik tygodniowy</span>
               <small
-                     class="resource-week-workload"
-                     data-testid="instructor-week-workload"
+                class="resource-week-workload"
+                data-testid="instructor-week-workload"
               >
                 Jazdy: {{ person.workload.total }} · zaplanowane: {{ person.workload.planned }} · zakończone: {{ person.workload.completed }} · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}
               </small>
