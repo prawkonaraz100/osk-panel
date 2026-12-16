@@ -3,7 +3,6 @@
 namespace App\Modules\ResourcesCore;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
-use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
