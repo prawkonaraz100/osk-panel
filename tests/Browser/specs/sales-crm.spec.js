@@ -1910,6 +1910,16 @@ test('office records contact, completes a task and opens the converted student p
   await generator.getByLabel('Aktywny kurs').selectOption(course.id)
   await expect(generator.getByLabel('Aktywny kurs')).toHaveValue(course.id)
   expect(scheduleWrites).toEqual([])
+
+  await page.goto('/sprzedaz')
+  const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })
+  await contactQueue.getByLabel('Termin kontaktu').selectOption('needs_schedule')
+  await expect(contactQueue).toContainText('Kursanci po konwersji')
+  const firstLessonLink = contactQueue.getByRole('link', { name: 'Zaplanuj jazdy' })
+  await expect(firstLessonLink).toHaveAttribute('href', '/kalendarz?student=' + studentId + '#driving-schedule-proposals')
+  await firstLessonLink.click()
+  await expect(page).toHaveURL(new RegExp('/kalendarz\\?student=' + studentId + '#driving-schedule-proposals'))
+  await expect(page.getByTestId('driving-schedule-proposals').getByLabel('Kursant')).toHaveValue(studentId)
 })
 
 test('task draft and duplicate check belong only to the current enquiry', async ({ page }) => {
