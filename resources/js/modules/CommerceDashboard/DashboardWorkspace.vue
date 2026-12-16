@@ -397,6 +397,7 @@ function messageFor(caught: unknown, fallback: string): string {
   <div
     class="app-shell dashboard-shell"
   >
+    <a class="skip-link" href="#dashboard-page-title">Przejdź do treści głównej</a>
     <aside
       class="sidebar"
     >
@@ -492,7 +493,6 @@ function messageFor(caught: unknown, fallback: string): string {
       tabindex="-1"
       aria-labelledby="dashboard-page-title"
     >
-      <a class="skip-link" href="#dashboard-page-title">Przejdź do treści głównej</a>
       <header
         class="workspace-header dashboard-header"
       >
