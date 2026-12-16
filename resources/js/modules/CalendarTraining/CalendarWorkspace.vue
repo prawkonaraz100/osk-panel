@@ -404,7 +404,8 @@ const instructorWeekColumns = computed(() =>
         ...day,
         items: filteredEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(person.id, day.key)) ?? [],
       }))
-      return { ...person, days, workload: summarizeResourceWeek(days.flatMap((day) => day.items)) }
+      const workloadItems = weekDays.value.flatMap((day) => allEventIndexes.value.byDate.get(day.key) ?? []).filter((item) => item.instructor_id === person.id)
+      return { ...person, days, workload: summarizeResourceWeek(workloadItems) }
     }),
 )
 
@@ -420,7 +421,8 @@ const vehicleWeekColumns = computed(() =>
     .filter((vehicle) => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
     .map((vehicle) => {
       const days = weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => item.vehicle_id === vehicle.id) }))
-      return { ...vehicle, days, workload: summarizeResourceWeek(days.flatMap((day) => day.items)) }
+      const workloadItems = weekDays.value.flatMap((day) => allEventIndexes.value.byDate.get(day.key) ?? []).filter((item) => item.vehicle_id === vehicle.id)
+      return { ...vehicle, days, workload: summarizeResourceWeek(workloadItems) }
     }),
 )
 const unassignedVehicleWeekDays = computed(() => weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => !item.vehicle_id) })))
@@ -2082,7 +2084,7 @@ function handleError(caught: unknown): void {
               <strong>{{ vehicle.make }} {{ vehicle.model }}</strong>
               <span>{{ vehicle.registration_number }} · Grafik tygodniowy</span>
               <small class="resource-week-workload" data-testid="vehicle-week-workload">
-                {{ vehicle.workload.total }} jazd · zaplanowane: {{ vehicle.workload.planned }} · zakończone: {{ vehicle.workload.completed }} · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}
+                Jazdy: {{ vehicle.workload.total }} · zaplanowane: {{ vehicle.workload.planned }} · zakończone: {{ vehicle.workload.completed }} · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}
               </small>
             </header>
             <section
@@ -2296,7 +2298,7 @@ function handleError(caught: unknown): void {
               <strong>{{ person.first_name }} {{ person.last_name }}</strong>
               <span>Grafik tygodniowy</span>
               <small class="resource-week-workload" data-testid="instructor-week-workload">
-                {{ person.workload.total }} jazd · zaplanowane: {{ person.workload.planned }} · zakończone: {{ person.workload.completed }} · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}
+                Jazdy: {{ person.workload.total }} · zaplanowane: {{ person.workload.planned }} · zakończone: {{ person.workload.completed }} · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}
               </small>
             </header>
             <InstructorAvailabilityOverlay
