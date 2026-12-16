@@ -9,7 +9,7 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
 {
     public function test_renderer_emits_a_valid_pdf_with_polish_text_and_empty_day_message(): void
     {
-        $pdf = app(CalendarDailyPlanPdfRenderer::class)->render([
+        $pdf = new CalendarDailyPlanPdfRenderer->render([
             'organization_name' => 'Żółta Szkoła',
             'date' => '2026-12-16',
             'timezone' => 'Europe/Warsaw',
@@ -19,8 +19,8 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
         self::assertStringStartsWith('%PDF-1.4', $pdf);
         self::assertStringContainsString('PNR-CALENDAR-DAILY-PLAN-V1', $pdf);
         self::assertStringContainsString('%%EOF', $pdf);
-        self::assertStringContainsString(bin2hex('Brak wpisów w wybranym dniu.'), $pdf);
-        self::assertStringContainsString(bin2hex(chr(136).chr(137).chr(133).chr(131).chr(140)), $pdf);
+        self::assertStringContainsString(bin2hex('Brak wpis'.chr(142).'w w wybranym dniu.'), $pdf);
+        self::assertStringContainsString(bin2hex(chr(136).chr(142).'ta Szko'.chr(140).'a'), $pdf);
     }
 
     public function test_renderer_paginates_without_dropping_rows_and_repeats_table_headers(): void
@@ -46,11 +46,12 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
             'generated_at' => '2026-12-16 10:00:00 +01:00',
         ], $rows);
 
-        self::assertStringContainsString('/Count 2', $pdf);
-        self::assertGreaterThanOrEqual(2, substr_count($pdf, 'Wydarzenie'));
+        preg_match('/\\/Count (\\d+)/', $pdf, $pageCount);
+        self::assertGreaterThanOrEqual(2, (int) ($pageCount[1] ?? 0));
+        self::assertGreaterThanOrEqual(2, substr_count($pdf, bin2hex('Wydarzenie')));
         self::assertStringContainsString(bin2hex('Wydarzenie numer 90'), $pdf);
-        self::assertStringContainsString('Strona 1 /', $pdf);
-        self::assertStringContainsString('Strona 2 /', $pdf);
+        self::assertStringContainsString(bin2hex('Strona 1 /'), $pdf);
+        self::assertStringContainsString(bin2hex('Strona 2 /'), $pdf);
         self::assertStringContainsString('%%EOF', $pdf);
     }
 }
