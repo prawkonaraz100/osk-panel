@@ -419,7 +419,7 @@ scope_materialization_rules:
 role_templates:
   Owner:
     strategy: all_core_permissions_known_in_this_catalog_version
-    registration_excludes_groups: [sales_crm, learner_booking_review]
+    registration_excludes_groups: [sales_crm, learner_booking_review, group_theory_attendance]
     registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view, owner_cockpit.receivables.view]
     scope_strategy:
       organization_when_profile_allows_it: true
