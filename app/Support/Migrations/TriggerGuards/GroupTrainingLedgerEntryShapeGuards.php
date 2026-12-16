@@ -22,7 +22,7 @@ final class GroupTrainingLedgerEntryShapeGuards
         $body = $definition['body'];
         $body = self::replaceExactlyOnce(
             $body,
-            "IF NEW.minutes <= 0 OR NEW.training_session_id IS NULL OR NEW.source_entry_id IS NOT NULL THEN",
+            'IF NEW.minutes <= 0 OR NEW.training_session_id IS NULL OR NEW.source_entry_id IS NOT NULL THEN',
             "IF NEW.minutes <= 0\n"
                 ."           OR num_nonnulls(NEW.training_session_id, NEW.group_training_session_id) <> 1\n"
                 ."           OR NEW.source_entry_id IS NOT NULL\n"
@@ -58,14 +58,14 @@ final class GroupTrainingLedgerEntryShapeGuards
             $body,
             "IF NOT FOUND\n"
                 ."               OR v_source.entry_type = 'reversal'\n"
-                ."               OR NEW.training_session_id IS DISTINCT FROM v_source.training_session_id THEN",
+                .'               OR NEW.training_session_id IS DISTINCT FROM v_source.training_session_id THEN',
             "IF NOT FOUND\n"
                 ."               OR v_source.entry_type = 'reversal'\n"
                 ."               OR NEW.organization_id IS DISTINCT FROM v_source.organization_id\n"
                 ."               OR NEW.course_enrollment_id IS DISTINCT FROM v_source.course_enrollment_id\n"
                 ."               OR NEW.training_session_id IS DISTINCT FROM v_source.training_session_id\n"
                 ."               OR NEW.group_training_session_id IS DISTINCT FROM v_source.group_training_session_id\n"
-                ."               OR NEW.training_part IS DISTINCT FROM v_source.training_part THEN",
+                .'               OR NEW.training_part IS DISTINCT FROM v_source.training_part THEN',
             'correction source lineage',
         );
         $body = self::replaceExactlyOnce(
@@ -73,7 +73,7 @@ final class GroupTrainingLedgerEntryShapeGuards
             "IF NOT FOUND\n"
                 ."           OR v_source.entry_type = 'reversal'\n"
                 ."           OR NEW.training_session_id IS DISTINCT FROM v_source.training_session_id\n"
-                ."           OR NEW.minutes <> -v_source.minutes THEN",
+                .'           OR NEW.minutes <> -v_source.minutes THEN',
             "IF NOT FOUND\n"
                 ."           OR v_source.entry_type = 'reversal'\n"
                 ."           OR NEW.organization_id IS DISTINCT FROM v_source.organization_id\n"

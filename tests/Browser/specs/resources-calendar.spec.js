@@ -2623,7 +2623,11 @@ test('group theory attendance workspace creates, marks, completes and corrects a
   await panel.locator('form select').nth(1).selectOption('absent')
   await panel.locator('form input').fill('Korekta podpisanej listy obecności')
   await panel.getByRole('button', { name: 'Zapisz korektę' }).click()
-  await expect(panel.getByText(/Korekta podpisanej listy obecności/)).toBeVisible()
+  const attendanceHistory = panel.locator('details')
+  await expect(attendanceHistory.locator('summary')).toContainText('Historia korekt i obecności (3)')
+  await attendanceHistory.locator('summary').click()
+  await expect(attendanceHistory.locator('li')).toHaveCount(3)
+  await expect(attendanceHistory.getByText(/Korekta podpisanej listy obecności/)).toBeVisible()
 })
 
 test('group theory attendance remains default-deny until explicitly granted to the organization', async ({ page }) => {
