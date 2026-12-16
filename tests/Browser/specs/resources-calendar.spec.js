@@ -2471,11 +2471,17 @@ test('office bulk reschedule shifts selected planned lessons by OSK-local days a
   await panel.getByRole('checkbox').nth(0).check()
   await panel.getByRole('checkbox').nth(1).check()
   await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+  let confirmation = ''
+  page.once('dialog', async dialog => {
+    confirmation = dialog.message()
+    await dialog.accept()
+  })
 
   const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
   await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
   const response = await pending
   expect(response.status()).toBe(200)
+  expect(confirmation).toContain('Przesunąć 2 jazdy o 1 dni?')
   expect(response.request().headers()['idempotency-key']).toBeTruthy()
   const body = await response.json()
   expect(body.count).toBe(2)
