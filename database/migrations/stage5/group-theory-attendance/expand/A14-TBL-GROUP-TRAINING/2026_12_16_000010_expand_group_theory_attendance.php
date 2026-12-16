@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Migrations\ConstraintWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\ProjectionGuards\CalendarResourceClaimsProjectionGuards;
 use App\Support\Migrations\TriggerWriteFence;
@@ -21,6 +22,7 @@ return new class extends Migration
             'organizations',
             'course_enrollments',
             'training_hour_ledger_entries',
+            'calendar_resource_claims',
         ] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("A14-TBL-GROUP-TRAINING prerequisite {$table} is missing.");
@@ -81,6 +83,14 @@ CREATE TABLE IF NOT EXISTS group_training_session_participants (
         CHECK (version > 0)
 )
 SQL);
+
+            DB::statement('ALTER TABLE calendar_resource_claims DROP CONSTRAINT IF EXISTS calendar_claim_closed_shape');
+            ConstraintWriteFence::install('A14-TBL-GROUP-TRAINING', [[
+                'name' => 'calendar_claim_closed_shape',
+                'table' => 'calendar_resource_claims',
+                'columns' => ['claim_owner_kind', 'student_id', 'instructor_id', 'vehicle_id', 'location_id', 'starts_at', 'ends_at'],
+                'predicate' => "src.ends_at > src.starts_at AND src.claim_owner_kind IN ('calendar_event','availability_slot_booking','training_session','group_training_session') AND num_nonnulls(src.student_id,src.instructor_id,src.vehicle_id,src.location_id) = 1",
+            ]]);
 
             TriggerWriteFence::replaceReviewed(
                 'A14-TBL-GROUP-TRAINING',

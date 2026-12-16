@@ -19,3 +19,4 @@ invariants:
   - Attendance corrections are append-only and preserve the original attendance decision.
   - Individual training sessions and their ledger source remain unchanged.
   - Group sessions reserve the instructor and each participant under one shared resource-claim owner.
+  - Group resource claims permit the group_training_session owner kind while retaining exactly one non-null resource and the canonical owner guard.

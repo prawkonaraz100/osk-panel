@@ -13,7 +13,7 @@ return new class extends Migration
         if (DB::connection()->getDriverName() !== 'pgsql') {
             throw new LogicException('A14 group attendance preflight requires PostgreSQL.');
         }
-        foreach (['organizations', 'course_enrollments', 'training_sessions', 'training_hour_ledger_entries'] as $table) {
+        foreach (['organizations', 'course_enrollments', 'training_sessions', 'training_hour_ledger_entries', 'calendar_resource_claims'] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("A14 group attendance prerequisite {$table} is missing.");
             }

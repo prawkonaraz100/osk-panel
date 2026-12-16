@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Migrations\ConstraintWriteFence;
 use App\Support\Migrations\ControlledMigrationContext;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,12 @@ return new class extends Migration
                 throw new LogicException("A14 group attendance table {$table} is missing.");
             }
         }
+        ConstraintWriteFence::validate('A14-TBL-GROUP-TRAINING', [[
+            'name' => 'calendar_claim_closed_shape',
+            'table' => 'calendar_resource_claims',
+            'columns' => ['claim_owner_kind', 'student_id', 'instructor_id', 'vehicle_id', 'location_id', 'starts_at', 'ends_at'],
+            'predicate' => "src.ends_at > src.starts_at AND src.claim_owner_kind IN ('calendar_event','availability_slot_booking','training_session','group_training_session') AND num_nonnulls(src.student_id,src.instructor_id,src.vehicle_id,src.location_id) = 1",
+        ]]);
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_session_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_course_org_fk');
         DB::statement('ALTER TABLE training_hour_ledger_entries VALIDATE CONSTRAINT training_hour_ledger_group_participant_fk');
