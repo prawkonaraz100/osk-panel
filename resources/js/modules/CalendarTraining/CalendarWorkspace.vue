@@ -537,17 +537,122 @@ async function loadReferences(): Promise<void> {
   referencesLoading.value = false
 }
 
-function applyInitialSelections(): void {
-  selectedStaff.value = initialStaffId
-    ? activeStaff.value.filter((item) => item.id === initialStaffId).map((item) => item.id)
-    : activeStaff.value.map((item) => item.id)
-  selectedVehicles.value = initialVehicleId
-    ? activeVehicles.value.filter((item) => item.id === initialVehicleId).map((item) => item.id)
-    : activeVehicles.value.map((item) => item.id)
-  selectedLocations.value = initialLocationId
-    ? activeLocations.value.filter((item) => item.id === initialLocationId).map((item) => item.id)
-    : activeLocations.value.map((item) => item.id)
+const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'instructors', 'vehicles', 'student']
+const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
+const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'important_date']
+const initialCalendarStateApplied = ref(false)
+
+function queryIds(name: string, legacyValue: string | null): string[] | null {
+  if (query.has(name)) {
+    return (query.get(name) ?? '').split(',').map(value => value.trim()).filter(Boolean)
+  }
+  return legacyValue ? [legacyValue] : null
 }
+
+function applyInitialSelections(): void {
+  const staffIds = queryIds('staff', initialStaffId)
+  const vehicleIds = queryIds('vehicles', initialVehicleId)
+  const locationIds = queryIds('locations', initialLocationId)
+
+  selectedStaff.value = staffIds === null
+    ? activeStaff.value.map((item) => item.id)
+    : activeStaff.value.filter((item) => staffIds.includes(item.id)).map((item) => item.id)
+  selectedVehicles.value = vehicleIds === null
+    ? activeVehicles.value.map((item) => item.id)
+    : activeVehicles.value.filter((item) => vehicleIds.includes(item.id)).map((item) => item.id)
+  selectedLocations.value = locationIds === null
+    ? activeLocations.value.map((item) => item.id)
+    : activeLocations.value.filter((item) => locationIds.includes(item.id)).map((item) => item.id)
+
+  const requestedTypes = query.get('types')
+  if (requestedTypes !== null) {
+    const allowed = requestedTypes.split(',').filter((value): value is CalendarEventType =>
+      calendarEventTypeValues.includes(value as CalendarEventType),
+    )
+    selectedTypes.value = allowed
+  }
+
+  const requestedStatus = query.get('status')
+  if (requestedStatus && calendarStatusValues.includes(requestedStatus as typeof calendarStatusValues[number])) {
+    statusFilter.value = requestedStatus as typeof statusFilter.value
+  }
+
+  const requestedStudent = query.get('student')
+  if (requestedStudent && activeStudents.value.some((item) => item.id === requestedStudent)) {
+    studentFilter.value = requestedStudent
+  }
+
+  const requestedSearch = query.get('q')
+  if (requestedSearch !== null) eventSearch.value = requestedSearch
+
+  const requestedView = query.get('view')
+  if (requestedView && calendarViewValues.includes(requestedView as CalendarView)) {
+    view.value = requestedView as CalendarView
+  }
+
+  const requestedDate = query.get('date')
+  if (requestedDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(requestedDate)) {
+    const parsedDate = new Date(`${requestedDate}T12:00:00Z`)
+    if (Number.isFinite(parsedDate.getTime()) && dateKey(parsedDate) === requestedDate) {
+      cursor.value = parsedDate
+    }
+  }
+
+  initialCalendarStateApplied.value = true
+}
+
+function syncCalendarStateToUrl(): void {
+  if (!initialCalendarStateApplied.value) return
+
+  const params = new URLSearchParams(window.location.search)
+  params.delete('w')
+  params.delete('v')
+  params.delete('b')
+  params.delete('action')
+
+  const setSelection = (key: string, selected: string[], active: string[]) => {
+    if (selected.length === active.length && active.every(id => selected.includes(id))) {
+      params.delete(key)
+    } else {
+      params.set(key, selected.join(','))
+    }
+  }
+
+  setSelection('staff', selectedStaff.value, activeStaff.value.map(item => item.id))
+  setSelection('vehicles', selectedVehicles.value, activeVehicles.value.map(item => item.id))
+  setSelection('locations', selectedLocations.value, activeLocations.value.map(item => item.id))
+
+  if (selectedTypes.value.length === calendarEventTypeValues.length
+    && calendarEventTypeValues.every(type => selectedTypes.value.includes(type))) {
+    params.delete('types')
+  } else {
+    params.set('types', selectedTypes.value.join(','))
+  }
+
+  if (statusFilter.value === 'all') params.delete('status')
+  else params.set('status', statusFilter.value)
+
+  if (studentFilter.value) params.set('student', studentFilter.value)
+  else params.delete('student')
+
+  if (eventSearch.value.trim()) params.set('q', eventSearch.value.trim())
+  else params.delete('q')
+
+  if (view.value === 'month') params.delete('view')
+  else params.set('view', view.value)
+
+  params.set('date', dateKey(cursor.value))
+
+  const queryString = params.toString()
+  const nextUrl = `${window.location.pathname}${queryString ? `?${queryString}` : ''}${window.location.hash}`
+  window.history.replaceState(window.history.state, '', nextUrl)
+}
+
+watch(
+  [selectedStaff, selectedVehicles, selectedLocations, selectedTypes, statusFilter, studentFilter, eventSearch, view, cursor],
+  syncCalendarStateToUrl,
+  { deep: true },
+)
 
 async function loadEvents(): Promise<void> {
   const requestSequence = ++eventLoadSequence
