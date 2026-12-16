@@ -591,7 +591,7 @@ function applyInitialSelections(): void {
   }
 
   const requestedDate = query.get('date')
-  if (requestedDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(requestedDate)) {
+  if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
     const parsedDate = new Date(`${requestedDate}T12:00:00Z`)
     if (Number.isFinite(parsedDate.getTime()) && dateKey(parsedDate) === requestedDate) {
       cursor.value = parsedDate
