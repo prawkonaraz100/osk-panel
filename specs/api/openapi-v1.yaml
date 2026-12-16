@@ -288,6 +288,7 @@ x-contract-files:
     - ./paths/auth-organization.yaml
     - ./paths/students-courses.yaml
     - ./paths/formal-documents.yaml
+    - ./paths/group-training-attendance.yaml
     - ./paths/pkk-calendar.yaml
     - ./paths/learner-booking.yaml
     - ./paths/calendar-internal-waitlist.yaml
