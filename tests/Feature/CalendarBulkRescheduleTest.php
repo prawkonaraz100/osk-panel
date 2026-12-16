@@ -175,7 +175,7 @@ final class CalendarBulkRescheduleTest extends TestCase
     }
 
     /**
-     * @param array<string,mixed> $fixture
+     * @param  array<string,mixed>  $fixture
      * @return array<string,mixed>
      */
     private function createLesson(array $fixture, string $startsAt, string $endsAt): array
@@ -190,7 +190,7 @@ final class CalendarBulkRescheduleTest extends TestCase
     }
 
     /**
-     * @param array<string,mixed> $lesson
+     * @param  array<string,mixed>  $lesson
      * @return array<string,mixed>
      */
     private function updatePayload(array $lesson, string $startsAt, string $endsAt): array
