@@ -81,7 +81,7 @@ paths:
     post:
       tags: [Training]
       operationId: groupTrainingSessionsComplete
-      x-requirement-id: group_training_sessions.attendance
+      x-requirement-id: group_training_sessions.complete
       x-permission: group_training_sessions.attendance
       parameters:
         - { name: groupSessionId, in: path, required: true, schema: { type: string, format: uuid } }
