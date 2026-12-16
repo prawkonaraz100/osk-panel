@@ -154,9 +154,9 @@ function activeCalendarDialog(): HTMLElement | null {
       && getComputedStyle(dialog).visibility !== 'hidden') ?? null
 }
 
-watch([drawerOpen, dailyPlanOpen], async ([drawer, dailyPlan], previous) => {
+watch([drawerOpen, dailyPlanOpen, bulkRescheduleOpen], async ([drawer, dailyPlan, bulkReschedule], previous) => {
   const wasOpen = previous?.some(Boolean) ?? false
-  const isOpen = drawer || dailyPlan
+  const isOpen = drawer || dailyPlan || bulkReschedule
 
   if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
     lastModalTrigger.value = document.activeElement
