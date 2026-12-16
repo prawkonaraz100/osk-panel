@@ -9,10 +9,15 @@ namespace App\Modules\CalendarTraining;
 final class CalendarDailyPlanPdfRenderer
 {
     private const PAGE_WIDTH = 842;
+
     private const PAGE_HEIGHT = 595;
+
     private const LEFT = 24;
+
     private const TOP = 535;
+
     private const FONT_SIZE = 7.5;
+
     private const LINE_HEIGHT = 9.5;
 
     /** @var list<array{label:string,width:float,key:string}> */
@@ -136,6 +141,7 @@ final class CalendarDailyPlanPdfRenderer
             $candidate = $line === '' ? $word : $line.' '.$word;
             if (mb_strlen($candidate) <= $limit) {
                 $line = $candidate;
+
                 continue;
             }
             if ($line !== '') {
@@ -189,10 +195,12 @@ final class CalendarDailyPlanPdfRenderer
         foreach ($chars as $char) {
             if (isset(self::POLISH_BYTES[$char])) {
                 $bytes .= chr(self::POLISH_BYTES[$char]);
+
                 continue;
             }
             if (strlen($char) === 1 && ord($char) >= 32 && ord($char) <= 126) {
                 $bytes .= $char;
+
                 continue;
             }
             $bytes .= match ($char) {
@@ -203,6 +211,7 @@ final class CalendarDailyPlanPdfRenderer
                 default => '?',
             };
         }
+
         return $bytes;
     }
 
@@ -210,8 +219,8 @@ final class CalendarDailyPlanPdfRenderer
     private function buildPdf(array $pages): string
     {
         $encoding = '<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences ['
-            . '128 /Aogonek /Cacute /Eogonek /Lslash /Nacute /Oacute /Sacute /Zacute /Zdotaccent '
-            . '/aogonek /cacute /eogonek /lslash /nacute /oacute /sacute /zacute /zdotaccent] >>';
+            .'128 /Aogonek /Cacute /Eogonek /Lslash /Nacute /Oacute /Sacute /Zacute /Zdotaccent '
+            .'/aogonek /cacute /eogonek /lslash /nacute /oacute /sacute /zacute /zdotaccent] >>';
         $objects = [
             1 => '<< /Type /Catalog /Pages 2 0 R >>',
             3 => $encoding,
@@ -242,6 +251,7 @@ final class CalendarDailyPlanPdfRenderer
             $pdf .= sprintf("%010d 00000 n \n", $offsets[$id] ?? 0);
         }
         $pdf .= "trailer\n<< /Size ".$size." /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF\n";
+
         return $pdf;
     }
 }
