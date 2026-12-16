@@ -2461,6 +2461,39 @@ test('vehicle archive confirmation previews future lessons before preserving the
   expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
 })
 
+test('office bulk reschedule shifts selected planned lessons by OSK-local days and preserves duration and course', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'bulk-driving-lesson-reschedule')
+  const first = await createLesson(page, fixture, 'Jazda zbiorcza pierwsza', '10:00')
+  const second = await createLesson(page, fixture, 'Jazda zbiorcza druga', '12:00')
+
+  await page.getByTestId('open-bulk-reschedule').click()
+  const panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  await panel.getByRole('checkbox').nth(0).check()
+  await panel.getByRole('checkbox').nth(1).check()
+  await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([first.source_id, second.source_id])
+  expect(body.updated.map(item => item.starts_at)).toEqual([
+    '2026-09-16T08:00:00+00:00',
+    '2026-09-16T10:00:00+00:00',
+  ])
+  expect(body.updated.every(item => item.version === 2 && item.course_enrollment_id === fixture.courseId)).toBeTruthy()
+  await expect(panel).toHaveCount(0)
+
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  expect(events).toEqual(expect.arrayContaining([
+    expect.objectContaining({ source_id: first.source_id, starts_at: '2026-09-16T08:00:00+00:00', status: 'planned' }),
+    expect.objectContaining({ source_id: second.source_id, starts_at: '2026-09-16T10:00:00+00:00', status: 'planned' }),
+  ]))
+})
+
 test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-instructor-compare')
   const secondInstructor = await createInstructor(page, fixture.location, 'calendar-instructor-compare-second')
