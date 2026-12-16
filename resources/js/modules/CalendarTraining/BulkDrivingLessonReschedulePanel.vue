@@ -78,6 +78,8 @@ function toggleSelection(id: string, checked: boolean): void {
 
 async function save(): Promise<void> {
   if (busy.value || selectedLessons.value.length < 2 || selectedLessons.value.length > 20) return
+  const confirmation = `Przesunąć ${selectedLessons.value.length} jazdy o ${shiftDays.value} dni? Wszystkie pozycje zostaną sprawdzone i zapisane razem; przy konflikcie żadna nie zostanie zmieniona.`
+  if (!window.confirm(confirmation)) return
   busy.value = true
   error.value = ''
   notice.value = ''
