@@ -122,7 +122,10 @@ final class CalendarDailyPlanPdfService
         return $result;
     }
 
-    /** @param list<string> $ids @return array<string,string> */
+    /**
+     * @param  list<string>  $ids
+     * @return array<string,string>
+     */
     private function vehicleNames(string $organizationId, array $ids): array
     {
         if ($ids === []) {
@@ -138,7 +141,10 @@ final class CalendarDailyPlanPdfService
         return $result;
     }
 
-    /** @param list<string> $ids @return array<string,string> */
+    /**
+     * @param  list<string>  $ids
+     * @return array<string,string>
+     */
     private function locationNames(string $organizationId, array $ids): array
     {
         if ($ids === []) {
