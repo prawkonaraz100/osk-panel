@@ -18,6 +18,7 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
         {--plan= : Exact A14 migration plan identity}
         {--execution= : Exact A14 execution identity}
         {--phase= : Explicit phase preflight|expand|validate}
+        {--reviewed-resume=* : Node IDs explicitly reviewed after interruption}
         {--force}';
 
     protected $description = 'Run one registered A14 PostgreSQL migration phase under the shared advisory lock.';
@@ -54,10 +55,32 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
                 'execution_identity' => $plan->executionIdentity(),
                 'phase' => $phase,
             ]);
+            $resumeOption = $this->option('reviewed-resume');
+            $reviewedResume = array_values(array_unique(array_filter($resumeOption, 'is_string')));
+
             foreach ($steps as $step) {
                 if (in_array($step['migration_name'], $loadApplied(), true)) {
                     continue;
                 }
+
+                $requiresReview = $step['restart_classification'] === 'manual_review'
+                    && $journal->requiresReviewedResume($plan->executionIdentity(), $step['node_id']);
+                if ($requiresReview && ! in_array($step['node_id'], $reviewedResume, true)) {
+                    $this->error('Manual review is required before resuming A14 node '.$step['node_id'].'.');
+
+                    return self::FAILURE;
+                }
+                if ($requiresReview) {
+                    $journal->append([
+                        'event' => 'migration_node_resume_authorized',
+                        'plan_scope' => 'stage5_group_theory_attendance',
+                        'plan_identity' => $plan->identity(),
+                        'execution_identity' => $plan->executionIdentity(),
+                        'phase' => $phase,
+                        'node_id' => $step['node_id'],
+                    ]);
+                }
+
                 $journal->append([
                     'event' => 'migration_node_started',
                     'plan_scope' => 'stage5_group_theory_attendance',
