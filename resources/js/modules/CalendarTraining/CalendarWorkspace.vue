@@ -141,6 +141,11 @@ function onBulkRescheduleSaved(count: number): void {
   loadEvents()
 }
 
+function onBulkAssignmentSaved(count: number): void {
+  notice.value = `Zbiorczo przydzielono zasoby do ${count} jazd. Grafik został odświeżony.`
+  loadEvents()
+}
+
 function openInstructorAvailability(instructorId: string, section: 'weekly' | 'absence'): void {
   availabilityInstructorId.value = instructorId
   availabilitySection.value = section
@@ -2342,6 +2347,7 @@ function handleError(caught: unknown): void {
           :vehicles="activeVehicles"
           :organization-timezone="organizationTimezone"
           @edit="openLessonEditor($event)"
+          @saved="onBulkAssignmentSaved"
         />
 
         <div
