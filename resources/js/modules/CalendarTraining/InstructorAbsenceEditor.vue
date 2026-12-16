@@ -8,7 +8,7 @@ type Instructor = { id: string; first_name: string; last_name: string }
 type Draft = { start: string; end: string; original?: Interval }
 
 const props = defineProps<{ instructors: Instructor[]; disabled: boolean; organizationTimezone: string }>()
-const emit = defineEmits<{ busy: [value: boolean] }>()
+const emit = defineEmits<{ busy: [value: boolean]; changed: [] }>()
 const instructorId = ref('')
 const loadedId = ref('')
 const rows = ref<Draft[]>([])
@@ -84,6 +84,7 @@ async function save(): Promise<void> {
     })
     accept(data.intervals)
     notice.value = 'Nieobecności zapisane.'
+    emit('changed')
   } catch (cause) {
     failure(cause)
     if (!(cause instanceof ApiError && cause.status === 422)) loadedId.value = ''
