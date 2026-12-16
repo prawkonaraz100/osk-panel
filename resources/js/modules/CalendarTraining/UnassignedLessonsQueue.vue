@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+type Lesson = {
+  source_id: string
+  source_kind: string
+  event_type: string
+  name: string | null
+  starts_at: string
+  ends_at: string
+  student_id: string | null
+  instructor_id: string | null
+  vehicle_id: string | null
+  status: string
+}
+
+type Student = { id: string; first_name: string; last_name: string }
+type Instructor = { id: string; first_name: string; last_name: string }
+type Vehicle = { id: string; registration_number: string; make: string; model: string }
+
+const props = defineProps<{
+  events: Lesson[]
+  students: Student[]
+  instructors: Instructor[]
+  vehicles: Vehicle[]
+  organizationTimezone: string
+}>()
+
+const emit = defineEmits<{ edit: [lesson: Lesson] }>()
+
+const lessons = computed(() => props.events
+  .filter(lesson => lesson.source_kind === 'training_session'
+    && lesson.event_type === 'driving_lesson'
+    && lesson.status === 'planned'
+    && (!lesson.instructor_id || !lesson.vehicle_id))
+  .sort((left, right) => left.starts_at.localeCompare(right.starts_at)
+    || left.source_id.localeCompare(right.source_id)))
+
+const missingInstructorCount = computed(() => lessons.value.filter(lesson => !lesson.instructor_id).length)
+const missingVehicleCount = computed(() => lessons.value.filter(lesson => !lesson.vehicle_id).length)
+
+function studentName(id: string | null): string {
+  if (!id) return 'Nieprzypisany kursant'
+  const student = props.students.find(item => item.id === id)
+  return student ? student.first_name + ' ' + student.last_name : 'Kursant'
+}
+
+function instructorName(id: string | null): string {
+  if (!id) return 'Brak instruktora'
+  const instructor = props.instructors.find(item => item.id === id)
+  return instructor ? instructor.first_name + ' ' + instructor.last_name : 'Instruktor spoza bieżącej listy'
+}
+
+function vehicleName(id: string | null): string {
+  if (!id) return 'Brak pojazdu'
+  const vehicle = props.vehicles.find(item => item.id === id)
+  return vehicle ? vehicle.registration_number + ' · ' + vehicle.make + ' ' + vehicle.model : 'Pojazd spoza bieżącej listy'
+}
+
+function localDateTime(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: props.organizationTimezone,
+  }).format(new Date(value))
+}
+
+function missingLabel(lesson: Lesson): string {
+  if (!lesson.instructor_id && !lesson.vehicle_id) return 'Brak instruktora i pojazdu'
+  return !lesson.instructor_id ? 'Brak instruktora' : 'Brak pojazdu'
+}
+</script>
+
+<template>
+  <section
+    class="unassigned-lesson-queue"
+    data-testid="unassigned-lesson-queue"
+    aria-labelledby="unassigned-lesson-title"
+  >
+    <header class="unassigned-queue-heading">
+      <div>
+        <span class="section-kicker">Porządkowanie grafiku</span>
+        <h2 id="unassigned-lesson-title">Jazdy do przydzielenia</h2>
+        <p>Zaplanowane jazdy bez pełnego przydziału zasobów w widocznym tygodniu.</p>
+      </div>
+      <div class="unassigned-queue-summary" aria-live="polite">
+        <div>
+          <strong data-testid="unassigned-total">{{ lessons.length }}</strong>
+          <span>Do uzupełnienia</span>
+        </div>
+        <div>
+          <strong data-testid="unassigned-instructor-count">{{ missingInstructorCount }}</strong>
+          <span>Bez instruktora</span>
+        </div>
+        <div>
+          <strong data-testid="unassigned-vehicle-count">{{ missingVehicleCount }}</strong>
+          <span>Bez pojazdu</span>
+        </div>
+      </div>
+    </header>
+
+    <div
+      v-if="lessons.length"
+      class="unassigned-queue-list"
+    >
+      <article
+        v-for="lesson in lessons"
+        :key="lesson.source_id"
+        class="unassigned-lesson-card"
+        data-testid="unassigned-lesson-card"
+        :data-lesson-id="lesson.source_id"
+      >
+        <div class="unassigned-lesson-time">
+          <strong>{{ localDateTime(lesson.starts_at) }}</strong>
+          <span>{{ localDateTime(lesson.ends_at) }}</span>
+        </div>
+        <div class="unassigned-lesson-details">
+          <strong>{{ lesson.name?.trim() || 'Jazda praktyczna' }}</strong>
+          <span>Kursant: {{ studentName(lesson.student_id) }}</span>
+          <span>{{ instructorName(lesson.instructor_id) }}</span>
+          <span>{{ vehicleName(lesson.vehicle_id) }}</span>
+        </div>
+        <div class="unassigned-lesson-action">
+          <span class="unassigned-missing-label">{{ missingLabel(lesson) }}</span>
+          <button
+            class="button primary"
+            type="button"
+            :aria-label="'Uzupełnij przydział: ' + (lesson.name?.trim() || 'Jazda praktyczna')"
+            @click="emit('edit', lesson)"
+          >
+            Uzupełnij przydział
+          </button>
+        </div>
+      </article>
+    </div>
+
+    <div
+      v-else
+      class="unassigned-queue-empty"
+      role="status"
+      data-testid="unassigned-lesson-empty"
+    >
+      <strong>Wszystkie zaplanowane jazdy mają wymagane przydziały.</strong>
+      <p>Jeśli dodasz jazdę bez instruktora lub pojazdu, pojawi się tutaj po odświeżeniu kalendarza.</p>
+    </div>
+
+    <p class="unassigned-queue-note">
+      Podgląd nie przydziela ani nie rezerwuje zasobów. Zmiana następuje dopiero po otwarciu edytora i jawnym zapisaniu; serwer ponownie sprawdza aktualny grafik.
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.unassigned-lesson-queue { display: grid; gap: 16px; padding: 16px; border: 1px solid #dfe3e8; border-radius: 12px; background: #fff; }
+.unassigned-queue-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.unassigned-queue-heading h2 { margin: 3px 0 5px; font-size: 19px; }
+.unassigned-queue-heading p { margin: 0; color: #64748b; font-size: 13px; }
+.unassigned-queue-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.unassigned-queue-summary > div { display: grid; min-width: 108px; gap: 2px; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 9px; background: #f8fafc; }
+.unassigned-queue-summary strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.unassigned-queue-summary span { color: #64748b; font-size: 11px; }
+.unassigned-queue-list { display: grid; gap: 8px; }
+.unassigned-lesson-card { display: grid; grid-template-columns: minmax(150px, .8fr) minmax(220px, 1.4fr) minmax(180px, .8fr); align-items: center; gap: 14px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 9px; }
+.unassigned-lesson-time, .unassigned-lesson-details, .unassigned-lesson-action { display: grid; gap: 4px; min-width: 0; }
+.unassigned-lesson-time strong, .unassigned-lesson-details strong { color: #1f2937; font-size: 13px; }
+.unassigned-lesson-time span, .unassigned-lesson-details span { color: #64748b; font-size: 12px; overflow-wrap: anywhere; }
+.unassigned-lesson-action { justify-items: start; }
+.unassigned-missing-label { color: #92400e; font-size: 12px; font-weight: 700; }
+.unassigned-lesson-action .button { min-height: 40px; }
+.unassigned-queue-empty { padding: 28px 16px; border: 1px dashed #cbd5e1; border-radius: 9px; text-align: center; }
+.unassigned-queue-empty p { margin: 7px 0 0; color: #64748b; font-size: 13px; }
+.unassigned-queue-note { margin: 0; color: #64748b; font-size: 12px; }
+.button { min-height: 40px; border: 1px solid #dfe2e6; border-radius: 9px; padding: 0 14px; cursor: pointer; font: inherit; font-weight: 700; }
+.button.primary { border-color: #efc54f; background: #efc54f; color: #2b2515; }
+@media (max-width: 760px) {
+  .unassigned-lesson-card { grid-template-columns: 1fr; gap: 10px; }
+  .unassigned-queue-summary { width: 100%; }
+  .unassigned-queue-summary > div { flex: 1 1 100px; }
+  .unassigned-lesson-action { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+}
+</style>
