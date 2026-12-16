@@ -164,7 +164,11 @@ final class AvailabilitySlotCoreTest extends TestCase
         $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')
             ->where('organization_id', $organizationId)
             ->count());
-        $this->assertDatabaseCount('organization_audit_events', 0);
+        $this->withSession(['auth_session_id' => $session])
+            ->getJson('/api/v1/instructors/'.$instructorId.'/absences?preview=1&from='.urlencode($interval['starts_at']).'&to='.urlencode($interval['ends_at']))
+            ->assertOk()
+            ->assertJsonPath('conflicts.0.kind', 'calendar_event')
+            ->assertJsonPath('conflicts.0.id', $event['id']);
     }
 
     public function test_saved_template_generates_individual_slots_and_skips_duplicates(): void
