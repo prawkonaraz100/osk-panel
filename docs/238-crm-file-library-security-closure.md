@@ -30,3 +30,13 @@ No notes/body field, CRM attachment UI, new file purposes, arbitrary file downlo
 ## Release boundary
 
 This work is repository hardening only. CRM remains **NIE WYDAWAĆ**. No production/demo deployment and no automatic activation for any OSK.
+
+
+## Implementation evidence — parent grant revocation and transient storage recovery
+
+The upload completion boundary now has PostgreSQL-backed regression coverage for two additional transitions:
+
+- If the exact parent permission is revoked after presign and object upload but before completion, completion is denied. The reservation remains pending, no ready timestamp is written, the temporary object is not promoted, and no final asset object appears.
+- If the reservation object is temporarily absent at completion, the API returns a conflict without promoting or rejecting the asset. Restoring the verified bytes and retrying with a fresh idempotency key completes the same reservation exactly once and verifies the final object hash.
+
+Acceptance remains **IN PROGRESS** until the full UploadsAssets failure-injection, cleanup, concurrency and payload-boundary evidence is complete. These tests do not close A38B or authorize CRM release.
