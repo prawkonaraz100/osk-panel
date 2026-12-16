@@ -79,7 +79,7 @@ final class CalendarEventCoreTest extends TestCase
             ->get('/api/v1/calendar/day-plan.pdf?date=2026-09-03')
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
-            ->assertHeader('Cache-Control', 'private, no-store')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertHeader('X-Calendar-Timezone', 'America/Los_Angeles')
             ->assertHeader('X-Calendar-Row-Count', '1');
 
