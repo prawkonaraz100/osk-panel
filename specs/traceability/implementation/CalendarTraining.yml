@@ -411,3 +411,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/BulkDrivingLessonReschedulePanel.vue, integrated into CalendarWorkspace.vue; optional common replacement instructor/vehicle/location are explicitly selected by the operator
     acceptance_test: Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_reschedule_moves_selected_lessons_atomically_and_preserves_their_courses + Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_reschedule_rolls_back_every_lesson_when_one_target_conflicts + tests/Browser/specs/resources-calendar.spec.js office bulk reschedule
     status: IMPLEMENTED
+
+  - evidence: docs/283-calendar-bulk-resource-assignment.md + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-assign
+    requirement: office operators can explicitly assign common instructor and/or vehicle resources to 2-20 planned formal practical lessons from the unassigned queue in one all-or-nothing operation; unchanged resources, course, learner, time, status and training credit remain intact
+    domain_data: training_sessions + course_enrollments + calendar_resource_claims + existing training-session lifecycle/audit records
+    api_use_case: calendar.driving_lessons.bulk_assign
+    permission: existing training_sessions.edit and each session's canonical organization/own/assigned authorization; no new grant
+    ui: resources/js/modules/CalendarTraining/UnassignedLessonsQueue.vue provides bounded multi-select, explicit common resource choices and one confirmation; CalendarWorkspace.vue refreshes the projection after success
+    acceptance_test: CalendarBulkRescheduleTest bulk assignment atomic success/idempotency and stale-version rollback; resources-calendar.spec.js selects two unassigned lessons and assigns a shared vehicle in Chromium
+    status: IMPLEMENTED
