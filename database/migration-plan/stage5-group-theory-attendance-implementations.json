@@ -18,7 +18,7 @@
       "phase": "expand",
       "migration_file": "database/migrations/stage5/group-theory-attendance/expand/A14-TBL-GROUP-TRAINING/2026_12_16_000010_expand_group_theory_attendance.php",
       "migration_name": "2026_12_16_000010_expand_group_theory_attendance",
-      "file_git_blob": "a7c8e422e5c437ffb72b452e960ffdaa3a72ac59",
+      "file_git_blob": "bacb72cfb1e45a5a352adda7aa717dec1dc37917",
       "restart_classification": "manual_review",
       "safe_down": false
     },
