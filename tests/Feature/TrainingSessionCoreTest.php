@@ -354,17 +354,19 @@ final class TrainingSessionCoreTest extends TestCase
         ]);
         $this->assertCount(2, $group['participants']);
         try {
-            DB::table('group_training_session_participants')->insert([
-            'id' => (string) Str::uuid7(),
-            'organization_id' => (string) Str::uuid7(),
-            'group_training_session_id' => $group['id'],
-            'course_enrollment_id' => $fixture['course']['id'],
-            'attendance_status' => 'pending',
-            'credited_minutes' => 0,
-            'version' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-            ]);
+            DB::transaction(function () use ($group, $fixture): void {
+                DB::table('group_training_session_participants')->insert([
+                    'id' => (string) Str::uuid7(),
+                    'organization_id' => (string) Str::uuid7(),
+                    'group_training_session_id' => $group['id'],
+                    'course_enrollment_id' => $fixture['course']['id'],
+                    'attendance_status' => 'pending',
+                    'credited_minutes' => 0,
+                    'version' => 1,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
             $this->fail('Cross-organization participant insert should violate the composite tenant foreign key.');
         } catch (QueryException $exception) {
             $this->assertNotSame('', $exception->getMessage());
@@ -383,7 +385,7 @@ final class TrainingSessionCoreTest extends TestCase
         $groups->attendance($fixture['actor']['session_id'], $group['id'], $first['id'], 'absent', 'Korekta podpisanej listy', true);
         $this->assertSame(3, DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->count());
         try {
-            DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->update(['reason' => 'tampering']);
+            DB::transaction(static fn () => DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->update(['reason' => 'tampering']));
             $this->fail('Attendance history update should be rejected by the database trigger.');
         } catch (QueryException $exception) {
             $this->assertStringContainsString('append-only', $exception->getMessage());
