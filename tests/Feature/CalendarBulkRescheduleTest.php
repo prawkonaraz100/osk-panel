@@ -77,6 +77,36 @@ final class CalendarBulkRescheduleTest extends TestCase
         $this->assertSame(3, DB::table('training_sessions')->count());
     }
 
+    public function test_bulk_reschedule_replay_is_idempotent_and_does_not_increment_versions_twice(): void
+    {
+        $fixture = $this->fixture();
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        $key = (string) Str::uuid7();
+        $payload = [
+            'updates' => [
+                $this->updatePayload($first, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00'),
+                $this->updatePayload($second, '2027-01-16T12:00:00+01:00', '2027-01-16T13:00:00+01:00'),
+            ],
+        ];
+
+        $firstResponse = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', $payload);
+        $firstResponse->assertOk();
+
+        $replay = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', $payload);
+        $replay->assertOk()->assertExactJson($firstResponse->json());
+
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
+        $this->assertSame(2, DB::table('calendar_resource_claims')
+            ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('starts_at', '>=', '2027-01-16T00:00:00+00:00')
+            ->count());
+    }
+
     public function test_bulk_reschedule_requires_at_least_two_distinct_lessons_and_an_idempotency_key(): void
     {
         $fixture = $this->fixture();
