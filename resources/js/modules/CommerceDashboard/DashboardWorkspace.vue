@@ -397,6 +397,12 @@ function messageFor(caught: unknown, fallback: string): string {
   <div
     class="app-shell dashboard-shell"
   >
+    <a
+      class="skip-link"
+      href="#dashboard-page-title"
+    >
+      Przejdź do treści głównej
+    </a>
     <aside
       class="sidebar"
     >
@@ -487,7 +493,9 @@ function messageFor(caught: unknown, fallback: string): string {
     </aside>
 
     <main
+      id="dashboard-main-content"
       class="workspace dashboard-workspace"
+      tabindex="-1"
       aria-labelledby="dashboard-page-title"
     >
       <header
@@ -499,7 +507,10 @@ function messageFor(caught: unknown, fallback: string): string {
           >
             PrawkoNaRaz · OSK
           </div>
-          <h1 id="dashboard-page-title">
+          <h1
+            id="dashboard-page-title"
+            tabindex="-1"
+          >
             Panel główny
           </h1>
           <p>

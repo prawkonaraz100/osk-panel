@@ -2700,3 +2700,47 @@ test.describe('A40 calendar event accessibility', () => {
     expect(providerCalls).toEqual([])
   })
 })
+
+
+test('A40 dashboard and calendar provide keyboard skip navigation and responsive page bounds', async ({ page }) => {
+  await registerOwner(page, 'a40-accessibility-layout')
+
+  await page.keyboard.press('Tab')
+  const dashboardSkip = page.getByRole('link', { name: 'Przejdź do treści głównej' })
+  await expect(dashboardSkip).toBeFocused()
+  await expect(dashboardSkip).toBeVisible()
+  await dashboardSkip.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeFocused()
+  await expect(page.getByRole('main', { name: 'Panel główny' })).toBeVisible()
+
+  for (const width of [320, 360, 640, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const dashboardOverflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(dashboardOverflows, 'dashboard page-level horizontal overflow at ' + width + ' CSS px').toBe(false)
+  }
+
+  await page.goto('/kalendarz')
+  await expect(page.getByRole('main', { name: 'Kalendarz' })).toBeVisible()
+  await page.keyboard.press('Tab')
+  const calendarSkip = page.getByRole('link', { name: 'Przejdź do treści kalendarza' })
+  await expect(calendarSkip).toBeFocused()
+  await expect(calendarSkip).toBeVisible()
+  await calendarSkip.press('Enter')
+  await expect(page.locator('#calendar-results-heading')).toBeFocused()
+
+  for (const width of [320, 360, 640, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const calendarOverflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(calendarOverflows, 'calendar page-level horizontal overflow at ' + width + ' CSS px').toBe(false)
+  }
+
+  const createButton = page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
+  await createButton.focus()
+  await createButton.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('input:not([disabled]), select:not([disabled]), textarea:not([disabled])').first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(createButton).toBeFocused()
+})

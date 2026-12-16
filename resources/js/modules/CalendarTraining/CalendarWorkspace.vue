@@ -1313,10 +1313,19 @@ function handleError(caught: unknown): void {
     aria-labelledby="calendar-page-title"
     @keydown="handleCalendarKeydown"
   >
+    <a
+      class="skip-link"
+      href="#calendar-results-heading"
+    >
+      Przejdź do treści kalendarza
+    </a>
     <header class="page-header">
       <div>
         <span class="section-kicker">Kalendarz OSK</span>
-        <h1 id="calendar-page-title">
+        <h1
+          id="calendar-page-title"
+          tabindex="-1"
+        >
           Kalendarz
         </h1>
         <p>Jeden harmonogram dla jazd, wydarzeń i ważnych terminów.</p>
@@ -1492,7 +1501,10 @@ function handleError(caught: unknown): void {
     />
 
     <div class="calendar-layout">
-      <aside class="calendar-sidebar">
+      <aside
+        class="calendar-sidebar"
+        aria-label="Filtry kalendarza"
+      >
         <section class="filter-section">
           <h2>Rodzaje</h2>
           <label
@@ -1636,6 +1648,7 @@ function handleError(caught: unknown): void {
       <section
         class="calendar-card"
         :aria-busy="loading"
+        aria-labelledby="calendar-results-heading"
         data-testid="calendar-card"
       >
         <div class="calendar-toolbar">
@@ -1693,7 +1706,14 @@ function handleError(caught: unknown): void {
             </button>
           </div>
 
-          <strong class="period-label">{{ periodLabel }}</strong>
+          <h2
+            id="calendar-results-heading"
+            class="period-label"
+            tabindex="-1"
+            aria-live="polite"
+          >
+            {{ periodLabel }}
+          </h2>
 
           <div
             class="view-switch"
