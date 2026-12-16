@@ -104,8 +104,10 @@ final class GroupTrainingSessionService
         $participants = DB::table('group_training_session_participants as p')
             ->join('course_enrollments as c', function ($join): void {
                 $join->on('c.id', '=', 'p.course_enrollment_id')->on('c.organization_id', '=', 'p.organization_id');
+            })->join('students as s', function ($join): void {
+                $join->on('s.id', '=', 'c.student_id')->on('s.organization_id', '=', 'c.organization_id');
             })->where('p.organization_id', $membership['organization_id'])->where('p.group_training_session_id', $id)
-            ->select(['p.id', 'p.course_enrollment_id', 'c.student_id', 'p.attendance_status', 'p.credited_minutes', 'p.version'])
+            ->select(['p.id', 'p.course_enrollment_id', 'c.student_id', 's.first_name as student_first_name', 's.last_name as student_last_name', 'p.attendance_status', 'p.credited_minutes', 'p.version'])
             ->orderBy('p.id')->get()->map(static fn ($row): array => (array) $row)->all();
         $history = DB::table('group_training_attendance_events as e')
             ->join('group_training_session_participants as p', 'p.id', '=', 'e.participant_id')
