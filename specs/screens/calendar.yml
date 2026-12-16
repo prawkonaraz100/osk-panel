@@ -313,6 +313,34 @@ day_timeline_view_own_product:
   no_new_api_or_reservation: true
   acceptance: chromium_day_timeline_and_frontend_dst_geometry_tests
 
+shareable_operator_view_state:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_gate: CALENDAR-SHAREABLE-VIEW-001
+  storage: current_calendar_route_query_string
+  parameters:
+    resources: [staff, vehicles, locations]
+    student: student
+    event_types: types
+    status: status
+    search: q
+    view: view
+    local_date: date
+  backward_compatible_single_resource_parameters: [w, v, b]
+  validation:
+    resource_ids: current_active_same_tenant_reference_lists
+    event_types: [general_event, driving_lesson, important_date]
+    status: [all, planned, completed, cancelled]
+    view: [month, week, week-timeline, day, instructors, vehicles, student]
+    local_date: strict_yyyy_mm_dd
+  behavior:
+    update: history_replace_state_without_reload_or_api_request
+    defaults: omitted_from_query
+    clear_filter: removes_query_parameter
+    query_is_authority: false
+    server_tenant_and_permission_checks: unchanged
+  no_new_api_or_database: true
+  acceptance: chromium_student_filter_survives_reload_and_clear_removes_query_parameter
+
 remaining_gaps:
   - duration_exact_validation
   - driving_lesson_backend_required_resources
@@ -324,7 +352,6 @@ remaining_gaps:
   - main_resource_warning_indicator_exact_semantics
   - colors_and_legend
   - permissions
-  - resource_selection_persistence
 
 nonblocking_competitor_unknowns:
   - important_date_exact_source
