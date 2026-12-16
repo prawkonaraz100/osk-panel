@@ -323,7 +323,7 @@ final class TrainingSessionCoreTest extends TestCase
 
         $secondStudent = app(StudentService::class)->create(
             $fixture['actor']['session_id'],
-            ['first_name' => 'Piotr', 'last_name' => 'Kowalski', 'pesel' => '99010112345', 'no_pesel' => false],
+            ['first_name' => 'Piotr', 'last_name' => 'Kowalski', 'pesel' => null, 'no_pesel' => true],
             (string) Str::uuid7(),
         );
         $secondCourse = app(CourseEnrollmentService::class)->create(
