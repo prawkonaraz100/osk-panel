@@ -98,7 +98,7 @@ async function mark(participant: Participant, status: 'present' | 'absent' | 'ex
   try {
     selected.value = (await api<GroupSession>(
       '/api/v1/group-training-sessions/' + selected.value.id + '/participants/' + participant.id + '/attendance',
-      { method: 'PUT', body: JSON.stringify({ status }) },
+      { method: 'PUT', idempotent: true, body: JSON.stringify({ status }) },
     )).data
   } catch (caught) {
     error.value = describe(caught)
