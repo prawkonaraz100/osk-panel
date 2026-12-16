@@ -1870,6 +1870,23 @@ test('instructor weekly planner overlays saved working hours and absences for ea
   await expect(tuesday).toContainText('09:00–12:00')
   await expect(tuesday).toContainText('Nieobecny 10:00–11:00')
   await expect(overlay).toContainText('Poza grafikiem')
+
+  const weeklyRead = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template')
+  await overlay.getByRole('button', { name: 'Edytuj grafik' }).click()
+  expect((await weeklyRead).status()).toBe(200)
+  const availability = page.getByTestId('availability-panel')
+  const weeklyEditor = page.getByTestId('weekly-template-editor')
+  await expect(weeklyEditor.getByLabel('Instruktor grafiku')).toHaveValue(fixture.instructor.id)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+  const refreshedColumn = page.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+  const refreshedOverlay = refreshedColumn.getByTestId('instructor-availability-overlay')
+  const absenceRead = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+  await refreshedOverlay.getByRole('button', { name: 'Edytuj nieobecności' }).click()
+  expect((await absenceRead).status()).toBe(200)
+  const absenceEditor = page.getByTestId('instructor-absence-editor')
+  await expect(absenceEditor.getByLabel('Instruktor nieobecności')).toHaveValue(fixture.instructor.id)
 })
 
 test('instructor planner drag-reschedules a planned lesson with versioned conflict validation and copies without history', async ({ page }) => {
