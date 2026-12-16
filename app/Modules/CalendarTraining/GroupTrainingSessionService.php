@@ -10,7 +10,10 @@ use LogicException;
 
 final class GroupTrainingSessionService
 {
-    public function __construct(private readonly TenantAuthorizer $tenants) {}
+    public function __construct(
+        private readonly TenantAuthorizer $tenants,
+        private readonly ScheduleClaimService $scheduleClaims,
+    ) {}
 
     /** @return list<array<string,mixed>> */
     public function eligibleCourses(string $authSessionId): array
@@ -80,6 +83,13 @@ final class GroupTrainingSessionService
                 'starts_at' => $starts, 'ends_at' => $ends, 'duration_minutes' => $minutes, 'status' => 'planned',
                 'version' => 1, 'created_by_user_id' => $membership['user_id'], 'created_at' => $now, 'updated_at' => $now,
             ]);
+            $this->scheduleClaims->replaceForGroupTrainingSession(
+                $membership['organization_id'],
+                $id,
+                $input['instructor_id'],
+                $starts->toIso8601String(),
+                $ends->toIso8601String(),
+            );
             foreach ($courses as $course) {
                 DB::table('group_training_session_participants')->insert([
                     'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
