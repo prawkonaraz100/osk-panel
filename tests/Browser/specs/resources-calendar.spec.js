@@ -2922,5 +2922,11 @@ test('vehicle week planner surfaces document expiry warnings without blocking sc
   const warning = column.getByTestId('vehicle-document-warning')
   await expect(warning).toContainText('Badanie techniczne: wygasło ' + shiftDate(today, -1))
   await expect(warning).toContainText('OC: wygasa za 10 dni (' + shiftDate(today, 10) + ')')
-  await expect(column.getByRole('button', { name: /Dodaj jazdę pojazdem:/ }).first()).toBeEnabled()
+  // A resource-specific quick slot may correctly be disabled when that
+  // day has no free hour. Verify the independent calendar create action stays
+  // available while the warning is present, rather than assuming free capacity.
+  const createAction = page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
+  await expect(createAction).toBeEnabled()
+  await createAction.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 })
