@@ -2744,3 +2744,30 @@ test('A40 dashboard and calendar provide keyboard skip navigation and responsive
   await expect(dialog).toHaveCount(0)
   await expect(createButton).toBeFocused()
 })
+
+test('calendar daily plan downloads a dedicated complete PDF artifact', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-daily-plan-pdf')
+  await createLesson(page, fixture, 'Jazda do planu PDF', '10:00')
+
+  await page.getByTestId('open-daily-plan-print').click()
+  const responsePending = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/calendar/day-plan.pdf',
+  )
+  const downloadPending = page.waitForEvent('download')
+  await page.getByTestId('download-daily-plan-pdf').click()
+  const [response, download] = await Promise.all([responsePending, downloadPending])
+
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toContain('application/pdf')
+  expect(response.headers()['cache-control']).toBe('private, no-store')
+  expect(response.headers()['x-calendar-timezone']).toBe('Europe/Warsaw')
+  expect(response.headers()['x-calendar-row-count']).toBe('1')
+  expect(download.suggestedFilename()).toBe('plan-dnia-2026-09-15.pdf')
+
+  const path = await download.path()
+  expect(path).not.toBeNull()
+  const bytes = await readFile(path)
+  expect(bytes.subarray(0, 8).toString()).toBe('%PDF-1.4')
+  expect(bytes.toString('latin1')).toContain('PNR-CALENDAR-DAILY-PLAN-V1')
+  expect(bytes.toString('latin1')).toContain(Buffer.from('Jazda do planu PDF').toString('hex'))
+})
