@@ -143,8 +143,8 @@ final class OrganizationSettingsService
                 $this->auditOutbox->recordOrganizationEvent(
                     $organizationId, $actor['id'], $actor['user_id'],
                     'organization.settings.updated', 'organization', $organizationId, $requestId,
-                    ['fields' => ['learner_booking_enabled='.($beforeEnabled ? 'true' : 'false')], 'version' => (int) $settings->version],
-                    ['fields' => ['learner_booking_enabled='.($enabled ? 'true' : 'false'), 'learner_booking_policy='.json_encode($policy, JSON_THROW_ON_ERROR)], 'version' => $newVersion],
+                    ['fields' => ['learner_booking_enabled'], 'version' => (int) $settings->version],
+                    ['fields' => ['learner_booking_enabled', 'learner_booking_policy'], 'version' => $newVersion],
                 );
             }
 
@@ -216,8 +216,8 @@ final class OrganizationSettingsService
                 $this->auditOutbox->recordOrganizationEvent(
                     $organizationId, $actor['id'], $actor['user_id'],
                     'organization.settings.updated', 'organization', $organizationId, $requestId,
-                    ['fields' => ['finance_reminders_enabled='.($beforeEnabled ? 'true' : 'false')], 'version' => (int) $settings->version],
-                    ['fields' => ['finance_reminders_enabled='.($enabled ? 'true' : 'false')], 'version' => $newVersion],
+                    ['fields' => ['finance_reminders_enabled'], 'version' => (int) $settings->version],
+                    ['fields' => ['finance_reminders_enabled'], 'version' => $newVersion],
                 );
             }
 
