@@ -71,6 +71,23 @@ final class AvailabilitySlotController
 
     public function instructorAbsences(Request $request, string $instructorId, InstructorAbsenceService $absences): JsonResponse
     {
+        if ($request->query('preview') === '1') {
+            $input = $this->validatedInput($request->query(), [
+                'preview' => ['required', 'in:1'],
+                'from' => ['required', 'date'],
+                'to' => ['required', 'date', 'after:from'],
+            ]);
+
+            return response()->json($absences->previewConflicts(
+                $this->sessionId($request),
+                $instructorId,
+                (string) $input['from'],
+                (string) $input['to'],
+            ));
+        }
+
+        $this->validatedInput($request->query(), []);
+
         return response()->json($absences->read($this->sessionId($request), $instructorId));
     }
 
