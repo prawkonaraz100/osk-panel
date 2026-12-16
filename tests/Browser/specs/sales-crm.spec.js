@@ -1912,6 +1912,7 @@ test('office records contact, completes a task and opens the converted student p
   expect(scheduleWrites).toEqual([])
 
   await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })
   await contactQueue.getByLabel('Termin kontaktu').selectOption('needs_schedule')
   await expect(contactQueue).toContainText('Kursanci po konwersji')
