@@ -20,7 +20,7 @@ const props = defineProps<{
 }>()
 
 const selectedStudent = ref('')
-const compareBy = ref<'instructor' | 'vehicle'>('instructor')
+const compareBy = ref<'instructor' | 'vehicle' | 'combination'>('instructor')
 const selectedInstructors = ref<string[]>([])
 const selectedVehicles = ref<string[]>([])
 const selectedInstructorFilter = ref('')
