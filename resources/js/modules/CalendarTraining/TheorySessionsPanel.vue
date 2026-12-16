@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
+import GroupTheoryAttendancePanel from './GroupTheoryAttendancePanel.vue'
 import { zonedInstant } from './warsawTime'
 
 type CourseOption = {
@@ -214,6 +215,13 @@ function statusLabel(status: string): string {
           </option>
         </select>
       </label>
+      <GroupTheoryAttendancePanel
+        :courses="courses"
+        :instructors="instructors"
+        :archived="archived"
+        :organization-timezone="organizationTimezone"
+        :timezone-ready="timezoneReady"
+      />
       <p
         v-if="notice"
         role="status"
