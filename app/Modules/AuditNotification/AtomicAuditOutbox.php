@@ -242,10 +242,14 @@ final class AtomicAuditOutbox
     {
         foreach ($payload as $key => $value) {
             $normalized = strtolower((string) $key);
-            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login', 'url', 'content', 'bytes', 'file', 'blob', 'raw', 'base64'] as $forbidden) {
+            foreach (['password', 'token', 'pesel', 'pkk', 'secret', 'external_osk_login'] as $forbidden) {
                 if (str_contains($normalized, $forbidden)) {
                     throw new LogicException('Sensitive audit payload key rejected.');
                 }
+            }
+
+            if (preg_match('/(^|_)(url|content|bytes|file|blob|raw|base64)(_|$)/', $normalized)) {
+                throw new LogicException('Sensitive audit payload key rejected.');
             }
 
             if (is_array($value)) {
