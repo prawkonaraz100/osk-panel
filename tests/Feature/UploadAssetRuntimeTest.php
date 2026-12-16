@@ -481,7 +481,6 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertSame($hash, hash('sha256', (string) Storage::disk('s3')->get((string) $ready->storage_key)));
     }
 
-
     public function test_database_failure_after_materialization_rolls_back_ready_state_and_removes_final_object(): void
     {
         $actor = FoundationSchema::actor();
