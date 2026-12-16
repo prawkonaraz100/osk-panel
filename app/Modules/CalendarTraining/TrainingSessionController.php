@@ -18,6 +18,7 @@ final class TrainingSessionController
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceIdempotency $idempotency,
         private readonly TrainingSessionService $training,
+        private readonly BulkDrivingLessonRescheduleService $bulkReschedule,
     ) {}
 
     public function list(Request $request, string $courseEnrollmentId): JsonResponse
@@ -66,6 +67,46 @@ final class TrainingSessionController
         );
 
         return response()->json($body)->header('ETag', $this->training->etag($body));
+    }
+
+    public function bulkReschedule(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'updates' => ['required', 'array', 'min:2', 'max:20'],
+            'updates.*' => ['required', 'array:training_session_id,version,starts_at,ends_at,instructor_id,vehicle_id,location_id'],
+            'updates.*.training_session_id' => ['required', 'uuid', 'distinct'],
+            'updates.*.version' => ['required', 'integer', 'min:1'],
+            'updates.*.starts_at' => ['required', 'date'],
+            'updates.*.ends_at' => ['required', 'date'],
+            'updates.*.instructor_id' => ['required', 'uuid'],
+            'updates.*.vehicle_id' => ['present', 'nullable', 'uuid'],
+            'updates.*.location_id' => ['present', 'nullable', 'uuid'],
+        ]);
+        $authSessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($authSessionId)['organization_id'];
+
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'calendar.driving_lessons.bulk_reschedule',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($authSessionId, $input, $request): array {
+                $body = $this->bulkReschedule->reschedule(
+                    $authSessionId,
+                    $input['updates'],
+                    $this->requestId($request),
+                );
+
+                return [
+                    'status' => 200,
+                    'resource_type' => 'calendar_bulk_reschedule',
+                    'resource_id' => (string) $body['updated'][0]['id'],
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
     }
 
     public function attendance(Request $request, string $sessionId): JsonResponse
