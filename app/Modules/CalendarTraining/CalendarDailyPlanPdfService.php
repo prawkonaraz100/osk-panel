@@ -89,7 +89,7 @@ final class CalendarDailyPlanPdfService
     }
 
     /**
-     * @param list<array<string,mixed>> $items
+     * @param  list<array<string,mixed>>  $items
      * @return list<string>
      */
     private function ids(array $items, string $field): array
@@ -101,7 +101,7 @@ final class CalendarDailyPlanPdfService
     }
 
     /**
-     * @param list<string> $ids
+     * @param  list<string>  $ids
      * @return array<string,string>
      */
     private function names(string $table, string $organizationId, array $ids, string $first, string $last): array
@@ -118,6 +118,7 @@ final class CalendarDailyPlanPdfService
         foreach ($rows as $row) {
             $result[(string) $row->id] = trim((string) $row->{$first}.' '.(string) $row->{$last});
         }
+
         return $result;
     }
 
@@ -133,6 +134,7 @@ final class CalendarDailyPlanPdfService
         foreach ($rows as $row) {
             $result[(string) $row->id] = trim((string) $row->make.' '.(string) $row->model.' · '.(string) $row->registration_number);
         }
+
         return $result;
     }
 
@@ -147,6 +149,7 @@ final class CalendarDailyPlanPdfService
         foreach ($rows as $row) {
             $result[(string) $row->id] = (string) $row->name;
         }
+
         return $result;
     }
 
