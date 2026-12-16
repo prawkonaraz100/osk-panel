@@ -45,3 +45,9 @@ Acceptance remains **IN PROGRESS** until the full UploadsAssets failure-injectio
 ## Additional failure-injection evidence — database transition failure
 
 A PostgreSQL trigger injected immediately before the `pending → ready` update forces the database transaction to fail after the verified bytes have been materialized at the final object key. The regression requires the transaction to roll back, the reservation row to remain pending and bound to its reservation key, the temporary reservation object to remain available for a safe retry, and the final object to be removed. This closes only the database-transition rollback case; it does not close the remaining audit/outbox payload-boundary or other storage failure-injection evidence.
+
+## Additional A38B evidence — audit metadata payload boundary
+
+The shared atomic audit/outbox writer now treats `fields` and `scopes` as sequential lists of metadata names, not arbitrary nested maps. Other payload values must remain scalar metadata. This prevents a caller from smuggling signed URLs, raw document text, encoded file bytes or personal content under an otherwise allowlisted `fields` key.
+
+PostgreSQL regression coverage submits associative, sparse, nested, non-list and content-bearing metadata payloads and proves rejection occurs before any audit log, domain event or outbox row is written. Existing legitimate list-based audit payloads remain accepted. This closes only the nested metadata-list payload-shape case; A38B remains IN PROGRESS pending remaining storage failure-injection and broader logging/recovery evidence.
