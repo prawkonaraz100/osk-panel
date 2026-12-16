@@ -2734,7 +2734,7 @@ test('A40 dashboard and calendar provide keyboard skip navigation and responsive
     expect(calendarOverflows, 'calendar page-level horizontal overflow at ' + width + ' CSS px').toBe(false)
   }
 
-  const createButton = page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
+  const createButton = page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
   await createButton.focus()
   await createButton.press('Enter')
   const dialog = page.getByRole('dialog')
