@@ -5,7 +5,7 @@ import { zonedInstant } from './warsawTime'
 
 type CourseOption = { id: string; driving_category_code: string; training_type: 'basic' | 'supplementary'; training_stage: string; student_first_name: string; student_last_name: string }
 type Instructor = { id: string; first_name: string; last_name: string }
-type Participant = { id: string; course_enrollment_id: string; student_id: string; attendance_status: 'pending' | 'present' | 'absent' | 'excused'; credited_minutes: number; version: number }
+type Participant = { id: string; course_enrollment_id: string; student_id: string; student_first_name: string; student_last_name: string; attendance_status: 'pending' | 'present' | 'absent' | 'excused'; credited_minutes: number; version: number }
 type History = { id: string; participant_id: string; event_type: string; previous_status: string | null; new_status: string; previous_minutes: number | null; new_minutes: number; reason: string; created_at: string }
 type GroupSession = { id: string; starts_at: string; ends_at: string; duration_minutes: number; status: string; version: number; participants: Participant[]; attendance_history: History[] }
 type GroupListItem = { id: string; starts_at: string; ends_at: string; duration_minutes: number; status: string; version: number; participant_count: number }
@@ -201,7 +201,7 @@ onMounted(refresh)
       </div>
       <ul class="participant-list">
         <li v-for="participant in selected.participants" :key="participant.id">
-          <span>Kurs {{ participant.course_enrollment_id.slice(0, 8) }} · {{ label(participant.attendance_status) }} · {{ participant.credited_minutes }} min</span>
+          <span>{{ participant.student_first_name }} {{ participant.student_last_name }} · Kurs {{ participant.course_enrollment_id.slice(0, 8) }} · {{ label(participant.attendance_status) }} · {{ participant.credited_minutes }} min</span>
           <div v-if="selected.status === 'planned'" class="participant-actions">
             <button type="button" class="button ghost" :disabled="busy" @click="mark(participant, 'present')">Obecny</button>
             <button type="button" class="button ghost" :disabled="busy" @click="mark(participant, 'absent')">Nieobecny</button>
