@@ -204,6 +204,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/course-enrollments/{courseEnrollmentId}/training-hours', [TrainingSessionController::class, 'hours']);
     Route::post('/course-enrollments/{courseEnrollmentId}/training-hour-corrections', [TrainingSessionController::class, 'correctHours']);
 
+    Route::get('/group-training-sessions', [GroupTrainingSessionController::class, 'index']);
     Route::post('/group-training-sessions', [GroupTrainingSessionController::class, 'create']);
     Route::get('/group-training-sessions/{groupSessionId}', [GroupTrainingSessionController::class, 'show'])->whereUuid('groupSessionId');
     Route::put('/group-training-sessions/{groupSessionId}/participants/{participantId}/attendance', [GroupTrainingSessionController::class, 'attendance'])->whereUuid('groupSessionId')->whereUuid('participantId');
