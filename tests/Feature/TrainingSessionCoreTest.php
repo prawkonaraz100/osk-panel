@@ -365,7 +365,6 @@ final class TrainingSessionCoreTest extends TestCase
 
         $first = $group['participants'][0];
         $groups->attendance($fixture['actor']['session_id'], $group['id'], $first['id'], 'absent', 'Korekta podpisanej listy', true);
-        $this->assertSame(2, DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->count());
         $this->assertSame(3, DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->count());
         $this->assertSame(0, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
             ->where('course_enrollment_id', $first['course_enrollment_id'])->sum('minutes'));
