@@ -2759,10 +2759,19 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
   expect(downloadUrl.searchParams.get('date')).toBe('2026-09-15')
   expect(download.suggestedFilename()).toBe('plan-dnia-2026-09-15.pdf')
 
-  const path = await download.path()
-  expect(path).not.toBeNull()
-  const bytes = await readFile(path)
+  expect(await download.failure()).toBeNull()
+
+  const response = await page.request.get(download.url())
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toContain('application/pdf')
+  expect(response.headers()['content-disposition']).toContain('plan-dnia-2026-09-15.pdf')
+  expect(response.headers()['cache-control']).toBe('no-store, private')
+  expect(response.headers()['x-calendar-timezone']).toBe('Europe/Warsaw')
+  expect(response.headers()['x-calendar-row-count']).toBe('1')
+
+  const bytes = await response.body()
   expect(bytes.subarray(0, 8).toString()).toBe('%PDF-1.4')
   expect(bytes.toString('latin1')).toContain('PNR-CALENDAR-DAILY-PLAN-V1')
   expect(bytes.toString('latin1')).toContain(Buffer.from('Jazda do planu PDF').toString('hex'))
+  expect(bytes.toString('latin1')).toContain(Buffer.from('Toyota Yaris · WZ 12345').toString('hex'))
 })
