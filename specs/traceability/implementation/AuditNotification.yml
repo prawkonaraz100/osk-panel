@@ -69,3 +69,12 @@ changed_scope:
     ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
     acceptance_test: DashboardNotificationCoreTest, SalesCrmLeadsApiCoreTest, FormalTrainingDocumentRuntimeTest and OrganizationFinancialReportTest
     status: IMPLEMENTED
+
+  - evidence: docs/238-crm-file-library-security-closure.md + app/Modules/AuditNotification/AtomicAuditOutbox.php
+    requirement: audit and outbox metadata lists accept only sequential field/scope names and cannot carry arbitrary nested maps, signed URLs, raw file content or encoded bytes
+    domain_data: audit_logs + domain_events + outbox_messages
+    api_use_case: shared atomic audit/outbox writer
+    permission: inherited_from_authorized_business_command
+    ui: NOT_APPLICABLE_FOUNDATION_NO_UI
+    acceptance_test: Tests\\Feature\\AuditOutboxFoundationTest::test_arbitrary_content_and_urls_cannot_hide_inside_audit_metadata_lists
+    status: IMPLEMENTED
