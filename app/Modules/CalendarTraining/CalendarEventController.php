@@ -12,6 +12,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class CalendarEventController
 {
@@ -76,6 +77,28 @@ final class CalendarEventController
         $input = $this->validatedInput($request->all(), ['enabled' => ['required', 'boolean']]);
 
         return response()->json($subscriptions->change($this->sessionId($request), $instructorId, (bool) $input['enabled'], $this->requestId($request)))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function exportDailyPlanPdf(Request $request, CalendarDailyPlanPdfService $pdf): StreamedResponse
+    {
+        /** @var array{date:string} $input */
+        $input = $this->validatedInput($request->query(), [
+            'date' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $result = $pdf->download($this->sessionId($request), $input['date']);
+
+        return response()->streamDownload(
+            static function () use ($result): void {
+                echo $result['bytes'];
+            },
+            $result['filename'],
+            [
+                'Content-Type' => 'application/pdf',
+                'Cache-Control' => 'private, no-store',
+                'X-Calendar-Timezone' => $result['timezone'],
+                'X-Calendar-Row-Count' => (string) $result['row_count'],
+            ],
+        );
     }
 
     public function exportIcs(Request $request, CalendarIcsExporter $exporter): Response

@@ -52,6 +52,93 @@ final class CalendarEventCoreTest extends TestCase
             ->assertJsonPath('timezone', 'Europe/Warsaw');
     }
 
+    public function test_daily_plan_pdf_uses_organization_local_day_scope_and_performs_no_writes(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+
+        $this->calendar()->create(
+            $actor['session_id'],
+            [...$this->payload($fixture['instructor']['id'], '2026-09-03T06:30:00Z', '2026-09-03T07:30:00Z'), 'name' => 'Granica lokalnego dnia'],
+            (string) Str::uuid7(),
+        );
+        $this->calendar()->create(
+            $actor['session_id'],
+            [...$this->payload($fixture['instructor']['id'], '2026-09-03T05:00:00Z', '2026-09-03T05:30:00Z'), 'name' => 'Poza wybranym dniem'],
+            (string) Str::uuid7(),
+        );
+
+        $before = [
+            'audit' => DB::table('audit_logs')->count(),
+            'events' => DB::table('domain_events')->count(),
+            'outbox' => DB::table('outbox_messages')->count(),
+        ];
+
+        $response = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->get('/api/v1/calendar/day-plan.pdf?date=2026-09-03')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeader('X-Calendar-Timezone', 'America/Los_Angeles')
+            ->assertHeader('X-Calendar-Row-Count', '1');
+
+        $pdf = $response->streamedContent();
+        $this->assertStringStartsWith('%PDF-1.4', $pdf);
+        $this->assertStringContainsString(bin2hex('Granica lokalnego dnia'), $pdf);
+        $this->assertStringNotContainsString(bin2hex('Poza wybranym dniem'), $pdf);
+
+        $this->assertSame($before, [
+            'audit' => DB::table('audit_logs')->count(),
+            'events' => DB::table('domain_events')->count(),
+            'outbox' => DB::table('outbox_messages')->count(),
+        ]);
+
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'calendar.view', ['organization']);
+        $foreignPdf = $this->withSession(['auth_session_id' => $foreign['session_id']])
+            ->get('/api/v1/calendar/day-plan.pdf?date=2026-09-03')
+            ->assertOk()
+            ->assertHeader('X-Calendar-Row-Count', '0');
+        $this->assertStringNotContainsString(bin2hex('Granica lokalnego dnia'), $foreignPdf->streamedContent());
+
+        $this->get('/api/v1/calendar/day-plan.pdf?date=2026-02-30')->assertUnprocessable();
+        $this->get('/api/v1/calendar/day-plan.pdf?date=2026-09-03&timezone=UTC')->assertUnprocessable();
+    }
+
+    public function test_daily_plan_pdf_uses_23_and_25_hour_organization_local_days(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+
+        foreach ([
+            ['2026-11-02T07:30:00Z', '2026-11-02T08:00:00Z', '25h boundary included'],
+            ['2026-11-02T08:00:00Z', '2026-11-02T08:30:00Z', '25h boundary excluded'],
+            ['2026-03-09T06:30:00Z', '2026-03-09T07:00:00Z', '23h boundary included'],
+            ['2026-03-09T07:00:00Z', '2026-03-09T07:30:00Z', '23h boundary excluded'],
+        ] as [$start, $end, $name]) {
+            $this->calendar()->create(
+                $actor['session_id'],
+                [...$this->payload($fixture['instructor']['id'], $start, $end), 'name' => $name],
+                (string) Str::uuid7(),
+            );
+        }
+
+        $this->withSession(['auth_session_id' => $actor['session_id']]);
+        $longDay = $this->get('/api/v1/calendar/day-plan.pdf?date=2026-11-01')
+            ->assertOk()
+            ->assertHeader('X-Calendar-Row-Count', '1');
+        $this->assertStringContainsString(bin2hex('25h boundary included'), $longDay->streamedContent());
+        $this->assertStringNotContainsString(bin2hex('25h boundary excluded'), (string) $longDay->getContent());
+
+        $shortDay = $this->get('/api/v1/calendar/day-plan.pdf?date=2026-03-08')
+            ->assertOk()
+            ->assertHeader('X-Calendar-Row-Count', '1');
+        $this->assertStringContainsString(bin2hex('23h boundary included'), $shortDay->streamedContent());
+        $this->assertStringNotContainsString(bin2hex('23h boundary excluded'), (string) $shortDay->getContent());
+    }
+
     public function test_subscription_credentials_are_opt_in_rotatable_and_never_returned_by_status(): void
     {
         $fixture = $this->fixture();

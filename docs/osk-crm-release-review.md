@@ -91,6 +91,6 @@ Stan BLOCKED_EXTERNAL_EVIDENCE z specs/current-project-status.yml pozostaje blok
 - Stage 238 adds planned practical lesson editing through the existing versioned TrainingSession PATCH endpoint, with explicit confirmation after drag-and-drop in the instructor-week view.
 - The backend remains the authority for student, instructor, vehicle and location claims. If-Match protects concurrent edits; conflicts roll back the transaction.
 - Safe copy creates a new planned session with an idempotency key and does not copy attendance, ledger entries, completion/cancellation state or audit history.
-- Search/status filters and browser print styling are included. Dedicated daily PDF and a durable waitlist remain open gaps.
+- Search/status filters and browser print styling are included. Dedicated daily PDF is implemented in PR #409 (pending full CI and merge); durable waitlist remains a separate policy- and evidence-gated gap.
 - Waitlist policy must be defined before implementation (eligibility, ordering, expiry, consent, retention, offer/notification behavior and resource reservation). Provider/cost and consent/retention decisions require Tomasz.
 - No migration, grants, external providers, production/demo deployment or automatic activation.
