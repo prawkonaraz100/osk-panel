@@ -207,7 +207,7 @@ final class CalendarDailyPlanPdfRenderer
                 '–', '—' => '-',
                 '„', '”', '“' => '"',
                 '’', '‘' => "'",
-                '·' => '|',
+                '·' => chr(183),
                 default => '?',
             };
         }
