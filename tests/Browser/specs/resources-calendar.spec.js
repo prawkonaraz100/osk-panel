@@ -2488,10 +2488,12 @@ test('office bulk reschedule shifts selected planned lessons by OSK-local days a
   await expect(panel).toHaveCount(0)
 
   const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
-  expect(events).toEqual(expect.arrayContaining([
-    expect.objectContaining({ source_id: first.source_id, starts_at: '2026-09-16T08:00:00+00:00', status: 'planned' }),
-    expect.objectContaining({ source_id: second.source_id, starts_at: '2026-09-16T10:00:00+00:00', status: 'planned' }),
-  ]))
+  const firstEvent = events.find(item => item.source_id === first.source_id)
+  const secondEvent = events.find(item => item.source_id === second.source_id)
+  expect(firstEvent.status).toBe('planned')
+  expect(secondEvent.status).toBe('planned')
+  expect(new Date(firstEvent.starts_at).toISOString()).toBe('2026-09-16T08:00:00.000Z')
+  expect(new Date(secondEvent.starts_at).toISOString()).toBe('2026-09-16T10:00:00.000Z')
 })
 
 test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
