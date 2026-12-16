@@ -308,6 +308,114 @@ final class TrainingSessionCoreTest extends TestCase
         $this->assertSame('RESOURCE_NOT_FOUND', $denied->machineCode);
     }
 
+    public function test_group_theory_attendance_credits_each_course_once_and_records_append_only_corrections(): void
+    {
+        $fixture = $this->fixture();
+        $this->prepareGroupAttendanceSchema();
+        foreach ([
+            'group_training_sessions.view', 'group_training_sessions.create',
+            'group_training_sessions.attendance', 'group_training_sessions.correct_attendance',
+            'group_training_sessions.view_debt',
+        ] as $permission) {
+            FoundationSchema::grant($fixture['actor']['membership_id'], $permission, ['organization']);
+        }
+
+        $secondStudent = app(StudentService::class)->create(
+            $fixture['actor']['session_id'],
+            ['first_name' => 'Piotr', 'last_name' => 'Kowalski', 'pesel' => '99010112345', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        $secondCourse = app(CourseEnrollmentService::class)->create(
+            $fixture['actor']['session_id'],
+            $secondStudent['id'],
+            [
+                'training_type' => 'basic',
+                'driving_category_code' => 'B',
+                'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00',
+                'declared_theory_minutes' => 120,
+                'declared_practical_minutes' => 0,
+                'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0,
+                'lead_instructor_id' => $fixture['instructor']['id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+        DB::table('course_enrollments')->where('id', $fixture['course']['id'])->update(['declared_theory_minutes' => 120]);
+
+        $groups = app(GroupTrainingSessionService::class);
+        $group = $groups->create($fixture['actor']['session_id'], [
+            'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00',
+            'instructor_id' => $fixture['instructor']['id'],
+            'course_enrollment_ids' => [$fixture['course']['id'], $secondCourse['id']],
+        ]);
+        $this->assertCount(2, $group['participants']);
+        foreach ($group['participants'] as $participant) {
+            $groups->attendance($fixture['actor']['session_id'], $group['id'], $participant['id'], 'present', 'Lista obecności', false);
+        }
+
+        $completed = $groups->complete($fixture['actor']['session_id'], $group['id']);
+        $this->assertSame('completed', $completed['status']);
+        $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
+        $groups->complete($fixture['actor']['session_id'], $group['id']);
+        $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])->where('entry_type', 'credit')->count());
+
+        $first = $group['participants'][0];
+        $groups->attendance($fixture['actor']['session_id'], $group['id'], $first['id'], 'absent', 'Korekta podpisanej listy', true);
+        $this->assertSame(2, DB::table('group_training_attendance_events')->where('group_training_session_id', $group['id'])->count());
+        $this->assertSame(0, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+            ->where('course_enrollment_id', $first['course_enrollment_id'])->sum('minutes'));
+        $this->assertSame(60, (int) DB::table('training_hour_ledger_entries')->where('group_training_session_id', $group['id'])
+            ->where('course_enrollment_id', $secondCourse['id'])->sum('minutes'));
+
+        $debt = $groups->debt($fixture['actor']['session_id']);
+        $firstDebt = collect($debt)->firstWhere('course_enrollment_id', $fixture['course']['id']);
+        $secondDebt = collect($debt)->firstWhere('course_enrollment_id', $secondCourse['id']);
+        $this->assertSame(120, $firstDebt['outstanding_minutes']);
+        $this->assertSame(60, $secondDebt['outstanding_minutes']);
+    }
+
+    private function prepareGroupAttendanceSchema(): void
+    {
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS course_enrollments_org_id_unique ON course_enrollments (organization_id, id)');
+        DB::statement('ALTER TABLE training_hour_ledger_entries ADD COLUMN IF NOT EXISTS group_training_session_id uuid NULL');
+        DB::statement(<<<'SQL'
+CREATE TABLE group_training_sessions (
+    id uuid PRIMARY KEY, organization_id uuid NOT NULL, instructor_id uuid NOT NULL,
+    starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, duration_minutes integer NOT NULL,
+    status varchar(24) NOT NULL, version integer NOT NULL, created_by_user_id uuid NOT NULL,
+    created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
+    UNIQUE (organization_id, id)
+)
+SQL);
+        DB::statement(<<<'SQL'
+CREATE TABLE group_training_session_participants (
+    id uuid PRIMARY KEY, organization_id uuid NOT NULL, group_training_session_id uuid NOT NULL,
+    course_enrollment_id uuid NOT NULL, attendance_status varchar(24) NOT NULL,
+    credited_minutes integer NOT NULL, version integer NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL,
+    FOREIGN KEY (organization_id, group_training_session_id) REFERENCES group_training_sessions (organization_id, id),
+    FOREIGN KEY (organization_id, course_enrollment_id) REFERENCES course_enrollments (organization_id, id),
+    UNIQUE (group_training_session_id, course_enrollment_id)
+)
+SQL);
+        DB::statement(<<<'SQL'
+CREATE TABLE group_training_attendance_events (
+    id uuid PRIMARY KEY, organization_id uuid NOT NULL, group_training_session_id uuid NOT NULL,
+    participant_id uuid NOT NULL REFERENCES group_training_session_participants (id),
+    event_type varchar(24) NOT NULL, previous_status varchar(24) NULL, new_status varchar(24) NOT NULL,
+    previous_minutes integer NULL, new_minutes integer NOT NULL, reason text NOT NULL,
+    actor_user_id uuid NOT NULL, created_at timestamptz NOT NULL
+)
+SQL);
+        DB::statement(<<<'SQL'
+CREATE UNIQUE INDEX training_hour_ledger_group_credit_unique
+ON training_hour_ledger_entries (group_training_session_id, course_enrollment_id)
+WHERE group_training_session_id IS NOT NULL AND entry_type = 'credit'
+SQL);
+    }
+
     private function training(): TrainingSessionService
     {
         return app(TrainingSessionService::class);
