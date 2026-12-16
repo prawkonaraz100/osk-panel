@@ -2540,6 +2540,7 @@ test('group theory attendance credits every course once and preserves correction
   expect(fixture.other).not.toBeNull()
 
   const created = await page.request.post('/api/v1/group-training-sessions', {
+    headers: { 'Idempotency-Key': randomUUID() },
     data: {
       starts_at: '2026-09-16T10:00:00+02:00',
       ends_at: '2026-09-16T11:00:00+02:00',
@@ -2554,18 +2555,18 @@ test('group theory attendance credits every course once and preserves correction
   for (const participant of group.participants) {
     const marked = await page.request.put(
       '/api/v1/group-training-sessions/' + group.id + '/participants/' + participant.id + '/attendance',
-      { data: { status: 'present', reason: 'Obecny na teorii' } },
+      { headers: { 'Idempotency-Key': randomUUID() }, data: { status: 'present', reason: 'Obecny na teorii' } },
     )
     expect(marked.status()).toBe(200)
   }
 
-  const completed = await page.request.post('/api/v1/group-training-sessions/' + group.id + '/complete')
+  const completed = await page.request.post('/api/v1/group-training-sessions/' + group.id + '/complete', { headers: { 'Idempotency-Key': randomUUID() }, data: {} })
   expect(completed.status()).toBe(200)
 
   const correctedParticipant = group.participants[0]
   const corrected = await page.request.post(
     '/api/v1/group-training-sessions/' + group.id + '/participants/' + correctedParticipant.id + '/attendance-corrections',
-    { data: { status: 'absent', reason: 'Korekta podpisanej listy obecności' } },
+    { headers: { 'Idempotency-Key': randomUUID() }, data: { status: 'absent', reason: 'Korekta podpisanej listy obecności' } },
   )
   expect(corrected.status()).toBe(200)
   const refreshed = await corrected.json()
