@@ -10,7 +10,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use LogicException;
 
 final class GroupTheoryAttendanceMigrationCommand extends Command
 {
@@ -33,17 +32,20 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
         if (! is_string($phase) || $phase === '' || $this->option('plan') !== $plan->identity()
             || $this->option('execution') !== $plan->executionIdentity()) {
             $this->error('Explicit A14 phase, plan identity and execution identity are required.');
+
             return self::FAILURE;
         }
         $steps = $plan->phaseSteps($phase);
         if (count($steps) !== 1 || ! $lock->acquire()) {
             $this->error('A14 phase has no exact registered step or another migration executor holds the shared lock.');
+
             return self::FAILURE;
         }
         $loadApplied = static function (): array {
             if (! Schema::hasTable('migrations')) {
                 return [];
             }
+
             return DB::table('migrations')->pluck('migration')->map(static fn ($name): string => (string) $name)->all();
         };
         try {
@@ -117,6 +119,7 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
                         'node_id' => $step['node_id'],
                         'exit_code' => $exit,
                     ]);
+
                     return $exit === self::SUCCESS ? self::FAILURE : $exit;
                 }
                 $journal->append([
