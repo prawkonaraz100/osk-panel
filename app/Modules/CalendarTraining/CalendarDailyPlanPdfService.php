@@ -135,10 +135,17 @@ final class CalendarDailyPlanPdfService
             ->get(['id', 'make', 'model', 'registration_number_normalized']);
         $result = [];
         foreach ($rows as $row) {
-            $result[(string) $row->id] = trim((string) $row->make.' '.(string) $row->model.' · '.(string) $row->registration_number_normalized);
+            $result[(string) $row->id] = trim((string) $row->make.' '.(string) $row->model.' · '.$this->formatRegistrationNumber((string) $row->registration_number_normalized));
         }
 
         return $result;
+    }
+
+    private function formatRegistrationNumber(string $value): string
+    {
+        $normalized = (string) preg_replace('/\\s+/', '', trim($value));
+
+        return (string) preg_replace('/^([A-Z]{1,3})(?=\\d)/i', '$1 ', $normalized);
     }
 
     /**
