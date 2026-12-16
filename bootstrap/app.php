@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withCommands([GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmLeadsMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class])
+    ->withCommands([GroupTheoryAttendanceMigrationCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmLeadsMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class])
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
