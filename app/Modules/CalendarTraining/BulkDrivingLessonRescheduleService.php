@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 final class BulkDrivingLessonRescheduleService
 {
+    public function __construct(private readonly TrainingSessionService $training) {}
+
     /**
      * @param  list<array{training_session_id:string,version:int,starts_at:string,ends_at:string,instructor_id:string,vehicle_id:?string,location_id:?string}>  $updates
      * @return array{count:int,updated:list<array<string,mixed>>}
@@ -20,7 +22,7 @@ final class BulkDrivingLessonRescheduleService
 
             foreach ($ordered as $update) {
                 $id = $update['training_session_id'];
-                $updatedById[$id] = app(TrainingSessionService::class)->update(
+                $updatedById[$id] = $this->training->update(
                     $sessionId,
                     $id,
                     [
