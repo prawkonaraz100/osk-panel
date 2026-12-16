@@ -353,8 +353,8 @@ final class TrainingSessionCoreTest extends TestCase
             'course_enrollment_ids' => [$fixture['course']['id'], $secondCourse['id']],
         ]);
         $this->assertCount(2, $group['participants']);
-        $this->expectException(QueryException::class);
-        DB::table('group_training_session_participants')->insert([
+        try {
+            DB::table('group_training_session_participants')->insert([
             'id' => (string) Str::uuid7(),
             'organization_id' => (string) Str::uuid7(),
             'group_training_session_id' => $group['id'],
@@ -364,7 +364,11 @@ final class TrainingSessionCoreTest extends TestCase
             'version' => 1,
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
+            ]);
+            $this->fail('Cross-organization participant insert should violate the composite tenant foreign key.');
+        } catch (QueryException $exception) {
+            $this->assertNotSame('', $exception->getMessage());
+        }
         foreach ($group['participants'] as $participant) {
             $groups->attendance($fixture['actor']['session_id'], $group['id'], $participant['id'], 'present', 'Lista obecności', false);
         }
