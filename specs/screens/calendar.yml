@@ -542,11 +542,10 @@ lesson_management_own_product:
     status_filter: [all, planned, completed, cancelled]
   print:
     behavior: browser_print_current_calendar_view
-    dedicated_daily_pdf: deferred
+    dedicated_daily_pdf: implemented
   deferred:
     - waitlist_requires_durable_model_and_policy_decisions
     - simultaneous_multi_resource_availability_preflight
-    - dedicated_daily_plan_pdf
 
 
 daily_plan_print_own_product:
@@ -561,12 +560,22 @@ daily_plan_print_own_product:
     fields: [time, type, title, student, instructor, vehicle, location_or_custom_place, status]
     ordering: [starts_at_ascending, title_ascending]
   empty_state: explicit_no_entries_message
-  output: browser_print_dialog_or_save_as_pdf
+  output: dedicated_server_pdf_download_plus_browser_print_fallback
   paper: A4_landscape
   print_scope: daily_plan_only
   does_not_mutate_calendar: true
-  server_generated_pdf: deferred
+  server_generated_pdf: implemented
   external_providers: forbidden
+  server_download:
+    endpoint: GET /api/v1/calendar/day-plan.pdf?date=YYYY-MM-DD
+    date_authority: active_organization_iana_timezone
+    day_window: local_midnight_to_next_local_midnight_as_utc_instants
+    dst_day_length_hours: [23, 24, 25]
+    authorization: existing_calendar.view_and_organization_own_assigned_visibility
+    pagination: all_rows_repeated_table_header_and_page_numbers
+    empty_day: valid_pdf_with_explicit_empty_message
+    response: application/pdf_private_no_store_attachment
+    no_domain_writes: true
 
 
 resource_availability_preflight_own_product:
