@@ -21,7 +21,19 @@ final class TriggerWriteFence
      * The surrounding migration transaction keeps the old guard active until the
      * exact replacement function and trigger have been installed.
      *
-     * @param  list<array{name:string,body:string,triggers:list<array<string,mixed>>}>  $guards
+     * @param  list<array{
+     *   name: string,
+     *   body: string,
+     *   triggers: list<array{
+     *     table: string,
+     *     timing: 'BEFORE'|'AFTER',
+     *     events: list<'INSERT'|'UPDATE'|'DELETE'>,
+     *     constraint?: bool,
+     *     deferrable?: bool,
+     *     initially_deferred?: bool,
+     *     when?: string|null
+     *   }>
+     * }>  $guards
      */
     public static function replaceReviewed(string $nodeId, array $guards): void
     {
