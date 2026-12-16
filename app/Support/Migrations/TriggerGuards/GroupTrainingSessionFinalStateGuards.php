@@ -34,6 +34,9 @@ DECLARE
 BEGIN
     IF TG_TABLE_NAME = 'calendar_resource_claims' THEN
         IF TG_OP = 'DELETE' THEN
+            IF OLD.claim_owner_kind <> 'group_training_session' THEN
+                RETURN NULL;
+            END IF;
             v_owner_id := OLD.claim_owner_id;
             v_org_id := OLD.organization_id;
         ELSE
@@ -47,6 +50,9 @@ BEGIN
                 RAISE EXCEPTION USING
                     ERRCODE = '23514',
                     MESSAGE = 'group training session claim owner identity is immutable';
+            END IF;
+            IF NEW.claim_owner_kind <> 'group_training_session' THEN
+                RETURN NULL;
             END IF;
             v_owner_id := NEW.claim_owner_id;
             v_org_id := NEW.organization_id;
