@@ -664,3 +664,34 @@ vehicle_week_document_readiness_warnings:
   warning_only: true
   does_not_block_scheduling_or_mutate_resources: true
   acceptance: chromium_vehicle_week_document_expiry_warning_and_schedule_action
+
+bulk_driving_lesson_reschedule:
+  action: shift_selected_planned_lessons
+  enabled_when: at_least_two_planned_lessons_in_loaded_period
+  selection:
+    minimum: 2
+    maximum: 20
+  shift_days:
+    minimum: 1
+    maximum: 14
+    direction: forward
+    timezone: organization_iana_timezone
+  preserves:
+    - local_start_and_end_wall_clock
+    - actual_duration
+    - student_and_course_enrollment
+    - existing_resource_assignments_unless_operator_selects_replacement
+    - training_session_status_and_history
+  optional_common_replacements:
+    - instructor
+    - vehicle
+    - location
+  transaction:
+    atomic: true
+    optimistic_version_per_training_session: true
+    resource_claim_revalidation: true
+    idempotency_key: required
+    maximum_batch: 20
+  conflict_behavior: rollback_entire_batch_and_prompt_operator_to_refresh
+  automatic_notifications: false
+  automatic_cancellation: false
