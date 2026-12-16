@@ -16,7 +16,7 @@ final class ResourceArchiveImpactService
 
     public function __construct(private readonly TenantAuthorizer $authorizer) {}
 
-    /** @return array{resource_kind:string,resource_id:string,as_of:string,total:int,truncated:bool,upcoming_claims:list<array{claim_kind:string,claim_id:string,starts_at:string,ends_at:string}>} */
+    /** @return array{resource_kind:string,resource_id:string,timezone:string,as_of:string,total:int,truncated:bool,upcoming_claims:list<array{claim_kind:string,claim_id:string,starts_at:string,ends_at:string}>} */
     public function preview(string $sessionId, string $kind, string $resourceId): array
     {
         $definition = self::RESOURCE_COLUMNS[$kind] ?? throw ResourceDomainException::notFound();
@@ -49,6 +49,7 @@ final class ResourceArchiveImpactService
         return [
             'resource_kind' => $kind,
             'resource_id' => $resourceId,
+            'timezone' => (string) DB::table('organizations')->where('id', $actor['organization_id'])->value('timezone'),
             'as_of' => $asOf->toIso8601String(),
             'total' => $total,
             'truncated' => $total > count($claims),
