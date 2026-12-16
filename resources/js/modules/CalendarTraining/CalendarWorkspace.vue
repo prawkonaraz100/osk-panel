@@ -12,6 +12,7 @@ import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
+import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
 
 type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'instructors' | 'vehicles' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -398,13 +399,14 @@ const dailyPlanDateLabel = computed(() => {
 const instructorWeekColumns = computed(() =>
   activeStaff.value
     .filter((person) => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
-    .map((person) => ({
-      ...person,
-      days: weekDays.value.map((day) => ({
+    .map((person) => {
+      const days = weekDays.value.map((day) => ({
         ...day,
         items: filteredEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(person.id, day.key)) ?? [],
-      })),
-    })),
+      }))
+      const workloadItems = weekDays.value.flatMap((day) => allEventIndexes.value.byDate.get(day.key) ?? []).filter((item) => item.instructor_id === person.id)
+      return { ...person, days, workload: summarizeResourceWeek(workloadItems) }
+    }),
 )
 
 const unassignedWeekDays = computed(() =>
@@ -415,7 +417,13 @@ const unassignedWeekDays = computed(() =>
 )
 
 const vehicleWeekColumns = computed(() =>
-  activeVehicles.value.filter((vehicle) => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length)).map((vehicle) => ({ ...vehicle, days: weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => item.vehicle_id === vehicle.id) })) })),
+  activeVehicles.value
+    .filter((vehicle) => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
+    .map((vehicle) => {
+      const days = weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => item.vehicle_id === vehicle.id) }))
+      const workloadItems = weekDays.value.flatMap((day) => allEventIndexes.value.byDate.get(day.key) ?? []).filter((item) => item.vehicle_id === vehicle.id)
+      return { ...vehicle, days, workload: summarizeResourceWeek(workloadItems) }
+    }),
 )
 const unassignedVehicleWeekDays = computed(() => weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => !item.vehicle_id) })))
 
@@ -2075,6 +2083,12 @@ function handleError(caught: unknown): void {
             <header class="instructor-week-heading">
               <strong>{{ vehicle.make }} {{ vehicle.model }}</strong>
               <span>{{ vehicle.registration_number }} · Grafik tygodniowy</span>
+              <small
+                class="resource-week-workload"
+                data-testid="vehicle-week-workload"
+              >
+                Jazdy: {{ vehicle.workload.total }} · zaplanowane: {{ vehicle.workload.planned }} · zakończone: {{ vehicle.workload.completed }} · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}
+              </small>
             </header>
             <section
               v-for="day in vehicle.days"
@@ -2286,6 +2300,12 @@ function handleError(caught: unknown): void {
             <header class="instructor-week-heading">
               <strong>{{ person.first_name }} {{ person.last_name }}</strong>
               <span>Grafik tygodniowy</span>
+              <small
+                class="resource-week-workload"
+                data-testid="instructor-week-workload"
+              >
+                Jazdy: {{ person.workload.total }} · zaplanowane: {{ person.workload.planned }} · zakończone: {{ person.workload.completed }} · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}
+              </small>
             </header>
             <InstructorAvailabilityOverlay
               :instructor-id="person.id"
@@ -3304,6 +3324,15 @@ function handleError(caught: unknown): void {
 .instructor-week-item small {
   color: #6b7280;
   font-size: 11px;
+}
+
+.resource-week-workload {
+  display: block;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .instructor-week-day {
