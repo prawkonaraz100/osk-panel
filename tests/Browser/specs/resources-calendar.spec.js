@@ -637,10 +637,18 @@ test('calendar filters scheduled lessons by the selected student and can clear t
   await filter.selectOption(fixture.other.studentId)
   await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(0)
   await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(1)
+  await expect(page).toHaveURL(new RegExp(`student=${fixture.other.studentId}`))
 
-  await filter.selectOption('')
+  await page.reload()
+  const restoredFilter = page.getByTestId('calendar-student-filter')
+  await expect(restoredFilter).toHaveValue(fixture.other.studentId)
+  await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(0)
+  await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(1)
+
+  await restoredFilter.selectOption('')
   await expect(page.locator('.calendar-chip').filter({ hasText: first.name })).toHaveCount(1)
   await expect(page.locator('.calendar-chip').filter({ hasText: second.name })).toHaveCount(1)
+  await expect(page).not.toHaveURL(/student=/)
   expect([first.student_id, second.student_id]).toEqual([fixture.studentId, fixture.other.studentId])
 })
 
