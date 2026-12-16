@@ -78,7 +78,7 @@ final class CalendarEventController
         return response()->json($subscriptions->change($this->sessionId($request), $instructorId, (bool) $input['enabled'], $this->requestId($request)))->header('Cache-Control', 'private, no-store');
     }
 
-    public function exportDailyPlanPdf(Request $request, CalendarDailyPlanPdfService $pdf): Response
+    public function exportDailyPlanPdf(Request $request, CalendarDailyPlanPdfService $pdf): StreamedResponse
     {
         /** @var array{date:string} $input */
         $input = $this->validatedInput($request->query(), [
