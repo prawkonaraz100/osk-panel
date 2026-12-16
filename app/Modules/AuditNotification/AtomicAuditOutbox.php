@@ -237,7 +237,6 @@ final class AtomicAuditOutbox
         ];
     }
 
-    /** @param array<array-key, mixed> $payload */
     private function isSensitiveAuditName(string $name): bool
     {
         $normalized = strtolower($name);
