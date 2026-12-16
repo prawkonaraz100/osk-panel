@@ -1,8 +1,8 @@
 <?php
 
+use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\GroupTheoryAttendanceMigrationCommand;
 use App\Console\Commands\GroupTheoryAttendanceMigrationPlanValidateCommand;
-use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\LearnerBookingOfficeRequestMigrationCommand;
 use App\Console\Commands\LearnerBookingOfficeRequestPlanValidateCommand;
 use App\Console\Commands\OperationalAlertSmokeCommand;
