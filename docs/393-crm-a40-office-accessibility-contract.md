@@ -59,3 +59,10 @@ This is an interaction and information-accessibility contract, not a visual rede
 2. Implement the shared interaction/accessibility corrections for dashboard and calendar in a separate PR, with no domain or authorization changes.
 3. Run exact-head Implementation CI and API Contract Gate; fix any failures at source.
 4. Keep CRM **NIE WYDAWAĆ** and A21 **BLOCKED_EXTERNAL_EVIDENCE** until all independent release conditions are satisfied.
+
+
+## Implementation follow-up — calendar event semantics and DST folds
+
+The calendar implementation must name each event with its type, OSK-local civil date and time, lifecycle status, and available resource context. When two events occupy the same local wall-clock minute on opposite sides of a DST fold, both visible event times and their accessible names include the corresponding UTC offset. The daily-plan table exposes a named table and explicit column-header scope.
+
+The browser regression runs with the device timezone set to `America/Los_Angeles` while the synthetic OSK uses `Europe/Warsaw`. It creates two non-overlapping instants that both display as 02:30 local time on the autumn transition date and verifies that the offsets remain distinguishable in the calendar and assistive-technology names. This is repository-owned automated evidence only; it does not replace independent manual screen-reader, contrast or real-operator review.
