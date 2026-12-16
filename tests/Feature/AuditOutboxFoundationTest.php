@@ -123,10 +123,11 @@ final class AuditOutboxFoundationTest extends TestCase
         $this->assertDatabaseCount('domain_events', 1);
         $this->assertDatabaseCount('outbox_messages', 1);
         $audit = DB::table('audit_logs')->firstOrFail();
-        $this->assertSame(
-            ['fields' => ['first_name', 'pesel_changed'], 'state' => 'active', 'has_login_account' => false],
-            json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR),
-        );
+        $actual = json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $expected = ['fields' => ['first_name', 'pesel_changed'], 'state' => 'active', 'has_login_account' => false];
+        ksort($actual);
+        ksort($expected);
+        $this->assertSame($expected, $actual);
 
         try {
             DB::transaction(function () use ($actor, $requestId): void {
