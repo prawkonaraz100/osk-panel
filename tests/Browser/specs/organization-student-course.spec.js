@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 
 const root = new URL('../../..', import.meta.url).pathname
@@ -807,13 +807,29 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   const courseId = course.id
   const coursePath = '/api/v1/course-enrollments/' + courseId
 
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-EXTERNAL-THEORY-SECOND-8128')
+  const secondCourseCreated = responseFor(page, `/api/v1/students/${studentId}/course-enrollments`, 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const secondCourseResponse = await secondCourseCreated
+  expect(secondCourseResponse.status()).toBe(201)
+  const secondCourse = await secondCourseResponse.json()
+  const secondCoursePath = '/api/v1/course-enrollments/' + secondCourse.id
+  const secondCourseInitialHours = await page.request.get(secondCoursePath + '/training-hours', { headers: { Accept: 'application/json' } })
+  expect(secondCourseInitialHours.status()).toBe(200)
+  expect(await secondCourseInitialHours.json()).toMatchObject({
+    current_osk: { theory_minutes: 0, practical_minutes: 0 },
+    recognized_external: { theory_minutes: 0, practical_minutes: 0 },
+    totals: { theory_minutes: 0, practical_minutes: 0 },
+  })
+
   const readCourse = await page.request.get(coursePath, { headers: { Accept: 'application/json' } })
   expect(readCourse.status()).toBe(200)
   const initialTag = readCourse.headers()['etag']
   expect(initialTag).toBe('"v1"')
 
   const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
-  const recognitionIdempotencyKey = randomBytes(18).toString('hex')
+  const recognitionIdempotencyKey = randomUUID()
   const recognize = await page.evaluate(async ({ courseId, csrf, initialTag, idempotencyKey }) => {
     const payload = {
       training_part: 'theory',
@@ -879,7 +895,7 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
     totals: { theory_minutes: 90, practical_minutes: 0 },
   })
 
-  const revocationIdempotencyKey = randomBytes(18).toString('hex')
+  const revocationIdempotencyKey = randomUUID()
   const revoke = await page.evaluate(async ({ courseId, recordId, csrf, idempotencyKey }) => {
     const current = await fetch('/api/v1/course-enrollments/' + courseId, { headers: { Accept: 'application/json' } })
     const tag = current.headers.get('etag')
@@ -933,5 +949,15 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   const history = await page.request.get(coursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
   expect(await history.json()).toHaveLength(1)
   expect((await history.json())[0]).toMatchObject({ id: recognize.data.id, revoked_at: expect.any(String) })
+  const secondCourseHistory = await page.request.get(secondCoursePath + '/recognized-external-training', { headers: { Accept: 'application/json' } })
+  expect(secondCourseHistory.status()).toBe(200)
+  expect(await secondCourseHistory.json()).toEqual([])
+  const secondCourseHoursAfterRevocation = await page.request.get(secondCoursePath + '/training-hours', { headers: { Accept: 'application/json' } })
+  expect(secondCourseHoursAfterRevocation.status()).toBe(200)
+  expect(await secondCourseHoursAfterRevocation.json()).toMatchObject({
+    current_osk: { theory_minutes: 0, practical_minutes: 0 },
+    recognized_external: { theory_minutes: 0, practical_minutes: 0 },
+    totals: { theory_minutes: 0, practical_minutes: 0 },
+  })
   expect(providerCalls).toEqual([])
 })
