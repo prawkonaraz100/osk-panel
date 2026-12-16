@@ -12,6 +12,11 @@ final class GroupTrainingSessionController
 {
     public function __construct(private readonly GroupTrainingSessionService $groups) {}
 
+    public function index(Request $request): JsonResponse
+    {
+        return response()->json($this->groups->list($this->sessionId($request)));
+    }
+
     public function create(Request $request): JsonResponse
     {
         $input = $this->validate($request, [
