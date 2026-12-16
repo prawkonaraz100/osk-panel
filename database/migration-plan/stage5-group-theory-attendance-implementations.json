@@ -27,7 +27,7 @@
       "phase": "validate",
       "migration_file": "database/migrations/stage5/group-theory-attendance/validate/A14-TBL-GROUP-TRAINING/2026_12_16_000020_validate_group_theory_attendance.php",
       "migration_name": "2026_12_16_000020_validate_group_theory_attendance",
-      "file_git_blob": "257ff0656c49ba84efe983a72e666cf91b050ab7",
+      "file_git_blob": "92187e9fdee9cd6c7943d94d6aef23c6adaf9743",
       "restart_classification": "manual_review",
       "safe_down": false
     }
