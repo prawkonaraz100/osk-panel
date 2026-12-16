@@ -81,7 +81,7 @@ final class GroupTrainingLedgerEntryShapeGuards
                 ."           OR NEW.training_session_id IS DISTINCT FROM v_source.training_session_id\n"
                 ."           OR NEW.group_training_session_id IS DISTINCT FROM v_source.group_training_session_id\n"
                 ."           OR NEW.training_part IS DISTINCT FROM v_source.training_part\n"
-                ."           OR NEW.minutes <> -v_source.minutes THEN",
+                .'           OR NEW.minutes <> -v_source.minutes THEN',
             'reversal source lineage',
         );
 
