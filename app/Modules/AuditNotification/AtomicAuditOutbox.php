@@ -272,14 +272,25 @@ final class AtomicAuditOutbox
             if (! in_array((string) $key, $allowed, true)) {
                 throw new LogicException("Audit payload key {$key} is not allowlisted.");
             }
-            if (is_array($value)) {
-                foreach ($value as $nested) {
-                    if (is_array($nested) || is_object($nested) || is_resource($nested)) {
-                        throw new LogicException('Nested complex audit payload rejected.');
+            if ($key === 'fields' || $key === 'scopes') {
+                if (! is_array($value) || ! array_is_list($value)) {
+                    throw new LogicException('Audit payload metadata lists must be sequential lists.');
+                }
+                foreach ($value as $item) {
+                    if (! is_string($item)
+                        || ! preg_match('/^[a-z][a-z0-9_]{0,63}$/D', $item)) {
+                        throw new LogicException('Audit payload metadata lists may contain only field or scope names.');
                     }
                 }
-            } elseif (is_object($value) || is_resource($value)) {
+
+                continue;
+            }
+
+            if (is_array($value) || is_object($value) || is_resource($value)) {
                 throw new LogicException('Complex audit payload rejected.');
+            }
+            if (is_string($value) && (strlen($value) > 255 || preg_match('/[\\x00-\\x1F\\x7F]/', $value))) {
+                throw new LogicException('Audit payload scalar exceeds the safe metadata boundary.');
             }
         }
     }
