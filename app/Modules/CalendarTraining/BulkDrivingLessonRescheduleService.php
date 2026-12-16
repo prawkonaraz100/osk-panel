@@ -1,0 +1,47 @@
+<?php
+
+namespace App\\Modules\\CalendarTraining;
+
+use Illuminate\\Support\\Facades\\DB;
+
+final class BulkDrivingLessonRescheduleService
+{
+    /**
+     * @param  list<array{training_session_id:string,version:int,starts_at:string,ends_at:string,instructor_id:string,vehicle_id:?string,location_id:?string}>  $updates
+     * @return array{count:int,updated:list<array<string,mixed>>}
+     */
+    public function reschedule(string $sessionId, array $updates, string $requestId): array
+    {
+        $ordered = $updates;
+        usort($ordered, static fn (array $left, array $right): int => strcmp($left['training_session_id'], $right['training_session_id']));
+
+        return DB::transaction(function () use ($sessionId, $updates, $ordered, $requestId): array {
+            $updatedById = [];
+
+            foreach ($ordered as $update) {
+                $id = $update['training_session_id'];
+                $updatedById[$id] = app(TrainingSessionService::class)->update(
+                    $sessionId,
+                    $id,
+                    [
+                        'starts_at' => $update['starts_at'],
+                        'ends_at' => $update['ends_at'],
+                        'instructor_id' => $update['instructor_id'],
+                        'vehicle_id' => $update['vehicle_id'],
+                        'location_id' => $update['location_id'],
+                    ],
+                    $requestId,
+                    '"v'.$update['version'].'"',
+                );
+            }
+
+            return [
+                'count' => count($updates),
+                'updated' => array_values(array_map(
+                    static fn (array $update): array => $updatedById[$update['training_session_id']],
+                    $updates,
+                )),
+            ];
+        });
+    }
+}
