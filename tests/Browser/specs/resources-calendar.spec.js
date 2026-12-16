@@ -2492,6 +2492,7 @@ test('office bulk reschedule shifts selected planned lessons by OSK-local days a
   ])
   expect(body.updated.every(item => item.version === 2 && item.course_enrollment_id === fixture.courseId)).toBeTruthy()
   await expect(panel).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Zbiorczo przeplanowano 2 jazdy')
 
   const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
   const firstEvent = events.find(item => item.source_id === first.source_id)
