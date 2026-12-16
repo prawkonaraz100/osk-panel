@@ -441,6 +441,23 @@ onMounted(refresh)
       </details>
     </template>
 
+    <div
+      v-if="!selected && debt.length"
+      class="group-debt"
+    >
+      <h4>Zaległości minut teorii</h4>
+      <ul>
+        <li
+          v-for="row in debt"
+          :key="row.course_enrollment_id"
+        >
+          Kurs {{ row.course_enrollment_id.slice(0, 8) }} · {{ row.credited_minutes }}/{{ row.required_minutes }} min · zaległość {{ row.outstanding_minutes }} min
+        </li>
+      </ul>
+    </div>
+  </section>
+</template>
+
 <style scoped>
 .group-attendance { display: grid; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #e5e7eb; }
 .group-heading, .group-list li, .participant-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
