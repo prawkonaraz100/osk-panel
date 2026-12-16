@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\FoundationSchema;
+use Tests\TestCase;
+
+final class CalendarBulkRescheduleTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        FoundationSchema::reset();
+    }
+
+    public function test_bulk_reschedule_moves_selected_lessons_atomically_and_preserves_their_courses(): void
+    {
+        $fixture = $this->fixture();
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', [
+                'updates' => [
+                    $this->updatePayload($first, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00'),
+                    $this->updatePayload($second, '2027-01-16T12:00:00+01:00', '2027-01-16T13:00:00+01:00'),
+                ],
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('count', 2)
+            ->assertJsonCount(2, 'updated');
+        $this->assertSame(
+            ['2027-01-16T09:00:00+00:00', '2027-01-16T11:00:00+00:00'],
+            array_map(static fn (array $lesson): string => $lesson['starts_at'], $response->json('updated')),
+        );
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
+        $this->assertSame(2, DB::table('calendar_resource_claims')
+            ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('starts_at', '>=', '2027-01-16T00:00:00+00:00')
+            ->count());
+        $this->assertSame(2, DB::table('training_sessions')
+            ->whereIn('id', [$first['id'], $second['id']])
+            ->where('course_enrollment_id', $fixture['course']['id'])
+            ->count());
+    }
+
+    public function test_bulk_reschedule_rolls_back_every_lesson_when_one_target_conflicts(): void
+    {
+        $fixture = $this->fixture();
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        $blocker = $this->createLesson($fixture, '2027-01-16T12:00:00+01:00', '2027-01-16T13:00:00+01:00');
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', [
+                'updates' => [
+                    $this->updatePayload($first, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00'),
+                    $this->updatePayload($second, '2027-01-16T12:00:00+01:00', '2027-01-16T13:00:00+01:00'),
+                ],
+            ]);
+
+        $response->assertStatus(409);
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $first['id'])->value('version'));
+        $this->assertSame('2027-01-15 09:00:00', substr((string) DB::table('training_sessions')->where('id', $first['id'])->value('starts_at'), 0, 19));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $second['id'])->value('version'));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $blocker['id'])->value('version'));
+        $this->assertSame(6, DB::table('calendar_resource_claims')->count());
+        $this->assertSame(3, DB::table('training_sessions')->count());
+    }
+
+    public function test_bulk_reschedule_requires_at_least_two_distinct_lessons_and_an_idempotency_key(): void
+    {
+        $fixture = $this->fixture();
+        $lesson = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $payload = ['updates' => [$this->updatePayload($lesson, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00')]];
+
+        $tooSmall = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', $payload);
+        $tooSmall->assertUnprocessable();
+
+        $missingKey = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', [
+                'updates' => [
+                    $this->updatePayload($lesson, '2027-01-16T10:00:00+01:00', '2027-01-16T11:00:00+01:00'),
+                    $this->updatePayload($lesson, '2027-01-17T10:00:00+01:00', '2027-01-17T11:00:00+01:00'),
+                ],
+            ]);
+        $missingKey->assertUnprocessable();
+        $this->assertSame(1, DB::table('training_sessions')->count());
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $lesson['id'])->value('version'));
+    }
+
+    /** @return array<string,mixed> */
+    private function fixture(): array
+    {
+        $actor = FoundationSchema::actor();
+        foreach ([
+            'calendar.view', 'calendar.manage.organization',
+            'students.view', 'students.create', 'courses.view', 'courses.create',
+            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'bulk.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Anna',
+            'last_name' => 'Instruktorka',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Marek',
+            'last_name' => 'Kursant',
+            'pesel' => '02070803628',
+            'no_pesel' => false,
+        ], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $instructor['id'],
+            'location_id' => null,
+        ], (string) Str::uuid7());
+
+        return compact('actor', 'instructor', 'student', 'course');
+    }
+
+    /** @return array<string,mixed> */
+    private function createLesson(array $fixture, string $startsAt, string $endsAt): array
+    {
+        return app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'instructor_id' => $fixture['instructor']['id'],
+            'name' => 'Jazda do przeplanowania',
+        ], (string) Str::uuid7());
+    }
+
+    /** @return array<string,mixed> */
+    private function updatePayload(array $lesson, string $startsAt, string $endsAt): array
+    {
+        return [
+            'training_session_id' => $lesson['id'],
+            'version' => $lesson['version'],
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'instructor_id' => $lesson['instructor_id'],
+            'vehicle_id' => $lesson['vehicle_id'],
+            'location_id' => $lesson['location_id'],
+        ];
+    }
+}
