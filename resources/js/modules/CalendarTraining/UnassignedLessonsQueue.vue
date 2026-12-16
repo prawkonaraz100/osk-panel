@@ -84,10 +84,15 @@ function missingLabel(lesson: Lesson): string {
     <header class="unassigned-queue-heading">
       <div>
         <span class="section-kicker">Porządkowanie grafiku</span>
-        <h2 id="unassigned-lesson-title">Jazdy do przydzielenia</h2>
+        <h2 id="unassigned-lesson-title">
+          Jazdy do przydzielenia
+        </h2>
         <p>Zaplanowane jazdy bez pełnego przydziału zasobów w widocznym tygodniu.</p>
       </div>
-      <div class="unassigned-queue-summary" aria-live="polite">
+      <div
+        class="unassigned-queue-summary"
+        aria-live="polite"
+      >
         <div>
           <strong data-testid="unassigned-total">{{ lessons.length }}</strong>
           <span>Do uzupełnienia</span>
