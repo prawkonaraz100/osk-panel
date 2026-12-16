@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Support\\Migrations\\TriggerGuards;
+namespace App\Support\Migrations\TriggerGuards;
 
 final class GroupTrainingSessionFinalStateGuards
 {
