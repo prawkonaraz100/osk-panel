@@ -134,8 +134,9 @@ const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 
-function onBulkRescheduleSaved(): void {
+function onBulkRescheduleSaved(count: number): void {
   bulkRescheduleOpen.value = false
+  notice.value = `Zbiorczo przeplanowano ${count} jazdy. Grafik został odświeżony.`
   loadEvents()
 }
 
