@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
@@ -589,7 +590,6 @@ final class ResourcesCoreTest extends TestCase
         FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
         FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
         $staff = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
-        $claimId = (string) Str::uuid7();
         $start = now()->addDays(2)->utc();
         $event = app(CalendarEventService::class)->create($actor['session_id'], [
             'event_type' => 'general_event',
