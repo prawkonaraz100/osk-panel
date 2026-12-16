@@ -20,13 +20,13 @@ if (PHP_SAPI !== 'cli' || getenv('OSK_BROWSER_E2E') !== '1' || $app->environment
 }
 
 $email = $argv[1] ?? '';
-if (preg_match('/\Abrowser-[a-z0-9-]+@example\.test\z/', $email) !== 1) {
+if (preg_match('/\Abrowser-[a-z0-9-]+@example\.test\z/i', $email) !== 1) {
     throw new RuntimeException('Synthetic owner required.');
 }
 
 $membership = DB::table('organization_memberships as m')
     ->join('auth_login_identifiers as i', 'i.user_id', '=', 'm.user_id')
-    ->where('i.identifier_normalized', $email)
+    ->where('i.identifier_normalized', strtolower($email))
     ->whereNull('i.revoked_at')
     ->where('m.is_owner', true)
     ->where('m.status', 'active')
