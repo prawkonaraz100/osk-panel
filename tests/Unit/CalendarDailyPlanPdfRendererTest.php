@@ -49,6 +49,7 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
         preg_match('/\/Count (\d+)/', $pdf, $pageCount);
         self::assertGreaterThanOrEqual(2, (int) ($pageCount[1] ?? 0));
         self::assertGreaterThanOrEqual(2, substr_count($pdf, bin2hex('Wydarzenie')));
+        self::assertStringContainsString(bin2hex('Toyota Yaris ').'b7'.bin2hex(' WZ 12345'), $pdf);
         self::assertStringContainsString(bin2hex('Wydarzenie numer 90'), $pdf);
         self::assertStringContainsString(bin2hex('Strona 1 /'), $pdf);
         self::assertStringContainsString(bin2hex('Strona 2 /'), $pdf);
