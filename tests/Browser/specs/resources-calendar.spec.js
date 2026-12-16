@@ -2762,6 +2762,71 @@ test('calendar week time grid shows seven local-day timelines and prefills a sel
 })
 
 
+test('calendar unassigned lesson queue exposes missing vehicle and saves assignment only after explicit confirmation', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'unassigned-lesson-queue')
+  const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda bez pojazdu',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+  })
+  expect(lesson).toMatchObject({
+    name: 'Jazda bez pojazdu',
+    status: 'planned',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    version: 1,
+  })
+
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await calendarLoaded).status()).toBe(200)
+  await page.getByTestId('calendar-unassigned-view-button').click()
+
+  const queue = page.getByTestId('unassigned-lesson-queue')
+  await expect(queue).toBeVisible()
+  await expect(queue.getByTestId('unassigned-total')).toHaveText('1')
+  await expect(queue.getByTestId('unassigned-instructor-count')).toHaveText('0')
+  await expect(queue.getByTestId('unassigned-vehicle-count')).toHaveText('1')
+  const card = queue.getByTestId('unassigned-lesson-card').filter({ has: page.locator('[data-lesson-id="' + lesson.id + '"]') })
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('Jazda bez pojazdu')
+  await expect(card).toContainText('Maria Kalendarzowa')
+  await expect(card).toContainText('Brak pojazdu')
+
+  await card.getByRole('button', { name: 'Uzupełnij przydział: Jazda bez pojazdu' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor.getByLabel('Pojazd')).toHaveValue('')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  await expect(editor.getByRole('button', { name: 'Zapisz zmianę' })).toBeEnabled()
+
+  await editor.getByLabel('Pojazd').selectOption(fixture.vehicle.id)
+  const updatePending = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const updated = await updatePending
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect(updated.headers()['etag']).toBe('"v2"')
+  expect(await updated.json()).toMatchObject({
+    id: lesson.id,
+    status: 'planned',
+    version: 2,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+  })
+  await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
+  await expect(queue.getByTestId('unassigned-total')).toHaveText('0')
+  await expect(queue.getByTestId('unassigned-lesson-empty')).toBeVisible()
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({
+    id: lesson.id,
+    version: 2,
+    vehicle_id: fixture.vehicle.id,
+  })
+  expect(providerCalls).toEqual([])
+})
+
 test('A40 dashboard and calendar landmarks reflow without page-level horizontal overflow', async ({ page }) => {
   await registerOwner(page, 'a40-responsive-accessibility')
   for (const width of [320, 360, 640, 768, 1280]) {
