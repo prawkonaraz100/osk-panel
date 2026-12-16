@@ -640,5 +640,4 @@ final class CalendarEventCoreTest extends TestCase
         $this->assertStringNotContainsString('DTSTART:20261024T213000Z', $fall);
         $this->assertStringNotContainsString('DTSTART:20261025T230000Z', $fall);
     }
-
 }
