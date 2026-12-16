@@ -41,7 +41,10 @@ BEGIN
             v_org_id := OLD.organization_id;
         ELSE
             IF TG_OP = 'UPDATE'
-               AND OLD.claim_owner_kind = 'group_training_session'
+               AND (
+                   OLD.claim_owner_kind = 'group_training_session'
+                   OR NEW.claim_owner_kind = 'group_training_session'
+               )
                AND (
                    OLD.organization_id IS DISTINCT FROM NEW.organization_id
                    OR OLD.claim_owner_kind IS DISTINCT FROM NEW.claim_owner_kind
