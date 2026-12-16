@@ -37,9 +37,11 @@ final class CalendarBulkRescheduleTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('count', 2)
             ->assertJsonCount(2, 'updated');
+        /** @var list<array<string,mixed>> $updated */
+        $updated = $response->json('updated');
         $this->assertSame(
             ['2027-01-16T09:00:00+00:00', '2027-01-16T11:00:00+00:00'],
-            array_map(static fn (array $lesson): string => $lesson['starts_at'], $response->json('updated')),
+            array_map(static fn (array $lesson): string => (string) $lesson['starts_at'], $updated),
         );
         $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
         $this->assertSame(2, DB::table('calendar_resource_claims')
@@ -172,7 +174,10 @@ final class CalendarBulkRescheduleTest extends TestCase
         return compact('actor', 'instructor', 'student', 'course');
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $fixture
+     * @return array<string,mixed>
+     */
     private function createLesson(array $fixture, string $startsAt, string $endsAt): array
     {
         return app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
@@ -184,7 +189,10 @@ final class CalendarBulkRescheduleTest extends TestCase
         ], (string) Str::uuid7());
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @param array<string,mixed> $lesson
+     * @return array<string,mixed>
+     */
     private function updatePayload(array $lesson, string $startsAt, string $endsAt): array
     {
         return [
