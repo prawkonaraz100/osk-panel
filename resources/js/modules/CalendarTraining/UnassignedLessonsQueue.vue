@@ -2,16 +2,24 @@
 import { computed } from 'vue'
 
 type Lesson = {
+  id: string
   source_id: string
   source_kind: string
-  event_type: string
+  course_enrollment_id: string | null
+  event_type: 'general_event' | 'driving_lesson' | 'important_date'
   name: string | null
   starts_at: string
   ends_at: string
   student_id: string | null
   instructor_id: string | null
   vehicle_id: string | null
+  location_id: string | null
+  custom_meeting_place: string | null
   status: string
+  version: number
+  all_day?: boolean
+  source_date?: string
+  important_date_kind?: string
 }
 
 type Student = { id: string; first_name: string; last_name: string }
