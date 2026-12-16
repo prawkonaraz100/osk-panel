@@ -32,7 +32,7 @@ final class GroupTrainingSessionService
             ->select(['c.id', 'c.student_id', 'c.driving_category_code', 'c.training_type', 'c.training_stage',
                 's.first_name as student_first_name', 's.last_name as student_last_name'])
             ->orderBy('s.last_name')->orderBy('s.first_name')->orderBy('c.id')->limit(500)->get()
-            ->values()->map(static fn ($row): array => (array) $row)->all();
+            ->map(static fn ($row): array => (array) $row)->all();
     }
 
     /** @return list<array<string,mixed>> */
@@ -52,11 +52,15 @@ final class GroupTrainingSessionService
                 'participant_count',
             )
             ->orderByDesc('s.starts_at')->limit(50)->get()
-            ->values()->map(static fn ($row): array => (array) $row)->all();
+            ->map(static fn ($row): array => (array) $row)->all();
     }
 
     /** @return array<string,mixed> */
     /** @param array<string,mixed> $input */
+    /**
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
     public function create(string $authSessionId, array $input): array
     {
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
@@ -69,7 +73,7 @@ final class GroupTrainingSessionService
             if ($courses->count() !== count(array_unique($input['course_enrollment_ids']))) {
                 throw new AuthorizationException('Every participant course must be active in the current organization.');
             }
-            $studentIds = $courses->pluck('student_id')->map(static fn ($id): string => (string) $id)->all();
+            $studentIds = array_values($courses->pluck('student_id')->map(static fn ($id): string => (string) $id)->all());
             if (count($studentIds) !== count(array_unique($studentIds))) {
                 throw ValidationException::withMessages([
                     'course_enrollment_ids' => ['A student may participate only once in a group theory session.'],
@@ -250,7 +254,7 @@ final class GroupTrainingSessionService
         $membership = $this->tenants->activeMembershipForSession($authSessionId);
         $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'group_training_sessions.view_debt');
 
-        return DB::table('course_enrollments as c')->where('c.organization_id', $membership['organization_id'])
+        return array_values(DB::table('course_enrollments as c')->where('c.organization_id', $membership['organization_id'])
             ->whereNull('c.completed_at')->whereNull('c.cancelled_at')
             ->select('c.id as course_enrollment_id', 'c.student_id', 'c.declared_theory_minutes')
             ->selectRaw('(SELECT COALESCE(SUM(l.minutes), 0) FROM training_hour_ledger_entries l WHERE l.organization_id = c.organization_id AND l.course_enrollment_id = c.id AND l.training_part = ?) as credited_minutes', ['theory'])
@@ -260,6 +264,6 @@ final class GroupTrainingSessionService
 
                 return ['course_enrollment_id' => $row->course_enrollment_id, 'student_id' => $row->student_id,
                     'required_minutes' => $required, 'credited_minutes' => $credited, 'outstanding_minutes' => max(0, $required - $credited)];
-            })->values()->all();
+            })->all());
     }
 }
