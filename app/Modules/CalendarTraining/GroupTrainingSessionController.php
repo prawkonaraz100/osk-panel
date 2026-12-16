@@ -131,6 +131,10 @@ final class GroupTrainingSessionController
         return response()->json($this->groups->debt($this->sessionId($request)));
     }
 
+    /**
+     * @param array<string,list<string>> $rules
+     * @return array<string,mixed>
+     */
     private function validate(Request $request, array $rules): array
     {
         $unknown = array_diff(array_keys($request->all()), array_keys($rules));
