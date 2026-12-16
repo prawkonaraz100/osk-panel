@@ -44,10 +44,20 @@ final class CalendarBulkRescheduleTest extends TestCase
             array_map(static fn (array $lesson): string => (string) $lesson['starts_at'], $updated),
         );
         $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
-        $this->assertSame(2, DB::table('calendar_resource_claims')
+        $claims = DB::table('calendar_resource_claims')
             ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('claim_owner_kind', 'training_session')
             ->where('starts_at', '>=', '2027-01-16T00:00:00+00:00')
-            ->count());
+            ->get();
+        $this->assertCount(4, $claims);
+        $this->assertSame(2, $claims->whereNotNull('student_id')->count());
+        $this->assertSame(2, $claims->whereNotNull('instructor_id')->count());
+        $this->assertSame(0, $claims->whereNotNull('vehicle_id')->count());
+        $this->assertSame(0, $claims->whereNotNull('location_id')->count());
+        $this->assertSame(
+            ['2027-01-16 09:00:00', '2027-01-16 11:00:00'],
+            $claims->pluck('starts_at')->map(static fn ($value): string => substr((string) $value, 0, 19))->unique()->sort()->values()->all(),
+        );
         $this->assertSame(2, DB::table('training_sessions')
             ->whereIn('id', [$first['id'], $second['id']])
             ->where('course_enrollment_id', $fixture['course']['id'])
@@ -103,10 +113,20 @@ final class CalendarBulkRescheduleTest extends TestCase
         $replay->assertOk()->assertExactJson($firstResponse->json());
 
         $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
-        $this->assertSame(2, DB::table('calendar_resource_claims')
+        $claims = DB::table('calendar_resource_claims')
             ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('claim_owner_kind', 'training_session')
             ->where('starts_at', '>=', '2027-01-16T00:00:00+00:00')
-            ->count());
+            ->get();
+        $this->assertCount(4, $claims);
+        $this->assertSame(2, $claims->whereNotNull('student_id')->count());
+        $this->assertSame(2, $claims->whereNotNull('instructor_id')->count());
+        $this->assertSame(0, $claims->whereNotNull('vehicle_id')->count());
+        $this->assertSame(0, $claims->whereNotNull('location_id')->count());
+        $this->assertSame(
+            ['2027-01-16 09:00:00', '2027-01-16 11:00:00'],
+            $claims->pluck('starts_at')->map(static fn ($value): string => substr((string) $value, 0, 19))->unique()->sort()->values()->all(),
+        );
     }
 
     public function test_bulk_reschedule_requires_at_least_two_distinct_lessons_and_an_idempotency_key(): void
