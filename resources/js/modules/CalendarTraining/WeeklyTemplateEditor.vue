@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Interval = { day: number; start: string; end: string }
@@ -8,7 +8,7 @@ type Instructor = { id: string; first_name: string; last_name: string }
 type Vehicle = { id: string; make: string; model: string; registration_number: string }
 type Location = { id: string; name: string }
 
-const props = defineProps<{ instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; organizationTimezone: string }>()
+const props = defineProps<{ instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; organizationTimezone: string; initialInstructorId?: string | null }>()
 const emit = defineEmits<{ busy: [value: boolean]; changed: [] }>()
 const instructorId = ref('')
 const loadedId = ref('')
@@ -87,6 +87,12 @@ async function save(): Promise<void> {
     setBusy(false)
   }
 }
+onMounted(() => {
+  if (!props.initialInstructorId) return
+  instructorId.value = props.initialInstructorId
+  void load()
+})
+
 async function generate(): Promise<void> {
   if (busy.value || dirty.value || !intervals.value.length || loadedId.value !== instructorId.value) return
   error.value = ''

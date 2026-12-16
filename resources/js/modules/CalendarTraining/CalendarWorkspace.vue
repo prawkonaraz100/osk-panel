@@ -109,6 +109,8 @@ const view = ref<CalendarView>('month')
 const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
+const availabilityInstructorId = ref<string | null>(null)
+const availabilitySection = ref<'weekly' | 'absence' | null>(null)
 const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
@@ -124,6 +126,12 @@ const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
+
+function openInstructorAvailability(instructorId: string, section: 'weekly' | 'absence'): void {
+  availabilityInstructorId.value = instructorId
+  availabilitySection.value = section
+  availabilityOpen.value = true
+}
 
 function activeCalendarDialog(): HTMLElement | null {
   return Array.from(document.querySelectorAll<HTMLElement>('.calendar-workspace [role="dialog"][aria-modal="true"]'))
@@ -1496,6 +1504,8 @@ function handleError(caught: unknown): void {
       v-if="availabilityOpen"
       :initial-month="dateKey(cursor).slice(0, 7)"
       :organization-timezone="organizationTimezone"
+      :initial-instructor-id="availabilityInstructorId"
+      :initial-section="availabilitySection"
       @changed="loadEvents"
       @close="availabilityOpen = false"
     />
@@ -2281,6 +2291,8 @@ function handleError(caught: unknown): void {
               :instructor-id="person.id"
               :days="weekDays"
               :organization-timezone="organizationTimezone"
+              @edit-weekly="openInstructorAvailability(person.id, 'weekly')"
+              @edit-absences="openInstructorAvailability(person.id, 'absence')"
             />
             <section
               v-for="day in person.days"

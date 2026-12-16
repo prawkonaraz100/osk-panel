@@ -12,6 +12,7 @@ const props = defineProps<{
   days: Day[]
   organizationTimezone: string
 }>()
+const emit = defineEmits<{ editWeekly: []; editAbsences: [] }>()
 
 const weekly = ref<WeeklyInterval[]>([])
 const absences = ref<AbsenceInterval[]>([])
@@ -77,6 +78,22 @@ watch(
         role="status"
       >Nie udało się pobrać danych dostępności.</span>
       <span v-else>Podgląd · {{ organizationTimezone }}</span>
+      <div class="overlay-actions">
+        <button
+          type="button"
+          class="button ghost"
+          @click="emit('editWeekly')"
+        >
+          Edytuj grafik
+        </button>
+        <button
+          type="button"
+          class="button ghost"
+          @click="emit('editAbsences')"
+        >
+          Edytuj nieobecności
+        </button>
+      </div>
     </div>
     <div
       v-if="!loading && !failed"
@@ -113,9 +130,11 @@ watch(
 </template>
 
 <style scoped>
-.instructor-availability-overlay { margin: 0 0 10px; padding: 8px; border: 1px solid #dfe3e8; border-radius: 7px; background: #fff; pointer-events: none; }
+.instructor-availability-overlay { margin: 0 0 10px; padding: 8px; border: 1px solid #dfe3e8; border-radius: 7px; background: #fff; }
 .overlay-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 7px; font-size: 11px; }
 .overlay-heading span { color: #6b7280; }
+.overlay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.overlay-actions button { min-height: 36px; }
 .overlay-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .overlay-day { display: flex; min-width: 0; min-height: 48px; flex-direction: column; gap: 3px; padding: 5px; border-radius: 5px; background: #f8fafc; font-size: 10px; }
 .overlay-day > strong { color: #374151; }
