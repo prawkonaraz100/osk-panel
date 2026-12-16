@@ -8,7 +8,7 @@ type Student = { id: string; first_name: string; last_name: string }
 type Vehicle = { id: string; make: string; model: string; registration_number: string }
 type Location = { id: string; name: string }
 type Slot = { id: string; instructor_id: string | null; starts_at: string; ends_at: string; status: string; training_session_id: string | null }
-type Comparison = { resourceId: string; resourceName: string; slots: Slot[]; error: string }
+type Comparison = { resourceId: string; resourceName: string; instructorId: string; vehicleId: string; slots: Slot[]; error: string }
 
 const props = defineProps<{
   organizationTimezone: string
@@ -45,10 +45,15 @@ watch(
   { deep: true },
 )
 
-const selectedResourceIds = computed(() => compareBy.value === 'instructor' ? selectedInstructors.value : selectedVehicles.value)
+const selectedResourceIds = computed(() => {
+  if (compareBy.value === 'instructor') return selectedInstructors.value
+  if (compareBy.value === 'vehicle') return selectedVehicles.value
+  return selectedInstructors.value.flatMap(instructorId => selectedVehicles.value.map(vehicleId => instructorId + ':' + vehicleId))
+})
 const canCompare = computed(() => Boolean(selectedStudent.value)
   && selectedResourceIds.value.length > 0
-  && selectedResourceIds.value.length <= 6
+  && selectedResourceIds.value.length <= 16
+  && (compareBy.value !== 'combination' || (selectedInstructors.value.length > 0 && selectedVehicles.value.length > 0))
   && Boolean(fromDate.value && toDate.value && fromDate.value <= toDate.value)
   && !loading.value)
 
@@ -68,14 +73,16 @@ function dateTime(value: string): string {
 }
 function toggleInstructor(id: string, checked: boolean): void {
   if (checked) {
-    if (selectedInstructors.value.length < 6 && !selectedInstructors.value.includes(id)) selectedInstructors.value = [...selectedInstructors.value, id]
+    const limit = compareBy.value === 'combination' ? 4 : 6
+    if (selectedInstructors.value.length < limit && !selectedInstructors.value.includes(id)) selectedInstructors.value = [...selectedInstructors.value, id]
   } else {
     selectedInstructors.value = selectedInstructors.value.filter(value => value !== id)
   }
 }
 function toggleVehicle(id: string, checked: boolean): void {
   if (checked) {
-    if (selectedVehicles.value.length < 6 && !selectedVehicles.value.includes(id)) selectedVehicles.value = [...selectedVehicles.value, id]
+    const limit = compareBy.value === 'combination' ? 4 : 6
+    if (selectedVehicles.value.length < limit && !selectedVehicles.value.includes(id)) selectedVehicles.value = [...selectedVehicles.value, id]
   } else {
     selectedVehicles.value = selectedVehicles.value.filter(value => value !== id)
   }
@@ -97,18 +104,34 @@ async function compare(resourceIds = [...selectedResourceIds.value], retryOnly =
     const from = zonedInstant(fromDate.value + 'T00:00', props.organizationTimezone)
     const to = zonedInstant(lastDay.toISOString().slice(0, 10) + 'T00:00', props.organizationTimezone)
     if (!from || !to) throw new Error('Nie można ustalić granic zakresu w strefie szkoły.')
-    const targets = resourceIds.map(resourceId => ({
-      resourceId,
-      resourceName: compareBy.value === 'instructor' ? instructorName(resourceId) : vehicleName(resourceId),
-    }))
+    const targets = resourceIds.map(resourceId => {
+      if (compareBy.value === 'combination') {
+        const [instructorId, vehicleId] = resourceId.split(':')
+        return {
+          resourceId,
+          instructorId,
+          vehicleId,
+          resourceName: instructorName(instructorId) + ' · ' + vehicleName(vehicleId),
+        }
+      }
+      return {
+        resourceId,
+        instructorId: compareBy.value === 'instructor' ? resourceId : selectedInstructorFilter.value,
+        vehicleId: compareBy.value === 'vehicle' ? resourceId : selectedVehicle.value,
+        resourceName: compareBy.value === 'instructor' ? instructorName(resourceId) : vehicleName(resourceId),
+      }
+    })
     const results = await Promise.all(targets.map(async target => {
       const params = new URLSearchParams({ from, to, student_id: selectedStudent.value })
       if (compareBy.value === 'instructor') {
         params.set('staff_id', target.resourceId)
         if (selectedVehicle.value) params.set('vehicle_id', selectedVehicle.value)
-      } else {
+      } else if (compareBy.value === 'vehicle') {
         params.set('vehicle_id', target.resourceId)
         if (selectedInstructorFilter.value) params.set('staff_id', selectedInstructorFilter.value)
+      } else {
+        params.set('staff_id', target.instructorId)
+        params.set('vehicle_id', target.vehicleId)
       }
       if (selectedLocation.value) params.set('location_id', selectedLocation.value)
       try {
@@ -165,6 +188,7 @@ function retryFailed(): void {
       >
         <option value="instructor">Instruktorów</option>
         <option value="vehicle">Pojazdów</option>
+        <option value="combination">Kombinacje instruktor + pojazd</option>
       </select>
     </label>
     <div class="availability-compare-filters">
@@ -272,10 +296,10 @@ function retryFailed(): void {
       </label>
     </div>
     <fieldset
-      v-if="compareBy === 'instructor'"
+      v-if="compareBy === 'instructor' || compareBy === 'combination'"
       class="availability-compare-instructors"
     >
-      <legend>Instruktorzy (maksymalnie 6)</legend>
+      <legend>Instruktorzy (maksymalnie {{ compareBy === 'combination' ? 4 : 6 }})</legend>
       <label
         v-for="instructor in instructors"
         :key="instructor.id"
@@ -284,17 +308,17 @@ function retryFailed(): void {
         <input
           type="checkbox"
           :checked="selectedInstructors.includes(instructor.id)"
-          :disabled="loading || (!selectedInstructors.includes(instructor.id) && selectedInstructors.length >= 6)"
+          :disabled="loading || (!selectedInstructors.includes(instructor.id) && selectedInstructors.length >= (compareBy === 'combination' ? 4 : 6))"
           @change="toggleInstructor(instructor.id, ($event.target as HTMLInputElement).checked)"
         >
         {{ instructor.first_name }} {{ instructor.last_name }}
       </label>
     </fieldset>
     <fieldset
-      v-if="compareBy === 'vehicle'"
+      v-if="compareBy === 'vehicle' || compareBy === 'combination'"
       class="availability-compare-instructors"
     >
-      <legend>Pojazdy (maksymalnie 6)</legend>
+      <legend>Pojazdy (maksymalnie {{ compareBy === 'combination' ? 4 : 6 }})</legend>
       <label
         v-for="vehicle in vehicles"
         :key="vehicle.id"
@@ -303,7 +327,7 @@ function retryFailed(): void {
         <input
           type="checkbox"
           :checked="selectedVehicles.includes(vehicle.id)"
-          :disabled="loading || (!selectedVehicles.includes(vehicle.id) && selectedVehicles.length >= 6)"
+          :disabled="loading || (!selectedVehicles.includes(vehicle.id) && selectedVehicles.length >= (compareBy === 'combination' ? 4 : 6))"
           @change="toggleVehicle(vehicle.id, ($event.target as HTMLInputElement).checked)"
         >
         {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
