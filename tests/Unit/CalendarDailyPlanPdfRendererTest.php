@@ -20,7 +20,7 @@ final class CalendarDailyPlanPdfRendererTest extends TestCase
         self::assertStringContainsString('PNR-CALENDAR-DAILY-PLAN-V1', $pdf);
         self::assertStringContainsString('%%EOF', $pdf);
         self::assertStringContainsString(bin2hex('Brak wpis'.chr(142).'w w wybranym dniu.'), $pdf);
-        self::assertStringContainsString(bin2hex(chr(136).chr(142).'ta Szko'.chr(140).'a'), $pdf);
+        self::assertStringContainsString(bin2hex(chr(136).chr(142).chr(140).'ta Szko'.chr(140).'a'), $pdf);
     }
 
     public function test_renderer_paginates_without_dropping_rows_and_repeats_table_headers(): void
