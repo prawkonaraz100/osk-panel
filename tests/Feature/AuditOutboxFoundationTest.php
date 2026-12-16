@@ -129,6 +129,48 @@ final class AuditOutboxFoundationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 0);
     }
 
+    public function test_arbitrary_content_and_urls_cannot_hide_inside_audit_metadata_lists(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+        $payloads = [
+            ['fields' => ['signed_url' => 'https://storage.example.test/signed?token=synthetic-secret']],
+            ['fields' => ['document_content' => 'synthetic-personal-document-content']],
+            ['fields' => ['file_bytes' => base64_encode('synthetic-file-bytes')]],
+            ['fields' => ['nested' => ['personal_data' => 'synthetic']]],
+            ['fields' => 'not-a-list'],
+            ['fields' => [0 => 'phone', 2 => 'email']],
+        ];
+
+        foreach ($payloads as $after) {
+            try {
+                DB::transaction(function () use ($actor, $requestId, $after): void {
+                    app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                        $actor['organization_id'],
+                        $actor['membership_id'],
+                        $actor['user_id'],
+                        'organization.settings.updated',
+                        'organization',
+                        $actor['organization_id'],
+                        $requestId,
+                        ['fields' => ['phone'], 'version' => 1],
+                        [...$after, 'version' => 2],
+                    );
+                });
+                $this->fail('Expected unsafe audit metadata rejection.');
+            } catch (LogicException $exception) {
+                $this->assertContains($exception->getMessage(), [
+                    'Audit payload metadata lists must be sequential lists.',
+                    'Audit payload metadata lists may contain only field or scope names.',
+                ]);
+            }
+        }
+
+        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertDatabaseCount('domain_events', 0);
+        $this->assertDatabaseCount('outbox_messages', 0);
+    }
+
     public function test_dbt_aud_003_missing_current_audit_policy_rolls_back_business_effect(): void
     {
         $actor = FoundationSchema::actor();
