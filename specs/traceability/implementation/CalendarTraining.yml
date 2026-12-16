@@ -3,6 +3,14 @@ core_traceability_modules:
   - course_enrollment_training
   - calendar
 changed_scope:
+  - evidence: docs/273-calendar-shareable-operator-views.md + specs/screens/calendar.yml#shareable_operator_view_state
+    requirement: operator calendar resource, student, event type, status, search, view and local date selections survive reload and can be shared as a URL without granting access
+    domain_data: existing same-tenant reference projections + calendar route query state; no persisted preference record
+    api_use_case: existing calendar and reference read endpoints only; no new API
+    permission: existing calendar.view and resource/student scopes; URL values never confer authority
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue query-state initialization and history.replaceState synchronization
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar student filter survives reload and clear removes query parameter
+    status: IMPLEMENTED
   - evidence: specs/database/students-courses-training.yml
     requirement: planned TrainingSession mutations preserve optimistic concurrency, verified attendance and atomic terminal completion or cancellation
     domain_data: course_enrollments + training_sessions + training_session_attendance
