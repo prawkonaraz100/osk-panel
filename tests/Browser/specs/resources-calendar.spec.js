@@ -2656,7 +2656,7 @@ test.describe('A40 calendar event accessibility', () => {
       course_enrollment_id: fixture.courseId,
       name: 'Pierwsza powtórzona godzina',
       starts_at: '2026-10-25T02:30:00+02:00',
-      ends_at: '2026-10-25T03:00:00+02:00',
+      ends_at: '2026-10-25T02:50:00+02:00',
       instructor_id: fixture.instructor.id,
       vehicle_id: fixture.vehicle.id,
       location_id: fixture.location.id,
@@ -2665,7 +2665,7 @@ test.describe('A40 calendar event accessibility', () => {
       course_enrollment_id: fixture.other.courseId,
       name: 'Druga powtórzona godzina',
       starts_at: '2026-10-25T02:30:00+01:00',
-      ends_at: '2026-10-25T03:00:00+01:00',
+      ends_at: '2026-10-25T02:50:00+01:00',
       instructor_id: fixture.instructor.id,
       vehicle_id: fixture.vehicle.id,
       location_id: fixture.location.id,
@@ -2677,8 +2677,8 @@ test.describe('A40 calendar event accessibility', () => {
     const secondEvent = page.locator('button.calendar-chip.lesson-trigger').filter({ hasText: second.name })
     await expect(firstEvent).toBeVisible()
     await expect(secondEvent).toBeVisible()
-    await expect(firstEvent).toContainText('02:30 (GMT+2)–03:00 (GMT+2)')
-    await expect(secondEvent).toContainText('02:30 (GMT+1)–03:00 (GMT+1)')
+    await expect(firstEvent).toContainText('02:30 (GMT+2)–02:50 (GMT+2)')
+    await expect(secondEvent).toContainText('02:30 (GMT+1)–02:50 (GMT+1)')
     await expect(firstEvent).toHaveAttribute('aria-label', /Jazda.*25\.10\.2026.*GMT\+2.*Zaplanowana.*Maria Kalendarzowa.*Jan Instruktor/s)
     await expect(secondEvent).toHaveAttribute('aria-label', /Jazda.*25\.10\.2026.*GMT\+1.*Zaplanowana.*Kolizyjna.*Jan Instruktor/s)
 
