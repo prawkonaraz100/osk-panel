@@ -71,6 +71,34 @@ final class AuditOutboxFoundationTest extends TestCase
         $this->assertDatabaseCount('outbox_messages', 3);
     }
 
+    public function test_existing_scalar_audit_field_maps_remain_supported(): void
+    {
+        $actor = FoundationSchema::actor();
+        $requestId = (string) Str::uuid7();
+
+        DB::transaction(function () use ($actor, $requestId): void {
+            app(AtomicAuditOutbox::class)->recordOrganizationEvent(
+                $actor['organization_id'],
+                $actor['membership_id'],
+                $actor['user_id'],
+                'sales_lead.status_changed',
+                'sales_lead',
+                (string) Str::uuid7(),
+                $requestId,
+                ['fields' => ['status' => 'new', 'lost_reason_code' => null], 'state' => 'new', 'archived' => false],
+                ['fields' => ['status' => 'qualified', 'lost_reason_code' => null], 'state' => 'qualified', 'archived' => false],
+            );
+        });
+
+        $audit = DB::table('audit_logs')->firstOrFail();
+        $this->assertSame(
+            ['fields' => ['status' => 'qualified', 'lost_reason_code' => null], 'state' => 'qualified', 'archived' => false],
+            json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR),
+        );
+        $this->assertDatabaseCount('domain_events', 1);
+        $this->assertDatabaseCount('outbox_messages', 1);
+    }
+
     public function test_sensitive_credentials_are_rejected_before_any_audit_or_outbox_record_is_written(): void
     {
         $actor = FoundationSchema::actor();
@@ -136,10 +164,13 @@ final class AuditOutboxFoundationTest extends TestCase
         $payloads = [
             ['fields' => ['signed_url' => 'https://storage.example.test/signed?token=synthetic-secret']],
             ['fields' => ['document_content' => 'synthetic-personal-document-content']],
-            ['fields' => ['file_bytes' => base64_encode('synthetic-file-bytes')]],
-            ['fields' => ['nested' => ['personal_data' => 'synthetic']]],
+            ['fields' => ['file_bytes' => base64_encode(str_repeat('synthetic-file-bytes', 20))]],
+            ['fields' => ['status' => ['personal_data' => 'synthetic']]],
             ['fields' => 'not-a-list'],
             ['fields' => [0 => 'phone', 2 => 'email']],
+            ['fields' => ['status' => 'https://storage.example.test/signed?token=synthetic-secret']],
+            ['fields' => ['status' => base64_encode(str_repeat('synthetic-file-bytes', 20))]],
+            ['fields' => ['signed_url']],
         ];
 
         foreach ($payloads as $after) {
@@ -160,8 +191,12 @@ final class AuditOutboxFoundationTest extends TestCase
                 $this->fail('Expected unsafe audit metadata rejection.');
             } catch (LogicException $exception) {
                 $this->assertContains($exception->getMessage(), [
-                    'Audit payload metadata lists must be sequential lists.',
-                    'Audit payload metadata lists may contain only field or scope names.',
+                    'Sensitive audit payload key rejected.',
+                    'Complex audit payload rejected.',
+                    'Audit field metadata must be a list or scalar field map.',
+                    'Audit field metadata map keys must be field names.',
+                    'Audit metadata must contain only field or scope names.',
+                    'Audit payload scalar exceeds the safe metadata boundary.',
                 ]);
             }
         }
