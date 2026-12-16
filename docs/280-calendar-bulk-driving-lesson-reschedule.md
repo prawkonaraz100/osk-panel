@@ -27,6 +27,6 @@ Przy zamknięciu dnia, zmianie dostępności albo nieobecności instruktora biur
 
 - Feature/PostgreSQL: dwie jazdy przenoszą się razem, wersje i claimy są aktualizowane, powiązanie z kursem pozostaje.
 - Feature/PostgreSQL: konflikt jednej pozycji wycofuje całą paczkę bez częściowej zmiany.
-- Feature: walidacja minimalnej liczby pozycji, unikalnych ID i Idempotency-Key.
+- Feature: walidacja minimalnej liczby pozycji, unikalnych ID i Idempotency-Key oraz bezpieczny replay identycznego żądania bez ponownego zwiększenia wersji.
 - Chromium: operator zaznacza dwie jazdy w kalendarzu, przesuwa je o jeden dzień w czasie OSK i widzi odświeżony grafik.
 - Implementation CI i API Contract Gate muszą być zielone na identycznym finalnym SHA przed merge.
