@@ -56,7 +56,7 @@ final class GroupTrainingSessionService
     }
 
     /**
-     * @param array<string,mixed> $input
+     * @param  array<string,mixed>  $input
      * @return array<string,mixed>
      */
     public function create(string $authSessionId, array $input): array
