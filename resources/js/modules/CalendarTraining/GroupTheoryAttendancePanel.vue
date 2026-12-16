@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { zonedInstant } from './warsawTime'
 
-type CourseOption = { id: string; driving_category_code: string; training_type: 'basic' | 'supplementary'; cancelled_at: string | null; training_stage: string }
+type CourseOption = { id: string; driving_category_code: string; training_type: 'basic' | 'supplementary'; training_stage: string; student_first_name: string; student_last_name: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 type Participant = { id: string; course_enrollment_id: string; student_id: string; attendance_status: 'pending' | 'present' | 'absent' | 'excused'; credited_minutes: number; version: number }
 type History = { id: string; participant_id: string; event_type: string; previous_status: string | null; new_status: string; previous_minutes: number | null; new_minutes: number; reason: string; created_at: string }
@@ -11,8 +11,9 @@ type GroupSession = { id: string; starts_at: string; ends_at: string; duration_m
 type GroupListItem = { id: string; starts_at: string; ends_at: string; duration_minutes: number; status: string; version: number; participant_count: number }
 type Debt = { course_enrollment_id: string; student_id: string; required_minutes: number; credited_minutes: number; outstanding_minutes: number }
 
-const props = defineProps<{ courses: CourseOption[]; instructors: Instructor[]; archived: boolean; organizationTimezone: string; timezoneReady: boolean }>()
+const props = defineProps<{ instructors: Instructor[]; archived: boolean; organizationTimezone: string; timezoneReady: boolean }>()
 const sessions = ref<GroupListItem[]>([])
+const eligibleCourses = ref<CourseOption[]>([])
 const selected = ref<GroupSession | null>(null)
 const debt = ref<Debt[]>([])
 const loading = ref(false)
@@ -23,7 +24,7 @@ const creating = ref(false)
 const courseIds = ref<string[]>([])
 const form = ref({ instructor_id: '', starts_at: '', ends_at: '' })
 const correction = ref({ participant_id: '', status: 'absent' as 'present' | 'absent' | 'excused', reason: '' })
-const canCreate = computed(() => props.timezoneReady && !props.archived && props.courses.some(course => !course.cancelled_at && course.training_stage !== 'training_completed') && props.instructors.length > 0)
+const canCreate = computed(() => props.timezoneReady && !props.archived && eligibleCourses.value.length > 0 && props.instructors.length > 0)
 
 function describe(caught: unknown): string {
   if (caught instanceof ApiError && (caught.status === 403 || caught.status === 404)) return 'Brak uprawnień do obecności grupowej lub funkcja nie jest dostępna dla tej szkoły.'
@@ -35,6 +36,7 @@ async function refresh(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
+    eligibleCourses.value = (await api<CourseOption[]>('/api/v1/group-training-attendance/courses')).data
     sessions.value = (await api<GroupListItem[]>('/api/v1/group-training-sessions')).data
     debt.value = (await api<Debt[]>('/api/v1/group-training-attendance/debt')).data
   } catch (caught) {
@@ -168,9 +170,9 @@ onMounted(refresh)
     <form v-if="creating" class="group-form" @submit.prevent="create">
       <fieldset :disabled="busy">
         <legend>Kursanci uczestniczący w jednej sesji</legend>
-        <label v-for="course in courses.filter(item => !item.cancelled_at && item.training_stage !== 'training_completed')" :key="course.id" class="course-option">
+        <label v-for="course in eligibleCourses" :key="course.id" class="course-option">
           <input v-model="courseIds" type="checkbox" :value="course.id">
-          {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.id.slice(0, 8) }}
+          {{ course.student_first_name }} {{ course.student_last_name }} · {{ course.driving_category_code }} · {{ course.training_type === 'basic' ? 'Podstawowy' : 'Uzupełniający' }} · {{ course.id.slice(0, 8) }}
         </label>
         <label>Instruktor
           <select v-model="form.instructor_id" required>
