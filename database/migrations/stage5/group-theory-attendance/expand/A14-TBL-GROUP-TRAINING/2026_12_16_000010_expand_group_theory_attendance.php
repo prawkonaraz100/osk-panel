@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS group_training_session_participants (
         FOREIGN KEY (organization_id, course_enrollment_id)
         REFERENCES course_enrollments (organization_id, id),
     CONSTRAINT group_training_participants_org_id_unique UNIQUE (organization_id, id),
+    CONSTRAINT group_training_participants_org_session_id_unique UNIQUE (organization_id, group_training_session_id, id),
     CONSTRAINT group_training_participants_session_course_unique
         UNIQUE (group_training_session_id, course_enrollment_id),
     CONSTRAINT group_training_participants_org_session_course_unique
@@ -95,8 +96,8 @@ CREATE TABLE IF NOT EXISTS group_training_attendance_events (
     actor_user_id uuid NOT NULL,
     created_at timestamptz NOT NULL,
     CONSTRAINT group_training_attendance_events_participant_fk
-        FOREIGN KEY (organization_id, participant_id)
-        REFERENCES group_training_session_participants (organization_id, id),
+        FOREIGN KEY (organization_id, group_training_session_id, participant_id)
+        REFERENCES group_training_session_participants (organization_id, group_training_session_id, id),
     CONSTRAINT group_training_attendance_events_type_check
         CHECK (event_type IN ('marked', 'corrected')),
     CONSTRAINT group_training_attendance_events_minutes_check
