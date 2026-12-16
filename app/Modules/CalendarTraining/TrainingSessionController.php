@@ -19,6 +19,7 @@ final class TrainingSessionController
         private readonly ResourceIdempotency $idempotency,
         private readonly TrainingSessionService $training,
         private readonly BulkDrivingLessonRescheduleService $bulkReschedule,
+        private readonly BulkDrivingLessonAssignmentService $bulkAssignment,
     ) {}
 
     public function list(Request $request, string $courseEnrollmentId): JsonResponse
@@ -102,6 +103,42 @@ final class TrainingSessionController
                 return [
                     'status' => 200,
                     'resource_type' => 'calendar_bulk_reschedule',
+                    'resource_id' => $this->requestId($request),
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
+    public function bulkAssign(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'assignments' => ['required', 'array', 'min:2', 'max:20'],
+            'assignments.*' => ['required', 'array:training_session_id,version,instructor_id,vehicle_id,location_id'],
+            'assignments.*.training_session_id' => ['required', 'uuid', 'distinct'],
+            'assignments.*.version' => ['required', 'integer', 'min:1'],
+            'assignments.*.instructor_id' => ['required', 'uuid'],
+            'assignments.*.vehicle_id' => ['present', 'nullable', 'uuid'],
+            'assignments.*.location_id' => ['present', 'nullable', 'uuid'],
+        ]);
+        /** @var list<array{training_session_id:string,version:int,instructor_id:string,vehicle_id:?string,location_id:?string}> $assignments */
+        $assignments = $input['assignments'];
+        $authSessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($authSessionId)['organization_id'];
+
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'calendar.driving_lessons.bulk_assign',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($authSessionId, $assignments, $request): array {
+                $body = $this->bulkAssignment->assign($authSessionId, $assignments, $this->requestId($request));
+
+                return [
+                    'status' => 200,
+                    'resource_type' => 'calendar_bulk_assignment',
                     'resource_id' => $this->requestId($request),
                     'body' => $body,
                 ];
