@@ -57,6 +57,14 @@ final class GroupTheoryAttendanceMigrationCommand extends Command
             ]);
             $resumeOption = $this->option('reviewed-resume');
             $reviewedResume = array_values(array_unique(array_filter($resumeOption, 'is_string')));
+            $phaseNodes = array_column($steps, 'node_id');
+            foreach ($reviewedResume as $nodeId) {
+                if (! in_array($nodeId, $phaseNodes, true)) {
+                    $this->error('Reviewed-resume node is not registered in this A14 phase.');
+
+                    return self::FAILURE;
+                }
+            }
 
             foreach ($steps as $step) {
                 if (in_array($step['migration_name'], $loadApplied(), true)) {
