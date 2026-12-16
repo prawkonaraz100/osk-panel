@@ -28,7 +28,7 @@ final class InstructorAbsenceService
      * Return a read-only, tenant-scoped preview of claims that would prevent
      * an instructor absence from being saved. No schedule state is changed.
      *
-     * @return array{conflicts:list<array{kind:string,id:string,starts_at:string,ends_at:string,status:?string,student_name:?string}>,truncated:bool}
+     * @return array{conflicts:list<array{kind:string,id:string,starts_at:string,ends_at:string,status:?string}>,truncated:bool}
      */
     public function previewConflicts(string $sessionId, string $instructorId, string $from, string $to): array
     {
@@ -47,14 +47,6 @@ final class InstructorAbsenceService
                     ->on('sessions.organization_id', '=', 'claims.organization_id')
                     ->where('claims.claim_owner_kind', '=', 'training_session');
             })
-            ->leftJoin('course_enrollments as courses', function ($join): void {
-                $join->on('courses.id', '=', 'sessions.course_enrollment_id')
-                    ->on('courses.organization_id', '=', 'sessions.organization_id');
-            })
-            ->leftJoin('students', function ($join): void {
-                $join->on('students.id', '=', 'courses.student_id')
-                    ->on('students.organization_id', '=', 'courses.organization_id');
-            })
             ->where('claims.organization_id', $organizationId)
             ->where('claims.instructor_id', $instructorId)
             ->where('claims.starts_at', '<', $end->toIso8601String())
@@ -67,12 +59,9 @@ final class InstructorAbsenceService
                 'claims.starts_at',
                 'claims.ends_at',
                 'sessions.status',
-                'students.first_name',
-                'students.last_name',
             ]);
 
         $conflicts = $claims->map(static function (\stdClass $row): array {
-            $studentName = trim(implode(' ', array_filter([$row->first_name, $row->last_name])));
             $kind = match ($row->claim_owner_kind) {
                 'training_session' => 'driving_lesson',
                 'calendar_event' => 'calendar_event',
@@ -87,7 +76,6 @@ final class InstructorAbsenceService
                 'starts_at' => (string) $row->starts_at,
                 'ends_at' => (string) $row->ends_at,
                 'status' => $row->status === null ? null : (string) $row->status,
-                'student_name' => $studentName === '' ? null : $studentName,
             ];
         })->all();
 
@@ -108,7 +96,6 @@ final class InstructorAbsenceService
                 'starts_at' => (string) $slot->starts_at,
                 'ends_at' => (string) $slot->ends_at,
                 'status' => 'available',
-                'student_name' => null,
             ];
         }
 
