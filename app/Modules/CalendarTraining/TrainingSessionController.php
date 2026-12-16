@@ -82,6 +82,8 @@ final class TrainingSessionController
             'updates.*.vehicle_id' => ['present', 'nullable', 'uuid'],
             'updates.*.location_id' => ['present', 'nullable', 'uuid'],
         ]);
+        /** @var list<array{training_session_id:string,version:int,starts_at:string,ends_at:string,instructor_id:string,vehicle_id:?string,location_id:?string}> $updates */
+        $updates = $input['updates'];
         $authSessionId = $this->sessionId($request);
         $organizationId = $this->tenantAuthorizer->activeMembershipForSession($authSessionId)['organization_id'];
 
@@ -90,17 +92,17 @@ final class TrainingSessionController
             'calendar.driving_lessons.bulk_reschedule',
             $this->idempotencyKey($request),
             $input,
-            function () use ($authSessionId, $input, $request): array {
+            function () use ($authSessionId, $updates, $request): array {
                 $body = $this->bulkReschedule->reschedule(
                     $authSessionId,
-                    $input['updates'],
+                    $updates,
                     $this->requestId($request),
                 );
 
                 return [
                     'status' => 200,
                     'resource_type' => 'calendar_bulk_reschedule',
-                    'resource_id' => (string) $body['updated'][0]['id'],
+                    'resource_id' => $this->requestId($request),
                     'body' => $body,
                 ];
             },
