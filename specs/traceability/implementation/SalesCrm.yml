@@ -774,3 +774,11 @@ changed_scope:
     ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
     acceptance_test: SalesCrmFunnelAnalyticsTest::test_funnel_counts_distinct_historical_stages_and_osk_local_cohorts
     status: IMPLEMENTED
+  - evidence: docs/282-sales-crm-first-lesson-dispatch-queue.md + specs/api/paths/sales-crm-leads.yaml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: CRM exposes a tenant-scoped first-practical-lesson dispatch queue for converted students with active courses and no planned or completed practical session; office can open calendar proposals for the selected student without an automatic write
+    domain_data: sales_leads.converted_student_id + students + course_enrollments + training_sessions
+    api_use_case: GET /sales/leads?contact_queue=needs_schedule
+    permission: sales_leads.view and training_sessions.create, both explicitly required with default-deny grants
+    ui: resources/js/modules/SalesCrm/SalesContactQueue.vue links into the existing calendar proposal workflow
+    acceptance_test: PostgreSQL test verifies conversion/course projection and owner scope; Chromium verifies queue handoff and absence of automatic schedule writes
+    status: IMPLEMENTED
