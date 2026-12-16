@@ -2613,3 +2613,15 @@ test('group theory attendance workspace creates, marks, completes and corrects a
   await panel.getByRole('button', { name: 'Zapisz korektę' }).click()
   await expect(panel.getByText(/Korekta podpisanej listy obecności/)).toBeVisible()
 })
+
+test('group theory attendance remains default-deny until explicitly granted to the organization', async ({ page }) => {
+  await registerOwner(page, 'group-attendance-default-deny')
+  const location = await createLocation(page)
+  const instructor = await createInstructor(page, location, 'group-attendance-default-deny')
+  await createStudentCourse(page, instructor, 'BezGrupowychUprawnien')
+  const student = await createStudentCourse(page, instructor, 'DrugiBezGrupowychUprawnien')
+  await page.goto('/kursanci/' + student.studentId)
+  await expect(page.getByTestId('group-theory-attendance')).toHaveCount(0)
+  const response = await page.request.get('/api/v1/group-training-attendance/courses', { headers: { Accept: 'application/json' } })
+  expect(response.status()).toBe(403)
+})
