@@ -12,7 +12,7 @@ type GroupListItem = { id: string; starts_at: string; ends_at: string; duration_
 type Debt = { course_enrollment_id: string; student_id: string; required_minutes: number; credited_minutes: number; outstanding_minutes: number }
 
 const props = defineProps<{ instructors: Instructor[]; archived: boolean; organizationTimezone: string; timezoneReady: boolean }>()
-const visible = ref(true)
+const visible = ref(false)
 const sessions = ref<GroupListItem[]>([])
 const eligibleCourses = ref<CourseOption[]>([])
 const selected = ref<GroupSession | null>(null)
@@ -40,6 +40,7 @@ async function refresh(): Promise<void> {
     eligibleCourses.value = (await api<CourseOption[]>('/api/v1/group-training-attendance/courses')).data
     sessions.value = (await api<GroupListItem[]>('/api/v1/group-training-sessions')).data
     debt.value = (await api<Debt[]>('/api/v1/group-training-attendance/debt')).data
+    visible.value = true
   } catch (caught) {
     if (caught instanceof ApiError && (caught.status === 403 || caught.status === 404)) {
       visible.value = false
