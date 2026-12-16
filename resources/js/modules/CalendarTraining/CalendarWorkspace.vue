@@ -1651,13 +1651,6 @@ function handleError(caught: unknown): void {
         aria-labelledby="calendar-results-heading"
         data-testid="calendar-card"
       >
-        <h2
-          id="calendar-results-heading"
-          class="visually-hidden"
-          tabindex="-1"
-        >
-          Wydarzenia w okresie: {{ periodLabel }}
-        </h2>
         <div class="calendar-toolbar">
           <label class="calendar-student-filter">Kursant
             <select
@@ -1714,7 +1707,9 @@ function handleError(caught: unknown): void {
           </div>
 
           <h2
+            id="calendar-results-heading"
             class="period-label"
+            tabindex="-1"
             aria-live="polite"
           >
             {{ periodLabel }}
