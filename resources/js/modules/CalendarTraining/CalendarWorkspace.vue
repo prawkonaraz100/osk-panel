@@ -13,6 +13,7 @@ import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
+import { formatVehicleDocumentWarning, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 
 type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'instructors' | 'vehicles' | 'student'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'important_date'
@@ -69,6 +70,9 @@ type VehicleResource = {
   make: string
   model: string
   archived_at: string | null
+  next_inspection_at: string | null
+  oc_valid_until: string | null
+  ac_valid_until: string | null
 }
 
 type LocationResource = {
@@ -416,13 +420,20 @@ const unassignedWeekDays = computed(() =>
   })),
 )
 
+const organizationLocalDate = computed(() => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: organizationTimezone.value, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  return [parts.find(part => part.type === 'year')?.value, parts.find(part => part.type === 'month')?.value, parts.find(part => part.type === 'day')?.value].join('-')
+})
+
 const vehicleWeekColumns = computed(() =>
   activeVehicles.value
     .filter((vehicle) => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
     .map((vehicle) => {
       const days = weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => item.vehicle_id === vehicle.id) }))
       const workloadItems = weekDays.value.flatMap((day) => allEventIndexes.value.byDate.get(day.key) ?? []).filter((item) => item.vehicle_id === vehicle.id)
-      return { ...vehicle, days, workload: summarizeResourceWeek(workloadItems) }
+      return { ...vehicle, days, workload: summarizeResourceWeek(workloadItems), documentWarnings: summarizeVehicleDocumentReadiness(vehicle, organizationLocalDate.value) }
     }),
 )
 const unassignedVehicleWeekDays = computed(() => weekDays.value.map((day) => ({ ...day, items: day.items.filter((item) => !item.vehicle_id) })))
@@ -2089,6 +2100,13 @@ function handleError(caught: unknown): void {
               >
                 Jazdy: {{ vehicle.workload.total }} · zaplanowane: {{ vehicle.workload.planned }} · zakończone: {{ vehicle.workload.completed }} · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}
               </small>
+              <small
+                v-if="vehicle.documentWarnings.length"
+                class="resource-document-warning"
+                data-testid="vehicle-document-warning"
+              >
+                {{ vehicle.documentWarnings.map(formatVehicleDocumentWarning).join(' · ') }}
+              </small>
             </header>
             <section
               v-for="day in vehicle.days"
@@ -3333,6 +3351,15 @@ function handleError(caught: unknown): void {
   font-weight: 600;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+}
+
+.resource-document-warning {
+  display: block;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .instructor-week-day {

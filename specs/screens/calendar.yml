@@ -649,3 +649,18 @@ instructor_week_availability_overlay:
   read_only: true
   error_state: explicit_not_empty_data
   doc: docs/271-calendar-instructor-availability-overlay.md
+
+vehicle_week_document_readiness_warnings:
+  source: existing_vehicle_resource_projection
+  fields: [next_inspection_at, oc_valid_until, ac_valid_until]
+  date_authority: active_organization_iana_civil_date
+  statuses:
+    expired: before_organization_local_today
+    expiring: today_through_next_30_calendar_days_inclusive
+    distant: no_warning
+    missing: no_positive_validity_claim
+    malformed: explicit_unknown_warning
+  placement: vehicle_week_column_header
+  warning_only: true
+  does_not_block_scheduling_or_mutate_resources: true
+  acceptance: chromium_vehicle_week_document_expiry_warning_and_schedule_action

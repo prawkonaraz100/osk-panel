@@ -2883,3 +2883,50 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
   expect(bytes.toString('latin1')).toContain(Buffer.from('Jazda do planu PDF').toString('hex'))
   expect(bytes.toString('latin1')).toContain(Buffer.concat([Buffer.from('Toyota Yaris '), Buffer.from([0xb7]), Buffer.from(' WZ 12345')]).toString('hex'))
 })
+
+
+test('vehicle week planner surfaces document expiry warnings without blocking schedule actions', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-vehicle-document-readiness')
+  // calendarFixture fixes the browser clock to 2026-09-15; seed dates must
+  // use that same OSK-local civil day rather than the test runner's wall clock.
+  const today = '2026-09-15'
+  const shiftDate = (value, days) => {
+    const date = new Date(value + 'T00:00:00Z')
+    date.setUTCDate(date.getUTCDate() + days)
+    return date.toISOString().slice(0, 10)
+  }
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
+  const requestHeaders = {
+    'Idempotency-Key': randomUUID(),
+    'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+    'X-Requested-With': 'XMLHttpRequest',
+  }
+  const expired = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+    headers: requestHeaders,
+    data: { document_type: 'technical_inspection', valid_until: shiftDate(today, -1), asset_id: null },
+  })
+  expect(expired.status()).toBe(201)
+  const expiring = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+    headers: { ...requestHeaders, 'Idempotency-Key': randomUUID() },
+    data: { document_type: 'oc_insurance', valid_until: shiftDate(today, 10), asset_id: null },
+  })
+  expect(expiring.status()).toBe(201)
+
+  const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarEvents).status()).toBe(200)
+  await page.getByTestId('calendar-vehicle-view-button').click()
+
+  const column = page.locator('[data-vehicle-id="' + fixture.vehicle.id + '"]')
+  const warning = column.getByTestId('vehicle-document-warning')
+  await expect(warning).toContainText('Badanie techniczne: wygasło ' + shiftDate(today, -1))
+  await expect(warning).toContainText('OC: wygasa za 10 dni (' + shiftDate(today, 10) + ')')
+  // A resource-specific quick slot may correctly be disabled when that
+  // day has no free hour. Verify the independent calendar create action stays
+  // available while the warning is present, rather than assuming free capacity.
+  const createAction = page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true })
+  await expect(createAction).toBeEnabled()
+  await createAction.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
