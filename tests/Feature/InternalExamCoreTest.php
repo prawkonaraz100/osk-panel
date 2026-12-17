@@ -27,7 +27,6 @@ use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
 
-
 final class InternalExamCoreTest extends TestCase
 {
     /** @var array<string,string> */
