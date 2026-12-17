@@ -311,7 +311,7 @@ final class TrainingSessionService
                     throw ResourceDomainException::notFound();
                 }
                 if ((string) $row->session_type !== 'practical') {
-                    throw ResourceDomainException::rule('Bulk completion accepts practical driving lessons only.');
+                    throw ResourceDomainException::conflict('Bulk completion accepts practical driving lessons only.');
                 }
                 $this->assertPlanned($row);
                 $this->assertSessionVersion($row, '"v'.$update['version'].'"');
