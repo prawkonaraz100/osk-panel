@@ -2213,7 +2213,7 @@ function handleError(caught: unknown): void {
             </article>
           </section>
           <div class="dispatch-resource-columns">
-            <section class="dispatch-resource-group" aria-labelledby="dispatch-instructors-heading">
+            <section class="dispatch-resource-group" data-testid="dispatch-instructor-group" aria-labelledby="dispatch-instructors-heading">
               <h3 id="dispatch-instructors-heading">Instruktorzy</h3>
               <article
                 v-for="person in dispatchInstructorRows"
@@ -2238,7 +2238,7 @@ function handleError(caught: unknown): void {
               </article>
               <p v-if="dispatchInstructorRows.length === 0" class="dispatch-resource-empty">Brak instruktorów w aktywnym filtrze.</p>
             </section>
-            <section class="dispatch-resource-group" aria-labelledby="dispatch-vehicles-heading">
+            <section class="dispatch-resource-group" data-testid="dispatch-vehicle-group" aria-labelledby="dispatch-vehicles-heading">
               <h3 id="dispatch-vehicles-heading">Pojazdy</h3>
               <article
                 v-for="vehicle in dispatchVehicleRows"
