@@ -1962,7 +1962,7 @@ test('daily dispatch board reconciles instructor and vehicle lanes and surfaces 
   await expect(vehicleLane).toContainText('Jazda kompletna')
   await expect(vehicleLane).not.toContainText('Jazda bez pojazdu')
 
-  await board.locator('.dispatch-unassigned').getByRole('button', { name: /Jazda bez pojazdu/ }).click()
+  await board.locator('.dispatch-unassigned').locator('button.dispatch-lesson-open').click()
   await expect(page.getByRole('dialog', { name: /Jazda bez pojazdu/ })).toBeVisible()
 })
 
