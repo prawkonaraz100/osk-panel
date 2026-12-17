@@ -25,4 +25,4 @@ Chromium E2E w `tests/Browser/specs/sales-crm.spec.js` rozszerza rzeczywistą ś
 
 ## Granice
 
-Ten pakiet nie zamyka jeszcze pełnego A20: nie deklaruje ukończenia kursu przy niepełnych wymaganiach, nie zastępuje niezależnego odbioru egzaminów T/P, dokumentów R1/R2 ani prób operatora. CRM pozostaje NIE WYDAWAĆ; brak wdrożeń, demo, aktywacji OSK, wiadomości i dostawców płatności.
+A20 ma osobny dowód zamknięcia w `Tests\\Feature\\InternalExamCoreTest::test_a20_single_course_completion_and_formal_document_approval_share_the_same_student_and_course`: ta sama sprawa jest najpierw blokowana, a następnie przechodzi wymagane godziny teorii/praktyki, oba egzaminy, ukończenie kursu i zatwierdzenie karty szkolenia. A03 nadal nie zastępuje niezależnego odbioru operatora ani pozostałych pozycji rejestru. CRM pozostaje NIE WYDAWAĆ; brak wdrożeń, demo, aktywacji OSK, wiadomości i dostawców płatności.
