@@ -40,3 +40,18 @@ Strefa `organizations.timezone` jest jedynym źródłem prawdy dla:
 Wartości instants pozostają UTC/offset-aware w bazie. Zakresy dni są wyznaczane jako lokalna północ do następnej lokalnej północy, a dopiero potem konwertowane na UTC; doba może mieć 23, 24 lub 25 godzin. Klient nie może przekazywać własnej strefy jako autorytetu. Brak lub nieprawidłowa strefa organizacji blokuje operację zamiast używać domyślnej strefy urządzenia.
 
 Testy przekrojowe obejmują eksport w `America/Los_Angeles`, lokalne dni DST 23/25 h, powtarzaną godzinę jesienną, serię cykliczną w strefie innej niż Warszawa, listę kursanta i uprawnienia/izolację tenantów. Dodatkowe dowody przeglądarkowe i pełne bramki CI pozostają warunkiem zamknięcia A17.
+
+## A17 — dodatkowy kontrakt regresji eksportu ICS (PR #441)
+
+Eksport datowy i prywatny kanał instruktora muszą zachować tę samą granicę lokalnego dnia organizacji co kalendarz:
+- eksport jednego dnia używa północy organizacji i północy następnego lokalnego dnia, a nie stałego okna 24 h;
+- granice dnia w `America/Los_Angeles` są sprawdzone dla doby 23-godzinnej i 25-godzinnej;
+- oba wystąpienia powtarzanej lokalnej godziny jesiennej pozostają odrębnymi UTC instants w ICS;
+- zdarzenia tuż przed początkiem i dokładnie na końcu lokalnego dnia nie mogą przeciekać do eksportu;
+- prywatny feed zachowuje oba instants, bez ujawniania lokalnej tożsamości kursanta i bez ujawniania tokenu w logowalnym URI.
+
+Dowody dodane w PR #441:
+- `CalendarEventCoreTest::test_ics_export_uses_exact_23_and_25_hour_local_day_windows_and_preserves_repeated_fall_hour_instants`;
+- `CalendarEventCoreTest::test_private_ics_feed_keeps_both_instants_of_the_repeated_organization_local_hour`.
+
+To zamyka dodatkowy kodowy zakres eksportu ICS w A17 po zielonym CI. Nie zamyka całego A17 ani audytu CRM: nadal wymagane są pozostałe dowody CRM i niezależny odbiór operatora. CRM pozostaje **NIE WYDAWAĆ**.
