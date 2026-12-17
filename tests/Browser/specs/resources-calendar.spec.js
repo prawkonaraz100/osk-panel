@@ -2827,7 +2827,7 @@ test('calendar unassigned lesson queue exposes missing vehicle and saves assignm
   expect(providerCalls).toEqual([])
 })
 
-test('calendar unassigned queue atomically assigns one vehicle to multiple selected lessons', async ({ page }) => {
+test('calendar dispatch board assigns individual resources to selected lessons atomically', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'unassigned-bulk-assignment')
   const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
@@ -2855,11 +2855,13 @@ test('calendar unassigned queue atomically assigns one vehicle to multiple selec
   await expect(queue.getByTestId('unassigned-total')).toHaveText('2')
   await queue.locator('[data-testid="unassigned-lesson-card"]').nth(0).getByRole('checkbox').check()
   await queue.locator('[data-testid="unassigned-lesson-card"]').nth(1).getByRole('checkbox').check()
-  await queue.getByLabel('Wspólny pojazd').selectOption(fixture.vehicle.id)
+  for (const card of await queue.locator('[data-testid="unassigned-lesson-card"]').all()) {
+    await card.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  }
   page.on('dialog', dialog => dialog.accept())
 
   const assignment = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-assign', 'POST')
-  await queue.getByRole('button', { name: 'Przydziel zasoby (2/20)' }).click()
+  await queue.getByRole('button', { name: 'Zapisz przydziały (2/20)' }).click()
   const response = await assignment
   expect(response.status()).toBe(200)
   expect(response.request().headers()['idempotency-key']).toBeTruthy()
