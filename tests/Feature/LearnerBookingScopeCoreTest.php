@@ -1005,6 +1005,59 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame(1, DB::table('availability_slot_lifecycle_events')->where('availability_slot_id', $slot['id'])->where('event_type', 'booked')->count());
             $this->assertSame(1, DB::table('audit_logs')->where('entity_id', $slot['id'])->where('actor_kind', 'learner')->where('action', 'availability.slot.booked')->count());
             $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
+
+            // Exercise the reverse winner: an office booking owns the slot first,
+            // and the learner endpoint must not create a second booking binding.
+            $officeSlot = $slots->create($actor['session_id'], [
+                'instructor_id' => $course['instructor_id'],
+                'starts_at' => '2026-10-25T12:00:00+01:00',
+                'ends_at' => '2026-10-25T13:00:00+01:00',
+            ], (string) Str::uuid7());
+            $officePublication = $publish->publish(
+                $actor['session_id'], $officeSlot['id'], $categoryId, 1, (string) Str::uuid7(), (string) Str::uuid7(),
+            );
+
+            $first->beginTransaction();
+            $officeWinner = $slots->book(
+                $actor['session_id'], $officeSlot['id'], $course['student_id'],
+                (string) Str::uuid7(), '"v1"',
+            );
+            $this->assertSame('booked', $officeWinner['status']);
+            DB::setDefaultConnection('learner_race');
+            try {
+                app(LearnerBookingService::class)->book(
+                    $otherLearner['session_id'], $otherLearner['framework_id'], $otherStudent['id'],
+                    (string) $officePublication['id'], $officeSlot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+                $this->fail('Learner booking bypassed the office-held slot lock.');
+            } catch (QueryException $exception) {
+                $this->assertSame('55P03', (string) $exception->getCode());
+            }
+            DB::setDefaultConnection('pgsql');
+            $first->commit();
+
+            DB::setDefaultConnection('learner_race');
+            try {
+                app(LearnerBookingService::class)->book(
+                    $otherLearner['session_id'], $otherLearner['framework_id'], $otherStudent['id'],
+                    (string) $officePublication['id'], $officeSlot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
+                );
+                $this->fail('Learner booking overwrote the committed office booking.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertNotEmpty($exception->getMessage());
+            } finally {
+                DB::setDefaultConnection('pgsql');
+            }
+
+            $this->assertDatabaseHas('availability_slots', [
+                'id' => $officeSlot['id'], 'status' => 'booked', 'booked_student_id' => $course['student_id'], 'version' => 2,
+            ]);
+            $this->assertSame(0, DB::table('learner_booking_course_bindings')->where('availability_slot_id', $officeSlot['id'])->count());
+            $this->assertSame(2, DB::table('calendar_resource_claims')
+                ->where('claim_owner_kind', 'availability_slot_booking')
+                ->where('claim_owner_id', $officeSlot['id'])->count());
+            $this->assertSame(1, DB::table('availability_slot_lifecycle_events')
+                ->where('availability_slot_id', $officeSlot['id'])->where('event_type', 'booked')->count());
         } finally {
             DB::setDefaultConnection('pgsql');
             while (DB::transactionLevel() > 0) {
