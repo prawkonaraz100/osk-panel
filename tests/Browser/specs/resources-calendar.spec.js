@@ -1939,7 +1939,7 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
     vehicle_id: fixture.vehicle.id,
     location_id: fixture.location.id,
   })
-  expect(secondLesson.status).toBe(201)
+  expect(secondLesson).toMatchObject({ name: 'Mobilna jazda Jana', instructor_id: secondInstructor.id, status: 'planned' })
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/kalendarz?view=instructors')
