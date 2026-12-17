@@ -160,34 +160,35 @@ function activeCalendarDialog(): HTMLElement | null {
       && getComputedStyle(dialog).visibility !== 'hidden') ?? null
 }
 
-watch([drawerOpen, dailyPlanOpen, bulkRescheduleOpen], async ([drawer, dailyPlan, bulkReschedule], previous) => {
-  const wasOpen = previous?.some(Boolean) ?? false
-  const isOpen = drawer || dailyPlan || bulkReschedule
+watch(
+  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || Boolean(editingLesson.value),
+  async (isOpen, wasOpen) => {
+    if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
+      lastModalTrigger.value = document.activeElement
+    }
 
-  if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
-    lastModalTrigger.value = document.activeElement
-  }
+    await nextTick()
 
-  await nextTick()
+    if (isOpen) {
+      const dialog = activeCalendarDialog()
+      const firstField = dialog?.querySelector<HTMLElement>(
+        'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+      )
+      const firstAction = dialog?.querySelector<HTMLElement>(
+        'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      )
+      ;(firstField ?? firstAction ?? dialog)?.focus()
+      return
+    }
 
-  if (isOpen) {
-    const dialog = activeCalendarDialog()
-    const firstField = dialog?.querySelector<HTMLElement>(
-      'input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
-    )
-    const firstAction = dialog?.querySelector<HTMLElement>(
-      'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-    )
-    ;(firstField ?? firstAction ?? dialog)?.focus()
-    return
-  }
-
-  if (wasOpen) {
-    const trigger = lastModalTrigger.value
-    lastModalTrigger.value = null
-    if (trigger?.isConnected) trigger.focus()
-  }
-}, { flush: 'sync' })
+    if (wasOpen) {
+      const trigger = lastModalTrigger.value
+      lastModalTrigger.value = null
+      if (trigger?.isConnected) trigger.focus()
+    }
+  },
+  { flush: 'sync' },
+)
 
 onBeforeUnmount(() => {
   lastModalTrigger.value = null
@@ -773,7 +774,7 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   const dialog = activeCalendarDialog()
   if (dialog && event.key === 'Tab') {
     const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]):not([aria-label="Zamknij"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
     )).filter(control => control.getAttribute('aria-hidden') !== 'true' && control.getClientRects().length > 0)
     const first = controls[0]
     const last = controls[controls.length - 1]
@@ -794,6 +795,10 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (drawerOpen.value) closeDrawer()
     else if (dailyPlanOpen.value) dailyPlanOpen.value = false
+    else if (editingLesson.value) {
+      editingLesson.value = null
+      lessonDropTarget.value = null
+    }
     else if (exportOpen.value) exportOpen.value = false
     else if (availabilityOpen.value) availabilityOpen.value = false
     else if (subscriptionOpen.value) subscriptionOpen.value = false
