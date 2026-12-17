@@ -2442,7 +2442,7 @@ test('office compares instructor proposal availability before explicitly saving 
   for (const [instructorId, start, end] of [
     [fixture.instructor.id, '09:00', '11:00'],
     [secondInstructor.id, '12:00', '14:00'],
-  ] as const) {
+  ]) {
     await template.getByLabel('Instruktor grafiku').selectOption(instructorId)
     await template.getByRole('button', { name: 'Dodaj przedział' }).click()
     const interval = template.getByTestId('weekly-interval')
@@ -2471,8 +2471,8 @@ test('office compares instructor proposal availability before explicitly saving 
   await picker.getByLabel('Jan Instruktor').first().check()
   await picker.getByLabel('Jan Instruktor').nth(1).check()
 
-  const proposalResponses: import('@playwright/test').Response[] = []
-  const capturePreview = (response: import('@playwright/test').Response) => {
+  const proposalResponses = []
+  const capturePreview = response => {
     if (response.url().includes('/api/v1/calendar/driving-schedule-proposals/preview') && response.request().method() === 'POST') proposalResponses.push(response)
   }
   page.on('response', capturePreview)
