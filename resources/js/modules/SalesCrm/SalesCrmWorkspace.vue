@@ -1663,24 +1663,52 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             >
               Przypisz wybrane leady
             </button>
-            <div v-if="can('sales_lead_tasks.view') && can('sales_lead_tasks.manage')" class="bulk-follow-up-task">
-              <h3>Utwórz zadanie dla wybranych leadów</h3>
+            <div
+              v-if="can('sales_lead_tasks.view') && can('sales_lead_tasks.manage')"
+              class="bulk-follow-up-task"
+            >
+              <h3>
+                Utwórz zadanie dla wybranych leadów
+              </h3>
               <label>
                 Treść zadania
-                <input v-model="bulkTaskTitle" maxlength="160" :disabled="busy" placeholder="Np. Oddzwonić i potwierdzić zainteresowanie">
+                <input
+                  v-model="bulkTaskTitle"
+                  maxlength="160"
+                  :disabled="busy"
+                  placeholder="Np. Oddzwonić i potwierdzić zainteresowanie"
+                >
               </label>
               <label>
                 Termin kontaktu
-                <input v-model="bulkTaskDue" type="datetime-local" :disabled="busy">
+                <input
+                  v-model="bulkTaskDue"
+                  type="datetime-local"
+                  :disabled="busy"
+                >
               </label>
               <label>
                 Wykonawca
-                <select v-model="bulkTaskAssignee" :disabled="busy">
-                  <option value="">Wybierz pracownika</option>
-                  <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+                <select
+                  v-model="bulkTaskAssignee"
+                  :disabled="busy"
+                >
+                  <option value="">
+                    Wybierz pracownika
+                  </option>
+                  <option
+                    v-for="member in members"
+                    :key="member.id"
+                    :value="member.id"
+                  >
+                    {{ member.label }}
+                  </option>
                 </select>
               </label>
-              <p v-if="selectedLeadIds.length && bulkTaskEligibleCount !== selectedLeadIds.length" role="status">
+              <p
+                v-if="selectedLeadIds.length && bulkTaskEligibleCount !== selectedLeadIds.length"
+                role="status"
+              >
                 Zadanie można utworzyć tylko dla otwartych leadów. Wybrane zamknięte lub zapisane leady: {{ selectedLeadIds.length - bulkTaskEligibleCount }}.
               </p>
               <button
@@ -1691,11 +1719,18 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               >
                 Utwórz zadania dla wybranych
               </button>
-              <p v-if="bulkTaskResult" role="status">
+              <p
+                v-if="bulkTaskResult"
+                role="status"
+              >
                 Zapisano zadania: {{ bulkTaskResult.succeeded }} · Do ręcznej weryfikacji: {{ bulkTaskResult.failedNames.length }}
-                <span v-if="bulkTaskResult.failedNames.length"> · Sprawdź: {{ bulkTaskResult.failedNames.join(', ') }}</span>
+                <span v-if="bulkTaskResult.failedNames.length">
+                  · Sprawdź: {{ bulkTaskResult.failedNames.join(', ') }}
+                </span>
               </p>
-              <p class="hint">Każdy lead otrzymuje osobne zadanie z własnym kluczem idempotencji. Nie są wysyłane wiadomości ani przypomnienia; niepowodzenia nie są ponawiane automatycznie.</p>
+              <p class="hint">
+                Każdy lead otrzymuje osobne zadanie z własnym kluczem idempotencji. Nie są wysyłane wiadomości ani przypomnienia; niepowodzenia nie są ponawiane automatycznie.
+              </p>
             </div>
             <p
               v-if="bulkResult"
