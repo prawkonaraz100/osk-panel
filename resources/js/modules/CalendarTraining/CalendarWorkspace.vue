@@ -2371,7 +2371,11 @@ function handleError(caught: unknown): void {
           @saved="onBulkAssignmentSaved"
         />
 
-        <template v-else-if="view === 'instructors'">
+        <div
+          v-else-if="view === 'instructors'"
+          class="instructor-week-board"
+          data-testid="instructor-week-board"
+        >
           <section class="instructor-mobile-day" data-testid="instructor-mobile-day" aria-label="Mobilny plan dnia instruktora">
             <header class="instructor-mobile-day-header">
               <label>
@@ -2418,7 +2422,6 @@ function handleError(caught: unknown): void {
               <p>Możesz przejść do kolejnego dnia albo dodać jazdę w grafiku tygodniowym.</p>
             </div>
           </section>
-          <div class="instructor-week-board desktop-instructor-week-board" data-testid="instructor-week-board">
           <section
             v-for="person in instructorWeekColumns"
             :key="person.id"
@@ -2545,7 +2548,6 @@ function handleError(caught: unknown): void {
             </section>
           </section>
         </div>
-        </template>
 
         <section
           v-else
@@ -3996,6 +3998,15 @@ button.instructor-mobile-day-open { cursor: pointer; }
 
 @media (max-width: 760px) {
   .instructor-mobile-day { display: grid; gap: 10px; }
+  .instructor-week-board {
+    grid-auto-columns: initial;
+    grid-auto-flow: row;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
+  .instructor-week-board > .instructor-week-column { display: none; }
+}
   .desktop-instructor-week-board { display: none; }
 }
 </style>
