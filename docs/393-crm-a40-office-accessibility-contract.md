@@ -66,3 +66,9 @@ This is an interaction and information-accessibility contract, not a visual rede
 The calendar implementation must name each event with its type, OSK-local civil date and time, lifecycle status, and available resource context. When two events occupy the same local wall-clock minute on opposite sides of a DST fold, both visible event times and their accessible names include the corresponding UTC offset. The daily-plan table exposes a named table and explicit column-header scope.
 
 The browser regression runs with the device timezone set to `America/Los_Angeles` while the synthetic OSK uses `Europe/Warsaw`. It creates two non-overlapping instants that both display as 02:30 local time on the autumn transition date and verifies that the offsets remain distinguishable in the calendar and assistive-technology names. This is repository-owned automated evidence only; it does not replace independent manual screen-reader, contrast or real-operator review.
+
+## Implementation follow-up — keyboard lifecycle for lesson rescheduling
+
+The existing explicit “Edytuj / przesuń jazdę” action is the keyboard-equivalent path for optional drag-and-drop. The lesson editor now participates in the calendar modal lifecycle: after its authoritative read completes, focus moves to the first enabled field; the close button and all other enabled controls remain in the Tab sequence; Tab and Shift+Tab wrap within the dialog; Escape closes without issuing a write and returns focus to the exact invoking action. The editor dialog itself has a programmatic focus target while its data is loading.
+
+The Chromium regression opens the editor from the instructor week planner using Enter, verifies initial field focus, both ends of the focus loop, Escape without a PATCH, and trigger restoration. Existing If-Match reschedule tests remain unchanged. This automated evidence does not replace independent manual screen-reader, contrast or real-operator review; A40 is not fully closed.
