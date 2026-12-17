@@ -420,3 +420,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/UnassignedLessonsQueue.vue provides bounded multi-select, per-lesson instructor/vehicle selectors and one confirmation; CalendarWorkspace.vue refreshes the projection after success
     acceptance_test: CalendarBulkRescheduleTest verifies distinct instructor/vehicle assignments per lesson, idempotency and stale-version rollback; resources-calendar.spec.js assigns per-row resources in Chromium
     status: IMPLEMENTED
+
+  - evidence: docs/285-calendar-mobile-instructor-day-agenda.md
+    requirement: on mobile widths, office staff can operate a single instructor's day agenda with touch-sized day navigation, daily workload summary, lesson details and planned-lesson editing while desktop retains the multi-instructor weekly board
+    domain_data: existing authorized calendar event projections and existing instructor resource projections; no new persistence
+    api_use_case: existing calendar.events.list + existing training_sessions.get/update
+    permission: existing calendar.view and training_sessions.view/edit with canonical organization/own/assigned scopes; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue mobile instructor day agenda uses the same filtered instructorWeekColumns and event projection as desktop
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js mobile instructor day agenda filters instructor, navigates days, opens lesson details and verifies no page overflow at 390px
+    status: IMPLEMENTED
