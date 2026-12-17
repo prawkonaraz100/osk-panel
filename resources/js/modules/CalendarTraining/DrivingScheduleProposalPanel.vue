@@ -10,7 +10,7 @@ type Course = { id: string; driving_category_code: string; training_type: string
 type Conflict = { resource: string; starts_at: string; ends_at: string }
 type Candidate = { id: string; starts_at: string; ends_at: string; available: boolean; conflicts: Conflict[] }
 type Preview = { proposal_token: string; candidates: Candidate[]; available_count: number; conflict_count: number; expires_in_seconds: number }
-type InstructorComparison = { instructor: Instructor; preview: Preview | null; error: string }
+type ProposalCombination = { instructor: Instructor; vehicle: Vehicle | null; preview: Preview | null; error: string }
 
 const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null; organizationTimezone: string }>()
 const emit = defineEmits<{ accepted: [] }>()
@@ -36,17 +36,18 @@ const error = ref('')
 const notice = ref('')
 const comparisonMode = ref(false)
 const comparisonInstructorIds = ref<string[]>([])
-const comparisons = ref<InstructorComparison[]>([])
-const selectedComparisonInstructorId = ref('')
+const comparisonVehicleIds = ref<string[]>([])
+const comparisons = ref<ProposalCombination[]>([])
+const selectedComparisonKey = ref('')
 const comparing = ref(false)
 
 const activeCourses = computed(() => courses.value.filter(course => !course.completed_at && !course.interrupted_at && !course.cancelled_at))
-watch([courseId, from, to, duration, step, vehicleId, locationId], () => {
+watch([courseId, from, to, duration, step, locationId], () => {
   if (!preview.value && comparisons.value.length === 0) return
   preview.value = null
   selectedIds.value = []
   comparisons.value = []
-  selectedComparisonInstructorId.value = ''
+  selectedComparisonKey.value = ''
 })
 
 function todayInZone(timezone: string): string {
@@ -100,7 +101,7 @@ watch(() => props.initialStudentId, (value) => {
   })
 }, { immediate: true })
 
-function proposalPayload(instructor: Instructor) {
+function proposalPayload(instructor: Instructor, selectedVehicleId: string | null = vehicleId.value || null) {
   return {
     course_enrollment_id: courseId.value,
     instructor_id: instructor.id,
@@ -108,7 +109,7 @@ function proposalPayload(instructor: Instructor) {
     to: to.value,
     duration_minutes: duration.value,
     step_minutes: step.value,
-    vehicle_id: vehicleId.value || null,
+    vehicle_id: selectedVehicleId,
     location_id: locationId.value || null,
   }
 }
@@ -147,6 +148,16 @@ function toggleComparisonInstructor(id: string, checked: boolean): void {
   if (checked && !comparisonInstructorIds.value.includes(id)) comparisonInstructorIds.value = [...comparisonInstructorIds.value, id]
   else if (!checked) comparisonInstructorIds.value = comparisonInstructorIds.value.filter(value => value !== id)
 }
+function toggleComparisonVehicle(id: string, checked: boolean): void {
+  if (checked && !comparisonVehicleIds.value.includes(id)) comparisonVehicleIds.value = [...comparisonVehicleIds.value, id]
+  else if (!checked) comparisonVehicleIds.value = comparisonVehicleIds.value.filter(value => value !== id)
+}
+function invalidateForVehicleChange(): void {
+  preview.value = null
+  selectedIds.value = []
+  comparisons.value = []
+  selectedComparisonKey.value = ''
+}
 async function compareInstructors(): Promise<void> {
   if (busy.value || comparing.value || loadingCourses.value) return
   error.value = ''
@@ -161,36 +172,46 @@ async function compareInstructors(): Promise<void> {
     error.value = 'Wybierz od 2 do 8 aktywnych instruktorów do porównania.'
     return
   }
+  const selectedVehicles = comparisonVehicleIds.value.length > 0
+    ? props.vehicles.filter(item => comparisonVehicleIds.value.includes(item.id) && !item.archived_at)
+    : [props.vehicles.find(item => item.id === vehicleId.value && !item.archived_at) ?? null]
+  if (selectedVehicles.length > 4 || selected.length * selectedVehicles.length > 16) {
+    error.value = 'Porównanie może obejmować maksymalnie 16 kombinacji (do 8 instruktorów i 4 pojazdów).'
+    return
+  }
   comparing.value = true
   try {
-    comparisons.value = await Promise.all(selected.map(async instructor => {
+    const combinations = selected.flatMap(instructor => selectedVehicles.map(vehicle => ({ instructor, vehicle })))
+    comparisons.value = await Promise.all(combinations.map(async ({ instructor, vehicle }) => {
       try {
         const { data } = await api<Preview>('/api/v1/calendar/driving-schedule-proposals/preview', {
           method: 'POST',
-          body: JSON.stringify(proposalPayload(instructor)),
+          body: JSON.stringify(proposalPayload(instructor, vehicle?.id ?? null)),
         })
-        return { instructor, preview: data, error: '' }
+        return { instructor, vehicle, preview: data, error: '' }
       } catch (cause) {
         const message = cause instanceof ApiError ? Object.values(cause.fields).flat()[0] ?? cause.message : 'Nie udało się sprawdzić dostępności.'
-        return { instructor, preview: null, error: message }
+        return { instructor, vehicle, preview: null, error: message }
       }
     }))
     comparisons.value.sort((left, right) => (right.preview?.available_count ?? -1) - (left.preview?.available_count ?? -1)
       || (left.preview?.conflict_count ?? Number.MAX_SAFE_INTEGER) - (right.preview?.conflict_count ?? Number.MAX_SAFE_INTEGER)
-      || (left.instructor.first_name + ' ' + left.instructor.last_name).localeCompare(right.instructor.first_name + ' ' + right.instructor.last_name, 'pl'))
-    notice.value = 'Porównanie jest tymczasowe. Nie utworzono jazd ani rezerwacji; wybierz instruktora, aby przejrzeć jego terminy.'
+      || (left.instructor.first_name + ' ' + left.instructor.last_name).localeCompare(right.instructor.first_name + ' ' + right.instructor.last_name, 'pl')
+      || (left.vehicle?.registration_number ?? '').localeCompare(right.vehicle?.registration_number ?? '', 'pl'))
+    notice.value = 'Porównanie jest tymczasowe. Nie utworzono jazd ani rezerwacji; wybierz jedną kombinację instruktora i pojazdu, aby przejrzeć jej terminy.'
   } finally {
     comparing.value = false
   }
 }
-function chooseComparedInstructor(result: InstructorComparison): void {
+function chooseComparedCombination(result: ProposalCombination): void {
   if (!result.preview) return
   instructorId.value = result.instructor.id
-  selectedComparisonInstructorId.value = result.instructor.id
+  vehicleId.value = result.vehicle?.id ?? ''
+  selectedComparisonKey.value = result.instructor.id + ':' + (result.vehicle?.id ?? 'none')
   preview.value = result.preview
   selectedIds.value = defaultCandidateIds(result.preview)
   error.value = ''
-  notice.value = 'Wybrano instruktora. Zaznacz terminy i jawnie zatwierdź ich zapis.'
+  notice.value = 'Wybrano kombinację. Zaznacz terminy i jawnie zatwierdź ich zapis.'
 }
 async function generatePreview(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
@@ -397,6 +418,7 @@ async function accept(): Promise<void> {
         <select
           v-model="vehicleId"
           :disabled="busy"
+          @change="invalidateForVehicleChange"
         >
           <option value="">Bez pojazdu</option>
           <option
@@ -454,13 +476,21 @@ async function accept(): Promise<void> {
           {{ item.first_name }} {{ item.last_name }}
         </label>
       </div>
+      <fieldset class="comparison-vehicle-picker">
+        <legend>Pojazdy do porównania (opcjonalnie)</legend>
+        <p>Bez zaznaczenia użyty zostanie pojazd z głównego formularza albo brak pojazdu.</p>
+        <label v-for="item in props.vehicles.filter(resource => !resource.archived_at)" :key="item.id">
+          <input type="checkbox" :checked="comparisonVehicleIds.includes(item.id)" :disabled="busy || comparing" @change="toggleComparisonVehicle(item.id, ($event.target as HTMLInputElement).checked)">
+          {{ item.make }} {{ item.model }} · {{ item.registration_number }}
+        </label>
+      </fieldset>
       <button
         class="button primary"
         type="button"
-        :disabled="busy || comparing || loadingCourses || !courseId || comparisonInstructorIds.length < 2 || comparisonInstructorIds.length > 8"
+        :disabled="busy || comparing || loadingCourses || !courseId || comparisonInstructorIds.length < 2 || comparisonInstructorIds.length > 8 || comparisonVehicleIds.length > 4 || comparisonInstructorIds.length * Math.max(1, comparisonVehicleIds.length) > 16"
         @click="compareInstructors"
       >
-        {{ comparing ? 'Porównywanie dostępności…' : 'Porównaj wybranych instruktorów' }}
+        {{ comparing ? 'Porównywanie dostępności…' : 'Porównaj kombinacje zasobów' }}
       </button>
     </section>
 
@@ -470,16 +500,16 @@ async function accept(): Promise<void> {
       data-testid="proposal-instructor-comparison"
       aria-live="polite"
     >
-      <h3>Porównanie dostępności instruktorów</h3>
-      <p>Wyniki są posortowane według liczby wolnych propozycji. Wybierz jednego instruktora, aby przejrzeć i zapisać tylko jego terminy.</p>
+      <h3>Porównanie dostępności kombinacji</h3>
+      <p>Wyniki są posortowane według liczby wolnych propozycji. Wybierz jedną parę instruktora i pojazdu, aby przejrzeć i zapisać wyłącznie jej terminy.</p>
       <article
         v-for="result in comparisons"
-        :key="result.instructor.id"
+        :key="result.instructor.id + ':' + (result.vehicle?.id ?? 'none')"
         class="comparison-result"
-        :class="{ selected: selectedComparisonInstructorId === result.instructor.id }"
+        :class="{ selected: selectedComparisonKey === result.instructor.id + ':' + (result.vehicle?.id ?? 'none') }"
       >
         <div>
-          <strong>{{ result.instructor.first_name }} {{ result.instructor.last_name }}</strong>
+          <strong>{{ result.instructor.first_name }} {{ result.instructor.last_name }} · {{ result.vehicle ? result.vehicle.make + ' ' + result.vehicle.model + ' · ' + result.vehicle.registration_number : 'Bez pojazdu' }}</strong>
           <p v-if="result.preview">
             {{ result.preview.available_count }} wolnych · {{ result.preview.conflict_count }} konfliktowych
             <span v-if="result.preview.candidates.some(item => item.available)">
@@ -497,9 +527,9 @@ async function accept(): Promise<void> {
           class="button"
           type="button"
           :disabled="!result.preview || busy || comparing"
-          @click="chooseComparedInstructor(result)"
+          @click="chooseComparedCombination(result)"
         >
-          {{ selectedComparisonInstructorId === result.instructor.id ? 'Wybrany instruktor' : 'Użyj tego instruktora' }}
+          {{ selectedComparisonKey === result.instructor.id + ':' + (result.vehicle?.id ?? 'none') ? 'Wybrana kombinacja' : 'Użyj tej kombinacji' }}
         </button>
       </article>
     </section>
@@ -580,6 +610,11 @@ async function accept(): Promise<void> {
 .comparison-picker,.comparison-results{display:grid;gap:10px;padding:12px;border:1px solid #e5e7eb;border-radius:10px}
 .comparison-picker>p,.comparison-results>p{margin:0}
 .comparison-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.comparison-vehicle-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;border:1px solid #e5e7eb;border-radius:8px;padding:10px}
+.comparison-vehicle-picker legend{font-size:12px;font-weight:700;color:#4b5563}
+.comparison-vehicle-picker p{grid-column:1/-1}
+.comparison-vehicle-picker label{display:flex;align-items:center;gap:8px;font-size:12px}
+.comparison-vehicle-picker input{width:16px;min-height:16px}
 .comparison-options label{display:flex;align-items:center;gap:8px;font-size:12px}
 .comparison-results h3{margin:0;font-size:15px}
 .comparison-result{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid #e5e7eb;border-radius:8px}
