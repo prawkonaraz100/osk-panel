@@ -659,7 +659,7 @@ final class UploadAssetRuntimeTest extends TestCase
     }
 
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
-     *  @return array{upload_id:string,reservation_key:string,final_key:string,hash:string}
+     * @return array{upload_id:string,reservation_key:string,final_key:string,hash:string}
      */
     private function reserveStaffPhoto(array $actor, string $filename, string $bytes): array
     {
