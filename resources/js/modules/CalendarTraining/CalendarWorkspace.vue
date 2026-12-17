@@ -124,6 +124,10 @@ const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const bulkRescheduleOpen = ref(false)
+const bulkCompletionSelection = ref<string[]>([])
+const bulkCompletionAttendance = ref<Record<string, 'present' | 'absent' | ''>>({})
+const bulkCompletionConfirmOpen = ref(false)
+const bulkCompletionBusy = ref(false)
 const dailyPlanDate = ref('')
 const lastModalTrigger = ref<HTMLElement | null>(null)
 const exportBusy = ref(false)
@@ -146,6 +150,45 @@ function onBulkRescheduleSaved(count: number): void {
 function onBulkAssignmentSaved(count: number): void {
   notice.value = `Zbiorczo przydzielono zasoby do ${count} jazd. Grafik został odświeżony.`
   loadEvents()
+}
+
+const selectedBulkCompletionLessons = computed(() => dispatchPlannedLessons.value
+  .filter(item => bulkCompletionSelection.value.includes(item.source_id)))
+const canConfirmBulkCompletion = computed(() => selectedBulkCompletionLessons.value.length >= 2
+  && selectedBulkCompletionLessons.value.length <= 20
+  && selectedBulkCompletionLessons.value.every(item => bulkCompletionAttendance.value[item.source_id] === 'present'
+    || bulkCompletionAttendance.value[item.source_id] === 'absent'))
+
+function clearBulkCompletionSelection(): void {
+  bulkCompletionSelection.value = []
+  bulkCompletionAttendance.value = {}
+  bulkCompletionConfirmOpen.value = false
+}
+
+async function completeBulkLessons(): Promise<void> {
+  if (!canConfirmBulkCompletion.value || bulkCompletionBusy.value) return
+  bulkCompletionBusy.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const updates = selectedBulkCompletionLessons.value.map(item => ({
+      training_session_id: item.source_id,
+      version: item.version,
+      attendance_status: bulkCompletionAttendance.value[item.source_id],
+    }))
+    const { data } = await api<{ count: number; completed: CalendarItem[] }>('/api/v1/calendar/driving-lessons/bulk-complete', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({ updates }),
+    })
+    clearBulkCompletionSelection()
+    notice.value = `Zakończono ${data.count} jazdy. Obecność, naliczenie godzin i zwolnienie zasobów zapisano atomowo.`
+    await loadEvents()
+  } catch (caught: unknown) {
+    handleError(caught)
+  } finally {
+    bulkCompletionBusy.value = false
+  }
 }
 
 function openInstructorAvailability(instructorId: string, section: 'weekly' | 'absence'): void {
@@ -766,6 +809,8 @@ watch(
   syncCalendarStateToUrl,
   { deep: true },
 )
+
+watch(() => dateKey(cursor.value), clearBulkCompletionSelection)
 
 async function loadEvents(): Promise<void> {
   const requestSequence = ++eventLoadSequence
@@ -2234,6 +2279,72 @@ function handleError(caught: unknown): void {
               <span>Bez pojazdu</span>
             </div>
           </header>
+          <section
+            v-if="dispatchPlannedLessons.length"
+            class="dispatch-bulk-completion"
+            data-testid="dispatch-bulk-completion"
+            aria-labelledby="dispatch-bulk-completion-heading"
+          >
+            <header>
+              <h3 id="dispatch-bulk-completion-heading">Zakończ wiele jazd</h3>
+              <span>{{ dispatchPlannedLessons.length }} zaplanowanych jazd</span>
+            </header>
+            <p>Wybierz od 2 do 20 jazd i jawnie potwierdź obecność lub nieobecność kursanta dla każdej z nich. Tylko obecność nalicza godziny szkolenia.</p>
+            <div class="dispatch-bulk-completion-list">
+              <div
+                v-for="item in dispatchPlannedLessons"
+                :key="'bulk-complete-' + item.source_id"
+                class="dispatch-bulk-completion-row"
+                data-testid="dispatch-bulk-completion-row"
+                :data-lesson-id="item.source_id"
+              >
+                <label>
+                  <input
+                    v-model="bulkCompletionSelection"
+                    type="checkbox"
+                    :value="item.source_id"
+                    :disabled="bulkCompletionBusy || (!bulkCompletionSelection.includes(item.source_id) && bulkCompletionSelection.length >= 20)"
+                  >
+                  <span>{{ eventMeta(item) }} · {{ eventLabel(item) }} <small>{{ eventDetails(item) }}</small></span>
+                </label>
+                <label>
+                  Obecność
+                  <select
+                    v-model="bulkCompletionAttendance[item.source_id]"
+                    :aria-label="'Obecność dla jazdy: ' + eventLabel(item)"
+                    :disabled="bulkCompletionBusy || !bulkCompletionSelection.includes(item.source_id)"
+                  >
+                    <option value="">Wybierz</option>
+                    <option value="present">Obecny</option>
+                    <option value="absent">Nieobecny</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="dispatch-bulk-completion-actions">
+              <span aria-live="polite">Zaznaczono {{ selectedBulkCompletionLessons.length }} / 20</span>
+              <button
+                type="button"
+                class="dispatch-edit"
+                :disabled="!canConfirmBulkCompletion || bulkCompletionBusy"
+                @click="bulkCompletionConfirmOpen = true"
+              >
+                Sprawdź i potwierdź zakończenie
+              </button>
+              <div
+                v-if="bulkCompletionConfirmOpen"
+                class="dispatch-bulk-completion-confirm"
+                role="group"
+                aria-label="Potwierdzenie zbiorczego zakończenia jazd"
+              >
+                <p>Potwierdzasz zakończenie {{ selectedBulkCompletionLessons.length }} jazd. Zapis obejmie obecność, formalne godziny dla obecnych kursantów, historię audytową i zwolnienie zasobów. Operacja jest atomowa — błąd jednej jazdy wycofa całą grupę.</p>
+                <button type="button" :disabled="bulkCompletionBusy" @click="clearBulkCompletionSelection">Anuluj</button>
+                <button type="button" class="button primary" :disabled="!canConfirmBulkCompletion || bulkCompletionBusy" @click="completeBulkLessons">
+                  {{ bulkCompletionBusy ? 'Zapisywanie…' : 'Potwierdź zakończenie ' + selectedBulkCompletionLessons.length + ' jazd' }}
+                </button>
+              </div>
+            </div>
+          </section>
           <section
             v-if="dispatchUnassigned.length"
             class="dispatch-unassigned"
@@ -4027,14 +4138,16 @@ button.instructor-mobile-day-open { cursor: pointer; }
 }
 
 .dispatch-unassigned,
-.dispatch-resource-group {
+.dispatch-resource-group,
+.dispatch-bulk-completion {
   display: grid;
   gap: 10px;
   min-width: 0;
 }
 
 .dispatch-unassigned > header,
-.dispatch-resource-group > h3 {
+.dispatch-resource-group > h3,
+.dispatch-bulk-completion > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4048,6 +4161,39 @@ button.instructor-mobile-day-open { cursor: pointer; }
   font-size: 12px;
   font-weight: 700;
 }
+
+.dispatch-bulk-completion {
+  padding: 12px;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.dispatch-bulk-completion > p,
+.dispatch-bulk-completion-confirm p {
+  margin: 0;
+  color: #475569;
+  font-size: 13px;
+}
+
+.dispatch-bulk-completion-list { display: grid; gap: 8px; }
+.dispatch-bulk-completion-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 190px);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+.dispatch-bulk-completion-row > label:first-child { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.dispatch-bulk-completion-row small { display: block; color: #64748b; }
+.dispatch-bulk-completion-row > label:last-child { display: grid; gap: 4px; font-size: 12px; }
+.dispatch-bulk-completion-actions,
+.dispatch-bulk-completion-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.dispatch-bulk-completion-confirm { width: 100%; padding: 12px; border: 1px solid #dbe3ec; border-radius: 10px; background: #f8fafc; }
+.dispatch-bulk-completion-confirm p { flex-basis: 100%; }
+.dispatch-bulk-completion-row input,
+.dispatch-bulk-completion-row select { min-width: 0; }
 
 .dispatch-resource-columns {
   display: grid;
@@ -4161,6 +4307,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
   .dispatch-resource-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .dispatch-bulk-completion-row { grid-template-columns: minmax(0, 1fr); }
 }
 
 .instructor-week-column {
