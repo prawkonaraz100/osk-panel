@@ -113,6 +113,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
+const mobileInstructorId = ref('')
 const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
@@ -478,6 +479,24 @@ const selectedStudentLabel = computed(() => {
   return student ? `${student.first_name} ${student.last_name}` : ''
 })
 
+const mobileInstructorOptions = computed(() => instructorWeekColumns.value)
+const mobileInstructorDayItems = computed(() => dayEvents.value
+  .filter((item) => item.instructor_id === mobileInstructorId.value)
+  .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const mobileInstructorDayWorkload = computed(() => summarizeResourceWeek(mobileInstructorDayItems.value))
+const mobileInstructorDayLabel = computed(() => new Intl.DateTimeFormat('pl-PL', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+}).format(new Date(`${dateKey(cursor.value)}T12:00:00Z`)))
+
+watch(selectedStaff, (ids) => {
+  if (!ids.includes(mobileInstructorId.value)) mobileInstructorId.value = ids[0] ?? ''
+}, { deep: true })
+
+function navigateInstructorMobileDay(direction: -1 | 1): void {
+  cursor.value = addDays(cursor.value, direction)
+  void loadEvents()
+}
+
 function vehicleStartTime(date: Date, vehicleId: string): string | null {
   const dayKey = dateKey(date)
   const occupied = (allEventIndexes.value.byDate.get(dayKey) ?? []).filter((item) => item.vehicle_id === vehicleId && ['scheduled', 'planned', 'booked', 'booked_unformalized'].includes(item.status)).map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
@@ -607,6 +626,8 @@ function applyInitialSelections(): void {
   selectedLocations.value = locationIds === null
     ? activeLocations.value.map((item) => item.id)
     : activeLocations.value.filter((item) => locationIds.includes(item.id)).map((item) => item.id)
+
+  mobileInstructorId.value = selectedStaff.value[0] ?? ''
 
   const requestedTypes = query.get('types')
   if (requestedTypes !== null) {
@@ -2356,6 +2377,129 @@ function handleError(caught: unknown): void {
           data-testid="instructor-week-board"
         >
           <section
+            class="instructor-mobile-day"
+            data-testid="instructor-mobile-day"
+            aria-label="Mobilny plan dnia instruktora"
+          >
+            <header class="instructor-mobile-day-header">
+              <label>
+                Instruktor dnia
+                <select
+                  v-model="mobileInstructorId"
+                  aria-label="Instruktor dnia"
+                  :disabled="mobileInstructorOptions.length === 0"
+                >
+                  <option
+                    v-for="person in mobileInstructorOptions"
+                    :key="person.id"
+                    :value="person.id"
+                  >
+                    {{ person.first_name }} {{ person.last_name }}
+                  </option>
+                </select>
+              </label>
+              <div class="instructor-mobile-day-navigation">
+                <button
+                  type="button"
+                  aria-label="Poprzedni dzień"
+                  @click="navigateInstructorMobileDay(-1)"
+                >
+                  ‹
+                </button>
+                <strong>{{ mobileInstructorDayLabel }}</strong>
+                <button
+                  type="button"
+                  aria-label="Następny dzień"
+                  @click="navigateInstructorMobileDay(1)"
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  class="instructor-mobile-today"
+                  @click="goToday"
+                >
+                  Dzisiaj
+                </button>
+              </div>
+            </header>
+            <div
+              class="instructor-mobile-day-metrics"
+              aria-live="polite"
+            >
+              <div>
+                <strong>{{ mobileInstructorDayWorkload.total }}</strong>
+                <span>Jazdy</span>
+              </div>
+              <div>
+                <strong>{{ mobileInstructorDayWorkload.planned }}</strong>
+                <span>Zaplanowane</span>
+              </div>
+              <div>
+                <strong>{{ mobileInstructorDayWorkload.completed }}</strong>
+                <span>Zakończone</span>
+              </div>
+              <div>
+                <strong>{{ formatResourceWorkloadMinutes(mobileInstructorDayWorkload.minutes) }}</strong>
+                <span>Czas pracy</span>
+              </div>
+            </div>
+            <div
+              v-if="!mobileInstructorId"
+              class="calendar-state"
+            >
+              Wybierz instruktora, aby zobaczyć jego plan dnia.
+            </div>
+            <div
+              v-else-if="mobileInstructorDayItems.length"
+              class="instructor-mobile-day-list"
+            >
+              <article
+                v-for="item in mobileInstructorDayItems"
+                :key="`${item.source_kind}-${item.source_id}`"
+                class="instructor-mobile-day-item"
+                :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  class="instructor-mobile-day-open"
+                  @click="openLesson(item)"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </button>
+                <div
+                  v-else
+                  class="instructor-mobile-day-open"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
+                <button
+                  v-if="isFormalLesson(item) && item.status === 'planned'"
+                  type="button"
+                  class="instructor-mobile-day-edit"
+                  :aria-label="'Edytuj jazdę: ' + eventLabel(item)"
+                  @click="openLessonEditor(item)"
+                >
+                  Edytuj jazdę
+                </button>
+              </article>
+            </div>
+            <div
+              v-else
+              class="instructor-mobile-day-empty"
+              role="status"
+            >
+              <strong>Brak jazd w tym dniu.</strong>
+              <p>Możesz przejść do kolejnego dnia albo dodać jazdę w grafiku tygodniowym.</p>
+            </div>
+          </section>
+          <section
             v-for="person in instructorWeekColumns"
             :key="person.id"
             class="instructor-week-column"
@@ -3377,6 +3521,29 @@ function handleError(caught: unknown): void {
   overscroll-behavior-inline: contain;
 }
 
+
+.instructor-mobile-day { display: none; }
+.instructor-mobile-day-header { display: grid; gap: 10px; padding: 12px; border: 1px solid #dfe3e8; border-radius: 12px; background: #fff; }
+.instructor-mobile-day-header > label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; }
+.instructor-mobile-day-header select { min-height: 44px; width: 100%; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; }
+.instructor-mobile-day-navigation { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.instructor-mobile-day-navigation strong { flex: 1; text-align: center; text-transform: capitalize; font-size: 13px; }
+.instructor-mobile-day-navigation button { min-width: 44px; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; font-size: 18px; }
+.instructor-mobile-day-navigation .instructor-mobile-today { padding: 0 10px; font-size: 12px; }
+.instructor-mobile-day-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.instructor-mobile-day-metrics > div { display: grid; gap: 3px; min-width: 0; padding: 9px 7px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; text-align: center; }
+.instructor-mobile-day-metrics strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.instructor-mobile-day-metrics span { color: #64748b; font-size: 10px; }
+.instructor-mobile-day-list { display: grid; gap: 8px; }
+.instructor-mobile-day-item { display: grid; gap: 8px; padding: 12px; border: 1px solid #dfe3e8; border-left: 4px solid #d3a51f; border-radius: 10px; background: #fff; }
+.instructor-mobile-day-open { display: grid; gap: 5px; width: 100%; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+button.instructor-mobile-day-open { cursor: pointer; }
+.instructor-mobile-day-open span, .instructor-mobile-day-open small { color: #64748b; font-size: 12px; }
+.instructor-mobile-day-open strong { font-size: 14px; }
+.instructor-mobile-day-edit { min-height: 44px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; font: inherit; font-weight: 700; }
+.instructor-mobile-day-empty { padding: 24px 12px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #fff; text-align: center; }
+.instructor-mobile-day-empty p { margin: 6px 0 0; color: #64748b; font-size: 12px; }
+
 .instructor-week-column {
   min-width: 250px;
   border: 1px solid #e5e7eb;
@@ -3905,4 +4072,16 @@ function handleError(caught: unknown): void {
 }
 @media print { .calendar-sidebar,.page-header .availability-actions,.calendar-toolbar .period-nav,.calendar-toolbar .view-switch,.calendar-search,.calendar-status-filter,.quick-lesson { display:none !important; } .calendar-workspace{max-width:none;padding:0}.calendar-layout{display:block}.calendar-card{border:0;box-shadow:none}.calendar-workspace *{break-inside:avoid} }
 @media print { .calendar-workspace > :not(.daily-plan-print) { display:none !important; } .calendar-workspace > .daily-plan-print { display:block !important; position:static; width:100%; padding:0; background:#fff; color:#111827; } .daily-plan-actions { display:none !important; } .daily-plan-table { font-size:9px; } .daily-plan-table th,.daily-plan-table td { padding:5px; } @page { size:A4 landscape; margin:12mm; } }
+
+@media (max-width: 760px) {
+  .instructor-mobile-day { display: grid; gap: 10px; }
+  .instructor-week-board {
+    grid-auto-columns: initial;
+    grid-auto-flow: row;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
+  .instructor-week-board > .instructor-week-column { display: none; }
+}
 </style>

@@ -1925,6 +1925,47 @@ test('instructor weekly planner overlays saved working hours and absences for ea
   await expect(absenceEditor.getByLabel('Instruktor nieobecności')).toHaveValue(fixture.instructor.id)
 })
 
+test('mobile instructor day agenda filters by instructor and supports touch navigation and lesson details', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'mobile-instructor-day-agenda')
+  const secondInstructor = await createInstructor(page, fixture.location, 'mobile-second-instructor')
+  const secondStudent = await createStudentCourse(page, secondInstructor, 'Drugi')
+  await page.goto('/kalendarz')
+  await createLesson(page, fixture, 'Mobilna jazda Anny', '10:00')
+  const secondLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: secondStudent.courseId,
+    name: 'Mobilna jazda Jana',
+    starts_at: '2026-09-15T12:00:00+02:00',
+    ends_at: '2026-09-15T13:00:00+02:00',
+    instructor_id: secondInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  expect(secondLesson).toMatchObject({ name: 'Mobilna jazda Jana', instructor_id: secondInstructor.id, status: 'planned' })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/kalendarz?view=instructors')
+  const mobile = page.getByTestId('instructor-mobile-day')
+  await expect(mobile).toBeVisible()
+  const instructor = mobile.getByLabel('Instruktor dnia')
+  await expect(instructor).toHaveValue(fixture.instructor.id)
+  await expect(mobile).toContainText('Mobilna jazda Anny')
+  await expect(mobile).not.toContainText('Mobilna jazda Jana')
+  await expect(mobile.getByText('1', { exact: true }).first()).toBeVisible()
+
+  await instructor.selectOption(secondInstructor.id)
+  await expect(mobile).toContainText('Mobilna jazda Jana')
+  await expect(mobile).not.toContainText('Mobilna jazda Anny')
+
+  await mobile.getByRole('button', { name: 'Poprzedni dzień' }).click()
+  await expect(mobile.getByRole('status')).toContainText('Brak jazd w tym dniu')
+  await mobile.getByRole('button', { name: 'Następny dzień' }).click()
+  await expect(mobile).toContainText('Mobilna jazda Jana')
+
+  await mobile.locator('.instructor-mobile-day-item').filter({ hasText: 'Mobilna jazda Jana' }).locator('button.instructor-mobile-day-open').click()
+  await expect(page.getByRole('dialog', { name: /Mobilna jazda Jana/ })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
 test('instructor planner drag-reschedules a planned lesson with versioned conflict validation and copies without history', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-drag-edit-copy')
   const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia', '10:00')
