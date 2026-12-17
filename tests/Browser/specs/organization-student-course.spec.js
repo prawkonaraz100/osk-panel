@@ -1107,3 +1107,78 @@ test('A07 keeps requirement context and cancel-restore retries isolated to the s
   expect(persistedCourses.find(course => course.id === courseAData.id)).toMatchObject({ student_id: studentId, version: 4, cancelled_at: null })
   expect(persistedCourses.find(course => course.id === courseBData.id)).toMatchObject({ student_id: studentId, version: 1, cancelled_at: null })
 })
+
+test('A07 creates a fresh course enrollment from a cancelled course without copying course evidence', async ({ page }) => {
+  await registerOwner(page, 'a07-new-course-retry')
+  const instructor = await instructorFixture(page, 'a07-new-course-retry')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'A07Ponowienie')
+  const studentCreated = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await studentCreated).status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-A07-OLD-PKK-2041')
+  const oldCourseResponse = responseFor(page, '/api/v1/students/' + studentId + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const oldCourse = await oldCourseResponse
+  expect(oldCourse.status()).toBe(201)
+  const oldCourseData = await oldCourse.json()
+
+  const oldRow = page.locator('[data-course-enrollment-id="' + oldCourseData.id + '"]')
+  page.once('dialog', prompt => prompt.accept('Anulowanie przed rozpoczęciem nowego enrollmentu'))
+  const cancelledResponse = responseFor(page, '/api/v1/course-enrollments/' + oldCourseData.id + '/cancel', 'POST')
+  await oldRow.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  const cancelled = await cancelledResponse
+  expect(cancelled.status()).toBe(200)
+  expect(await cancelled.json()).toMatchObject({ id: oldCourseData.id, version: 2 })
+
+  await oldRow.getByTestId('retry-course-as-new').click()
+  await expect(page.getByTestId('new-course-retry-notice')).toContainText('Tworzysz nowy kurs dla tej samej osoby')
+  await expect(dialog.getByLabel(/^PKK \*/)).toHaveValue('')
+  await expect(dialog.getByLabel(/^Godzin teorii/)).toHaveValue('0')
+  await expect(dialog.getByLabel(/^Godzin praktyki/)).toHaveValue('0')
+  await expect(dialog.getByLabel('Kategoria *')).toHaveValue('B')
+  await expect(dialog.getByLabel('Instruktor *')).toHaveValue(instructor)
+
+  const newPkk = 'BROWSER-A07-NEW-PKK-2042'
+  await dialog.getByLabel(/^PKK \*/).fill(newPkk)
+  await dialog.getByLabel('Data i godzina rozpoczęcia *').fill('2026-09-14T10:00')
+  const newCourseResponse = responseFor(page, '/api/v1/students/' + studentId + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const created = await newCourseResponse
+  expect(created.status()).toBe(201)
+  expect(created.request().headers()['idempotency-key']).toBeTruthy()
+  const newCourse = await created.json()
+  expect(newCourse).toMatchObject({
+    student_id: studentId,
+    training_type: 'basic',
+    driving_category_code: 'B',
+    training_stage: 'unassigned',
+    version: 1,
+    cancelled_at: null,
+    declared_theory_minutes: 0,
+    declared_practical_minutes: 0,
+    initial_cost: null,
+  })
+  expect(newCourse.id).not.toBe(oldCourseData.id)
+  expect(newCourse.pkk_reference_masked).toBe('*'.repeat(newPkk.length - 4) + newPkk.slice(-4))
+
+  const requirements = await page.request.get('/api/v1/course-enrollments/' + newCourse.id + '/requirements', { headers: { Accept: 'application/json' } })
+  expect(requirements.status()).toBe(200)
+  expect(await requirements.json()).toMatchObject({ state_theory_passed: false, evidence_reference: null, held_categories: [] })
+  const newSessions = await page.request.get('/api/v1/course-enrollments/' + newCourse.id + '/training-sessions', { headers: { Accept: 'application/json' } })
+  expect(newSessions.status()).toBe(200)
+  expect(await newSessions.json()).toEqual([])
+
+  const courses = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments', { headers: { Accept: 'application/json' } })
+  expect(courses.status()).toBe(200)
+  const persisted = await courses.json()
+  expect(persisted).toHaveLength(2)
+  expect(persisted.find(course => course.id === oldCourseData.id)).toMatchObject({ version: 2, cancelled_at: expect.any(String) })
+  expect(persisted.find(course => course.id === newCourse.id)).toMatchObject({ version: 1, cancelled_at: null, student_id: studentId })
+})
