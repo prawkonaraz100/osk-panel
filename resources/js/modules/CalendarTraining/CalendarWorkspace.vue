@@ -113,6 +113,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
+const mobileInstructorId = ref('')
 const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
@@ -478,6 +479,24 @@ const selectedStudentLabel = computed(() => {
   return student ? `${student.first_name} ${student.last_name}` : ''
 })
 
+const mobileInstructorOptions = computed(() => instructorWeekColumns.value)
+const mobileInstructorDayItems = computed(() => dayEvents.value
+  .filter((item) => item.instructor_id === mobileInstructorId.value)
+  .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const mobileInstructorDayWorkload = computed(() => summarizeResourceWeek(mobileInstructorDayItems.value))
+const mobileInstructorDayLabel = computed(() => new Intl.DateTimeFormat('pl-PL', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+}).format(new Date(`${dateKey(cursor.value)}T12:00:00Z`)))
+
+watch(selectedStaff, (ids) => {
+  if (!ids.includes(mobileInstructorId.value)) mobileInstructorId.value = ids[0] ?? ''
+}, { deep: true })
+
+function navigateInstructorMobileDay(direction: -1 | 1): void {
+  cursor.value = addDays(cursor.value, direction)
+  void loadEvents()
+}
+
 function vehicleStartTime(date: Date, vehicleId: string): string | null {
   const dayKey = dateKey(date)
   const occupied = (allEventIndexes.value.byDate.get(dayKey) ?? []).filter((item) => item.vehicle_id === vehicleId && ['scheduled', 'planned', 'booked', 'booked_unformalized'].includes(item.status)).map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
@@ -607,6 +626,8 @@ function applyInitialSelections(): void {
   selectedLocations.value = locationIds === null
     ? activeLocations.value.map((item) => item.id)
     : activeLocations.value.filter((item) => locationIds.includes(item.id)).map((item) => item.id)
+
+  mobileInstructorId.value = selectedStaff.value[0] ?? ''
 
   const requestedTypes = query.get('types')
   if (requestedTypes !== null) {
@@ -2112,7 +2133,8 @@ function handleError(caught: unknown): void {
               Brak wpisów
             </p>
           </section>
-        </div>
+          </div>
+        </template>
 
         <div
           v-else-if="view === 'vehicles'"
@@ -2350,11 +2372,54 @@ function handleError(caught: unknown): void {
           @saved="onBulkAssignmentSaved"
         />
 
-        <div
-          v-else-if="view === 'instructors'"
-          class="instructor-week-board"
-          data-testid="instructor-week-board"
-        >
+        <template v-else-if="view === 'instructors'">
+          <section class="instructor-mobile-day" data-testid="instructor-mobile-day" aria-label="Mobilny plan dnia instruktora">
+            <header class="instructor-mobile-day-header">
+              <label>
+                Instruktor dnia
+                <select v-model="mobileInstructorId" aria-label="Instruktor dnia" :disabled="mobileInstructorOptions.length === 0">
+                  <option v-for="person in mobileInstructorOptions" :key="person.id" :value="person.id">
+                    {{ person.first_name }} {{ person.last_name }}
+                  </option>
+                </select>
+              </label>
+              <div class="instructor-mobile-day-navigation">
+                <button type="button" aria-label="Poprzedni dzień" @click="navigateInstructorMobileDay(-1)">‹</button>
+                <strong>{{ mobileInstructorDayLabel }}</strong>
+                <button type="button" aria-label="Następny dzień" @click="navigateInstructorMobileDay(1)">›</button>
+                <button type="button" class="instructor-mobile-today" @click="goToday">Dzisiaj</button>
+              </div>
+            </header>
+            <div class="instructor-mobile-day-metrics" aria-live="polite">
+              <div><strong>{{ mobileInstructorDayWorkload.total }}</strong><span>Jazdy</span></div>
+              <div><strong>{{ mobileInstructorDayWorkload.planned }}</strong><span>Zaplanowane</span></div>
+              <div><strong>{{ mobileInstructorDayWorkload.completed }}</strong><span>Zakończone</span></div>
+              <div><strong>{{ formatResourceWorkloadMinutes(mobileInstructorDayWorkload.minutes) }}</strong><span>Czas pracy</span></div>
+            </div>
+            <div v-if="!mobileInstructorId" class="calendar-state">Wybierz instruktora, aby zobaczyć jego plan dnia.</div>
+            <div v-else-if="mobileInstructorDayItems.length" class="instructor-mobile-day-list">
+              <article v-for="item in mobileInstructorDayItems" :key="`${item.source_kind}-${item.source_id}`" class="instructor-mobile-day-item" :class="typeClass(item)" :aria-label="eventAccessibleLabel(item)">
+                <button v-if="isFormalLesson(item)" type="button" class="instructor-mobile-day-open" @click="openLesson(item)">
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </button>
+                <div v-else class="instructor-mobile-day-open">
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
+                <button v-if="isFormalLesson(item) && item.status === 'planned'" type="button" class="instructor-mobile-day-edit" :aria-label="'Edytuj jazdę: ' + eventLabel(item)" @click="openLessonEditor(item)">
+                  Edytuj jazdę
+                </button>
+              </article>
+            </div>
+            <div v-else class="instructor-mobile-day-empty" role="status">
+              <strong>Brak jazd w tym dniu.</strong>
+              <p>Możesz przejść do kolejnego dnia albo dodać jazdę w grafiku tygodniowym.</p>
+            </div>
+          </section>
+          <div class="instructor-week-board desktop-instructor-week-board" data-testid="instructor-week-board">
           <section
             v-for="person in instructorWeekColumns"
             :key="person.id"
@@ -3905,4 +3970,9 @@ function handleError(caught: unknown): void {
 }
 @media print { .calendar-sidebar,.page-header .availability-actions,.calendar-toolbar .period-nav,.calendar-toolbar .view-switch,.calendar-search,.calendar-status-filter,.quick-lesson { display:none !important; } .calendar-workspace{max-width:none;padding:0}.calendar-layout{display:block}.calendar-card{border:0;box-shadow:none}.calendar-workspace *{break-inside:avoid} }
 @media print { .calendar-workspace > :not(.daily-plan-print) { display:none !important; } .calendar-workspace > .daily-plan-print { display:block !important; position:static; width:100%; padding:0; background:#fff; color:#111827; } .daily-plan-actions { display:none !important; } .daily-plan-table { font-size:9px; } .daily-plan-table th,.daily-plan-table td { padding:5px; } @page { size:A4 landscape; margin:12mm; } }
+
+@media (max-width: 760px) {
+  .instructor-mobile-day { display: grid; gap: 10px; }
+  .desktop-instructor-week-board { display: none; }
+}
 </style>
