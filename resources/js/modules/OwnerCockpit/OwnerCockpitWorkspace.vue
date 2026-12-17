@@ -743,10 +743,19 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
         >
           <div class="cockpit-domain-head">
             <div>
-              <span class="eyebrow">Szkolenie · dokumenty</span>
-              <h2 id="cockpit-document-freshness-title">Świeżość dokumentów formalnych</h2>
+              <span class="eyebrow">
+                Szkolenie · dokumenty
+              </span>
+              <h2 id="cockpit-document-freshness-title">
+                Świeżość dokumentów formalnych
+              </h2>
             </div>
-            <a class="text-link strong" href="/kursanci">Otwórz kursantów</a>
+            <a
+              class="text-link strong"
+              href="/kursanci"
+            >
+              Otwórz kursantów
+            </a>
           </div>
           <p class="cockpit-disclaimer">
             Aktywne kursy: {{ documentCount(report?.formal_document_freshness?.population_count ?? null) }} ·
@@ -755,28 +764,71 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
           </p>
           <div class="cockpit-breakdowns">
             <div>
-              <h3>Karta przeprowadzonych zajęć</h3>
+              <h3>
+                Karta przeprowadzonych zajęć
+              </h3>
               <ul>
-                <li>Aktualne <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.fresh ?? null) }}</strong></li>
-                <li>Brak dokumentu <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.missing ?? null) }}</strong></li>
-                <li>Wymaga odtworzenia <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.regeneration_required ?? null) }}</strong></li>
-                <li>Niedostępne <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.unavailable ?? null) }}</strong></li>
+                <li>
+                  Aktualne
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.fresh ?? null) }}</strong>
+                </li>
+                <li>
+                  Brak dokumentu
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.missing ?? null) }}</strong>
+                </li>
+                <li>
+                  Wymaga odtworzenia
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.regeneration_required ?? null) }}</strong>
+                </li>
+                <li>
+                  Niedostępne
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.unavailable ?? null) }}</strong>
+                </li>
               </ul>
             </div>
             <div>
-              <h3>Dziennik zajęć teoretycznych</h3>
+              <h3>
+                Dziennik zajęć teoretycznych
+              </h3>
               <ul>
-                <li>Aktualny <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.fresh ?? null) }}</strong></li>
-                <li>Brak dokumentu <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.missing ?? null) }}</strong></li>
-                <li>Wymaga odtworzenia <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.regeneration_required ?? null) }}</strong></li>
-                <li>Niedostępne <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.unavailable ?? null) }}</strong></li>
+                <li>
+                  Aktualny
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.fresh ?? null) }}</strong>
+                </li>
+                <li>
+                  Brak dokumentu
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.missing ?? null) }}</strong>
+                </li>
+                <li>
+                  Wymaga odtworzenia
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.regeneration_required ?? null) }}</strong>
+                </li>
+                <li>
+                  Niedostępne
+                  <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.unavailable ?? null) }}</strong>
+                </li>
               </ul>
             </div>
           </div>
           <div class="cockpit-metrics">
-            <article><span>Kursy wymagające sprawdzenia lub odtworzenia</span><strong>{{ documentCount(report?.formal_document_freshness?.courses_requiring_regeneration ?? null) }}</strong></article>
-            <article><span>Kursy z oboma aktualnymi dokumentami</span><strong>{{ documentCount(report?.formal_document_freshness?.courses_both_fresh ?? null) }}</strong></article>
-            <article><span>Kursy z niedostępną oceną świeżości</span><strong>{{ documentCount(report?.formal_document_freshness?.courses_freshness_unavailable ?? null) }}</strong></article>
+            <article>
+              <span>
+                Kursy wymagające sprawdzenia lub odtworzenia
+              </span>
+              <strong>{{ documentCount(report?.formal_document_freshness?.courses_requiring_regeneration ?? null) }}</strong>
+            </article>
+            <article>
+              <span>
+                Kursy z oboma aktualnymi dokumentami
+              </span>
+              <strong>{{ documentCount(report?.formal_document_freshness?.courses_both_fresh ?? null) }}</strong>
+            </article>
+            <article>
+              <span>
+                Kursy z niedostępną oceną świeżości
+              </span>
+              <strong>{{ documentCount(report?.formal_document_freshness?.courses_freshness_unavailable ?? null) }}</strong>
+            </article>
           </div>
           <p class="cockpit-disclaimer">
             Stan świeżości porównuje aktualne źródła z ostatnią zatwierdzoną, niezmienną rewizją.
@@ -788,11 +840,20 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
           class="cockpit-domain"
           data-testid="owner-cockpit-document-freshness-unavailable"
         >
-          <h2>Świeżość dokumentów formalnych</h2>
+          <h2>
+            Świeżość dokumentów formalnych
+          </h2>
           <p role="status">
             {{ formalFreshnessLoading ? 'Odświeżanie świeżości dokumentów…' : formalFreshnessError || 'Dane świeżości dokumentów są niedostępne.' }}
           </p>
-          <button class="button ghost" type="button" :disabled="formalFreshnessLoading" @click="retryFormalFreshness">Ponów</button>
+          <button
+            class="button ghost"
+            type="button"
+            :disabled="formalFreshnessLoading"
+            @click="retryFormalFreshness"
+          >
+            Ponów
+          </button>
         </section>
 
         <section
