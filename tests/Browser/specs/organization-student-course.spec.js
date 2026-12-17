@@ -312,7 +312,7 @@ test('A06 contact and default branch edits preserve the existing course and its 
   // The UI navigates immediately after the create response. Read the persisted
   // resource through a fresh request instead of consuming a response body after
   // navigation has replaced the browser's network resource.
-  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
   const persistedStudent = await page.request.get('/api/v1/students/' + studentId, { headers: { Accept: 'application/json' } })
   expect(persistedStudent.status()).toBe(200)
