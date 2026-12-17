@@ -2210,7 +2210,13 @@ function handleError(caught: unknown): void {
           >
             Przeciągnij zaplanowaną jazdę na instruktora lub pojazd, aby przygotować zmianę. Możesz też użyć przycisku „Edytuj / przypisz”; zapis zawsze wymaga potwierdzenia.
           </p>
-          <header class="dispatch-summary">
+          <header
+            class="dispatch-summary"
+            role="group"
+            aria-label="Podsumowanie dyspozytorni"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <div>
               <strong>{{ dispatchSummary.total }}</strong>
               <span>Jazdy tego dnia</span>
@@ -2237,7 +2243,7 @@ function handleError(caught: unknown): void {
               <h3 id="dispatch-unassigned-heading">
                 Wymaga przydziału
               </h3>
-              <span>{{ dispatchUnassigned.length }} jazd</span>
+              <span :aria-label="`${dispatchUnassigned.length} jazd wymagających przydziału`">{{ dispatchUnassigned.length }} jazd</span>
             </header>
             <article
               v-for="item in dispatchUnassigned"
@@ -2252,13 +2258,17 @@ function handleError(caught: unknown): void {
               <button
                 type="button"
                 class="dispatch-lesson-open"
+                :aria-label="eventAccessibleLabel(item)"
                 @click="openLesson(item)"
               >
                 <span>{{ eventMeta(item) }}</span>
                 <strong>{{ eventLabel(item) }}</strong>
                 <small>{{ eventDetails(item) }}</small>
               </button>
-              <span class="dispatch-missing">
+              <span
+                class="dispatch-missing"
+                role="note"
+              >
                 {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
               </span>
               <button
@@ -2285,6 +2295,8 @@ function handleError(caught: unknown): void {
                 v-for="person in dispatchInstructorRows"
                 :key="person.id"
                 class="dispatch-resource"
+                role="group"
+                :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.items.length} jazd`"
                 data-testid="dispatch-resource-lane"
                 data-resource-kind="instructor"
                 :data-resource-id="person.id"
@@ -2312,6 +2324,7 @@ function handleError(caught: unknown): void {
                     <button
                       type="button"
                       class="dispatch-lesson-open"
+                      :aria-label="eventAccessibleLabel(item)"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
@@ -2355,6 +2368,8 @@ function handleError(caught: unknown): void {
                 v-for="vehicle in dispatchVehicleRows"
                 :key="vehicle.id"
                 class="dispatch-resource"
+                role="group"
+                :aria-label="`Pojazd ${vehicle.make} ${vehicle.model}, ${vehicle.registration_number}, ${vehicle.items.length} jazd`"
                 data-testid="dispatch-resource-lane"
                 data-resource-kind="vehicle"
                 :data-resource-id="vehicle.id"
@@ -2382,6 +2397,7 @@ function handleError(caught: unknown): void {
                     <button
                       type="button"
                       class="dispatch-lesson-open"
+                      :aria-label="eventAccessibleLabel(item)"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>

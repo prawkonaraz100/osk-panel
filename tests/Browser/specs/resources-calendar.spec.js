@@ -1957,6 +1957,10 @@ test('daily dispatch board reconciles instructor and vehicle lanes and surfaces 
 
   const instructorLane = board.getByTestId('dispatch-instructor-group')
   const vehicleLane = board.getByTestId('dispatch-vehicle-group')
+  await expect(summary).toHaveAttribute('aria-live', 'polite')
+  await expect(instructorLane.getByRole('group', { name: 'Instruktor Jan Instruktor, 2 jazd' })).toBeVisible()
+  await expect(vehicleLane.getByRole('group', { name: `Pojazd ${fixture.vehicle.make} ${fixture.vehicle.model}, ${fixture.vehicle.registration_number}, 1 jazd` })).toBeVisible()
+  await expect(instructorLane.getByRole('button', { name: /^Jazda\. Jazda kompletna\./ })).toBeVisible()
   await expect(instructorLane).toContainText('Jazda kompletna')
   await expect(instructorLane).toContainText('Jazda bez pojazdu')
   await expect(vehicleLane).toContainText('Jazda kompletna')

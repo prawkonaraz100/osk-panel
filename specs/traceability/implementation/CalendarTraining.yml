@@ -492,3 +492,12 @@ changed_scope:
     ui: vehicle-mobile-day reuses the established mobile resource agenda pattern, filters only the selected vehicle, retains the week planner on wider viewports and uses the existing versioned lesson editor
     acceptance_test: resources-calendar.spec.js mobile vehicle day agenda filters by vehicle and supports day navigation and keyboard lesson editing
     status: IMPLEMENTED
+
+  - evidence: docs/286-calendar-daily-dispatch-board.md#A40 + docs/393-crm-a40-office-accessibility-contract.md#implementation-follow-up-dispatch-board-screen-reader-semantics + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + specs/screens/calendar.yml#accessibility.dispatch_board + tests/Browser/specs/resources-calendar.spec.js
+    requirement: daily dispatch summary announces count changes politely; instructor and vehicle lanes expose distinct accessible group names with resource identity and lesson counts; lesson detail actions expose event type, title, OSK-local date/time, lifecycle status and available resource context; missing assignments remain explicit text
+    domain_data: existing authorized calendar day projection and existing instructor/vehicle references only
+    api_use_case: existing GET /api/v1/calendar/events and existing calendar.driving_lessons.get; no new API or writes
+    permission: existing calendar.view and training_sessions.view/edit; no new grants or scope widening
+    ui: CalendarWorkspace names dispatch summary and resource lanes and applies the existing eventAccessibleLabel to dispatch lesson detail actions
+    acceptance_test: resources-calendar.spec.js daily dispatch board reconciles instructor and vehicle lanes and surfaces incomplete assignments; asserts polite summary, named instructor/vehicle groups and event accessible name
+    status: IMPLEMENTED
