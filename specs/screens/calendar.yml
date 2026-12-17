@@ -744,3 +744,35 @@ accessibility:
       keyboard: [Enter, Escape]
     read_only_projection: true
     no_page_level_horizontal_overflow: true
+
+  dispatch_board:
+    summary:
+      role: group
+      accessible_name: Podsumowanie dyspozytorni
+      live_updates: polite
+      atomic: true
+    unassigned_section:
+      heading: Wymaga przydziału
+      count_accessible_name: number_of_lessons_requiring_assignment
+      missing_resource_text: explicit_instructor_and_vehicle_labels
+    resource_lanes:
+      instructor:
+        role: group
+        accessible_name: instructor_full_name_and_lesson_count
+      vehicle:
+        role: group
+        accessible_name: vehicle_make_model_registration_and_lesson_count
+      empty_lane: explicit_text_status
+    lesson_detail_action:
+      accessible_name: event_type_title_osklocal_date_time_status_and_available_resources
+      action: open_existing_calendar_event_detail
+    lesson_edit_action:
+      accessible_name: edit_or_assign_plus_event_title
+      action: existing_versioned_lesson_editor
+    drag_and_drop:
+      optional_pointer_convenience: true
+      keyboard_equivalent: explicit_edit_or_assign_action
+    authority:
+      existing_tenant_scoped_calendar_projection: true
+      new_api_permissions_or_persistence: false
+      server_schedule_claim_validation_unchanged: true
