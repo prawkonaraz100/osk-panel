@@ -164,6 +164,7 @@ operations:
 
   calendar:
     - { id: calendar.instructor_absences.get, method: GET, path: '/instructors/{instructorId}/absences' }
+    - { id: calendar.instructor_absences.resolve, method: POST, path: '/instructors/{instructorId}/absences/resolve' }
     - { id: calendar.driving_lessons.create, method: POST, path: /calendar/driving-lessons }
     - { id: calendar.driving_lessons.create_series, method: POST, path: /calendar/driving-lessons/series }
     - { id: calendar.driving_lessons.bulk_reschedule, method: POST, path: /calendar/driving-lessons/bulk-reschedule }
