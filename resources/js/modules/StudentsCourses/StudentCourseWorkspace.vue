@@ -177,6 +177,7 @@ const previewCourseId = ref<string | null>(null)
 const previewStudent = ref<StudentPreview | null>(null)
 const studentForm = ref<StudentForm>(emptyStudentForm())
 const courseForm = ref<CourseForm>(emptyCourseForm())
+const retrySourceCourseId = ref<string | null>(null)
 const initialLicenseEnabled = ref(false)
 const initialLicenseLoading = ref(false)
 const initialLicenseError = ref('')
@@ -470,11 +471,29 @@ function openPkkEntrypoint(): void {
 }
 
 function openCourseCreate(): void {
+  retrySourceCourseId.value = null
   courseForm.value = emptyCourseForm()
   drawer.value = 'course'
 }
 
+function retryCourseAsNew(course: Course): void {
+  retrySourceCourseId.value = course.id
+  courseForm.value = {
+    ...emptyCourseForm(),
+    training_type: course.training_type,
+    driving_category_code: course.driving_category_code,
+    theory_hours_current: '0',
+    theory_hours_previous: '0',
+    practice_hours_current: '0',
+    practice_hours_previous: '0',
+    lead_instructor_id: course.lead_instructor_id,
+    location_id: course.location_id ?? '',
+  }
+  drawer.value = 'course'
+}
+
 function openCourseEdit(course: Course): void {
+  retrySourceCourseId.value = null
   courseForm.value = {
     id: course.id,
     version: course.version,
@@ -513,6 +532,7 @@ async function openCourseDetail(course: Course): Promise<void> {
 
 function closeDrawer(): void {
   resetInitialLicense()
+  retrySourceCourseId.value = null
   drawer.value = null
   previewCourseId.value = null
   previewStudent.value = null
@@ -622,6 +642,7 @@ async function saveCourse(): Promise<void> {
   error.value = ''
   try {
     const editing = courseForm.value.id !== null
+    const retryingCancelledCourse = !editing && retrySourceCourseId.value !== null
     validateCourseForm(!editing)
     const body = coursePayload(courseForm.value, !editing)
 
@@ -638,7 +659,9 @@ async function saveCourse(): Promise<void> {
         idempotent: true,
         body: JSON.stringify(body),
       })
-      notice.value = 'Kurs został dodany.'
+      notice.value = retryingCancelledCourse
+        ? 'Utworzono nowy kurs. Poprzedni anulowany kurs i jego historia pozostały bez zmian.'
+        : 'Kurs został dodany.'
     }
 
     closeDrawer()
@@ -1549,14 +1572,23 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
                 >
                   Anuluj
                 </button>
-                <button
-                  v-else
-                  class="text-button"
-                  type="button"
-                  @click="restoreCourse(course)"
-                >
-                  Przywróć
-                </button>
+                <template v-else>
+                  <button
+                    class="text-button"
+                    type="button"
+                    @click="restoreCourse(course)"
+                  >
+                    Przywróć
+                  </button>
+                  <button
+                    class="text-button strong"
+                    type="button"
+                    data-testid="retry-course-as-new"
+                    @click="retryCourseAsNew(course)"
+                  >
+                    Ponów jako nowy kurs
+                  </button>
+                </template>
               </div>
             </article>
           </div>
@@ -1931,6 +1963,13 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
             class="form-grid"
             @submit.prevent="saveCourse"
           >
+            <p
+              v-if="retrySourceCourseId"
+              class="module-note full"
+              data-testid="new-course-retry-notice"
+            >
+              Tworzysz nowy kurs dla tej samej osoby. Numer PKK, data rozpoczęcia i dane rozliczenia wymagają osobnego wpisania. Godziny, egzaminy, obecności, dokumenty i historia poprzedniego kursu nie są kopiowane.
+            </p>
             <CourseFormFields
               v-model="courseForm"
               :categories="activeCategories"
