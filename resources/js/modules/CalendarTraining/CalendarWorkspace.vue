@@ -2451,14 +2451,14 @@ function handleError(caught: unknown): void {
                     class="dispatch-lesson"
                     data-testid="dispatch-lesson-card"
                     :data-lesson-id="item.source_id"
-                    :draggable="item.status === 'planned'"
-                    @dragstart="startLessonDrag($event, item)"
-                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
                       class="dispatch-lesson-open"
+                      :draggable="item.status === 'planned'"
                       :aria-label="eventAccessibleLabel(item)"
+                      @dragstart="startLessonDrag($event, item)"
+                      @dragend="finishLessonDrag"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
@@ -2524,14 +2524,14 @@ function handleError(caught: unknown): void {
                     class="dispatch-lesson"
                     data-testid="dispatch-lesson-card"
                     :data-lesson-id="item.source_id"
-                    :draggable="item.status === 'planned'"
-                    @dragstart="startLessonDrag($event, item)"
-                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
                       class="dispatch-lesson-open"
+                      :draggable="item.status === 'planned'"
                       :aria-label="eventAccessibleLabel(item)"
+                      @dragstart="startLessonDrag($event, item)"
+                      @dragend="finishLessonDrag"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
@@ -4126,11 +4126,11 @@ button.instructor-mobile-day-open { cursor: pointer; }
   border-color: #94a3b8;
 }
 
-.dispatch-lesson[draggable="true"] {
+.dispatch-lesson-open[draggable="true"] {
   cursor: grab;
 }
 
-.dispatch-lesson[draggable="true"]:active {
+.dispatch-lesson-open[draggable="true"]:active {
   cursor: grabbing;
 }
 
