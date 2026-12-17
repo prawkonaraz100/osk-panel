@@ -1719,19 +1719,20 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               >
                 Utwórz zadania dla wybranych
               </button>
-              <p
-                v-if="bulkTaskResult"
-                role="status"
-              >
-                Zapisano zadania: {{ bulkTaskResult.succeeded }} · Do ręcznej weryfikacji: {{ bulkTaskResult.failedNames.length }}
-                <span v-if="bulkTaskResult.failedNames.length">
-                  · Sprawdź: {{ bulkTaskResult.failedNames.join(', ') }}
-                </span>
-              </p>
               <p class="hint">
                 Każdy lead otrzymuje osobne zadanie z własnym kluczem idempotencji. Nie są wysyłane wiadomości ani przypomnienia; niepowodzenia nie są ponawiane automatycznie.
               </p>
             </div>
+            <p
+              v-if="bulkTaskResult"
+              role="status"
+              data-testid="sales-bulk-task-result"
+            >
+              Zapisano zadania: {{ bulkTaskResult.succeeded }} · Do ręcznej weryfikacji: {{ bulkTaskResult.failedNames.length }}
+              <span v-if="bulkTaskResult.failedNames.length">
+                · Sprawdź: {{ bulkTaskResult.failedNames.join(', ') }}
+              </span>
+            </p>
             <p
               v-if="bulkResult"
               role="status"
