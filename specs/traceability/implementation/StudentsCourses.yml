@@ -187,3 +187,13 @@ changed_scope:
     ui: existing StudentCourseWorkspace and FormalTrainingDocumentsPanel; no new screen or mutation shortcut
     acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a20_single_course_completion_and_formal_document_approval_share_the_same_student_and_course + tests/Browser/specs/organization-student-course.spec.js A20 reload and pre-completion blocker coverage
     status: IMPLEMENTED
+
+
+  - evidence: docs/241-crm-a07-multi-course-evidence-isolation.md + tests/Feature/InternalExamCoreTest.php
+    requirement: One student may hold two active course_enrollments in different driving categories; completed theory/practical sessions, present attendance, credited ledger minutes and immutable passing T/P exam results from course B must never satisfy training assessment or training_completed transition for course A
+    domain_data: existing students + course_enrollments + training_sessions + training_session_attendance + training_hour_ledger_entries + internal_exam_attempts + internal_exam_results + training_requirement_profiles
+    api_use_case: existing training_sessions.hours + course_enrollments.assessed_hours + course_enrollments.change_stage; no new API operation or persistence
+    permission: existing students/courses/training_sessions/exams grants; tenant and student scope unchanged; no new grants or role presets
+    ui: existing multi-course student profile and course-specific workspace; no new screen or mutation shortcut
+    acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a07_training_and_exam_evidence_never_bleeds_between_courses_of_the_same_student
+    status: IMPLEMENTED
