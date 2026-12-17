@@ -2287,7 +2287,9 @@ function handleError(caught: unknown): void {
             aria-labelledby="dispatch-bulk-completion-heading"
           >
             <header>
-              <h3 id="dispatch-bulk-completion-heading">Zakończ wiele jazd</h3>
+              <h3 id="dispatch-bulk-completion-heading">
+                Zakończ wiele jazd
+              </h3>
               <span>{{ dispatchPlannedLessons.length }} zaplanowanych jazd</span>
             </header>
             <p>Wybierz od 2 do 20 jazd i jawnie potwierdź obecność lub nieobecność kursanta dla każdej z nich. Tylko obecność nalicza godziny szkolenia.</p>
@@ -2339,8 +2341,19 @@ function handleError(caught: unknown): void {
                 aria-label="Potwierdzenie zbiorczego zakończenia jazd"
               >
                 <p>Potwierdzasz zakończenie {{ selectedBulkCompletionLessons.length }} jazd. Zapis obejmie obecność, formalne godziny dla obecnych kursantów, historię audytową i zwolnienie zasobów. Operacja jest atomowa — błąd jednej jazdy wycofa całą grupę.</p>
-                <button type="button" :disabled="bulkCompletionBusy" @click="clearBulkCompletionSelection">Anuluj</button>
-                <button type="button" class="button primary" :disabled="!canConfirmBulkCompletion || bulkCompletionBusy" @click="completeBulkLessons">
+                <button
+                  type="button"
+                  :disabled="bulkCompletionBusy"
+                  @click="clearBulkCompletionSelection"
+                >
+                  Anuluj
+                </button>
+                <button
+                  type="button"
+                  class="button primary"
+                  :disabled="!canConfirmBulkCompletion || bulkCompletionBusy"
+                  @click="completeBulkLessons"
+                >
                   {{ bulkCompletionBusy ? 'Zapisywanie…' : 'Potwierdź zakończenie ' + selectedBulkCompletionLessons.length + ' jazd' }}
                 </button>
               </div>
