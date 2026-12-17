@@ -208,6 +208,7 @@ test('formal student identity can switch PESEL branches without losing birth dat
   const created = responseFor(page, '/api/v1/students', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
   expect((await created).status()).toBe(201)
+  await expect(page).toHaveURL(/\\/kursanci\\/[0-9a-f-]{36}$/)
   const studentId = new URL(page.url()).pathname.split('/').pop()
 
   await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
