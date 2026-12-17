@@ -4078,6 +4078,111 @@ final class InternalExamCoreTest extends TestCase
         $this->assertSame(0, DB::table('course_enrollment_lifecycle_events')->where('course_enrollment_id', $courseBId)->whereIn('event_type', ['cancelled', 'restored'])->count());
     }
 
+    public function test_a07_retry_creates_a_fresh_course_enrollment_without_copying_cancelled_course_evidence(): void
+    {
+        $actor = $this->examActor();
+        FoundationSchema::grant($actor['membership_id'], 'courses.cancel', ['organization']);
+        foreach (['training_sessions.create', 'training_sessions.edit', 'training_sessions.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $cancelledCourse = $this->course($actor);
+        $studentId = (string) $cancelledCourse['student_id'];
+        $cancelledCourseId = (string) $cancelledCourse['id'];
+        $training = app(TrainingSessionService::class);
+        $lesson = $training->create($actor['session_id'], $cancelledCourseId, [
+            'session_type' => 'practical',
+            'starts_at' => '2026-09-13T10:00:00+02:00',
+            'ends_at' => '2026-09-13T11:00:00+02:00',
+            'instructor_id' => (string) $cancelledCourse['lead_instructor_id'],
+            'display_name' => 'A07 cancelled course evidence',
+        ], (string) Str::uuid7());
+        $training->recordAttendance($actor['session_id'], (string) $lesson['id'], 'present', (string) Str::uuid7(), '"v1"');
+        $training->complete($actor['session_id'], (string) $lesson['id'], (string) Str::uuid7(), '"v2"');
+        $this->assertGreaterThan(0, DB::table('training_hour_ledger_entries')
+            ->where('course_enrollment_id', $cancelledCourseId)
+            ->count());
+
+        $cancelled = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v1"')
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/course-enrollments/'.$cancelledCourseId.'/cancel', [
+                'reason' => 'Nowy enrollment po anulowaniu poprzedniego kursu',
+            ]);
+        $cancelled->assertOk()->assertJsonPath('version', 2);
+        $this->assertNotNull(DB::table('course_enrollments')->where('id', $cancelledCourseId)->value('cancelled_at'));
+
+        $newCourseKey = (string) Str::uuid7();
+        $newCoursePayload = [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-RETRY-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-14T08:00:00+02:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $cancelledCourse['lead_instructor_id'],
+            'location_id' => null,
+        ];
+        $created = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', $newCourseKey)
+            ->postJson('/api/v1/students/'.$studentId.'/course-enrollments', $newCoursePayload);
+        $created->assertCreated()
+            ->assertJsonPath('student_id', $studentId)
+            ->assertJsonPath('driving_category_code', 'B')
+            ->assertJsonPath('training_stage', 'unassigned')
+            ->assertJsonPath('version', 1)
+            ->assertJsonPath('cancelled_at', null);
+        $newCourseId = (string) $created->json('id');
+        self::assertNotSame($cancelledCourseId, $newCourseId);
+
+        $replay = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', $newCourseKey)
+            ->postJson('/api/v1/students/'.$studentId.'/course-enrollments', $newCoursePayload);
+        $replay->assertCreated()->assertJsonPath('id', $newCourseId)->assertJsonPath('version', 1);
+
+        $this->assertSame(2, DB::table('course_enrollments')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('student_id', $studentId)
+            ->count());
+        $this->assertSame(1, DB::table('training_hour_ledger_entries')
+            ->where('course_enrollment_id', $cancelledCourseId)
+            ->count());
+        $this->assertSame(0, DB::table('training_hour_ledger_entries')
+            ->where('course_enrollment_id', $newCourseId)
+            ->count());
+        $this->assertSame(0, DB::table('training_sessions')
+            ->where('course_enrollment_id', $newCourseId)
+            ->count());
+        $this->assertSame(0, DB::table('internal_exam_attempts')
+            ->where('course_enrollment_id', $newCourseId)
+            ->count());
+        $this->assertSame(0, DB::table('recognized_external_training')
+            ->where('course_enrollment_id', $newCourseId)
+            ->count());
+        $this->assertSame(0, DB::table('formal_training_documents')
+            ->where('course_enrollment_id', $newCourseId)
+            ->count());
+
+        $newRequirements = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/course-enrollments/'.$newCourseId.'/requirements');
+        $newRequirements->assertOk()
+            ->assertJsonPath('state_theory_passed', false)
+            ->assertJsonPath('evidence_reference', null)
+            ->assertJsonPath('held_categories', []);
+        $this->assertSame(1, DB::table('training_requirement_profiles')
+            ->where('course_enrollment_id', $newCourseId)
+            ->whereNull('superseded_at')
+            ->count());
+        $this->assertSame(1, DB::table('course_enrollment_lifecycle_events')
+            ->where('course_enrollment_id', $newCourseId)
+            ->where('event_type', 'created')
+            ->count());
+        $this->assertSame(1, (int) DB::table('course_enrollments')->where('id', $newCourseId)->value('version'));
+        $this->assertSame(2, (int) DB::table('course_enrollments')->where('id', $cancelledCourseId)->value('version'));
+    }
+
     private function examActor(): array
     {
         $actor = FoundationSchema::actor();

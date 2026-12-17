@@ -394,6 +394,17 @@ multi_course_evidence_isolation:
     preserves_same_course_enrollment_identity: true
     retry_does_not_duplicate_course_or_history: true
     sibling_course_unchanged: true
+  fresh_course_retry:
+    entry: cancelled_course_row_explicit_action
+    creates_new_course_enrollment_id: true
+    keeps_same_student_id: true
+    prefilled_fields: [training_type, driving_category_code, lead_instructor_id, location_id]
+    required_new_fields: [pkk_number, started_at]
+    declared_hours_default: 0
+    copied_evidence: false
+    copied_finance_or_documents: false
+    original_cancelled_enrollment_preserved: true
+    idempotent_create_replay_returns_same_id: true
   student_identity_shared: true
   course_enrollment_identity_distinct: true
   category_specific_requirements: true

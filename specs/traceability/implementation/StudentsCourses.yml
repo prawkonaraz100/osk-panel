@@ -203,9 +203,10 @@ changed_scope:
     api_use_case: existing training_sessions.hours + course_enrollments.assessed_hours + course_enrollments.change_stage; no new API operation or persistence
     permission: existing students/courses/training_sessions/exams grants; tenant and student scope unchanged; no new grants or role presets
     ui: existing multi-course student profile and course-specific workspace; no new screen or mutation shortcut
-    acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a07_training_and_exam_evidence_never_bleeds_between_courses_of_the_same_student + Tests\\Feature\\InternalExamCoreTest::test_a07_requirement_context_cancel_restore_and_idempotent_retries_stay_bound_to_one_course + tests/Browser/specs/organization-student-course.spec.js A07 course context/lifecycle
+    acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a07_training_and_exam_evidence_never_bleeds_between_courses_of_the_same_student + Tests\\Feature\\InternalExamCoreTest::test_a07_requirement_context_cancel_restore_and_idempotent_retries_stay_bound_to_one_course + InternalExamCoreTest::test_a07_retry_creates_a_fresh_course_enrollment_without_copying_cancelled_course_evidence + tests/Browser/specs/organization-student-course.spec.js A07 context/lifecycle/fresh-enrollment retry
     course_context_projection: GET requirements includes state_theory_passed, evidence_reference and held_categories from the exact enrollment
     course_context_edit: POST requirement-context uses If-Match + Idempotency-Key and recalculates only the selected course requirement revision
     lifecycle_retry: cancel/restore preserve exact enrollment identity, course evidence and sibling-course state; idempotent replay does not repeat writes
-    ui: selected course drawer edits only its own context and exposes explicit cancel/restore actions on the corresponding course row
+    fresh_enrollment_retry: explicit command creates a new course_enrollment_id for the same student after cancellation; requires new PKK/start date; carries no course evidence, credits, finance, documents or lifecycle history; replay returns same ID
+    ui: selected course drawer edits only its own context; cancelled row exposes restore and explicit new-course retry; retry form pre-fills only training type/category/instructor/location and zero declared hours
     status: IMPLEMENTED
