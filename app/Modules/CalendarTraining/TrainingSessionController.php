@@ -148,6 +148,44 @@ final class TrainingSessionController
         return response()->json($result['body'], $result['status']);
     }
 
+    public function bulkComplete(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'updates' => ['required', 'array', 'min:2', 'max:20'],
+            'updates.*' => ['required', 'array:training_session_id,version,attendance_status'],
+            'updates.*.training_session_id' => ['required', 'uuid', 'distinct'],
+            'updates.*.version' => ['required', 'integer', 'min:1'],
+            'updates.*.attendance_status' => ['required', 'string', 'in:present,absent'],
+        ]);
+        /** @var list<array{training_session_id:string,version:int,attendance_status:string}> $updates */
+        $updates = $input['updates'];
+        $authSessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($authSessionId)['organization_id'];
+
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'training_sessions.bulk_complete',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($authSessionId, $updates, $request): array {
+                $body = $this->training->bulkComplete(
+                    $authSessionId,
+                    $updates,
+                    $this->requestId($request),
+                );
+
+                return [
+                    'status' => 200,
+                    'resource_type' => 'calendar_bulk_completion',
+                    'resource_id' => $this->requestId($request),
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function attendance(Request $request, string $sessionId): JsonResponse
     {
         $input = $this->validated($request, ['status' => ['required', 'string', 'in:present,absent']]);
