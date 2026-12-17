@@ -2495,14 +2495,20 @@ test('sales CRM bulk follow-up planning creates one audited task per selected op
   expect(list.status()).toBe(200)
   const leads = (await list.json()).data
   const byName = Object.fromEntries(leads.map(lead => [lead.first_name, lead.id]))
+  const membersResponse = await page.request.get('/api/v1/sales/members')
+  expect(membersResponse.status()).toBe(200)
+  const assigneeId = (await membersResponse.json()).data.find(member => member.label === 'Anna Testowa').id
   for (const name of ['Alicja', 'Barbara']) {
     const tasks = await page.request.get('/api/v1/sales/leads/' + byName[name] + '/tasks')
     expect(tasks.status()).toBe(200)
-    expect((await tasks.json()).data).toHaveLength(1)
-    expect((await tasks.json()).data[0]).toMatchObject({
+    const taskData = (await tasks.json()).data
+    expect(taskData).toHaveLength(1)
+    expect(taskData[0]).toMatchObject({
       title: 'Oddzwonić i potwierdzić zainteresowanie',
       status: 'open',
+      assigned_membership_id: assigneeId,
     })
+    expect(new Date(taskData[0].due_at).getTime()).toBe(Date.UTC(2026, 11, 18, 9, 0))
   }
   const untouched = await page.request.get('/api/v1/sales/leads/' + byName.Celina + '/tasks')
   expect(untouched.status()).toBe(200)
