@@ -548,8 +548,11 @@ async function saveStudent(): Promise<void> {
       phone: studentForm.value.phone.trim() || null,
       contact_email: studentForm.value.contact_email.trim() || null,
       no_pesel: studentForm.value.no_pesel,
-      birth_date: studentForm.value.no_pesel ? (studentForm.value.birth_date || null) : null,
       location_id: studentForm.value.location_id || null,
+    }
+
+    if (studentForm.value.no_pesel) {
+      body.birth_date = studentForm.value.birth_date || null
     }
 
     if (studentForm.value.pesel.trim()) {
@@ -1638,6 +1641,12 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
                 :disabled="studentForm.no_pesel"
                 placeholder="Wpisz tylko przy dodaniu lub zmianie"
               >
+              <span
+                v-if="editingStudent && currentStudent?.pesel_masked && !studentForm.no_pesel"
+                class="module-note"
+              >
+                PESEL jest zapisany i zamaskowany. Pozostaw pole puste, aby go zachować; wpisz nowy numer, aby go zmienić.
+              </span>
             </label>
             <label class="toggle-field">
               <span>Kursant nie posiada numeru PESEL</span>
