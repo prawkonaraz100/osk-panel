@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
