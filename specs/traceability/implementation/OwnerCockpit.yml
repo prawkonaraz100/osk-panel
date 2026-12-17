@@ -26,3 +26,12 @@ changed_scope:
     ui: owner cockpit displays total open receivables, overdue amount, seven disjoint aging buckets, comparison snapshot date and isolated retry; aggregate only
     acceptance_test: PostgreSQL historical cutoffs, partial payments, cancellation/reversal timing, due-date boundaries, tenant isolation; registration default-deny; Chromium visibility and independent retry
     status: IMPLEMENTED
+
+  - evidence: docs/391-crm-owner-cockpit-a23-2-document-freshness-contract.md + app/Modules/OwnerCockpit/OwnerCockpitService.php + app/Modules/CommerceDashboard/FormalDocumentFreshnessProjection.php + app/Modules/FormalDocuments/FormalTrainingDocumentService.php + resources/js/modules/OwnerCockpit/OwnerCockpitWorkspace.vue + specs/api/paths/commerce-dashboard.yaml + specs/screens/owner-cockpit.yml + tests/Feature/OwnerCockpitTest.php + tests/Browser/specs/owner-cockpit.spec.js
+    requirement: A23.2 exposes aggregate freshness for the two canonical formal course documents in the owner cockpit, using the existing FormalDocuments evidence builder and latest approved immutable revision comparison
+    domain_data: active non-archived course_enrollments + formal_training_documents and canonical evidence sources; read-only aggregate, no new persistence
+    api_use_case: GET /api/v1/owner-cockpit with optional domain=formal_document_freshness for isolated retry
+    permission: formal_documents.view, rechecked with active membership and StudentCourseScopeAuthorizer visibility; default deny, no auto-grant
+    ui: OwnerCockpitWorkspace shows per-document fresh/missing/regeneration_required/unavailable counts, affected-course summaries, as_of/timezone, and independent retry; navigation only to existing /kursanci
+    acceptance_test: OwnerCockpitTest proves permission omission, exact active-course aggregate, no row-level identifiers and no document-event side effects; Chromium proves default-deny visibility, unavailable state and isolated retry
+    status: IMPLEMENTED
