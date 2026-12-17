@@ -3234,6 +3234,10 @@ test('A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape a
   const board = page.getByTestId('instructor-week-board')
   const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
   const trigger = column.getByRole('button', { name: 'Edytuj / przesuń jazdę: Jazda edytowana klawiaturą' })
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'PATCH' && new URL(request.url()).pathname.startsWith('/api/v1/training-sessions/')) writes.push(request)
+  })
   await expect(trigger).toBeVisible()
   await trigger.focus()
   await page.keyboard.press('Enter')
@@ -3255,6 +3259,7 @@ test('A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape a
   await page.keyboard.press('Escape')
   await expect(editor).toHaveCount(0)
   await expect(trigger).toBeFocused()
+  expect(writes).toHaveLength(0)
 })
 
 test('group theory attendance credits every course once and preserves correction history', async ({ page }) => {
