@@ -412,6 +412,7 @@ async function save(): Promise<void> {
                 Instruktor
                 <select
                   v-model="lesson.instructor_id"
+                  data-testid="absence-resolution-instructor"
                   required
                 >
                   <option
