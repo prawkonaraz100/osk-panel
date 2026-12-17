@@ -2012,6 +2012,51 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
               >
                 Podstawa zwolnienia: {{ selectedRequirement.exemption_basis_code }}
               </p>
+              <div class="requirement-context-editor" data-testid="course-requirement-context">
+                <h4>Kontekst wymagań tego kursu</h4>
+                <label class="inline-check">
+                  <input
+                    v-model="requirementStateTheoryPassed"
+                    type="checkbox"
+                    :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                  >
+                  Egzamin państwowy z teorii zdany przed kursem
+                </label>
+                <label>
+                  Dowód / referencja
+                  <input
+                    v-model="requirementEvidence"
+                    maxlength="255"
+                    placeholder="Numer dokumentu lub referencja"
+                    :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                  >
+                </label>
+                <fieldset>
+                  <legend>Posiadane wcześniej kategorie</legend>
+                  <label
+                    v-for="category in activeCategories"
+                    :key="category.id"
+                    class="inline-check"
+                  >
+                    <input
+                      v-model="requirementHeldCategories"
+                      type="checkbox"
+                      :value="category.code"
+                      :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                    >
+                    {{ category.code }} · {{ category.label }}
+                  </label>
+                </fieldset>
+                <button
+                  class="button ghost"
+                  type="button"
+                  data-testid="save-course-requirement-context"
+                  :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                  @click="saveRequirementContext"
+                >
+                  Zapisz kontekst tego kursu
+                </button>
+              </div>
             </section>
 
             <StudentCaseTimeline
