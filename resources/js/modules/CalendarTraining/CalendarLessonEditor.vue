@@ -369,11 +369,11 @@ onMounted(refresh)
 
 <style scoped>
 .lesson-editor-backdrop{position:fixed;inset:0;z-index:60;display:flex;justify-content:flex-end;background:#11182766}
-.lesson-editor{width:min(100%,560px);height:100%;overflow:auto;padding:24px;background:#fff;color:#1f2937;box-shadow:-8px 0 24px #11182720}
+.lesson-editor{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0;height:100%;overflow:auto;padding:clamp(16px,4vw,24px);background:#fff;color:#1f2937;box-shadow:-8px 0 24px #11182720}
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 h2{margin:4px 0 18px;font-size:23px}header span,.hint{color:#6b7280;font-size:13px}
 form{display:grid;gap:12px}label{display:grid;gap:5px;font-weight:600;font-size:13px}
-input,select{width:100%;min-height:40px;padding:8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#111827}
+input,select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#111827}
 button{padding:9px 12px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-weight:600;cursor:pointer}
 button[type=submit]{background:#efc54f;border-color:#efc54f;color:#292211}
 button:disabled{opacity:.5;cursor:not-allowed}.error{color:#991b1b}.notice{color:#166534}
