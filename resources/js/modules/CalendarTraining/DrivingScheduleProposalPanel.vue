@@ -506,6 +506,8 @@ async function accept(): Promise<void> {
         v-for="result in comparisons"
         :key="result.instructor.id + ':' + (result.vehicle?.id ?? 'none')"
         class="comparison-result"
+        :data-instructor-id="result.instructor.id"
+        :data-vehicle-id="result.vehicle?.id ?? ''"
         :class="{ selected: selectedComparisonKey === result.instructor.id + ':' + (result.vehicle?.id ?? 'none') }"
       >
         <div>
