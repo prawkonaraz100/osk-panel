@@ -469,3 +469,29 @@ report:
     unclassified_label: Nie podano
     tenant_scope: existing_active_organization_only
     no_category_dictionary_or_permission_changes: true
+
+bulk_actions:
+  lead_assignment:
+    label: Masowe przypisanie opiekuna
+    permission: sales_leads.assign
+    selection:
+      modes: [individual_visible_rows, all_visible_rows]
+      scope: current_loaded_page_only
+      maximum_records: 50
+      clear_on: [list_refresh, filter_change, page_change]
+      never_select_other_pages_implicitly: true
+    command:
+      existing_endpoint: POST /sales/leads/{leadId}/assign
+      one_request_per_selected_lead: true
+      headers: [If-Match, Idempotency-Key]
+      target: one_active_organization_membership
+      explicit_operator_confirmation: true
+      audit: existing_per_lead_assignment_audit
+      tenant_and_permission_authority: backend
+    failure_handling:
+      continue_after_individual_failure: true
+      automatic_retry: false
+      report_success_count_and_failed_record_names: true
+      require_manual_review_for_failures: true
+    forbidden_side_effects: [lifecycle_transition, contact_message, marketing_consent, follow_up_task, student_creation, course_creation]
+    no_schema_or_permission_changes: true
