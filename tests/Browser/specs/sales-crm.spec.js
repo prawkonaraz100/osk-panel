@@ -2450,6 +2450,7 @@ test('sales CRM bulk assignment targets only selected visible leads and records 
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   await page.reload()
+  await page.goto('/sprzedaz')
 
   for (const [firstName, lastName, phone] of [
     ['Alicja', 'Masowa', '+48 500 222 001'],
