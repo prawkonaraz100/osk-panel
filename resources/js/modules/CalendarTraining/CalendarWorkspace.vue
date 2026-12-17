@@ -2397,7 +2397,7 @@ function handleError(caught: unknown): void {
                     <button
                       type="button"
                       class="dispatch-lesson-open"
-                :aria-label="eventAccessibleLabel(item)"
+                      :aria-label="eventAccessibleLabel(item)"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
