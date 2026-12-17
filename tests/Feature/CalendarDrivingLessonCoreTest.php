@@ -338,6 +338,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
     public function test_instructor_absence_resolution_moves_all_conflicting_lessons_and_saves_absence_atomically(): void
     {
         $fixture = $this->fixture();
+        FoundationSchema::grant($fixture['actor']['membership_id'], 'calendar.publish_student_slots', ['organization']);
         $lesson = app(CalendarDrivingLessonService::class)->create(
             $fixture['actor']['session_id'],
             [
@@ -413,6 +414,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
     public function test_instructor_absence_resolution_rolls_back_everything_when_a_lesson_version_is_stale(): void
     {
         $fixture = $this->fixture();
+        FoundationSchema::grant($fixture['actor']['membership_id'], 'calendar.publish_student_slots', ['organization']);
         $lesson = app(CalendarDrivingLessonService::class)->create(
             $fixture['actor']['session_id'],
             [
