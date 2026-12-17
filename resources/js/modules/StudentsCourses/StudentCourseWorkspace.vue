@@ -2013,7 +2013,10 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
               >
                 Podstawa zwolnienia: {{ selectedRequirement.exemption_basis_code }}
               </p>
-              <div class="requirement-context-editor" data-testid="course-requirement-context">
+              <div
+                class="requirement-context-editor"
+                data-testid="course-requirement-context"
+              >
                 <h4>Kontekst wymagań tego kursu</h4>
                 <label class="inline-check">
                   <input
