@@ -2176,10 +2176,22 @@ function handleError(caught: unknown): void {
           aria-label="Dyspozytornia dnia"
         >
           <header class="dispatch-summary">
-            <div><strong>{{ dispatchSummary.total }}</strong><span>Jazdy tego dnia</span></div>
-            <div><strong>{{ dispatchSummary.fullyAssigned }}</strong><span>Kompletnie przydzielone</span></div>
-            <div><strong>{{ dispatchSummary.missingInstructor }}</strong><span>Bez instruktora</span></div>
-            <div><strong>{{ dispatchSummary.missingVehicle }}</strong><span>Bez pojazdu</span></div>
+            <div>
+              <strong>{{ dispatchSummary.total }}</strong>
+              <span>Jazdy tego dnia</span>
+            </div>
+            <div>
+              <strong>{{ dispatchSummary.fullyAssigned }}</strong>
+              <span>Kompletnie przydzielone</span>
+            </div>
+            <div>
+              <strong>{{ dispatchSummary.missingInstructor }}</strong>
+              <span>Bez instruktora</span>
+            </div>
+            <div>
+              <strong>{{ dispatchSummary.missingVehicle }}</strong>
+              <span>Bez pojazdu</span>
+            </div>
           </header>
           <section
             v-if="dispatchUnassigned.length"
@@ -2195,12 +2207,18 @@ function handleError(caught: unknown): void {
               :key="`${item.source_kind}-${item.source_id}`"
               class="dispatch-lesson dispatch-lesson-warning"
             >
-              <button type="button" class="dispatch-lesson-open" @click="openLesson(item)">
+              <button
+                type="button"
+                class="dispatch-lesson-open"
+                @click="openLesson(item)"
+              >
                 <span>{{ eventMeta(item) }}</span>
                 <strong>{{ eventLabel(item) }}</strong>
                 <small>{{ eventDetails(item) }}</small>
               </button>
-              <span class="dispatch-missing">{{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}</span>
+              <span class="dispatch-missing">
+                {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
+              </span>
               <button
                 v-if="item.status === 'planned'"
                 type="button"
@@ -2213,58 +2231,112 @@ function handleError(caught: unknown): void {
             </article>
           </section>
           <div class="dispatch-resource-columns">
-            <section class="dispatch-resource-group" data-testid="dispatch-instructor-group" aria-labelledby="dispatch-instructors-heading">
+            <section
+              class="dispatch-resource-group"
+              data-testid="dispatch-instructor-group"
+              aria-labelledby="dispatch-instructors-heading"
+            >
               <h3 id="dispatch-instructors-heading">Instruktorzy</h3>
               <article
                 v-for="person in dispatchInstructorRows"
                 :key="person.id"
                 class="dispatch-resource"
               >
-                <header><strong>{{ person.first_name }} {{ person.last_name }}</strong><span>{{ person.items.length }} jazd</span></header>
-                <div v-if="person.items.length" class="dispatch-resource-list">
+                <header>
+                  <strong>{{ person.first_name }} {{ person.last_name }}</strong>
+                  <span>{{ person.items.length }} jazd</span>
+                </header>
+                <div
+                  v-if="person.items.length"
+                  class="dispatch-resource-list"
+                >
                   <article
                     v-for="item in person.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
                   >
-                    <button type="button" class="dispatch-lesson-open" @click="openLesson(item)">
+                    <button
+                      type="button"
+                      class="dispatch-lesson-open"
+                      @click="openLesson(item)"
+                    >
                       <span>{{ eventMeta(item) }}</span>
                       <strong>{{ eventLabel(item) }}</strong>
                       <small>{{ eventDetails(item) }}</small>
                     </button>
                   </article>
                 </div>
-                <p v-else class="dispatch-resource-empty">Brak jazd</p>
+                <p
+                  v-else
+                  class="dispatch-resource-empty"
+                >
+                  Brak jazd
+                </p>
               </article>
-              <p v-if="dispatchInstructorRows.length === 0" class="dispatch-resource-empty">Brak instruktorów w aktywnym filtrze.</p>
+              <p
+                v-if="dispatchInstructorRows.length === 0"
+                class="dispatch-resource-empty"
+              >
+                Brak instruktorów w aktywnym filtrze.
+              </p>
             </section>
-            <section class="dispatch-resource-group" data-testid="dispatch-vehicle-group" aria-labelledby="dispatch-vehicles-heading">
+            <section
+              class="dispatch-resource-group"
+              data-testid="dispatch-vehicle-group"
+              aria-labelledby="dispatch-vehicles-heading"
+            >
               <h3 id="dispatch-vehicles-heading">Pojazdy</h3>
               <article
                 v-for="vehicle in dispatchVehicleRows"
                 :key="vehicle.id"
                 class="dispatch-resource"
               >
-                <header><strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong><span>{{ vehicle.items.length }} jazd</span></header>
-                <div v-if="vehicle.items.length" class="dispatch-resource-list">
+                <header>
+                  <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
+                  <span>{{ vehicle.items.length }} jazd</span>
+                </header>
+                <div
+                  v-if="vehicle.items.length"
+                  class="dispatch-resource-list"
+                >
                   <article
                     v-for="item in vehicle.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
                   >
-                    <button type="button" class="dispatch-lesson-open" @click="openLesson(item)">
+                    <button
+                      type="button"
+                      class="dispatch-lesson-open"
+                      @click="openLesson(item)"
+                    >
                       <span>{{ eventMeta(item) }}</span>
                       <strong>{{ eventLabel(item) }}</strong>
                       <small>{{ eventDetails(item) }}</small>
                     </button>
                   </article>
                 </div>
-                <p v-else class="dispatch-resource-empty">Brak jazd</p>
+                <p
+                  v-else
+                  class="dispatch-resource-empty"
+                >
+                  Brak jazd
+                </p>
               </article>
-              <p v-if="dispatchVehicleRows.length === 0" class="dispatch-resource-empty">Brak pojazdów w aktywnym filtrze.</p>
+              <p
+                v-if="dispatchVehicleRows.length === 0"
+                class="dispatch-resource-empty"
+              >
+                Brak pojazdów w aktywnym filtrze.
+              </p>
             </section>
           </div>
-          <p v-if="dispatchSummary.total === 0" class="dispatch-resource-empty" role="status">Brak jazd w wybranym dniu.</p>
+          <p
+            v-if="dispatchSummary.total === 0"
+            class="dispatch-resource-empty"
+            role="status"
+          >
+            Brak jazd w wybranym dniu.
+          </p>
         </section>
         <div
           v-else-if="view === 'vehicles'"
@@ -3676,31 +3748,174 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .instructor-mobile-day-empty p { margin: 6px 0 0; color: #64748b; font-size: 12px; }
 
 
-.calendar-dispatch-board { display:grid; gap:16px; padding:16px; min-width:0; }
-.dispatch-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
-.dispatch-summary > div { display:grid; gap:4px; padding:12px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; }
-.dispatch-summary strong { font-size:22px; font-variant-numeric:tabular-nums; }
-.dispatch-summary span,.dispatch-resource header span { color:#64748b; font-size:12px; }
-.dispatch-unassigned,.dispatch-resource-group { display:grid; gap:10px; min-width:0; }
-.dispatch-unassigned > header,.dispatch-resource-group > h3 { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; font-size:15px; }
-.dispatch-unassigned > header span { color:#a16207; font-size:12px; font-weight:700; }
-.dispatch-resource-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
-.dispatch-resource-group { padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#f8fafc; }
-.dispatch-resource { display:grid; gap:8px; min-width:0; padding:10px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; }
-.dispatch-resource > header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-.dispatch-resource > header strong { min-width:0; overflow-wrap:anywhere; font-size:13px; }
-.dispatch-resource-list { display:grid; gap:6px; }
-.dispatch-lesson { display:grid; gap:6px; min-width:0; padding:9px; border:1px solid #e2e8f0; border-radius:8px; background:#fff; }
-.dispatch-lesson-warning { border-left:4px solid #d3a51f; }
-.dispatch-lesson-open { display:grid; gap:4px; width:100%; padding:0; border:0; background:transparent; color:inherit; text-align:left; font:inherit; cursor:pointer; }
-.dispatch-lesson-open span,.dispatch-lesson-open small { color:#64748b; font-size:11px; }
-.dispatch-lesson-open strong { font-size:13px; }
-.dispatch-missing { color:#92400e; font-size:11px; font-weight:700; }
-.dispatch-edit { min-height:40px; padding:0 10px; border:1px solid #cbd5e1; border-radius:7px; background:#f8fafc; font:inherit; font-size:12px; font-weight:700; }
-.dispatch-resource-empty { margin:0; padding:12px; color:#64748b; font-size:12px; text-align:center; }
+.calendar-dispatch-board {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.dispatch-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dispatch-summary > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.dispatch-summary strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dispatch-summary span,
+.dispatch-resource header span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dispatch-unassigned,
+.dispatch-resource-group {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dispatch-unassigned > header,
+.dispatch-resource-group > h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.dispatch-unassigned > header span {
+  color: #a16207;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dispatch-resource-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.dispatch-resource-group {
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.dispatch-resource {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.dispatch-resource > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.dispatch-resource > header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.dispatch-resource-list {
+  display: grid;
+  gap: 6px;
+}
+
+.dispatch-lesson {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.dispatch-lesson-warning {
+  border-left: 4px solid #d3a51f;
+}
+
+.dispatch-lesson-open {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dispatch-lesson-open span,
+.dispatch-lesson-open small {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.dispatch-lesson-open strong {
+  font-size: 13px;
+}
+
+.dispatch-missing {
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dispatch-edit {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #f8fafc;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dispatch-resource-empty {
+  margin: 0;
+  padding: 12px;
+  color: #64748b;
+  font-size: 12px;
+  text-align: center;
+}
+
 @media (max-width: 760px) {
-  .dispatch-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .dispatch-resource-columns { grid-template-columns:minmax(0,1fr); }
+  .dispatch-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dispatch-resource-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .instructor-week-column {
