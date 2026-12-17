@@ -65,6 +65,9 @@ type Course = {
 
 type RequirementProfile = {
   rule_set_version: string
+  state_theory_passed: boolean
+  evidence_reference: string | null
+  held_categories: string[]
   theory_training_required: boolean
   minimum_theory_minutes: number
   internal_theory_exam_required: boolean
@@ -187,6 +190,9 @@ let initialLicenseLoadVersion = 0
 let studentCreateCommand: { body: string; key: string } | null = null
 const selectedCourse = ref<Course | null>(null)
 const selectedRequirement = ref<RequirementProfile | null>(null)
+const requirementEvidence = ref('')
+const requirementHeldCategories = ref<string[]>([])
+const requirementStateTheoryPassed = ref(false)
 const externalTraining = ref<ExternalTraining[]>([])
 const exemptionReason = ref('')
 const exemptionEvidence = ref('')
@@ -800,7 +806,36 @@ async function refreshSelectedCourse(): Promise<void> {
   if (selectedCourse.value?.id !== id) return
   selectedCourse.value = courseResult.data
   selectedRequirement.value = requirementResult.data
+  requirementStateTheoryPassed.value = requirementResult.data.state_theory_passed
+  requirementEvidence.value = requirementResult.data.evidence_reference ?? ''
+  requirementHeldCategories.value = [...requirementResult.data.held_categories]
   externalTraining.value = externalResult.data
+}
+
+async function saveRequirementContext(): Promise<void> {
+  if (!selectedCourse.value) return
+
+  saving.value = true
+  error.value = ''
+  try {
+    await api<RequirementProfile>(`/api/v1/course-enrollments/${selectedCourse.value.id}/requirement-context`, {
+      method: 'POST',
+      idempotent: true,
+      headers: { 'If-Match': `"v${selectedCourse.value.version}"` },
+      body: JSON.stringify({
+        state_theory_passed: requirementStateTheoryPassed.value,
+        evidence_reference: requirementEvidence.value.trim() || null,
+        held_categories: requirementHeldCategories.value,
+      }),
+    })
+    notice.value = 'Kontekst wymagań tego kursu został zapisany i przeliczony.'
+    await refreshSelectedCourse()
+    await loadStudentDetail()
+  } catch (caught: unknown) {
+    handleError(caught)
+  } finally {
+    saving.value = false
+  }
 }
 
 async function applyTheoryExemption(): Promise<void> {
