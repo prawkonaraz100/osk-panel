@@ -519,3 +519,11 @@ changed_scope:
     ui: AvailabilityPanel > InstructorAbsenceEditor previews all draft intervals, displays only authorized lesson projections, requires explicit per-lesson replacement time/resources and a second confirmation
     acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_instructor_absence_resolution_moves_all_conflicting_lessons_and_saves_absence_atomically + stale-version rollback test + Chromium resources-calendar.spec.js
     status: IMPLEMENTED
+  - evidence: docs/246-calendar-organization-timezone-a17.md#A17-ICS + app/Modules/CalendarTraining/CalendarIcsExporter.php + app/Modules/CalendarTraining/CalendarSubscriptionFeedController.php
+    requirement: date-range ICS export and private instructor feed use the active organization's IANA local-day boundaries, preserve distinct UTC instants across 23/25-hour DST days and repeated fall-back wall times, and exclude events outside the half-open local-day range
+    domain_data: existing calendar_events + training_sessions + availability_slots + organization timezone and private subscription token hash
+    api_use_case: GET /api/v1/calendar/export.ics + private /calendar/subscriptions/{organizationId}/{instructorId}.ics
+    permission: existing calendar.view and calendar.manage.organization/own; private feed remains revocable and tenant-bound; no new grants
+    ui: existing CalendarWorkspace ICS export and CalendarSubscriptionPanel private-feed controls; no new UI or writes
+    acceptance_test: CalendarEventCoreTest::test_ics_export_uses_exact_23_and_25_hour_local_day_windows_and_preserves_repeated_fall_hour_instants + CalendarEventCoreTest::test_private_ics_feed_keeps_both_instants_of_the_repeated_organization_local_hour
+    status: IMPLEMENTED
