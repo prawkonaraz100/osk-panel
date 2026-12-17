@@ -3829,6 +3829,136 @@ final class InternalExamCoreTest extends TestCase
         self::assertSame($approved['id'], app(FormalTrainingDocumentService::class)->list($actor['session_id'], $courseId)[0]['id']);
     }
 
+    public function test_a07_training_and_exam_evidence_never_bleeds_between_courses_of_the_same_student(): void
+    {
+        $actor = $this->examActor();
+        foreach ([
+            'training_sessions.create',
+            'training_sessions.edit',
+            'training_sessions.view',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $firstCourse = $this->course($actor);
+        $studentId = (string) $firstCourse['student_id'];
+        $firstCourseId = (string) $firstCourse['id'];
+        $secondCourse = app(CourseEnrollmentService::class)->create(
+            $actor['session_id'],
+            $studentId,
+            [
+                'training_type' => 'basic',
+                'driving_category_code' => 'A',
+                'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-12T08:00:00+02:00',
+                'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0,
+                'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0,
+                'lead_instructor_id' => $firstCourse['lead_instructor_id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+        $secondCourseId = (string) $secondCourse['id'];
+
+        self::assertNotSame($firstCourseId, $secondCourseId);
+        self::assertSame($studentId, (string) $secondCourse['student_id']);
+        self::assertNotSame($firstCourse['driving_category_id'], $secondCourse['driving_category_id']);
+
+        $training = app(TrainingSessionService::class);
+        $cursor = CarbonImmutable::parse('2026-09-13T06:00:00+02:00');
+        foreach ([
+            ['type' => 'theory', 'minutes' => 45],
+            ['type' => 'practical', 'minutes' => 60],
+        ] as $plan) {
+            $session = $training->create($actor['session_id'], $secondCourseId, [
+                'session_type' => $plan['type'],
+                'starts_at' => $cursor->toIso8601String(),
+                'ends_at' => $cursor->addMinutes($plan['minutes'])->toIso8601String(),
+                'instructor_id' => (string) $firstCourse['lead_instructor_id'],
+                'display_name' => $plan['type'] === 'practical' ? 'A07 second-course practical evidence' : null,
+            ], (string) Str::uuid7());
+            $training->recordAttendance($actor['session_id'], (string) $session['id'], 'present', (string) Str::uuid7(), '"v1"');
+            $training->complete($actor['session_id'], (string) $session['id'], (string) Str::uuid7(), '"v2"');
+            $cursor = $cursor->addMinutes($plan['minutes'] + 1);
+        }
+
+        $stationId = $this->station($actor);
+        $exams = app(InternalExamService::class);
+        foreach (['theory', 'practical'] as $part) {
+            $this->examFixtures($actor, $secondCourse, $part);
+            $attempt = $exams->createAttempt($actor['session_id'], $secondCourseId, $part, 'pl', (string) Str::uuid7());
+            $access = $exams->createAccess(
+                $actor['session_id'],
+                (string) $attempt['id'],
+                'assigned_exam_station',
+                $stationId,
+                null,
+                null,
+                (string) Str::uuid7(),
+            );
+            $exams->startLocal(
+                $actor['session_id'],
+                (string) $access['id'],
+                $this->stationCredential($stationId),
+                (string) Str::uuid7(),
+            );
+            $result = $exams->submitAsStaff(
+                $actor['session_id'],
+                (string) $attempt['id'],
+                [
+                    ['ordinal' => 1, 'answer' => 'A'],
+                    ['ordinal' => 2, 'answer' => true],
+                ],
+                (string) Str::uuid7(),
+            );
+            self::assertTrue($result['passed']);
+        }
+
+        $firstHours = $training->hours($actor['session_id'], $firstCourseId);
+        $secondHours = $training->hours($actor['session_id'], $secondCourseId);
+        self::assertSame(0, $firstHours['current_osk']['theory_minutes']);
+        self::assertSame(0, $firstHours['current_osk']['practical_minutes']);
+        self::assertSame(45, $secondHours['current_osk']['theory_minutes']);
+        self::assertSame(60, $secondHours['current_osk']['practical_minutes']);
+
+        $firstAssessment = app(CourseEnrollmentService::class)->assessedHours($actor['session_id'], $firstCourseId);
+        $secondAssessment = app(CourseEnrollmentService::class)->assessedHours($actor['session_id'], $secondCourseId);
+        self::assertSame(0, $firstAssessment['totals']['theory_minutes']);
+        self::assertSame(0, $firstAssessment['totals']['practical_minutes']);
+        self::assertSame(45, $secondAssessment['totals']['theory_minutes']);
+        self::assertSame(60, $secondAssessment['totals']['practical_minutes']);
+        self::assertContains('theory_minutes', $firstAssessment['assessment']['blockers']);
+        self::assertContains('practical_minutes', $firstAssessment['assessment']['blockers']);
+        self::assertContains('theory_exam', $firstAssessment['assessment']['blockers']);
+        self::assertContains('practical_exam', $firstAssessment['assessment']['blockers']);
+        self::assertNotContains('theory_exam', $secondAssessment['assessment']['blockers']);
+        self::assertNotContains('practical_exam', $secondAssessment['assessment']['blockers']);
+
+        $before = DB::table('course_enrollments')->where('id', $firstCourseId)->firstOrFail();
+        try {
+            app(CourseEnrollmentService::class)->changeStage(
+                $actor['session_id'],
+                $firstCourseId,
+                'training_completed',
+                'A07: dowody należą do drugiego kursu tej samej osoby',
+                (string) Str::uuid7(),
+                '"v'.(int) $before->version.'"',
+            );
+            self::fail('Training and passing exams from another course of the same student must not complete this course.');
+        } catch (ResourceDomainException $exception) {
+            self::assertSame(409, $exception->httpStatus);
+            self::assertStringContainsString('theory-minute minimum', $exception->getMessage());
+        }
+
+        $after = DB::table('course_enrollments')->where('id', $firstCourseId)->firstOrFail();
+        self::assertSame((int) $before->version, (int) $after->version);
+        self::assertSame('unassigned', (string) $after->training_stage);
+        self::assertSame($studentId, (string) $after->student_id);
+        self::assertSame(2, DB::table('course_enrollments')->where('student_id', $studentId)->where('organization_id', $actor['organization_id'])->count());
+    }
+
     private function examActor(): array
     {
         $actor = FoundationSchema::actor();
