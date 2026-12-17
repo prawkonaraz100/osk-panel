@@ -2376,48 +2376,125 @@ function handleError(caught: unknown): void {
           class="instructor-week-board"
           data-testid="instructor-week-board"
         >
-          <section class="instructor-mobile-day" data-testid="instructor-mobile-day" aria-label="Mobilny plan dnia instruktora">
+          <section
+            class="instructor-mobile-day"
+            data-testid="instructor-mobile-day"
+            aria-label="Mobilny plan dnia instruktora"
+          >
             <header class="instructor-mobile-day-header">
               <label>
                 Instruktor dnia
-                <select v-model="mobileInstructorId" aria-label="Instruktor dnia" :disabled="mobileInstructorOptions.length === 0">
-                  <option v-for="person in mobileInstructorOptions" :key="person.id" :value="person.id">
+                <select
+                  v-model="mobileInstructorId"
+                  aria-label="Instruktor dnia"
+                  :disabled="mobileInstructorOptions.length === 0"
+                >
+                  <option
+                    v-for="person in mobileInstructorOptions"
+                    :key="person.id"
+                    :value="person.id"
+                  >
                     {{ person.first_name }} {{ person.last_name }}
                   </option>
                 </select>
               </label>
               <div class="instructor-mobile-day-navigation">
-                <button type="button" aria-label="Poprzedni dzień" @click="navigateInstructorMobileDay(-1)">‹</button>
+                <button
+                  type="button"
+                  aria-label="Poprzedni dzień"
+                  @click="navigateInstructorMobileDay(-1)"
+                >
+                  ‹
+                </button>
                 <strong>{{ mobileInstructorDayLabel }}</strong>
-                <button type="button" aria-label="Następny dzień" @click="navigateInstructorMobileDay(1)">›</button>
-                <button type="button" class="instructor-mobile-today" @click="goToday">Dzisiaj</button>
+                <button
+                  type="button"
+                  aria-label="Następny dzień"
+                  @click="navigateInstructorMobileDay(1)"
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  class="instructor-mobile-today"
+                  @click="goToday"
+                >
+                  Dzisiaj
+                </button>
               </div>
             </header>
-            <div class="instructor-mobile-day-metrics" aria-live="polite">
-              <div><strong>{{ mobileInstructorDayWorkload.total }}</strong><span>Jazdy</span></div>
-              <div><strong>{{ mobileInstructorDayWorkload.planned }}</strong><span>Zaplanowane</span></div>
-              <div><strong>{{ mobileInstructorDayWorkload.completed }}</strong><span>Zakończone</span></div>
-              <div><strong>{{ formatResourceWorkloadMinutes(mobileInstructorDayWorkload.minutes) }}</strong><span>Czas pracy</span></div>
+            <div
+              class="instructor-mobile-day-metrics"
+              aria-live="polite"
+            >
+              <div>
+                <strong>{{ mobileInstructorDayWorkload.total }}</strong>
+                <span>Jazdy</span>
+              </div>
+              <div>
+                <strong>{{ mobileInstructorDayWorkload.planned }}</strong>
+                <span>Zaplanowane</span>
+              </div>
+              <div>
+                <strong>{{ mobileInstructorDayWorkload.completed }}</strong>
+                <span>Zakończone</span>
+              </div>
+              <div>
+                <strong>{{ formatResourceWorkloadMinutes(mobileInstructorDayWorkload.minutes) }}</strong>
+                <span>Czas pracy</span>
+              </div>
             </div>
-            <div v-if="!mobileInstructorId" class="calendar-state">Wybierz instruktora, aby zobaczyć jego plan dnia.</div>
-            <div v-else-if="mobileInstructorDayItems.length" class="instructor-mobile-day-list">
-              <article v-for="item in mobileInstructorDayItems" :key="`${item.source_kind}-${item.source_id}`" class="instructor-mobile-day-item" :class="typeClass(item)" :aria-label="eventAccessibleLabel(item)">
-                <button v-if="isFormalLesson(item)" type="button" class="instructor-mobile-day-open" @click="openLesson(item)">
+            <div
+              v-if="!mobileInstructorId"
+              class="calendar-state"
+            >
+              Wybierz instruktora, aby zobaczyć jego plan dnia.
+            </div>
+            <div
+              v-else-if="mobileInstructorDayItems.length"
+              class="instructor-mobile-day-list"
+            >
+              <article
+                v-for="item in mobileInstructorDayItems"
+                :key="`${item.source_kind}-${item.source_id}`"
+                class="instructor-mobile-day-item"
+                :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  class="instructor-mobile-day-open"
+                  @click="openLesson(item)"
+                >
                   <span>{{ eventMeta(item) }}</span>
                   <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
                   <small>{{ eventDetails(item) }}</small>
                 </button>
-                <div v-else class="instructor-mobile-day-open">
+                <div
+                  v-else
+                  class="instructor-mobile-day-open"
+                >
                   <span>{{ eventMeta(item) }}</span>
                   <strong>{{ eventLabel(item) }}</strong>
                   <small>{{ eventDetails(item) }}</small>
                 </div>
-                <button v-if="isFormalLesson(item) && item.status === 'planned'" type="button" class="instructor-mobile-day-edit" :aria-label="'Edytuj jazdę: ' + eventLabel(item)" @click="openLessonEditor(item)">
+                <button
+                  v-if="isFormalLesson(item) && item.status === 'planned'"
+                  type="button"
+                  class="instructor-mobile-day-edit"
+                  :aria-label="'Edytuj jazdę: ' + eventLabel(item)"
+                  @click="openLessonEditor(item)"
+                >
                   Edytuj jazdę
                 </button>
               </article>
             </div>
-            <div v-else class="instructor-mobile-day-empty" role="status">
+            <div
+              v-else
+              class="instructor-mobile-day-empty"
+              role="status"
+            >
               <strong>Brak jazd w tym dniu.</strong>
               <p>Możesz przejść do kolejnego dnia albo dodać jazdę w grafiku tygodniowym.</p>
             </div>
