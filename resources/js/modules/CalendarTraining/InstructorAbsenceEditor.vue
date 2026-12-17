@@ -327,7 +327,7 @@ async function save(): Promise<void> {
               v-model="row.start"
               type="datetime-local"
               required
-              @input="clearPreview"
+             
             >
           </label>
           <label>
@@ -336,7 +336,7 @@ async function save(): Promise<void> {
               v-model="row.end"
               type="datetime-local"
               required
-              @input="clearPreview"
+             
             >
           </label>
           <button
@@ -376,15 +376,15 @@ async function save(): Promise<void> {
               <strong>{{ lesson.name || 'Jazda praktyczna' }} · {{ lesson.training_session_id.slice(0, 8) }}</strong>
               <label>
                 Nowy początek
-                <input v-model="lesson.start" type="datetime-local" required @input="clearPreview">
+                <input v-model="lesson.start" type="datetime-local" required>
               </label>
               <label>
                 Nowy koniec
-                <input v-model="lesson.end" type="datetime-local" required @input="clearPreview">
+                <input v-model="lesson.end" type="datetime-local" required>
               </label>
               <label>
                 Instruktor
-                <select v-model="lesson.instructor_id" required @change="clearPreview">
+                <select v-model="lesson.instructor_id" required>
                   <option v-for="person in activeInstructors" :key="person.id" :value="person.id">
                     {{ person.first_name }} {{ person.last_name }}
                   </option>
@@ -392,7 +392,7 @@ async function save(): Promise<void> {
               </label>
               <label>
                 Pojazd
-                <select v-model="lesson.vehicle_id" @change="clearPreview">
+                <select v-model="lesson.vehicle_id">
                   <option :value="null">Bez pojazdu</option>
                   <option v-for="vehicle in activeVehicles" :key="vehicle.id" :value="vehicle.id">
                     {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
@@ -401,7 +401,7 @@ async function save(): Promise<void> {
               </label>
               <label>
                 Lokalizacja
-                <select v-model="lesson.location_id" @change="clearPreview">
+                <select v-model="lesson.location_id">
                   <option :value="null">Bez zarządzanej lokalizacji</option>
                   <option v-for="location in activeLocations" :key="location.id" :value="location.id">
                     {{ location.name }}
