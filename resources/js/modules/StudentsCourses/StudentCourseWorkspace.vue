@@ -1494,6 +1494,7 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
             <article
               v-for="course in currentCourses"
               :key="course.id"
+              :data-course-enrollment-id="course.id"
               class="course-row"
               :class="{ cancelled: course.cancelled_at }"
             >
