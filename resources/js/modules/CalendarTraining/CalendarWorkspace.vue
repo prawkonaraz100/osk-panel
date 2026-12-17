@@ -2133,8 +2133,7 @@ function handleError(caught: unknown): void {
               Brak wpisów
             </p>
           </section>
-          </div>
-        </template>
+        </div>
 
         <div
           v-else-if="view === 'vehicles'"
@@ -2546,6 +2545,7 @@ function handleError(caught: unknown): void {
             </section>
           </section>
         </div>
+        </template>
 
         <section
           v-else
