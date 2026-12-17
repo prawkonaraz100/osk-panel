@@ -148,6 +148,7 @@ paths:
   /course-enrollments/{courseEnrollmentId}/pkk/operations/{operationId}/retry: { $ref: './paths/pkk-calendar.yaml#/paths/~1course-enrollments~1{courseEnrollmentId}~1pkk~1operations~1{operationId}~1retry' }
 
   /instructors/{instructorId}/absences: { $ref: './paths/pkk-calendar.yaml#/paths/~1instructors~1{instructorId}~1absences' }
+  /instructors/{instructorId}/absences/resolve: { $ref: './paths/pkk-calendar.yaml#/paths/~1instructors~1{instructorId}~1absences~1resolve' }
   /calendar/driving-lessons: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons' }
   /calendar/driving-lessons/series: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1series' }
   /calendar/driving-lessons/bulk-reschedule: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-reschedule' }
