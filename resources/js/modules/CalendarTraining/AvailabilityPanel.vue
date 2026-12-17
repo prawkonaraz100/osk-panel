@@ -458,8 +458,6 @@ onMounted(() => {
       :vehicles="vehicles"
       :locations="locations"
       :initial-instructor-id="props.initialInstructorId"
-      :vehicles="vehicles"
-      :locations="locations"
       @busy="templateBusy = $event"
       @changed="refreshAfterTemplateGeneration"
     />
@@ -475,6 +473,8 @@ onMounted(() => {
       v-if="absenceOpen"
       :organization-timezone="props.organizationTimezone"
       :instructors="instructors"
+      :vehicles="vehicles"
+      :locations="locations"
       :initial-instructor-id="props.initialInstructorId"
       :disabled="slotBusy || publicationBusy || templateBusy"
       @busy="absenceBusy = $event"
