@@ -439,6 +439,109 @@ final class TrainingSessionCoreTest extends TestCase
         $this->assertSame(60, $updatedSecondDebt['outstanding_minutes']);
     }
 
+    public function test_bulk_practical_completion_records_explicit_attendance_and_credits_only_present_lessons(): void
+    {
+        $fixture = $this->fixture();
+        $firstPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T10:00:00+02:00', '2026-09-11T11:00:00+02:00');
+        $firstPayload['session_type'] = 'practical';
+        $secondPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T11:00:00+02:00', '2026-09-11T12:00:00+02:00');
+        $secondPayload['session_type'] = 'practical';
+        $first = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $firstPayload, (string) Str::uuid7());
+        $second = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $secondPayload, (string) Str::uuid7());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-complete', [
+                'updates' => [
+                    ['training_session_id' => $second['id'], 'version' => 1, 'attendance_status' => 'absent'],
+                    ['training_session_id' => $first['id'], 'version' => 1, 'attendance_status' => 'present'],
+                ],
+            ]);
+
+        $response->assertOk()->assertJsonPath('count', 2)->assertJsonCount(2, 'completed');
+        $this->assertSame(2, DB::table('training_sessions')->where('status', 'completed')->count());
+        $this->assertSame(1, DB::table('training_hour_ledger_entries')->where('training_session_id', $first['id'])->where('entry_type', 'credit')->count());
+        $this->assertSame(0, DB::table('training_hour_ledger_entries')->where('training_session_id', $second['id'])->where('entry_type', 'credit')->count());
+        $this->assertSame(60, (int) DB::table('training_hour_ledger_entries')->where('training_session_id', $first['id'])->sum('minutes'));
+        $this->assertSame(0, DB::table('calendar_resource_claims')->whereIn('claim_owner_id', [$first['id'], $second['id']])->count());
+        $this->assertSame('present', DB::table('training_session_attendance')->where('training_session_id', $first['id'])->value('status'));
+        $this->assertSame('absent', DB::table('training_session_attendance')->where('training_session_id', $second['id'])->value('status'));
+    }
+
+    public function test_bulk_practical_completion_is_atomic_when_any_selected_version_is_stale(): void
+    {
+        $fixture = $this->fixture();
+        $firstPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T10:00:00+02:00', '2026-09-11T11:00:00+02:00');
+        $firstPayload['session_type'] = 'practical';
+        $secondPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T11:00:00+02:00', '2026-09-11T12:00:00+02:00');
+        $secondPayload['session_type'] = 'practical';
+        $first = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $firstPayload, (string) Str::uuid7());
+        $second = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $secondPayload, (string) Str::uuid7());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-complete', [
+                'updates' => [
+                    ['training_session_id' => $first['id'], 'version' => 1, 'attendance_status' => 'present'],
+                    ['training_session_id' => $second['id'], 'version' => 9, 'attendance_status' => 'absent'],
+                ],
+            ]);
+
+        $response->assertStatus(409);
+        $this->assertSame(2, DB::table('training_sessions')->where('status', 'planned')->count());
+        $this->assertSame(0, DB::table('training_session_attendance')->count());
+        $this->assertSame(0, DB::table('training_hour_ledger_entries')->where('entry_type', 'credit')->count());
+        $this->assertSame(4, DB::table('calendar_resource_claims')->count());
+    }
+
+    public function test_bulk_practical_completion_is_idempotent_and_rejects_theory_sessions(): void
+    {
+        $fixture = $this->fixture();
+        $firstPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T10:00:00+02:00', '2026-09-11T11:00:00+02:00');
+        $firstPayload['session_type'] = 'practical';
+        $secondPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T11:00:00+02:00', '2026-09-11T12:00:00+02:00');
+        $secondPayload['session_type'] = 'practical';
+        $first = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $firstPayload, (string) Str::uuid7());
+        $second = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $secondPayload, (string) Str::uuid7());
+        $key = (string) Str::uuid7();
+        $payload = [
+            'updates' => [
+                ['training_session_id' => $first['id'], 'version' => 1, 'attendance_status' => 'present'],
+                ['training_session_id' => $second['id'], 'version' => 1, 'attendance_status' => 'present'],
+            ],
+        ];
+
+        $firstResponse = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-complete', $payload);
+        $firstResponse->assertOk()->assertJsonPath('count', 2);
+
+        $replay = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-complete', $payload);
+        $replay->assertOk()->assertExactJson($firstResponse->json());
+        $this->assertSame(2, DB::table('training_hour_ledger_entries')->where('entry_type', 'credit')->count());
+
+        $theory = $this->training()->create(
+            $fixture['actor']['session_id'],
+            $fixture['course']['id'],
+            $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T12:00:00+02:00', '2026-09-11T13:00:00+02:00'),
+            (string) Str::uuid7(),
+        );
+        $practical = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $firstPayload, (string) Str::uuid7());
+        $invalid = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-complete', [
+                'updates' => [
+                    ['training_session_id' => $theory['id'], 'version' => 1, 'attendance_status' => 'present'],
+                    ['training_session_id' => $practical['id'], 'version' => 1, 'attendance_status' => 'present'],
+                ],
+            ]);
+        $invalid->assertStatus(409);
+        $this->assertSame('planned', DB::table('training_sessions')->where('id', $practical['id'])->value('status'));
+        $this->assertSame(0, DB::table('training_session_attendance')->where('training_session_id', $practical['id'])->count());
+    }
+
     private function prepareGroupAttendanceSchema(): void
     {
         DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS course_enrollments_org_id_unique ON course_enrollments (organization_id, id)');
