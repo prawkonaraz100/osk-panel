@@ -10,6 +10,7 @@ type Course = { id: string; driving_category_code: string; training_type: string
 type Conflict = { resource: string; starts_at: string; ends_at: string }
 type Candidate = { id: string; starts_at: string; ends_at: string; available: boolean; conflicts: Conflict[] }
 type Preview = { proposal_token: string; candidates: Candidate[]; available_count: number; conflict_count: number; expires_in_seconds: number }
+type InstructorComparison = { instructor: Instructor; preview: Preview | null; error: string }
 
 const props = defineProps<{ students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; locations: Location[]; initialStudentId?: string | null; organizationTimezone: string }>()
 const emit = defineEmits<{ accepted: [] }>()
@@ -33,8 +34,20 @@ const loadingCourses = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const comparisonMode = ref(false)
+const comparisonInstructorIds = ref<string[]>([])
+const comparisons = ref<InstructorComparison[]>([])
+const selectedComparisonInstructorId = ref('')
+const comparing = ref(false)
 
 const activeCourses = computed(() => courses.value.filter(course => !course.completed_at && !course.interrupted_at && !course.cancelled_at))
+watch([courseId, from, to, duration, step, vehicleId, locationId], () => {
+  if (!preview.value && comparisons.value.length === 0) return
+  preview.value = null
+  selectedIds.value = []
+  comparisons.value = []
+  selectedComparisonInstructorId.value = ''
+})
 
 function todayInZone(timezone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
@@ -87,36 +100,113 @@ watch(() => props.initialStudentId, (value) => {
   })
 }, { immediate: true })
 
+function proposalPayload(instructor: Instructor) {
+  return {
+    course_enrollment_id: courseId.value,
+    instructor_id: instructor.id,
+    from: from.value,
+    to: to.value,
+    duration_minutes: duration.value,
+    step_minutes: step.value,
+    vehicle_id: vehicleId.value || null,
+    location_id: locationId.value || null,
+  }
+}
+function validateProposalInputs(): boolean {
+  if (!courseId.value) {
+    error.value = 'Wybierz aktywny kurs.'
+    return false
+  }
+  if (!from.value || !to.value || from.value > to.value
+    || (Date.parse(to.value) - Date.parse(from.value)) / 86400000 > 13
+    || !Number.isInteger(duration.value) || duration.value < 30 || duration.value > 180
+    || !Number.isInteger(step.value) || step.value < 15 || step.value > 120 || step.value % 15 !== 0) {
+    error.value = 'Wybierz zakres do 14 dni, czas 30–180 minut i krok 15–120 minut (wielokrotność 15).'
+    return false
+  }
+  return true
+}
+function defaultCandidateIds(data: Preview): string[] {
+  const defaults: Candidate[] = []
+  for (const candidate of data.candidates.filter(item => item.available)) {
+    if (defaults.length >= 4) break
+    if (defaults.every(item => candidate.starts_at >= item.ends_at || candidate.ends_at <= item.starts_at)) defaults.push(candidate)
+  }
+  return defaults.map(candidate => candidate.id)
+}
+function setComparisonMode(enabled: boolean): void {
+  comparisonMode.value = enabled
+  if (enabled && comparisonInstructorIds.value.length === 0 && instructorId.value) comparisonInstructorIds.value = [instructorId.value]
+  comparisons.value = []
+  preview.value = null
+  selectedIds.value = []
+  selectedComparisonInstructorId.value = ''
+  error.value = ''
+}
+function toggleComparisonInstructor(id: string, checked: boolean): void {
+  if (checked && !comparisonInstructorIds.value.includes(id)) comparisonInstructorIds.value = [...comparisonInstructorIds.value, id]
+  else if (!checked) comparisonInstructorIds.value = comparisonInstructorIds.value.filter(value => value !== id)
+}
+async function compareInstructors(): Promise<void> {
+  if (busy.value || comparing.value || loadingCourses.value) return
+  error.value = ''
+  notice.value = ''
+  preview.value = null
+  selectedIds.value = []
+  selectedComparisonInstructorId.value = ''
+  comparisons.value = []
+  if (!validateProposalInputs()) return
+  const selected = props.instructors.filter(item => comparisonInstructorIds.value.includes(item.id) && !item.archived_at)
+  if (selected.length < 2 || selected.length > 8) {
+    error.value = 'Wybierz od 2 do 8 aktywnych instruktorów do porównania.'
+    return
+  }
+  comparing.value = true
+  try {
+    comparisons.value = await Promise.all(selected.map(async instructor => {
+      try {
+        const { data } = await api<Preview>('/api/v1/calendar/driving-schedule-proposals/preview', {
+          method: 'POST',
+          body: JSON.stringify(proposalPayload(instructor)),
+        })
+        return { instructor, preview: data, error: '' }
+      } catch (cause) {
+        const message = cause instanceof ApiError ? Object.values(cause.fields).flat()[0] ?? cause.message : 'Nie udało się sprawdzić dostępności.'
+        return { instructor, preview: null, error: message }
+      }
+    }))
+    comparisons.value.sort((left, right) => (right.preview?.available_count ?? -1) - (left.preview?.available_count ?? -1)
+      || (left.preview?.conflict_count ?? Number.MAX_SAFE_INTEGER) - (right.preview?.conflict_count ?? Number.MAX_SAFE_INTEGER)
+      || (left.instructor.first_name + ' ' + left.instructor.last_name).localeCompare(right.instructor.first_name + ' ' + right.instructor.last_name, 'pl'))
+    notice.value = 'Porównanie jest tymczasowe. Nie utworzono jazd ani rezerwacji; wybierz instruktora, aby przejrzeć jego terminy.'
+  } finally {
+    comparing.value = false
+  }
+}
+function chooseComparedInstructor(result: InstructorComparison): void {
+  if (!result.preview) return
+  instructorId.value = result.instructor.id
+  selectedComparisonInstructorId.value = result.instructor.id
+  preview.value = result.preview
+  selectedIds.value = defaultCandidateIds(result.preview)
+  error.value = ''
+  notice.value = 'Wybrano instruktora. Zaznacz terminy i jawnie zatwierdź ich zapis.'
+}
 async function generatePreview(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
   error.value = ''
   notice.value = ''
   preview.value = null
   selectedIds.value = []
-  if (!from.value || !to.value || from.value > to.value
-    || (Date.parse(to.value) - Date.parse(from.value)) / 86400000 > 13
-    || !Number.isInteger(duration.value) || duration.value < 30 || duration.value > 180
-    || !Number.isInteger(step.value) || step.value < 15 || step.value > 120 || step.value % 15 !== 0) {
-    error.value = 'Wybierz zakres do 14 dni, czas 30–180 minut i krok 15–120 minut (wielokrotność 15).'
-    return
-  }
+  if (!validateProposalInputs()) return
   busy.value = true
   try {
     const { data } = await api<Preview>('/api/v1/calendar/driving-schedule-proposals/preview', {
       method: 'POST',
-      body: JSON.stringify({
-        course_enrollment_id: courseId.value, instructor_id: instructorId.value,
-        from: from.value, to: to.value, duration_minutes: duration.value, step_minutes: step.value,
-        vehicle_id: vehicleId.value || null, location_id: locationId.value || null,
-      }),
+      body: JSON.stringify(proposalPayload(props.instructors.find(item => item.id === instructorId.value)!)),
     })
     preview.value = data
-    const defaults: Candidate[] = []
-    for (const candidate of data.candidates.filter(item => item.available)) {
-      if (defaults.length >= 4) break
-      if (defaults.every(item => candidate.starts_at >= item.ends_at || candidate.ends_at <= item.starts_at)) defaults.push(candidate)
-    }
-    selectedIds.value = defaults.map(candidate => candidate.id)
+    selectedIds.value = defaultCandidateIds(data)
     notice.value = 'Podgląd jest tymczasowy. Żadne jazdy ani rezerwacje nie zostały zapisane.'
   } catch (cause) {
     failure(cause)
@@ -237,6 +327,7 @@ async function accept(): Promise<void> {
         Instruktor
         <select
           v-model="instructorId"
+          data-testid="proposal-instructor-select"
           required
           :disabled="busy"
         >
@@ -249,6 +340,15 @@ async function accept(): Promise<void> {
             {{ item.first_name }} {{ item.last_name }}
           </option>
         </select>
+      </label>
+      <label class="comparison-toggle">
+        <input
+          type="checkbox"
+          :checked="comparisonMode"
+          :disabled="busy || comparing"
+          @change="setComparisonMode(($event.target as HTMLInputElement).checked)"
+        >
+        Porównaj dostępność kilku instruktorów
       </label>
       <label>
         Od dnia
@@ -325,6 +425,7 @@ async function accept(): Promise<void> {
         </select>
       </label>
       <button
+        v-if="!comparisonMode"
         class="button primary"
         type="submit"
         :disabled="busy || loadingCourses || !courseId || !instructorId"
@@ -332,6 +433,76 @@ async function accept(): Promise<void> {
         {{ busy ? 'Przygotowywanie…' : 'Generuj podgląd propozycji' }}
       </button>
     </form>
+
+    <section
+      v-if="comparisonMode"
+      class="comparison-picker"
+      data-testid="proposal-instructor-picker"
+    >
+      <p>Wybierz od 2 do 8 instruktorów. Każdy podgląd jest niezależny i nie zapisuje jazd.</p>
+      <div class="comparison-options">
+        <label
+          v-for="item in props.instructors.filter(resource => !resource.archived_at)"
+          :key="item.id"
+        >
+          <input
+            type="checkbox"
+            :checked="comparisonInstructorIds.includes(item.id)"
+            :disabled="busy || comparing"
+            @change="toggleComparisonInstructor(item.id, ($event.target as HTMLInputElement).checked)"
+          >
+          {{ item.first_name }} {{ item.last_name }}
+        </label>
+      </div>
+      <button
+        class="button primary"
+        type="button"
+        :disabled="busy || comparing || loadingCourses || !courseId || comparisonInstructorIds.length < 2 || comparisonInstructorIds.length > 8"
+        @click="compareInstructors"
+      >
+        {{ comparing ? 'Porównywanie dostępności…' : 'Porównaj wybranych instruktorów' }}
+      </button>
+    </section>
+
+    <section
+      v-if="comparisons.length"
+      class="comparison-results"
+      data-testid="proposal-instructor-comparison"
+      aria-live="polite"
+    >
+      <h3>Porównanie dostępności instruktorów</h3>
+      <p>Wyniki są posortowane według liczby wolnych propozycji. Wybierz jednego instruktora, aby przejrzeć i zapisać tylko jego terminy.</p>
+      <article
+        v-for="result in comparisons"
+        :key="result.instructor.id"
+        class="comparison-result"
+        :class="{ selected: selectedComparisonInstructorId === result.instructor.id }"
+      >
+        <div>
+          <strong>{{ result.instructor.first_name }} {{ result.instructor.last_name }}</strong>
+          <p v-if="result.preview">
+            {{ result.preview.available_count }} wolnych · {{ result.preview.conflict_count }} konfliktowych
+            <span v-if="result.preview.candidates.some(item => item.available)">
+              · Najbliższy termin: {{ dateTime(result.preview.candidates.find(item => item.available)!.starts_at) }}
+            </span>
+          </p>
+          <p
+            v-else
+            class="comparison-error"
+          >
+            {{ result.error }}
+          </p>
+        </div>
+        <button
+          class="button"
+          type="button"
+          :disabled="!result.preview || busy || comparing"
+          @click="chooseComparedInstructor(result)"
+        >
+          {{ selectedComparisonInstructorId === result.instructor.id ? 'Wybrany instruktor' : 'Użyj tego instruktora' }}
+        </button>
+      </article>
+    </section>
 
     <section
       v-if="preview"
@@ -404,4 +575,16 @@ async function accept(): Promise<void> {
 .candidate-list label{display:flex;gap:9px;align-items:flex-start;font-size:12px}.candidate-list input{margin-top:3px}
 .candidate-list span{display:grid;gap:4px}.candidate-list small{color:#6b7280}
 .proposal-results footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
+.comparison-toggle{display:flex!important;grid-auto-flow:column;justify-content:start;align-items:center;gap:8px!important;min-height:40px}
+.comparison-toggle input,.comparison-options input{width:16px;min-height:16px}
+.comparison-picker,.comparison-results{display:grid;gap:10px;padding:12px;border:1px solid #e5e7eb;border-radius:10px}
+.comparison-picker>p,.comparison-results>p{margin:0}
+.comparison-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.comparison-options label{display:flex;align-items:center;gap:8px;font-size:12px}
+.comparison-results h3{margin:0;font-size:15px}
+.comparison-result{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px;border:1px solid #e5e7eb;border-radius:8px}
+.comparison-result.selected{border-color:#b58a17;background:#fffdf5}
+.comparison-result p{margin:4px 0 0}
+.comparison-result .comparison-error{color:#991b1b}
+@media(max-width:600px){.comparison-result{align-items:stretch;flex-direction:column}.comparison-result .button{width:100%}}
 </style>
