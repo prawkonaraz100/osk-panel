@@ -41,6 +41,13 @@ const selectedComparisonInstructorId = ref('')
 const comparing = ref(false)
 
 const activeCourses = computed(() => courses.value.filter(course => !course.completed_at && !course.interrupted_at && !course.cancelled_at))
+watch([courseId, from, to, duration, step, vehicleId, locationId], () => {
+  if (!preview.value && comparisons.value.length === 0) return
+  preview.value = null
+  selectedIds.value = []
+  comparisons.value = []
+  selectedComparisonInstructorId.value = ''
+})
 
 function todayInZone(timezone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
@@ -106,8 +113,8 @@ function proposalPayload(instructor: Instructor) {
   }
 }
 function validateProposalInputs(): boolean {
-  if (!courseId.value || !instructorId.value) {
-    error.value = 'Wybierz aktywny kurs i instruktora.'
+  if (!courseId.value) {
+    error.value = 'Wybierz aktywny kurs.'
     return false
   }
   if (!validateProposalInputs()) return
@@ -449,7 +456,7 @@ async function accept(): Promise<void> {
       <button
         class="button primary"
         type="button"
-        :disabled="busy || comparing || loadingCourses || !courseId || !instructorId || comparisonInstructorIds.length < 2 || comparisonInstructorIds.length > 8"
+        :disabled="busy || comparing || loadingCourses || !courseId || comparisonInstructorIds.length < 2 || comparisonInstructorIds.length > 8"
         @click="compareInstructors"
       >
         {{ comparing ? 'Porównywanie dostępności…' : 'Porównaj wybranych instruktorów' }}
