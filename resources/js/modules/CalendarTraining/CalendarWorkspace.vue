@@ -3442,6 +3442,29 @@ function handleError(caught: unknown): void {
   overscroll-behavior-inline: contain;
 }
 
+
+.instructor-mobile-day { display: none; }
+.instructor-mobile-day-header { display: grid; gap: 10px; padding: 12px; border: 1px solid #dfe3e8; border-radius: 12px; background: #fff; }
+.instructor-mobile-day-header > label { display: grid; gap: 5px; font-size: 12px; font-weight: 700; }
+.instructor-mobile-day-header select { min-height: 44px; width: 100%; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; }
+.instructor-mobile-day-navigation { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.instructor-mobile-day-navigation strong { flex: 1; text-align: center; text-transform: capitalize; font-size: 13px; }
+.instructor-mobile-day-navigation button { min-width: 44px; min-height: 44px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; font-size: 18px; }
+.instructor-mobile-day-navigation .instructor-mobile-today { padding: 0 10px; font-size: 12px; }
+.instructor-mobile-day-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.instructor-mobile-day-metrics > div { display: grid; gap: 3px; min-width: 0; padding: 9px 7px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; text-align: center; }
+.instructor-mobile-day-metrics strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.instructor-mobile-day-metrics span { color: #64748b; font-size: 10px; }
+.instructor-mobile-day-list { display: grid; gap: 8px; }
+.instructor-mobile-day-item { display: grid; gap: 8px; padding: 12px; border: 1px solid #dfe3e8; border-left: 4px solid #d3a51f; border-radius: 10px; background: #fff; }
+.instructor-mobile-day-open { display: grid; gap: 5px; width: 100%; border: 0; padding: 0; background: transparent; color: inherit; text-align: left; font: inherit; }
+button.instructor-mobile-day-open { cursor: pointer; }
+.instructor-mobile-day-open span, .instructor-mobile-day-open small { color: #64748b; font-size: 12px; }
+.instructor-mobile-day-open strong { font-size: 14px; }
+.instructor-mobile-day-edit { min-height: 44px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; font: inherit; font-weight: 700; }
+.instructor-mobile-day-empty { padding: 24px 12px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #fff; text-align: center; }
+.instructor-mobile-day-empty p { margin: 6px 0 0; color: #64748b; font-size: 12px; }
+
 .instructor-week-column {
   min-width: 250px;
   border: 1px solid #e5e7eb;
