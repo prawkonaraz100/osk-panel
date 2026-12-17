@@ -380,6 +380,20 @@ course_completion_acceptance:
 
 
 multi_course_evidence_isolation:
+  course_requirement_context:
+    projection_fields: [state_theory_passed, evidence_reference, held_categories]
+    update_command: POST /api/v1/course-enrollments/{courseEnrollmentId}/requirement-context
+    optimistic_version: required
+    idempotency_key: required
+    recalculates_only_selected_course: true
+    ui: selected_course_detail_requirement_context_editor
+  course_lifecycle:
+    commands: [POST /api/v1/course-enrollments/{courseEnrollmentId}/cancel, POST /api/v1/course-enrollments/{courseEnrollmentId}/restore]
+    optimistic_version: required
+    idempotency_key: required
+    preserves_same_course_enrollment_identity: true
+    retry_does_not_duplicate_course_or_history: true
+    sibling_course_unchanged: true
   student_identity_shared: true
   course_enrollment_identity_distinct: true
   category_specific_requirements: true
