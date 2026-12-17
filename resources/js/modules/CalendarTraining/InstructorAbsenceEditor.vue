@@ -327,7 +327,7 @@ async function save(): Promise<void> {
               v-model="row.start"
               type="datetime-local"
               required
-             
+              @input="clearPreview"
             >
           </label>
           <label>
@@ -336,7 +336,7 @@ async function save(): Promise<void> {
               v-model="row.end"
               type="datetime-local"
               required
-             
+              @input="clearPreview"
             >
           </label>
           <button
