@@ -377,3 +377,15 @@ course_completion_acceptance:
   no_new_endpoint_migration_permission_or_role_grant: true
   acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a20_single_course_completion_and_formal_document_approval_share_the_same_student_and_course
   release_status: CRM_NIE_WYDAWAC
+
+
+multi_course_evidence_isolation:
+  student_identity_shared: true
+  course_enrollment_identity_distinct: true
+  category_specific_requirements: true
+  training_sessions_and_hour_ledger_scoped_by_course_enrollment_id: true
+  internal_exam_attempts_and_results_scoped_by_course_enrollment_id: true
+  evidence_from_sibling_course_cannot_satisfy_current_course: true
+  rejected_completion_preserves_stage_and_version: true
+  acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a07_training_and_exam_evidence_never_bleeds_between_courses_of_the_same_student
+  no_new_endpoint_migration_permission_or_role_grant: true
