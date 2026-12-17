@@ -46,7 +46,7 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
   await expect(page.getByTestId('owner-cockpit-finance')).toHaveCount(0)
   const denied = await page.request.get('/api/v1/owner-cockpit')
   expect(denied.status()).toBe(200)
-  expect(await denied.json()).toMatchObject({ sales: null, finance: null, capacity: null, training_outcomes: null, receivables: null })
+  expect(await denied.json()).toMatchObject({ sales: null, finance: null, capacity: null, training_outcomes: null, receivables: null, formal_document_freshness: { available: true, population_count: 0 } })
 
   const fixture = execFileSync('php', ['tests/Browser/owner-cockpit-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
   expect(fixture.trim()).toBe('BROWSER_OWNER_COCKPIT_GRANTS=PASS')
@@ -60,6 +60,9 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
   await expect(page.getByTestId('owner-cockpit-capacity')).toBeVisible()
   await expect(page.getByTestId('owner-cockpit-outcomes')).toBeVisible()
   await expect(page.getByTestId('owner-cockpit-receivables')).toBeVisible()
+  await expect(page.getByTestId('owner-cockpit-document-freshness')).toBeVisible()
+  await expect(page.getByTestId('owner-cockpit-document-freshness')).toContainText('Świeżość dokumentów formalnych')
+  await expect(page.getByTestId('owner-cockpit-document-freshness')).toContainText('Aktywne kursy: 0')
   await expect(page.getByTestId('owner-cockpit-receivables')).toContainText('Należności — stan na koniec okresu')
   await expect(page.getByTestId('owner-cockpit-outcomes')).toContainText('Brak ważnych pierwszych podejść w okresie.')
   await expect(sales).toContainText('Brak zapytań w okresie.')
@@ -76,6 +79,25 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
   await expect(page.locator('.cockpit-meta')).toContainText('2026-11-24 – 2026-11-30')
   await expect(page.getByLabel('Od dnia')).toHaveValue('2026-12-01')
   await expect(page.getByLabel('Do dnia')).toHaveValue('2026-12-07')
+
+  let freshnessFailure = true
+  const freshnessRoute = async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    if (freshnessFailure) {
+      freshnessFailure = false
+      body.formal_document_freshness.available = false
+    }
+    await route.fulfill({ response, json: body })
+  }
+  await page.route('**/api/v1/owner-cockpit?*', freshnessRoute)
+  await page.getByRole('button', { name: 'Pokaż raport' }).click()
+  const freshnessUnavailable = page.getByTestId('owner-cockpit-document-freshness-unavailable')
+  await expect(freshnessUnavailable).toBeVisible()
+  await expect(freshnessUnavailable).toContainText('Dane świeżości dokumentów formalnych są chwilowo niedostępne.')
+  await freshnessUnavailable.getByRole('button', { name: 'Ponów' }).click()
+  await expect(page.getByTestId('owner-cockpit-document-freshness')).toBeVisible()
+  await page.unroute('**/api/v1/owner-cockpit?*', freshnessRoute)
 
   let salesFailure = true
   await page.route('**/api/v1/owner-cockpit?*', async route => {

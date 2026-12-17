@@ -2,6 +2,7 @@
 
 namespace App\Modules\OwnerCockpit;
 
+use App\Modules\CommerceDashboard\FormalDocumentFreshnessProjection;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -14,7 +15,10 @@ use Throwable;
 
 final class OwnerCockpitService
 {
-    public function __construct(private readonly TenantAuthorizer $authorizer) {}
+    public function __construct(
+        private readonly TenantAuthorizer $authorizer,
+        private readonly FormalDocumentFreshnessProjection $formalDocumentFreshness,
+    ) {}
 
     /** @return array<string,mixed> */
     public function report(string $sessionId, ?string $from, ?string $to, ?string $onlyDomain = null): array
@@ -48,6 +52,7 @@ final class OwnerCockpitService
             $capacityAllowed = ($onlyDomain === null || $onlyDomain === 'capacity') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.capacity.view']);
             $trainingOutcomesAllowed = ($onlyDomain === null || $onlyDomain === 'training_outcomes') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.training_outcomes.view']);
             $receivablesAllowed = ($onlyDomain === null || $onlyDomain === 'receivables') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.receivables.view']);
+            $formalFreshnessRequested = $onlyDomain === null || $onlyDomain === 'formal_document_freshness';
 
             return [
                 'period' => [
@@ -81,6 +86,9 @@ final class OwnerCockpitService
                     'current' => $this->receivablesSnapshot($organizationId, $end->addDay()->startOfDay()->utc()->subMicrosecond(), $timezone),
                     'comparison' => $this->receivablesSnapshot($organizationId, $previousTo->addDay()->startOfDay()->utc()->subMicrosecond(), $timezone),
                 ]) : null,
+                'formal_document_freshness' => $formalFreshnessRequested
+                    ? $this->formalDocumentFreshness->get($sessionId, $organizationId, $asOf)
+                    : null,
             ];
         });
     }

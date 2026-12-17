@@ -16,7 +16,7 @@ final class OwnerCockpitController
         $input = $request->validate([
             'from' => ['sometimes', 'required_with:to', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'required_with:from', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'domain' => ['sometimes', 'in:sales,finance,capacity,training_outcomes,receivables'],
+            'domain' => ['sometimes', 'in:sales,finance,capacity,training_outcomes,receivables,formal_document_freshness'],
         ]);
         if (isset($input['from'], $input['to'])
             && (new \DateTimeImmutable($input['to']))->diff(new \DateTimeImmutable($input['from']))->days > 365) {
