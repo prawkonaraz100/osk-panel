@@ -1662,7 +1662,7 @@ test('instructor absence editor previews existing schedule conflicts without mut
   await row.getByLabel('Początek nieobecności').fill('2026-09-15T09:00')
   await row.getByLabel('Koniec nieobecności').fill('2026-09-15T12:00')
   const preview = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
-  await row.getByRole('button', { name: 'Sprawdź kolizje' }).click()
+  await editor.getByRole('button', { name: 'Sprawdź kolizje wszystkich nieobecności' }).click()
   const response = await preview
   expect(response.status()).toBe(200)
   const data = await response.json()
@@ -1674,11 +1674,49 @@ test('instructor absence editor previews existing schedule conflicts without mut
   }))
   await expect(editor).toContainText('Istniejące terminy w przedziale')
   await expect(editor).toContainText('Jazda')
-  await expect(editor).toContainText('Kolizje trzeba rozwiązać ręcznie w grafiku')
+  await expect(editor).toContainText('Plan przełożenia jazd')
   expect(await getJson(page, '/api/v1/calendar/events?event_type%5B%5D=driving_lesson')).toEqual(expect.arrayContaining([
     expect.objectContaining({ source_id: lesson.source_id, status: 'planned' }),
   ]))
 });
+
+test('instructor absence planner atomically reschedules conflicting practical lessons before saving absence', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'absence-resolution-plan')
+  const lesson = await createLesson(page, fixture, 'Jazda do przełożenia', '10:00')
+  const replacement = await createInstructor(page, fixture.location, 'absence-resolution-replacement')
+  await page.goto('/kalendarz')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+  const editor = page.getByTestId('instructor-absence-editor')
+  await editor.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+  await editor.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+  const row = editor.getByTestId('absence-interval')
+  await row.getByLabel('Początek nieobecności').fill('2026-09-15T09:00')
+  await row.getByLabel('Koniec nieobecności').fill('2026-09-15T12:00')
+  const preview = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+  await editor.getByRole('button', { name: 'Sprawdź kolizje wszystkich nieobecności' }).click()
+  expect((await preview).status()).toBe(200)
+  await expect(editor.getByText('Plan przełożenia jazd')).toBeVisible()
+  await expect(editor).toContainText('Jazda do przełożenia')
+  await editor.getByLabel('Instruktor', { exact: true }).selectOption(replacement.id)
+  const resolvePath = '/api/v1/instructors/' + fixture.instructor.id + '/absences/resolve'
+  page.once('dialog', dialog => dialog.accept())
+  const resolved = responseFor(page, resolvePath, 'POST')
+  await editor.getByRole('button', { name: 'Przenieś jazdy i zapisz nieobecności atomowo' }).click()
+  const response = await resolved
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await response.json()).toMatchObject({ rescheduled_count: 1 })
+  await expect(editor.getByRole('status')).toContainText('atomowo przeplanowano 1 jazd')
+  const detail = await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.source_id)
+  expect(detail).toMatchObject({ instructor_id: replacement.id, status: 'planned', version: 2 })
+  const absences = await getJson(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+  expect(absences.intervals).toHaveLength(1)
+  expect(await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')).toEqual(expect.arrayContaining([
+    expect.objectContaining({ source_id: lesson.source_id, instructor_id: replacement.id, status: 'planned' }),
+  ]))
+})
 
 test('calendar ICS export downloads scoped redacted events from real backend', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-ics-export')
