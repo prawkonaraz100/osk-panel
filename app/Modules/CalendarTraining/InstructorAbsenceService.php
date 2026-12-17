@@ -170,7 +170,6 @@ final class InstructorAbsenceService
                     ->where('organization_id', $organizationId)
                     ->whereIn('id', $expected)
                     ->orderBy('id')
-                    ->lockForUpdate()
                     ->get()
                     ->keyBy('id');
 
