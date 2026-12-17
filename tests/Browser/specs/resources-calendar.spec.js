@@ -1929,6 +1929,7 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
   const fixture = await calendarFixture(page, 'mobile-instructor-day-agenda')
   const secondInstructor = await createInstructor(page, fixture.location, 'mobile-second-instructor')
   const secondStudent = await createStudentCourse(page, secondInstructor, 'Drugi')
+  await page.goto('/kalendarz')
   await createLesson(page, fixture, 'Mobilna jazda Anny', '10:00')
   const secondLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: secondStudent.courseId,
