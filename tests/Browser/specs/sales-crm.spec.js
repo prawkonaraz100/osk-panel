@@ -2454,6 +2454,7 @@ test('sales CRM bulk assignment targets only selected visible leads and records 
   for (const [firstName, lastName, phone] of [
     ['Alicja', 'Masowa', '+48 500 222 001'],
     ['Barbara', 'Masowa', '+48 500 222 002'],
+    ['Celina', 'BezZmian', '+48 500 222 003'],
   ]) {
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill(firstName)
@@ -2468,9 +2469,10 @@ test('sales CRM bulk assignment targets only selected visible leads and records 
 
   const bulk = page.getByTestId('sales-bulk-assignment')
   await expect(bulk).toBeVisible()
-  await expect(page.locator('.sales-list li')).toHaveCount(2)
-  await bulk.getByRole('checkbox', { name: 'Zaznacz wszystkie leady na tej stronie' }).check()
-  await expect(bulk).toContainText('Wybrane: 2 z 2')
+  await expect(page.locator('.sales-list li')).toHaveCount(3)
+  await bulk.getByRole('checkbox', { name: 'Zaznacz lead: Alicja Masowa' }).check()
+  await bulk.getByRole('checkbox', { name: 'Zaznacz lead: Barbara Masowa' }).check()
+  await expect(bulk).toContainText('Wybrane: 2 z 3')
   await bulk.getByLabel('Nowy opiekun').selectOption({ label: 'Anna Testowa' })
 
   const assignmentResponses = []
@@ -2485,8 +2487,7 @@ test('sales CRM bulk assignment targets only selected visible leads and records 
   await expect.poll(() => assignmentResponses.length).toBe(2)
   expect(assignmentResponses.map(response => response.status())).toEqual([200, 200])
   await expect(bulk).toContainText('Zapisano: 2 · Niepowodzenia: 0')
-  await expect(page.locator('.sales-list li [data-testid="lead-list-assignee"]')).toHaveText([
-    'Opiekun: Anna Testowa',
-    'Opiekun: Anna Testowa',
-  ])
+  await expect(page.locator('.sales-list li').filter({ hasText: 'Alicja Masowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
+  await expect(page.locator('.sales-list li').filter({ hasText: 'Barbara Masowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
+  await expect(page.locator('.sales-list li').filter({ hasText: 'Celina BezZmian' }).getByTestId('lead-list-assignee')).toHaveText('Bez opiekuna')
 })
