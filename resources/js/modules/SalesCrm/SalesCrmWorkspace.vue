@@ -41,9 +41,13 @@ const listRefreshFailed = ref(false)
 let initialQuery: URLSearchParams | undefined
 const resultOffset = ref(0)
 const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Task[]>([]), candidates = ref<Candidate[]>([]), members = ref<Member[]>([]), locations = ref<Location[]>([]), categories = ref<DrivingCategory[]>([])
+const selectedLeadIds = ref<string[]>([])
+const bulkAssignee = ref('')
+const bulkResult = ref<{ succeeded: number; failedNames: string[] } | null>(null)
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
+const allVisibleLeadsSelected = computed(() => leads.value.length > 0 && leads.value.every(lead => selectedLeadIds.value.includes(lead.id)))
 const sourceCodeFilter = ref('')
 const locationsLoaded = ref(false)
 const categoriesLoaded = ref(false)
@@ -235,6 +239,7 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   serverAsOfEpoch = Date.parse(result.data.meta.as_of)
   serverAsOfMonotonic = performance.now()
   now.value = serverAsOfEpoch
+  selectedLeadIds.value = []
   leads.value = result.data.data
   lastPage.value = result.data.meta.last_page
   total.value = result.data.meta.total
@@ -704,6 +709,45 @@ function retryProjectionRefresh(): void {
     projectionRefreshFailed.value = false
     projectionLeadId.value = ''
     notice.value = 'Odświeżono widok zapisanej zmiany.'
+  })
+}
+function toggleLeadSelection(leadId: string, checked: boolean): void {
+  selectedLeadIds.value = checked
+    ? [...new Set([...selectedLeadIds.value, leadId])]
+    : selectedLeadIds.value.filter(id => id !== leadId)
+  bulkResult.value = null
+}
+function toggleVisibleLeadSelection(checked: boolean): void {
+  selectedLeadIds.value = checked ? leads.value.map(lead => lead.id) : []
+  bulkResult.value = null
+}
+function bulkAssignSelected(): void {
+  const chosen = leads.value.filter(lead => selectedLeadIds.value.includes(lead.id))
+  const member = members.value.find(item => item.id === bulkAssignee.value)
+  if (!chosen.length || !member || !can('sales_leads.assign')) return
+  if (!window.confirm('Przypisać ' + chosen.length + ' wybranych leadów do opiekuna: ' + member.label + '? Każdy lead zostanie zapisany osobnym audytowanym poleceniem.')) return
+  void run(async () => {
+    let succeeded = 0
+    const failedNames: string[] = []
+    for (const lead of chosen) {
+      try {
+        await api<Lead>(base + '/' + lead.id + '/assign', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': '"v' + lead.version + '"' },
+          body: JSON.stringify({ assigned_membership_id: member.id }),
+        })
+        succeeded++
+      } catch {
+        failedNames.push(lead.first_name + ' ' + lead.last_name)
+      }
+    }
+    selectedLeadIds.value = []
+    bulkResult.value = { succeeded, failedNames }
+    await load()
+    if (selected.value && chosen.some(lead => lead.id === selected.value?.id) && succeeded > 0) {
+      await refreshDetail(selected.value.id)
+    }
+    notice.value = 'Masowe przypisanie zakończone: ' + succeeded + ' zapisano, ' + failedNames.length + ' wymaga sprawdzenia.'
   })
 }
 function mutate(suffix: string, payload: Record<string, unknown>): void {
@@ -1530,11 +1574,71 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           <p v-if="lastListRefresh && !leads.length && !busy && !error">
             {{ appliedFilters.length > 0 && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
           </p>
+          <section
+            v-if="can('sales_leads.assign') && leads.length"
+            class="sales-card bulk-assignment"
+            aria-label="Masowe przypisanie leadów"
+            data-testid="sales-bulk-assignment"
+          >
+            <label>
+              <input
+                type="checkbox"
+                :checked="allVisibleLeadsSelected"
+                :disabled="busy"
+                aria-label="Zaznacz wszystkie leady na tej stronie"
+                @change="toggleVisibleLeadSelection(($event.target as HTMLInputElement).checked)"
+              >
+              Zaznacz wszystkie leady na tej stronie
+            </label>
+            <p>Wybrane: {{ selectedLeadIds.length }} z {{ leads.length }} widocznych leadów. Operacja obejmuje tylko bieżącą stronę.</p>
+            <label>
+              Nowy opiekun
+              <select
+                v-model="bulkAssignee"
+                :disabled="busy"
+              >
+                <option value="">Wybierz pracownika</option>
+                <option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="button primary"
+              :disabled="busy || !selectedLeadIds.length || !bulkAssignee"
+              @click="bulkAssignSelected"
+            >
+              Przypisz wybrane leady
+            </button>
+            <p
+              v-if="bulkResult"
+              role="status"
+            >
+              Zapisano: {{ bulkResult.succeeded }} · Niepowodzenia: {{ bulkResult.failedNames.length }}
+              <span v-if="bulkResult.failedNames.length">
+                · Sprawdź: {{ bulkResult.failedNames.join(', ') }}
+              </span>
+            </p>
+          </section>
           <ul class="sales-list">
             <li
               v-for="lead in leads"
               :key="lead.id"
             >
+              <label v-if="can('sales_leads.assign')">
+                <input
+                  type="checkbox"
+                  :checked="selectedLeadIds.includes(lead.id)"
+                  :disabled="busy"
+                  :aria-label="'Zaznacz lead: ' + lead.first_name + ' ' + lead.last_name"
+                  @change="toggleLeadSelection(lead.id, ($event.target as HTMLInputElement).checked)"
+                >
+              </label>
               <button
                 type="button"
                 class="button ghost"

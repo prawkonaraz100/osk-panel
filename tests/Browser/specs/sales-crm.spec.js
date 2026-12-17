@@ -2444,3 +2444,52 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   await expect(queue.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu: kolejki kontaktów.')
   await expect(queue.getByRole('button', { name: 'Ponów pobieranie kolejki' })).toHaveCount(0)
 })
+
+
+test('sales CRM bulk assignment targets only selected visible leads and records each command', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.reload()
+  await page.goto('/sprzedaz')
+
+  for (const [firstName, lastName, phone] of [
+    ['Alicja', 'Masowa', '+48 500 222 001'],
+    ['Barbara', 'Masowa', '+48 500 222 002'],
+    ['Celina', 'BezZmian', '+48 500 222 003'],
+  ]) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill(firstName)
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('Telefon', { exact: true }).fill(phone)
+    const created = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/v1/sales/leads' && response.request().method() === 'POST',
+    )
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+  }
+
+  const bulk = page.getByTestId('sales-bulk-assignment')
+  await expect(bulk).toBeVisible()
+  await expect(page.locator('.sales-list li')).toHaveCount(3)
+  await bulk.getByRole('checkbox', { name: 'Zaznacz wszystkie leady na tej stronie' }).check()
+  await expect(bulk).toContainText('Wybrane: 3 z 3')
+  await page.getByRole('checkbox', { name: 'Zaznacz lead: Celina BezZmian' }).uncheck()
+  await expect(bulk).toContainText('Wybrane: 2 z 3')
+  await bulk.getByLabel('Nowy opiekun').selectOption({ label: 'Anna Testowa' })
+
+  const assignmentResponses = []
+  page.on('response', response => {
+    if (/\/api\/v1\/sales\/leads\/[0-9a-f-]+\/assign$/.test(new URL(response.url()).pathname)
+      && response.request().method() === 'POST') {
+      assignmentResponses.push(response)
+    }
+  })
+  page.on('dialog', dialog => dialog.accept())
+  await bulk.getByRole('button', { name: 'Przypisz wybrane leady' }).click()
+  await expect.poll(() => assignmentResponses.length).toBe(2)
+  expect(assignmentResponses.map(response => response.status())).toEqual([200, 200])
+  await expect(bulk).toContainText('Zapisano: 2 · Niepowodzenia: 0')
+  await expect(page.locator('.sales-list li').filter({ hasText: 'Alicja Masowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
+  await expect(page.locator('.sales-list li').filter({ hasText: 'Barbara Masowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
+  await expect(page.locator('.sales-list li').filter({ hasText: 'Celina BezZmian' }).getByTestId('lead-list-assignee')).toHaveText('Bez opiekuna')
+})
