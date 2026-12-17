@@ -2326,7 +2326,11 @@ function handleError(caught: unknown): void {
                 </label>
               </div>
             </div>
-            <p v-else class="dispatch-bulk-completion-empty" role="status">
+            <p
+              v-else
+              class="dispatch-bulk-completion-empty"
+              role="status"
+            >
               Brak zaplanowanych jazd do zakończenia w tym dniu.
             </p>
             <div class="dispatch-bulk-completion-actions">
