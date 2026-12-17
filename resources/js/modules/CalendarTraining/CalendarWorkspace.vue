@@ -390,13 +390,15 @@ const dayEvents = computed(() => eventsByDate.value.get(dateKey(cursor.value)) ?
 const dispatchLessons = computed(() => dayEvents.value
   .filter((item) => isFormalLesson(item))
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
-const dispatchUnassigned = computed(() => dispatchLessons.value
+const dispatchPlannedLessons = computed(() => dispatchLessons.value
+  .filter((item) => item.status === 'planned'))
+const dispatchUnassigned = computed(() => dispatchPlannedLessons.value
   .filter((item) => !item.instructor_id || !item.vehicle_id))
 const dispatchSummary = computed(() => ({
   total: dispatchLessons.value.length,
-  missingInstructor: dispatchLessons.value.filter((item) => !item.instructor_id).length,
-  missingVehicle: dispatchLessons.value.filter((item) => !item.vehicle_id).length,
-  fullyAssigned: dispatchLessons.value.filter((item) => item.instructor_id && item.vehicle_id).length,
+  missingInstructor: dispatchPlannedLessons.value.filter((item) => !item.instructor_id).length,
+  missingVehicle: dispatchPlannedLessons.value.filter((item) => !item.vehicle_id).length,
+  fullyAssigned: dispatchPlannedLessons.value.filter((item) => item.instructor_id && item.vehicle_id).length,
 }))
 const dispatchInstructorRows = computed(() => activeStaff.value
   .filter((person) => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
