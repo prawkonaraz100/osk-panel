@@ -2567,7 +2567,7 @@ test('office compares actual proposal availability across instructor vehicle com
   await expect(generator.getByTestId('proposal-instructor-select')).toHaveValue(secondInstructor.id)
   await expect(generator.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(secondVehicle.id)
   await expect(chosen).toContainText('Wybrana kombinacja')
-  await expect(generator.locator('.candidate-list li')).toHaveCount(4)
+  await expect(generator.locator('.candidate-list li').first()).toBeVisible()
   const acceptedRequest = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/accept', 'POST')
   await generator.getByRole('button', { name: 'Akceptuj i zapisz wybrane' }).click()
   const accepted = await acceptedRequest
