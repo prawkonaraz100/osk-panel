@@ -3657,6 +3657,26 @@ final class InternalExamCoreTest extends TestCase
         $studentId = (string) $course['student_id'];
         $instructorId = (string) $course['lead_instructor_id'];
         $training = app(TrainingSessionService::class);
+        $initialCourse = DB::table('course_enrollments')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('id', $courseId)
+            ->firstOrFail();
+        try {
+            app(CourseEnrollmentService::class)->changeStage(
+                $actor['session_id'],
+                $courseId,
+                'training_completed',
+                'A20: przed spełnieniem wymagań',
+                (string) Str::uuid7(),
+                '"v'.(int) $initialCourse->version.'"',
+            );
+            self::fail('The same course must reject completion before training and exam requirements are met.');
+        } catch (ResourceDomainException $exception) {
+            self::assertSame(409, $exception->httpStatus);
+            self::assertStringContainsString('theory-minute minimum', $exception->getMessage());
+        }
+        self::assertSame('unassigned', (string) DB::table('course_enrollments')->where('id', $courseId)->value('training_stage'));
+        self::assertSame((int) $initialCourse->version, (int) DB::table('course_enrollments')->where('id', $courseId)->value('version'));
         $cursor = CarbonImmutable::parse('2026-09-12T06:00:00+02:00');
         $credited = ['theory' => 0, 'practical' => 0];
 
