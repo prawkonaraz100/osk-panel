@@ -708,6 +708,9 @@ components:
       required: [rule_set_version, theory_training_required, minimum_theory_minutes, internal_theory_exam_required, practical_training_required, minimum_practical_minutes, internal_practical_exam_required]
       properties:
         rule_set_version: { type: string }
+        state_theory_passed: { type: boolean }
+        evidence_reference: { type: [string, 'null'], maxLength: 255 }
+        held_categories: { type: array, items: { type: string, maxLength: 16 }, uniqueItems: true }
         theory_training_required: { type: boolean }
         minimum_theory_minutes: { type: integer }
         internal_theory_exam_required: { type: boolean }

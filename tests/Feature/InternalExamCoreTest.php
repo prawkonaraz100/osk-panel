@@ -3966,6 +3966,118 @@ final class InternalExamCoreTest extends TestCase
         self::assertSame(2, DB::table('course_enrollments')->where('student_id', $studentId)->where('organization_id', $actor['organization_id'])->count());
     }
 
+    public function test_a07_requirement_context_cancel_restore_and_idempotent_retries_stay_bound_to_one_course(): void
+    {
+        $actor = $this->examActor();
+        FoundationSchema::grant($actor['membership_id'], 'courses.cancel', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'courses.restore', ['organization']);
+
+        $courseB = $this->course($actor);
+        $studentId = (string) $courseB['student_id'];
+        $courseA = app(CourseEnrollmentService::class)->create(
+            $actor['session_id'],
+            $studentId,
+            [
+                'training_type' => 'basic',
+                'driving_category_code' => 'A',
+                'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-12T08:00:00+02:00',
+                'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0,
+                'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0,
+                'lead_instructor_id' => $courseB['lead_instructor_id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+        $courseAId = (string) $courseA['id'];
+        $courseBId = (string) $courseB['id'];
+
+        $readA = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/course-enrollments/'.$courseAId.'/requirements');
+        $readB = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/course-enrollments/'.$courseBId.'/requirements');
+        $readA->assertOk()->assertJsonPath('state_theory_passed', false)->assertJsonPath('held_categories', []);
+        $readB->assertOk()->assertJsonPath('state_theory_passed', false)->assertJsonPath('held_categories', []);
+        $profileB = DB::table('training_requirement_profiles')
+            ->where('course_enrollment_id', $courseBId)
+            ->whereNull('superseded_at')
+            ->firstOrFail();
+
+        $contextKey = (string) Str::uuid7();
+        $contextPayload = [
+            'state_theory_passed' => true,
+            'evidence_reference' => 'A07-state-theory-proof',
+            'held_categories' => ['B'],
+        ];
+        $context = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v1"')
+            ->withHeader('Idempotency-Key', $contextKey)
+            ->postJson('/api/v1/course-enrollments/'.$courseAId.'/requirement-context', $contextPayload);
+        $context->assertOk()
+            ->assertJsonPath('state_theory_passed', true)
+            ->assertJsonPath('evidence_reference', 'A07-state-theory-proof')
+            ->assertJsonPath('held_categories', ['B']);
+        $this->assertSame(2, (int) DB::table('course_enrollments')->where('id', $courseAId)->value('version'));
+        $this->assertSame(2, (int) DB::table('course_enrollments')->where('id', $courseAId)->value('requirements_revision'));
+
+        $contextReplay = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v1"')
+            ->withHeader('Idempotency-Key', $contextKey)
+            ->postJson('/api/v1/course-enrollments/'.$courseAId.'/requirement-context', $contextPayload);
+        $contextReplay->assertOk()->assertJsonPath('held_categories', ['B']);
+        $this->assertSame(2, (int) DB::table('course_enrollments')->where('id', $courseAId)->value('version'));
+
+        $readBAfterContext = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/course-enrollments/'.$courseBId.'/requirements');
+        $readBAfterContext->assertOk()
+            ->assertJsonPath('state_theory_passed', false)
+            ->assertJsonPath('evidence_reference', null)
+            ->assertJsonPath('held_categories', []);
+        $this->assertSame((string) $profileB->id, (string) DB::table('training_requirement_profiles')
+            ->where('course_enrollment_id', $courseBId)
+            ->whereNull('superseded_at')
+            ->value('id'));
+
+        $cancelKey = (string) Str::uuid7();
+        $cancel = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v2"')
+            ->withHeader('Idempotency-Key', $cancelKey)
+            ->postJson('/api/v1/course-enrollments/'.$courseAId.'/cancel', ['reason' => 'A07 lifecycle test']);
+        $cancel->assertOk()->assertJsonPath('id', $courseAId)->assertJsonPath('version', 3);
+        $this->assertNotNull(DB::table('course_enrollments')->where('id', $courseAId)->value('cancelled_at'));
+
+        $cancelReplay = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v2"')
+            ->withHeader('Idempotency-Key', $cancelKey)
+            ->postJson('/api/v1/course-enrollments/'.$courseAId.'/cancel', ['reason' => 'A07 lifecycle test']);
+        $cancelReplay->assertOk()->assertJsonPath('version', 3);
+        $this->assertSame(3, (int) DB::table('course_enrollments')->where('id', $courseAId)->value('version'));
+
+        $restoreKey = (string) Str::uuid7();
+        $restore = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v3"')
+            ->withHeader('Idempotency-Key', $restoreKey)
+            ->postJson('/api/v1/course-enrollments/'.$courseAId.'/restore', []);
+        $restore->assertOk()->assertJsonPath('id', $courseAId)->assertJsonPath('version', 4);
+        $this->assertNull(DB::table('course_enrollments')->where('id', $courseAId)->value('cancelled_at'));
+
+        $restoreReplay = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v3"')
+            ->withHeader('Idempotency-Key', $restoreKey)
+            ->postJson('/api/v1/course-enrollments/'.$courseAId.'/restore', []);
+        $restoreReplay->assertOk()->assertJsonPath('version', 4);
+        $this->assertSame(4, (int) DB::table('course_enrollments')->where('id', $courseAId)->value('version'));
+
+        $this->assertSame($studentId, (string) DB::table('course_enrollments')->where('id', $courseAId)->value('student_id'));
+        $this->assertSame($studentId, (string) DB::table('course_enrollments')->where('id', $courseBId)->value('student_id'));
+        $this->assertSame(1, (int) DB::table('course_enrollments')->where('id', $courseBId)->value('version'));
+        $this->assertNull(DB::table('course_enrollments')->where('id', $courseBId)->value('cancelled_at'));
+        $this->assertSame(2, DB::table('course_enrollment_lifecycle_events')->where('course_enrollment_id', $courseAId)->whereIn('event_type', ['cancelled', 'restored'])->count());
+        $this->assertSame(0, DB::table('course_enrollment_lifecycle_events')->where('course_enrollment_id', $courseBId)->whereIn('event_type', ['cancelled', 'restored'])->count());
+    }
+
     private function examActor(): array
     {
         $actor = FoundationSchema::actor();

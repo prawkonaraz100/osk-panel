@@ -65,6 +65,9 @@ type Course = {
 
 type RequirementProfile = {
   rule_set_version: string
+  state_theory_passed: boolean
+  evidence_reference: string | null
+  held_categories: string[]
   theory_training_required: boolean
   minimum_theory_minutes: number
   internal_theory_exam_required: boolean
@@ -187,6 +190,9 @@ let initialLicenseLoadVersion = 0
 let studentCreateCommand: { body: string; key: string } | null = null
 const selectedCourse = ref<Course | null>(null)
 const selectedRequirement = ref<RequirementProfile | null>(null)
+const requirementEvidence = ref('')
+const requirementHeldCategories = ref<string[]>([])
+const requirementStateTheoryPassed = ref(false)
 const externalTraining = ref<ExternalTraining[]>([])
 const exemptionReason = ref('')
 const exemptionEvidence = ref('')
@@ -800,7 +806,36 @@ async function refreshSelectedCourse(): Promise<void> {
   if (selectedCourse.value?.id !== id) return
   selectedCourse.value = courseResult.data
   selectedRequirement.value = requirementResult.data
+  requirementStateTheoryPassed.value = requirementResult.data.state_theory_passed
+  requirementEvidence.value = requirementResult.data.evidence_reference ?? ''
+  requirementHeldCategories.value = [...requirementResult.data.held_categories]
   externalTraining.value = externalResult.data
+}
+
+async function saveRequirementContext(): Promise<void> {
+  if (!selectedCourse.value) return
+
+  saving.value = true
+  error.value = ''
+  try {
+    await api<RequirementProfile>(`/api/v1/course-enrollments/${selectedCourse.value.id}/requirement-context`, {
+      method: 'POST',
+      idempotent: true,
+      headers: { 'If-Match': `"v${selectedCourse.value.version}"` },
+      body: JSON.stringify({
+        state_theory_passed: requirementStateTheoryPassed.value,
+        evidence_reference: requirementEvidence.value.trim() || null,
+        held_categories: requirementHeldCategories.value,
+      }),
+    })
+    notice.value = 'Kontekst wymagań tego kursu został zapisany i przeliczony.'
+    await refreshSelectedCourse()
+    await loadStudentDetail()
+  } catch (caught: unknown) {
+    handleError(caught)
+  } finally {
+    saving.value = false
+  }
 }
 
 async function applyTheoryExemption(): Promise<void> {
@@ -1459,6 +1494,7 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
             <article
               v-for="course in currentCourses"
               :key="course.id"
+              :data-course-enrollment-id="course.id"
               class="course-row"
               :class="{ cancelled: course.cancelled_at }"
             >
@@ -1977,6 +2013,54 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
               >
                 Podstawa zwolnienia: {{ selectedRequirement.exemption_basis_code }}
               </p>
+              <div
+                class="requirement-context-editor"
+                data-testid="course-requirement-context"
+              >
+                <h4>Kontekst wymagań tego kursu</h4>
+                <label class="inline-check">
+                  <input
+                    v-model="requirementStateTheoryPassed"
+                    type="checkbox"
+                    :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                  >
+                  Egzamin państwowy z teorii zdany przed kursem
+                </label>
+                <label>
+                  Dowód / referencja
+                  <input
+                    v-model="requirementEvidence"
+                    maxlength="255"
+                    placeholder="Numer dokumentu lub referencja"
+                    :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                  >
+                </label>
+                <fieldset>
+                  <legend>Posiadane wcześniej kategorie</legend>
+                  <label
+                    v-for="category in activeCategories"
+                    :key="category.id"
+                    class="inline-check"
+                  >
+                    <input
+                      v-model="requirementHeldCategories"
+                      type="checkbox"
+                      :value="category.code"
+                      :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                    >
+                    {{ category.code }} · {{ category.label }}
+                  </label>
+                </fieldset>
+                <button
+                  class="button ghost"
+                  type="button"
+                  data-testid="save-course-requirement-context"
+                  :disabled="saving || Boolean(selectedCourse.cancelled_at) || Boolean(currentStudent?.archived_at)"
+                  @click="saveRequirementContext"
+                >
+                  Zapisz kontekst tego kursu
+                </button>
+              </div>
             </section>
 
             <StudentCaseTimeline
