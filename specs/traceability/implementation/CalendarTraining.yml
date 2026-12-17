@@ -465,3 +465,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue compares 2-8 instructors against up to 4 vehicles, limits fan-out to 16, ranks pair results and reuses only the selected pair's signed preview
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js compares two instructors by two vehicles and verifies only the explicitly selected pair is saved; existing single-instructor and instructor-comparison tests remain enabled
     status: IMPLEMENTED
+
+  - evidence: docs/393-crm-a40-office-accessibility-contract.md#keyboard-operation + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CalendarTraining/CalendarLessonEditor.vue + specs/screens/calendar.yml + tests/Browser/specs/resources-calendar.spec.js
+    requirement: keyboard activation of an existing calendar edit/reschedule action opens the lesson editor with focus on the first enabled field after authoritative refresh; all enabled dialog controls participate in the focus loop; Escape closes without saving and restores focus to the invoking action
+    domain_data: existing authorized calendar event projection and lesson editor form state only
+    api_use_case: existing calendar.driving_lessons.get + existing training_sessions.update with If-Match; opening/closing does not write
+    permission: existing calendar.view and training_sessions.view/edit with canonical organization/own/assigned scopes; no new grants or scope widening
+    ui: CalendarWorkspace tracks CalendarLessonEditor as a modal, manages focus containment and Escape; CalendarLessonEditor exposes a focusable named modal and focuses its first enabled field after loading the authoritative lesson
+    acceptance_test: resources-calendar.spec.js A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape and restores its trigger; existing versioned keyboard reschedule tests remain enabled
+    status: IMPLEMENTED
