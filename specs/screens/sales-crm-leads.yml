@@ -495,3 +495,30 @@ bulk_actions:
       require_manual_review_for_failures: true
     forbidden_side_effects: [lifecycle_transition, contact_message, marketing_consent, follow_up_task, student_creation, course_creation]
     no_schema_or_permission_changes: true
+
+  follow_up_task_creation:
+    label: Masowe tworzenie zadań kontaktowych
+    permission: [sales_lead_tasks.view, sales_lead_tasks.manage]
+    selection:
+      source: same_current_page_selection_as_bulk_assignment
+      maximum_records: 50
+      scope: current_loaded_page_only
+      clear_on: [list_refresh, filter_change, page_change, successful_bulk_command]
+      never_select_other_pages_implicitly: true
+    eligible_lead_statuses: [new, contacted, qualified, offer_sent]
+    required_inputs: [title, organization_local_due_at, active_assignee_membership_id]
+    command:
+      existing_endpoint: POST /sales/leads/{leadId}/tasks
+      one_request_per_selected_lead: true
+      headers: [Idempotency-Key]
+      independent_idempotency_key_per_lead: true
+      existing_server_tenant_permission_and_status_validation: true
+      existing_atomic_audit_outbox_and_task_lifecycle_event: true
+      partial_failure: continue_and_report_named_leads_for_manual_verification
+      automatic_retry: forbidden
+    side_effects:
+      outbound_messages: false
+      reminders_or_notifications: false
+      payment_or_conversion: false
+    confirmation: required_with_selected_count_title_due_time_and_assignee
+    result: succeeded_count_and_manual_verification_names
