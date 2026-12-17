@@ -300,6 +300,100 @@ final class CalendarEventCoreTest extends TestCase
         $this->getJson('/api/v1/calendar/export.ics?from=2026-01-01&to=2026-12-31')->assertStatus(422);
     }
 
+    public function test_ics_export_uses_exact_23_and_25_hour_local_day_windows_and_preserves_repeated_fall_hour_instants(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        $instructorId = $fixture['instructor']['id'];
+        DB::table('organizations')->where('id', $actor['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+
+        $events = [
+            ['2026-03-08T07:59:00Z', '2026-03-08T07:59:30Z', 'spring-before'],
+            ['2026-03-08T08:00:00Z', '2026-03-08T08:30:00Z', 'spring-start'],
+            ['2026-03-09T06:30:00Z', '2026-03-09T06:59:00Z', 'spring-last-hour'],
+            ['2026-03-09T07:00:00Z', '2026-03-09T07:30:00Z', 'spring-after'],
+            ['2026-11-01T06:59:00Z', '2026-11-01T06:59:30Z', 'fall-before'],
+            ['2026-11-01T07:00:00Z', '2026-11-01T07:30:00Z', 'fall-start'],
+            ['2026-11-01T08:30:00Z', '2026-11-01T08:45:00Z', 'fall-first-0130'],
+            ['2026-11-01T09:30:00Z', '2026-11-01T09:45:00Z', 'fall-second-0130'],
+            ['2026-11-02T07:30:00Z', '2026-11-02T07:59:00Z', 'fall-last-hour'],
+            ['2026-11-02T08:00:00Z', '2026-11-02T08:30:00Z', 'fall-after'],
+        ];
+
+        foreach ($events as [$startsAt, $endsAt, $name]) {
+            $this->calendar()->create(
+                $actor['session_id'],
+                [...$this->payload($instructorId, $startsAt, $endsAt), 'name' => $name],
+                (string) Str::uuid7(),
+            );
+        }
+
+        $spring = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->get('/api/v1/calendar/export.ics?from=2026-03-08&to=2026-03-08')
+            ->assertOk();
+        $springBody = (string) $spring->getContent();
+        $this->assertSame(2, substr_count($springBody, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20260308T080000Z', $springBody);
+        $this->assertStringContainsString('DTSTART:20260309T063000Z', $springBody);
+        $this->assertStringNotContainsString('DTSTART:20260308T075900Z', $springBody);
+        $this->assertStringNotContainsString('DTSTART:20260309T070000Z', $springBody);
+
+        $fall = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->get('/api/v1/calendar/export.ics?from=2026-11-01&to=2026-11-01')
+            ->assertOk();
+        $fallBody = (string) $fall->getContent();
+        $this->assertSame(4, substr_count($fallBody, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20261101T070000Z', $fallBody);
+        $this->assertStringContainsString('DTSTART:20261101T083000Z', $fallBody);
+        $this->assertStringContainsString('DTSTART:20261101T093000Z', $fallBody);
+        $this->assertStringContainsString('DTSTART:20261102T073000Z', $fallBody);
+        $this->assertStringNotContainsString('DTSTART:20261101T065900Z', $fallBody);
+        $this->assertStringNotContainsString('DTSTART:20261102T080000Z', $fallBody);
+    }
+
+    public function test_private_ics_feed_keeps_both_instants_of_the_repeated_organization_local_hour(): void
+    {
+        $fixture = $this->fixture();
+        $actor = $fixture['actor'];
+        $instructorId = $fixture['instructor']['id'];
+        DB::table('organizations')->where('id', $actor['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+        CarbonImmutable::setTestNow('2026-11-01T12:00:00Z');
+
+        try {
+            foreach ([
+                ['2026-11-01T08:30:00Z', '2026-11-01T08:45:00Z'],
+                ['2026-11-01T09:30:00Z', '2026-11-01T09:45:00Z'],
+            ] as [$startsAt, $endsAt]) {
+                $this->calendar()->create(
+                    $actor['session_id'],
+                    $this->payload($instructorId, $startsAt, $endsAt),
+                    (string) Str::uuid7(),
+                );
+            }
+
+            $subscriptionPath = '/api/v1/calendar/instructors/'.$instructorId.'/subscription';
+            $feedPath = '/calendar/subscriptions/'.$actor['organization_id'].'/'.$instructorId.'.ics?token=';
+            $this->withSession(['auth_session_id' => $actor['session_id']]);
+            $token = (string) $this->putJson($subscriptionPath, ['enabled' => true])->assertOk()->json('token');
+            $this->flushSession();
+
+            $body = (string) $this->get($feedPath.$token)
+                ->assertOk()
+                ->assertHeader('Content-Type', 'text/calendar; charset=UTF-8')
+                ->getContent();
+
+            $this->assertSame(2, substr_count($body, 'BEGIN:VEVENT'));
+            $this->assertStringContainsString('DTSTART:20261101T083000Z', $body);
+            $this->assertStringContainsString('DTSTART:20261101T093000Z', $body);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+
     public function test_ics_export_uses_the_active_organizations_local_day_boundaries(): void
     {
         $fixture = $this->fixture();
