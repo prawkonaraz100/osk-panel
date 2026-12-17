@@ -501,3 +501,12 @@ changed_scope:
     ui: CalendarWorkspace names dispatch summary and resource lanes and applies the existing eventAccessibleLabel to dispatch lesson detail actions
     acceptance_test: resources-calendar.spec.js daily dispatch board reconciles instructor and vehicle lanes and surfaces incomplete assignments; asserts polite summary, named instructor/vehicle groups and event accessible name
     status: IMPLEMENTED
+
+  - evidence: docs/398-calendar-bulk-practical-lesson-completion.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + app/Modules/CalendarTraining/TrainingSessionController.php + app/Modules/CalendarTraining/TrainingSessionService.php + specs/api/paths/pkk-calendar.yaml + specs/screens/calendar.yml + tests/Feature/TrainingSessionCoreTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office staff can select 2–20 planned practical lessons from the selected local day, explicitly record present/absent attendance per lesson, review the impact and confirm one atomic completion; present lessons receive formal practical-hour credit, absent lessons receive none, every lesson is audited and resource claims are released
+    domain_data: existing tenant-scoped training_sessions, course_enrollments, training_session_attendance, training_hour_ledger_entries, calendar_resource_claims and append-only audit outbox; no new persistence
+    api_use_case: POST /api/v1/calendar/driving-lessons/bulk-complete with idempotency key and per-lesson optimistic version; delegates to canonical attendance and completion invariants inside one transaction
+    permission: existing training_sessions.edit target scope for every selected lesson; no new grants or scope widening
+    ui: CalendarWorkspace daily dispatch board selection list, mandatory per-lesson attendance choice and explicit second confirmation; selection clears on local-day navigation and after successful write
+    acceptance_test: feature tests cover present/absent credit behavior, atomic rollback on stale versions, idempotent replay and theory rejection; Chromium covers selecting, reviewing and completing multiple daily lessons from dispatch
+    status: IMPLEMENTED
