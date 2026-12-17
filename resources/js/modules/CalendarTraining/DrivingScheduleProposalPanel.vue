@@ -141,16 +141,24 @@ function setComparisonMode(enabled: boolean): void {
   comparisons.value = []
   preview.value = null
   selectedIds.value = []
-  selectedComparisonInstructorId.value = ''
+  selectedComparisonKey.value = ''
   error.value = ''
+}
+function invalidateComparisonSelection(): void {
+  preview.value = null
+  selectedIds.value = []
+  comparisons.value = []
+  selectedComparisonKey.value = ''
 }
 function toggleComparisonInstructor(id: string, checked: boolean): void {
   if (checked && !comparisonInstructorIds.value.includes(id)) comparisonInstructorIds.value = [...comparisonInstructorIds.value, id]
   else if (!checked) comparisonInstructorIds.value = comparisonInstructorIds.value.filter(value => value !== id)
+  invalidateComparisonSelection()
 }
 function toggleComparisonVehicle(id: string, checked: boolean): void {
   if (checked && !comparisonVehicleIds.value.includes(id)) comparisonVehicleIds.value = [...comparisonVehicleIds.value, id]
   else if (!checked) comparisonVehicleIds.value = comparisonVehicleIds.value.filter(value => value !== id)
+  invalidateComparisonSelection()
 }
 function invalidateForVehicleChange(): void {
   preview.value = null
@@ -164,7 +172,7 @@ async function compareInstructors(): Promise<void> {
   notice.value = ''
   preview.value = null
   selectedIds.value = []
-  selectedComparisonInstructorId.value = ''
+  selectedComparisonKey.value = ''
   comparisons.value = []
   if (!validateProposalInputs()) return
   const selected = props.instructors.filter(item => comparisonInstructorIds.value.includes(item.id) && !item.archived_at)
@@ -479,8 +487,16 @@ async function accept(): Promise<void> {
       <fieldset class="comparison-vehicle-picker">
         <legend>Pojazdy do porównania (opcjonalnie)</legend>
         <p>Bez zaznaczenia użyty zostanie pojazd z głównego formularza albo brak pojazdu.</p>
-        <label v-for="item in props.vehicles.filter(resource => !resource.archived_at)" :key="item.id">
-          <input type="checkbox" :checked="comparisonVehicleIds.includes(item.id)" :disabled="busy || comparing" @change="toggleComparisonVehicle(item.id, ($event.target as HTMLInputElement).checked)">
+        <label
+          v-for="item in props.vehicles.filter(resource => !resource.archived_at)"
+          :key="item.id"
+        >
+          <input
+            type="checkbox"
+            :checked="comparisonVehicleIds.includes(item.id)"
+            :disabled="busy || comparing"
+            @change="toggleComparisonVehicle(item.id, ($event.target as HTMLInputElement).checked)"
+          >
           {{ item.make }} {{ item.model }} · {{ item.registration_number }}
         </label>
       </fieldset>
