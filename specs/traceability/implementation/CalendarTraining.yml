@@ -474,3 +474,12 @@ changed_scope:
     ui: CalendarWorkspace tracks CalendarLessonEditor as a modal, manages focus containment and Escape; CalendarLessonEditor exposes a focusable named modal and focuses its first enabled field after loading the authoritative lesson
     acceptance_test: resources-calendar.spec.js A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape and restores its trigger; existing versioned keyboard reschedule tests remain enabled
     status: IMPLEMENTED
+
+  - evidence: docs/393-crm-a40-office-accessibility-contract.md#responsive-and-zoom-behavior + docs/396-a40-responsive-calendar-dashboard-200-percent-zoom.md + resources/js/modules/CalendarTraining/CalendarLessonEditor.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CommerceDashboard/DashboardWorkspace.vue + specs/screens/calendar.yml + specs/screens/main-dashboard.yml + tests/Browser/specs/resources-calendar.spec.js
+    requirement: dashboard event names remain fully readable without ellipsis; at 320/360 effective CSS px (representing 200% zoom on 640/720 CSS px desktop viewports) the instructor mobile agenda retains its metrics and explicit edit action; lesson editor remains inside the viewport and keyboard-operable
+    domain_data: existing authorized dashboard/calendar projections and existing lesson editor state only
+    api_use_case: existing GET /api/v1/dashboard + existing calendar.events.list + existing calendar.driving_lessons.get; no new API use
+    permission: existing dashboard/calendar and training_sessions.view/edit scopes; no permission escalation
+    ui: DashboardWorkspace wraps long calendar event titles; CalendarWorkspace switches instructor metrics to two columns at <=380px and keeps the edit action full width; CalendarLessonEditor uses border-box sizing and viewport-bounded width
+    acceptance_test: resources-calendar.spec.js A40 narrow and 200-percent-effective layouts preserve long event content and mobile lesson editing; verifies page bounds, complete title text, action geometry, focus and Escape
+    status: IMPLEMENTED
