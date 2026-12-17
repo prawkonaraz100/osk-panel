@@ -3455,6 +3455,15 @@ test('A40 dashboard and calendar provide keyboard skip navigation and responsive
 
 test('A40 narrow and 200-percent-effective layouts preserve long event content and mobile lesson editing', async ({ page }) => {
   const fixture = await calendarFixture(page, 'a40-zoom-responsive-operator')
+  const todayParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Warsaw',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  fixture.day = `${todayParts.find(part => part.type === 'year').value}-${todayParts.find(part => part.type === 'month').value}-${todayParts.find(part => part.type === 'day').value}`
+  await page.clock.setFixedTime(new Date())
+  await page.goto('/kalendarz')
   const longTitle = 'Jazda praktyczna — przygotowanie do egzaminu państwowego, manewry i jazda w ruchu miejskim'
   await createLesson(page, fixture, longTitle, '10:00')
 
