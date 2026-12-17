@@ -2429,6 +2429,84 @@ test('office generator previews resource conflicts and saves only explicitly acc
 })
 
 
+test('office compares instructor proposal availability before explicitly saving selected times', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-proposal-instructor-comparison')
+  const secondInstructor = await createInstructor(page, fixture.location, 'proposal-comparison')
+  await page.goto('/kalendarz')
+  await createLesson(page, fixture, 'Zajęta godzina pierwszego instruktora', '10:00')
+
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const availability = page.getByTestId('availability-panel')
+  await availability.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+  const template = page.getByTestId('weekly-template-editor')
+  for (const [instructorId, start, end] of [
+    [fixture.instructor.id, '09:00', '11:00'],
+    [secondInstructor.id, '12:00', '14:00'],
+  ] as const) {
+    await template.getByLabel('Instruktor grafiku').selectOption(instructorId)
+    await template.getByRole('button', { name: 'Dodaj przedział' }).click()
+    const interval = template.getByTestId('weekly-interval')
+    await interval.getByLabel('Dzień tygodnia').selectOption('2')
+    await interval.getByLabel('Od', { exact: true }).fill(start)
+    await interval.getByLabel('Do', { exact: true }).fill(end)
+    const saved = responseFor(page, '/api/v1/instructors/' + instructorId + '/weekly-template', 'PUT')
+    await template.getByRole('button', { name: 'Zapisz grafik' }).click()
+    expect((await saved).status()).toBe(200)
+  }
+
+  const generator = page.getByTestId('driving-schedule-proposals')
+  const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+  await generator.getByLabel('Kursant').selectOption(fixture.studentId)
+  expect((await coursesLoaded).status()).toBe(200)
+  await generator.getByLabel('Aktywny kurs').selectOption(fixture.courseId)
+  await generator.getByLabel('Instruktor').selectOption(fixture.instructor.id)
+  await generator.getByLabel('Od dnia').fill('2026-09-15')
+  await generator.getByLabel('Do dnia').fill('2026-09-15')
+  await generator.getByLabel('Czas jazdy (min)').fill('60')
+  await generator.getByLabel('Krok propozycji (min)').fill('60')
+  await generator.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await generator.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+  await generator.getByLabel('Porównaj dostępność kilku instruktorów').check()
+  const picker = generator.getByTestId('proposal-instructor-picker')
+  await picker.getByLabel('Jan Instruktor').first().check()
+  await picker.getByLabel('Jan Instruktor').nth(1).check()
+
+  const proposalResponses: import('@playwright/test').Response[] = []
+  const capturePreview = (response: import('@playwright/test').Response) => {
+    if (response.url().includes('/api/v1/calendar/driving-schedule-proposals/preview') && response.request().method() === 'POST') proposalResponses.push(response)
+  }
+  page.on('response', capturePreview)
+  await picker.getByRole('button', { name: 'Porównaj wybranych instruktorów' }).click()
+  const comparison = generator.getByTestId('proposal-instructor-comparison')
+  await expect(comparison.locator('.comparison-result')).toHaveCount(2)
+  expect(proposalResponses).toHaveLength(2)
+  const comparisonPayloads = await Promise.all(proposalResponses.map(async response => ({
+    request: response.request().postDataJSON(),
+    body: await response.json(),
+  })))
+  page.off('response', capturePreview)
+  expect(comparisonPayloads.map(item => item.request.instructor_id)).toEqual(expect.arrayContaining([fixture.instructor.id, secondInstructor.id]))
+  expect(comparisonPayloads.every(item => item.body.proposal_token && item.body.candidates.length > 0)).toBeTruthy()
+  await expect(comparison.locator('.comparison-result').first()).toContainText('2 wolnych')
+  await expect(comparison.locator('.comparison-result').nth(1)).toContainText('1 wolnych')
+  await expect(generator.getByText('Nie utworzono jazd ani rezerwacji', { exact: false })).toBeVisible()
+  expect((await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')).toHaveLength(1)
+
+  await comparison.locator('.comparison-result').first().getByRole('button', { name: 'Użyj tego instruktora' }).click()
+  await expect(generator.getByLabel('Instruktor')).toHaveValue(secondInstructor.id)
+  await expect(generator.getByTestId('proposal-instructor-comparison')).toContainText('Wybrany instruktor')
+  await expect(generator.locator('.candidate-list li')).toHaveCount(2)
+  const acceptedRequest = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/accept', 'POST')
+  await generator.getByRole('button', { name: 'Akceptuj i zapisz wybrane' }).click()
+  const accepted = await acceptedRequest
+  expect(accepted.status()).toBe(201)
+  expect(await accepted.json()).toMatchObject({ created_count: 2 })
+  const events = (await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')
+  expect(events).toHaveLength(3)
+  expect(events.filter(item => item.name === 'Jazda z propozycji grafiku')).toHaveLength(2)
+  expect(events.filter(item => item.name === 'Jazda z propozycji grafiku').every(item => item.instructor_id === secondInstructor.id)).toBeTruthy()
+})
+
 test('calendar empty state and role views are keyboard operable on mobile', async ({ page }) => {
   await calendarFixture(page, 'calendar-mobile-keyboard')
   await page.setViewportSize({ width: 390, height: 844 })
