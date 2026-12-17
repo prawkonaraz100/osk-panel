@@ -177,3 +177,13 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
     acceptance_test: InternalExamCoreTest, SalesCrmLeadsApiCoreTest and organization-student-course.spec.js
     status: IMPLEMENTED
+
+
+  - evidence: docs/osk-crm-release-review.md + specs/screens/student-detail.yml + tests/Feature/InternalExamCoreTest.php + tests/Browser/specs/organization-student-course.spec.js + app/Modules/StudentsCourses/CourseEnrollmentService.php + app/Modules/FormalDocuments/FormalTrainingDocumentService.php
+    requirement: A20 proves one exact student_id and course_enrollment_id remain bound through a denied premature completion, verified theory/practical attendance and course-specific hour credits, immutable passing evidence for both required internal exam parts, successful atomic training_completed transition, canonical formal-document preview/approval, and re-read of the completed course and approved document without changing their binding
+    domain_data: existing students + course_enrollments + training_sessions + training_session_attendance + training_hour_ledger_entries + internal_exam_attempts + internal_exam_results + formal_training_documents + formal_training_document_events + file_assets
+    api_use_case: existing course_enrollments.change_stage + training_sessions.create/attendance/complete + internal_exams.attempts + formal_documents.preview/approve/list; no new API operation or persistence
+    permission: existing students/courses/training_sessions/exams/formal_documents grants; organization and assigned-student scope unchanged; no new grants or role presets
+    ui: existing StudentCourseWorkspace and FormalTrainingDocumentsPanel; no new screen or mutation shortcut
+    acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a20_single_course_completion_and_formal_document_approval_share_the_same_student_and_course + tests/Browser/specs/organization-student-course.spec.js A20 reload and pre-completion blocker coverage
+    status: IMPLEMENTED
