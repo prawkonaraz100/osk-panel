@@ -1947,8 +1947,11 @@ test('daily dispatch board reconciles instructor and vehicle lanes and surfaces 
   await page.getByTestId('calendar-dispatch-view-button').click()
   const board = page.getByTestId('calendar-dispatch-board')
   await expect(board).toBeVisible()
-  await expect(board).toContainText('2')
-  await expect(board).toContainText('1')
+  const summary = board.locator('.dispatch-summary')
+  await expect(summary.locator('div').nth(0)).toContainText('2')
+  await expect(summary.locator('div').nth(1)).toContainText('1')
+  await expect(summary.locator('div').nth(2)).toContainText('0')
+  await expect(summary.locator('div').nth(3)).toContainText('1')
   await expect(board).toContainText('Wymaga przydziału')
   await expect(board).toContainText('Brak pojazdu')
 
