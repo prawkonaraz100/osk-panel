@@ -791,3 +791,12 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue current-page selection, explicit target and confirmation, per-record result summary
     acceptance_test: tests/Browser/specs/sales-crm.spec.js sales CRM bulk assignment targets only selected visible leads and records each command; existing PostgreSQL assignment permission, tenant, concurrency and audit tests remain enabled
     status: IMPLEMENTED
+
+  - evidence: docs/394-sales-crm-bulk-follow-up-task-planning.md + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + specs/screens/sales-crm-leads.yml + tests/Browser/specs/sales-crm.spec.js + app/Modules/SalesCrm/SalesLeadController.php + app/Modules/SalesCrm/SalesLeadService.php
+    requirement: operator can create the same explicitly confirmed follow-up task for selected visible open leads without opening every lead; each task remains an independent existing audited command and partial failures never trigger automatic retries
+    domain_data: existing sales_lead_tasks + sales_leads; no new persisted data
+    api_use_case: one POST /api/v1/sales/leads/{leadId}/tasks per selected lead
+    permission: sales_lead_tasks.view + sales_lead_tasks.manage; existing active membership and tenant-scoped active assignee validation; no permission changes or auto-grants
+    ui: SalesCrmWorkspace current-page selection (maximum 50), task title, organization-local due time, active assignee, explicit confirmation, eligibility guard for closed leads and per-lead result summary
+    acceptance_test: Chromium selects two of three visible leads, creates exactly two tasks with distinct idempotency keys, verifies the third lead remains untouched and confirms existing task reads
+    status: IMPLEMENTED

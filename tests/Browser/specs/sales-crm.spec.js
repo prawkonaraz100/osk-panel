@@ -2446,6 +2446,75 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
 })
 
 
+
+test('sales CRM bulk follow-up planning creates one audited task per selected open lead only', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.reload()
+  await page.goto('/sprzedaz')
+
+  for (const [firstName, lastName, phone] of [
+    ['Alicja', 'Zadanie', '+48 500 333 001'],
+    ['Barbara', 'Zadanie', '+48 500 333 002'],
+    ['Celina', 'Pominieta', '+48 500 333 003'],
+  ]) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill(firstName)
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('Telefon', { exact: true }).fill(phone)
+    const created = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/v1/sales/leads' && response.request().method() === 'POST',
+    )
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+  }
+
+  const bulk = page.getByTestId('sales-bulk-assignment')
+  await expect(bulk).toBeVisible()
+  await bulk.getByRole('checkbox', { name: 'Zaznacz wszystkie leady na tej stronie' }).check()
+  await page.getByRole('checkbox', { name: 'Zaznacz lead: Celina Pominieta' }).uncheck()
+  await bulk.getByLabel('Treść zadania').fill('Oddzwonić i potwierdzić zainteresowanie')
+  await bulk.getByLabel('Termin kontaktu').fill('2026-12-18T10:00')
+  await bulk.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })
+
+  const taskRequests = []
+  page.on('request', request => {
+    if (/\/api\/v1\/sales\/leads\/[0-9a-f-]+\/tasks$/.test(new URL(request.url()).pathname)
+      && request.method() === 'POST') {
+      taskRequests.push(request)
+    }
+  })
+  page.on('dialog', dialog => dialog.accept())
+  await bulk.getByRole('button', { name: 'Utwórz zadania dla wybranych' }).click()
+  await expect.poll(() => taskRequests.length).toBe(2)
+  expect(taskRequests.map(request => request.headers()['idempotency-key']).every(Boolean)).toBe(true)
+  expect(new Set(taskRequests.map(request => request.headers()['idempotency-key'])).size).toBe(2)
+
+  await expect(page.getByTestId('sales-bulk-task-result')).toContainText('Zapisano zadania: 2 · Do ręcznej weryfikacji: 0')
+  const list = await page.request.get('/api/v1/sales/leads?per_page=50')
+  expect(list.status()).toBe(200)
+  const leads = (await list.json()).data
+  const byName = Object.fromEntries(leads.map(lead => [lead.first_name, lead.id]))
+  const membersResponse = await page.request.get('/api/v1/sales/members')
+  expect(membersResponse.status()).toBe(200)
+  const assigneeId = (await membersResponse.json()).data.find(member => member.label === 'Anna Testowa').id
+  for (const name of ['Alicja', 'Barbara']) {
+    const tasks = await page.request.get('/api/v1/sales/leads/' + byName[name] + '/tasks')
+    expect(tasks.status()).toBe(200)
+    const taskData = (await tasks.json()).data
+    expect(taskData).toHaveLength(1)
+    expect(taskData[0]).toMatchObject({
+      title: 'Oddzwonić i potwierdzić zainteresowanie',
+      status: 'open',
+      assigned_membership_id: assigneeId,
+    })
+    expect(new Date(taskData[0].due_at).getTime()).toBe(Date.UTC(2026, 11, 18, 9, 0))
+  }
+  const untouched = await page.request.get('/api/v1/sales/leads/' + byName.Celina + '/tasks')
+  expect(untouched.status()).toBe(200)
+  expect((await untouched.json()).data).toHaveLength(0)
+})
+
 test('sales CRM bulk assignment targets only selected visible leads and records each command', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
