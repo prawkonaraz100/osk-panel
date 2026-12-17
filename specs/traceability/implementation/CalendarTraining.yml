@@ -447,3 +447,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue daily dispatch board drop targets reuse existing startLessonDrag/dropLesson/dropVehicleLesson and CalendarLessonEditor; keyboard alternative remains available through explicit edit/assign buttons
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js daily dispatch board drag and drop prepares resource assignment and saves only after confirmation
     status: IMPLEMENTED
+
+  - evidence: docs/288-calendar-compare-instructor-proposal-availability.md
+    requirement: office staff can compare temporary schedule-proposal availability for 2-8 selected active instructors using one course, date range and resource set, then explicitly select one instructor and atomically accept only that instructor's chosen non-overlapping candidate times
+    domain_data: existing tenant-scoped instructor, course, resource claims, availability templates and signed session/membership-bound proposal tokens; no new persistence
+    api_use_case: existing calendar.driving_schedule_proposals.preview per selected instructor + calendar.driving_schedule_proposals.accept for the single selected instructor
+    permission: existing training_sessions.create and canonical course/instructor organization and scope authorization for each preview/accept; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue compares up to eight selected instructors, isolates per-instructor preview failures, ranks availability and reuses the chosen instructor's existing signed preview for explicit acceptance
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js office compares instructor proposal availability before explicitly saving selected times; existing single-instructor proposal preview and atomic acceptance tests remain enabled
+    status: IMPLEMENTED
