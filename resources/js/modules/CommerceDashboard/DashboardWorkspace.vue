@@ -1570,9 +1570,11 @@ function messageFor(caught: unknown, fallback: string): string {
 }
 
 .dashboard-event strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
   font-size: 13px;
 }
 

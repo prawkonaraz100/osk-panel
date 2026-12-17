@@ -707,3 +707,26 @@ accessibility:
     focus_restore: invoking_keyboard_or_pointer_control
     drag_drop_remains_optional: true
     keyboard_path: existing_explicit_edit_reschedule_action
+
+  responsive_operator_layout:
+    narrow_effective_css_viewports: [320, 360]
+    instructor_mobile_day:
+      metrics_columns:
+        at_or_below_380px: 2
+        above_380px: 4
+      edit_action:
+        minimum_height_px: 44
+        full_width_at_or_below_380px: true
+        accessible_name: Edytuj jazdę plus event label
+    lesson_editor:
+      box_sizing: border-box
+      max_width: viewport_width
+      horizontal_clipping: false
+      first_field_focus: true
+      escape_without_write: true
+    dashboard_event_title:
+      wrap_long_text: true
+      truncate_or_clip: false
+    allowed_horizontal_scroll:
+      - explicitly_labeled_calendar_week_or_resource_grid
+    page_level_horizontal_overflow: false

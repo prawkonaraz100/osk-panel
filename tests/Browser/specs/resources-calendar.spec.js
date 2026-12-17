@@ -3453,6 +3453,67 @@ test('A40 dashboard and calendar provide keyboard skip navigation and responsive
   await expect(createButton).toBeFocused()
 })
 
+test('A40 narrow and 200-percent-effective layouts preserve long event content and mobile lesson editing', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'a40-zoom-responsive-operator')
+  const todayParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Warsaw',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date())
+  fixture.day = `${todayParts.find(part => part.type === 'year').value}-${todayParts.find(part => part.type === 'month').value}-${todayParts.find(part => part.type === 'day').value}`
+  await page.clock.setFixedTime(new Date())
+  await page.goto('/kalendarz')
+  const longTitle = 'Jazda praktyczna — przygotowanie do egzaminu państwowego, manewry i jazda w ruchu miejskim'
+  await createLesson(page, fixture, longTitle, '10:00')
+
+  // A 200% desktop zoom halves the available CSS viewport. Exercise the
+  // resulting 320/360 CSS-pixel layouts directly, without changing browser state.
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/')
+    const dashboardTitle = page.locator('.dashboard-event strong').filter({ hasText: longTitle })
+    await expect(dashboardTitle).toBeVisible()
+    await expect(dashboardTitle).toHaveText(longTitle)
+    await expect(dashboardTitle).toHaveCSS('white-space', 'normal')
+    const dashboardOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(dashboardOverflow, 'dashboard overflow at ' + width + ' effective CSS px').toBe(false)
+
+    await page.goto('/kalendarz?view=instructors')
+    const mobile = page.getByTestId('instructor-mobile-day')
+    await expect(mobile).toBeVisible()
+    const edit = mobile.getByRole('button', { name: 'Edytuj jazdę: ' + longTitle })
+    await expect(edit).toBeVisible()
+    await expect(mobile).toContainText(longTitle)
+    const calendarOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+    expect(calendarOverflow, 'calendar overflow at ' + width + ' effective CSS px').toBe(false)
+
+    const metricsColumns = await mobile.locator('.instructor-mobile-day-metrics').evaluate(element =>
+      getComputedStyle(element).gridTemplateColumns.split(' ').length,
+    )
+    expect(metricsColumns, 'mobile metrics columns at ' + width + ' CSS px').toBe(width <= 380 ? 2 : 4)
+    const editBounds = await edit.boundingBox()
+    expect(editBounds).not.toBeNull()
+    expect(editBounds.x).toBeGreaterThanOrEqual(0)
+    expect(editBounds.x + editBounds.width).toBeLessThanOrEqual(width)
+
+    if (width === 320) {
+      await edit.focus()
+      await page.keyboard.press('Enter')
+      const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+      await expect(editor).toBeVisible()
+      await expect(editor.getByLabel('Rozpoczęcie')).toBeFocused()
+      const editorBounds = await editor.boundingBox()
+      expect(editorBounds).not.toBeNull()
+      expect(editorBounds.x).toBeGreaterThanOrEqual(0)
+      expect(editorBounds.x + editorBounds.width).toBeLessThanOrEqual(width)
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+      await expect(edit).toBeFocused()
+    }
+  }
+})
+
 test('calendar daily plan downloads a dedicated complete PDF artifact', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-daily-plan-pdf')
   await createLesson(page, fixture, 'Jazda do planu PDF', '10:00')
