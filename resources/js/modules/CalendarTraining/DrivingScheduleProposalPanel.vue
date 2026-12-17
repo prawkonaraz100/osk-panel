@@ -484,7 +484,10 @@ async function accept(): Promise<void> {
           {{ item.first_name }} {{ item.last_name }}
         </label>
       </div>
-      <fieldset class="comparison-vehicle-picker">
+      <fieldset
+        class="comparison-vehicle-picker"
+        data-testid="proposal-vehicle-picker"
+      >
         <legend>Pojazdy do porównania (opcjonalnie)</legend>
         <p>Bez zaznaczenia użyty zostanie pojazd z głównego formularza albo brak pojazdu.</p>
         <label
