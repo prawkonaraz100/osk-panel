@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
@@ -45,6 +45,7 @@ const name = ref('')
 const customPlace = ref('')
 const original = ref<Record<string, unknown> | null>(null)
 const canUndo = ref(false)
+const editorDialog = ref<HTMLElement | null>(null)
 
 function localInput(value: string): string {
   return localMinute(value, props.organizationTimezone)
@@ -89,6 +90,10 @@ async function refresh(): Promise<void> {
     error.value = message(caught)
   } finally {
     loading.value = false
+    await nextTick()
+    editorDialog.value?.querySelector<HTMLElement>(
+      'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+    )?.focus()
   }
 }
 function payload() {
@@ -196,10 +201,12 @@ onMounted(refresh)
     @click.self="!busy && emit('close')"
   >
     <section
+      ref="editorDialog"
       class="lesson-editor"
       role="dialog"
       aria-modal="true"
       aria-labelledby="lesson-editor-title"
+      tabindex="-1"
     >
       <header>
         <div>
