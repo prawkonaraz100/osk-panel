@@ -541,6 +541,150 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertFalse(Storage::disk('s3')->exists($finalKey));
     }
 
+    public function test_storage_availability_failure_keeps_upload_pending_and_retryable(): void
+    {
+        $actor = FoundationSchema::actor();
+        $reservation = $this->reserveStaffPhoto($actor, 'availability-failure.png', $this->pngBytes());
+        $disk = \\Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])
+            ->andThrow(new \\RuntimeException('synthetic storage availability failure'));
+        Storage::shouldReceive('disk')->once()->with('s3')->andReturn($disk);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$reservation['upload_id'].'/complete', ['sha256' => $reservation['hash']])
+            ->assertStatus(409);
+
+        $asset = DB::table('file_assets')->where('id', $reservation['upload_id'])->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertSame($reservation['reservation_key'], $asset->storage_key);
+        $this->assertNull($asset->ready_at);
+        $this->assertTrue($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
+        $this->assertFalse($this->s3->doesObjectExist($this->bucket, $reservation['final_key']));
+    }
+
+    public function test_storage_read_failure_keeps_upload_pending_and_retryable(): void
+    {
+        $actor = FoundationSchema::actor();
+        $reservation = $this->reserveStaffPhoto($actor, 'read-failure.png', $this->pngBytes());
+        $disk = \\Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])->andReturn(true);
+        $disk->shouldReceive('get')->once()->with($reservation['reservation_key'])
+            ->andThrow(new \\RuntimeException('synthetic storage read failure'));
+        Storage::shouldReceive('disk')->twice()->with('s3')->andReturn($disk);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$reservation['upload_id'].'/complete', ['sha256' => $reservation['hash']])
+            ->assertStatus(409);
+
+        $asset = DB::table('file_assets')->where('id', $reservation['upload_id'])->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertSame($reservation['reservation_key'], $asset->storage_key);
+        $this->assertNull($asset->ready_at);
+        $this->assertTrue($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
+        $this->assertFalse($this->s3->doesObjectExist($this->bucket, $reservation['final_key']));
+    }
+
+    public function test_materialization_write_failure_removes_partial_final_object_and_preserves_reservation(): void
+    {
+        $actor = FoundationSchema::actor();
+        $bytes = $this->pngBytes();
+        $reservation = $this->reserveStaffPhoto($actor, 'write-failure.png', $bytes);
+        $disk = \\Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])->andReturn(true);
+        $disk->shouldReceive('get')->once()->with($reservation['reservation_key'])->andReturn($bytes);
+        $disk->shouldReceive('put')->once()->with($reservation['final_key'], $bytes)
+            ->andReturnUsing(function (string $key, string $content): never {
+                $this->s3->putObject(['Bucket' => $this->bucket, 'Key' => $key, 'Body' => $content]);
+                throw new \\RuntimeException('synthetic materialization write failure');
+            });
+        $disk->shouldReceive('delete')->once()->with($reservation['final_key'])
+            ->andReturnUsing(function (string $key): bool {
+                $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
+
+                return true;
+            });
+        Storage::shouldReceive('disk')->times(4)->with('s3')->andReturn($disk);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$reservation['upload_id'].'/complete', ['sha256' => $reservation['hash']])
+            ->assertStatus(409);
+
+        $asset = DB::table('file_assets')->where('id', $reservation['upload_id'])->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertSame($reservation['reservation_key'], $asset->storage_key);
+        $this->assertNull($asset->ready_at);
+        $this->assertTrue($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
+        $this->assertFalse($this->s3->doesObjectExist($this->bucket, $reservation['final_key']));
+    }
+
+    public function test_materialization_verification_read_failure_removes_final_object_and_preserves_reservation(): void
+    {
+        $actor = FoundationSchema::actor();
+        $bytes = $this->pngBytes();
+        $reservation = $this->reserveStaffPhoto($actor, 'verification-failure.png', $bytes);
+        $disk = \\Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])->andReturn(true);
+        $disk->shouldReceive('get')->once()->with($reservation['reservation_key'])->andReturn($bytes);
+        $disk->shouldReceive('put')->once()->with($reservation['final_key'], $bytes)
+            ->andReturnUsing(function (string $key, string $content): bool {
+                $this->s3->putObject(['Bucket' => $this->bucket, 'Key' => $key, 'Body' => $content]);
+
+                return true;
+            });
+        $disk->shouldReceive('get')->once()->with($reservation['final_key'])
+            ->andThrow(new \\RuntimeException('synthetic materialization verification read failure'));
+        $disk->shouldReceive('delete')->once()->with($reservation['final_key'])
+            ->andReturnUsing(function (string $key): bool {
+                $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
+
+                return true;
+            });
+        Storage::shouldReceive('disk')->times(5)->with('s3')->andReturn($disk);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$reservation['upload_id'].'/complete', ['sha256' => $reservation['hash']])
+            ->assertStatus(409);
+
+        $asset = DB::table('file_assets')->where('id', $reservation['upload_id'])->firstOrFail();
+        $this->assertSame('pending', $asset->status);
+        $this->assertSame($reservation['reservation_key'], $asset->storage_key);
+        $this->assertNull($asset->ready_at);
+        $this->assertTrue($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
+        $this->assertFalse($this->s3->doesObjectExist($this->bucket, $reservation['final_key']));
+    }
+
+    /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     *  @return array{upload_id:string,reservation_key:string,final_key:string,hash:string}
+     */
+    private function reserveStaffPhoto(array $actor, string $filename, string $bytes): array
+    {
+        $hash = hash('sha256', $bytes);
+        $presign = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->postJson('/api/v1/uploads/presign', [
+                'purpose' => 'staff_photo',
+                'filename' => $filename,
+                'declared_mime' => 'image/png',
+                'size_bytes' => strlen($bytes),
+                'sha256' => $hash,
+                'parent_type' => 'organization',
+                'parent_id' => $actor['organization_id'],
+            ])->assertCreated();
+        $uploadId = (string) $presign->json('upload_id');
+        $reservationKey = (string) DB::table('file_assets')->where('id', $uploadId)->value('storage_key');
+        Storage::disk('s3')->put($reservationKey, $bytes);
+
+        return [
+            'upload_id' => $uploadId,
+            'reservation_key' => $reservationKey,
+            'final_key' => str_replace('upload-reservations/', 'assets/', $reservationKey),
+            'hash' => $hash,
+        ];
+    }
+
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor */
     private function paperFormalDocument(array $actor, string $instructorId): string
     {
