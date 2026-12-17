@@ -3864,7 +3864,14 @@ final class InternalExamCoreTest extends TestCase
 
         self::assertNotSame($firstCourseId, $secondCourseId);
         self::assertSame($studentId, (string) $secondCourse['student_id']);
-        self::assertNotSame($firstCourse['driving_category_id'], $secondCourse['driving_category_id']);
+        $courseCategories = DB::table('course_enrollments')
+            ->where('organization_id', $actor['organization_id'])
+            ->whereIn('id', [$firstCourseId, $secondCourseId])
+            ->orderBy('id')
+            ->pluck('driving_category_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+        self::assertCount(2, array_unique($courseCategories));
 
         $training = app(TrainingSessionService::class);
         $cursor = CarbonImmutable::parse('2026-09-13T06:00:00+02:00');
