@@ -3646,6 +3646,7 @@ final class InternalExamCoreTest extends TestCase
         foreach ([
             'training_sessions.create',
             'training_sessions.edit',
+            'training_sessions.view',
             'formal_documents.view',
             'formal_documents.approve',
         ] as $permission) {
