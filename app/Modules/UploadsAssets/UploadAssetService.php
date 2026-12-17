@@ -143,11 +143,20 @@ final class UploadAssetService
 
         $disk = (string) $data['storage_disk'];
         $reservationKey = (string) $data['storage_key'];
-        if (! Storage::disk($disk)->exists($reservationKey)) {
+        try {
+            $reservationExists = Storage::disk($disk)->exists($reservationKey);
+        } catch (Throwable) {
+            throw ResourceDomainException::conflict('Uploaded object availability could not be checked.');
+        }
+        if (! $reservationExists) {
             throw ResourceDomainException::conflict('Uploaded object is not available yet.');
         }
 
-        $bytes = Storage::disk($disk)->get($reservationKey);
+        try {
+            $bytes = Storage::disk($disk)->get($reservationKey);
+        } catch (Throwable) {
+            throw ResourceDomainException::conflict('Uploaded object could not be read.');
+        }
         if (! is_string($bytes)) {
             throw ResourceDomainException::conflict('Uploaded object could not be read.');
         }
@@ -231,11 +240,18 @@ final class UploadAssetService
                 // Keep the row lock until the immutable final object and ready state commit.
                 // A concurrent/replayed completion must observe "ready" before it can write
                 // to the final key; otherwise it could overwrite an already verified object.
-                if (Storage::disk($disk)->put($finalKey, $bytes) !== true) {
-                    throw ResourceDomainException::conflict('Verified upload could not be materialized.');
+                try {
+                    if (Storage::disk($disk)->put($finalKey, $bytes) !== true) {
+                        throw ResourceDomainException::conflict('Verified upload could not be materialized.');
+                    }
+
+                    $materialized = Storage::disk($disk)->get($finalKey);
+                } catch (ResourceDomainException $exception) {
+                    throw $exception;
+                } catch (Throwable) {
+                    throw ResourceDomainException::conflict('Verified upload materialization could not be completed.');
                 }
 
-                $materialized = Storage::disk($disk)->get($finalKey);
                 if (! is_string($materialized) || ! hash_equals($actualHash, hash('sha256', $materialized))) {
                     throw ResourceDomainException::conflict('Verified upload materialization failed integrity verification.');
                 }
@@ -262,7 +278,11 @@ final class UploadAssetService
                 return $this->present($ready);
             });
         } catch (Throwable $exception) {
-            Storage::disk($disk)->delete($finalKey);
+            try {
+                Storage::disk($disk)->delete($finalKey);
+            } catch (Throwable) {
+                // Preserve the original transaction or materialization failure.
+            }
             throw $exception;
         }
 
