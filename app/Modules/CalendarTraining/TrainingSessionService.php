@@ -255,6 +255,100 @@ final class TrainingSessionService
         });
     }
 
+    /**
+     * @param  list<array{training_session_id:string,version:int,attendance_status:string}>  $updates
+     * @return array{completed:list<array<string,mixed>>,count:int}
+     */
+    public function bulkComplete(string $sessionId, array $updates, string $requestId): array
+    {
+        if (count($updates) < 2 || count($updates) > 20) {
+            throw ResourceDomainException::rule('Bulk completion requires between 2 and 20 practical lessons.');
+        }
+
+        $ids = array_column($updates, 'training_session_id');
+        if (count(array_unique($ids)) !== count($ids)) {
+            throw ResourceDomainException::rule('A TrainingSession may appear only once in bulk completion.');
+        }
+
+        $snapshot = $this->scopeAuthorizer->membership($sessionId);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $updates, $ids, $requestId): array {
+            $organizationId = $snapshot['organization_id'];
+            $locators = DB::table('training_sessions')
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $ids)
+                ->get()
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
+
+            if ($locators->count() !== count($ids)) {
+                throw ResourceDomainException::notFound('One or more selected TrainingSessions are not available in this organization.');
+            }
+
+            $courseIds = $locators->pluck('course_enrollment_id')
+                ->map(static fn ($id): string => (string) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+            foreach ($courseIds as $courseId) {
+                $course = $this->lockedCourse($organizationId, $courseId);
+                $this->assertCourseActive($course);
+            }
+
+            // Match the canonical course-before-session lock order used by individual commands.
+            $rows = DB::table('training_sessions')
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
+
+            $orderedUpdates = collect($updates)->sortBy('training_session_id')->values()->all();
+            foreach ($orderedUpdates as $update) {
+                $row = $rows->get($update['training_session_id']);
+                if ($row === null) {
+                    throw ResourceDomainException::notFound();
+                }
+                if ((string) $row->session_type !== 'practical') {
+                    throw ResourceDomainException::conflict('Bulk completion accepts practical driving lessons only.');
+                }
+                $this->assertPlanned($row);
+                $this->assertSessionVersion($row, '"v'.$update['version'].'"');
+                $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.edit', (string) $row->id);
+
+                $attendanceRows = DB::table('training_session_attendance')
+                    ->where('organization_id', $organizationId)
+                    ->where('training_session_id', $row->id)
+                    ->lockForUpdate()
+                    ->get();
+                if ($attendanceRows->count() > 1) {
+                    throw ResourceDomainException::conflict('TrainingSession has ambiguous attendance history.');
+                }
+            }
+
+            $completed = [];
+            foreach ($orderedUpdates as $update) {
+                $trainingSessionId = $update['training_session_id'];
+                $attendance = $this->recordAttendance(
+                    $sessionId,
+                    $trainingSessionId,
+                    $update['attendance_status'],
+                    $requestId,
+                    '"v'.$update['version'].'"',
+                );
+                $completed[] = $this->complete(
+                    $sessionId,
+                    $trainingSessionId,
+                    $requestId,
+                    '"v'.((int) $attendance['session_version']).'"',
+                );
+            }
+
+            return ['completed' => $completed, 'count' => count($completed)];
+        });
+    }
+
     /** @return array<string,mixed> */
     public function recordAttendance(
         string $sessionId,

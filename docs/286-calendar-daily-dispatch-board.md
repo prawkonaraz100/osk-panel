@@ -34,3 +34,11 @@ Dyspozytornia dnia udostępnia podsumowanie jako nazwane podsumowanie grupowe z 
 Chromium sprawdza role i nazwy grup zasobów, nazwę dostępnościową wydarzenia oraz semantykę live region podsumowania. Przeciąganie pozostaje opcjonalne; jawny przycisk edycji/przydziału pozostaje ścieżką klawiaturową. Zmiana jest wyłącznie prezentacyjna i nie zmienia projekcji, autoryzacji, API, claims ani zapisów.
 
 CRM pozostaje **NIE WYDAWAĆ**; A21 pozostaje BLOCKED_EXTERNAL_EVIDENCE. Nie dodano integracji, powiadomień, płatności ani wdrożeń.
+
+## Zbiorcze zakończenie jazd z dyspozytorni
+
+Biuro może wybrać od 2 do 20 zaplanowanych jazd praktycznych z wybranego dnia. Dla każdej pozycji trzeba jawnie wskazać „Obecny” albo „Nieobecny”; wybór nie jest domyślny. Przed zapisem operator widzi podsumowanie i wykonuje drugie, osobne potwierdzenie.
+
+Serwer sprawdza tenant, uprawnienie do każdej jazdy, typ praktyczny, status zaplanowany i wersję każdej pozycji. W jednej transakcji zapisuje potwierdzenie obecności, kończy jazdy, nalicza formalne minuty wyłącznie dla obecnych kursantów, zapisuje audyt i zwalnia zajęte zasoby. Błąd lub nieaktualna wersja dowolnej pozycji wycofuje całą grupę. Idempotency-Key chroni przed powieleniem skutków po ponowieniu żądania.
+
+Zaznaczenie jest lokalne dla bieżącego dnia i czyści się po zmianie daty lub udanym zapisie. Nie zmieniono istniejących zasad indywidualnego potwierdzania obecności ani zakończenia sesji. CRM pozostaje **NIE WYDAWAĆ**, A21 pozostaje BLOCKED_EXTERNAL_EVIDENCE; brak produkcji/demo, automatycznej aktywacji OSK, integracji SMS/e-mail/push, płatności i płatnych dostawców.

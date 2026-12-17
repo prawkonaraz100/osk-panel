@@ -772,7 +772,19 @@ accessibility:
     drag_and_drop:
       optional_pointer_convenience: true
       keyboard_equivalent: explicit_edit_or_assign_action
+    bulk_completion:
+      selection: 2_to_20_planned_practical_lessons_from_the_selected_organization_local_day
+      attendance: explicit_present_or_absent_choice_required_for_each_lesson
+      confirmation: second_explicit_confirmation_before_write
+      concurrency: each_lesson_version_must_match
+      transaction: all_or_nothing_across_attendance_credit_audit_and_claim_release
+      present: formal_practical_minutes_credited_once
+      absent: no_training_hour_credit
+      stale_or_ineligible_lesson: reject_entire_batch_and_preserve_all_lessons
+      idempotency: required
     authority:
       existing_tenant_scoped_calendar_projection: true
-      new_api_permissions_or_persistence: false
+      new_endpoint: true
+      new_permissions_or_grants: false
+      new_persistence: false
       server_schedule_claim_validation_unchanged: true

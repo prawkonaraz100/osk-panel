@@ -168,6 +168,7 @@ operations:
     - { id: calendar.driving_lessons.create_series, method: POST, path: /calendar/driving-lessons/series }
     - { id: calendar.driving_lessons.bulk_reschedule, method: POST, path: /calendar/driving-lessons/bulk-reschedule }
     - { id: calendar.driving_lessons.bulk_assign, method: POST, path: /calendar/driving-lessons/bulk-assign }
+    - { id: calendar.driving_lessons.bulk_complete, method: POST, path: /calendar/driving-lessons/bulk-complete }
     - { id: calendar.driving_schedule_proposals.preview, method: POST, path: /calendar/driving-schedule-proposals/preview }
     - { id: calendar.driving_schedule_proposals.accept, method: POST, path: /calendar/driving-schedule-proposals/accept }
     - { id: calendar.driving_lessons.get, method: GET, path: '/calendar/driving-lessons/{sessionId}' }
@@ -471,10 +472,10 @@ coverage_status:
   frozen_at: 2026-12-14
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 257
-  unique_openapi_path_method_operations_required: 243
+  http_requirement_rows: 258
+  unique_openapi_path_method_operations_required: 244
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 254
+  direct_and_shared_http_requirements_with_operationId_mapping: 255
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
