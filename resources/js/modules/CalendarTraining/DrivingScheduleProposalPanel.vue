@@ -117,7 +117,13 @@ function validateProposalInputs(): boolean {
     error.value = 'Wybierz aktywny kurs.'
     return false
   }
-  if (!validateProposalInputs()) return
+  if (!from.value || !to.value || from.value > to.value
+    || (Date.parse(to.value) - Date.parse(from.value)) / 86400000 > 13
+    || !Number.isInteger(duration.value) || duration.value < 30 || duration.value > 180
+    || !Number.isInteger(step.value) || step.value < 15 || step.value > 120 || step.value % 15 !== 0) {
+    error.value = 'Wybierz zakres do 14 dni, czas 30–180 minut i krok 15–120 minut (wielokrotność 15).'
+    return false
+  }
   return true
 }
 function defaultCandidateIds(data: Preview): string[] {
@@ -192,13 +198,7 @@ async function generatePreview(): Promise<void> {
   notice.value = ''
   preview.value = null
   selectedIds.value = []
-  if (!from.value || !to.value || from.value > to.value
-    || (Date.parse(to.value) - Date.parse(from.value)) / 86400000 > 13
-    || !Number.isInteger(duration.value) || duration.value < 30 || duration.value > 180
-    || !Number.isInteger(step.value) || step.value < 15 || step.value > 120 || step.value % 15 !== 0) {
-    error.value = 'Wybierz zakres do 14 dni, czas 30–180 minut i krok 15–120 minut (wielokrotność 15).'
-    return
-  }
+  if (!validateProposalInputs()) return
   busy.value = true
   try {
     const { data } = await api<Preview>('/api/v1/calendar/driving-schedule-proposals/preview', {
