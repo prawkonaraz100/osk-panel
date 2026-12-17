@@ -1699,7 +1699,7 @@ test('instructor absence planner atomically reschedules conflicting practical le
   expect((await preview).status()).toBe(200)
   await expect(editor.getByText('Plan przełożenia jazd')).toBeVisible()
   await expect(editor).toContainText('Jazda do przełożenia')
-  await editor.getByLabel('Instruktor', { exact: true }).selectOption(replacement.id)
+  await editor.getByTestId('absence-resolution-instructor').selectOption(replacement.id)
   const resolvePath = '/api/v1/instructors/' + fixture.instructor.id + '/absences/resolve'
   page.once('dialog', dialog => dialog.accept())
   const resolved = responseFor(page, resolvePath, 'POST')
