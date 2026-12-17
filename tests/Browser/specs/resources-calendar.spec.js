@@ -1925,6 +1925,47 @@ test('instructor weekly planner overlays saved working hours and absences for ea
   await expect(absenceEditor.getByLabel('Instruktor nieobecności')).toHaveValue(fixture.instructor.id)
 })
 
+test('daily dispatch board reconciles instructor and vehicle lanes and surfaces incomplete assignments', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-daily-dispatch-board')
+  await createLesson(page, fixture, 'Jazda kompletna', '10:00')
+  const incomplete = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda bez pojazdu',
+    starts_at: '2026-09-15T12:00:00+02:00',
+    ends_at: '2026-09-15T13:00:00+02:00',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    location_id: fixture.location.id,
+  })
+  expect(incomplete).toMatchObject({
+    name: 'Jazda bez pojazdu',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    status: 'planned',
+  })
+
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  await expect(board).toBeVisible()
+  const summary = board.locator('.dispatch-summary')
+  await expect(summary.locator('div').nth(0)).toContainText('2')
+  await expect(summary.locator('div').nth(1)).toContainText('1')
+  await expect(summary.locator('div').nth(2)).toContainText('0')
+  await expect(summary.locator('div').nth(3)).toContainText('1')
+  await expect(board).toContainText('Wymaga przydziału')
+  await expect(board).toContainText('Brak pojazdu')
+
+  const instructorLane = board.getByTestId('dispatch-instructor-group')
+  const vehicleLane = board.getByTestId('dispatch-vehicle-group')
+  await expect(instructorLane).toContainText('Jazda kompletna')
+  await expect(instructorLane).toContainText('Jazda bez pojazdu')
+  await expect(vehicleLane).toContainText('Jazda kompletna')
+  await expect(vehicleLane).not.toContainText('Jazda bez pojazdu')
+
+  await board.locator('.dispatch-unassigned').locator('button.dispatch-lesson-open').click()
+  await expect(page.getByRole('dialog', { name: /Jazda bez pojazdu/ })).toBeVisible()
+})
+
 test('mobile instructor day agenda filters by instructor and supports touch navigation and lesson details', async ({ page }) => {
   const fixture = await calendarFixture(page, 'mobile-instructor-day-agenda')
   const secondInstructor = await createInstructor(page, fixture.location, 'mobile-second-instructor')
