@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Mail\InternalExamAccessLinkMail;
 use App\Modules\CalendarTraining\TrainingSessionService;
+use App\Modules\FormalDocuments\FormalTrainingDocumentService;
 use App\Modules\InternalExams\ExamStationCredentialService;
 use App\Modules\InternalExams\InternalExamAnswerSheetService;
-use App\Modules\FormalDocuments\FormalTrainingDocumentService;
 use App\Modules\InternalExams\InternalExamService;
 use App\Modules\InternalExams\InternalExamTokenService;
 use App\Modules\LearningAccess\LearningAccountService;
@@ -15,10 +15,10 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceIdempotency;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentFinance\StudentFinanceService;
-use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Modules\StudentsCourses\TrainingRequirementService;
+use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
+
 
 final class InternalExamCoreTest extends TestCase
 {
