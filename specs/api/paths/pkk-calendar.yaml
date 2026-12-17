@@ -371,6 +371,49 @@ paths:
                     type: array
                     items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lessons/bulk-complete:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonsBulkComplete
+      x-requirement-id: calendar.driving_lessons.bulk_complete
+      x-permission: training_sessions.edit
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [updates]
+              properties:
+                updates:
+                  type: array
+                  minItems: 2
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [training_session_id, version, attendance_status]
+                    properties:
+                      training_session_id: { type: string, format: uuid }
+                      version: { type: integer, minimum: 1 }
+                      attendance_status: { type: string, enum: [present, absent] }
+      responses:
+        '200':
+          description: The selected planned practical lessons have attendance explicitly recorded and are completed in one transaction; present lessons receive formal hour credit, absent lessons do not, and all resource claims are released.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, completed]
+                properties:
+                  count: { type: integer, minimum: 2, maximum: 20 }
+                  completed:
+                    type: array
+                    items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons/series:
     post:
       tags: [Calendar, Training]
