@@ -1085,7 +1085,7 @@ test('A07 keeps requirement context and cancel-restore retries isolated to the s
   expect(await profileAResponse.json()).toMatchObject({ state_theory_passed: true, evidence_reference: 'A07-browser-evidence' })
   expect(await profileBResponse.json()).toMatchObject({ state_theory_passed: false, evidence_reference: null, held_categories: [] })
 
-  await page.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Zamknij', exact: true }).click()
   page.once('dialog', dialog => dialog.accept('A07 lifecycle browser test'))
   const cancelResponse = responseFor(page, '/api/v1/course-enrollments/' + courseAData.id + '/cancel', 'POST')
   await rowA.getByRole('button', { name: 'Anuluj', exact: true }).click()
