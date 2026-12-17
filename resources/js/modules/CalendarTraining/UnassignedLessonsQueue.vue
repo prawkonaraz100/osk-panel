@@ -257,7 +257,11 @@ async function assignSelected(): Promise<void> {
               @change="updateLessonAssignment(lesson, 'instructor_id', ($event.target as HTMLSelectElement).value)"
             >
               <option value="">Wybierz instruktora</option>
-              <option v-for="item in instructors" :key="item.id" :value="item.id">
+              <option
+                v-for="item in instructors"
+                :key="item.id"
+                :value="item.id"
+              >
                 {{ item.first_name }} {{ item.last_name }}
               </option>
             </select>
@@ -270,7 +274,11 @@ async function assignSelected(): Promise<void> {
               @change="updateLessonAssignment(lesson, 'vehicle_id', ($event.target as HTMLSelectElement).value)"
             >
               <option value="">Wybierz pojazd</option>
-              <option v-for="item in vehicles" :key="item.id" :value="item.id">
+              <option
+                v-for="item in vehicles"
+                :key="item.id"
+                :value="item.id"
+              >
                 {{ item.registration_number }} · {{ item.make }} {{ item.model }}
               </option>
             </select>
