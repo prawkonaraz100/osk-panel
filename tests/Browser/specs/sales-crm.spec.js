@@ -2473,7 +2473,7 @@ test('sales CRM bulk assignment targets only selected visible leads and records 
   await expect(page.locator('.sales-list li')).toHaveCount(3)
   await bulk.getByRole('checkbox', { name: 'Zaznacz wszystkie leady na tej stronie' }).check()
   await expect(bulk).toContainText('Wybrane: 3 z 3')
-  await bulk.getByRole('checkbox', { name: 'Zaznacz lead: Celina BezZmian' }).uncheck()
+  await page.getByRole('checkbox', { name: 'Zaznacz lead: Celina BezZmian' }).uncheck()
   await expect(bulk).toContainText('Wybrane: 2 z 3')
   await bulk.getByLabel('Nowy opiekun').selectOption({ label: 'Anna Testowa' })
 
