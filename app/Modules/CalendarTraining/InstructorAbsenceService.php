@@ -185,15 +185,18 @@ final class InstructorAbsenceService
                 }
             }
 
-            $updated = $expected === []
-                ? []
-                : $this->bulkReschedule->reschedule($sessionId, $updates, $requestId);
+            /** @var list<array<string,mixed>> $updatedRows */
+            $updatedRows = [];
+            if ($expected !== []) {
+                $rescheduleResult = $this->bulkReschedule->reschedule($sessionId, $updates, $requestId);
+                $updatedRows = $rescheduleResult['updated'];
+            }
             $saved = $this->replace($sessionId, $instructorId, $intervals, $requestId);
 
             return [
                 'intervals' => $saved['intervals'],
-                'rescheduled_count' => count($updated['updated']),
-                'updated' => $updated['updated'],
+                'rescheduled_count' => count($updatedRows),
+                'updated' => $updatedRows,
             ];
         });
     }
