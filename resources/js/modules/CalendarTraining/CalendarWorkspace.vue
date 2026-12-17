@@ -114,6 +114,7 @@ const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
 const mobileInstructorId = ref('')
+const mobileVehicleId = ref('')
 const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
@@ -518,6 +519,11 @@ const mobileInstructorDayItems = computed(() => dayEvents.value
   .filter((item) => item.instructor_id === mobileInstructorId.value)
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
 const mobileInstructorDayWorkload = computed(() => summarizeResourceWeek(mobileInstructorDayItems.value))
+const mobileVehicleOptions = computed(() => vehicleWeekColumns.value)
+const mobileVehicleDayItems = computed(() => dayEvents.value
+  .filter((item) => item.vehicle_id === mobileVehicleId.value)
+  .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const mobileVehicleDayWorkload = computed(() => summarizeResourceWeek(mobileVehicleDayItems.value))
 const mobileInstructorDayLabel = computed(() => new Intl.DateTimeFormat('pl-PL', {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(new Date(`${dateKey(cursor.value)}T12:00:00Z`)))
@@ -525,8 +531,16 @@ const mobileInstructorDayLabel = computed(() => new Intl.DateTimeFormat('pl-PL',
 watch(selectedStaff, (ids) => {
   if (!ids.includes(mobileInstructorId.value)) mobileInstructorId.value = ids[0] ?? ''
 }, { deep: true })
+watch(selectedVehicles, (ids) => {
+  if (!ids.includes(mobileVehicleId.value)) mobileVehicleId.value = ids[0] ?? ''
+}, { deep: true })
 
 function navigateInstructorMobileDay(direction: -1 | 1): void {
+  cursor.value = addDays(cursor.value, direction)
+  void loadEvents()
+}
+
+function navigateVehicleMobileDay(direction: -1 | 1): void {
   cursor.value = addDays(cursor.value, direction)
   void loadEvents()
 }
@@ -2413,6 +2427,129 @@ function handleError(caught: unknown): void {
           class="instructor-week-board vehicle-week-board"
           data-testid="vehicle-week-board"
         >
+          <section
+            class="instructor-mobile-day"
+            data-testid="vehicle-mobile-day"
+            aria-label="Mobilny plan dnia pojazdu"
+          >
+            <header class="instructor-mobile-day-header">
+              <label>
+                Pojazd dnia
+                <select
+                  v-model="mobileVehicleId"
+                  aria-label="Pojazd dnia"
+                  :disabled="mobileVehicleOptions.length === 0"
+                >
+                  <option
+                    v-for="vehicle in mobileVehicleOptions"
+                    :key="vehicle.id"
+                    :value="vehicle.id"
+                  >
+                    {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
+                  </option>
+                </select>
+              </label>
+              <div class="instructor-mobile-day-navigation">
+                <button
+                  type="button"
+                  aria-label="Poprzedni dzień"
+                  @click="navigateVehicleMobileDay(-1)"
+                >
+                  ‹
+                </button>
+                <strong>{{ mobileInstructorDayLabel }}</strong>
+                <button
+                  type="button"
+                  aria-label="Następny dzień"
+                  @click="navigateVehicleMobileDay(1)"
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  class="instructor-mobile-today"
+                  @click="goToday"
+                >
+                  Dzisiaj
+                </button>
+              </div>
+            </header>
+            <div
+              class="instructor-mobile-day-metrics"
+              aria-live="polite"
+            >
+              <div>
+                <strong>{{ mobileVehicleDayWorkload.total }}</strong>
+                <span>Jazdy</span>
+              </div>
+              <div>
+                <strong>{{ mobileVehicleDayWorkload.planned }}</strong>
+                <span>Zaplanowane</span>
+              </div>
+              <div>
+                <strong>{{ mobileVehicleDayWorkload.completed }}</strong>
+                <span>Zakończone</span>
+              </div>
+              <div>
+                <strong>{{ formatResourceWorkloadMinutes(mobileVehicleDayWorkload.minutes) }}</strong>
+                <span>Czas pracy</span>
+              </div>
+            </div>
+            <div
+              v-if="!mobileVehicleId"
+              class="calendar-state"
+            >
+              Wybierz pojazd, aby zobaczyć jego plan dnia.
+            </div>
+            <div
+              v-else-if="mobileVehicleDayItems.length"
+              class="instructor-mobile-day-list"
+            >
+              <article
+                v-for="item in mobileVehicleDayItems"
+                :key="`${item.source_kind}-${item.source_id}`"
+                class="instructor-mobile-day-item"
+                :class="typeClass(item)"
+                :aria-label="eventAccessibleLabel(item)"
+              >
+                <button
+                  v-if="isFormalLesson(item)"
+                  type="button"
+                  class="instructor-mobile-day-open"
+                  @click="openLesson(item)"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }} · {{ lessonStatus(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </button>
+                <div
+                  v-else
+                  class="instructor-mobile-day-open"
+                >
+                  <span>{{ eventMeta(item) }}</span>
+                  <strong>{{ eventLabel(item) }}</strong>
+                  <small>{{ eventDetails(item) }}</small>
+                </div>
+                <button
+                  v-if="isFormalLesson(item) && item.status === 'planned'"
+                  type="button"
+                  class="instructor-mobile-day-edit"
+                  :aria-label="'Edytuj jazdę: ' + eventLabel(item)"
+                  @click="openLessonEditor(item)"
+                >
+                  Edytuj jazdę
+                </button>
+              </article>
+            </div>
+            <div
+              v-else
+              class="instructor-mobile-day-empty"
+              role="status"
+            >
+              <strong>Brak jazd przypisanych do pojazdu w tym dniu.</strong>
+              <p>Możesz przejść do kolejnego dnia albo wrócić do grafiku tygodniowego.</p>
+            </div>
+          </section>
           <section
             v-for="vehicle in vehicleWeekColumns"
             :key="vehicle.id"

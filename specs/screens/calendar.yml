@@ -730,3 +730,17 @@ accessibility:
     allowed_horizontal_scroll:
       - explicitly_labeled_calendar_week_or_resource_grid
     page_level_horizontal_overflow: false
+
+  mobile_vehicle_day_agenda:
+    viewport_max_width_px: 760
+    resource_selector: active_selected_vehicles
+    date_navigation: [previous_day, next_day, today]
+    source: same_authorized_day_calendar_projection
+    ordering: starts_at_ascending
+    summary_metrics: [lesson_count, planned_count, completed_count, scheduled_minutes]
+    event_actions:
+      open_detail: existing_calendar_event_drawer
+      edit_planned_lesson: existing_versioned_lesson_editor
+      keyboard: [Enter, Escape]
+    read_only_projection: true
+    no_page_level_horizontal_overflow: true

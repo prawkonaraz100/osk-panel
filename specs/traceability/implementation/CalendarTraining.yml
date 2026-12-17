@@ -483,3 +483,12 @@ changed_scope:
     ui: DashboardWorkspace wraps long calendar event titles; CalendarWorkspace switches instructor metrics to two columns at <=380px and keeps the edit action full width; CalendarLessonEditor uses border-box sizing and viewport-bounded width
     acceptance_test: resources-calendar.spec.js A40 narrow and 200-percent-effective layouts preserve long event content and mobile lesson editing; verifies page bounds, complete title text, action geometry, focus and Escape
     status: IMPLEMENTED
+
+  - evidence: docs/397-calendar-mobile-vehicle-day-agenda.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + specs/screens/calendar.yml + tests/Browser/specs/resources-calendar.spec.js
+    requirement: on narrow viewports the vehicle weekly planner exposes a selected-vehicle day agenda with OSK-local previous/next/today navigation, ordered lesson details, workload metrics and existing edit action; switching vehicles must isolate displayed lessons
+    domain_data: existing authorized calendar day projection and active vehicle selection only
+    api_use_case: existing GET /api/v1/calendar/events and existing calendar.driving_lessons.get; no new API use
+    permission: existing calendar.view and training_sessions.view/edit; no new grants or scope widening
+    ui: vehicle-mobile-day reuses the established mobile resource agenda pattern, filters only the selected vehicle, retains the week planner on wider viewports and uses the existing versioned lesson editor
+    acceptance_test: resources-calendar.spec.js mobile vehicle day agenda filters by vehicle and supports day navigation and keyboard lesson editing
+    status: IMPLEMENTED

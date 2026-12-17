@@ -2007,6 +2007,55 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
+test('mobile vehicle day agenda filters by vehicle and supports day navigation and keyboard lesson editing', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'mobile-vehicle-day-agenda')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+  await page.goto('/kalendarz')
+  await createLesson(page, fixture, 'Mobilna jazda pierwszym pojazdem', '10:00')
+  const secondLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Mobilna jazda drugim pojazdem',
+    starts_at: '2026-09-16T12:00:00+02:00',
+    ends_at: '2026-09-16T13:00:00+02:00',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: secondVehicle.id,
+    location_id: fixture.location.id,
+  })
+  expect(secondLesson).toMatchObject({ name: 'Mobilna jazda drugim pojazdem', vehicle_id: secondVehicle.id, status: 'planned' })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/kalendarz?view=vehicles')
+  const mobile = page.getByTestId('vehicle-mobile-day')
+  await expect(mobile).toBeVisible()
+  const vehicle = mobile.getByLabel('Pojazd dnia')
+  await expect(vehicle).toHaveValue(fixture.vehicle.id)
+  await expect(mobile).toContainText('Mobilna jazda pierwszym pojazdem')
+  await expect(mobile).not.toContainText('Mobilna jazda drugim pojazdem')
+  await expect(mobile.getByText('1', { exact: true }).first()).toBeVisible()
+
+  await vehicle.selectOption(secondVehicle.id)
+  await expect(mobile).not.toContainText('Mobilna jazda pierwszym pojazdem')
+  await mobile.getByRole('button', { name: 'Następny dzień' }).click()
+  await expect(mobile).toContainText('Mobilna jazda drugim pojazdem')
+  await expect(mobile).not.toContainText('Mobilna jazda pierwszym pojazdem')
+
+  const edit = mobile.getByRole('button', { name: 'Edytuj jazdę: Mobilna jazda drugim pojazdem' })
+  await expect(edit).toBeVisible()
+  const bounds = await edit.boundingBox()
+  expect(bounds).not.toBeNull()
+  expect(bounds.x).toBeGreaterThanOrEqual(0)
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390)
+  await edit.focus()
+  await page.keyboard.press('Enter')
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  await expect(edit).toBeFocused()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
 test('instructor planner drag-reschedules a planned lesson with versioned conflict validation and copies without history', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-drag-edit-copy')
   const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia', '10:00')
