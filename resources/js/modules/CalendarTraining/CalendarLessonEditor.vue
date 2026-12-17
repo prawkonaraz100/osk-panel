@@ -46,6 +46,7 @@ const customPlace = ref('')
 const original = ref<Record<string, unknown> | null>(null)
 const canUndo = ref(false)
 const editorDialog = ref<HTMLElement | null>(null)
+const startsAtInput = ref<HTMLInputElement | null>(null)
 
 function localInput(value: string): string {
   return localMinute(value, props.organizationTimezone)
@@ -91,9 +92,7 @@ async function refresh(): Promise<void> {
   } finally {
     loading.value = false
     await nextTick()
-    editorDialog.value?.querySelector<HTMLElement>(
-      'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
-    )?.focus()
+    startsAtInput.value?.focus()
   }
 }
 function payload() {
@@ -241,6 +240,7 @@ onMounted(refresh)
         <label>
           Rozpoczęcie
           <input
+            ref="startsAtInput"
             v-model="startsAt"
             type="datetime-local"
             required
