@@ -14,6 +14,7 @@ screen:
     capacity: [availability_slots]
     training_outcomes: [internal_exam_attempts, internal_exam_results]
     receivables: [student_charges, student_payments]
+    formal_document_freshness: [course_enrollments, formal_training_documents, canonical_formal_document_evidence]
   principles:
     read_only: true
     tenant_scoped: true
@@ -35,13 +36,17 @@ screen:
     A22_1:
       included: [period_comparison, lead_acquisition, lifecycle_stage_reach, explicit_conversion, received_payments, recorded_expenses, net_cash_flow]
     A23_2:
-      status: CONTRACTED_NOT_IMPLEMENTED
+      status: IMPLEMENTED
       doc: docs/391-crm-owner-cockpit-a23-2-document-freshness-contract.md
       included: [training_record_card_freshness, theory_delivery_journal_freshness, courses_requiring_regeneration, courses_with_both_documents_fresh, unavailable_freshness]
       permission: formal_documents.view
       default_deny: true
       auto_grant: false
-      source_authority: FormalTrainingDocumentService::freshness
+      source_authority: FormalTrainingDocumentService::dashboardFreshnessForCourse via FormalDocumentFreshnessProjection
+      api: GET /api/v1/owner-cockpit with optional domain=formal_document_freshness
+      aggregate_only: true
+      no_new_endpoint_or_persistence: true
+      no_lifecycle_side_effects: true
     A22_3:
       status: IMPLEMENTED
       doc: docs/387-crm-owner-cockpit-a22-3-receivables-contract.md
@@ -87,6 +92,7 @@ screen:
     finance: [student_finance.view, organization_expenses.view]
     capacity: [owner_cockpit.capacity.view]
     training_outcomes: [owner_cockpit.training_outcomes.view]
+    formal_document_freshness: [formal_documents.view]
     auto_grant: false
     default_deny: true
   privacy:
