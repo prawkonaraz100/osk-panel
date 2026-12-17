@@ -1024,3 +1024,85 @@ test('recognized external theory minutes stay course-scoped, auditable and rever
   })
   expect(providerCalls).toEqual([])
 })
+
+test('A07 keeps requirement context and cancel-restore retries isolated to the selected course', async ({ page }) => {
+  await registerOwner(page, 'a07-course-context-lifecycle')
+  const instructor = await instructorFixture(page, 'a07-course-context-lifecycle')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'A07WieleKursow')
+  const studentCreated = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await studentCreated).status()).toBe(201)
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-A07-PKK-B-4812')
+  const courseBResponse = responseFor(page, '/api/v1/students/' + studentId + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const courseB = await courseBResponse
+  expect(courseB.status()).toBe(201)
+  const courseBData = await courseB.json()
+  expect(courseBData.driving_category_code).toBe('B')
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-A07-PKK-A-4813')
+  await dialog.getByLabel('Kategoria *').selectOption('A')
+  const courseAResponse = responseFor(page, '/api/v1/students/' + studentId + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const courseA = await courseAResponse
+  expect(courseA.status()).toBe(201)
+  const courseAData = await courseA.json()
+  expect(courseAData).toMatchObject({ student_id: studentId, driving_category_code: 'A', version: 1 })
+
+  const rows = page.locator('.course-row')
+  await expect(rows).toHaveCount(2)
+  await rows.nth(1).getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  const contextEditor = page.getByTestId('course-requirement-context')
+  await expect(contextEditor).toBeVisible()
+  await contextEditor.getByLabel('Egzamin państwowy z teorii zdany przed kursem').check()
+  await contextEditor.getByPlaceholder('Numer dokumentu lub referencja').fill('A07-browser-evidence')
+  const contextSave = responseFor(page, '/api/v1/course-enrollments/' + courseAData.id + '/requirement-context', 'POST')
+  await contextEditor.getByTestId('save-course-requirement-context').click()
+  const contextResponse = await contextSave
+  expect(contextResponse.status()).toBe(200)
+  expect(contextResponse.request().headers()['if-match']).toBe('"v1"')
+  expect(contextResponse.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await contextResponse.json()).toMatchObject({
+    state_theory_passed: true,
+    evidence_reference: 'A07-browser-evidence',
+    held_categories: [],
+  })
+  await expect(page.getByRole('status')).toContainText('Kontekst wymagań tego kursu został zapisany')
+
+  const profileAResponse = await page.request.get('/api/v1/course-enrollments/' + courseAData.id + '/requirements', { headers: { Accept: 'application/json' } })
+  const profileBResponse = await page.request.get('/api/v1/course-enrollments/' + courseBData.id + '/requirements', { headers: { Accept: 'application/json' } })
+  expect(profileAResponse.status()).toBe(200)
+  expect(profileBResponse.status()).toBe(200)
+  expect(await profileAResponse.json()).toMatchObject({ state_theory_passed: true, evidence_reference: 'A07-browser-evidence' })
+  expect(await profileBResponse.json()).toMatchObject({ state_theory_passed: false, evidence_reference: null, held_categories: [] })
+
+  await page.getByRole('button', { name: 'Zamknij', exact: true }).click()
+  page.once('dialog', dialog => dialog.accept('A07 lifecycle browser test'))
+  const cancelResponse = responseFor(page, '/api/v1/course-enrollments/' + courseAData.id + '/cancel', 'POST')
+  await rows.nth(1).getByRole('button', { name: 'Anuluj', exact: true }).click()
+  const cancelled = await cancelResponse
+  expect(cancelled.status()).toBe(200)
+  expect(await cancelled.json()).toMatchObject({ id: courseAData.id, version: 3 })
+  await expect(rows.nth(1)).toContainText('anulowany')
+
+  const restoreResponse = responseFor(page, '/api/v1/course-enrollments/' + courseAData.id + '/restore', 'POST')
+  await rows.nth(1).getByRole('button', { name: 'Przywróć', exact: true }).click()
+  const restored = await restoreResponse
+  expect(restored.status()).toBe(200)
+  expect(await restored.json()).toMatchObject({ id: courseAData.id, version: 4, cancelled_at: null })
+
+  const coursesResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments', { headers: { Accept: 'application/json' } })
+  expect(coursesResponse.status()).toBe(200)
+  const persistedCourses = await coursesResponse.json()
+  expect(persistedCourses).toHaveLength(2)
+  expect(persistedCourses.find(course => course.id === courseAData.id)).toMatchObject({ student_id: studentId, version: 4, cancelled_at: null })
+  expect(persistedCourses.find(course => course.id === courseBData.id)).toMatchObject({ student_id: studentId, version: 1, cancelled_at: null })
+})
