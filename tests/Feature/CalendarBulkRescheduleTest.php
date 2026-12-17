@@ -184,14 +184,14 @@ final class CalendarBulkRescheduleTest extends TestCase
             'location_ids' => [],
         ], (string) Str::uuid7());
         $firstVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
             'make' => 'Toyota',
             'model' => 'Yaris',
             'category_ids' => [],
             'location_ids' => [],
         ], (string) Str::uuid7());
         $secondVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
             'make' => 'Hyundai',
             'model' => 'i20',
             'category_ids' => [],
@@ -232,7 +232,7 @@ final class CalendarBulkRescheduleTest extends TestCase
     {
         $fixture = $this->fixture();
         $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
             'make' => 'Toyota',
             'model' => 'Yaris',
             'category_ids' => [],
