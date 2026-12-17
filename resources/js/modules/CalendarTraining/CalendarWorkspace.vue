@@ -2177,7 +2177,10 @@ function handleError(caught: unknown): void {
           data-testid="calendar-dispatch-board"
           aria-label="Dyspozytornia dnia"
         >
-          <p class="dispatch-drag-hint" role="note">
+          <p
+            class="dispatch-drag-hint"
+            role="note"
+          >
             Przeciągnij zaplanowaną jazdę na instruktora lub pojazd, aby przygotować zmianę. Możesz też użyć przycisku „Edytuj / przypisz”; zapis zawsze wymaga potwierdzenia.
           </p>
           <header class="dispatch-summary">
