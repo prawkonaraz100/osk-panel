@@ -18,6 +18,8 @@ type LessonResolution = {
   vehicle_id: string | null
   location_id: string | null
   name: string | null
+  original_starts_at: string
+  original_ends_at: string
 }
 
 const props = defineProps<{
@@ -147,6 +149,8 @@ async function previewConflicts(): Promise<void> {
           vehicle_id: data.vehicle_id,
           location_id: data.location_id,
           name: data.name,
+          original_starts_at: data.starts_at,
+          original_ends_at: data.ends_at,
         }
       }))
       notice.value = 'Znaleziono jazdy. Wybierz dla każdej nowy termin i zasoby, a następnie zatwierdź cały plan razem z nieobecnością.'
@@ -195,8 +199,12 @@ async function resolveAndSave(): Promise<void> {
   }
   const updates = []
   for (const lesson of resolvedLessons.value) {
-    const startsAt = zonedInstant(lesson.start, props.organizationTimezone)
-    const endsAt = zonedInstant(lesson.end, props.organizationTimezone)
+    const startsAt = localMinute(lesson.original_starts_at, props.organizationTimezone) === lesson.start
+      ? lesson.original_starts_at
+      : zonedInstant(lesson.start, props.organizationTimezone)
+    const endsAt = localMinute(lesson.original_ends_at, props.organizationTimezone) === lesson.end
+      ? lesson.original_ends_at
+      : zonedInstant(lesson.end, props.organizationTimezone)
     if (!startsAt || !endsAt || Date.parse(startsAt) >= Date.parse(endsAt) || !lesson.instructor_id) {
       error.value = 'Każda jazda wymaga poprawnego terminu i instruktora.'
       return
@@ -252,6 +260,7 @@ async function save(): Promise<void> {
       body: JSON.stringify({ intervals }),
     })
     accept(data.intervals)
+    clearPreview()
     notice.value = 'Nieobecności zapisane.'
   } catch (cause) {
     failure(cause)
