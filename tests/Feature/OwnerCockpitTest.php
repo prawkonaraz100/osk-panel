@@ -368,5 +368,4 @@ final class OwnerCockpitTest extends TestCase
             ->update(['granted' => false]);
         self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['formal_document_freshness']);
     }
-
 }
