@@ -947,6 +947,20 @@ final class LearnerBookingScopeCoreTest extends TestCase
             $this->assertSame('available', $second->table('availability_slots')->where('id', $slot['id'])->value('status'));
 
             DB::setDefaultConnection('learner_race');
+
+            // The office endpoint and learner endpoint share the same slot-row lock.
+            // While the learner transaction is still open, an office booking must wait
+            // rather than commit a second owner for the same published slot.
+            try {
+                app(AvailabilitySlotService::class)->book(
+                    $actor['session_id'], $slot['id'], $otherStudent['student_id'],
+                    (string) Str::uuid7(), '"v1"',
+                );
+                $this->fail('Office booking bypassed the learner-held slot lock.');
+            } catch (QueryException $exception) {
+                $this->assertSame('55P03', (string) $exception->getCode());
+            }
+
             try {
                 app(LearnerBookingService::class)->book(
                     $otherLearner['session_id'], $otherLearner['framework_id'], $otherStudent['id'],
@@ -967,6 +981,18 @@ final class LearnerBookingScopeCoreTest extends TestCase
                     (string) $publication['id'], $slot['id'], 1, (string) Str::uuid7(), (string) Str::uuid7(),
                 );
                 $this->fail('Second learner booked the committed slot.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertNotEmpty($exception->getMessage());
+            }
+
+            // After the winning learner transaction commits, the office path must
+            // observe the terminal booked state and still reject the stale v1 write.
+            try {
+                app(AvailabilitySlotService::class)->book(
+                    $actor['session_id'], $slot['id'], $otherStudent['student_id'],
+                    (string) Str::uuid7(), '"v1"',
+                );
+                $this->fail('Office booking overwrote the committed learner booking.');
             } catch (ResourceDomainException $exception) {
                 $this->assertNotEmpty($exception->getMessage());
             } finally {
