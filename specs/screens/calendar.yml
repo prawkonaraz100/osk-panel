@@ -695,3 +695,15 @@ bulk_driving_lesson_reschedule:
   conflict_behavior: rollback_entire_batch_and_prompt_operator_to_refresh
   automatic_notifications: false
   automatic_cancellation: false
+
+accessibility:
+  lesson_editor_dialog:
+    role: dialog
+    modal: true
+    accessible_name: Edytuj / przesuń jazdę
+    focus_on_open: first_enabled_field_after_authoritative_refresh
+    focus_trap: all_enabled_buttons_fields_links_and_tabindex_controls
+    escape: close_without_saving
+    focus_restore: invoking_keyboard_or_pointer_control
+    drag_drop_remains_optional: true
+    keyboard_path: existing_explicit_edit_reschedule_action
