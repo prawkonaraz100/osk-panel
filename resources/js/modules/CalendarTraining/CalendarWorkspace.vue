@@ -4007,6 +4007,4 @@ button.instructor-mobile-day-open { cursor: pointer; }
   }
   .instructor-week-board > .instructor-week-column { display: none; }
 }
-  .desktop-instructor-week-board { display: none; }
-}
 </style>
