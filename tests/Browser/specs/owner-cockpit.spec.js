@@ -46,7 +46,7 @@ test('owner cockpit is default-deny, period-comparable and independently retryab
   await expect(page.getByTestId('owner-cockpit-finance')).toHaveCount(0)
   const denied = await page.request.get('/api/v1/owner-cockpit')
   expect(denied.status()).toBe(200)
-  expect(await denied.json()).toMatchObject({ sales: null, finance: null, capacity: null, training_outcomes: null, receivables: null, formal_document_freshness: null })
+  expect(await denied.json()).toMatchObject({ sales: null, finance: null, capacity: null, training_outcomes: null, receivables: null, formal_document_freshness: { available: true, population_count: 0 } })
 
   const fixture = execFileSync('php', ['tests/Browser/owner-cockpit-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
   expect(fixture.trim()).toBe('BROWSER_OWNER_COCKPIT_GRANTS=PASS')
