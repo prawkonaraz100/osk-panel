@@ -2210,7 +2210,13 @@ function handleError(caught: unknown): void {
           >
             Przeciągnij zaplanowaną jazdę na instruktora lub pojazd, aby przygotować zmianę. Możesz też użyć przycisku „Edytuj / przypisz”; zapis zawsze wymaga potwierdzenia.
           </p>
-          <header class="dispatch-summary" role="group" aria-label="Podsumowanie dyspozytorni" aria-live="polite" aria-atomic="true">
+          <header
+            class="dispatch-summary"
+            role="group"
+            aria-label="Podsumowanie dyspozytorni"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <div>
               <strong>{{ dispatchSummary.total }}</strong>
               <span>Jazdy tego dnia</span>
@@ -2259,7 +2265,10 @@ function handleError(caught: unknown): void {
                 <strong>{{ eventLabel(item) }}</strong>
                 <small>{{ eventDetails(item) }}</small>
               </button>
-              <span class="dispatch-missing" role="note">
+              <span
+                class="dispatch-missing"
+                role="note"
+              >
                 {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
               </span>
               <button
@@ -2315,7 +2324,7 @@ function handleError(caught: unknown): void {
                     <button
                       type="button"
                       class="dispatch-lesson-open"
-                :aria-label="eventAccessibleLabel(item)"
+                      :aria-label="eventAccessibleLabel(item)"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
