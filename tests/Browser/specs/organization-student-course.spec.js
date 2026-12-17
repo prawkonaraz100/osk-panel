@@ -328,6 +328,18 @@ test('A06 contact and default branch edits preserve the existing course and its 
   expect(courseResponse.status()).toBe(201)
   const course = await courseResponse.json()
 
+  // Move the existing student to the PESEL branch first. The profile edit
+  // below must then omit birth_date while preserving the persisted value.
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await dialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).uncheck()
+  await dialog.getByLabel('PESEL', { exact: true }).fill('44051401458')
+  const identityUpdate = responseFor(page, '/api/v1/students/' + student.id, 'PATCH')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const identityResponse = await identityUpdate
+  expect(identityResponse.status()).toBe(200)
+  expect(identityResponse.request().postDataJSON()).not.toHaveProperty('birth_date')
+  expect(await identityResponse.json()).toMatchObject({ no_pesel: false, birth_date: '1999-05-17' })
+
   await page.getByRole('button', { name: 'Edytuj dane' }).click()
   await dialog.getByLabel('Telefon', { exact: true }).fill('+48 501 602 703')
   await dialog.getByLabel('E-mail do kontaktu').fill('UPDATED.Contact@Example.Test')
