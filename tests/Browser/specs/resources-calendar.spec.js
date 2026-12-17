@@ -1990,7 +1990,7 @@ test('daily dispatch board explicitly records attendance and atomically complete
   await absentRow.getByLabel('Obecność dla jazdy: Zbiorcza jazda nieobecny').selectOption('absent')
   await completion.getByRole('button', { name: 'Sprawdź i potwierdź zakończenie' }).click()
   const confirm = completion.getByRole('group', { name: 'Potwierdzenie zbiorczego zakończenia jazd' })
-  await expect(confirm).toContainText('formalnych godzin dla obecnych kursantów')
+  await expect(confirm).toContainText('formalne godziny dla obecnych kursantów')
   const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-complete', 'POST')
   await confirm.getByRole('button', { name: 'Potwierdź zakończenie 2 jazd' }).click()
   const response = await pending
