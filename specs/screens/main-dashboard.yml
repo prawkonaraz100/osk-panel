@@ -189,3 +189,12 @@ planned_extensions:
     doc: docs/391-crm-owner-cockpit-a23-2-document-freshness-contract.md
     api: GET /api/v1/dashboard
     deferred: [approval, generation, delivery, student_drill_down, alerts, automated_follow_up]
+
+  responsive_a40:
+    event_titles:
+      wrap_long_text: true
+      truncate_or_clip: false
+    narrow_effective_css_viewports: [320, 360]
+    dashboard_calendar_event_title: fully_readable
+    page_level_horizontal_overflow: false
+    domain_data: existing_dashboard_calendar_projection
