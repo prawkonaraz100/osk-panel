@@ -798,8 +798,7 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
     else if (editingLesson.value) {
       editingLesson.value = null
       lessonDropTarget.value = null
-    }
-    else if (exportOpen.value) exportOpen.value = false
+    } else if (exportOpen.value) exportOpen.value = false
     else if (availabilityOpen.value) availabilityOpen.value = false
     else if (subscriptionOpen.value) subscriptionOpen.value = false
     return
