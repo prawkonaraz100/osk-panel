@@ -4550,4 +4550,19 @@ button.instructor-mobile-day-open { cursor: pointer; }
   }
   .instructor-week-board > .instructor-week-column { display: none; }
 }
+
+@media (max-width: 380px) {
+  .instructor-mobile-day-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .instructor-mobile-day-metrics span {
+    font-size: 11px;
+  }
+
+  .instructor-mobile-day-edit {
+    width: 100%;
+  }
+}
 </style>
