@@ -354,7 +354,6 @@ async function save(): Promise<void> {
           >
             Usuń nieobecność
           </button>
-
         </div>
         <section
           v-if="previewKey !== ''"
@@ -375,26 +374,51 @@ async function save(): Promise<void> {
               <span v-if="item.status"> · {{ item.status }}</span>
             </li>
           </ul>
-          <p v-if="resolutionBlocked" role="alert">
+          <p
+            v-if="resolutionBlocked"
+            role="alert"
+          >
             {{ resolutionBlocked }}
           </p>
-          <section v-if="resolvedLessons.length" class="absence-resolution-plan">
+          <section
+            v-if="resolvedLessons.length"
+            class="absence-resolution-plan"
+          >
             <h4>Plan przełożenia jazd</h4>
             <p>Każda zmiana jest jawna. Zapis jazd i nieobecności nastąpi razem albo nie nastąpi wcale.</p>
-            <article v-for="lesson in resolvedLessons" :key="lesson.training_session_id" class="absence-resolution-row">
+            <article
+              v-for="lesson in resolvedLessons"
+              :key="lesson.training_session_id"
+              class="absence-resolution-row"
+            >
               <strong>{{ lesson.name || 'Jazda praktyczna' }} · {{ lesson.training_session_id.slice(0, 8) }}</strong>
               <label>
                 Nowy początek
-                <input v-model="lesson.start" type="datetime-local" required>
+                <input
+                  v-model="lesson.start"
+                  type="datetime-local"
+                  required
+                >
               </label>
               <label>
                 Nowy koniec
-                <input v-model="lesson.end" type="datetime-local" required>
+                <input
+                  v-model="lesson.end"
+                  type="datetime-local"
+                  required
+                >
               </label>
               <label>
                 Instruktor
-                <select v-model="lesson.instructor_id" required>
-                  <option v-for="person in activeInstructors" :key="person.id" :value="person.id">
+                <select
+                  v-model="lesson.instructor_id"
+                  required
+                >
+                  <option
+                    v-for="person in activeInstructors"
+                    :key="person.id"
+                    :value="person.id"
+                  >
                     {{ person.first_name }} {{ person.last_name }}
                   </option>
                 </select>
@@ -403,7 +427,11 @@ async function save(): Promise<void> {
                 Pojazd
                 <select v-model="lesson.vehicle_id">
                   <option :value="null">Bez pojazdu</option>
-                  <option v-for="vehicle in activeVehicles" :key="vehicle.id" :value="vehicle.id">
+                  <option
+                    v-for="vehicle in activeVehicles"
+                    :key="vehicle.id"
+                    :value="vehicle.id"
+                  >
                     {{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}
                   </option>
                 </select>
@@ -412,7 +440,11 @@ async function save(): Promise<void> {
                 Lokalizacja
                 <select v-model="lesson.location_id">
                   <option :value="null">Bez zarządzanej lokalizacji</option>
-                  <option v-for="location in activeLocations" :key="location.id" :value="location.id">
+                  <option
+                    v-for="location in activeLocations"
+                    :key="location.id"
+                    :value="location.id"
+                  >
                     {{ location.name }}
                   </option>
                 </select>
