@@ -782,3 +782,12 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/SalesContactQueue.vue links into the existing calendar proposal workflow
     acceptance_test: PostgreSQL test verifies conversion/course projection and owner scope; Chromium verifies queue handoff and absence of automatic schedule writes
     status: IMPLEMENTED
+
+  - evidence: docs/290-sales-crm-bulk-lead-assignment.md + specs/screens/sales-crm-leads.yml
+    requirement: operator can select individual or all visible leads on the current page and assign them to one active organization member in a confirmed bulk workflow; only selected rows are affected and selection is cleared after list refresh
+    domain_data: existing sales_leads.assigned_membership_id + organization_memberships; no new persistence
+    api_use_case: one existing POST /sales/leads/{leadId}/assign per selected lead with If-Match and Idempotency-Key; no new endpoint
+    permission: existing sales_leads.assign with active organization membership and backend tenant authorization; default deny unchanged
+    ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue current-page selection, explicit target and confirmation, per-record result summary
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js sales CRM bulk assignment targets only selected visible leads and records each command; existing PostgreSQL assignment permission, tenant, concurrency and audit tests remain enabled
+    status: IMPLEMENTED
