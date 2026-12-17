@@ -546,9 +546,9 @@ final class UploadAssetRuntimeTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $reservation = $this->reserveStaffPhoto($actor, 'availability-failure.png', $this->pngBytes());
-        $disk = \\Mockery::mock(Filesystem::class);
+        $disk = \Mockery::mock(Filesystem::class);
         $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])
-            ->andThrow(new \\RuntimeException('synthetic storage availability failure'));
+            ->andThrow(new \RuntimeException('synthetic storage availability failure'));
         Storage::shouldReceive('disk')->once()->with('s3')->andReturn($disk);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
@@ -568,10 +568,10 @@ final class UploadAssetRuntimeTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $reservation = $this->reserveStaffPhoto($actor, 'read-failure.png', $this->pngBytes());
-        $disk = \\Mockery::mock(Filesystem::class);
+        $disk = \Mockery::mock(Filesystem::class);
         $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])->andReturn(true);
         $disk->shouldReceive('get')->once()->with($reservation['reservation_key'])
-            ->andThrow(new \\RuntimeException('synthetic storage read failure'));
+            ->andThrow(new \RuntimeException('synthetic storage read failure'));
         Storage::shouldReceive('disk')->twice()->with('s3')->andReturn($disk);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
@@ -592,13 +592,13 @@ final class UploadAssetRuntimeTest extends TestCase
         $actor = FoundationSchema::actor();
         $bytes = $this->pngBytes();
         $reservation = $this->reserveStaffPhoto($actor, 'write-failure.png', $bytes);
-        $disk = \\Mockery::mock(Filesystem::class);
+        $disk = \Mockery::mock(Filesystem::class);
         $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])->andReturn(true);
         $disk->shouldReceive('get')->once()->with($reservation['reservation_key'])->andReturn($bytes);
         $disk->shouldReceive('put')->once()->with($reservation['final_key'], $bytes)
             ->andReturnUsing(function (string $key, string $content): never {
                 $this->s3->putObject(['Bucket' => $this->bucket, 'Key' => $key, 'Body' => $content]);
-                throw new \\RuntimeException('synthetic materialization write failure');
+                throw new \RuntimeException('synthetic materialization write failure');
             });
         $disk->shouldReceive('delete')->once()->with($reservation['final_key'])
             ->andReturnUsing(function (string $key): bool {
@@ -626,7 +626,7 @@ final class UploadAssetRuntimeTest extends TestCase
         $actor = FoundationSchema::actor();
         $bytes = $this->pngBytes();
         $reservation = $this->reserveStaffPhoto($actor, 'verification-failure.png', $bytes);
-        $disk = \\Mockery::mock(Filesystem::class);
+        $disk = \Mockery::mock(Filesystem::class);
         $disk->shouldReceive('exists')->once()->with($reservation['reservation_key'])->andReturn(true);
         $disk->shouldReceive('get')->once()->with($reservation['reservation_key'])->andReturn($bytes);
         $disk->shouldReceive('put')->once()->with($reservation['final_key'], $bytes)
@@ -636,7 +636,7 @@ final class UploadAssetRuntimeTest extends TestCase
                 return true;
             });
         $disk->shouldReceive('get')->once()->with($reservation['final_key'])
-            ->andThrow(new \\RuntimeException('synthetic materialization verification read failure'));
+            ->andThrow(new \RuntimeException('synthetic materialization verification read failure'));
         $disk->shouldReceive('delete')->once()->with($reservation['final_key'])
             ->andReturnUsing(function (string $key): bool {
                 $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
