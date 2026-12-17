@@ -3248,7 +3248,7 @@ test('A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape a
   await expect(startsAt).toBeFocused()
 
   await page.keyboard.press('Shift+Tab')
-  const close = editor.getByRole('button', { name: 'Zamknij' })
+  const close = editor.getByLabel('Zamknij')
   await expect(close).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   const lastControl = editor.locator('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])').last()
