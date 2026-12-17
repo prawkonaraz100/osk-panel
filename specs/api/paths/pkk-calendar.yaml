@@ -259,6 +259,76 @@ paths:
                       truncated: { type: boolean }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /instructors/{instructorId}/absences/resolve:
+    post:
+      tags: [Calendar, Training]
+      operationId: instructorAbsencesResolve
+      x-requirement-id: calendar.instructor_absences.resolve
+      x-permission: calendar.publish_student_slots
+      parameters:
+        - name: instructorId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [intervals, updates]
+              properties:
+                intervals:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [starts_at, ends_at]
+                    properties:
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                updates:
+                  type: array
+                  maxItems: 20
+                  description: Must include every and only planned practical lesson currently conflicting with the submitted absence intervals.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [training_session_id, version, starts_at, ends_at, instructor_id, vehicle_id, location_id]
+                    properties:
+                      training_session_id: { type: string, format: uuid }
+                      version: { type: integer, minimum: 1 }
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                      instructor_id: { type: string, format: uuid }
+                      vehicle_id: { type: [string, 'null'], format: uuid }
+                      location_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '200':
+          description: Every conflicting planned practical lesson and the instructor absence are committed atomically; non-driving claims block the operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [intervals, rescheduled_count, updated]
+                properties:
+                  intervals:
+                    type: array
+                    items:
+                      type: object
+                      required: [starts_at, ends_at]
+                      properties:
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+                  rescheduled_count: { type: integer, minimum: 0, maximum: 20 }
+                  updated:
+                    type: array
+                    items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /calendar/driving-lessons:
     post:
       tags: [Calendar, Training]
