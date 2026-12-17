@@ -152,13 +152,6 @@ function onBulkAssignmentSaved(count: number): void {
   loadEvents()
 }
 
-const selectedBulkCompletionLessons = computed(() => dispatchPlannedLessons.value
-  .filter(item => bulkCompletionSelection.value.includes(item.source_id)))
-const canConfirmBulkCompletion = computed(() => selectedBulkCompletionLessons.value.length >= 2
-  && selectedBulkCompletionLessons.value.length <= 20
-  && selectedBulkCompletionLessons.value.every(item => bulkCompletionAttendance.value[item.source_id] === 'present'
-    || bulkCompletionAttendance.value[item.source_id] === 'absent'))
-
 function clearBulkCompletionSelection(): void {
   bulkCompletionSelection.value = []
   bulkCompletionAttendance.value = {}
@@ -444,6 +437,14 @@ const dispatchLessons = computed(() => dayEvents.value
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
 const dispatchPlannedLessons = computed(() => dispatchLessons.value
   .filter((item) => item.status === 'planned'))
+
+const selectedBulkCompletionLessons = computed(() => dispatchPlannedLessons.value
+  .filter(item => bulkCompletionSelection.value.includes(item.source_id)))
+const canConfirmBulkCompletion = computed(() => selectedBulkCompletionLessons.value.length >= 2
+  && selectedBulkCompletionLessons.value.length <= 20
+  && selectedBulkCompletionLessons.value.every(item => bulkCompletionAttendance.value[item.source_id] === 'present'
+    || bulkCompletionAttendance.value[item.source_id] === 'absent'))
+
 const dispatchUnassigned = computed(() => dispatchPlannedLessons.value
   .filter((item) => !item.instructor_id || !item.vehicle_id))
 const dispatchSummary = computed(() => ({
