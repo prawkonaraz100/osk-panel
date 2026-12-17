@@ -18,8 +18,9 @@ Jedna osoba może mieć kilka aktywnych kursów, np. kategorii B i A. Wspólne `
 - Operator z `course_requirements.correct` może zmienić ten kontekst wyłącznie w wybranym aktywnym kursie. Serwer przelicza nową rewizję profilu w tej samej transakcji i zapisuje audyt/historię.
 - UI szczegółów kursu ładuje i zapisuje kontekst po identyfikatorze wybranego `course_enrollment_id`; po odświeżeniu nie może przejąć danych kontekstu z kursu siostrzanego.
 - Anulowanie i przywrócenie kursu są wersjonowanymi, idempotentnymi poleceniami. Zachowują ten sam kurs, jego profil wymagań, historię i powiązanie z osobą. Ponowienie tego samego klucza nie podnosi wersji drugi raz.
-- Test HTTP/PostgreSQL obejmuje dwa aktywne kursy tej samej osoby: zmiana kontekstu i anulowanie/przywrócenie kursu A nie zmienia wersji, kontekstu, profilu ani historii kursu B.
-- Chromium obejmuje wybór kursu A z profilu wielokursowego, zapis kontekstu, odczyt obu profili, anulowanie i przywrócenie A z zachowaniem obu identyfikatorów.
+- Dla anulowanego kursu operator może jawnie wybrać „Ponów jako nowy kurs”. Formularz tworzy nowe `course_enrollment_id` dla tej samej osoby, wstępnie uzupełnia wyłącznie rodzaj, kategorię i prowadzącego; wymaga nowego PKK i daty. Nie kopiuje godzin, obecności, sesji, egzaminów, uznanych godzin zewnętrznych, dokumentów, salda, ceny ani historii. Nie reaktywuje ani nie modyfikuje starego enrollmentu.
+- HTTP/PostgreSQL dowodzi, że nowe enrollment ma własny profil wymagań, świeży etap `unassigned`, zerowe kredyty i brak sesji/egzaminów/dokumentów; idempotent replay tworzenia zwraca ten sam nowy ID bez duplikatu.
+- Chromium obejmuje anulowanie starego kursu, jawne otwarcie nowego formularza, kontrolę pustego PKK/zerowych godzin, zapis nowego kursu i odczyt obu enrollmentów.
 
 ## Granice
 
@@ -32,6 +33,6 @@ Jedna osoba może mieć kilka aktywnych kursów, np. kategorii B i A. Wspólne `
 ## Testy odbiorowe
 - `Tests\\Feature\\InternalExamCoreTest::test_a07_training_and_exam_evidence_never_bleeds_between_courses_of_the_same_student`
 - `Tests\\Feature\\InternalExamCoreTest::test_a07_requirement_context_cancel_restore_and_idempotent_retries_stay_bound_to_one_course`
-- `tests/Browser/specs/organization-student-course.spec.js` — A07 multi-course lifecycle and requirement context
+- `tests/Browser/specs/organization-student-course.spec.js` — A07 multi-course lifecycle/context + explicit fresh enrollment retry
 
-Pierwszy zakres A07 dowodził izolacji godzin i egzaminów. Rozszerzenie kodowe dodaje course-scoped requirement context, wersjonowane anulowanie/przywrócenie i pełną ścieżkę UI/HTTP. A07 pozostaje częściowe do niezależnego odbioru operatora i próby pełnego ponowienia kursu z nowym enrollmentem; przywrócenie anulowanego enrollmentu nie jest przedstawiane jako nowy kurs.
+Pierwszy zakres A07 dowodził izolacji godzin i egzaminów. Rozszerzenie kodowe dodaje course-scoped requirement context, wersjonowane anulowanie/przywrócenie i pełną ścieżkę UI/HTTP. A07 pozostaje częściowe do niezależnego odbioru operatora. Przywrócenie anulowanego enrollmentu i utworzenie nowego enrollmentu są rozdzielone, jawne i mają osobne identyfikatory.
