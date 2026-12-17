@@ -26,3 +26,11 @@ Biuro planuje tę samą jazdę z perspektywy instruktora i pojazdu. Osobne tygod
 - Chromium tworzy jazdę kompletnie przypisaną oraz jazdę bez pojazdu, sprawdza liczniki, sekcję braków, poprawne odzwierciedlenie w obu grupach zasobów i otwieranie szczegółów.
 - Dotychczasowe widoki miesiąca, tygodnia, instruktorów, pojazdów, kursanta i nieprzydzielonych jazd pozostają bez zmian.
 - Pełne Implementation CI oraz API Contract Gate muszą być zielone na identycznym finalnym SHA przed merge.
+
+## A40 — semantyka czytników ekranu
+
+Dyspozytornia dnia udostępnia podsumowanie jako nazwane podsumowanie grupowe z uprzejmym ogłaszaniem zmian liczników. Każdy pas instruktora i pojazdu jest osobną grupą nazwaną pełną tożsamością zasobu oraz liczbą jazd. Przycisk otwierający jazdę otrzymuje pełną nazwę zawierającą typ, nazwę, datę i czas OSK, status oraz dostępny kontekst zasobów. Braki przydziału są tekstowe i nie zależą wyłącznie od koloru.
+
+Chromium sprawdza role i nazwy grup zasobów, nazwę dostępnościową wydarzenia oraz semantykę live region podsumowania. Przeciąganie pozostaje opcjonalne; jawny przycisk edycji/przydziału pozostaje ścieżką klawiaturową. Zmiana jest wyłącznie prezentacyjna i nie zmienia projekcji, autoryzacji, API, claims ani zapisów.
+
+CRM pozostaje **NIE WYDAWAĆ**; A21 pozostaje BLOCKED_EXTERNAL_EVIDENCE. Nie dodano integracji, powiadomień, płatności ani wdrożeń.
