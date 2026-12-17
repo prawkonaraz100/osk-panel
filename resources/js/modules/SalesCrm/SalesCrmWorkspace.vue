@@ -1591,16 +1591,39 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Zaznacz wszystkie leady na tej stronie
             </label>
             <p>Wybrane: {{ selectedLeadIds.length }} z {{ leads.length }} widocznych leadów. Operacja obejmuje tylko bieżącą stronę.</p>
-            <label>Nowy opiekun
-              <select v-model="bulkAssignee" :disabled="busy">
+            <label>
+              Nowy opiekun
+              <select
+                v-model="bulkAssignee"
+                :disabled="busy"
+              >
                 <option value="">Wybierz pracownika</option>
-                <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+                <option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
               </select>
             </label>
-            <button type="button" class="button primary" :disabled="busy || !selectedLeadIds.length || !bulkAssignee" @click="bulkAssignSelected">
+            <button
+              type="button"
+              class="button primary"
+              :disabled="busy || !selectedLeadIds.length || !bulkAssignee"
+              @click="bulkAssignSelected"
+            >
               Przypisz wybrane leady
             </button>
-            <p v-if="bulkResult" role="status">Zapisano: {{ bulkResult.succeeded }} · Niepowodzenia: {{ bulkResult.failedNames.length }}<span v-if="bulkResult.failedNames.length"> · Sprawdź: {{ bulkResult.failedNames.join(', ') }}</span></p>
+            <p
+              v-if="bulkResult"
+              role="status"
+            >
+              Zapisano: {{ bulkResult.succeeded }} · Niepowodzenia: {{ bulkResult.failedNames.length }}
+              <span v-if="bulkResult.failedNames.length">
+                · Sprawdź: {{ bulkResult.failedNames.join(', ') }}
+              </span>
+            </p>
           </section>
           <ul class="sales-list">
             <li
