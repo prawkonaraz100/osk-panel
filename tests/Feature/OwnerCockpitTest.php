@@ -6,6 +6,7 @@ use App\Modules\OwnerCockpit\OwnerCockpitService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\SalesCrm\SalesLeadService;
 use App\Modules\StudentFinance\StudentFinanceService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
@@ -298,4 +299,74 @@ final class OwnerCockpitTest extends TestCase
             CarbonImmutable::setTestNow();
         }
     }
+
+    public function test_a23_2_formal_document_freshness_is_aggregate_only_default_deny_and_read_only(): void
+    {
+        $actor = FoundationSchema::actor();
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+
+        self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['formal_document_freshness']);
+
+        foreach (['students.create', 'courses.create', 'staff.create', 'formal_documents.view'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Alicja',
+            'last_name' => 'Dokumenty',
+            'pesel' => '02070803628',
+            'no_pesel' => false,
+        ], (string) Str::uuid7());
+        $instructor = app(StaffService::class)->create($actor['session_id'], [
+            'email' => 'a23-2.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Jan',
+            'last_name' => 'Instruktor',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'started_at' => '2027-03-01',
+            'lead_instructor_id' => $instructor['id'],
+            'pkk_number' => 'SYNTHETIC-A23-2',
+        ], (string) Str::uuid7());
+
+        $eventsBefore = DB::table('formal_training_document_events')->count();
+        $documentsBefore = DB::table('formal_training_documents')->count();
+        $report = app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28');
+        $freshness = $report['formal_document_freshness'];
+
+        self::assertTrue($freshness['available']);
+        self::assertSame(1, $freshness['population_count']);
+        self::assertTrue($freshness['counts_are_non_additive']);
+        self::assertSame(1, $freshness['document_types']['training_record_card']['missing']);
+        self::assertSame(1, $freshness['document_types']['theory_delivery_journal']['missing']);
+        self::assertSame(1, $freshness['courses_requiring_regeneration']);
+        self::assertSame(0, $freshness['courses_both_fresh']);
+        self::assertSame(0, $freshness['courses_freshness_unavailable']);
+        self::assertArrayNotHasKey('student_id', $freshness);
+        self::assertArrayNotHasKey('course_enrollment_id', $freshness);
+        self::assertArrayNotHasKey('document_id', $freshness);
+        self::assertSame($eventsBefore, DB::table('formal_training_document_events')->count());
+        self::assertSame($documentsBefore, DB::table('formal_training_documents')->count());
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/owner-cockpit?from=2027-03-28&to=2027-03-28&domain=formal_document_freshness')
+            ->assertOk()
+            ->assertJsonPath('formal_document_freshness.population_count', 1)
+            ->assertJsonPath('sales', null)
+            ->assertJsonPath('finance', null)
+            ->assertJsonPath('capacity', null)
+            ->assertJsonPath('training_outcomes', null)
+            ->assertJsonPath('receivables', null);
+
+        DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->where('permission_code', 'formal_documents.view')
+            ->update(['granted' => false]);
+        self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['formal_document_freshness']);
+    }
+
 }
