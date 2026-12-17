@@ -1962,7 +1962,7 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
   await expect(mobile).toContainText('Mobilna jazda Jana')
 
   await mobile.locator('.instructor-mobile-day-item').filter({ hasText: 'Mobilna jazda Jana' }).locator('button.instructor-mobile-day-open').click()
-  await expect(page.getByRole('dialog', { name: 'Szczegóły jazdy' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /Mobilna jazda Jana/ })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
