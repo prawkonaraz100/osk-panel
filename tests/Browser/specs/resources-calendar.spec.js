@@ -3226,6 +3226,37 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
   await expect(trigger).toBeFocused()
 })
 
+test('A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape and restores its trigger', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'a40-lesson-editor-focus')
+  await createLesson(page, fixture, 'Jazda edytowana klawiaturą', '10:00')
+  await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+
+  const board = page.getByTestId('instructor-week-board')
+  const column = board.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+  const trigger = column.getByRole('button', { name: 'Edytuj / przesuń jazdę: Jazda edytowana klawiaturą' })
+  await expect(trigger).toBeVisible()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  const startsAt = editor.getByLabel('Rozpoczęcie')
+  await expect(startsAt).toBeFocused()
+
+  await page.keyboard.press('Shift+Tab')
+  const close = editor.getByRole('button', { name: 'Zamknij' })
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  const lastControl = editor.locator('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])').last()
+  await expect(lastControl).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})
+
 test('group theory attendance credits every course once and preserves correction history', async ({ page }) => {
   const fixture = await calendarFixture(page, 'groupattendance', true)
   grantGroupAttendance(fixture.email)
