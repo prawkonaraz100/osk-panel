@@ -456,3 +456,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue compares up to eight selected instructors, isolates per-instructor preview failures, ranks availability and reuses the chosen instructor's existing signed preview for explicit acceptance
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js office compares instructor proposal availability before explicitly saving selected times; existing single-instructor proposal preview and atomic acceptance tests remain enabled
     status: IMPLEMENTED
+
+  - evidence: docs/289-calendar-proposal-resource-combination-matrix.md
+    requirement: office staff can compare temporary schedule proposal availability across up to 16 exact instructor-vehicle combinations, isolate per-combination failures, select one exact pair and atomically accept only its selected candidates
+    domain_data: existing tenant-scoped instructors, vehicles, course, resource claims, availability templates and signed session/membership-bound proposal tokens; no new persistence
+    api_use_case: existing calendar.driving_schedule_proposals.preview per exact instructor/vehicle pair + accept for the selected pair token
+    permission: existing training_sessions.create and canonical organization/scope authorization for each preview/accept; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue compares 2-8 instructors against up to 4 vehicles, limits fan-out to 16, ranks pair results and reuses only the selected pair's signed preview
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js compares two instructors by two vehicles and verifies only the explicitly selected pair is saved; existing single-instructor and instructor-comparison tests remain enabled
+    status: IMPLEMENTED
