@@ -429,3 +429,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue mobile instructor day agenda uses the same filtered instructorWeekColumns and event projection as desktop
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js mobile instructor day agenda filters instructor, navigates days, opens lesson details and verifies no page overflow at 390px
     status: IMPLEMENTED
+
+  - evidence: docs/286-calendar-daily-dispatch-board.md
+    requirement: office staff can reconcile the same day's formal driving lessons across instructor and vehicle lanes, identify missing instructor/vehicle assignments, and open existing lesson details/edit flows without switching resource views
+    domain_data: existing tenant-scoped calendar event projections and instructor/vehicle resource projections; no new persistence
+    api_use_case: existing calendar.events.list + existing training_sessions.get/update
+    permission: existing calendar.view and training_sessions.view/edit with canonical organization/own/assigned scopes; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue daily dispatch board uses current filtered dayEvents for summary, unassigned dispatch list, instructor lanes and vehicle lanes
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js daily dispatch board reconciles instructor and vehicle lanes and surfaces incomplete assignments
+    status: IMPLEMENTED
