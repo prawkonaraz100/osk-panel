@@ -38,8 +38,7 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [lesson: Lesson]; saved: [count: number] }>()
 
 const selectedIds = ref<string[]>([])
-const replacementInstructor = ref('')
-const replacementVehicle = ref('')
+const lessonAssignments = ref<Record<string, { instructor_id: string; vehicle_id: string }>>({})
 const busy = ref(false)
 const assignmentError = ref('')
 const assignmentNotice = ref('')
@@ -98,16 +97,31 @@ function toggleSelection(id: string, checked: boolean): void {
   }
 }
 
+function assignmentFor(lesson: Lesson): { instructor_id: string; vehicle_id: string } {
+  return lessonAssignments.value[lesson.source_id] ?? {
+    instructor_id: lesson.instructor_id ?? '',
+    vehicle_id: lesson.vehicle_id ?? '',
+  }
+}
+
+function updateLessonAssignment(lesson: Lesson, field: 'instructor_id' | 'vehicle_id', value: string): void {
+  const current = assignmentFor(lesson)
+  lessonAssignments.value = {
+    ...lessonAssignments.value,
+    [lesson.source_id]: { ...current, [field]: value },
+  }
+}
+
 const selectedLessons = computed(() => lessons.value.filter(lesson => selectedIds.value.includes(lesson.source_id)))
 const assignmentReady = computed(() => selectedLessons.value.length >= 2
   && selectedLessons.value.length <= 20
-  && selectedLessons.value.every(lesson => Boolean(replacementInstructor.value || lesson.instructor_id)
-    && Boolean(replacementVehicle.value || lesson.vehicle_id)))
+  && selectedLessons.value.every(lesson => Boolean(assignmentFor(lesson).instructor_id)
+    && Boolean(assignmentFor(lesson).vehicle_id)))
 
 async function assignSelected(): Promise<void> {
   if (busy.value || !assignmentReady.value) return
   const count = selectedLessons.value.length
-  if (!window.confirm(`Przydzielić zasoby do ${count} jazd? Wszystkie zmiany zostaną sprawdzone i zapisane razem; przy konflikcie żadna jazda nie zostanie zmieniona.`)) return
+  if (!window.confirm(`Przydzielić zasoby do ${count} jazd? Każda jazda otrzyma wskazane w swoim wierszu zasoby. Wszystkie zmiany zapiszą się atomowo.`)) return
   busy.value = true
   assignmentError.value = ''
   assignmentNotice.value = ''
@@ -119,15 +133,13 @@ async function assignSelected(): Promise<void> {
         assignments: selectedLessons.value.map(lesson => ({
           training_session_id: lesson.source_id,
           version: lesson.version,
-          instructor_id: replacementInstructor.value || lesson.instructor_id,
-          vehicle_id: replacementVehicle.value || lesson.vehicle_id,
+          ...assignmentFor(lesson),
           location_id: lesson.location_id,
         })),
       }),
     })
     selectedIds.value = []
-    replacementInstructor.value = ''
-    replacementVehicle.value = ''
+    lessonAssignments.value = {}
     assignmentNotice.value = `Przydzielono zasoby do ${result.data.count} jazd. Wszystkie zmiany zapisano atomowo.`
     emit('saved', result.data.count)
   } catch (caught: unknown) {
@@ -183,50 +195,16 @@ async function assignSelected(): Promise<void> {
       data-testid="unassigned-bulk-assignment"
     >
       <div class="unassigned-bulk-controls">
-        <label>
-          Wspólny instruktor
-          <select
-            v-model="replacementInstructor"
-            :disabled="busy"
-          >
-            <option value="">Zachowaj obecnych</option>
-            <option
-              v-for="item in instructors"
-              :key="item.id"
-              :value="item.id"
-            >
-              {{ item.first_name }} {{ item.last_name }}
-            </option>
-          </select>
-        </label>
-        <label>
-          Wspólny pojazd
-          <select
-            v-model="replacementVehicle"
-            :disabled="busy"
-          >
-            <option value="">Zachowaj obecne</option>
-            <option
-              v-for="item in vehicles"
-              :key="item.id"
-              :value="item.id"
-            >
-              {{ item.registration_number }} · {{ item.make }} {{ item.model }}
-            </option>
-          </select>
-        </label>
+        <p>Wybierz 2–20 jazd i ustaw instruktora oraz pojazd osobno w każdym wierszu. Serwer sprawdzi wszystkie konflikty przed wspólnym zapisem.</p>
         <button
           class="button primary"
           type="button"
           :disabled="busy || !assignmentReady"
           @click="assignSelected"
         >
-          {{ busy ? 'Przydzielanie…' : `Przydziel zasoby (${selectedIds.length}/20)` }}
+          {{ busy ? 'Przydzielanie…' : `Zapisz przydziały (${selectedIds.length}/20)` }}
         </button>
       </div>
-      <p class="unassigned-queue-note">
-        Wybierz 2–20 jazd. Puste pole zachowuje przydział danej jazdy; brakujący zasób musi zostać wskazany. Zapis jest atomowy.
-      </p>
       <p
         v-if="assignmentError"
         class="flash error"
@@ -269,8 +247,42 @@ async function assignSelected(): Promise<void> {
         <div class="unassigned-lesson-details">
           <strong>{{ lesson.name?.trim() || 'Jazda praktyczna' }}</strong>
           <span>Kursant: {{ studentName(lesson.student_id) }}</span>
-          <span>{{ instructorName(lesson.instructor_id) }}</span>
-          <span>{{ vehicleName(lesson.vehicle_id) }}</span>
+          <span>Obecnie: {{ instructorName(lesson.instructor_id) }}</span>
+          <span>Obecnie: {{ vehicleName(lesson.vehicle_id) }}</span>
+          <label>
+            Przydziel instruktor
+            <select
+              :value="assignmentFor(lesson).instructor_id"
+              :disabled="busy || !selectedIds.includes(lesson.source_id)"
+              @change="updateLessonAssignment(lesson, 'instructor_id', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">Wybierz instruktora</option>
+              <option
+                v-for="item in instructors"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.first_name }} {{ item.last_name }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Przydziel pojazd
+            <select
+              :value="assignmentFor(lesson).vehicle_id"
+              :disabled="busy || !selectedIds.includes(lesson.source_id)"
+              @change="updateLessonAssignment(lesson, 'vehicle_id', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">Wybierz pojazd</option>
+              <option
+                v-for="item in vehicles"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.registration_number }} · {{ item.make }} {{ item.model }}
+              </option>
+            </select>
+          </label>
         </div>
         <div class="unassigned-lesson-action">
           <span class="unassigned-missing-label">{{ missingLabel(lesson) }}</span>
@@ -297,7 +309,7 @@ async function assignSelected(): Promise<void> {
     </div>
 
     <p class="unassigned-queue-note">
-      Podgląd nie przydziela ani nie rezerwuje zasobów. Zmiana następuje dopiero po otwarciu edytora i jawnym zapisaniu; serwer ponownie sprawdza aktualny grafik.
+      Wybór zasobów jest niezależny dla każdej jazdy. Zaznaczenie i ustawienie wierszy niczego nie zapisuje; dopiero jedno jawne zatwierdzenie zapisuje całą paczkę albo wycofuje ją w całości.
     </p>
   </section>
 </template>
@@ -319,6 +331,8 @@ async function assignSelected(): Promise<void> {
 .unassigned-bulk-controls select { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 9px; background: #fff; font: inherit; }
 .unassigned-select { display: flex; align-items: center; gap: 6px; color: #475569; font-size: 12px; white-space: nowrap; }
 .unassigned-lesson-time, .unassigned-lesson-details, .unassigned-lesson-action { display: grid; gap: 4px; min-width: 0; }
+.unassigned-lesson-details label { display: grid; gap: 3px; color: #475569; font-size: 11px; font-weight: 700; }
+.unassigned-lesson-details select { width: 100%; min-height: 36px; border: 1px solid #cbd5e1; border-radius: 7px; padding: 0 7px; background: #fff; font: inherit; }
 .unassigned-lesson-time strong, .unassigned-lesson-details strong { color: #1f2937; font-size: 13px; }
 .unassigned-lesson-time span, .unassigned-lesson-details span { color: #64748b; font-size: 12px; overflow-wrap: anywhere; }
 .unassigned-lesson-action { justify-items: start; }

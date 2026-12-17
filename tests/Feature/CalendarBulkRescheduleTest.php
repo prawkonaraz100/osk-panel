@@ -134,7 +134,7 @@ final class CalendarBulkRescheduleTest extends TestCase
     {
         $fixture = $this->fixture();
         $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
             'make' => 'Toyota',
             'model' => 'Yaris',
             'category_ids' => [],
@@ -172,11 +172,67 @@ final class CalendarBulkRescheduleTest extends TestCase
             ->where('course_enrollment_id', $fixture['course']['id'])->count());
     }
 
+    public function test_bulk_assignment_supports_distinct_instructors_and_vehicles_per_lesson_atomically(): void
+    {
+        $fixture = $this->fixture();
+        $secondInstructor = app(StaffService::class)->create($fixture['actor']['session_id'], [
+            'email' => 'bulk.second.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Jan',
+            'last_name' => 'Instruktor',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $firstVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
+            'make' => 'Toyota',
+            'model' => 'Yaris',
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $secondVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
+            'make' => 'Hyundai',
+            'model' => 'i20',
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        $assignments = [
+            [
+                'training_session_id' => $first['id'], 'version' => 1,
+                'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => $firstVehicle['id'], 'location_id' => null,
+            ],
+            [
+                'training_session_id' => $second['id'], 'version' => 1,
+                'instructor_id' => $secondInstructor['id'], 'vehicle_id' => $secondVehicle['id'], 'location_id' => null,
+            ],
+        ];
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-assign', ['assignments' => $assignments]);
+
+        $response->assertOk()->assertJsonPath('count', 2);
+        $this->assertSame($fixture['instructor']['id'], DB::table('training_sessions')->where('id', $first['id'])->value('instructor_id'));
+        $this->assertSame($secondInstructor['id'], DB::table('training_sessions')->where('id', $second['id'])->value('instructor_id'));
+        $this->assertSame($firstVehicle['id'], DB::table('training_sessions')->where('id', $first['id'])->value('vehicle_id'));
+        $this->assertSame($secondVehicle['id'], DB::table('training_sessions')->where('id', $second['id'])->value('vehicle_id'));
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
+        $claims = DB::table('calendar_resource_claims')
+            ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('claim_owner_kind', 'training_session')
+            ->get();
+        $this->assertSame(2, $claims->whereNotNull('instructor_id')->count());
+        $this->assertSame(2, $claims->whereNotNull('vehicle_id')->count());
+    }
+
     public function test_bulk_assignment_rolls_back_all_selected_lessons_when_one_version_is_stale(): void
     {
         $fixture = $this->fixture();
         $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -6),
             'make' => 'Toyota',
             'model' => 'Yaris',
             'category_ids' => [],
