@@ -335,6 +335,128 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $this->assertSame($practical['source_id'], $list->json('0.source_id'));
     }
 
+    public function test_instructor_absence_resolution_moves_all_conflicting_lessons_and_saves_absence_atomically(): void
+    {
+        $fixture = $this->fixture();
+        FoundationSchema::grant($fixture['actor']['membership_id'], 'calendar.publish_student_slots', ['organization']);
+        $lesson = app(CalendarDrivingLessonService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
+        $replacement = app(StaffService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'email' => 'replacement.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+                'first_name' => 'Ewa',
+                'last_name' => 'Zastępcza',
+                'staff_type_codes' => ['Instructor'],
+                'category_ids' => [],
+                'location_ids' => [],
+            ],
+            (string) Str::uuid7(),
+        );
+        $sessionId = (string) $lesson['source_id'];
+        $key = (string) Str::uuid7();
+        $payload = [
+            'intervals' => [[
+                'starts_at' => '2026-09-11T09:00:00+02:00',
+                'ends_at' => '2026-09-11T12:00:00+02:00',
+            ]],
+            'updates' => [[
+                'training_session_id' => $sessionId,
+                'version' => 1,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $replacement['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+            ]],
+        ];
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/instructors/'.$fixture['instructor']['id'].'/absences/resolve', $payload);
+
+        $response->assertOk()
+            ->assertJsonPath('rescheduled_count', 1)
+            ->assertJsonPath('updated.0.id', $sessionId)
+            ->assertJsonPath('updated.0.instructor_id', $replacement['id'])
+            ->assertJsonPath('updated.0.version', 2);
+        $this->assertSame($replacement['id'], DB::table('training_sessions')->where('id', $sessionId)->value('instructor_id'));
+        $this->assertSame(1, DB::table('calendar_resource_claims')
+            ->where('claim_owner_kind', 'training_session')
+            ->where('claim_owner_id', $sessionId)
+            ->where('instructor_id', $replacement['id'])
+            ->count());
+        $this->assertSame(0, DB::table('calendar_resource_claims')
+            ->where('claim_owner_kind', 'training_session')
+            ->where('claim_owner_id', $sessionId)
+            ->where('instructor_id', $fixture['instructor']['id'])
+            ->count());
+
+        $absence = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/instructors/'.$fixture['instructor']['id'].'/absences');
+        $absence->assertOk()->assertJsonCount(1, 'intervals');
+
+        $replay = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/instructors/'.$fixture['instructor']['id'].'/absences/resolve', $payload);
+        $replay->assertOk()->assertJsonPath('rescheduled_count', 1)->assertJsonPath('updated.0.version', 2);
+        $this->assertSame(2, (int) DB::table('training_sessions')->where('id', $sessionId)->value('version'));
+    }
+
+    public function test_instructor_absence_resolution_rolls_back_everything_when_a_lesson_version_is_stale(): void
+    {
+        $fixture = $this->fixture();
+        FoundationSchema::grant($fixture['actor']['membership_id'], 'calendar.publish_student_slots', ['organization']);
+        $lesson = app(CalendarDrivingLessonService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
+        $sessionId = (string) $lesson['source_id'];
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/instructors/'.$fixture['instructor']['id'].'/absences/resolve', [
+                'intervals' => [[
+                    'starts_at' => '2026-09-11T09:00:00+02:00',
+                    'ends_at' => '2026-09-11T12:00:00+02:00',
+                ]],
+                'updates' => [[
+                    'training_session_id' => $sessionId,
+                    'version' => 99,
+                    'starts_at' => '2026-09-11T10:00:00+02:00',
+                    'ends_at' => '2026-09-11T11:00:00+02:00',
+                    'instructor_id' => $fixture['instructor']['id'],
+                    'vehicle_id' => null,
+                    'location_id' => null,
+                ]],
+            ]);
+
+        $response->assertStatus(409);
+        $this->assertSame($fixture['instructor']['id'], DB::table('training_sessions')->where('id', $sessionId)->value('instructor_id'));
+        $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $sessionId)->value('version'));
+        $absence = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/instructors/'.$fixture['instructor']['id'].'/absences');
+        $absence->assertOk()->assertJsonCount(0, 'intervals');
+        $this->assertSame(1, DB::table('calendar_resource_claims')
+            ->where('claim_owner_kind', 'training_session')
+            ->where('claim_owner_id', $sessionId)
+            ->where('instructor_id', $fixture['instructor']['id'])
+            ->count());
+    }
+
     /**
      * @return array{
      *   actor:array{organization_id:string,user_id:string,membership_id:string,session_id:string},

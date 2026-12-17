@@ -639,6 +639,36 @@ resource_availability_combination_comparison:
   creates_reservations_or_claims: false
   acceptance: chromium_exact_four_pair_matrix_and_isolated_retry
 
+instructor_absence_resolution_plan:
+  source: existing instructor absence conflict preview + authorized formal driving lesson projections
+  operator_action: explicit_per_lesson_replacement_and_atomic_absence_save
+  preview:
+    intervals: all_draft_absence_intervals
+    conflict_types: [driving_lesson, calendar_event, group_training_session, availability_booking, available_slot]
+    truncation: block_resolution_and_require_narrower_interval
+    student_identity: never_returned_by_absence_preview
+  movable_conflicts:
+    allowed: planned_practical_training_sessions_assigned_to_target_instructor
+    maximum: 20
+    fields: [starts_at, ends_at, instructor_id, vehicle_id, location_id]
+    version: required_per_training_session
+  non_movable_conflicts:
+    behavior: block_atomic_command_and_require_separate_manual_resolution
+  commit:
+    endpoint: POST /api/v1/instructors/{instructorId}/absences/resolve
+    idempotency_key: required
+    transaction: move_exact_conflict_set_then_persist_absence_all_or_nothing
+    stale_version_or_missing_conflict: rollback_everything
+    claims: canonical_schedule_claim_revalidation
+    audit: each_lesson_and_absence_write_audited
+  permissions:
+    absence: existing_calendar_publish_student_slots
+    moved_lessons: existing_training_sessions_edit_target_scope
+    new_permissions_or_grants: false
+  automatic_rescheduling: false
+  notifications: false
+  acceptance: chromium_instructor_absence_resolution_plan_and_postgresql_atomic_rollback
+
 instructor_week_availability_overlay:
   source:
     weekly_template: GET /api/v1/instructors/{id}/weekly-template

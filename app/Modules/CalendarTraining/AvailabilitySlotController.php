@@ -104,6 +104,52 @@ final class AvailabilitySlotController
         return response()->json($absences->replace($this->sessionId($request), $instructorId, $input['intervals'], $this->requestId($request)));
     }
 
+    public function resolveInstructorAbsences(Request $request, string $instructorId, InstructorAbsenceService $absences): JsonResponse
+    {
+        $input = $this->validatedInput($request->all(), [
+            'intervals' => ['present', 'array', 'list', 'max:100'],
+            'intervals.*' => ['required', 'array:starts_at,ends_at'],
+            'intervals.*.starts_at' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
+            'intervals.*.ends_at' => ['required', 'date_format:Y-m-d\\TH:i:sP'],
+            'updates' => ['present', 'array', 'list', 'max:20'],
+            'updates.*' => ['required', 'array:training_session_id,version,starts_at,ends_at,instructor_id,vehicle_id,location_id'],
+            'updates.*.training_session_id' => ['required', 'uuid', 'distinct'],
+            'updates.*.version' => ['required', 'integer', 'min:1'],
+            'updates.*.starts_at' => ['required', 'date'],
+            'updates.*.ends_at' => ['required', 'date'],
+            'updates.*.instructor_id' => ['required', 'uuid'],
+            'updates.*.vehicle_id' => ['present', 'nullable', 'uuid'],
+            'updates.*.location_id' => ['present', 'nullable', 'uuid'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'calendar.instructor_absence.resolve',
+            $this->idempotencyKey($request),
+            ['instructor_id' => $instructorId, ...$input],
+            function () use ($sessionId, $instructorId, $input, $request, $absences): array {
+                $body = $absences->resolveAndReplace(
+                    $sessionId,
+                    $instructorId,
+                    $input['intervals'],
+                    $input['updates'],
+                    $this->requestId($request),
+                );
+
+                return [
+                    'status' => 200,
+                    'resource_type' => 'instructor_absence_resolution',
+                    'resource_id' => $instructorId,
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function weeklyTemplate(Request $request, string $instructorId, InstructorWeeklyTemplateService $templates): JsonResponse
     {
         return response()->json($templates->read($this->sessionId($request), $instructorId));

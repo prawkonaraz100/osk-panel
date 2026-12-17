@@ -510,3 +510,12 @@ changed_scope:
     ui: CalendarWorkspace daily dispatch board selection list, mandatory per-lesson attendance choice and explicit second confirmation; selection clears on local-day navigation and after successful write
     acceptance_test: feature tests cover present/absent credit behavior, atomic rollback on stale versions, idempotent replay and theory rejection; Chromium covers selecting, reviewing and completing multiple daily lessons from dispatch
     status: IMPLEMENTED
+
+  - evidence: docs/399-calendar-instructor-absence-resolution-plan.md + specs/screens/calendar.yml#instructor_absence_resolution_plan
+    requirement: an operator can resolve all planned practical lessons conflicting with instructor absence intervals and persist the absence in one all-or-nothing command; stale versions, omitted conflicts and non-driving claims reject the entire plan
+    domain_data: existing training_sessions + course_enrollments + calendar_resource_claims + organization_settings.instructor_absences + audit/outbox
+    api_use_case: POST /api/v1/instructors/{instructorId}/absences/resolve with Idempotency-Key, exact conflict-set validation and per-session optimistic version
+    permission: existing calendar.publish_student_slots for the instructor absence and training_sessions.edit target scope for every moved lesson; no new grants or scope widening
+    ui: AvailabilityPanel > InstructorAbsenceEditor previews all draft intervals, displays only authorized lesson projections, requires explicit per-lesson replacement time/resources and a second confirmation
+    acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_instructor_absence_resolution_moves_all_conflicting_lessons_and_saves_absence_atomically + stale-version rollback test + Chromium resources-calendar.spec.js
+    status: IMPLEMENTED
