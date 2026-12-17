@@ -485,7 +485,12 @@ async function accept(): Promise<void> {
               · Najbliższy termin: {{ dateTime(result.preview.candidates.find(item => item.available)!.starts_at) }}
             </span>
           </p>
-          <p v-else class="comparison-error">{{ result.error }}</p>
+          <p
+            v-else
+            class="comparison-error"
+          >
+            {{ result.error }}
+          </p>
         </div>
         <button
           class="button"
