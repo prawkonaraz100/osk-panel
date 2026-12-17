@@ -1664,7 +1664,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Przypisz wybrane leady
             </button>
             <div
-              v-if="can('sales_lead_tasks.view') && can('sales_lead_tasks.manage')"
+              v-if="can('sales_lead_tasks.view') && can('sales_lead_tasks.manage') && selectedLeadIds.length > 0"
               class="bulk-follow-up-task"
             >
               <h3>
