@@ -13,6 +13,7 @@ final class InstructorAbsenceService
     public function __construct(
         private readonly AvailabilityScopeAuthorizer $scope,
         private readonly AtomicAuditOutbox $audit,
+        private readonly BulkDrivingLessonRescheduleService $bulkReschedule,
     ) {}
 
     /** @return array{intervals:list<array{starts_at:string,ends_at:string}>} */
@@ -103,6 +104,99 @@ final class InstructorAbsenceService
         $truncated = count($conflicts) > 100;
 
         return ['conflicts' => array_slice($conflicts, 0, 100), 'truncated' => $truncated];
+    }
+
+    /**
+     * Atomically move every conflicting planned practical lesson and persist
+     * the instructor absence. Non-lesson claims must be resolved separately.
+     *
+     * @param  list<array{starts_at:string,ends_at:string}>  $intervals
+     * @param  list<array{training_session_id:string,version:int,starts_at:string,ends_at:string,instructor_id:string,vehicle_id:?string,location_id:?string}>  $updates
+     * @return array{intervals:list<array{starts_at:string,ends_at:string}>,rescheduled_count:int,updated:list<array<string,mixed>>}
+     */
+    public function resolveAndReplace(
+        string $sessionId,
+        string $instructorId,
+        array $intervals,
+        array $updates,
+        string $requestId,
+    ): array {
+        if (count($updates) > 20) {
+            throw ResourceDomainException::rule('An absence resolution plan can move at most 20 practical lessons.');
+        }
+
+        $snapshot = $this->scope->requireCreate($sessionId, $instructorId);
+
+        return DB::transaction(function () use ($sessionId, $instructorId, $intervals, $updates, $requestId, $snapshot): array {
+            $organizationId = (string) $snapshot['organization_id'];
+            DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
+            $actor = $this->scope->requireCreate($sessionId, $instructorId);
+            if ($actor['organization_id'] !== $organizationId || $actor['id'] !== $snapshot['id']) {
+                throw ResourceDomainException::notFound();
+            }
+
+            $expectedIds = [];
+            foreach ($intervals as $interval) {
+                $preview = $this->previewConflicts(
+                    $sessionId,
+                    $instructorId,
+                    $interval['starts_at'],
+                    $interval['ends_at'],
+                );
+                if ($preview['truncated']) {
+                    throw ResourceDomainException::rule('Narrow the absence interval: conflict preview is limited to 100 entries.');
+                }
+                foreach ($preview['conflicts'] as $conflict) {
+                    if ($conflict['kind'] !== 'driving_lesson') {
+                        throw ResourceDomainException::conflict('Resolve non-driving calendar conflicts or published availability slots separately before saving this absence.');
+                    }
+                    $expectedIds[$conflict['id']] = true;
+                }
+            }
+
+            $expected = array_keys($expectedIds);
+            $provided = array_column($updates, 'training_session_id');
+            sort($expected);
+            sort($provided);
+            if ($expected !== $provided) {
+                throw ResourceDomainException::conflict('The resolution plan must include every and only conflicting driving lesson. Refresh the preview and try again.');
+            }
+            if (count($expected) > 20) {
+                throw ResourceDomainException::rule('An absence resolution plan can move at most 20 practical lessons. Narrow the absence interval or resolve it in smaller steps.');
+            }
+
+            if ($expected !== []) {
+                $rows = DB::table('training_sessions')
+                    ->where('organization_id', $organizationId)
+                    ->whereIn('id', $expected)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                if ($rows->count() !== count($expected)) {
+                    throw ResourceDomainException::notFound('One or more conflicting driving lessons are no longer available.');
+                }
+                foreach ($expected as $id) {
+                    $row = $rows->get($id);
+                    if ($row === null || $row->session_type !== 'practical' || $row->status !== 'planned'
+                        || (string) $row->instructor_id !== $instructorId) {
+                        throw ResourceDomainException::conflict('A conflicting lesson is no longer a planned practical lesson assigned to this instructor. Refresh the preview.');
+                    }
+                }
+            }
+
+            $updated = $expected === []
+                ? []
+                : $this->bulkReschedule->reschedule($sessionId, $updates, $requestId);
+            $saved = $this->replace($sessionId, $instructorId, $intervals, $requestId);
+
+            return [
+                'intervals' => $saved['intervals'],
+                'rescheduled_count' => count($updated['updated']),
+                'updated' => $updated['updated'],
+            ];
+        });
     }
 
     /** @return list<array{starts_at:string,ends_at:string}> */
