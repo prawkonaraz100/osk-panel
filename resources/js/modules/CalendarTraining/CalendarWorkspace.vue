@@ -2281,7 +2281,6 @@ function handleError(caught: unknown): void {
             </div>
           </header>
           <section
-            v-if="dispatchPlannedLessons.length"
             class="dispatch-bulk-completion"
             data-testid="dispatch-bulk-completion"
             aria-labelledby="dispatch-bulk-completion-heading"
@@ -2293,7 +2292,10 @@ function handleError(caught: unknown): void {
               <span>{{ dispatchPlannedLessons.length }} zaplanowanych jazd</span>
             </header>
             <p>Wybierz od 2 do 20 jazd i jawnie potwierdź obecność lub nieobecność kursanta dla każdej z nich. Tylko obecność nalicza godziny szkolenia.</p>
-            <div class="dispatch-bulk-completion-list">
+            <div
+              v-if="dispatchPlannedLessons.length"
+              class="dispatch-bulk-completion-list"
+            >
               <div
                 v-for="item in dispatchPlannedLessons"
                 :key="'bulk-complete-' + item.source_id"
@@ -2324,6 +2326,9 @@ function handleError(caught: unknown): void {
                 </label>
               </div>
             </div>
+            <p v-else class="dispatch-bulk-completion-empty" role="status">
+              Brak zaplanowanych jazd do zakończenia w tym dniu.
+            </p>
             <div class="dispatch-bulk-completion-actions">
               <span aria-live="polite">Zaznaczono {{ selectedBulkCompletionLessons.length }} / 20</span>
               <button
