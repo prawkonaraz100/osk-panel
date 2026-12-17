@@ -1058,8 +1058,9 @@ test('A07 keeps requirement context and cancel-restore retries isolated to the s
   expect(courseAData).toMatchObject({ student_id: studentId, driving_category_code: 'A', version: 1 })
 
   const rows = page.locator('.course-row')
+  const rowA = page.locator('[data-course-enrollment-id="' + courseAData.id + '"]')
   await expect(rows).toHaveCount(2)
-  await rows.nth(1).getByRole('button', { name: 'Szczegóły', exact: true }).click()
+  await rowA.getByRole('button', { name: 'Szczegóły', exact: true }).click()
   const contextEditor = page.getByTestId('course-requirement-context')
   await expect(contextEditor).toBeVisible()
   await contextEditor.getByLabel('Egzamin państwowy z teorii zdany przed kursem').check()
@@ -1087,14 +1088,14 @@ test('A07 keeps requirement context and cancel-restore retries isolated to the s
   await page.getByRole('button', { name: 'Zamknij', exact: true }).click()
   page.once('dialog', dialog => dialog.accept('A07 lifecycle browser test'))
   const cancelResponse = responseFor(page, '/api/v1/course-enrollments/' + courseAData.id + '/cancel', 'POST')
-  await rows.nth(1).getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await rowA.getByRole('button', { name: 'Anuluj', exact: true }).click()
   const cancelled = await cancelResponse
   expect(cancelled.status()).toBe(200)
   expect(await cancelled.json()).toMatchObject({ id: courseAData.id, version: 3 })
-  await expect(rows.nth(1)).toContainText('anulowany')
+  await expect(rowA.getByRole('button', { name: 'Przywróć', exact: true })).toBeVisible()
 
   const restoreResponse = responseFor(page, '/api/v1/course-enrollments/' + courseAData.id + '/restore', 'POST')
-  await rows.nth(1).getByRole('button', { name: 'Przywróć', exact: true }).click()
+  await rowA.getByRole('button', { name: 'Przywróć', exact: true }).click()
   const restored = await restoreResponse
   expect(restored.status()).toBe(200)
   expect(await restored.json()).toMatchObject({ id: courseAData.id, version: 4, cancelled_at: null })
