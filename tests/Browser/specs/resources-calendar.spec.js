@@ -2476,7 +2476,7 @@ test('office compares instructor proposal availability before explicitly saving 
     if (response.url().includes('/api/v1/calendar/driving-schedule-proposals/preview') && response.request().method() === 'POST') proposalResponses.push(response)
   }
   page.on('response', capturePreview)
-  await picker.getByRole('button', { name: 'Porównaj wybranych instruktorów' }).click()
+  await picker.getByRole('button', { name: 'Porównaj kombinacje zasobów' }).click()
   const comparison = generator.getByTestId('proposal-instructor-comparison')
   await expect(comparison.locator('.comparison-result')).toHaveCount(2)
   expect(proposalResponses).toHaveLength(2)
@@ -2542,8 +2542,9 @@ test('office compares actual proposal availability across instructor vehicle com
   const picker = generator.getByTestId('proposal-instructor-picker')
   await picker.getByLabel('Jan Instruktor').first().check()
   await picker.getByLabel('Jan Instruktor').nth(1).check()
-  await picker.getByLabel(/WZ 12345/).check()
-  await picker.getByLabel(/WZ 54321/).check()
+  const vehiclePicker = picker.getByTestId('proposal-vehicle-picker')
+  await vehiclePicker.locator('input[type="checkbox"]').nth(0).check()
+  await vehiclePicker.locator('input[type="checkbox"]').nth(1).check()
 
   const requests = []
   const capture = response => {
