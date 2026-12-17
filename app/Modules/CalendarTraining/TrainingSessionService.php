@@ -274,6 +274,28 @@ final class TrainingSessionService
 
         return DB::transaction(function () use ($sessionId, $snapshot, $updates, $ids, $requestId): array {
             $organizationId = $snapshot['organization_id'];
+            $locators = DB::table('training_sessions')
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $ids)
+                ->get()
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
+
+            if ($locators->count() !== count($ids)) {
+                throw ResourceDomainException::notFound('One or more selected TrainingSessions are not available in this organization.');
+            }
+
+            $courseIds = $locators->pluck('course_enrollment_id')
+                ->map(static fn ($id): string => (string) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+            foreach ($courseIds as $courseId) {
+                $course = $this->lockedCourse($organizationId, $courseId);
+                $this->assertCourseActive($course);
+            }
+
+            // Match the canonical course-before-session lock order used by individual commands.
             $rows = DB::table('training_sessions')
                 ->where('organization_id', $organizationId)
                 ->whereIn('id', $ids)
@@ -281,23 +303,6 @@ final class TrainingSessionService
                 ->lockForUpdate()
                 ->get()
                 ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
-
-            if ($rows->count() !== count($ids)) {
-                throw ResourceDomainException::notFound('One or more selected TrainingSessions are not available in this organization.');
-            }
-
-            $courseIds = $rows->pluck('course_enrollment_id')
-                ->map(static fn ($id): string => (string) $id)
-                ->unique()
-                ->sort()
-                ->values()
-                ->all();
-            $courses = [];
-            foreach ($courseIds as $courseId) {
-                $course = $this->lockedCourse($organizationId, $courseId);
-                $this->assertCourseActive($course);
-                $courses[$courseId] = $course;
-            }
 
             $orderedUpdates = collect($updates)->sortBy('training_session_id')->values()->all();
             foreach ($orderedUpdates as $update) {
