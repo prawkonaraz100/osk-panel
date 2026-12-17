@@ -269,9 +269,29 @@ final class TrainingRequirementService
     private function present(object $row): array
     {
         $data = get_object_vars($row);
+        $organizationId = (string) ($data['organization_id'] ?? '');
+        $courseId = (string) ($data['course_enrollment_id'] ?? '');
+        $context = DB::table('course_requirement_contexts')
+            ->where('organization_id', $organizationId)
+            ->where('course_enrollment_id', $courseId)
+            ->first();
+        if ($context === null) {
+            throw ResourceDomainException::conflict('Course requirement context is missing.');
+        }
+        $heldCategories = DB::table('course_requirement_context_held_categories as held')
+            ->join('driving_categories as category', 'category.id', '=', 'held.driving_category_id')
+            ->where('held.organization_id', $organizationId)
+            ->where('held.course_enrollment_id', $courseId)
+            ->orderBy('category.code')
+            ->pluck('category.code')
+            ->map(static fn ($code): string => (string) $code)
+            ->all();
 
         return [
             'rule_set_version' => (string) ($data['rule_set_version'] ?? ''),
+            'state_theory_passed' => (bool) $context->state_theory_passed,
+            'evidence_reference' => $context->evidence_reference === null ? null : (string) $context->evidence_reference,
+            'held_categories' => $heldCategories,
             'theory_training_required' => (bool) ($data['theory_training_required'] ?? false),
             'minimum_theory_minutes' => (int) ($data['minimum_theory_minutes'] ?? 0),
             'internal_theory_exam_required' => (bool) ($data['internal_theory_exam_required'] ?? false),
