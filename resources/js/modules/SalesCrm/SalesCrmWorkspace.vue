@@ -44,6 +44,12 @@ const leads = ref<Lead[]>([]), selected = ref<Lead | null>(null), tasks = ref<Ta
 const selectedLeadIds = ref<string[]>([])
 const bulkAssignee = ref('')
 const bulkResult = ref<{ succeeded: number; failedNames: string[] } | null>(null)
+const bulkTaskTitle = ref('')
+const bulkTaskDue = ref('')
+const bulkTaskAssignee = ref('')
+const bulkTaskResult = ref<{ succeeded: number; failedNames: string[] } | null>(null)
+const selectedLeads = computed(() => leads.value.filter(lead => selectedLeadIds.value.includes(lead.id)))
+const bulkTaskEligibleCount = computed(() => selectedLeads.value.filter(lead => ['new', 'contacted', 'qualified', 'offer_sent'].includes(lead.status)).length)
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
@@ -716,10 +722,12 @@ function toggleLeadSelection(leadId: string, checked: boolean): void {
     ? [...new Set([...selectedLeadIds.value, leadId])]
     : selectedLeadIds.value.filter(id => id !== leadId)
   bulkResult.value = null
+  bulkTaskResult.value = null
 }
 function toggleVisibleLeadSelection(checked: boolean): void {
   selectedLeadIds.value = checked ? leads.value.map(lead => lead.id) : []
   bulkResult.value = null
+  bulkTaskResult.value = null
 }
 function bulkAssignSelected(): void {
   const chosen = leads.value.filter(lead => selectedLeadIds.value.includes(lead.id))
@@ -748,6 +756,45 @@ function bulkAssignSelected(): void {
       await refreshDetail(selected.value.id)
     }
     notice.value = 'Masowe przypisanie zakończone: ' + succeeded + ' zapisano, ' + failedNames.length + ' wymaga sprawdzenia.'
+  })
+}
+function bulkCreateFollowUpTasks(): void {
+  const chosen = selectedLeads.value
+  const member = members.value.find(item => item.id === bulkTaskAssignee.value)
+  const title = bulkTaskTitle.value.trim()
+  if (!chosen.length || !member || !title || !bulkTaskDue.value
+    || bulkTaskEligibleCount.value !== chosen.length
+    || !can('sales_lead_tasks.view') || !can('sales_lead_tasks.manage')) return
+  if (!window.confirm('Utworzyć zadanie „' + title + '” dla ' + chosen.length + ' wybranych leadów, z terminem ' + bulkTaskDue.value + ' i wykonawcą: ' + member.label + '? Każde zadanie zostanie zapisane osobnym poleceniem audytowanym. Nie będą wysyłane wiadomości ani przypomnienia.')) return
+  void run(async () => {
+    let succeeded = 0
+    const failedNames: string[] = []
+    for (const lead of chosen) {
+      try {
+        await api<Task>(base + '/' + lead.id + '/tasks', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({
+            title,
+            due_at: bulkTaskDue.value,
+            assigned_membership_id: member.id,
+          }),
+        })
+        succeeded++
+      } catch {
+        failedNames.push(lead.first_name + ' ' + lead.last_name)
+      }
+    }
+    selectedLeadIds.value = []
+    bulkTaskResult.value = { succeeded, failedNames }
+    bulkTaskTitle.value = ''
+    bulkTaskDue.value = ''
+    bulkTaskAssignee.value = ''
+    await load()
+    if (selected.value && chosen.some(lead => lead.id === selected.value?.id) && succeeded > 0) {
+      await refreshDetail(selected.value.id)
+    }
+    notice.value = 'Masowe tworzenie zadań zakończone: ' + succeeded + ' zapisano, ' + failedNames.length + ' wymaga ręcznej weryfikacji.'
   })
 }
 function mutate(suffix: string, payload: Record<string, unknown>): void {
@@ -1575,9 +1622,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             {{ appliedFilters.length > 0 && total === 0 ? 'Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.' : 'Brak leadów.' }}
           </p>
           <section
-            v-if="can('sales_leads.assign') && leads.length"
+            v-if="(can('sales_leads.assign') || (can('sales_lead_tasks.view') && can('sales_lead_tasks.manage'))) && leads.length"
             class="sales-card bulk-assignment"
-            aria-label="Masowe przypisanie leadów"
+            aria-label="Masowe działania na leadach"
             data-testid="sales-bulk-assignment"
           >
             <label>
@@ -1591,7 +1638,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Zaznacz wszystkie leady na tej stronie
             </label>
             <p>Wybrane: {{ selectedLeadIds.length }} z {{ leads.length }} widocznych leadów. Operacja obejmuje tylko bieżącą stronę.</p>
-            <label>
+            <label v-if="can('sales_leads.assign')">
               Nowy opiekun
               <select
                 v-model="bulkAssignee"
@@ -1608,6 +1655,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               </select>
             </label>
             <button
+              v-if="can('sales_leads.assign')"
               type="button"
               class="button primary"
               :disabled="busy || !selectedLeadIds.length || !bulkAssignee"
@@ -1615,6 +1663,40 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             >
               Przypisz wybrane leady
             </button>
+            <div v-if="can('sales_lead_tasks.view') && can('sales_lead_tasks.manage')" class="bulk-follow-up-task">
+              <h3>Utwórz zadanie dla wybranych leadów</h3>
+              <label>
+                Treść zadania
+                <input v-model="bulkTaskTitle" maxlength="160" :disabled="busy" placeholder="Np. Oddzwonić i potwierdzić zainteresowanie">
+              </label>
+              <label>
+                Termin kontaktu
+                <input v-model="bulkTaskDue" type="datetime-local" :disabled="busy">
+              </label>
+              <label>
+                Wykonawca
+                <select v-model="bulkTaskAssignee" :disabled="busy">
+                  <option value="">Wybierz pracownika</option>
+                  <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+                </select>
+              </label>
+              <p v-if="selectedLeadIds.length && bulkTaskEligibleCount !== selectedLeadIds.length" role="status">
+                Zadanie można utworzyć tylko dla otwartych leadów. Wybrane zamknięte lub zapisane leady: {{ selectedLeadIds.length - bulkTaskEligibleCount }}.
+              </p>
+              <button
+                type="button"
+                class="button primary"
+                :disabled="busy || !selectedLeadIds.length || bulkTaskEligibleCount !== selectedLeadIds.length || !bulkTaskTitle.trim() || !bulkTaskDue || !bulkTaskAssignee"
+                @click="bulkCreateFollowUpTasks"
+              >
+                Utwórz zadania dla wybranych
+              </button>
+              <p v-if="bulkTaskResult" role="status">
+                Zapisano zadania: {{ bulkTaskResult.succeeded }} · Do ręcznej weryfikacji: {{ bulkTaskResult.failedNames.length }}
+                <span v-if="bulkTaskResult.failedNames.length"> · Sprawdź: {{ bulkTaskResult.failedNames.join(', ') }}</span>
+              </p>
+              <p class="hint">Każdy lead otrzymuje osobne zadanie z własnym kluczem idempotencji. Nie są wysyłane wiadomości ani przypomnienia; niepowodzenia nie są ponawiane automatycznie.</p>
+            </div>
             <p
               v-if="bulkResult"
               role="status"
@@ -1630,7 +1712,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               v-for="lead in leads"
               :key="lead.id"
             >
-              <label v-if="can('sales_leads.assign')">
+              <label v-if="can('sales_leads.assign') || (can('sales_lead_tasks.view') && can('sales_lead_tasks.manage'))">
                 <input
                   type="checkbox"
                   :checked="selectedLeadIds.includes(lead.id)"
