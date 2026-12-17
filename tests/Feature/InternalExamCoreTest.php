@@ -3668,7 +3668,7 @@ final class InternalExamCoreTest extends TestCase
                 'starts_at' => $startsAt->toIso8601String(),
                 'ends_at' => $endsAt->toIso8601String(),
                 'instructor_id' => $instructorId,
-                'display_name' => 'A20 verified '.($plan['type'] === 'theory' ? 'theory' : 'practical').' session '.($index + 1),
+                'display_name' => $plan['type'] === 'practical' ? 'A20 verified practical session '.($index + 1) : null,
             ], (string) Str::uuid7());
 
             $attendance = $training->recordAttendance(
