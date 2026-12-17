@@ -351,3 +351,29 @@ course_progress_summary:
   display: [credited_local_minutes, recognized_minutes, total_minutes, minimum_minutes, remaining_minutes, registered_attempts_by_part_and_status]
   errors: independent_retry_without_zero_substitution
   completion_authority: CourseEnrollmentService
+
+
+course_completion_acceptance:
+  authority: CourseEnrollmentService::changeStage
+  target_stage: training_completed
+  identity_binding:
+    one_student_id: true
+    one_course_enrollment_id: true
+    no_cross_course_hour_or_exam_evidence: true
+  preconditions:
+    - current_course_requirements_profile
+    - confirmed_present_completed_theory_and_practical_training_minutes
+    - canonical_immutable_passing_evidence_for_each_required_internal_exam_part
+  premature_completion: HTTP_409_without_course_version_or_stage_mutation
+  successful_completion:
+    atomic: true
+    requirement_snapshot: current_course_profile
+    audit_and_outbox: required
+  formal_document_handoff:
+    preview_and_approval_course_enrollment_id: same_completed_course
+    evidence: canonical_formal_document_evidence_builder
+    immutable_revision: true
+    re_read_after_completion: same_student_and_course_binding
+  no_new_endpoint_migration_permission_or_role_grant: true
+  acceptance_test: Tests\\Feature\\InternalExamCoreTest::test_a20_single_course_completion_and_formal_document_approval_share_the_same_student_and_course
+  release_status: CRM_NIE_WYDAWAC
