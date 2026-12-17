@@ -2490,7 +2490,7 @@ test('sales CRM bulk follow-up planning creates one audited task per selected op
   expect(taskRequests.map(request => request.headers()['idempotency-key']).every(Boolean)).toBe(true)
   expect(new Set(taskRequests.map(request => request.headers()['idempotency-key'])).size).toBe(2)
 
-  await expect(bulk).toContainText('Zapisano zadania: 2 · Do ręcznej weryfikacji: 0')
+  await expect(page.getByTestId('sales-bulk-task-result')).toContainText('Zapisano zadania: 2 · Do ręcznej weryfikacji: 0')
   const list = await page.request.get('/api/v1/sales/leads?per_page=50')
   expect(list.status()).toBe(200)
   const leads = (await list.json()).data
