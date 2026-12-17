@@ -326,8 +326,8 @@ async function accept(): Promise<void> {
       <label>
         Instruktor
         <select
-          data-testid="proposal-instructor-select"
           v-model="instructorId"
+          data-testid="proposal-instructor-select"
           required
           :disabled="busy"
         >
