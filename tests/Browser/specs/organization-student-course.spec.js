@@ -164,7 +164,10 @@ test('create student without PESEL, add manual PKK course and verify masked pers
   const studentResponse = await create
   expect(studentResponse.status()).toBe(201)
   expect(studentResponse.request().headers()['idempotency-key']).toBeTruthy()
-  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  await expect(page).toHaveURL(url => {
+    const parts = url.pathname.split('/').filter(Boolean)
+    return parts.length === 2 && parts[0] === 'kursanci' && /^[0-9a-f-]{36}$/.test(parts[1])
+  })
   const studentId = new URL(page.url()).pathname.split('/').pop()
   const persistedStudent = await page.request.get('/api/v1/students/' + studentId, { headers: { Accept: 'application/json' } })
   expect(persistedStudent.status()).toBe(200)
@@ -196,6 +199,66 @@ test('create student without PESEL, add manual PKK course and verify masked pers
   await row.getByRole('button', { name: 'Edytuj', exact: true }).click()
   await expect(dialog.getByLabel(/^PKK \*/)).toHaveValue('')
   expect(providerCalls).toEqual([])
+})
+
+test('formal student identity can switch PESEL branches without losing birth date or course binding', async ({ page }) => {
+  await registerOwner(page, 'formal-identity')
+  const instructor = await instructorFixture(page, 'formal-identity')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'Tozsamosc')
+  const created = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  expect((await created).status()).toBe(201)
+  await expect(page).toHaveURL(url => {
+    const parts = url.pathname.split('/').filter(Boolean)
+    return parts.length === 2 && parts[0] === 'kursanci' && /^[0-9a-f-]{36}$/.test(parts[1])
+  })
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-IDENTITY-PKK-7812')
+  const courseCreated = responseFor(page, '/api/v1/students/' + studentId + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  expect((await courseCreated).status()).toBe(201)
+
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await expect(dialog.getByLabel('Data urodzenia *')).toHaveValue('1999-05-17')
+  await dialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).uncheck()
+  await dialog.getByLabel('PESEL', { exact: true }).fill('44051401458')
+  const toPesel = responseFor(page, '/api/v1/students/' + studentId, 'PATCH')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const toPeselResponse = await toPesel
+  expect(toPeselResponse.status()).toBe(200)
+  expect(toPeselResponse.request().postDataJSON()).not.toHaveProperty('birth_date')
+  expect(await toPeselResponse.json()).toMatchObject({ no_pesel: false, pesel_masked: '***********', birth_date: '1999-05-17' })
+  await expect(page.getByText('***********', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await expect(dialog.getByText(/PESEL jest zapisany i zamaskowany/)).toBeVisible()
+  await dialog.getByLabel('Telefon', { exact: true }).fill('500600700')
+  const contactEdit = responseFor(page, '/api/v1/students/' + studentId, 'PATCH')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const contactResponse = await contactEdit
+  expect(contactResponse.status()).toBe(200)
+  expect(contactResponse.request().postDataJSON()).not.toHaveProperty('birth_date')
+  expect((await contactResponse.json()).birth_date).toBe('1999-05-17')
+
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await dialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).check()
+  await expect(dialog.getByLabel('Data urodzenia *')).toHaveValue('1999-05-17')
+  const toNoPesel = responseFor(page, '/api/v1/students/' + studentId, 'PATCH')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const toNoPeselResponse = await toNoPesel
+  expect(toNoPeselResponse.status()).toBe(200)
+  expect(toNoPeselResponse.request().postDataJSON()).toMatchObject({ no_pesel: true, birth_date: '1999-05-17' })
+  expect(await toNoPeselResponse.json()).toMatchObject({ no_pesel: true, pesel_masked: null, birth_date: '1999-05-17' })
+
+  const persistedCourses = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments', { headers: { Accept: 'application/json' } })
+  expect(persistedCourses.status()).toBe(200)
+  expect(await persistedCourses.json()).toHaveLength(1)
+  await expect(page.locator('.course-row')).toHaveCount(1)
 })
 
 test('create student and first course together through the atomic initial-course form', async ({ page }) => {

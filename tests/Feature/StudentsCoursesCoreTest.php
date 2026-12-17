@@ -615,6 +615,54 @@ final class StudentsCoursesCoreTest extends TestCase
     }
 
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
+    public function test_student_formal_identity_edits_preserve_birth_date_and_course_binding(): void
+    {
+        $actor = $this->studentCourseActor();
+        $student = $this->student($actor, ['birth_date' => '1999-05-17']);
+        $course = $this->course($actor, $student['id']);
+
+        $contactUpdate = app(StudentService::class)->update(
+            $actor['session_id'],
+            $student['id'],
+            ['phone' => '500600700', 'no_pesel' => false],
+            (string) Str::uuid7(),
+            '"v1"',
+        );
+        $this->assertSame('1999-05-17', $contactUpdate['birth_date']);
+        $this->assertSame('***********', $contactUpdate['pesel_masked']);
+        $this->assertSame(2, $contactUpdate['version']);
+
+        $withoutPesel = app(StudentService::class)->update(
+            $actor['session_id'],
+            $student['id'],
+            ['no_pesel' => true, 'birth_date' => '1999-05-17'],
+            (string) Str::uuid7(),
+            '"v2"',
+        );
+        $this->assertTrue($withoutPesel['no_pesel']);
+        $this->assertNull($withoutPesel['pesel_masked']);
+        $this->assertSame('1999-05-17', $withoutPesel['birth_date']);
+
+        $withPesel = app(StudentService::class)->update(
+            $actor['session_id'],
+            $student['id'],
+            ['no_pesel' => false, 'pesel' => '44051401458'],
+            (string) Str::uuid7(),
+            '"v3"',
+        );
+        $this->assertFalse($withPesel['no_pesel']);
+        $this->assertSame('***********', $withPesel['pesel_masked']);
+        $this->assertSame('1999-05-17', $withPesel['birth_date']);
+        $this->assertSame(1, DB::table('course_enrollments')->where('id', $course['id'])->where('student_id', $student['id'])->count());
+
+        $auditText = DB::table('audit_logs')
+            ->where('entity_type', 'student')
+            ->where('entity_id', $student['id'])
+            ->pluck('after_redacted_json')
+            ->implode(' ');
+        $this->assertStringNotContainsString('44051401458', $auditText);
+    }
+
     private function studentCourseActor(): array
     {
         $actor = FoundationSchema::actor();

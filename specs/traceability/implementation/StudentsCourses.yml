@@ -94,6 +94,14 @@ changed_scope:
     status: IMPLEMENTED
 
 
+  - evidence: specs/screens/student-edit.yml + docs/242-crm-a06-student-formal-profile-preservation.md
+    requirement: editing a student's contact or location must not clear formal birth-date identity data; explicit transitions between PESEL and no-PESEL must be atomic, masked, audited, and must preserve the same Student-to-course bindings
+    domain_data: students.pesel_ciphertext + students.pesel_lookup_hash + students.no_pesel_declared + students.birth_date + course_enrollments
+    api_use_case: students.get/update with If-Match and tenant-scoped students.edit
+    permission: students.edit for the same organization or assigned-student scope; no new grant
+    ui: StudentCourseWorkspace edit drawer omits birth_date unless no-PESEL is explicitly selected; stored PESEL is represented only by a masked indicator
+    acceptance_test: Tests\\Feature\\StudentsCoursesCoreTest::test_student_formal_identity_edits_preserve_birth_date_and_course_binding + tests/Browser/specs/organization-student-course.spec.js
+    status: IMPLEMENTED
   - evidence: specs/screens/student-formal-documents.yml
     requirement: student detail hosts one course-scoped formal-document workflow after the course list and before finance without creating a second route or duplicating formal-document authority
     domain_data: students + course_enrollments + formal_training_documents + formal_training_document_events + file_assets
