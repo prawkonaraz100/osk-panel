@@ -34,7 +34,7 @@ $membership = DB::table('organization_memberships as m')
     ->sole(['m.id', 'm.organization_id']);
 
 DB::transaction(function () use ($membership): void {
-    foreach (['sales_leads.view', 'sales_lead_tasks.view', 'student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view'] as $permission) {
+    foreach (['sales_leads.view', 'sales_lead_tasks.view', 'student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view', 'formal_documents.view'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
 });
