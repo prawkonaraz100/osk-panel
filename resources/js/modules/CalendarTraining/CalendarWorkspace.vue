@@ -2201,7 +2201,9 @@ function handleError(caught: unknown): void {
             aria-labelledby="dispatch-unassigned-heading"
           >
             <header>
-              <h3 id="dispatch-unassigned-heading">Wymaga przydziału</h3>
+              <h3 id="dispatch-unassigned-heading">
+                Wymaga przydziału
+              </h3>
               <span>{{ dispatchUnassigned.length }} jazd</span>
             </header>
             <article
@@ -2238,7 +2240,9 @@ function handleError(caught: unknown): void {
               data-testid="dispatch-instructor-group"
               aria-labelledby="dispatch-instructors-heading"
             >
-              <h3 id="dispatch-instructors-heading">Instruktorzy</h3>
+              <h3 id="dispatch-instructors-heading">
+                Instruktorzy
+              </h3>
               <article
                 v-for="person in dispatchInstructorRows"
                 :key="person.id"
@@ -2287,7 +2291,9 @@ function handleError(caught: unknown): void {
               data-testid="dispatch-vehicle-group"
               aria-labelledby="dispatch-vehicles-heading"
             >
-              <h3 id="dispatch-vehicles-heading">Pojazdy</h3>
+              <h3 id="dispatch-vehicles-heading">
+                Pojazdy
+              </h3>
               <article
                 v-for="vehicle in dispatchVehicleRows"
                 :key="vehicle.id"
