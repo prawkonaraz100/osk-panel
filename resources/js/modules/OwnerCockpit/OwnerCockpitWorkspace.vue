@@ -10,12 +10,14 @@ type ExamOutcome = { exam_part: string; category: string | null; passed: number;
 type TrainingOutcomeMetrics = { available: boolean; first_attempts?: ExamOutcome[]; first_attempts_state?: 'available' | 'no_comparison_basis'; all_valid_attempts?: ExamOutcome[]; all_valid_attempts_state?: 'available' | 'no_comparison_basis'; excluded_evidence_count?: number; definition?: string }
 type ReceivableBucket = { amount_minor: number; charges: number }
 type ReceivablesMetrics = { available: boolean; snapshot_date?: string; timezone?: string; currency?: string; buckets?: Record<'not_due' | 'due_today' | 'overdue_1_30' | 'overdue_31_60' | 'overdue_61_90' | 'overdue_over_90' | 'no_due_date', ReceivableBucket>; total_open_minor?: number; total_open_charges?: number; overdue_minor?: number; overdue_charges?: number; definition?: string }
+type DocumentFreshnessCounts = { fresh: number | null; missing: number | null; regeneration_required: number | null; unavailable: number | null }
+type FormalDocumentFreshness = { available: boolean; as_of: string; timezone: string; counts_are_non_additive: true; population_count: number | null; document_types: Record<'training_record_card' | 'theory_delivery_journal', DocumentFreshnessCounts>; courses_requiring_regeneration: number | null; courses_both_fresh: number | null; courses_freshness_unavailable: number | null }
 type Snapshot<T> = { available: boolean; current?: T; comparison?: T }
-type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null; receivables: Snapshot<ReceivablesMetrics> | null }
+type Cockpit = { period: Period; sales: Snapshot<SalesMetrics> | null; finance: Snapshot<FinanceMetrics> | null; capacity: Snapshot<CapacityMetrics> | null; training_outcomes: Snapshot<TrainingOutcomeMetrics> | null; receivables: Snapshot<ReceivablesMetrics> | null; formal_document_freshness: FormalDocumentFreshness | null }
 const report = ref<Cockpit | null>(null), from = ref(''), to = ref('')
 const loading = ref(false), error = ref('')
-const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false), receivablesLoading = ref(false)
-const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref(''), receivablesError = ref('')
+const salesLoading = ref(false), financeLoading = ref(false), capacityLoading = ref(false), outcomesLoading = ref(false), receivablesLoading = ref(false), formalFreshnessLoading = ref(false)
+const salesError = ref(''), financeError = ref(''), capacityError = ref(''), outcomesError = ref(''), receivablesError = ref(''), formalFreshnessError = ref('')
 const money = (minor: number | undefined) => new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' }).format((minor ?? 0) / 100)
 const pct = (current: number | null | undefined, previous: number | null | undefined) => previous === null || previous === undefined || previous === 0 ? 'Brak podstawy do porównania' : ((((current ?? 0) - previous) / Math.abs(previous)) * 100).toFixed(1).replace('.', ',') + '%'
 const delta = (current: number | undefined, previous: number | undefined) => (current ?? 0) - (previous ?? 0)
@@ -25,6 +27,7 @@ const financeAvailable = computed(() => report.value?.finance?.available === tru
 const capacityAvailable = computed(() => report.value?.capacity?.available === true && report.value.capacity.current?.available === true)
 const outcomesAvailable = computed(() => report.value?.training_outcomes?.available === true && report.value.training_outcomes.current?.available === true)
 const receivablesAvailable = computed(() => report.value?.receivables?.available === true && report.value.receivables.current?.available === true)
+const formalFreshnessAvailable = computed(() => report.value?.formal_document_freshness?.available === true)
 const receivableBuckets: Array<{ key: keyof NonNullable<ReceivablesMetrics['buckets']>; label: string }> = [
   { key: 'not_due', label: 'Jeszcze niewymagalne' },
   { key: 'due_today', label: 'Termin dzisiaj' },
@@ -53,7 +56,8 @@ async function load(): Promise<void> {
   capacityLoading.value = report.value?.capacity !== null
   outcomesLoading.value = report.value?.training_outcomes !== null
   receivablesLoading.value = report.value?.receivables !== null
-  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''; receivablesError.value = ''
+  formalFreshnessLoading.value = report.value?.formal_document_freshness !== null
+  salesError.value = ''; financeError.value = ''; capacityError.value = ''; outcomesError.value = ''; receivablesError.value = ''; formalFreshnessError.value = ''
   try {
     const params = new URLSearchParams()
     if (from.value && to.value) { params.set('from', from.value); params.set('to', to.value) }
@@ -61,7 +65,8 @@ async function load(): Promise<void> {
     const result = await api<Cockpit>('/api/v1/owner-cockpit' + query)
     report.value = result.data
     from.value = result.data.period.from; to.value = result.data.period.to
-    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false
+    salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false; formalFreshnessLoading.value = false
+    if (result.data.formal_document_freshness && !result.data.formal_document_freshness.available) formalFreshnessError.value = 'Dane świeżości dokumentów formalnych są chwilowo niedostępne.'
     if (result.data.capacity && result.data.capacity.current?.available === false) capacityError.value = 'Dane obłożenia są chwilowo niedostępne.'
     if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
     if (result.data.sales && result.data.sales.current?.available === false) salesError.value = 'Dane CRM są chwilowo niedostępne.'
@@ -69,7 +74,7 @@ async function load(): Promise<void> {
     if (result.data.receivables && result.data.receivables.current?.available === false) receivablesError.value = 'Dane należności są chwilowo niedostępne lub niespójne.'
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 422 ? 'Nieprawidłowy zakres dat.' : caught instanceof Error ? caught.message : 'Nie udało się pobrać pulpitu właściciela.'
-  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false }
+  } finally { loading.value = false; salesLoading.value = false; financeLoading.value = false; capacityLoading.value = false; outcomesLoading.value = false; receivablesLoading.value = false; formalFreshnessLoading.value = false }
 }
 async function retryCapacity(): Promise<void> {
   if (!report.value) return
@@ -92,6 +97,22 @@ async function retryOutcomes(): Promise<void> {
     if (result.data.training_outcomes && result.data.training_outcomes.current?.available === false) outcomesError.value = 'Wyniki egzaminów są chwilowo niedostępne.'
   } catch (caught: unknown) { outcomesError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć wyników egzaminów.' }
   finally { outcomesLoading.value = false }
+}
+async function retryFormalFreshness(): Promise<void> {
+  if (!report.value || report.value.formal_document_freshness === null || formalFreshnessLoading.value) return
+  formalFreshnessLoading.value = true
+  formalFreshnessError.value = ''
+  try {
+    const params = new URLSearchParams({ from: from.value, to: to.value, domain: 'formal_document_freshness' })
+    const result = await api<Cockpit>('/api/v1/owner-cockpit?' + params.toString())
+    report.value = { ...report.value, formal_document_freshness: result.data.formal_document_freshness }
+    if (result.data.formal_document_freshness && !result.data.formal_document_freshness.available) formalFreshnessError.value = 'Dane świeżości dokumentów formalnych są chwilowo niedostępne.'
+  } catch (caught: unknown) {
+    formalFreshnessError.value = caught instanceof Error ? caught.message : 'Nie udało się odświeżyć świeżości dokumentów.'
+  } finally { formalFreshnessLoading.value = false }
+}
+function documentCount(value: number | null): string {
+  return value === null ? 'Niedostępne' : value.toLocaleString('pl-PL')
 }
 async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise<void> {
   if (!report.value) return
@@ -712,6 +733,66 @@ async function retryDomain(domain: 'sales' | 'finance' | 'receivables'): Promise
           >
             Ponów
           </button>
+        </section>
+
+        <section
+          v-if="formalFreshnessAvailable"
+          class="cockpit-domain"
+          aria-labelledby="cockpit-document-freshness-title"
+          data-testid="owner-cockpit-document-freshness"
+        >
+          <div class="cockpit-domain-head">
+            <div>
+              <span class="eyebrow">Szkolenie · dokumenty</span>
+              <h2 id="cockpit-document-freshness-title">Świeżość dokumentów formalnych</h2>
+            </div>
+            <a class="text-link strong" href="/kursanci">Otwórz kursantów</a>
+          </div>
+          <p class="cockpit-disclaimer">
+            Aktywne kursy: {{ documentCount(report?.formal_document_freshness?.population_count ?? null) }} ·
+            stan na {{ report?.formal_document_freshness?.as_of }} · {{ report?.formal_document_freshness?.timezone }}.
+            Liczniki dokumentów i kursów nakładają się i nie sumują się do populacji.
+          </p>
+          <div class="cockpit-breakdowns">
+            <div>
+              <h3>Karta przeprowadzonych zajęć</h3>
+              <ul>
+                <li>Aktualne <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.fresh ?? null) }}</strong></li>
+                <li>Brak dokumentu <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.missing ?? null) }}</strong></li>
+                <li>Wymaga odtworzenia <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.regeneration_required ?? null) }}</strong></li>
+                <li>Niedostępne <strong>{{ documentCount(report?.formal_document_freshness?.document_types.training_record_card.unavailable ?? null) }}</strong></li>
+              </ul>
+            </div>
+            <div>
+              <h3>Dziennik zajęć teoretycznych</h3>
+              <ul>
+                <li>Aktualny <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.fresh ?? null) }}</strong></li>
+                <li>Brak dokumentu <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.missing ?? null) }}</strong></li>
+                <li>Wymaga odtworzenia <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.regeneration_required ?? null) }}</strong></li>
+                <li>Niedostępne <strong>{{ documentCount(report?.formal_document_freshness?.document_types.theory_delivery_journal.unavailable ?? null) }}</strong></li>
+              </ul>
+            </div>
+          </div>
+          <div class="cockpit-metrics">
+            <article><span>Kursy wymagające sprawdzenia lub odtworzenia</span><strong>{{ documentCount(report?.formal_document_freshness?.courses_requiring_regeneration ?? null) }}</strong></article>
+            <article><span>Kursy z oboma aktualnymi dokumentami</span><strong>{{ documentCount(report?.formal_document_freshness?.courses_both_fresh ?? null) }}</strong></article>
+            <article><span>Kursy z niedostępną oceną świeżości</span><strong>{{ documentCount(report?.formal_document_freshness?.courses_freshness_unavailable ?? null) }}</strong></article>
+          </div>
+          <p class="cockpit-disclaimer">
+            Stan świeżości porównuje aktualne źródła z ostatnią zatwierdzoną, niezmienną rewizją.
+            Wymaga przeglądu w istniejącym module dokumentów; ten raport niczego nie zatwierdza, nie generuje ani nie dostarcza.
+          </p>
+        </section>
+        <section
+          v-else-if="report?.formal_document_freshness !== null"
+          class="cockpit-domain"
+          data-testid="owner-cockpit-document-freshness-unavailable"
+        >
+          <h2>Świeżość dokumentów formalnych</h2>
+          <p role="status">
+            {{ formalFreshnessLoading ? 'Odświeżanie świeżości dokumentów…' : formalFreshnessError || 'Dane świeżości dokumentów są niedostępne.' }}
+          </p>
+          <button class="button ghost" type="button" :disabled="formalFreshnessLoading" @click="retryFormalFreshness">Ponów</button>
         </section>
 
         <section
