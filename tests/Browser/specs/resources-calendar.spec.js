@@ -2956,6 +2956,91 @@ test('calendar dispatch board assigns individual resources to selected lessons a
   expect(providerCalls).toEqual([])
 })
 
+test('daily dispatch board drag and drop prepares resource assignment and saves only after confirmation', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'dispatch-drag-drop')
+  const secondInstructor = await createInstructor(page, fixture.location, 'dispatch-drag-target')
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarLoaded).status()).toBe(200)
+
+  const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda do przypisania metodą przeciągnij i upuść',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  expect(lesson).toMatchObject({
+    status: 'planned',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    version: 1,
+  })
+
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  const unassignedCard = board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + lesson.id + '"]').first()
+  const vehicleLane = board.locator('[data-resource-kind="vehicle"][data-resource-id="' + fixture.vehicle.id + '"]')
+  await expect(unassignedCard).toBeVisible()
+  await expect(vehicleLane).toBeVisible()
+  await unassignedCard.dragTo(vehicleLane, { steps: 8 })
+
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({
+    vehicle_id: null,
+    instructor_id: fixture.instructor.id,
+    version: 1,
+  })
+
+  const vehicleAssignment = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const vehicleSaved = await vehicleAssignment
+  expect(vehicleSaved.status()).toBe(200)
+  expect(vehicleSaved.request().headers()['if-match']).toBe('"v1"')
+  expect(await vehicleSaved.json()).toMatchObject({ id: lesson.id, vehicle_id: fixture.vehicle.id, version: 2 })
+  await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
+  await editor.getByLabel('Zamknij').click()
+
+  const sourceLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + fixture.instructor.id + '"]')
+  const sourceCard = sourceLane.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + lesson.id + '"]')
+  const targetInstructorLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + secondInstructor.id + '"]')
+  await expect(sourceCard).toBeVisible()
+  await expect(targetInstructorLane).toBeVisible()
+  await sourceCard.dragTo(targetInstructorLane, { steps: 8 })
+
+  const instructorEditor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(instructorEditor.getByLabel('Instruktor')).toHaveValue(secondInstructor.id)
+  await expect(instructorEditor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    version: 2,
+  })
+
+  const instructorAssignment = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await instructorEditor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const instructorSaved = await instructorAssignment
+  expect(instructorSaved.status()).toBe(200)
+  expect(instructorSaved.request().headers()['if-match']).toBe('"v2"')
+  expect(await instructorSaved.json()).toMatchObject({
+    id: lesson.id,
+    instructor_id: secondInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    version: 3,
+  })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({
+    instructor_id: secondInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    version: 3,
+  })
+  expect(providerCalls).toEqual([])
+})
+
 test('A40 dashboard and calendar landmarks reflow without page-level horizontal overflow', async ({ page }) => {
   await registerOwner(page, 'a40-responsive-accessibility')
   for (const width of [320, 360, 640, 768, 1280]) {

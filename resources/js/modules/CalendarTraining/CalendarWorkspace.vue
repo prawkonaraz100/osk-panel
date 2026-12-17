@@ -2177,6 +2177,12 @@ function handleError(caught: unknown): void {
           data-testid="calendar-dispatch-board"
           aria-label="Dyspozytornia dnia"
         >
+          <p
+            class="dispatch-drag-hint"
+            role="note"
+          >
+            Przeciągnij zaplanowaną jazdę na instruktora lub pojazd, aby przygotować zmianę. Możesz też użyć przycisku „Edytuj / przypisz”; zapis zawsze wymaga potwierdzenia.
+          </p>
           <header class="dispatch-summary">
             <div>
               <strong>{{ dispatchSummary.total }}</strong>
@@ -2210,6 +2216,11 @@ function handleError(caught: unknown): void {
               v-for="item in dispatchUnassigned"
               :key="`${item.source_kind}-${item.source_id}`"
               class="dispatch-lesson dispatch-lesson-warning"
+              data-testid="dispatch-lesson-card"
+              :data-lesson-id="item.source_id"
+              :draggable="item.status === 'planned'"
+              @dragstart="startLessonDrag($event, item)"
+              @dragend="finishLessonDrag"
             >
               <button
                 type="button"
@@ -2247,6 +2258,11 @@ function handleError(caught: unknown): void {
                 v-for="person in dispatchInstructorRows"
                 :key="person.id"
                 class="dispatch-resource"
+                data-testid="dispatch-resource-lane"
+                data-resource-kind="instructor"
+                :data-resource-id="person.id"
+                @dragover="allowLessonDrop"
+                @drop="dropLesson($event, dateKey(cursor), person.id)"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -2260,6 +2276,11 @@ function handleError(caught: unknown): void {
                     v-for="item in person.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
+                    data-testid="dispatch-lesson-card"
+                    :data-lesson-id="item.source_id"
+                    :draggable="item.status === 'planned'"
+                    @dragstart="startLessonDrag($event, item)"
+                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
@@ -2269,6 +2290,15 @@ function handleError(caught: unknown): void {
                       <span>{{ eventMeta(item) }}</span>
                       <strong>{{ eventLabel(item) }}</strong>
                       <small>{{ eventDetails(item) }}</small>
+                    </button>
+                    <button
+                      v-if="item.status === 'planned'"
+                      type="button"
+                      class="dispatch-edit"
+                      :aria-label="'Edytuj / przypisz jazdę: ' + eventLabel(item)"
+                      @click="openLessonEditor(item)"
+                    >
+                      Edytuj / przypisz
                     </button>
                   </article>
                 </div>
@@ -2298,6 +2328,11 @@ function handleError(caught: unknown): void {
                 v-for="vehicle in dispatchVehicleRows"
                 :key="vehicle.id"
                 class="dispatch-resource"
+                data-testid="dispatch-resource-lane"
+                data-resource-kind="vehicle"
+                :data-resource-id="vehicle.id"
+                @dragover="allowLessonDrop"
+                @drop="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
@@ -2311,6 +2346,11 @@ function handleError(caught: unknown): void {
                     v-for="item in vehicle.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
+                    data-testid="dispatch-lesson-card"
+                    :data-lesson-id="item.source_id"
+                    :draggable="item.status === 'planned'"
+                    @dragstart="startLessonDrag($event, item)"
+                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
@@ -2320,6 +2360,15 @@ function handleError(caught: unknown): void {
                       <span>{{ eventMeta(item) }}</span>
                       <strong>{{ eventLabel(item) }}</strong>
                       <small>{{ eventDetails(item) }}</small>
+                    </button>
+                    <button
+                      v-if="item.status === 'planned'"
+                      type="button"
+                      class="dispatch-edit"
+                      :aria-label="'Edytuj / przypisz jazdę: ' + eventLabel(item)"
+                      @click="openLessonEditor(item)"
+                    >
+                      Edytuj / przypisz
                     </button>
                   </article>
                 </div>
@@ -3761,6 +3810,28 @@ button.instructor-mobile-day-open { cursor: pointer; }
   gap: 16px;
   padding: 16px;
   min-width: 0;
+}
+
+.dispatch-drag-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dispatch-resource-lane {
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.dispatch-resource-lane:hover {
+  border-color: #94a3b8;
+}
+
+.dispatch-lesson[draggable="true"] {
+  cursor: grab;
+}
+
+.dispatch-lesson[draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .dispatch-summary {

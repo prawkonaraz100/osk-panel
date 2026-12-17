@@ -438,3 +438,12 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue daily dispatch board uses current filtered dayEvents for summary, unassigned dispatch list, instructor lanes and vehicle lanes
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js daily dispatch board reconciles instructor and vehicle lanes and surfaces incomplete assignments
     status: IMPLEMENTED
+
+  - evidence: docs/287-calendar-dispatch-drag-drop-resource-assignment.md
+    requirement: authorized office operators can prepare an explicit instructor or vehicle reassignment by dragging a planned lesson onto the target resource lane in the daily dispatch board; the change is saved only after confirmation and retains existing optimistic concurrency and server-side conflict validation
+    domain_data: existing tenant-scoped calendar event projections + training_sessions + calendar_resource_claims; no new persistence
+    api_use_case: existing calendar.driving_lessons.get/update through CalendarLessonEditor with If-Match
+    permission: existing training_sessions.view/edit and canonical organization/own/assigned scopes; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue daily dispatch board drop targets reuse existing startLessonDrag/dropLesson/dropVehicleLesson and CalendarLessonEditor; keyboard alternative remains available through explicit edit/assign buttons
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js daily dispatch board drag and drop prepares resource assignment and saves only after confirmation
+    status: IMPLEMENTED
