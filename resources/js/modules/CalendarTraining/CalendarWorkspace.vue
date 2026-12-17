@@ -3819,8 +3819,16 @@ button.instructor-mobile-day-open { cursor: pointer; }
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.dispatch-resource-lane:has(.dispatch-lesson[draggable="true"]):hover {
+.dispatch-resource-lane:hover {
   border-color: #94a3b8;
+}
+
+.dispatch-lesson[draggable="true"] {
+  cursor: grab;
+}
+
+.dispatch-lesson[draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .dispatch-summary {
