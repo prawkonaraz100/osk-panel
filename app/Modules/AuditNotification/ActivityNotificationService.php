@@ -210,8 +210,8 @@ final class ActivityNotificationService
                                         $event->selectRaw('1')
                                             ->from('domain_events as finance_event')
                                             ->join('student_charges as finance_charge', function ($join): void {
-                                                $join->on('finance_charge.id', '=', 'finance_event.aggregate_id')
-                                                    ->on('finance_charge.organization_id', '=', 'finance_event.organization_id');
+                                                $join->on('finance_charge.organization_id', '=', 'finance_event.organization_id')
+                                                    ->whereRaw('finance_charge.id::text = finance_event.aggregate_id');
                                             })
                                             ->whereColumn('finance_event.id', 'notifications.source_event_id')
                                             ->whereColumn('finance_event.organization_id', 'notifications.organization_id')
@@ -227,8 +227,8 @@ final class ActivityNotificationService
                                         $event->selectRaw('1')
                                             ->from('domain_events as finance_event')
                                             ->join('student_charges as finance_charge', function ($join): void {
-                                                $join->on('finance_charge.id', '=', 'finance_event.aggregate_id')
-                                                    ->on('finance_charge.organization_id', '=', 'finance_event.organization_id');
+                                                $join->on('finance_charge.organization_id', '=', 'finance_event.organization_id')
+                                                    ->whereRaw('finance_charge.id::text = finance_event.aggregate_id');
                                             })
                                             ->whereColumn('finance_event.id', 'notifications.source_event_id')
                                             ->whereColumn('finance_event.organization_id', 'notifications.organization_id')
