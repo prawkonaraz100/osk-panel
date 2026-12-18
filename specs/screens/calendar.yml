@@ -11,6 +11,18 @@ screen:
   own_event_lifecycle_policy: docs/50-own-calendar-event-lifecycle.md
   important_dates_doc: docs/51-calendar-important-dates.md
 
+event_color_legend:
+  placement: calendar_sidebar_after_event_type_filters
+  accessible_name: Legenda kolorów wpisów kalendarza
+  source_classes: same_as_event_type_filter_and_calendar_chips
+  entries:
+    general_event: Wydarzenie ogólne
+    driving_lesson: Jazda praktyczna
+    group_theory_session: Sesja teorii grupowej
+    important_date: Ważna data
+  semantics: color_identifies_event_type_not_status_or_resource_availability
+  no_behavior_or_api_change: true
+
 event_type_filters:
   control: checkbox
   confirmed_options:
