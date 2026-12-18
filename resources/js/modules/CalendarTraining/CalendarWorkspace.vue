@@ -3842,7 +3842,7 @@ function handleError(caught: unknown): void {
             <button
               class="button primary"
               type="submit"
-              :disabled="saving || courseLoading || (form.event_type === 'driving_lesson' && (Boolean(form.student_id) && !form.course_enrollment_id || resourceAvailabilityPreview.blocked))"
+              :disabled="saving || courseLoading || (form.event_type === 'driving_lesson' && (Boolean(form.student_id) && !form.course_enrollment_id || (resourceAvailabilityPreview.blocked || resourceAvailabilityPreview.state === 'loading')))"
             >
               {{ saving ? 'Zapisywanie…' : 'Zapisz' }}
             </button>
