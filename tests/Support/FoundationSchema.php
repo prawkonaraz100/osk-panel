@@ -254,7 +254,6 @@ final class FoundationSchema
         }
 
         CalendarWaitlistSchema::ensureMigrated();
-        self::ensureGroupTheoryMigrated();
 
         // Focused feature suites may build actors without calling reset().
         // The reference seeder is idempotent: immutable audit revisions are
@@ -432,10 +431,45 @@ final class FoundationSchema
     {
         self::ensureMigrated();
         self::ensurePrivacyMigrated();
+        self::ensureGroupTheoryMigrated();
+
+        // Calendar claim final-state constraint triggers intentionally validate
+        // every intermediate DELETE. Reset the isolated synthetic test schema
+        // with one TRUNCATE across the complete calendar ownership graph so
+        // the production write-fences remain enabled and no partial claim set
+        // is ever observable to those guards.
+        $calendarResetTables = [
+            'calendar_resource_claims',
+            'calendar_event_lifecycle_events',
+            'calendar_events',
+            'availability_slot_lifecycle_events',
+            'availability_slots',
+            'training_session_calendar_details',
+            'training_sessions',
+            'group_training_attendance_events',
+            'group_training_session_participants',
+            'group_training_sessions',
+            'training_hour_ledger_entries',
+        ];
+        $calendarResetTables = array_values(array_filter(
+            $calendarResetTables,
+            static fn (string $table): bool => Schema::hasTable($table),
+        ));
+        if ($calendarResetTables !== []) {
+            DB::statement('TRUNCATE TABLE '.implode(', ', array_map(
+                static fn (string $table): string => DB::getQueryGrammar()->wrapTable($table),
+                $calendarResetTables,
+            )));
+        }
+
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
         foreach (self::TABLES as $table) {
+            if (in_array($table, $calendarResetTables, true)) {
+                continue;
+            }
+
             if (! Schema::hasTable($table)) {
                 continue;
             }
@@ -443,7 +477,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'group_training_attendance_events'], true)) {
+            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events'], true)) {
                 DB::table($table)->truncate();
 
                 continue;
