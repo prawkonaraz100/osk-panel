@@ -4022,3 +4022,114 @@ test.describe('A17 resource availability comparison uses the OSK timezone', () =
   })
 })
 
+test.describe('A17 proposal resource-combination matrix uses the OSK timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('all instructor–vehicle previews preserve Los Angeles local day and candidate times', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-proposal-combination-timezone')
+    const secondInstructor = await createInstructor(page, fixture.location, 'a17-proposal-combination-timezone-second')
+    const secondVehicle = await createVehicle(page, fixture.location, 'WZ 67890')
+
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // In Auckland this instant is already the following local date; in Los Angeles it is 10:00 on Sep 15.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    await page.goto('/kalendarz')
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const availability = page.getByTestId('availability-panel')
+    await availability.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+    const template = page.getByTestId('weekly-template-editor')
+    for (const instructorId of [fixture.instructor.id, secondInstructor.id]) {
+      await template.getByLabel('Instruktor grafiku').selectOption(instructorId)
+      await template.getByRole('button', { name: 'Dodaj przedział' }).click()
+      const interval = template.getByTestId('weekly-interval')
+      await interval.getByLabel('Dzień tygodnia').selectOption('2')
+      await interval.getByLabel('Od', { exact: true }).fill('09:00')
+      await interval.getByLabel('Do', { exact: true }).fill('11:00')
+      const saved = responseFor(page, '/api/v1/instructors/' + instructorId + '/weekly-template', 'PUT')
+      await template.getByRole('button', { name: 'Zapisz grafik' }).click()
+      expect((await saved).status()).toBe(200)
+    }
+
+    const generator = page.getByTestId('driving-schedule-proposals')
+    const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+    await generator.getByLabel('Kursant').selectOption(fixture.studentId)
+    expect((await coursesLoaded).status()).toBe(200)
+    await generator.getByLabel('Aktywny kurs').selectOption(fixture.courseId)
+    await generator.getByLabel('Od dnia').fill('2026-09-15')
+    await generator.getByLabel('Do dnia').fill('2026-09-15')
+    await generator.getByLabel('Czas jazdy (min)').fill('60')
+    await generator.getByLabel('Krok propozycji (min)').fill('60')
+    await generator.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+    await generator.getByLabel('Porównaj dostępność kilku instruktorów').check()
+    const picker = generator.getByTestId('proposal-instructor-picker')
+    await picker.getByLabel('Jan Instruktor').first().check()
+    await picker.getByLabel('Jan Instruktor').nth(1).check()
+    const vehiclePicker = picker.getByTestId('proposal-vehicle-picker')
+    await vehiclePicker.locator('input[type="checkbox"]').nth(0).check()
+    await vehiclePicker.locator('input[type="checkbox"]').nth(1).check()
+
+    const previewResponses = []
+    const capture = response => {
+      if (response.url().includes('/api/v1/calendar/driving-schedule-proposals/preview') && response.request().method() === 'POST') {
+        previewResponses.push(response)
+      }
+    }
+    page.on('response', capture)
+    await picker.getByRole('button', { name: 'Porównaj kombinacje zasobów' }).click()
+    const results = generator.getByTestId('proposal-instructor-comparison')
+    await expect(results.locator('.comparison-result')).toHaveCount(4)
+    await expect.poll(() => previewResponses.length).toBe(4)
+    page.off('response', capture)
+
+    const previews = await Promise.all(previewResponses.map(async response => ({
+      request: response.request().postDataJSON(),
+      status: response.status(),
+      body: await response.json(),
+    })))
+    expect(previews.every(item => item.status === 200)).toBeTruthy()
+    expect(previews.every(item => item.request.from === '2026-09-15' && item.request.to === '2026-09-15')).toBeTruthy()
+    expect(new Set(previews.map(item => item.request.instructor_id + ':' + item.request.vehicle_id)).size).toBe(4)
+    expect(previews.every(item => item.body.available_count === 2 && item.body.conflict_count === 0)).toBeTruthy()
+    const expectedInstants = ['2026-09-15T16:00:00.000Z', '2026-09-15T17:00:00.000Z']
+    for (const preview of previews) {
+      expect(preview.body.candidates.map(item => new Date(item.starts_at).toISOString())).toEqual(expectedInstants)
+    }
+    expect((await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')).toHaveLength(0)
+
+    const chosen = results.locator('[data-instructor-id="' + secondInstructor.id + '"][data-vehicle-id="' + secondVehicle.id + '"]')
+    await chosen.getByRole('button', { name: 'Użyj tej kombinacji' }).click()
+    await expect(generator.getByTestId('proposal-instructor-select')).toHaveValue(secondInstructor.id)
+    await expect(generator.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(secondVehicle.id)
+    const candidates = generator.locator('.candidate-list li')
+    await expect(candidates).toHaveCount(2)
+    await expect(candidates.nth(0)).toContainText('09:00')
+    await expect(candidates.nth(1)).toContainText('10:00')
+    await expect(candidates).not.toContainText('04:00')
+    await expect(candidates).not.toContainText('05:00')
+
+    const acceptedRequest = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/accept', 'POST')
+    await generator.getByRole('button', { name: 'Akceptuj i zapisz wybrane' }).click()
+    const accepted = await acceptedRequest
+    expect(accepted.status()).toBe(201)
+    expect(await accepted.json()).toMatchObject({ created_count: 2 })
+    const events = (await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')
+    expect(events).toHaveLength(2)
+    expect(events.every(item => item.instructor_id === secondInstructor.id && item.vehicle_id === secondVehicle.id)).toBeTruthy()
+    expect(events.map(item => new Date(item.starts_at).toISOString()).sort()).toEqual(expectedInstants)
+    console.log('CALENDAR_A17_PROPOSAL_COMBINATION_TIMEZONE_PASS: four instructor-vehicle previews preserve the OSK local day and wall times outside the OSK timezone')
+  })
+})
+
