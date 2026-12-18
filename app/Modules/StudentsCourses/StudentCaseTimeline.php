@@ -51,24 +51,38 @@ final class StudentCaseTimeline
                 $course->cancelled_at !== null => 'cancelled',
                 default => 'active',
             };
+            $trainingLifecycleVisible = true;
             try {
-                // Course lifecycle history belongs to the training department and must
-                // obey the same independent, current permission and target scope.
+                // Stage/lifecycle history is training data; instructor assignment is
+                // course ownership metadata already covered by courses.view. Keep the
+                // two projections independent so a training grant is not required to
+                // understand who owns the course, while training details stay hidden.
                 $this->trainingScope->requireCourseProjectionTarget($sessionId, 'training_sessions.view', $courseId);
-                foreach (DB::table('course_enrollment_lifecycle_events')->where('organization_id', $organization)
-                    ->where('course_enrollment_id', $courseId)->get() as $event) {
-                    $payload = json_decode((string) $event->event_payload_redacted, true);
-                    $entry = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
+            } catch (AuthorizationException|ResourceDomainException) {
+                $trainingLifecycleVisible = false;
+            }
+            foreach (DB::table('course_enrollment_lifecycle_events')->where('organization_id', $organization)
+                ->where('course_enrollment_id', $courseId)->get() as $event) {
+                $payload = json_decode((string) $event->event_payload_redacted, true);
+                $instructorChange = is_array($payload) && isset($payload['instructor_to']);
+                if (! $instructorChange && ! $trainingLifecycleVisible) {
+                    continue;
+                }
+                // Do not leak stage/state/reason fields from a mixed lifecycle row
+                // when only the instructor-assignment projection is authorized.
+                $entry = $instructorChange && ! $trainingLifecycleVisible
+                    ? $this->event('training', $event->id, $event->occurred_at, $event->event_type,
+                        null, null, $event->actor_user_id)
+                    : $this->event('training', $event->id, $event->occurred_at, $event->event_type,
                         $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
                         $event->from_lifecycle_state, $event->to_lifecycle_state);
-                    if (isset($payload['instructor_to'])) {
-                        $entry['assignment_from'] = isset($payload['instructor_from']) ? ($staff['profiles'][$payload['instructor_from']] ?? 'restricted') : null;
-                        $entry['assignment_to'] = $staff['profiles'][$payload['instructor_to']] ?? 'restricted';
-                    }
-                    $events[] = $entry;
+                if ($instructorChange) {
+                    $from = $payload['instructor_from'] ?? null;
+                    $to = $payload['instructor_to'];
+                    $entry['assignment_from'] = is_string($from) ? ($staff['profiles'][$from] ?? 'restricted') : null;
+                    $entry['assignment_to'] = $staff['profiles'][$to] ?? 'restricted';
                 }
-            } catch (AuthorizationException|ResourceDomainException) {
-                // Student/course visibility does not grant training lifecycle history.
+                $events[] = $entry;
             }
             try {
                 $visibility = $this->scope->visibility($sessionId, 'formal_documents.view');
