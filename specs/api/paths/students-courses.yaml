@@ -3,7 +3,7 @@ paths:
     get:
       tags: [Students]
       operationId: studentsList
-      description: With course_progress=true return active courses (or interrupted only when explicitly selected) instead of student previews, paginated by course (maximum 10). Requires intersecting students.view, courses.view, exams.view and full training_sessions.view for each student. Uses category, training_stage, location_id, lead_instructor_id and without_next_lesson filters.
+      description: With course_progress=true return active courses (or interrupted only when explicitly selected) instead of student previews, paginated by course (maximum 10). Requires intersecting students.view, courses.view, exams.view and full training_sessions.view for each student. Uses category, training_stage, location_id, lead_instructor_id and without_next_lesson filters. Each course row includes its current version for optimistic updates through the existing course PATCH operation; bulk instructor assignment requires the existing courses.edit permission per course.
       x-requirement-id: students.list
       x-permission: students.view
       parameters:
@@ -59,9 +59,10 @@ paths:
                       anyOf:
                         - { $ref: '../openapi-components-v1.yaml#/components/schemas/StudentPreview' }
                         - type: object
-                          required: [course_id, student_id, student_name, category, stage, location_id, lead_instructor_id, started_at, interrupted_at, unfinished_count, oldest_unfinished_end, unfinished_instructor_id, last_attendance, next_lesson, theory_attempts, practical_attempts, hours]
+                          required: [course_id, version, student_id, student_name, category, stage, location_id, lead_instructor_id, started_at, interrupted_at, unfinished_count, oldest_unfinished_end, unfinished_instructor_id, last_attendance, next_lesson, theory_attempts, practical_attempts, hours]
                           properties:
                             course_id: { type: string, format: uuid }
+                            version: { type: integer, minimum: 1 }
                             student_id: { type: string, format: uuid }
                             student_name: { type: string }
                             category: { type: string }
