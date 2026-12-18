@@ -613,7 +613,7 @@ test.describe('organization calendar timezone independent of browser timezone', 
       await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
       await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
       await expect(dialog).toBeVisible()
-      await expect(page.locator('.flash.error')).toContainText('nie istnieje lub występuje dwukrotnie')
+      await expect(page.getByTestId('calendar-form-error')).toContainText('nie istnieje lub występuje dwukrotnie')
       await dialog.getByRole('button', { name: 'Anuluj' }).click()
     }
     expect(rejectedWrites).toEqual([])
@@ -659,7 +659,7 @@ test('overlapping instructor booking is rejected and adjacent lesson is allowed'
   expect(conflict.status()).toBe(409)
   const failure = await conflict.json()
   expect(failure.error.code).toBe('CALENDAR_RESOURCE_CONFLICT')
-  await expect(page.locator('.flash.error')).toContainText(failure.error.message)
+  await expect(page.getByTestId('calendar-form-error')).toContainText(failure.error.message)
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click()
   await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda kolizyjna' })).toHaveCount(0)
@@ -3536,10 +3536,12 @@ test('daily dispatch board drag and drop prepares resource assignment and saves 
   const vehicleLane = board.locator('[data-resource-kind="vehicle"][data-resource-id="' + fixture.vehicle.id + '"]')
   await expect(unassignedCard).toBeVisible()
   await expect(vehicleLane).toBeVisible()
+  const editorLoaded = responseFor(page, '/api/v1/calendar/driving-lessons/' + lesson.id)
   await unassignedCard.dragTo(vehicleLane, { steps: 8 })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
+  expect((await editorLoaded).status()).toBe(200)
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
   await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({
