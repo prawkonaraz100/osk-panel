@@ -3,8 +3,8 @@
 namespace App\Modules\StudentsCourses;
 
 use App\Modules\CalendarTraining\TrainingSessionScopeAuthorizer;
-use App\Modules\InternalExams\InternalExamScopeAuthorizer;
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\InternalExams\InternalExamScopeAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceScopeAuthorizer;
 use Carbon\CarbonImmutable;
