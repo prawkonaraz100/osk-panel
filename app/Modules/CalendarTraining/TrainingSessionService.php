@@ -102,7 +102,7 @@ final class TrainingSessionService
         ?string $vehicleId,
         string $startsAt,
     ): array {
-        $lessonDate = CarbonImmutable::parse($startsAt)->toDateString();
+        $lessonDate = CarbonImmutable::parse($startsAt)->setTimezone('Europe/Warsaw')->toDateString();
         $warningThrough = CarbonImmutable::parse($lessonDate)->addDays(30)->toDateString();
         $documents = [];
 
@@ -110,13 +110,14 @@ final class TrainingSessionService
             ->where('organization_id', $organizationId)
             ->where('staff_profile_id', $instructorId)
             ->whereNull('superseded_at')
+            ->whereNotNull('valid_until')
             ->whereIn('document_type', ['card_or_authorization', 'medical_exam', 'psychological_exam'])
             ->get(['document_type', 'valid_until']);
         foreach ($staffDocuments as $document) {
             $documents[] = [
                 'resource' => 'instructor',
                 'document_type' => (string) $document->document_type,
-                'valid_until' => $document->valid_until === null ? null : (string) $document->valid_until,
+                'valid_until' => (string) $document->valid_until,
             ];
         }
 
@@ -125,6 +126,7 @@ final class TrainingSessionService
                 ->where('organization_id', $organizationId)
                 ->where('vehicle_id', $vehicleId)
                 ->whereNull('superseded_at')
+                ->whereNotNull('valid_until')
                 ->whereIn('document_type', ['technical_inspection', 'oc_insurance'])
                 ->get(['document_type', 'valid_until']);
             foreach ($vehicleDocuments as $document) {
