@@ -50,6 +50,17 @@ use Illuminate\Support\Str;
  *     withdrawn_at: mixed,
  *     driving_category_id: mixed
  * }
+ * @phpstan-type LearnerBookingHistoryRow object{
+ *     request_id: mixed,
+ *     sequence: mixed,
+ *     from_status: mixed,
+ *     to_status: mixed,
+ *     request_version_before: mixed,
+ *     request_version_after: mixed,
+ *     actor_kind: mixed,
+ *     reason: mixed,
+ *     occurred_at: mixed
+ * }
  * @phpstan-type LearnerBookingAccountRow object{auth_login_identifier_id: mixed}
  * @phpstan-type LearnerBookingMembership array{organization_id: string, id: string, user_id: string}
  * @phpstan-type LearnerBookingCommandResult array{status: int, resource_type: string, resource_id: string, body: array<string, mixed>}
@@ -295,6 +306,7 @@ final class LearnerBookingRequestService
             $statusCounts[$state] = (int) ($counts->get($state)->aggregate ?? 0);
         }
         $requestIds = $rows->pluck('id')->map(static fn ($id): string => (string) $id)->all();
+        /** @var Collection<string, Collection<int, LearnerBookingHistoryRow>> $history */
         $history = $requestIds === []
             ? collect()
             : DB::table('learner_booking_request_events')
@@ -793,7 +805,7 @@ final class LearnerBookingRequestService
      * learner personal data are deliberately excluded from this history.
      *
      * @param  LearnerBookingRequestRow  $row
-     * @param  Collection<int, object>  $history
+     * @param  Collection<int, LearnerBookingHistoryRow>  $history
      * @return array<string, mixed>
      */
     private function presentForOffice(object $row, Collection $history): array
