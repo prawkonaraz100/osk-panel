@@ -3775,3 +3775,64 @@ test('vehicle week planner surfaces document expiry warnings without blocking sc
   await createAction.click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
+
+
+test.describe('A17 recurring driving series preserves OSK wall time across DST', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('the Warsaw recurring-series form keeps 10:00 through the autumn offset change', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-recurring-series-dst')
+    await page.getByTestId('open-recurring-series').click()
+    const dialog = page.getByRole('dialog', { name: 'Cykliczne jazdy kursanta' })
+    const studentSelect = dialog.getByTestId('recurring-series-student')
+    const courseSelect = dialog.getByLabel('Kurs', { exact: true })
+    const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+    await studentSelect.selectOption(fixture.studentId)
+    expect((await coursesLoaded).status()).toBe(200)
+    await expect(courseSelect).toBeEnabled()
+    await courseSelect.selectOption(fixture.courseId)
+    await dialog.getByLabel('Instruktor').selectOption(fixture.instructor.id)
+    await dialog.getByLabel('Data pierwszej jazdy').fill('2026-10-23')
+    await dialog.getByLabel('Godzina rozpoczęcia').fill('10:00')
+    await dialog.getByLabel('Czas trwania (min)').fill('60')
+    await dialog.getByLabel('Liczba tygodni').fill('3')
+    await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+    await dialog.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+
+    const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
+    await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
+    const response = await pending
+    expect(response.status()).toBe(201)
+    const body = await response.json()
+    expect(body.weeks).toBe(3)
+    expect(body.created.map(item => new Date(item.starts_at).toISOString())).toEqual([
+      '2026-10-23T08:00:00.000Z',
+      '2026-10-30T09:00:00.000Z',
+      '2026-11-06T09:00:00.000Z',
+    ])
+    expect(body.created.map(item => new Date(item.ends_at).toISOString())).toEqual([
+      '2026-10-23T09:00:00.000Z',
+      '2026-10-30T10:00:00.000Z',
+      '2026-11-06T10:00:00.000Z',
+    ])
+    const localStarts = body.created.map(item => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(item.starts_at)).replace(' ', 'T'))
+    expect(localStarts).toEqual([
+      '2026-10-23T10:00',
+      '2026-10-30T10:00',
+      '2026-11-06T10:00',
+    ])
+    expect(body.created.every(item => item.course_enrollment_id === fixture.courseId
+      && item.instructor_id === fixture.instructor.id
+      && item.vehicle_id === fixture.vehicle.id
+      && item.location_id === fixture.location.id)).toBeTruthy()
+    await expect(dialog).toHaveCount(0)
+  })
+})
