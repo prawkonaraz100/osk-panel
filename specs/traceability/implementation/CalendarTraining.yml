@@ -533,5 +533,5 @@ changed_scope:
     permission: existing dedicated learner identity and course ownership; office approval remains existing learner_booking_requests.review grant; no new grants
     ui: LearnerBookingWorkspace sections for available slots, booking requests, bookings and upcoming formal lessons
     acceptance_test: Chromium Pacific/Auckland with OSK America/Los_Angeles asserts API and rendered local labels for upcoming lessons, offers, pending/approved requests and booking history
-    status: IMPLEMENTED
+    status: IN_PROGRESS
     status: IMPLEMENTED
