@@ -15,7 +15,8 @@ import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
-import { formatVehicleDocumentWarning, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
+import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
+import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
 type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'group_theory_session' | 'important_date'
@@ -63,6 +64,9 @@ type StaffResource = {
   first_name: string
   last_name: string
   email: string
+  card_valid_until: string | null
+  medical_exam_valid_until: string | null
+  psychological_exam_valid_until: string | null
   archived_at: string | null
 }
 
@@ -451,6 +455,24 @@ const activeVehicles = computed(() => vehicles.value.filter((item) => !item.arch
 const activeLocations = computed(() => locations.value.filter((item) => !item.archived_at))
 const activeStudents = computed(() => students.value.filter((item) => !item.archived_at))
 
+function staffDocumentWarnings(item: StaffResource): ResourceDocumentWarning[] {
+  return summarizeStaffDocumentReadiness(item, organizationLocalDate.value)
+}
+
+function vehicleDocumentWarnings(item: VehicleResource): ResourceDocumentWarning[] {
+  return summarizeVehicleDocumentReadiness(item, organizationLocalDate.value)
+}
+
+function resourceWarningTitle(warnings: ResourceDocumentWarning[]): string {
+  return warnings.map(formatResourceDocumentWarning).join(' · ')
+}
+
+function resourceWarningClass(warnings: ResourceDocumentWarning[]): string {
+  if (warnings.some((warning) => warning.status === 'expired')) return 'expired'
+  if (warnings.some((warning) => warning.status === 'unknown')) return 'unknown'
+  return 'expiring'
+}
+
 const staffMap = computed(() => new Map(staff.value.map((item) => [item.id, `${item.first_name} ${item.last_name}`])))
 const vehicleMap = computed(() => new Map(vehicles.value.map((item) => [item.id, `${item.make} ${item.model} · ${formatRegistrationNumber(item.registration_number)}`])))
 const locationMap = computed(() => new Map(locations.value.map((item) => [item.id, item.name])))
@@ -598,7 +620,12 @@ const instructorWeekColumns = computed(() =>
         items: filteredEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(person.id, day.key)) ?? [],
       }))
       const workloadItems = weekDays.value.flatMap((day) => allEventIndexes.value.byDate.get(day.key) ?? []).filter((item) => item.instructor_id === person.id)
-      return { ...person, days, workload: summarizeResourceWeek(workloadItems) }
+      return {
+        ...person,
+        days,
+        workload: summarizeResourceWeek(workloadItems),
+        documentWarnings: staffDocumentWarnings(person),
+      }
     }),
 )
 
@@ -1834,6 +1861,14 @@ function handleError(caught: unknown): void {
               @change="toggleSelection('staff', item.id)"
             >
             <span>{{ item.first_name }} {{ item.last_name }}</span>
+            <span
+              v-if="staffDocumentWarnings(item).length"
+              class="resource-warning-indicator"
+              :class="resourceWarningClass(staffDocumentWarnings(item))"
+              :title="resourceWarningTitle(staffDocumentWarnings(item))"
+              :aria-label="resourceWarningTitle(staffDocumentWarnings(item))"
+              data-testid="staff-document-warning-indicator"
+            >!</span>
           </label>
           <p
             v-if="activeStaff.length === 0"
@@ -1874,6 +1909,14 @@ function handleError(caught: unknown): void {
             >
             <span>{{ item.make }} {{ item.model }}</span>
             <small>{{ item.registration_number }}</small>
+            <span
+              v-if="vehicleDocumentWarnings(item).length"
+              class="resource-warning-indicator"
+              :class="resourceWarningClass(vehicleDocumentWarnings(item))"
+              :title="resourceWarningTitle(vehicleDocumentWarnings(item))"
+              :aria-label="resourceWarningTitle(vehicleDocumentWarnings(item))"
+              data-testid="vehicle-document-warning-indicator"
+            >!</span>
           </label>
           <p
             v-if="activeVehicles.length === 0"
@@ -1881,6 +1924,21 @@ function handleError(caught: unknown): void {
           >
             Brak dostępnych pojazdów.
           </p>
+        </section>
+
+        <section
+          class="filter-section resource-document-legend"
+          aria-label="Legenda ważności dokumentów zasobów"
+          data-testid="resource-document-legend"
+        >
+          <h2>Ważność dokumentów</h2>
+          <p>Ostrzeżenia wynikają z dat zapisanych przy pracowniku lub pojeździe i są liczone według daty lokalnej OSK.</p>
+          <ul>
+            <li><span class="resource-warning-indicator expired">!</span> Dokument wygasł</li>
+            <li><span class="resource-warning-indicator expiring">!</span> Dokument wygasa w ciągu 30 dni</li>
+            <li><span class="resource-warning-indicator unknown">!</span> Nieprawidłowa data źródłowa</li>
+          </ul>
+          <small>To informacja dla biura. Ostateczna walidacja możliwości zapisania jazdy pozostaje po stronie serwera.</small>
         </section>
 
         <section class="filter-section">
@@ -3177,6 +3235,13 @@ function handleError(caught: unknown): void {
                 data-testid="instructor-week-workload"
               >
                 Jazdy: {{ person.workload.total }} · zaplanowane: {{ person.workload.planned }} · zakończone: {{ person.workload.completed }} · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}
+              </small>
+              <small
+                v-if="person.documentWarnings.length"
+                class="resource-document-warning"
+                data-testid="staff-document-warning"
+              >
+                {{ person.documentWarnings.map(formatStaffDocumentWarning).join(' · ') }}
               </small>
             </header>
             <InstructorAvailabilityOverlay
@@ -4536,6 +4601,59 @@ button.instructor-mobile-day-open { cursor: pointer; }
   font-weight: 700;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.resource-warning-indicator {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.resource-warning-indicator.expired {
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.resource-warning-indicator.expiring {
+  color: #92400e;
+  background: #fffbeb;
+}
+
+.resource-warning-indicator.unknown {
+  color: #475569;
+  background: #f1f5f9;
+}
+
+.resource-document-legend p,
+.resource-document-legend small {
+  display: block;
+  margin: 7px 0;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.resource-document-legend ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resource-document-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #475569;
+  font-size: 11px;
 }
 
 .instructor-week-day {
