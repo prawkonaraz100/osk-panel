@@ -205,7 +205,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/calendar/driving-lessons', $payload);
         $write->assertStatus(409);
-        $this->assertStringContainsString('Badanie lekarskie', (string) $write->json('message'));
+        $this->assertStringContainsString('Badanie lekarskie', $write->getContent());
         $this->assertSame($before, DB::table('training_sessions')->count());
     }
 
