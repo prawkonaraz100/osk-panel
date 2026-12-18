@@ -163,3 +163,14 @@ Test Chromium działa w `Pacific/Auckland`, a syntetyczna organizacja CI w `Amer
 - test nie publikuje oferty kursantom, nie tworzy rezerwacji i nie wywołuje PKK/PWPW.
 
 Jest to kolejny automatyczny dowód kodowy A17 dla panelu dostępności biura. Nie zamyka A17 ani nie zastępuje niezależnego odbioru operatora. CRM pozostaje **NIE WYDAWAĆ**, a A21 `BLOCKED_EXTERNAL_EVIDENCE`.
+
+
+## A17 — ważność dokumentów pojazdu według daty cywilnej OSK (nowy dowód)
+
+Test Chromium działa w `Pacific/Auckland`, a organizacja syntetyczna w `America/Los_Angeles`. Przy kontrolowanym `2026-09-15T17:00:00Z` data przeglądarki jest już 16 września, podczas gdy lokalna data OSK to 15 września. Test dodaje daty ważności dokumentów pojazdu i potwierdza, że:
+- badanie techniczne ważne do 15 września jest oznaczone jako „wygasa dziś”, a nie „wygasło”;
+- OC ważne do 15 października mieści się w inkluzywnym limicie 30 dni;
+- AC ważne do 16 października nie generuje ostrzeżenia;
+- legenda jawnie wskazuje datę lokalną OSK, a ostrzeżenia pozostają informacyjne.
+
+Jest to nowy test regresji granic daty cywilnej dla projekcji ważności dokumentów pojazdu. Nie zmienia walidacji zapisu jazd, uprawnień, danych produkcyjnych ani ustawień realnych OSK. Nie zamyka A17 i nie zastępuje niezależnego odbioru operatora; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`, a CRM **NIE WYDAWAĆ**.
