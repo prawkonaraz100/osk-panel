@@ -192,8 +192,19 @@ paths:
               schema:
                 type: object
                 required: [items]
+                required: [items, counts]
                 properties:
                   items: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingRequest' } }
+                  counts:
+                    type: object
+                    required: [pending, approved, rejected, withdrawn, conflict, total]
+                    properties:
+                      pending: { type: integer, minimum: 0 }
+                      approved: { type: integer, minimum: 0 }
+                      rejected: { type: integer, minimum: 0 }
+                      withdrawn: { type: integer, minimum: 0 }
+                      conflict: { type: integer, minimum: 0 }
+                      total: { type: integer, minimum: 0 }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /learner/courses/{courseId}/slots/{slotId}/booking-requests:
     post:

@@ -210,15 +210,33 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await ownerReviewLogin).status()).toBe(200)
   const queue = await page.request.get('/api/v1/calendar/learner-booking-requests?status=pending')
   expect(queue.status()).toBe(200)
-  expect(await queue.json()).toMatchObject({ items: [{ id: request.id, status: 'pending', version: 1 }] })
-
-  const approvePath = '/api/v1/calendar/learner-booking-requests/' + request.id + '/approve'
-  const officeCsrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
-  const approvedResponse = await page.request.post(approvePath, {
-    headers: { 'X-CSRF-TOKEN': officeCsrfToken, 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+  expect(await queue.json()).toMatchObject({
+    counts: { pending: 1, approved: 0, rejected: 0, withdrawn: 0, conflict: 0, total: 1 },
+    items: [{ id: request.id, status: 'pending', version: 1, history: [{ sequence: 1, from_status: null, to_status: 'pending', actor_kind: 'learner', version_after: 1 }] }],
   })
-  expect(approvedResponse.status()).toBe(200)
-  expect(await approvedResponse.json()).toMatchObject({ id: request.id, status: 'approved', version: 2 })
+  const allQueue = await page.request.get('/api/v1/calendar/learner-booking-requests?status=all')
+  expect(allQueue.status()).toBe(200)
+  expect((await allQueue.json()).items).toHaveLength(1)
+
+  await page.goto('/kalendarz')
+  const officePanel = page.getByTestId('office-booking-request-panel')
+  await expect(officePanel).toBeVisible()
+  await expect(officePanel.getByLabel('Status wniosków')).toHaveValue('pending')
+  const requestCard = officePanel.getByTestId('office-booking-request-' + request.id)
+  await expect(requestCard.getByText('Historia wniosku (1)')).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  const approvedResponse = responseFor(page, '/api/v1/calendar/learner-booking-requests/' + request.id + '/approve', 'POST')
+  await requestCard.getByRole('button', { name: 'Zatwierdź i zarezerwuj' }).click()
+  expect((await approvedResponse).status()).toBe(200)
+  await expect(requestCard).toHaveCount(0)
+  await officePanel.getByLabel('Status wniosków').selectOption('approved')
+  const approvedCard = officePanel.getByTestId('office-booking-request-' + request.id)
+  await expect(approvedCard).toBeVisible()
+  await expect(approvedCard.getByText('Historia wniosku (2)')).toBeVisible()
+  await expect(approvedCard).toContainText('Biuro OSK')
+  const approvedQueue = await page.request.get('/api/v1/calendar/learner-booking-requests?status=approved')
+  expect(approvedQueue.status()).toBe(200)
+  expect(await approvedQueue.json()).toMatchObject({ counts: { pending: 0, approved: 1, total: 1 }, items: [{ id: request.id, status: 'approved', version: 2, history: [{ sequence: 1 }, { sequence: 2, from_status: 'pending', to_status: 'approved', actor_kind: 'organization_membership', version_after: 2 }] }] })
 
   await page.goto('/login?return_url=%2Fmoje-jazdy')
   await page.getByLabel('Login lub e-mail').fill(fixture.login)

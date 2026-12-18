@@ -269,13 +269,13 @@ changed_scope:
     acceptance_test: Tests\\Feature\\CalendarEventCoreTest::test_calendar_list_requires_paired_dates_and_caps_requested_window_at_93_days and Browser resources-calendar.spec.js calendar empty state and role views are keyboard operable on mobile + calendar mobile agenda, keyboard period navigation and retryable loading errors
     status: IMPLEMENTED
 
-  - evidence: specs/database/learner-booking-requests-migration-extension.yml
-    requirement: dedicated learners can submit and withdraw course-scoped requests for exact published slots without reserving resources; office review is explicitly default-deny and all transitions retain immutable tenant-scoped history
+  - evidence: specs/database/learner-booking-requests-migration-extension.yml + docs/244-learner-booking-office-approval.md
+    requirement: dedicated learners submit and withdraw course-scoped requests for exact published slots without reserving resources; office reviewers use a tenant-scoped status-filtered queue with counts and immutable decision history; approvals revalidate and book atomically
     domain_data: learner_booking_requests + learner_booking_request_events + learner_slot_publications + availability_slots + course_enrollments
-    api_use_case: learner.booking_request.list/submit/withdraw + learner.booking_request.office_queue/approve/reject
+    api_use_case: learner.booking_request.list/submit/withdraw + learner.booking_request.office_queue(status, counts, history)/approve/reject
     permission: dedicated learner session for learner-owned course requests; learner_booking_requests.review requires explicit organization scope grant and is excluded from automatic role-template grants
-    ui: resources/js/modules/CalendarTraining/LearnerBookingWorkspace.vue and LearnerBookingRequestPanel.vue
-    acceptance_test: pending PostgreSQL and Chromium coverage for submit/withdraw/approve/reject, tenant isolation, stale version and immutable history
+    ui: LearnerBookingWorkspace.vue and LearnerBookingRequestPanel.vue provide request states and office status filters, status counts, decision history and explicit approval confirmation
+    acceptance_test: LearnerBookingScopeCoreTest default-deny and tenant/session scope; learner-booking.spec.js covers learner request, office status counts/filter, immutable event history, explicit UI approval and learner receipt; remaining rejection/withdrawal and concurrency coverage remains in core booking gates
     status: IN_PROGRESS
 
   - evidence: docs/244-learner-booking-office-approval.md
