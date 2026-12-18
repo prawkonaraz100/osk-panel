@@ -2364,18 +2364,31 @@ test('driving lesson form previews overlapping student, instructor, vehicle and 
   await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
   await dialog.getByLabel('Godzina *').fill('10:30')
   await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  const preflightResponses = []
+  page.on('response', response => {
+    if (response.url().endsWith('/api/v1/calendar/driving-lessons/preflight') && response.request().method() === 'POST') {
+      preflightResponses.push(response)
+    }
+  })
   await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await expect(dialog.getByLabel('Kurs *')).toHaveValue(fixture.courseId)
   await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
   await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
   await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
 
   const preview = dialog.getByTestId('calendar-resource-preflight')
-  await expect(preview).toContainText('Wykryto 4 nakładających się zajętości')
+  await expect.poll(() => preflightResponses.length).toBeGreaterThan(0)
+  await expect(preview).toContainText('Serwer wykrył 4 nakładających się zajętości')
   await expect(preview).toContainText('Kursant')
   await expect(preview).toContainText('Instruktor')
   await expect(preview).toContainText('Pojazd')
   await expect(preview).toContainText('Lokalizacja')
-  await expect(preview).toContainText('nie rezerwacja ani gwarancja dostępności')
+  await expect(preview).toContainText('Nie rezerwuje zasobów')
+  const preflight = await preflightResponses[preflightResponses.length - 1]
+  expect(preflight.status()).toBe(200)
+  const preflightBody = await preflight.json()
+  expect(preflightBody.available).toBe(false)
+  expect(preflightBody.conflicts.map(item => item.resource).sort()).toEqual(['instructor', 'location', 'student', 'vehicle'])
   await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeEnabled()
 
   const projection = await getJson(page, '/api/v1/calendar/events')
