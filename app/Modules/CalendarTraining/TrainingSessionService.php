@@ -158,7 +158,7 @@ final class TrainingSessionService
             $resource = $document['resource'];
             $type = $document['document_type'];
             $label = $labels[$type] ?? 'Dokument';
-            $prefix = ($resourceLabels[$resource] ?? 'Zasób').' — '.$label;
+            $prefix = $resourceLabels[$resource].' — '.$label;
             if ($validUntil < $lessonDate) {
                 $blockers[] = [
                     'resource' => $resource,
