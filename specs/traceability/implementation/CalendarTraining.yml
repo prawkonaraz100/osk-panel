@@ -526,6 +526,7 @@ changed_scope:
     permission: existing calendar.view and calendar.manage.organization/own; private feed remains revocable and tenant-bound; no new grants
     ui: existing CalendarWorkspace ICS export and CalendarSubscriptionPanel private-feed controls; no new UI or writes
     acceptance_test: CalendarEventCoreTest::test_ics_export_uses_exact_23_and_25_hour_local_day_windows_and_preserves_repeated_fall_hour_instants + CalendarEventCoreTest::test_private_ics_feed_keeps_both_instants_of_the_repeated_organization_local_hour
+    status: IMPLEMENTED
   - evidence: docs/405-calendar-a17-learner-projections-timezone.md + tests/Browser/learner-booking-fixture.php + tests/Browser/specs/learner-booking.spec.js
     requirement: learner self-service displays upcoming formal practical lessons, published offers, booking requests and durable booking history in the active organization's IANA timezone, independently of the browser/device timezone
     domain_data: existing organizations.timezone, course_enrollments, training_sessions, availability_slots, learner_slot_publications, learner_booking_requests and learner_booking_course_bindings; isolated synthetic browser fixture only
