@@ -153,6 +153,14 @@ changed_scope:
     ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue
     acceptance_test: InternalExamCoreTest and tests/Browser/specs/organization-student-course.spec.js
     status: IMPLEMENTED
+  - evidence: docs/413-crm-bulk-course-instructor-assignment.md + specs/api/paths/students-courses.yaml + specs/screens/students.yml
+    requirement: Bulk assign an active lead instructor to selected courses from the current page of the office progress report, with explicit confirmation and per-course optimistic concurrency
+    domain_data: existing course_enrollments lead_instructor_id and version; active organization staff instructor records
+    api_use_case: existing students.list course_progress version projection + PATCH course-enrollments/{courseId}
+    permission: existing courses.edit per course plus current student/course scope; no new permission or grant
+    ui: resources/js/modules/StudentsCourses/CourseProgressReport.vue with current-page selection, active instructor selector, confirmation, partial result reporting and selection reset
+    acceptance_test: StudentsCoursesCoreTest::test_course_progress_report_exposes_version_for_optimistic_assignment and tests/Browser/specs/organization-student-course.spec.js bulk assignment scenario
+    status: IMPLEMENTED
   - evidence: docs/osk-crm-release-review.md + specs/screens/students.yml
     requirement: Case timeline for an enrolled student or a student waiting for a course
     domain_data: existing course history, converted lead activity, charges and payments, assessment
