@@ -47,7 +47,7 @@ final class OrganizationFinancialReportTest extends TestCase
                 FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
             }
 
-            $url = '/api/v1/organization/financial-report?from=2027-01-01&to=2027-01-31';
+            $url = '/api/v1/organization/financial-report?from=2027-01-01&to=2027-03-31';
             $session = ['auth_session_id' => $actor['session_id']];
             $this->withSession($session)->getJson($url)->assertOk();
             $this->withSession($session)->getJson($url, ['X-Office-Context' => str_repeat('0', 64)])
@@ -84,6 +84,26 @@ final class OrganizationFinancialReportTest extends TestCase
             ], (string) Str::uuid7());
             $finance->reversePayment($actor['session_id'], $student['id'], $reversed['id'], 'Test reversal', (string) Str::uuid7());
 
+            // March's final Warsaw-local day is included; February deliberately stays empty.
+            $finance->recordPayment($actor['session_id'], $student['id'], [
+                'charge_id' => $charge['id'],
+                'amount' => ['amount_minor' => 7000, 'currency' => 'PLN'],
+                'paid_at' => '2027-03-31T23:59:00+02:00',
+            ], (string) Str::uuid7());
+
+            // A cancelled charge is excluded even when its historical payment was reversed first.
+            $cancelledCharge = $finance->createCharge($actor['session_id'], $student['id'], [
+                'title' => 'Anulowana należność',
+                'amount' => ['amount_minor' => 4000, 'currency' => 'PLN'],
+            ], (string) Str::uuid7());
+            $cancelledPayment = $finance->recordPayment($actor['session_id'], $student['id'], [
+                'charge_id' => $cancelledCharge['id'],
+                'amount' => ['amount_minor' => 4000, 'currency' => 'PLN'],
+                'paid_at' => '2027-02-10T12:00:00+01:00',
+            ], (string) Str::uuid7());
+            $finance->reversePayment($actor['session_id'], $student['id'], $cancelledPayment['id'], 'Charge cancellation', (string) Str::uuid7());
+            $finance->cancelCharge($actor['session_id'], $student['id'], $cancelledCharge['id'], 'Cancelled in office', (string) Str::uuid7());
+
             DB::table('organization_expenses')->insert([
                 'id' => (string) Str::uuid7(),
                 'organization_id' => $actor['organization_id'],
@@ -110,23 +130,42 @@ final class OrganizationFinancialReportTest extends TestCase
                 'cancellation_reason' => 'Błędny wpis',
             ]);
 
+            DB::table('organization_expenses')->insert([
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $actor['organization_id'],
+                'category' => 'rent',
+                'description' => 'Czynsz marzec',
+                'amount_minor' => 5000,
+                'currency' => 'PLN',
+                'incurred_on' => '2027-03-01',
+                'created_by_user_id' => $actor['user_id'],
+                'created_at' => now(),
+            ]);
+
             $report = app(OrganizationFinancialReportService::class)->report(
-                $actor['session_id'], '2027-01-01', '2027-01-31',
+                $actor['session_id'], '2027-01-01', '2027-03-31',
             );
 
-            $this->assertSame(30000, $report['received']['amount_minor']);
-            $this->assertSame(12000, $report['expenses']['amount_minor']);
-            $this->assertSame(18000, $report['net_cash_flow']['amount_minor']);
+            $this->assertSame(37000, $report['received']['amount_minor']);
+            $this->assertSame(17000, $report['expenses']['amount_minor']);
+            $this->assertSame(20000, $report['net_cash_flow']['amount_minor']);
             $this->assertSame('Europe/Warsaw', $report['period']['timezone']);
-            $this->assertCount(1, $report['monthly']);
-            $this->assertSame('2027-01', $report['monthly'][0]['month']);
+            $this->assertCount(3, $report['monthly']);
+            $this->assertSame(['2027-01', '2027-02', '2027-03'], array_column($report['monthly'], 'month'));
             $this->assertSame(30000, $report['monthly'][0]['received_minor']);
             $this->assertSame(12000, $report['monthly'][0]['expenses_minor']);
-            $this->assertSame([[
-                'category' => 'fuel',
-                'amount_minor' => 12000,
-                'entries' => 1,
-            ]], $report['expenses_by_category']);
+            $this->assertSame([
+                'month' => '2027-02',
+                'received_minor' => 0,
+                'expenses_minor' => 0,
+                'net_cash_flow_minor' => 0,
+            ], $report['monthly'][1]);
+            $this->assertSame(7000, $report['monthly'][2]['received_minor']);
+            $this->assertSame(5000, $report['monthly'][2]['expenses_minor']);
+            $this->assertSame([
+                ['category' => 'fuel', 'amount_minor' => 12000, 'entries' => 1],
+                ['category' => 'rent', 'amount_minor' => 5000, 'entries' => 1],
+            ], $report['expenses_by_category']);
             $this->assertStringContainsString('not accounting profit', $report['definitions']['net_cash_flow']);
         } finally {
             DB::rollBack();
