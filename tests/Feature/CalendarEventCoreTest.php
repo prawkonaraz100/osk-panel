@@ -664,7 +664,7 @@ final class CalendarEventCoreTest extends TestCase
 
             $this->get('/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11')
                 ->assertOk()
-            ->assertSee('SUMMARY:Teoria grupowa');
+                ->assertSee('SUMMARY:Teoria grupowa');
         });
     }
 
