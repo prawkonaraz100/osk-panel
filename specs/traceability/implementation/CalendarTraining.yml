@@ -545,3 +545,12 @@ changed_scope:
     ui: CalendarWorkspace displays a distinct Sesje teorii filter and read-only event chip with OSK-local time and instructor context; existing group attendance workspace remains the only mutation surface
     acceptance_test: CalendarEventCoreTest::test_calendar_projects_group_theory_sessions_with_existing_group_and_calendar_authorization + Chromium resources-calendar.spec.js group theory calendar projection; PDF and ICS retain the same canonical session identity
     status: IMPLEMENTED
+
+  - evidence: docs/410-calendar-bulk-learner-slot-publication.md + app/Modules/CalendarTraining/LearnerSlotPublicationController.php + app/Modules/CalendarTraining/LearnerSlotPublicationService.php + resources/js/modules/CalendarTraining/AvailabilityPanel.vue
+    requirement: authorized office staff can select 1 to 25 available slot versions, preview all publication preconditions, and publish the selected learner offers as one idempotent all-or-nothing command; a stale or invalid item prevents every publication
+    domain_data: existing availability_slots + learner_slot_publications + calendar_resource_claims; no new persistence or reservation claims
+    api_use_case: POST /api/v1/availability-slots/learner-publications/preview-bulk + POST /api/v1/availability-slots/learner-publications/bulk; each item carries exact slot_version and driving_category_id
+    permission: existing calendar.publish_student_slots plus current tenant/resource scope and existing per-organization learner-booking opt-in; no new grants, role presets or automatic activation
+    ui: AvailabilityPanel explicit multi-selection, bounded batch preview and separate operator-confirmed publication action; existing per-slot publication remains available
+    acceptance_test: LearnerSlotPublicationCoreTest bulk atomicity/idempotency/tenant/default-deny checks + Chromium resources-calendar.spec.js selected-slot preview and publish; no publication side effects before explicit confirmation
+    status: IMPLEMENTED
