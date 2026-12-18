@@ -4810,3 +4810,83 @@ test.describe('A17 instructor absence resolution uses OSK wall time outside the 
     console.log('CALENDAR_A17_ABSENCE_RESOLUTION_TIMEZONE_PASS: Auckland browser preserves Los Angeles absence and lesson wall times')
   })
 })
+
+
+
+test.describe('A17 availability slot publication uses the OSK timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('office availability list and editor preserve Los Angeles local month and wall time', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'a17-availability-publication-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // In Auckland this instant is already Sep 16; the OSK local day is Sep 15.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    const refreshed = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    expect((await refreshed).status()).toBe(200)
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+
+    const panelRequest = page.waitForRequest(request => {
+      const url = new URL(request.url())
+      return url.pathname === '/api/v1/availability-slots' && request.method() === 'GET'
+    })
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const panel = page.getByTestId('availability-panel')
+    await expect(panel).toContainText('America/Los_Angeles')
+    const listRequest = new URL((await panelRequest).url())
+    expect(listRequest.searchParams.get('from')).toBe('2026-09-01T07:00:00.000Z')
+    expect(listRequest.searchParams.get('to')).toBe('2026-10-01T07:00:00.000Z')
+
+    const detail = panel.getByTestId('availability-detail')
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Pojazd terminu').selectOption(fixture.vehicle.id)
+    await detail.getByLabel('Lokalizacja terminu').selectOption(fixture.location.id)
+    await detail.getByLabel('Początek terminu').fill('2026-09-15T10:00')
+    await detail.getByLabel('Koniec terminu').fill('2026-09-15T11:00')
+
+    const created = responseFor(page, '/api/v1/availability-slots', 'POST')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    const createdResponse = await created
+    expect(createdResponse.status()).toBe(201)
+    expect(createdResponse.request().headers()['idempotency-key']).toBeTruthy()
+    const slot = await createdResponse.json()
+    expect(new Date(slot.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
+    expect(new Date(slot.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
+    await expect(detail).toHaveCount(0)
+
+    const slotRow = panel.locator('[data-slot-id="' + slot.id + '"]')
+    const oskLabel = new Intl.DateTimeFormat('pl-PL', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Los_Angeles',
+    }).format(new Date(slot.starts_at))
+    await expect(slotRow).toContainText(oskLabel)
+    await expect(slotRow).toContainText('10:00')
+    await expect(slotRow).not.toContainText('05:00')
+
+    await page.reload()
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const persistedRow = page.getByTestId('availability-panel').locator('[data-slot-id="' + slot.id + '"]')
+    await expect(persistedRow).toBeVisible()
+    await persistedRow.getByRole('button', { name: 'Szczegóły terminu' }).click()
+    const persistedDetail = page.getByTestId('availability-detail')
+    await persistedDetail.getByRole('button', { name: 'Edytuj termin' }).click()
+    await expect(persistedDetail.getByLabel('Początek terminu')).toHaveValue('2026-09-15T10:00')
+    await expect(persistedDetail.getByLabel('Koniec terminu')).toHaveValue('2026-09-15T11:00')
+    expect(providerCalls).toEqual([])
+    console.log('CALENDAR_A17_AVAILABILITY_PUBLICATION_TIMEZONE_PASS: Auckland browser preserves Los Angeles availability month and slot wall time')
+  })
+})
