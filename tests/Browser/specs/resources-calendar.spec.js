@@ -2412,6 +2412,47 @@ test('availability panel filters published slots against live resource claims fo
 })
 
 
+test.describe('A17 waitlist preferences use unambiguous OSK wall time', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('Warsaw DST gap and repeated minute are rejected before a valid post-transition preference is saved', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-waitlist-dst')
+    const panel = page.getByTestId('calendar-waitlist')
+    await expect(panel).toBeVisible()
+    await panel.getByLabel('Kursant').selectOption(fixture.studentId)
+
+    let waitlistPosts = 0
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/v1/calendar/waitlist' && request.method() === 'POST') waitlistPosts += 1
+    })
+
+    await panel.getByLabel('Preferowany termin od').fill('2027-03-28T02:30')
+    await panel.getByLabel('Preferowany termin do').fill('2027-03-28T04:00')
+    await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
+    await expect(panel).toContainText('Wybierz jednoznaczną godzinę w strefie czasowej szkoły.')
+    expect(waitlistPosts).toBe(0)
+
+    await panel.getByLabel('Preferowany termin od').fill('2026-10-25T02:30')
+    await panel.getByLabel('Preferowany termin do').fill('2026-10-25T03:30')
+    await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
+    await expect(panel).toContainText('Wybierz jednoznaczną godzinę w strefie czasowej szkoły.')
+    expect(waitlistPosts).toBe(0)
+
+    await panel.getByLabel('Preferowany termin od').fill('2027-04-04T10:00')
+    await panel.getByLabel('Preferowany termin do').fill('2027-04-04T11:00')
+    const create = responseFor(page, '/api/v1/calendar/waitlist', 'POST')
+    await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
+    const response = await create
+    expect(response.status()).toBe(201)
+    const entry = await response.json()
+    expect(new Date(entry.preferred_from).toISOString()).toBe('2027-04-04T08:00:00.000Z')
+    expect(new Date(entry.preferred_until).toISOString()).toBe('2027-04-04T09:00:00.000Z')
+    expect(waitlistPosts).toBe(1)
+    await expect(panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })).toContainText('Oczekuje')
+  })
+})
+
+
 test('calendar provides a student-centric weekly plan with workload summary', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-student-week')
   await createLesson(page, fixture, 'Jazda kursanta — plan tygodnia', '10:00')
