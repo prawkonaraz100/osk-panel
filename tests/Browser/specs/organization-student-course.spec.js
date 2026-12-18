@@ -750,7 +750,7 @@ test('student course training lifecycle records attendance and credits practical
   await timeline.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
   await expect(timeline).toContainText('Szkolenie · Nieprzypisany · Aktywny')
   await expect(timeline).toContainText('Zaplanuj brakujące jazdy')
-  await expect(timeline).toContainText('Szkolenie · Utworzenie')
+  await expect(timeline).toContainText('Kurs · Utworzenie')
   await expect(timeline).toContainText('Historia sprzedaży niedostępna.')
 })
 
