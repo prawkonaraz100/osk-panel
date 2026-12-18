@@ -113,3 +113,16 @@ Wynik PR #453: Chromium 143/143 PASS; Implementation CI `50245817954` i API Cont
 ## A17 — nakładka grafiku i nieobecności instruktora (PR #454)
 
 Nakładka tygodniowego planera łączy lokalny szablon pracy z absencjami zapisanymi jako instants. Nowy test w `docs/407-calendar-a17-instructor-absence-overlay-timezone.md` uruchamia Chromium `Pacific/Auckland` dla OSK `America/Los_Angeles`, zapisuje absencję wtorek 23:00–środa 01:00 czasu szkoły i sprawdza jej podział na wtorkowe 23:00–24:00 oraz środowe 00:00–01:00. Weryfikuje również kanoniczny zakres UTC 2026-09-16T06:00:00Z–08:00:00Z i lokalny grafik 09:00–12:00. Jest to odrębna projekcja od porównania slotów i generatora propozycji w PR #452–#453. A17 pozostaje otwarte dla pozostałych projekcji i niezależnego odbioru operatora.
+
+
+## A17 — pozostałe projekcje operacyjne w strefie OSK (pakiet #455)
+
+Pakiet przeglądarkowy obejmuje pięć projekcji operacyjnych, których dotychczasowe testy funkcjonalne nie uruchamiały w strefie przeglądarki odmiennej od strefy organizacji. Chromium działa w `Pacific/Auckland`, a organizacja testowa w `America/Los_Angeles`; kontrolowany instant `2026-09-15T17:00:00Z` jest 10:00 we wtorek 15 września w OSK, ale należy już do następnej daty cywilnej Auckland.
+
+- Dyspozytornia: przydzielona jazda 10:00–11:00 i nieprzydzielona jazda 12:00–13:00 są widoczne w odpowiednich pasach dnia OSK; etykieta dostępnościowa nie przesuwa daty na dzień urządzenia.
+- Mobilny plan instruktora: karta jazdy zachowuje datę 15.09.2026 i godzinę 10:00–11:00.
+- Mobilny plan pojazdu: ta sama jazda zachowuje datę i godzinę OSK.
+- Kolejka nieprzydzielonych jazd: lokalny zapis czasu 12:00 pozostaje 12:00 i 15.09.2026, a nie 07:00 dnia urządzenia.
+- PDF planu dnia: parametr cywilnej daty pozostaje 2026-09-15, nagłówek odpowiedzi wskazuje `America/Los_Angeles`, a artefakt zawiera oczekiwany wpis.
+
+Wszystkie rekordy są syntetyczne. Testy nie dodają endpointów, migracji, uprawnień, grantów, automatycznego planowania, zapisów do dostawców ani aktywacji funkcji OSK. Ten pakiet poszerza dowód A17, ale nie jest niezależnym odbiorem operatora i nie zamyka A17. CRM pozostaje **NIE WYDAWAĆ**, A21 `BLOCKED_EXTERNAL_EVIDENCE`.
