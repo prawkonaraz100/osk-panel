@@ -19,3 +19,7 @@ Chromium działa w `Pacific/Auckland`, a syntetyczna organizacja ma `America/Los
 Test używa syntetycznych danych w CI. Nie dodaje endpointów, migracji, uprawnień, grantów ani aktywacji funkcji. Preview pozostaje bez zapisu; zapis następuje dopiero po jawnej akceptacji. Bez SMS/e-mail/push, płatności, płatnych dostawców, produkcji/demo i zmian PKK/PWPW.
 
 A17 pozostaje otwarte dla pozostałych projekcji, pełnego audytu i niezależnego odbioru operatora. CRM pozostaje **NIE WYDAWAĆ**, A21 `BLOCKED_EXTERNAL_EVIDENCE`.
+
+## Pierwsza weryfikacja CI
+
+Pierwszy Implementation CI (`50244023671`) wykrył wyłącznie błąd testu: asercja negatywna Playwright została wykonana na locatorze obejmującym dwa elementy, co uruchomiło strict-mode violation. 142 pozostałe testy Chromium przeszły, a wszystkie joby poza browser E2E zakończyły się sukcesem. Nie był to błąd logiki strefy czasu ani produktu. Asercje zostały poprawione tak, aby sprawdzały każdy wiersz kandydata osobno; testy nie zostały osłabione. API Contract Gate `50244023641` zakończył się SUCCESS na poprzednim SHA. Pełne bramki muszą zostać ponowione na poprawionym finalnym SHA.
