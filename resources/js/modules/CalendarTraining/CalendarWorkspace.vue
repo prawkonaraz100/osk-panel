@@ -419,14 +419,14 @@ watch(
     resourcePreflightTimer = null
 
     if (!drawerOpen.value || form.value.event_type !== 'driving_lesson') {
-      resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [] }
+      resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [], blocked: false, blockers: [], warnings: [] }
       return
     }
 
     const start = buildDateTime(form.value.start_date, form.value.start_time)
     if (!start || parseDuration(form.value.duration) <= 0
       || !form.value.course_enrollment_id || !form.value.instructor_id) {
-      resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [] }
+      resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [], blocked: false, blockers: [], warnings: [] }
       return
     }
 
