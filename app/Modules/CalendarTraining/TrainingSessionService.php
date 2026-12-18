@@ -57,7 +57,7 @@ final class TrainingSessionService
         }
 
         $this->assertCourseActive($course);
-        [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at']);
+        [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at'], true);
         $vehicleId = $input['vehicle_id'] ?? null;
         $locationId = $input['location_id'] ?? null;
         $this->assertResources($membership['organization_id'], $input['instructor_id'], $vehicleId, $locationId);
@@ -233,7 +233,7 @@ final class TrainingSessionService
             );
             $this->assertCourseActive($course);
             $sessionType = $this->sessionType($input['session_type']);
-            [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at']);
+            [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at'], $sessionType === 'practical');
             $instructorId = $input['instructor_id'];
             $vehicleId = $input['vehicle_id'] ?? null;
             $locationId = $input['location_id'] ?? null;
@@ -329,7 +329,7 @@ final class TrainingSessionService
 
             $rawStartsAt = array_key_exists('starts_at', $input) ? (string) $input['starts_at'] : (string) $row->starts_at;
             $rawEndsAt = array_key_exists('ends_at', $input) ? (string) $input['ends_at'] : (string) $row->ends_at;
-            [$startsAt, $endsAt, $minutes] = $this->interval($rawStartsAt, $rawEndsAt);
+            [$startsAt, $endsAt, $minutes] = $this->interval($rawStartsAt, $rawEndsAt, (string) $row->session_type === 'practical');
             $instructorId = array_key_exists('instructor_id', $input) ? (string) $input['instructor_id'] : (string) $row->instructor_id;
             $vehicleId = array_key_exists('vehicle_id', $input) ? $this->nullableUuidValue($input['vehicle_id']) : $this->nullableUuidValue($row->vehicle_id);
             $locationId = array_key_exists('location_id', $input) ? $this->nullableUuidValue($input['location_id']) : $this->nullableUuidValue($row->location_id);
@@ -1023,7 +1023,7 @@ final class TrainingSessionService
     }
 
     /** @return array{0:string,1:string,2:int} */
-    private function interval(string $rawStart, string $rawEnd): array
+    private function interval(string $rawStart, string $rawEnd, bool $practical = false): array
     {
         try {
             $start = CarbonImmutable::parse($rawStart);
@@ -1041,7 +1041,12 @@ final class TrainingSessionService
             throw ResourceDomainException::rule('TrainingSession must have a positive whole-minute duration.');
         }
 
-        return [$start->toIso8601String(), $end->toIso8601String(), intdiv($seconds, 60)];
+        $minutes = intdiv($seconds, 60);
+        if ($practical && ($minutes < 15 || $minutes > 240)) {
+            throw ResourceDomainException::rule('Practical driving lessons must last between 15 and 240 minutes.');
+        }
+
+        return [$start->toIso8601String(), $end->toIso8601String(), $minutes];
     }
 
     private function assertResources(
