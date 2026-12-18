@@ -2,7 +2,9 @@
 
 namespace App\Modules\StudentsCourses;
 
+use App\Modules\CalendarTraining\TrainingSessionScopeAuthorizer;
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\InternalExams\InternalExamScopeAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceScopeAuthorizer;
 use Carbon\CarbonImmutable;
@@ -17,6 +19,8 @@ final class StudentCaseTimeline
         private readonly ResourceScopeAuthorizer $resources,
         private readonly TenantAuthorizer $tenant,
         private readonly CourseEnrollmentService $courses,
+        private readonly TrainingSessionScopeAuthorizer $trainingScope,
+        private readonly InternalExamScopeAuthorizer $examScope,
     ) {}
 
     /** @return array<string,mixed> */
@@ -47,17 +51,40 @@ final class StudentCaseTimeline
                 $course->cancelled_at !== null => 'cancelled',
                 default => 'active',
             };
+            $trainingLifecycleVisible = true;
+            try {
+                // Stage/lifecycle history is training data; instructor assignment is
+                // course ownership metadata already covered by courses.view. Keep the
+                // two projections independent so a training grant is not required to
+                // understand who owns the course, while training details stay hidden.
+                $this->trainingScope->requireCourseProjectionTarget($sessionId, 'training_sessions.view', $courseId);
+            } catch (AuthorizationException|ResourceDomainException) {
+                $trainingLifecycleVisible = false;
+            }
             foreach (DB::table('course_enrollment_lifecycle_events')->where('organization_id', $organization)
                 ->where('course_enrollment_id', $courseId)->get() as $event) {
                 $payload = json_decode((string) $event->event_payload_redacted, true);
-                $entry = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
+                $instructorChange = is_array($payload) && isset($payload['instructor_to']);
+                if ($instructorChange) {
+                    // Instructor assignment is course ownership metadata, not training
+                    // history. Project it as its own department so courses.view never
+                    // accidentally exposes training lifecycle details.
+                    $from = $payload['instructor_from'] ?? null;
+                    $to = $payload['instructor_to'];
+                    $events[] = $this->event('courses', $event->id, $event->occurred_at, $event->event_type,
+                        null, null, $event->actor_user_id) + [
+                            'assignment_from' => is_string($from) ? ($staff['profiles'][$from] ?? 'restricted') : null,
+                            'assignment_to' => $staff['profiles'][$to] ?? 'restricted',
+                        ];
+
+                    continue;
+                }
+                if (! $trainingLifecycleVisible) {
+                    continue;
+                }
+                $events[] = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
                     $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
                     $event->from_lifecycle_state, $event->to_lifecycle_state);
-                if (isset($payload['instructor_to'])) {
-                    $entry['assignment_from'] = isset($payload['instructor_from']) ? ($staff['profiles'][$payload['instructor_from']] ?? 'restricted') : null;
-                    $entry['assignment_to'] = $staff['profiles'][$payload['instructor_to']] ?? 'restricted';
-                }
-                $events[] = $entry;
             }
             try {
                 $visibility = $this->scope->visibility($sessionId, 'formal_documents.view');
@@ -94,6 +121,129 @@ final class StudentCaseTimeline
             }
         } elseif (DB::table('course_enrollments')->where('organization_id', $organization)->where('student_id', $studentId)->exists()) {
             throw ResourceDomainException::conflict('Select a course to read its timeline.');
+        }
+
+        $trainingVisible = false;
+        $examsVisible = false;
+        $examResultsVisible = false;
+        if ($courseId !== null) {
+            try {
+                $this->trainingScope->requireCourseProjectionTarget($sessionId, 'training_sessions.view', $courseId);
+                $trainingVisible = true;
+                $sessions = DB::table('training_sessions')
+                    ->where('organization_id', $organization)
+                    ->where('course_enrollment_id', $courseId)
+                    ->orderBy('starts_at')
+                    ->orderBy('id')
+                    ->get([
+                        'id', 'session_type', 'duration_minutes', 'created_at', 'created_by_user_id',
+                        'completed_at', 'completed_by_user_id', 'cancelled_at', 'cancelled_by_user_id', 'cancellation_reason',
+                    ]);
+                foreach ($sessions as $session) {
+                    try {
+                        $this->trainingScope->requireSessionTarget($sessionId, 'training_sessions.view', (string) $session->id);
+                    } catch (AuthorizationException|ResourceDomainException) {
+                        continue;
+                    }
+                    $events[] = $this->event('training', $session->id, $session->created_at, 'session_scheduled',
+                        null, null, $session->created_by_user_id) + [
+                            'session_type' => $session->session_type,
+                            'duration_minutes' => (int) $session->duration_minutes,
+                        ];
+                    if (Schema::hasTable('training_session_attendance')) {
+                        $attendance = DB::table('training_session_attendance')
+                            ->where('organization_id', $organization)
+                            ->where('training_session_id', $session->id)
+                            ->first(['status', 'confirmed_at', 'confirmed_by_user_id']);
+                        if ($attendance !== null && $attendance->confirmed_at !== null) {
+                            $events[] = $this->event('training', $session->id, $attendance->confirmed_at,
+                                'attendance_confirmed', null, $attendance->status, $attendance->confirmed_by_user_id);
+                        }
+                    }
+                    if ($session->completed_at !== null) {
+                        $events[] = $this->event('training', $session->id, $session->completed_at,
+                            'session_completed', null, null, $session->completed_by_user_id);
+                    }
+                    if ($session->cancelled_at !== null) {
+                        $events[] = $this->event('training', $session->id, $session->cancelled_at,
+                            'session_cancelled', null, null, $session->cancelled_by_user_id, $session->cancellation_reason);
+                    }
+                }
+            } catch (AuthorizationException|ResourceDomainException) {
+                // Course visibility does not grant training-session visibility.
+            }
+
+            try {
+                $this->examScope->requireCourse($sessionId, 'exams.view', $courseId);
+                $examsVisible = true;
+                try {
+                    $this->examScope->requireCourse($sessionId, 'exams.results.view', $courseId);
+                    $examResultsVisible = true;
+                } catch (AuthorizationException|ResourceDomainException) {
+                    // Attempt visibility never grants result visibility.
+                }
+                $attempts = DB::table('internal_exam_attempts')
+                    ->where('organization_id', $organization)
+                    ->where('course_enrollment_id', $courseId)
+                    ->orderBy('course_attempt_sequence')
+                    ->get([
+                        'id', 'exam_part', 'course_attempt_sequence', 'status', 'created_at',
+                        'started_at', 'finished_at', 'technical_aborted_at', 'invalidated_at',
+                    ]);
+                foreach ($attempts as $attempt) {
+                    $events[] = $this->event('exams', $attempt->id, $attempt->created_at,
+                        'exam_attempt_created', null, null, null) + [
+                            'exam_part' => $attempt->exam_part,
+                            'attempt_sequence' => (int) $attempt->course_attempt_sequence,
+                        ];
+                    if ($attempt->started_at !== null) {
+                        $events[] = $this->event('exams', $attempt->id, $attempt->started_at,
+                            'exam_attempt_started', null, null, null) + [
+                                'exam_part' => $attempt->exam_part,
+                                'attempt_sequence' => (int) $attempt->course_attempt_sequence,
+                            ];
+                    }
+                    if ($attempt->finished_at !== null) {
+                        $events[] = $this->event('exams', $attempt->id, $attempt->finished_at,
+                            'exam_attempt_finished', null, $attempt->status, null) + [
+                                'exam_part' => $attempt->exam_part,
+                                'attempt_sequence' => (int) $attempt->course_attempt_sequence,
+                            ];
+                    }
+                    if ($attempt->technical_aborted_at !== null) {
+                        $events[] = $this->event('exams', $attempt->id, $attempt->technical_aborted_at,
+                            'exam_technical_abort', null, 'technical_abort', null) + [
+                                'exam_part' => $attempt->exam_part,
+                                'attempt_sequence' => (int) $attempt->course_attempt_sequence,
+                            ];
+                    }
+                    if ($attempt->invalidated_at !== null) {
+                        $events[] = $this->event('exams', $attempt->id, $attempt->invalidated_at,
+                            'exam_invalidated', null, 'invalidated', null) + [
+                                'exam_part' => $attempt->exam_part,
+                                'attempt_sequence' => (int) $attempt->course_attempt_sequence,
+                            ];
+                    }
+                    if ($examResultsVisible && Schema::hasTable('internal_exam_results')) {
+                        $result = DB::table('internal_exam_results')
+                            ->where('organization_id', $organization)
+                            ->where('internal_exam_attempt_id', $attempt->id)
+                            ->first(['id', 'passed', 'score', 'max_score', 'created_at']);
+                        if ($result !== null) {
+                            $events[] = $this->event('exams', $result->id, $result->created_at,
+                                'exam_result', null, null, null) + [
+                                    'exam_part' => $attempt->exam_part,
+                                    'attempt_sequence' => (int) $attempt->course_attempt_sequence,
+                                    'exam_passed' => (bool) $result->passed,
+                                    'exam_score' => $result->score === null ? null : (int) $result->score,
+                                    'exam_max_score' => $result->max_score === null ? null : (int) $result->max_score,
+                                ];
+                        }
+                    }
+                }
+            } catch (AuthorizationException|ResourceDomainException) {
+                // Student/course access does not grant internal-exam visibility.
+            }
         }
 
         $salesVisible = false;
@@ -207,6 +357,9 @@ final class StudentCaseTimeline
             'instructor_id' => $owner,
             'blockers' => $blockers,
             'documents_visible' => $documentsVisible,
+            'training_visible' => $trainingVisible,
+            'exams_visible' => $examsVisible,
+            'exam_results_visible' => $examResultsVisible,
             'sales_visible' => $salesVisible,
             'open_charges' => $outstanding,
             'events' => $events,

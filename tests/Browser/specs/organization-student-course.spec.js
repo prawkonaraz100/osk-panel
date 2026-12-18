@@ -607,10 +607,22 @@ test('student course training lifecycle records attendance and credits practical
   const afterRetry = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
   expect(afterRetry.status()).toBe(200)
   expect((await afterRetry.json()).current_osk.practical_minutes).toBe(60)
+  await page.goto('/kursanci/' + studentId + '?progress_course=' + courseId)
+  const caseTimeline = page.getByRole('region', { name: 'Oś sprawy' })
+  await caseTimeline.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
+  await expect(caseTimeline).toContainText('Szkolenie · Zaplanowano zajęcia')
+  await expect(caseTimeline).toContainText('Szkolenie · Potwierdzenie obecności')
+  await expect(caseTimeline).toContainText('Szkolenie · Zakończono zajęcia')
+  await expect(caseTimeline).toContainText('Jazda praktyczna · 60 min')
   const sessionsResponse = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-sessions')
   expect(sessionsResponse.status()).toBe(200)
   expect(await sessionsResponse.json()).toMatchObject([{ id: sessionId, session_type: 'practical', status: 'completed', duration_minutes: 60 }])
   await page.reload()
+  // progress_course intentionally reopens the course-detail drawer on reload.
+  // Close that restored drawer before exercising the list-row reopen path below.
+  const restoredCourseDrawer = page.getByRole('dialog')
+  await expect(restoredCourseDrawer).toBeVisible()
+  await restoredCourseDrawer.getByRole('button', { name: 'Zamknij' }).click()
   const persisted = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
   expect(persisted.status()).toBe(200)
   expect((await persisted.json()).current_osk.practical_minutes).toBe(60)
@@ -642,6 +654,11 @@ test('student course training lifecycle records attendance and credits practical
   async function reopenWith(rows) {
     examRows = rows
     await page.reload()
+    // The progress_course query restores the detail drawer on every reload.
+    // Close it before reopening from the course row so the click is not blocked.
+    const restoredDrawer = page.getByRole('dialog')
+    await expect(restoredDrawer).toBeVisible()
+    await restoredDrawer.getByRole('button', { name: 'Zamknij' }).click()
     await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
   }
 
@@ -733,7 +750,7 @@ test('student course training lifecycle records attendance and credits practical
   await timeline.getByRole('button', { name: 'Pokaż oś sprawy' }).click()
   await expect(timeline).toContainText('Szkolenie · Nieprzypisany · Aktywny')
   await expect(timeline).toContainText('Zaplanuj brakujące jazdy')
-  await expect(timeline).toContainText('Szkolenie · Utworzenie')
+  await expect(timeline).toContainText('Kurs · Utworzenie')
   await expect(timeline).toContainText('Historia sprzedaży niedostępna.')
 })
 

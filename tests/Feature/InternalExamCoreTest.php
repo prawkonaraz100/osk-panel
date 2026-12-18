@@ -2740,8 +2740,8 @@ final class InternalExamCoreTest extends TestCase
         FoundationSchema::grant($actor['membership_id'], 'staff.view', ['organization']);
         $this->withSession($session)->getJson($url)->assertOk()
             ->assertJsonPath('case_timeline.instructor_id', $replacement['id'])
-            ->assertJsonFragment(['assignment_from' => null, 'assignment_to' => 'Jan Instruktor'])
-            ->assertJsonFragment(['assignment_from' => 'Jan Instruktor', 'assignment_to' => 'Anna Zastępstwo', 'is_self' => true]);
+            ->assertJsonFragment(['department' => 'courses', 'assignment_from' => null, 'assignment_to' => 'Jan Instruktor'])
+            ->assertJsonFragment(['department' => 'courses', 'assignment_from' => 'Jan Instruktor', 'assignment_to' => 'Anna Zastępstwo', 'is_self' => true]);
         $courses->update($actor['session_id'], $course['id'], ['lead_instructor_id' => $course['lead_instructor_id']], (string) Str::uuid7(), '"v2"');
         $this->withSession($session)->getJson($url)->assertOk()
             ->assertJsonFragment(['assignment_from' => 'Anna Zastępstwo', 'assignment_to' => 'Jan Instruktor'])
@@ -2862,6 +2862,82 @@ final class InternalExamCoreTest extends TestCase
             ->assertJsonCount(2, 'case_timeline.events');
         FoundationSchema::grant($actor['membership_id'], 'courses.view', []);
         $this->withSession($session)->getJson($first)->assertForbidden();
+    }
+
+    public function test_case_timeline_includes_training_and_exam_events_only_with_independent_grants(): void
+    {
+        $actor = $this->examActor();
+        $course = $this->completionCourse($actor, 60, 60);
+        foreach (['training_sessions.view', 'training_sessions.create', 'training_sessions.edit'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+
+        $training = app(TrainingSessionService::class);
+        $session = $training->create($actor['session_id'], $course['id'], [
+            'session_type' => 'practical',
+            'starts_at' => '2026-09-16T08:00:00+02:00',
+            'ends_at' => '2026-09-16T09:00:00+02:00',
+            'instructor_id' => $course['lead_instructor_id'],
+        ], (string) Str::uuid7());
+        $attendance = $training->recordAttendance(
+            $actor['session_id'], $session['id'], 'present', (string) Str::uuid7(), '"v1"',
+        );
+        $training->complete(
+            $actor['session_id'], $session['id'], (string) Str::uuid7(), '"v'.(int) $attendance['session_version'].'"',
+        );
+
+        $this->examFixtures($actor, $course, 'theory');
+        $examService = app(InternalExamService::class);
+        $attempt = $examService->createAttempt(
+            $actor['session_id'], $course['id'], 'theory', 'pl', (string) Str::uuid7(),
+        );
+        $station = $this->station($actor);
+        $access = $examService->createAccess(
+            $actor['session_id'], $attempt['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7(),
+        );
+        $examService->startLocal(
+            $actor['session_id'], $access['id'], $this->stationCredential($station), (string) Str::uuid7(),
+        );
+        $result = $examService->submitAsStaff($actor['session_id'], $attempt['id'], [
+            ['ordinal' => 1, 'answer' => 'A'],
+            ['ordinal' => 2, 'answer' => true],
+        ], (string) Str::uuid7());
+        $this->assertTrue($result['passed']);
+        $resultId = (string) DB::table('internal_exam_results')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('internal_exam_attempt_id', $attempt['id'])
+            ->value('id');
+
+        $url = "/api/v1/students/{$course['student_id']}?include_case_timeline=true&course_id={$course['id']}";
+        $visible = $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.training_visible', true)
+            ->assertJsonPath('case_timeline.exams_visible', true)
+            ->assertJsonPath('case_timeline.exam_results_visible', true)
+            ->assertJsonFragment(['department' => 'training', 'type' => 'session_scheduled', 'session_type' => 'practical', 'duration_minutes' => 60])
+            ->assertJsonFragment(['department' => 'training', 'type' => 'attendance_confirmed', 'to' => 'present'])
+            ->assertJsonFragment(['department' => 'training', 'type' => 'session_completed'])
+            ->assertJsonFragment(['id' => 'exams:exam_attempt_created:'.$attempt['id'], 'department' => 'exams', 'type' => 'exam_attempt_created', 'exam_part' => 'theory', 'attempt_sequence' => 1])
+            ->assertJsonFragment(['id' => 'exams:exam_result:'.$resultId, 'department' => 'exams', 'type' => 'exam_result', 'exam_passed' => true]);
+
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', []);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.training_visible', false)
+            ->assertJsonMissing(['department' => 'training'])
+            ->assertJsonFragment(['department' => 'courses'])
+            ->assertJsonPath('case_timeline.exams_visible', true);
+
+        FoundationSchema::grant($actor['membership_id'], 'exams.results.view', []);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.exams_visible', true)
+            ->assertJsonPath('case_timeline.exam_results_visible', false)
+            ->assertJsonFragment(['department' => 'exams', 'type' => 'exam_attempt_created'])
+            ->assertJsonMissing(['type' => 'exam_result']);
+
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.training_visible', false)
+            ->assertJsonPath('case_timeline.exams_visible', false)
+            ->assertJsonMissing(['department' => 'exams', 'type' => 'exam_attempt_created']);
     }
 
     public function test_course_completion_zero_requirement_is_atomic_and_http_idempotent(): void

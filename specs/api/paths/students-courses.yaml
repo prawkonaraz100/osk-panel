@@ -108,7 +108,7 @@ paths:
     get:
       tags: [Students]
       operationId: studentsGet
-      description: Optional timeline requires courses.view. Select a course of this student unless no courses exist. Sales, finance and assessment are independently scoped.
+      description: Optional case timeline requires courses.view. Select a course of this student unless no courses exist. Sales, finance, formal documents, training sessions, internal exam attempts and exam results are independently scoped. Training events require training_sessions.view within the current course/student target scope; attempt events require exams.view; result metadata additionally requires exams.results.view. Missing department permission omits that department's events and does not imply zero/empty business data.
       parameters:
         - { name: include_case_timeline, in: query, schema: { type: boolean, default: false } }
         - { name: course_id, in: query, schema: { type: string, format: uuid } }
