@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 
 const root = new URL('../../..', import.meta.url).pathname
 
@@ -1879,7 +1879,7 @@ test('office records contact, completes a task and opens the converted student p
     headers: {
       Accept: 'application/json',
       'X-CSRF-TOKEN': csrfToken ?? '',
-      'X-Request-Id': randomBytes(16).toString('hex'),
+      'X-Request-Id': randomUUID(),
       'Idempotency-Key': paymentKey,
     },
     data: paid.request().postDataJSON(),
@@ -1891,8 +1891,8 @@ test('office records contact, completes a task and opens the converted student p
     headers: {
       Accept: 'application/json',
       'X-CSRF-TOKEN': csrfToken ?? '',
-      'X-Request-Id': randomBytes(16).toString('hex'),
-      'Idempotency-Key': randomBytes(16).toString('hex'),
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': randomUUID(),
     },
     data: {
       charge_id: charge.id,
@@ -1905,13 +1905,13 @@ test('office records contact, completes a task and opens the converted student p
   expect(paymentsAfterReplay.status()).toBe(200)
   expect(await paymentsAfterReplay.json()).toHaveLength(1)
 
-  const reversalKey = randomBytes(16).toString('hex')
+  const reversalKey = randomUUID()
   const reversalPayload = { reason: 'Korekta A09 — błędnie przypisana wpłata' }
   const reversed = await page.request.post(studentPath + '/payments/' + paidPayment.id + '/reverse', {
     headers: {
       Accept: 'application/json',
       'X-CSRF-TOKEN': csrfToken ?? '',
-      'X-Request-Id': randomBytes(16).toString('hex'),
+      'X-Request-Id': randomUUID(),
       'Idempotency-Key': reversalKey,
     },
     data: reversalPayload,
@@ -1922,7 +1922,7 @@ test('office records contact, completes a task and opens the converted student p
     headers: {
       Accept: 'application/json',
       'X-CSRF-TOKEN': csrfToken ?? '',
-      'X-Request-Id': randomBytes(16).toString('hex'),
+      'X-Request-Id': randomUUID(),
       'Idempotency-Key': reversalKey,
     },
     data: reversalPayload,
@@ -1934,8 +1934,8 @@ test('office records contact, completes a task and opens the converted student p
     headers: {
       Accept: 'application/json',
       'X-CSRF-TOKEN': csrfToken ?? '',
-      'X-Request-Id': randomBytes(16).toString('hex'),
-      'Idempotency-Key': randomBytes(16).toString('hex'),
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': randomUUID(),
     },
     data: { reason: 'Korekta A09 — zastąpienie należności' },
   })
