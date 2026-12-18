@@ -1659,7 +1659,7 @@ function handleError(caught: unknown): void {
     </header>
 
     <div
-      v-if="error"
+      v-if="error && !drawerOpen"
       class="flash error calendar-reference-error"
       role="alert"
       data-testid="calendar-load-error"
@@ -3582,6 +3582,9 @@ function handleError(caught: unknown): void {
           class="event-form"
           @submit.prevent="saveEvent"
         >
+          <p v-if="error" class="form-note full" role="alert" data-testid="calendar-form-error">
+            {{ error }}
+          </p>
           <label class="full">
             Rodzaj wydarzenia *
             <select
