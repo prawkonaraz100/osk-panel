@@ -654,6 +654,11 @@ test('student course training lifecycle records attendance and credits practical
   async function reopenWith(rows) {
     examRows = rows
     await page.reload()
+    // The progress_course query restores the detail drawer on every reload.
+    // Close it before reopening from the course row so the click is not blocked.
+    const restoredDrawer = page.getByRole('dialog')
+    await expect(restoredDrawer).toBeVisible()
+    await restoredDrawer.getByRole('button', { name: 'Zamknij' }).click()
     await page.locator('.course-row').getByRole('button', { name: 'Szczegóły', exact: true }).click()
   }
 
