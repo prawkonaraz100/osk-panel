@@ -5,7 +5,7 @@ import { api, ApiError } from '../ResourcesCore/api'
 
 type Entry = {
   id: string
-  department: 'sales' | 'finance' | 'training' | 'documents' | 'exams'
+  department: 'sales' | 'finance' | 'courses' | 'training' | 'documents' | 'exams'
   at: string
   type: string
   from: string | null
@@ -53,7 +53,7 @@ const props = defineProps<{
 const timeline = ref<Timeline | null>(null)
 const busy = ref(false)
 const error = ref('')
-const departments = { documents: 'Dokumenty', sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse', exams: 'Egzaminy wewnętrzne' }
+const departments = { documents: 'Dokumenty', sales: 'Sprzedaż · historia osoby', courses: 'Kurs', training: 'Szkolenie', finance: 'Finanse', exams: 'Egzaminy wewnętrzne' }
 const labels: Record<string, string> = {
   contact_recorded: 'Wpis kontaktu', contact_corrected: 'Kontakt po korekcie',
   session_scheduled: 'Zaplanowano zajęcia', attendance_confirmed: 'Potwierdzenie obecności',
