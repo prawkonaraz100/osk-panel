@@ -89,3 +89,16 @@ Dokumentację dowodu uzupełnia `docs/404-calendar-a17-waitlist-dst.md`: Postgre
 `docs/405-calendar-a17-learner-projections-timezone.md` opisuje przekrojowy test Chromium: przeglądarka działa w `Pacific/Auckland`, OSK w `America/Los_Angeles`. Test sprawdza formalną jazdę z `/upcoming`, opublikowaną ofertę, wniosek przed/po odświeżeniu oraz historię po jawnej akceptacji biura. Każda etykieta daty i godziny ma odpowiadać strefie OSK. Fixture jest syntetyczny i uruchamia się wyłącznie w CI; nie zmienia ustawień szkoły ani nie tworzy wdrożenia.
 
 Wynik PR #451: head `371f88ed2f1d85bd3205f7c9851c94a0f206ed7f`, Implementation CI `50235584783` + API Contract Gate `50235584795` SUCCESS, Chromium 141/141. Obejmuje także API i renderowane etykiety formalnych jazd, ofert, wniosków oraz historii rezerwacji kursanta. Szczegóły: `docs/405-calendar-a17-learner-projections-timezone.md`.
+
+## A17 — porównanie dostępności zasobów w czasie OSK (PR #452)
+
+`ResourceAvailabilityComparePanel` jest kolejną projekcją grafiku dla biura: porównuje opublikowane sloty kursanta według instruktorów, pojazdów lub kombinacji zasobów. Jej daty i etykiety muszą korzystać z `organizations.timezone`, a nie strefy przeglądarki.
+
+Nowy test Chromium działa w `Pacific/Auckland` dla OSK `America/Los_Angeles`. Ustawia jeden lokalny dzień szkoły, tworzy syntetyczne opublikowane sloty dla dwóch instruktorów, a następnie potwierdza:
+- oba żądania availability używają półotwartego zakresu `2026-09-15T07:00:00Z`–`2026-09-16T07:00:00Z` (lokalna północ do następnej lokalnej północy w PDT);
+- porównanie pokazuje właściwe sloty i liczniki osobno dla obu instruktorów;
+- etykiety godzin pokazują 10:00–11:00 oraz 12:00–13:00 czasu OSK, mimo innej daty/godziny na urządzeniu;
+- odczyt pozostaje tylko podglądem; test nie rezerwuje terminów.
+
+To nowy, odrębny dowód dla porównania dostępności zasobów. Nie powtarza testów #448–#451 i nie zamyka A17: pozostałe projekcje oraz niezależny odbiór operatora nadal wymagają osobnego rozliczenia.
+
