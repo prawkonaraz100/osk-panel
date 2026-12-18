@@ -573,3 +573,12 @@ changed_scope:
     ui: calendar create drawer displays document blockers and warnings and disables save after a confirmed blocker; backend independently enforces on create and update
     acceptance_test: CalendarDrivingLessonCoreTest expired hard-block/no-write + 30-day warning/create allowed + optional AC ignored + Chromium resources-calendar.spec.js
     status: IMPLEMENTED
+
+  - evidence: docs/464-calendar-resource-document-readiness.md + specs/screens/calendar.yml#resource_document_readiness_warnings + resources/js/modules/CalendarTraining/calendar-resource-readiness.js + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/js/calendar-resource-readiness.test.mjs + tests/Browser/specs/resources-calendar.spec.js
+    requirement: calendar resource filters and weekly instructor/vehicle views surface source-backed document expiry warnings for instructors and vehicles using the active OSK civil date, with an explicit legend for expired, expiring-within-30-days and malformed source dates
+    domain_data: existing staff_profiles/staff_documents and vehicles/vehicle_documents projections; no new persistence or API
+    api_use_case: existing GET /api/v1/staff and GET /api/v1/vehicles tenant/resource-scoped list projections; existing server-side driving lesson preflight and write validation remain authoritative
+    permission: existing staff.view, vehicles.view and calendar.view/resource visibility; no new permissions, grants or scope widening
+    ui: CalendarWorkspace sidebar shows accessible per-resource indicators and detail text; instructor weekly header shows staff document details; vehicle weekly header preserves existing warnings; legend clarifies severity and server authority
+    acceptance_test: calendar-resource-readiness.test.mjs covers staff/vehicle expiry boundaries, missing/malformed dates and formatting + Chromium resources-calendar.spec.js updates synthetic staff/vehicle document dates via versioned APIs and verifies indicators/legend
+    status: IMPLEMENTED

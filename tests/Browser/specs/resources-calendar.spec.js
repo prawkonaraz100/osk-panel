@@ -4556,3 +4556,69 @@ test.describe('A17 remaining operator projections use the organization timezone'
     expect(bytes.toString('latin1')).toContain(Buffer.from('A17 plan dnia 10:00 OSK').toString('hex'))
   })
 })
+
+test('calendar resource filters explain expired and expiring staff and vehicle documents', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-resource-document-legend')
+
+  const staffRead = await page.request.get('/api/v1/staff/' + fixture.instructor.id, {
+    headers: { Accept: 'application/json' },
+  })
+  expect(staffRead.status()).toBe(200)
+  const staffEtag = staffRead.headers().etag
+  expect(staffEtag).toBeTruthy()
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
+  const staffUpdated = await page.request.patch('/api/v1/staff/' + fixture.instructor.id, {
+    headers: {
+      'If-Match': staffEtag,
+      Accept: 'application/json',
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Request-Id': randomUUID(),
+    },
+    data: {
+      card_valid_until: '2026-09-14',
+      medical_exam_valid_until: '2026-09-25',
+    },
+  })
+  expect(staffUpdated.status()).toBe(200)
+
+  const vehicleRead = await page.request.get('/api/v1/vehicles/' + fixture.vehicle.id, {
+    headers: { Accept: 'application/json' },
+  })
+  expect(vehicleRead.status()).toBe(200)
+  const vehicleEtag = vehicleRead.headers().etag
+  expect(vehicleEtag).toBeTruthy()
+  const vehicleUpdated = await page.request.patch('/api/v1/vehicles/' + fixture.vehicle.id, {
+    headers: {
+      'If-Match': vehicleEtag,
+      Accept: 'application/json',
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Request-Id': randomUUID(),
+    },
+    data: { oc_valid_until: '2026-09-15' },
+  })
+  expect(vehicleUpdated.status()).toBe(200)
+
+  const staffList = responseFor(page, '/api/v1/staff')
+  const vehicleList = responseFor(page, '/api/v1/vehicles')
+  await page.goto('/kalendarz')
+  expect((await staffList).status()).toBe(200)
+  expect((await vehicleList).status()).toBe(200)
+
+  const staffWarning = page.getByTestId('staff-document-warning-indicator')
+  await expect(staffWarning).toHaveCount(1)
+  await expect(staffWarning).toHaveAttribute('title', /Uprawnienia instruktora: wygasło 2026-09-14/)
+  await expect(staffWarning).toHaveAttribute('title', /Badania lekarskie: wygasa za 10 dni/)
+
+  const vehicleWarning = page.getByTestId('vehicle-document-warning-indicator')
+  await expect(vehicleWarning).toHaveCount(1)
+  await expect(vehicleWarning).toHaveAttribute('title', /OC: wygasa dziś/)
+
+  const legend = page.getByTestId('resource-document-legend')
+  await expect(legend).toContainText('Dokument wygasł')
+  await expect(legend).toContainText('Dokument wygasa w ciągu 30 dni')
+  await expect(legend).toContainText('Nieprawidłowa data źródłowa')
+  await expect(legend).toContainText('Ostateczna walidacja możliwości zapisania jazdy pozostaje po stronie serwera')
+})
