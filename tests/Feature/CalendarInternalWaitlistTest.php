@@ -426,7 +426,6 @@ final class CalendarInternalWaitlistTest extends TestCase
         return compact('actor', 'instructor', 'student', 'course');
     }
 
-
     public function test_waitlist_rejects_dst_gap_and_repeated_minutes_then_matches_post_transition_slots(): void
     {
         $fixture = $this->fixture();
