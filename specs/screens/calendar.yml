@@ -603,8 +603,31 @@ lesson_management_own_product:
     dedicated_daily_pdf: implemented
   deferred:
     - waitlist_requires_durable_model_and_policy_decisions
-    - simultaneous_multi_resource_availability_preflight
 
+
+driving_lesson_server_resource_preflight_own_product:
+  entrypoint: calendar_create_drawer_formal_practical_lesson
+  method: POST /api/v1/calendar/driving-lessons/preflight
+  permission: existing_training_sessions.create
+  required_scope: exact_active_course_and_current_resource_visibility
+  checks:
+    - active_course_enrollment
+    - active_same_tenant_instructor_vehicle_and_location
+    - student_instructor_vehicle_location_resource_claims
+    - instructor_absence
+  interval: half_open
+  response: resource_kind_source_kind_and_conflict_interval_without_owner_identifiers
+  side_effects: none
+  reserves_resources: false
+  creates_claims: false
+  subsequent_write: always_revalidates_atomically_through_existing_schedule_claim_service
+  client_behavior:
+    debounce_ms: 250
+    discard_stale_responses: true
+    failure_state: explicit_unavailable_not_available
+    submit_remains_server_authoritative: true
+  acceptance: CalendarDrivingLessonCoreTest_server_preflight_and_Chromium_resource_preflight
+  deferred: [durable_waitlist_policy]
 
 daily_plan_print_own_product:
   confidence: OWN_PRODUCT_DECISION

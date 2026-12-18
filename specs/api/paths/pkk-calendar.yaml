@@ -329,6 +329,51 @@ paths:
                     items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/driving-lessons/preflight:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonsPreflight
+      x-requirement-id: calendar.driving_lessons.preflight
+      x-permission: training_sessions.create
+      description: Read-only server preflight for one formal practical lesson. Rechecks the active course, tenant-scoped instructor/vehicle/location, overlapping half-open resource claims and instructor absence. Returns conflicting resource kinds and times only; creates no lesson, reservation, lock or claim. The subsequent create remains the atomic authority and rechecks every condition.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [course_enrollment_id, starts_at, ends_at, instructor_id]
+              properties:
+                course_enrollment_id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                instructor_id: { type: string, format: uuid }
+                vehicle_id: { type: [string, 'null'], format: uuid }
+                location_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '200':
+          description: Current advisory availability result; no schedule mutation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available, conflicts, checked_at, duration_minutes]
+                properties:
+                  available: { type: boolean }
+                  checked_at: { type: string, format: date-time }
+                  duration_minutes: { type: integer, minimum: 1 }
+                  conflicts:
+                    type: array
+                    items:
+                      type: object
+                      required: [resource, source_kind, starts_at, ends_at]
+                      properties:
+                        resource: { type: string, enum: [student, instructor, vehicle, location, instructor_absence] }
+                        source_kind: { type: string, enum: [training_session, calendar_event, group_training_session, availability_slot_booking, instructor_absence] }
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons:
     post:
       tags: [Calendar, Training]

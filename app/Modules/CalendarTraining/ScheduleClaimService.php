@@ -3,6 +3,7 @@
 namespace App\Modules\CalendarTraining;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -159,6 +160,61 @@ final class ScheduleClaimService
             ...$this->desiredResources($studentId, $newInstructorId, $newVehicleId, $newLocationId),
         ];
         $this->lockResources($organizationId, $resources);
+    }
+
+    /**
+     * Read-only counterpart to replaceForTrainingSession. It uses the same
+     * half-open resource claims and instructor-absence authority as writes.
+     *
+     * @return list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>
+     */
+    public function inspectTrainingSessionConflicts(
+        string $organizationId,
+        string $studentId,
+        string $instructorId,
+        ?string $vehicleId,
+        ?string $locationId,
+        string $startsAt,
+        string $endsAt,
+    ): array {
+        $conflicts = [];
+        foreach ($this->desiredResources($studentId, $instructorId, $vehicleId, $locationId) as $resource) {
+            $column = self::RESOURCE_COLUMNS[$resource['kind']];
+            $rows = DB::table('calendar_resource_claims')
+                ->where('organization_id', $organizationId)
+                ->where($column, $resource['id'])
+                ->whereRaw(
+                    "tstzrange(starts_at, ends_at, '[)') && tstzrange(CAST(? AS timestamptz), CAST(? AS timestamptz), '[)')",
+                    [$startsAt, $endsAt],
+                )
+                ->orderBy('starts_at')
+                ->limit(10)
+                ->get(['claim_owner_kind', 'starts_at', 'ends_at']);
+
+            foreach ($rows as $row) {
+                $conflicts[] = [
+                    'resource' => $resource['kind'],
+                    'source_kind' => (string) $row->claim_owner_kind,
+                    'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->toIso8601String(),
+                    'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->toIso8601String(),
+                ];
+            }
+        }
+
+        if (app(InstructorAbsenceService::class)->overlaps($organizationId, $instructorId, $startsAt, $endsAt)) {
+            $conflicts[] = [
+                'resource' => 'instructor_absence',
+                'source_kind' => 'instructor_absence',
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+            ];
+        }
+
+        usort($conflicts, static fn (array $left, array $right): int => strcmp($left['starts_at'], $right['starts_at'])
+            ?: strcmp($left['resource'], $right['resource'])
+            ?: strcmp($left['source_kind'], $right['source_kind']));
+
+        return $conflicts;
     }
 
     public function releaseAvailabilityBooking(string $organizationId, string $slotId): void

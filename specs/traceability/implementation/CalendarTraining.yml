@@ -554,3 +554,12 @@ changed_scope:
     ui: AvailabilityPanel explicit multi-selection, bounded batch preview and separate operator-confirmed publication action; existing per-slot publication remains available
     acceptance_test: LearnerSlotPublicationCoreTest bulk atomicity/idempotency/tenant/default-deny checks + Chromium resources-calendar.spec.js selected-slot preview and publish; no publication side effects before explicit confirmation
     status: IMPLEMENTED
+
+  - evidence: docs/411-calendar-server-resource-preflight.md + app/Modules/CalendarTraining/ScheduleClaimService.php + app/Modules/CalendarTraining/TrainingSessionService.php + resources/js/modules/CalendarTraining/CalendarWorkspace.vue
+    requirement: the formal practical lesson form obtains a current server-side read-only preflight for all selected resources at once; conflicts use the same half-open resource claims and instructor-absence rules as the write path
+    domain_data: existing course_enrollments + calendar_resource_claims + instructor_absences; no new persistence
+    api_use_case: POST /api/v1/calendar/driving-lessons/preflight; returns available, conflict resource/source kinds, conflict intervals and checked_at without owner identifiers
+    permission: existing training_sessions.create with exact active course and current tenant/resource scope; no new grants
+    ui: calendar create drawer debounces preflight, discards stale responses, shows explicit unavailable/conflict/available states and never treats the preview as a reservation
+    acceptance_test: CalendarDrivingLessonCoreTest server preflight overlap/adjacency/tenant/permission/no-write coverage + Chromium resources-calendar.spec.js
+    status: IMPLEMENTED
