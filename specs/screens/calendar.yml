@@ -381,7 +381,6 @@ resource_weekly_workload_summary:
   acceptance: chromium_resource_weekly_workload_and_unit_duration_tests
 
 remaining_gaps:
-  - duration_exact_validation
   - driving_lesson_backend_required_resources
   - recurrence
   - notifications

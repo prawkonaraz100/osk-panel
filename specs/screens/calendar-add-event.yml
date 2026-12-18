@@ -125,6 +125,13 @@ resource_warning_behavior:
   vehicle_document_expiry_projected_in_selector: true
   exact_warning_vs_block_policy: TO_VERIFY_NONBLOCKING
 
+practical_lesson_duration_policy:
+  minimum_minutes: 15
+  maximum_minutes: 240
+  server_enforced_on: [preflight, create, update]
+  client_behavior: block_submit_and_skip_preflight_outside_range
+  general_event_duration_policy: unchanged
+
 primary_action:
   label: Zapisz
   action: save_calendar_event

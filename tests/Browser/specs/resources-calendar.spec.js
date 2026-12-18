@@ -613,7 +613,7 @@ test.describe('organization calendar timezone independent of browser timezone', 
       await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
       await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
       await expect(dialog).toBeVisible()
-      await expect(page.locator('.flash.error')).toContainText('nie istnieje lub występuje dwukrotnie')
+      await expect(page.getByTestId('calendar-form-error')).toContainText('nie istnieje lub występuje dwukrotnie')
       await dialog.getByRole('button', { name: 'Anuluj' }).click()
     }
     expect(rejectedWrites).toEqual([])
@@ -659,7 +659,7 @@ test('overlapping instructor booking is rejected and adjacent lesson is allowed'
   expect(conflict.status()).toBe(409)
   const failure = await conflict.json()
   expect(failure.error.code).toBe('CALENDAR_RESOURCE_CONFLICT')
-  await expect(page.locator('.flash.error')).toContainText(failure.error.message)
+  await expect(page.getByTestId('calendar-form-error')).toContainText(failure.error.message)
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click()
   await expect(page.locator('.calendar-chip').filter({ hasText: 'Jazda kolizyjna' })).toHaveCount(0)
@@ -2452,6 +2452,35 @@ test('driving lesson preflight hard-blocks an expired vehicle document in the of
   await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeDisabled()
 })
 
+test('driving lesson form rejects durations outside fifteen minutes to four hours before preflight or save', async ({ page }) => {
+  await calendarFixture(page, 'practical-duration-guard')
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Godzina *').fill('10:00')
+  let preflightCalls = 0
+  let createCalls = 0
+  page.on('request', request => {
+    if (request.url().endsWith('/api/v1/calendar/driving-lessons/preflight')) preflightCalls += 1
+    if (request.url().endsWith('/api/v1/calendar/driving-lessons') && request.method() === 'POST') createCalls += 1
+  })
+  const duration = dialog.getByPlaceholder('01:00', { exact: true })
+  await expect(dialog).toContainText('Jazda: od 00:15 do 04:00.')
+
+  await duration.fill('00:14')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  await expect(dialog.getByText('Czas trwania jazdy musi wynosić od 15 minut do 4 godzin.')).toBeVisible()
+  expect(preflightCalls).toBe(0)
+  expect(createCalls).toBe(0)
+
+  await duration.fill('04:01')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  await expect(dialog.getByText('Czas trwania jazdy musi wynosić od 15 minut do 4 godzin.')).toBeVisible()
+  expect(preflightCalls).toBe(0)
+  expect(createCalls).toBe(0)
+})
+
 test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'daily-print-plan')
@@ -3507,10 +3536,12 @@ test('daily dispatch board drag and drop prepares resource assignment and saves 
   const vehicleLane = board.locator('[data-resource-kind="vehicle"][data-resource-id="' + fixture.vehicle.id + '"]')
   await expect(unassignedCard).toBeVisible()
   await expect(vehicleLane).toBeVisible()
+  const editorLoaded = responseFor(page, '/api/v1/calendar/driving-lessons/' + lesson.id)
   await unassignedCard.dragTo(vehicleLane, { steps: 8 })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
+  expect((await editorLoaded).status()).toBe(200)
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
   await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({

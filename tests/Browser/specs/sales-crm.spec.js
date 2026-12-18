@@ -2293,6 +2293,13 @@ for (const status of [401, 403]) {
         body: JSON.stringify({ message: 'Read denied by test fixture.' }),
       })
     }, { times: 1 })
+    if (status === 401) {
+      await page.route(url => url.pathname === '/login', route => route.fulfill({
+        status: 200,
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><html lang="pl"><body><h1>Zaloguj się</h1></body></html>',
+      }))
+    }
 
     await leadButton.click()
     if (status === 401) {

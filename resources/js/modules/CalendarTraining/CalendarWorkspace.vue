@@ -353,7 +353,7 @@ function conflictSourceLabel(source: string): string {
 async function requestResourcePreflight(sequence: number): Promise<void> {
   const start = buildDateTime(form.value.start_date, form.value.start_time)
   const duration = parseDuration(form.value.duration)
-  if (!start || duration <= 0 || !form.value.course_enrollment_id || !form.value.instructor_id) return
+  if (!start || duration < 15 || duration > 240 || !form.value.course_enrollment_id || !form.value.instructor_id) return
 
   const endsAt = new Date(start.getTime() + duration * 60_000)
   try {
@@ -424,7 +424,8 @@ watch(
     }
 
     const start = buildDateTime(form.value.start_date, form.value.start_time)
-    if (!start || parseDuration(form.value.duration) <= 0
+    const duration = parseDuration(form.value.duration)
+    if (!start || duration < 15 || duration > 240
       || !form.value.course_enrollment_id || !form.value.instructor_id) {
       resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [], blocked: false, blockers: [], warnings: [] }
       return
@@ -1226,6 +1227,11 @@ async function saveEvent(): Promise<void> {
     error.value = !start
       ? 'Podana godzina nie istnieje lub występuje dwukrotnie w strefie czasowej szkoły. Wybierz jednoznaczny czas lokalny.'
       : 'Podaj poprawny czas trwania.'
+    return
+  }
+
+  if (form.value.event_type === 'driving_lesson' && (durationMinutes < 15 || durationMinutes > 240)) {
+    error.value = 'Czas trwania jazdy musi wynosić od 15 minut do 4 godzin.'
     return
   }
 
@@ -3576,6 +3582,14 @@ function handleError(caught: unknown): void {
           class="event-form"
           @submit.prevent="saveEvent"
         >
+          <p
+            v-if="error"
+            class="form-note full calendar-form-error"
+            role="alert"
+            data-testid="calendar-form-error"
+          >
+            {{ error }}
+          </p>
           <label class="full">
             Rodzaj wydarzenia *
             <select
@@ -3621,7 +3635,7 @@ function handleError(caught: unknown): void {
               placeholder="01:00"
               pattern="\d{1,2}:\d{2}"
             >
-            <small>Format GG:MM.</small>
+            <small>{{ form.event_type === 'driving_lesson' ? 'Format GG:MM. Jazda: od 00:15 do 04:00.' : 'Format GG:MM.' }}</small>
           </label>
 
           <label class="full">
@@ -4894,6 +4908,11 @@ button.instructor-mobile-day-open { cursor: pointer; }
   padding: 10px 12px;
   border-radius: 8px;
   background: #faf8ef;
+}
+
+.calendar-form-error {
+  background: #fff1f1;
+  color: #9b2c2c;
 }
 
 .drawer-actions {
