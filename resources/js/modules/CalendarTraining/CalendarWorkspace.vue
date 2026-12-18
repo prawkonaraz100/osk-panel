@@ -3833,7 +3833,7 @@ function handleError(caught: unknown): void {
               </ul>
             </div>
             <small>
-              Podgląd serwerowy sprawdza konflikty oraz ważność zapisanych dokumentów. Wygasły wymagany dokument blokuje zapis również po stronie serwera; ostrzeżenie nie blokuje. Preflight nie rezerwuje zasobów — zapis ponownie waliduje warunki atomowo.
+              Podgląd serwerowy sprawdza konflikty oraz ważność zapisanych dokumentów. Wygasły wymagany dokument blokuje zapis również po stronie serwera; ostrzeżenie nie blokuje. Nie rezerwuje zasobów ani nie gwarantuje dostępności. Preflight jest tylko podglądem — zapis ponownie waliduje warunki atomowo.
             </small>
           </section>
 
