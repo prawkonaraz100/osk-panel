@@ -3582,7 +3582,12 @@ function handleError(caught: unknown): void {
           class="event-form"
           @submit.prevent="saveEvent"
         >
-          <p v-if="error" class="form-note full" role="alert" data-testid="calendar-form-error">
+          <p
+            v-if="error"
+            class="form-note full"
+            role="alert"
+            data-testid="calendar-form-error"
+          >
             {{ error }}
           </p>
           <label class="full">
