@@ -77,3 +77,8 @@ Chromium uruchomione w `America/Los_Angeles` tworzy w formularzu serię OSK `Eur
 ## A17 — generator propozycji przez DST (PR #449)
 
 Dokumentację dowodu generatora propozycji uzupełnia `docs/403-calendar-a17-proposal-generator-dst.md`: PostgreSQL sprawdza jesienne i wiosenne przejścia America/Los_Angeles, pominięcie niejednoznacznego/nieistniejącego okna oraz trzy kolejne sloty 01:00–03:00 w lokalnej niedzieli po zmianie. Chromium sprawdza wiosenne przejście Europe/Warsaw z przeglądarką America/Los_Angeles i brak zapisów przy podglądzie. PR #448 jest scalony w `77e6094ccd527598b36cc70e7bc06807875b6eae`; A17 nadal wymaga waitlisty, pozostałych projekcji i niezależnego odbioru.
+
+
+## A17 — waitlista i niejednoznaczne godziny DST (PR #450)
+
+Dokumentację dowodu uzupełnia `docs/404-calendar-a17-waitlist-dst.md`: PostgreSQL odrzuca w America/Los_Angeles nieistniejące 02:30 podczas wiosennego DST i powtórzone 01:30 jesienią; poprawne preferencje po zmianie mapują się do UTC i zwracają właściwy slot. Chromium uruchomione w America/Los_Angeles potwierdza analogiczną walidację dla Europe/Warsaw oraz poprawne zapisanie 10:00–11:00 czasu OSK jako 08:00–09:00 UTC. Żaden błędny formularz nie wysyła POST, a prawidłowy wpis pozostaje oczekujący — bez oferty i rezerwacji.
