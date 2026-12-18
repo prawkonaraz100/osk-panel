@@ -3592,6 +3592,50 @@ test('group theory attendance remains default-deny until explicitly granted to t
 })
 
 
+test('shared calendar displays group theory sessions without exposing participant identities', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-group-theory-projection', true)
+  grantGroupAttendance(fixture.email)
+  expect(fixture.other).not.toBeNull()
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+
+  const created = await page.request.post('/api/v1/group-training-sessions', {
+    headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-TOKEN': csrf },
+    data: {
+      starts_at: '2026-09-16T10:00:00+02:00',
+      ends_at: '2026-09-16T11:00:00+02:00',
+      instructor_id: fixture.instructor.id,
+      course_enrollment_ids: [fixture.courseId, fixture.other.courseId],
+    },
+  })
+  expect(created.status()).toBe(201)
+  const group = await created.json()
+  expect(group.participants).toHaveLength(2)
+
+  const projection = await page.request.get(
+    '/api/v1/calendar/events?from=2026-09-16T00:00:00Z&to=2026-09-17T00:00:00Z&event_type[]=group_theory_session',
+  )
+  expect(projection.status()).toBe(200)
+  const events = await projection.json()
+  expect(events).toHaveLength(1)
+  expect(events[0]).toMatchObject({
+    id: group.id,
+    source_kind: 'group_training_session',
+    source_id: group.id,
+    event_type: 'group_theory_session',
+    name: 'Sesja teorii grupowej',
+    instructor_id: fixture.instructor.id,
+    student_id: null,
+    vehicle_id: null,
+    status: 'planned',
+  })
+  expect(events[0]).not.toHaveProperty('participants')
+
+  await page.reload()
+  const chip = page.locator('.calendar-chip.theory').filter({ hasText: 'Sesja teorii grupowej' })
+  await expect(chip).toHaveCount(1)
+  await expect(chip).toContainText('10:00')
+})
+
 test.describe('A40 calendar event accessibility', () => {
   test.use({ timezoneId: 'America/Los_Angeles' })
 

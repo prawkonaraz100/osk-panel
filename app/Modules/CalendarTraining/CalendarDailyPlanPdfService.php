@@ -56,12 +56,14 @@ final class CalendarDailyPlanPdfService
                 'time' => $time,
                 'type' => match ($item['event_type']) {
                     'driving_lesson' => 'Jazda',
+                    'group_theory_session' => 'Teoria grupowa',
                     'important_date' => 'Ważna data',
                     default => 'Wydarzenie',
                 },
                 'status' => $this->statusLabel((string) $item['status']),
                 'title' => trim((string) ($item['name'] ?? '')) !== '' ? (string) $item['name'] : match ($item['event_type']) {
                     'driving_lesson' => 'Jazda',
+                    'group_theory_session' => 'Teoria grupowa',
                     'important_date' => 'Ważna data',
                     default => 'Wydarzenie',
                 },

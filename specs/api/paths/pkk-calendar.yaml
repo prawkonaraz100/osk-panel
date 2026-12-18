@@ -574,7 +574,7 @@ paths:
   /calendar/events:
     get:
       tags: [Calendar]
-      description: Returns authorized calendar projections. When from/to are supplied they must be supplied together and describe a positive interval no longer than 93 days.
+      description: Returns authorized calendar projections, including group theory sessions when the member also has group_training_sessions.view. When from/to are supplied they must be supplied together and describe a positive interval no longer than 93 days.
       operationId: calendarEventsList
       x-requirement-id: calendar.events.list
       x-permission: calendar.view
@@ -600,7 +600,7 @@ paths:
           explode: true
       responses:
         '200':
-          description: Calendar events including event, driving-lesson and important-date projections
+          description: Calendar events including general, practical driving, group theory and important-date projections
           content:
             application/json:
               schema: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/CalendarEvent' } }

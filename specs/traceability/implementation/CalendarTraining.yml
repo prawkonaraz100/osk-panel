@@ -536,3 +536,12 @@ changed_scope:
     acceptance_test: Chromium Pacific/Auckland with OSK America/Los_Angeles asserts API and rendered local labels for upcoming lessons, offers, pending/approved requests and booking history
     status: IMPLEMENTED
     status: IMPLEMENTED
+
+  - evidence: docs/409-calendar-group-theory-session-projection.md + app/Modules/CalendarTraining/CalendarEventService.php + app/Modules/CalendarTraining/CalendarDailyPlanPdfService.php + app/Modules/CalendarTraining/CalendarIcsExporter.php + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + specs/screens/calendar.yml + specs/api/openapi-components-v1.yaml + tests/Feature/CalendarEventCoreTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: authorized group theory sessions appear in the shared OSK calendar, daily print plan and ICS export without duplicating session records or exposing participant identities; calendar filters and scope remain authoritative
+    domain_data: existing group_training_sessions + group_training_session_participants + course_enrollments + staff_profiles; no new persistence
+    api_use_case: GET /api/v1/calendar/events adds read-only group_theory_session projection only when the member also has group_training_sessions.view; date, instructor, student, vehicle and calendar-view scopes are enforced server-side
+    permission: existing calendar.view scope intersected with existing organization-only group_training_sessions.view; no new grants or scope widening
+    ui: CalendarWorkspace displays a distinct Sesje teorii filter and read-only event chip with OSK-local time and instructor context; existing group attendance workspace remains the only mutation surface
+    acceptance_test: CalendarEventCoreTest::test_calendar_projects_group_theory_sessions_with_existing_group_and_calendar_authorization + Chromium resources-calendar.spec.js group theory calendar projection; PDF and ICS retain the same canonical session identity
+    status: IMPLEMENTED

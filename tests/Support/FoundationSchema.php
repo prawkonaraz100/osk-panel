@@ -6,6 +6,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
+use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
@@ -253,12 +254,47 @@ final class FoundationSchema
         }
 
         CalendarWaitlistSchema::ensureMigrated();
+        self::ensureGroupTheoryMigrated();
 
         // Focused feature suites may build actors without calling reset().
         // The reference seeder is idempotent: immutable audit revisions are
         // insert-only while current policy pointers are safely reconciled.
         app(FoundationReferenceCatalogSeeder::class)->run();
         app(ResourceReferenceCatalogSeeder::class)->run();
+    }
+
+    public static function ensureGroupTheoryMigrated(): void
+    {
+        $plan = app(Stage5GroupTheoryAttendanceMigrationPlan::class);
+        $plan->validate();
+
+        $appliedMigrations = Schema::hasTable('migrations')
+            ? DB::table('migrations')->pluck('migration')->all()
+            : [];
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $plan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+            );
+
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:group-theory-attendance:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 group-theory attendance controlled migration failed: '.Artisan::output());
+            }
+
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
     }
 
     public static function ensureStudentProgressMigrated(): void

@@ -16,10 +16,12 @@ event_type_filters:
   confirmed_options:
     - general_event
     - driving_lesson
+    - group_theory_session
     - important_date
   observed_labels:
     general_event: Wydarzenie
     driving_lesson: Jazda
+    group_theory_session: Sesje teorii
     important_date: Ważne daty
   important_date_present_in_manual_create_selector: false
   important_date_observed_in_calendar_data: false
@@ -78,6 +80,13 @@ resource_filters:
     add_action: add_location_from_calendar
 
 calendar_navigation:
+  group_theory_sessions:
+    source: existing_group_training_sessions_and_participants
+    projection: read_only_group_theory_session
+    visibility: calendar_view_scope_intersected_with_group_training_sessions_view
+    resource: instructor_only
+    student_and_vehicle_filters: participant_match_and_unassigned_vehicle_semantics
+    mutations: existing_group_training_attendance_workspace_only
   confirmed:
     - previous_period
     - next_period
@@ -212,6 +221,7 @@ confirmed_actions:
   - open_calendar
   - toggle_general_event_filter
   - toggle_driving_lesson_filter
+  - toggle_group_theory_session_filter
   - toggle_important_date_filter
   - add_calendar_event
   - toggle_staff_resource
@@ -264,6 +274,7 @@ own_product_model:
   suggested_event_types:
     - general_event
     - driving_lesson
+    - group_theory_session
   system_projection_types:
     - important_date
   suggested_relationships:
