@@ -237,6 +237,9 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
+  resourcePreflightTimer = null
+  resourcePreflightSequence += 1
   lastModalTrigger.value = null
 })
 
@@ -303,51 +306,119 @@ watch(
   },
 )
 
-type ResourceConflict = { resource: string; label: string; startsAt: string; endsAt: string; eventName: string }
+type ResourceConflict = {
+  resource: string
+  source_kind: string
+  starts_at: string
+  ends_at: string
+}
+type ResourceAvailabilityPreview = {
+  state: 'incomplete' | 'loading' | 'available' | 'conflict' | 'unavailable'
+  conflicts: ResourceConflict[]
+  error?: string
+}
+const resourceAvailabilityPreview = ref<ResourceAvailabilityPreview>({
+  state: 'incomplete',
+  conflicts: [],
+})
+let resourcePreflightSequence = 0
+let resourcePreflightTimer: ReturnType<typeof setTimeout> | null = null
 
-const resourceAvailabilityPreview = computed(() => {
+function resourceLabel(resource: string): string {
+  return ({
+    student: 'Kursant',
+    instructor: 'Instruktor',
+    vehicle: 'Pojazd',
+    location: 'Lokalizacja',
+    instructor_absence: 'Nieobecność instruktora',
+  } as Record<string, string>)[resource] ?? 'Zasób'
+}
+
+function conflictSourceLabel(source: string): string {
+  return ({
+    training_session: 'zaplanowana jazda lub zajęcia',
+    calendar_event: 'wydarzenie kalendarza',
+    group_training_session: 'zajęcia teorii',
+    availability_slot_booking: 'rezerwacja terminu',
+    instructor_absence: 'nieobecność instruktora',
+  } as Record<string, string>)[source] ?? 'zajętość'
+}
+
+async function requestResourcePreflight(sequence: number): Promise<void> {
   const start = buildDateTime(form.value.start_date, form.value.start_time)
   const duration = parseDuration(form.value.duration)
-  if (!start || duration <= 0) return { state: 'invalid' as const, conflicts: [] as ResourceConflict[] }
+  if (!start || duration <= 0 || !form.value.course_enrollment_id || !form.value.instructor_id) return
 
-  const end = new Date(start.getTime() + duration * 60_000)
-  if (start < period.value.start || end > period.value.end) {
-    return { state: 'outside_loaded_range' as const, conflicts: [] as ResourceConflict[] }
-  }
-
-  const selected = [
-    { resource: 'student', id: form.value.student_id, label: form.value.student_id ? studentMap.value.get(form.value.student_id) ?? 'Kursant' : '' },
-    { resource: 'instructor', id: form.value.instructor_id, label: form.value.instructor_id ? staffMap.value.get(form.value.instructor_id) ?? 'Instruktor' : '' },
-    { resource: 'vehicle', id: form.value.vehicle_id, label: form.value.vehicle_id ? vehicleMap.value.get(form.value.vehicle_id) ?? 'Pojazd' : '' },
-    { resource: 'location', id: customMeetingPlaceMode.value ? '' : form.value.location_id, label: form.value.location_id ? locationMap.value.get(form.value.location_id) ?? 'Lokalizacja' : '' },
-  ].filter((item) => item.id !== '')
-
-  const conflicts: ResourceConflict[] = []
-  for (const event of events.value) {
-    if (!['scheduled', 'planned', 'booked', 'booked_unformalized'].includes(event.status)) continue
-    if (event.event_type === 'important_date' || event.all_day) continue
-    const eventStart = new Date(event.starts_at).getTime()
-    const eventEnd = new Date(event.ends_at).getTime()
-    if (!(start.getTime() < eventEnd && end.getTime() > eventStart)) continue
-
-    for (const resource of selected) {
-      const occupiedId = resource.resource === 'student' ? event.student_id
-        : resource.resource === 'instructor' ? event.instructor_id
-          : resource.resource === 'vehicle' ? event.vehicle_id
-            : event.location_id
-      if (occupiedId !== resource.id) continue
-      conflicts.push({
-        resource: resource.resource,
-        label: resource.label,
-        startsAt: formatTime(event.starts_at),
-        endsAt: formatTime(event.ends_at),
-        eventName: eventLabel(event),
-      })
+  const endsAt = new Date(start.getTime() + duration * 60_000)
+  try {
+    const { data } = await api<{
+      available: boolean
+      conflicts: ResourceConflict[]
+      checked_at: string
+      duration_minutes: number
+    }>('/api/v1/calendar/driving-lessons/preflight', {
+      method: 'POST',
+      body: JSON.stringify({
+        course_enrollment_id: form.value.course_enrollment_id,
+        starts_at: start.toISOString(),
+        ends_at: endsAt.toISOString(),
+        instructor_id: form.value.instructor_id,
+        vehicle_id: form.value.vehicle_id || null,
+        location_id: customMeetingPlaceMode.value ? null : (form.value.location_id || null),
+      }),
+    })
+    if (sequence !== resourcePreflightSequence) return
+    resourceAvailabilityPreview.value = {
+      state: data.available ? 'available' : 'conflict',
+      conflicts: data.conflicts,
+    }
+  } catch (caught: unknown) {
+    if (sequence !== resourcePreflightSequence) return
+    resourceAvailabilityPreview.value = {
+      state: 'unavailable',
+      conflicts: [],
+      error: caught instanceof ApiError ? caught.message : 'Nie udało się sprawdzić dostępności na serwerze.',
     }
   }
+}
 
-  return { state: conflicts.length > 0 ? 'conflict' as const : 'clear' as const, conflicts }
-})
+watch(
+  () => [
+    drawerOpen.value,
+    form.value.event_type,
+    form.value.course_enrollment_id,
+    form.value.start_date,
+    form.value.start_time,
+    form.value.duration,
+    form.value.instructor_id,
+    form.value.vehicle_id,
+    form.value.location_id,
+    customMeetingPlaceMode.value,
+  ] as const,
+  () => {
+    const sequence = ++resourcePreflightSequence
+    if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
+    resourcePreflightTimer = null
+
+    if (!drawerOpen.value || form.value.event_type !== 'driving_lesson') {
+      resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [] }
+      return
+    }
+
+    const start = buildDateTime(form.value.start_date, form.value.start_time)
+    if (!start || parseDuration(form.value.duration) <= 0
+      || !form.value.course_enrollment_id || !form.value.instructor_id) {
+      resourceAvailabilityPreview.value = { state: 'incomplete', conflicts: [] }
+      return
+    }
+
+    resourceAvailabilityPreview.value = { state: 'loading', conflicts: [] }
+    resourcePreflightTimer = setTimeout(() => {
+      void requestResourcePreflight(sequence)
+    }, 250)
+  },
+  { flush: 'post' },
+)
 
 
 const query = new URLSearchParams(window.location.search)
@@ -1106,6 +1177,9 @@ function openCreate(date?: Date): void {
 }
 
 function closeDrawer(): void {
+  resourcePreflightSequence += 1
+  if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
+  resourcePreflightTimer = null
   drawerOpen.value = false
   customMeetingPlaceMode.value = false
   courseLoadSequence += 1
@@ -3674,30 +3748,33 @@ function handleError(caught: unknown): void {
             aria-live="polite"
           >
             <strong>Podgląd dostępności zasobów</strong>
-            <p v-if="resourceAvailabilityPreview.state === 'invalid'">
-              Uzupełnij poprawną datę, godzinę i czas trwania, aby sprawdzić zajętość.
+            <p v-if="resourceAvailabilityPreview.state === 'incomplete'">
+              Wybierz aktywny kurs, instruktora, datę, godzinę i poprawny czas trwania, aby sprawdzić dostępność.
             </p>
-            <p v-else-if="resourceAvailabilityPreview.state === 'outside_loaded_range'">
-              Ten termin wykracza poza aktualnie załadowany zakres kalendarza. Odśwież widok dla wybranej daty.
+            <p v-else-if="resourceAvailabilityPreview.state === 'loading'" role="status">
+              Sprawdzanie dostępności kursanta i zasobów na serwerze…
             </p>
-            <template v-else-if="resourceAvailabilityPreview.conflicts.length > 0">
+            <p v-else-if="resourceAvailabilityPreview.state === 'unavailable'" role="alert">
+              {{ resourceAvailabilityPreview.error }} Zapis nadal wykona własną atomową kontrolę konfliktów.
+            </p>
+            <template v-else-if="resourceAvailabilityPreview.state === 'conflict'">
               <p class="resource-preflight-warning">
-                Wykryto {{ resourceAvailabilityPreview.conflicts.length }} nakładających się zajętości:
+                Serwer wykrył {{ resourceAvailabilityPreview.conflicts.length }} nakładających się zajętości:
               </p>
               <ul>
                 <li
                   v-for="(conflict, index) in resourceAvailabilityPreview.conflicts"
-                  :key="conflict.resource + '-' + index"
+                  :key="conflict.resource + '-' + conflict.source_kind + '-' + index"
                 >
-                  {{ conflict.resource === 'student' ? 'Kursant' : conflict.resource === 'instructor' ? 'Instruktor' : conflict.resource === 'vehicle' ? 'Pojazd' : 'Lokalizacja' }} · {{ conflict.label }} — {{ conflict.startsAt }}–{{ conflict.endsAt }} ({{ conflict.eventName }})
+                  {{ resourceLabel(conflict.resource) }} · {{ formatTime(conflict.starts_at) }}–{{ formatTime(conflict.ends_at) }} ({{ conflictSourceLabel(conflict.source_kind) }})
                 </li>
               </ul>
             </template>
-            <p v-else>
-              Nie wykryto konfliktu w załadowanych wpisach dla wybranych zasobów.
+            <p v-else-if="resourceAvailabilityPreview.state === 'available'" role="status">
+              Serwer nie wykrył obecnie konfliktu dla wybranego kursanta i zasobów.
             </p>
             <small>
-              To pomocniczy podgląd danych aktualnie załadowanego zakresu, nie rezerwacja ani gwarancja dostępności. Nie obejmuje wszystkich ograniczeń (np. nieobecności instruktora). Ostateczną kontrolę wykonuje serwer przy zapisie; konflikt odrzuci całą operację.
+              Podgląd serwerowy sprawdza aktualne rezerwacje i nieobecności instruktora. Nie rezerwuje zasobów ani nie gwarantuje dostępności — zapis ponownie waliduje wszystkie warunki atomowo.
             </small>
           </section>
 
