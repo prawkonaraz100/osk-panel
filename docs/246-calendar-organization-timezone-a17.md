@@ -63,3 +63,12 @@ tests/Browser/specs/resources-calendar.spec.js uruchamia Chromium w America/Los_
 - dobowej osi czasu.
 
 Test asercyjnie sprawdza również półotwarte zakresy API: tydzień od lokalnej północy 14 września do lokalnej północy 21 września oraz dzień 15 września do następnej lokalnej północy. Oba zakresy są porównywane z odpowiadającymi im instants UTC, a oś dnia musi zachować etykietę Europe/Warsaw i pełne 24 godziny. To jest dowód przeglądarkowy dla tych trzech projekcji, nie zamknięcie całego A17 ani niezależny odbiór operatora.
+
+
+## A17 — seria cykliczna zachowuje lokalną godzinę przez DST (PR #448)
+
+Rozszerzono dowody dla serii w `America/Los_Angeles` o oba kierunki zmiany offsetu:
+- jesień 2026: piątkowe 10:00 pozostaje 10:00 po przejściu z PDT na PST, a UTC przesuwa się z 17:00 na 18:00;
+- wiosna 2027: piątkowe 10:00 pozostaje 10:00 po przejściu z PST na PDT, a UTC przesuwa się z 18:00 na 17:00.
+
+Chromium uruchomione w `America/Los_Angeles` tworzy w formularzu serię OSK `Europe/Warsaw` obejmującą koniec czasu letniego. Weryfikuje trzy instants UTC, wszystkie trzy lokalne daty/godziny oraz zachowanie kursu, instruktora, pojazdu i lokalizacji. Godzina lokalna OSK jest autorytetem, nie strefa przeglądarki.
