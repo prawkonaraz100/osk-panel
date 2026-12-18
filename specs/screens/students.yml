@@ -290,6 +290,28 @@ progress:
   dynamic_totals_required: true
   content_taxonomy_translation_required: true
 
+
+office_course_progress_report:
+  route: /kursanci
+  section: Raport postępów
+  purpose: Monitor active course delivery, requirements, attendance and next practical lesson.
+  bulk_course_instructor_assignment:
+    visible_only_with_existing_permission: courses.edit
+    selection_scope: current_visible_page_only
+    maximum_selected_courses: 10
+    target: active_instructor_in_current_organization
+    confirmation_required: true
+    write_operation: existing_PATCH_course_enrollment
+    concurrency: If-Match_from_progress_report_course_version
+    partial_failure: continue_other_selected_courses_and_report_manual_review
+    automatic_retry: false
+    clear_selection_on:
+      - filter_change
+      - page_change
+      - report_reload
+      - completed_assignment
+    backend_reauthorization_per_course: true
+
 internal_exam:
   confidence: USER_CONFIRMED_AUTH_SCREEN
   student_tab_spec: specs/screens/student-internal-exam.yml
