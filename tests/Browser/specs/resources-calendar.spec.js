@@ -2396,6 +2396,62 @@ test('driving lesson form previews overlapping student, instructor, vehicle and 
   expect(projection.filter(item => item.name === 'Kandydat kolizyjny')).toHaveLength(0)
 })
 
+test('driving lesson preflight warns on vehicle documents expiring within thirty days without blocking save', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'resource-document-expiry-warning')
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
+  const response = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+    headers: {
+      'Idempotency-Key': randomUUID(),
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    data: { document_type: 'oc_insurance', valid_until: '2026-09-25', asset_id: null },
+  })
+  expect(response.status()).toBe(201)
+
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Godzina *').fill('10:00')
+  await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  const preview = dialog.getByTestId('calendar-resource-preflight')
+  await expect(preview.getByTestId('resource-document-warnings')).toContainText('OC wygasa 2026-09-25')
+  await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeEnabled()
+})
+
+test('driving lesson preflight hard-blocks an expired vehicle document in the office form', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'resource-document-expired-block')
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
+  const response = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+    headers: {
+      'Idempotency-Key': randomUUID(),
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    data: { document_type: 'technical_inspection', valid_until: '2026-09-14', asset_id: null },
+  })
+  expect(response.status()).toBe(201)
+
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Godzina *').fill('10:00')
+  await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  const preview = dialog.getByTestId('calendar-resource-preflight')
+  await expect(preview.getByTestId('resource-document-blockers')).toContainText('Badanie techniczne wygasł 2026-09-14')
+  await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeDisabled()
+})
+
 test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'daily-print-plan')

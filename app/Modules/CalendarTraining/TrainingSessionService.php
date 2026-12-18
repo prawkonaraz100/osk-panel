@@ -70,13 +70,134 @@ final class TrainingSessionService
             $startsAt,
             $endsAt,
         );
+        $documentChecks = $this->resourceDocumentChecks(
+            $membership['organization_id'],
+            $input['instructor_id'],
+            $vehicleId,
+            $startsAt,
+        );
 
         return [
-            'available' => $conflicts === [],
+            'available' => $conflicts === [] && ! $documentChecks['blocked'],
+            'blocked' => $documentChecks['blocked'],
             'conflicts' => $conflicts,
+            'document_checks' => $documentChecks,
             'checked_at' => now()->toIso8601String(),
             'duration_minutes' => $minutes,
         ];
+    }
+
+    /**
+     * Existing current instructor and vehicle records are authoritative for
+     * document validity. Optional vehicle AC is deliberately not a scheduling
+     * prerequisite. No document row means that the current product model does
+     * not require a document of that type; locations currently have no
+     * document model or required document types.
+     *
+     * @return array{blocked:bool,blockers:list<array{resource:string,document_type:string,valid_until:string,message:string}>,warnings:list<array{resource:string,document_type:string,valid_until:string,message:string}>}
+     */
+    private function resourceDocumentChecks(
+        string $organizationId,
+        string $instructorId,
+        ?string $vehicleId,
+        string $startsAt,
+    ): array {
+        $lessonDate = CarbonImmutable::parse($startsAt)->setTimezone('Europe/Warsaw')->toDateString();
+        $warningThrough = CarbonImmutable::parse($lessonDate)->addDays(30)->toDateString();
+        $documents = [];
+
+        $staffDocuments = DB::table('staff_documents')
+            ->where('organization_id', $organizationId)
+            ->where('staff_profile_id', $instructorId)
+            ->whereNull('superseded_at')
+            ->whereNotNull('valid_until')
+            ->whereIn('document_type', ['card_or_authorization', 'medical_exam', 'psychological_exam'])
+            ->get(['document_type', 'valid_until']);
+        foreach ($staffDocuments as $document) {
+            $documents[] = [
+                'resource' => 'instructor',
+                'document_type' => (string) $document->document_type,
+                'valid_until' => (string) $document->valid_until,
+            ];
+        }
+
+        if ($vehicleId !== null) {
+            $vehicleDocuments = DB::table('vehicle_documents')
+                ->where('organization_id', $organizationId)
+                ->where('vehicle_id', $vehicleId)
+                ->whereNull('superseded_at')
+                ->whereNotNull('valid_until')
+                ->whereIn('document_type', ['technical_inspection', 'oc_insurance'])
+                ->get(['document_type', 'valid_until']);
+            foreach ($vehicleDocuments as $document) {
+                $documents[] = [
+                    'resource' => 'vehicle',
+                    'document_type' => (string) $document->document_type,
+                    'valid_until' => $document->valid_until === null ? null : (string) $document->valid_until,
+                ];
+            }
+        }
+
+        $labels = [
+            'card_or_authorization' => 'Uprawnienie instruktora',
+            'medical_exam' => 'Badanie lekarskie',
+            'psychological_exam' => 'Badanie psychologiczne',
+            'technical_inspection' => 'Badanie techniczne',
+            'oc_insurance' => 'Ubezpieczenie OC',
+        ];
+        $resourceLabels = ['instructor' => 'Instruktor', 'vehicle' => 'Pojazd'];
+        $blockers = [];
+        $warnings = [];
+
+        foreach ($documents as $document) {
+            $validUntil = $document['valid_until'];
+            if ($validUntil === null || $validUntil === '') {
+                continue;
+            }
+
+            $resource = $document['resource'];
+            $type = $document['document_type'];
+            $label = $labels[$type] ?? 'Dokument';
+            $prefix = $resourceLabels[$resource].' — '.$label;
+            if ($validUntil < $lessonDate) {
+                $blockers[] = [
+                    'resource' => $resource,
+                    'document_type' => $type,
+                    'valid_until' => $validUntil,
+                    'message' => $prefix.' wygasł '.$validUntil.'; termin jazdy: '.$lessonDate.'.',
+                ];
+            } elseif ($validUntil <= $warningThrough) {
+                $warnings[] = [
+                    'resource' => $resource,
+                    'document_type' => $type,
+                    'valid_until' => $validUntil,
+                    'message' => $prefix.' wygasa '.$validUntil.' (w ciągu 30 dni od terminu jazdy).',
+                ];
+            }
+        }
+
+        usort($blockers, static fn (array $a, array $b): int => strcmp($a['resource'], $b['resource']) ?: strcmp($a['document_type'], $b['document_type']));
+        usort($warnings, static fn (array $a, array $b): int => strcmp($a['resource'], $b['resource']) ?: strcmp($a['document_type'], $b['document_type']));
+
+        return ['blocked' => $blockers !== [], 'blockers' => $blockers, 'warnings' => $warnings];
+    }
+
+    /**
+     * The same document rule is enforced inside the transactional write path;
+     * a stale or skipped client preflight can never bypass an expired document.
+     */
+    private function assertResourceDocumentsValid(
+        string $organizationId,
+        string $instructorId,
+        ?string $vehicleId,
+        string $startsAt,
+    ): void {
+        $checks = $this->resourceDocumentChecks($organizationId, $instructorId, $vehicleId, $startsAt);
+        if ($checks['blocked']) {
+            throw ResourceDomainException::conflict(
+                'Nie można zapisać jazdy: '.implode(' ', array_column($checks['blockers'], 'message')),
+            );
+        }
     }
 
     /** @return array<string,mixed> */
@@ -119,6 +240,9 @@ final class TrainingSessionService
             $displayName = $this->nullableText($input['display_name'] ?? null);
             $customMeetingPlace = $this->nullableText($input['custom_meeting_place'] ?? null);
             $this->assertResources($actor['organization_id'], $instructorId, $vehicleId, $locationId);
+            if ($sessionType === 'practical') {
+                $this->assertResourceDocumentsValid($actor['organization_id'], $instructorId, $vehicleId, $startsAt);
+            }
             $this->assertCalendarMetadata($sessionType, $locationId, $displayName, $customMeetingPlace);
 
             $id = (string) Str::uuid7();
@@ -217,6 +341,9 @@ final class TrainingSessionService
                 ? $this->nullableText($input['custom_meeting_place'])
                 : $this->nullableText($details?->custom_meeting_place);
             $this->assertResources($actor['organization_id'], $instructorId, $vehicleId, $locationId);
+            if ((string) $row->session_type === 'practical') {
+                $this->assertResourceDocumentsValid($actor['organization_id'], $instructorId, $vehicleId, $startsAt);
+            }
             $this->assertCalendarMetadata((string) $row->session_type, $locationId, $displayName, $customMeetingPlace);
 
             $changed = [];

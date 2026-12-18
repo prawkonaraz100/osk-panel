@@ -172,6 +172,83 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_expired_required_instructor_and_vehicle_documents_block_preflight_and_create(): void
+    {
+        $fixture = $this->fixture();
+        $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        DB::table('staff_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'staff_profile_id' => $fixture['instructor']['id'], 'document_type' => 'medical_exam',
+            'valid_until' => '2026-09-10', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        DB::table('vehicle_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'vehicle_id' => $vehicle['id'], 'document_type' => 'technical_inspection',
+            'valid_until' => '2026-09-10', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        $payload = [
+            'course_enrollment_id' => $fixture['course']['id'], 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => $vehicle['id'],
+        ];
+        $preflight = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload);
+        $preflight->assertOk()->assertJsonPath('available', false)->assertJsonPath('blocked', true)
+            ->assertJsonPath('document_checks.blocked', true)->assertJsonCount(2, 'document_checks.blockers')
+            ->assertJsonFragment(['resource' => 'instructor', 'document_type' => 'medical_exam', 'valid_until' => '2026-09-10'])
+            ->assertJsonFragment(['resource' => 'vehicle', 'document_type' => 'technical_inspection', 'valid_until' => '2026-09-10']);
+        $before = DB::table('training_sessions')->count();
+        $write = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons', $payload);
+        $write->assertStatus(409);
+        $this->assertStringContainsString('Badanie lekarskie', $write->getContent());
+        $this->assertSame($before, DB::table('training_sessions')->count());
+    }
+
+    public function test_documents_expiring_within_thirty_days_warn_but_do_not_block_and_optional_ac_is_ignored(): void
+    {
+        $fixture = $this->fixture();
+        $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        DB::table('staff_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'staff_profile_id' => $fixture['instructor']['id'], 'document_type' => 'psychological_exam',
+            'valid_until' => '2026-09-20', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        DB::table('vehicle_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'vehicle_id' => $vehicle['id'], 'document_type' => 'oc_insurance',
+            'valid_until' => '2026-10-11', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        DB::table('vehicle_documents')->insert([
+            'id' => (string) Str::uuid7(), 'organization_id' => $fixture['actor']['organization_id'],
+            'vehicle_id' => $vehicle['id'], 'document_type' => 'ac_insurance',
+            'valid_until' => '2026-09-01', 'created_at' => now(), 'created_by_user_id' => $fixture['actor']['user_id'],
+        ]);
+        $payload = [
+            'course_enrollment_id' => $fixture['course']['id'], 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => $vehicle['id'],
+        ];
+        $preflight = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload);
+        $preflight->assertOk()->assertJsonPath('available', true)->assertJsonPath('blocked', false)
+            ->assertJsonPath('document_checks.blocked', false)->assertJsonCount(0, 'document_checks.blockers')
+            ->assertJsonCount(2, 'document_checks.warnings')
+            ->assertJsonFragment(['resource' => 'instructor', 'document_type' => 'psychological_exam', 'valid_until' => '2026-09-20'])
+            ->assertJsonFragment(['resource' => 'vehicle', 'document_type' => 'oc_insurance', 'valid_until' => '2026-10-11']);
+        $write = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons', $payload);
+        $write->assertCreated();
+    }
+
     public function test_dashboard_projects_planned_driving_lesson_in_same_month_and_scope_as_calendar(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-03T05:30:00+01:00'));

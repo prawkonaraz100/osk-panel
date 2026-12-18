@@ -563,3 +563,13 @@ changed_scope:
     ui: calendar create drawer debounces preflight, discards stale responses, shows explicit unavailable/conflict/available states and never treats the preview as a reservation
     acceptance_test: CalendarDrivingLessonCoreTest server preflight overlap/adjacency/tenant/permission/no-write coverage + Chromium resources-calendar.spec.js
     status: IMPLEMENTED
+
+
+  - evidence: app/Modules/CalendarTraining/TrainingSessionService.php + tests/Feature/CalendarDrivingLessonCoreTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: server-side lesson-date document assessment for current instructor and vehicle records; expired tracked mandatory documents hard-block preflight and transactional practical-lesson create/update, while expiry within 30 days is a non-blocking warning
+    domain_data: existing staff_documents and vehicle_documents current non-superseded rows; instructor authorization/medical/psychological records and vehicle technical-inspection/OC records; optional AC excluded; locations have no document model or required document types
+    api_use_case: POST /api/v1/calendar/driving-lessons/preflight returns blocked plus document_checks.blockers and warnings with resource, document_type, valid_until and Polish reason
+    permission: existing training_sessions.create and training_sessions.edit target scope; no new permissions or grants
+    ui: calendar create drawer displays document blockers and warnings and disables save after a confirmed blocker; backend independently enforces on create and update
+    acceptance_test: CalendarDrivingLessonCoreTest expired hard-block/no-write + 30-day warning/create allowed + optional AC ignored + Chromium resources-calendar.spec.js
+    status: IMPLEMENTED
