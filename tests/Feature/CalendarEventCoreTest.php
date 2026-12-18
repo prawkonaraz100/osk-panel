@@ -625,7 +625,8 @@ final class CalendarEventCoreTest extends TestCase
 
     public function test_calendar_projects_group_theory_sessions_with_existing_group_and_calendar_authorization(): void
     {
-        DB::transaction(function (): void {
+        DB::beginTransaction();
+        try {
             FoundationSchema::ensureGroupTheoryMigrated();
             $fixture = $this->fixture(true);
             $actor = $fixture['actor'];
@@ -665,7 +666,11 @@ final class CalendarEventCoreTest extends TestCase
             $this->get('/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11')
                 ->assertOk()
                 ->assertSee('SUMMARY:Teoria grupowa');
-        });
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+        }
     }
 
     private function fixture(bool $withCourse = false): array
