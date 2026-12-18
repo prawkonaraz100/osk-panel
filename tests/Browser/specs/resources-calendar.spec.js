@@ -4135,3 +4135,72 @@ test.describe('A17 proposal resource-combination matrix uses the OSK timezone', 
   })
 })
 
+test.describe('A17 instructor availability overlay uses OSK-local days', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('splits an overnight absence across the correct Los Angeles weekdays', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-instructor-absence-overlay-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // In Auckland it is Wednesday; the OSK local date is still Tuesday.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    await page.goto('/kalendarz')
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const panel = page.getByTestId('availability-panel')
+    await panel.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+    const template = page.getByTestId('weekly-template-editor')
+    await template.getByLabel('Instruktor grafiku').selectOption(fixture.instructor.id)
+    await template.getByRole('button', { name: 'Dodaj przedział' }).click()
+    const working = template.getByTestId('weekly-interval')
+    await working.getByLabel('Dzień tygodnia').selectOption('2')
+    await working.getByLabel('Od', { exact: true }).fill('09:00')
+    await working.getByLabel('Do', { exact: true }).fill('12:00')
+    const templateSaved = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', 'PUT')
+    await template.getByRole('button', { name: 'Zapisz grafik' }).click()
+    expect((await templateSaved).status()).toBe(200)
+
+    await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+    const absence = page.getByTestId('instructor-absence-editor')
+    await absence.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+    await absence.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+    const interval = absence.getByTestId('absence-interval')
+    await interval.getByLabel('Początek nieobecności').fill('2026-09-15T23:00')
+    await interval.getByLabel('Koniec nieobecności').fill('2026-09-16T01:00')
+    page.once('dialog', dialog => dialog.accept())
+    const absenceSaved = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences', 'PUT')
+    await absence.getByRole('button', { name: 'Zapisz nieobecności' }).click()
+    expect((await absenceSaved).status()).toBe(200)
+    const persisted = await getJson(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+    expect(persisted.intervals).toHaveLength(1)
+    expect(new Date(persisted.intervals[0].starts_at).toISOString()).toBe('2026-09-16T06:00:00.000Z')
+    expect(new Date(persisted.intervals[0].ends_at).toISOString()).toBe('2026-09-16T08:00:00.000Z')
+
+    await page.reload()
+    await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+    const column = page.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+    const overlay = column.getByTestId('instructor-availability-overlay')
+    await expect(overlay).toBeVisible()
+    await expect(overlay).toContainText('America/Los_Angeles')
+    const tuesday = overlay.locator('[data-overlay-day="2026-09-15"]')
+    const wednesday = overlay.locator('[data-overlay-day="2026-09-16"]')
+    await expect(tuesday).toContainText('09:00–12:00')
+    await expect(tuesday).toContainText('Nieobecny 23:00–24:00')
+    await expect(wednesday).toContainText('Nieobecny 00:00–01:00')
+    await expect(tuesday).not.toContainText('Nieobecny 00:00')
+    await expect(wednesday).not.toContainText('Nieobecny 23:00')
+    console.log('CALENDAR_A17_INSTRUCTOR_ABSENCE_OVERLAY_TIMEZONE_PASS: overnight absence is split on Los Angeles local days outside the OSK timezone')
+  })
+})
+
