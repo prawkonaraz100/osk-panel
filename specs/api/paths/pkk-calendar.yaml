@@ -358,11 +358,31 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [available, conflicts, checked_at, duration_minutes]
+                required: [available, blocked, conflicts, document_checks, checked_at, duration_minutes]
                 properties:
-                  available: { type: boolean }
+                  available: { type: boolean, description: False when resource conflicts or expired required documents are present; warnings do not change availability. }
+                  blocked: { type: boolean, description: True when at least one required instructor or vehicle document is expired for the lesson date. }
                   checked_at: { type: string, format: date-time }
                   duration_minutes: { type: integer, minimum: 1 }
+                  document_checks:
+                    type: object
+                    required: [blocked, blockers, warnings]
+                    properties:
+                      blocked: { type: boolean }
+                      blockers:
+                        type: array
+                        items:
+                          type: object
+                          required: [resource, document_type, valid_until, message]
+                          properties:
+                            resource: { type: string, enum: [instructor, vehicle] }
+                            document_type: { type: string, enum: [card_or_authorization, medical_exam, psychological_exam, technical_inspection, oc_insurance] }
+                            valid_until: { type: string, format: date }
+                            message: { type: string }
+                      warnings:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/CalendarResourceDocumentAssessment'
                   conflicts:
                     type: array
                     items:
