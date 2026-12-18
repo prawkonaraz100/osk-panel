@@ -2465,8 +2465,6 @@ test('driving lesson form rejects durations outside fifteen minutes to four hour
     if (request.url().endsWith('/api/v1/calendar/driving-lessons/preflight')) preflightCalls += 1
     if (request.url().endsWith('/api/v1/calendar/driving-lessons') && request.method() === 'POST') createCalls += 1
   })
-  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
-  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
   const duration = dialog.getByPlaceholder('01:00', { exact: true })
   await expect(dialog).toContainText('Jazda: od 00:15 do 04:00.')
 
