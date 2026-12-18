@@ -3808,7 +3808,10 @@ function handleError(caught: unknown): void {
             >
               <strong>Blokada zapisu — wymagane dokumenty są nieważne:</strong>
               <ul>
-                <li v-for="item in resourceAvailabilityPreview.blockers" :key="item.resource + '-' + item.document_type">
+                <li
+                  v-for="item in resourceAvailabilityPreview.blockers"
+                  :key="item.resource + '-' + item.document_type"
+                >
                   {{ item.message }}
                 </li>
               </ul>
@@ -3821,7 +3824,10 @@ function handleError(caught: unknown): void {
             >
               <strong>Ostrzeżenie — dokumenty wkrótce wygasną:</strong>
               <ul>
-                <li v-for="item in resourceAvailabilityPreview.warnings" :key="item.resource + '-' + item.document_type">
+                <li
+                  v-for="item in resourceAvailabilityPreview.warnings"
+                  :key="item.resource + '-' + item.document_type"
+                >
                   {{ item.message }}
                 </li>
               </ul>
