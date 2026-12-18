@@ -3584,7 +3584,7 @@ function handleError(caught: unknown): void {
         >
           <p
             v-if="error"
-            class="form-note full flash error calendar-form-error"
+            class="form-note full calendar-form-error"
             role="alert"
             data-testid="calendar-form-error"
           >
@@ -4908,6 +4908,11 @@ button.instructor-mobile-day-open { cursor: pointer; }
   padding: 10px 12px;
   border-radius: 8px;
   background: #faf8ef;
+}
+
+.calendar-form-error {
+  background: #fff1f1;
+  color: #9b2c2c;
 }
 
 .drawer-actions {
