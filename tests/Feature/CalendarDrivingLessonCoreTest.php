@@ -64,6 +64,91 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $sourceEndpoint->assertOk()->assertJsonPath('source_id', $sessionId);
     }
 
+    public function test_server_preflight_reports_all_overlapping_resource_claims_without_reserving_them(): void
+    {
+        $fixture = $this->fixture();
+        $lesson = app(CalendarDrivingLessonService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => $fixture['vehicle']['id'],
+                'location_id' => $fixture['location']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
+        $beforeSessions = DB::table('training_sessions')->count();
+        $beforeClaims = DB::table('calendar_resource_claims')->count();
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/preflight', [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T10:30:00+02:00',
+                'ends_at' => '2026-09-11T11:30:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => $fixture['vehicle']['id'],
+                'location_id' => $fixture['location']['id'],
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonCount(4, 'conflicts')
+            ->assertJsonPath('conflicts.0.source_kind', 'training_session');
+        $this->assertEqualsCanonicalizing(
+            ['student', 'instructor', 'vehicle', 'location'],
+            array_column($response->json('conflicts'), 'resource'),
+        );
+        $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
+        $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
+        $this->assertSame($lesson['source_id'], DB::table('training_sessions')->orderBy('created_at')->value('id'));
+
+        $adjacent = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/preflight', [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T11:00:00+02:00',
+                'ends_at' => '2026-09-11T12:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => $fixture['vehicle']['id'],
+                'location_id' => $fixture['location']['id'],
+            ]);
+        $adjacent->assertOk()->assertJsonPath('available', true)->assertJsonCount(0, 'conflicts');
+        $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
+        $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
+    }
+
+    public function test_server_preflight_rechecks_course_scope_and_create_permission(): void
+    {
+        $fixture = $this->fixture();
+        $foreign = $this->fixture();
+        $payload = [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00',
+            'instructor_id' => $fixture['instructor']['id'],
+        ];
+
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/preflight', [
+                ...$payload,
+                'course_enrollment_id' => $foreign['course']['id'],
+            ])->assertNotFound();
+
+        DB::table('membership_permissions')
+            ->where('membership_id', $fixture['actor']['membership_id'])
+            ->where('permission_code', 'training_sessions.create')
+            ->delete();
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $fixture['actor']['membership_id'])
+            ->where('permission_code', 'training_sessions.create')
+            ->delete();
+
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload)
+            ->assertForbidden();
+    }
+
     public function test_dashboard_projects_planned_driving_lesson_in_same_month_and_scope_as_calendar(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-03T05:30:00+01:00'));
