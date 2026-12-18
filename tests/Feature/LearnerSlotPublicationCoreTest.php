@@ -232,6 +232,107 @@ final class LearnerSlotPublicationCoreTest extends TestCase
         }
     }
 
+    public function test_bulk_publication_previews_and_publishes_all_selected_slots_atomically(): void
+    {
+        config(['learner_booking.enabled' => true]);
+        FoundationSchema::ensureMigrated();
+        DB::beginTransaction();
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-09T10:00:00+01:00'));
+        try {
+            FoundationSchema::reset();
+            $plan = app(Stage5LearnerSlotPublicationMigrationPlan::class);
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:learner-slot-publication:controlled', [
+                    '--plan' => $plan->identity(),
+                    '--execution' => $plan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+            }
+
+            $actor = FoundationSchema::actor();
+            FoundationSchema::grant($actor['membership_id'], 'calendar.publish_student_slots', ['organization']);
+            DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
+                ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]])]);
+            $categoryId = (string) DB::table('driving_categories')->where('code', 'B')->value('id');
+            $instructor = app(StaffService::class)->create($actor['session_id'], [
+                'email' => Str::uuid7().'@example.test',
+                'first_name' => 'Bulk',
+                'last_name' => 'Instructor',
+                'staff_type_codes' => ['Instructor'],
+                'category_ids' => [$categoryId],
+                'location_ids' => [],
+            ], (string) Str::uuid7());
+            $slots = app(AvailabilitySlotService::class);
+            $first = $slots->create($actor['session_id'], [
+                'instructor_id' => $instructor['id'],
+                'starts_at' => '2026-12-10T10:00:00+01:00',
+                'ends_at' => '2026-12-10T11:00:00+01:00',
+            ], (string) Str::uuid7());
+            $second = $slots->create($actor['session_id'], [
+                'instructor_id' => $instructor['id'],
+                'starts_at' => '2026-12-10T12:00:00+01:00',
+                'ends_at' => '2026-12-10T13:00:00+01:00',
+            ], (string) Str::uuid7());
+            [$sessionId, $cookie] = $this->loginStaff($actor['user_id']);
+            $this->assertDatabaseHas('auth_sessions', [
+                'id' => $sessionId,
+                'organization_membership_id' => $actor['membership_id'],
+                'revoked_at' => null,
+            ]);
+            $this->withUnencryptedCookie((string) config('session.cookie'), $cookie)->withCredentials();
+
+            $items = [
+                ['slot_id' => $first['id'], 'slot_version' => 1, 'driving_category_id' => $categoryId],
+                ['slot_id' => $second['id'], 'slot_version' => 1, 'driving_category_id' => $categoryId],
+            ];
+            $preview = $this->postJson('/api/v1/availability-slots/learner-publications/preview-bulk', ['items' => $items])
+                ->assertOk()
+                ->assertHeader('Cache-Control', 'no-store')
+                ->assertJsonPath('count', 2)
+                ->assertJsonCount(2, 'items');
+            $this->assertSame(0, DB::table('learner_slot_publications')->count());
+            $this->postJson('/api/v1/availability-slots/learner-publications/preview-bulk', [
+                'items' => [$items[0], $items[0]],
+            ])->assertUnprocessable();
+            $this->postJson('/api/v1/availability-slots/learner-publications/preview-bulk', [
+                'items' => [$items[0], [...$items[1], 'unexpected' => true]],
+            ])->assertUnprocessable();
+
+            $key = (string) Str::uuid7();
+            $published = $this->postJson('/api/v1/availability-slots/learner-publications/bulk', ['items' => $items], [
+                'Idempotency-Key' => $key,
+            ])->assertOk()
+                ->assertHeader('Cache-Control', 'no-store')
+                ->assertJsonPath('count', 2)
+                ->assertJsonCount(2, 'publications');
+            $snapshot = $published->json();
+            $this->postJson('/api/v1/availability-slots/learner-publications/bulk', ['items' => $items], [
+                'Idempotency-Key' => $key,
+            ])->assertOk()->assertExactJson($snapshot);
+            $this->assertSame(2, DB::table('learner_slot_publications')->count());
+            $this->assertSame(2, DB::table('audit_logs')->where('action', 'availability.learner_publication.published')->count());
+
+            $beforeAudit = DB::table('audit_logs')->count();
+            $staleItems = [$items[0], [...$items[1], 'slot_version' => 99]];
+            $this->postJson('/api/v1/availability-slots/learner-publications/bulk', ['items' => $staleItems], [
+                'Idempotency-Key' => (string) Str::uuid7(),
+            ])->assertConflict();
+            $this->assertSame(2, DB::table('learner_slot_publications')->count());
+            $this->assertSame($beforeAudit, DB::table('audit_logs')->count());
+
+            $this->assertSame(0, DB::table('calendar_resource_claims')->count());
+            $this->assertSame(0, DB::table('training_hour_ledger_entries')->count());
+            config(['learner_booking.enabled' => false]);
+            $this->postJson('/api/v1/availability-slots/learner-publications/preview-bulk', ['items' => $items])
+                ->assertNotFound();
+        } finally {
+            config(['learner_booking.enabled' => false]);
+            CarbonImmutable::setTestNow();
+            DB::rollBack();
+        }
+    }
+
     /** @return array{string,string} */
     private function loginStaff(string $userId): array
     {
