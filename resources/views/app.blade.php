@@ -62,6 +62,7 @@
             } catch (\Illuminate\Auth\Access\AuthorizationException | \Illuminate\Auth\AuthenticationException) {
                 $salesPermissions = [];
                 $financePermissions = [];
+                $coursePermissions = [];
                 $ownerCockpitVisible = false;
             }
         }
