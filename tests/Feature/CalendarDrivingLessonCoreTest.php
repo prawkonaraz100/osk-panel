@@ -111,8 +111,8 @@ final class CalendarDrivingLessonCoreTest extends TestCase
                 'starts_at' => '2026-09-11T10:30:00+02:00',
                 'ends_at' => '2026-09-11T11:30:00+02:00',
                 'instructor_id' => $fixture['instructor']['id'],
-                'vehicle_id' => $fixture['vehicle']['id'],
-                'location_id' => $fixture['location']['id'],
+                'vehicle_id' => $vehicle['id'],
+                'location_id' => $location['id'],
             ]);
 
         $response->assertOk()
@@ -133,8 +133,8 @@ final class CalendarDrivingLessonCoreTest extends TestCase
                 'starts_at' => '2026-09-11T11:00:00+02:00',
                 'ends_at' => '2026-09-11T12:00:00+02:00',
                 'instructor_id' => $fixture['instructor']['id'],
-                'vehicle_id' => $fixture['vehicle']['id'],
-                'location_id' => $fixture['location']['id'],
+                'vehicle_id' => $vehicle['id'],
+                'location_id' => $location['id'],
             ]);
         $adjacent->assertOk()->assertJsonPath('available', true)->assertJsonCount(0, 'conflicts');
         $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
