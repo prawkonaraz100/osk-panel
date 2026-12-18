@@ -4764,6 +4764,7 @@ test.describe('A17 instructor absence resolution uses OSK wall time outside the 
     expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
     const replacement = await createInstructor(page, fixture.location, 'a17-absence-resolution-replacement')
 
+    await page.goto('/kalendarz')
     await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
     const panel = page.getByTestId('availability-panel')
     await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
