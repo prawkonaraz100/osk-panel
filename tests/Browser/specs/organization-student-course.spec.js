@@ -73,6 +73,38 @@ async function instructorFixture(page, name) {
   return result.data.id
 }
 
+async function locationFixture(page, name) {
+  const result = await page.evaluate(async (locationName) => {
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+      'X-Request-Id': crypto.randomUUID(),
+      'Idempotency-Key': crypto.randomUUID(),
+    }
+    const typesResponse = await fetch('/api/v1/location-types', { headers: { Accept: 'application/json' } })
+    const typesBody = await typesResponse.json()
+    const types = Array.isArray(typesBody) ? typesBody : (typesBody.data ?? [])
+    const type = types.find(item => item.active !== false)
+    if (!typesResponse.ok || !type) return { status: typesResponse.status, error: 'No active location type' }
+    const response = await fetch('/api/v1/locations', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        type_code: type.code,
+        name: locationName,
+        street_and_number: '1 Testowa',
+        postal_code: '05-800',
+        city_reference: 'Pruszkow',
+      }),
+    })
+    return { status: response.status, data: await response.json() }
+  }, name)
+  expect(result.status).toBe(201)
+  expect(result.data.id).toBeTruthy()
+  return result.data
+}
+
 async function studentFields(dialog, surname) {
   await dialog.getByLabel('Imię *', { exact: true }).fill('Maria')
   await dialog.getByLabel('Nazwisko *', { exact: true }).fill(surname)
@@ -261,6 +293,80 @@ test('formal student identity can switch PESEL branches without losing birth dat
   await expect(page.locator('.course-row')).toHaveCount(1)
 })
 
+test('A06 contact and default branch edits preserve the existing course and its own branch', async ({ page }) => {
+  await registerOwner(page, 'a06-profile-branch')
+  const instructor = await instructorFixture(page, 'a06-profile-branch')
+  const initialLocation = await locationFixture(page, 'Oddzial poczatkowy A06')
+  const courseLocation = await locationFixture(page, 'Oddzial kursu A06')
+  const nextLocation = await locationFixture(page, 'Oddzial docelowy A06')
+  await page.getByRole('link', { name: 'Kursanci', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+  const dialog = page.getByRole('dialog')
+  await studentFields(dialog, 'A06Oddzial')
+  await dialog.getByLabel('E-mail do kontaktu').fill('initial@example.test')
+  await dialog.getByLabel('Lokalizacja').selectOption(initialLocation.id)
+  const studentCreated = responseFor(page, '/api/v1/students', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const studentResponse = await studentCreated
+  expect(studentResponse.status()).toBe(201)
+  // The UI navigates immediately after the create response. Read the persisted
+  // resource through a fresh request instead of consuming a response body after
+  // navigation has replaced the browser's network resource.
+  await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+  const studentId = new URL(page.url()).pathname.split('/').pop()
+  const persistedStudent = await page.request.get('/api/v1/students/' + studentId, { headers: { Accept: 'application/json' } })
+  expect(persistedStudent.status()).toBe(200)
+  const student = await persistedStudent.json()
+  expect(student.id).toBe(studentId)
+
+  await page.getByRole('button', { name: 'Dodaj kurs', exact: true }).click()
+  await courseFields(dialog, instructor, 'BROWSER-A06-COURSE-PKK-7811')
+  await dialog.getByLabel('Lokalizacja').selectOption(courseLocation.id)
+  const courseCreated = responseFor(page, '/api/v1/students/' + student.id + '/course-enrollments', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click()
+  const courseResponse = await courseCreated
+  expect(courseResponse.status()).toBe(201)
+  const course = await courseResponse.json()
+
+  // Move the existing student to the PESEL branch first. The profile edit
+  // below must then omit birth_date while preserving the persisted value.
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await dialog.getByRole('checkbox', { name: 'Kursant nie posiada numeru PESEL' }).uncheck()
+  await dialog.getByLabel('PESEL', { exact: true }).fill('44051401458')
+  const identityUpdate = responseFor(page, '/api/v1/students/' + student.id, 'PATCH')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const identityResponse = await identityUpdate
+  expect(identityResponse.status()).toBe(200)
+  expect(identityResponse.request().postDataJSON()).not.toHaveProperty('birth_date')
+  expect(await identityResponse.json()).toMatchObject({ no_pesel: false, birth_date: '1999-05-17' })
+
+  await page.getByRole('button', { name: 'Edytuj dane' }).click()
+  await dialog.getByLabel('Telefon', { exact: true }).fill('+48 501 602 703')
+  await dialog.getByLabel('E-mail do kontaktu').fill('UPDATED.Contact@Example.Test')
+  await dialog.getByLabel('Lokalizacja').selectOption(nextLocation.id)
+  const profileUpdate = responseFor(page, '/api/v1/students/' + student.id, 'PATCH')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const updatedResponse = await profileUpdate
+  expect(updatedResponse.status()).toBe(200)
+  expect(updatedResponse.request().postDataJSON()).not.toHaveProperty('birth_date')
+  expect(await updatedResponse.json()).toMatchObject({
+    id: student.id,
+    phone: '+48 501 602 703',
+    contact_email: 'updated.contact@example.test',
+    default_location_id: nextLocation.id,
+  })
+  await expect(page.getByText(nextLocation.name, { exact: true })).toBeVisible()
+
+  const persistedCourses = await page.request.get('/api/v1/students/' + student.id + '/course-enrollments', { headers: { Accept: 'application/json' } })
+  expect(persistedCourses.status()).toBe(200)
+  const courseRows = await persistedCourses.json()
+  expect(courseRows).toHaveLength(1)
+  expect(courseRows).toMatchObject([{
+    id: course.id,
+    student_id: student.id,
+    location_id: courseLocation.id,
+  }])
+})
 test('create student and first course together through the atomic initial-course form', async ({ page }) => {
   await registerOwner(page, 'initial-course')
   const instructor = await instructorFixture(page, 'initial-course')

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
@@ -615,6 +616,82 @@ final class StudentsCoursesCoreTest extends TestCase
     }
 
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
+    public function test_a06_profile_contact_and_branch_changes_preserve_course_location_and_reject_invalid_targets(): void
+    {
+        $actor = $this->studentCourseActor();
+        FoundationSchema::grant($actor['membership_id'], 'locations.create', ['organization']);
+        $typeCode = (string) DB::table('location_types')->where('active', true)->value('code');
+        $this->assertNotSame('', $typeCode);
+
+        $createLocation = static fn (string $sessionId, string $name): array => app(LocationService::class)->create(
+            $sessionId,
+            [
+                'type_code' => $typeCode,
+                'name' => $name,
+                'street_and_number' => '1 Testowa',
+                'postal_code' => '05-800',
+                'city_reference' => 'Pruszkow',
+            ],
+            (string) Str::uuid7(),
+        );
+
+        $initialLocation = $createLocation($actor['session_id'], 'Oddzial poczatkowy');
+        $courseLocation = $createLocation($actor['session_id'], 'Oddzial kursu');
+        $nextLocation = $createLocation($actor['session_id'], 'Oddzial docelowy');
+        $student = $this->student($actor, [
+            'phone' => '+48 500 600 700',
+            'contact_email' => 'old@example.test',
+            'location_id' => $initialLocation['id'],
+        ]);
+        $course = $this->course($actor, $student['id'], ['location_id' => $courseLocation['id']]);
+
+        $updated = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v1"')
+            ->patchJson('/api/v1/students/'.$student['id'], [
+                'phone' => '+48 501 602 703',
+                'contact_email' => 'NEW.Contact@Example.Test',
+                'location_id' => $nextLocation['id'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('phone', '+48 501 602 703')
+            ->assertJsonPath('contact_email', 'new.contact@example.test')
+            ->assertJsonPath('default_location_id', $nextLocation['id'])
+            ->assertJsonPath('version', 2);
+        $this->assertSame($student['id'], $updated->json('id'));
+        $this->assertSame(1, DB::table('course_enrollments')
+            ->where('id', $course['id'])
+            ->where('student_id', $student['id'])
+            ->where('location_id', $courseLocation['id'])
+            ->count());
+
+        $auditCount = DB::table('audit_logs')->where('entity_type', 'student')->where('entity_id', $student['id'])->count();
+        $invalidEmail = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v2"')
+            ->patchJson('/api/v1/students/'.$student['id'], ['contact_email' => 'not-an-email']);
+        $invalidEmail->assertUnprocessable();
+
+        $foreignActor = FoundationSchema::actor();
+        FoundationSchema::grant($foreignActor['membership_id'], 'locations.create', ['organization']);
+        $foreignLocation = $createLocation($foreignActor['session_id'], 'Obcy oddzial');
+        $foreignTarget = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v2"')
+            ->patchJson('/api/v1/students/'.$student['id'], ['location_id' => $foreignLocation['id']]);
+        $foreignTarget->assertUnprocessable();
+
+        DB::table('locations')->where('id', $nextLocation['id'])->update(['archived_at' => now()]);
+        $archivedTarget = $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('If-Match', '"v2"')
+            ->patchJson('/api/v1/students/'.$student['id'], ['location_id' => $nextLocation['id']]);
+        $archivedTarget->assertUnprocessable();
+
+        $current = app(StudentService::class)->get($actor['session_id'], $student['id']);
+        $this->assertSame(2, $current['version']);
+        $this->assertSame($nextLocation['id'], $current['default_location_id']);
+        $this->assertSame('new.contact@example.test', $current['contact_email']);
+        $this->assertSame($auditCount, DB::table('audit_logs')->where('entity_type', 'student')->where('entity_id', $student['id'])->count());
+        $this->assertSame(1, DB::table('course_enrollments')->where('id', $course['id'])->where('location_id', $courseLocation['id'])->count());
+    }
+
     public function test_student_formal_identity_edits_preserve_birth_date_and_course_binding(): void
     {
         $actor = $this->studentCourseActor();
