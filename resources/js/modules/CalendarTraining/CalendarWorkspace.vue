@@ -1659,7 +1659,7 @@ function handleError(caught: unknown): void {
     </header>
 
     <div
-      v-if="error && !drawerOpen"
+      v-if="error"
       class="flash error calendar-reference-error"
       role="alert"
       data-testid="calendar-load-error"
