@@ -194,9 +194,6 @@ final class ActivityNotificationService
         if (! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
             $query->whereNotIn('type', FinanceReminderService::TYPES);
         } else {
-            $today = now('Europe/Warsaw')->toDateString();
-            $until = now('Europe/Warsaw')->addDays(3)->toDateString();
-
             // Finance reminders are actionable projections, not permanent
             // inbox items: hide them as soon as the charge is settled,
             // cancelled, or no longer in the reminder window.
