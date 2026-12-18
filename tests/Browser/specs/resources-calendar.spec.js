@@ -2452,6 +2452,37 @@ test('driving lesson preflight hard-blocks an expired vehicle document in the of
   await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeDisabled()
 })
 
+test('driving lesson form rejects durations outside fifteen minutes to four hours before preflight or save', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'practical-duration-guard')
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-15')
+  await dialog.getByLabel('Godzina *').fill('10:00')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  const duration = dialog.getByPlaceholder('01:00', { exact: true })
+  await expect(dialog).toContainText('Jazda: od 00:15 do 04:00.')
+  let preflightCalls = 0
+  let createCalls = 0
+  page.on('request', request => {
+    if (request.url().endsWith('/api/v1/calendar/driving-lessons/preflight')) preflightCalls += 1
+    if (request.url().endsWith('/api/v1/calendar/driving-lessons') && request.method() === 'POST') createCalls += 1
+  })
+
+  await duration.fill('00:14')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  await expect(dialog.getByText('Czas trwania jazdy musi wynosić od 15 minut do 4 godzin.')).toBeVisible()
+  expect(preflightCalls).toBe(0)
+  expect(createCalls).toBe(0)
+
+  await duration.fill('04:01')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  await expect(dialog.getByText('Czas trwania jazdy musi wynosić od 15 minut do 4 godzin.')).toBeVisible()
+  expect(preflightCalls).toBe(0)
+  expect(createCalls).toBe(0)
+})
+
 test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'daily-print-plan')
