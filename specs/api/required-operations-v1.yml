@@ -31,6 +31,8 @@ operations:
     - { id: availability.publication.preview, method: GET, path: '/availability-slots/{slotId}/learner-publication/preview' }
     - { id: availability.publication.publish, method: POST, path: '/availability-slots/{slotId}/learner-publication' }
     - { id: availability.publication.withdraw, method: POST, path: '/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw' }
+    - { id: availability.publication.bulk_preview, method: POST, path: '/availability-slots/learner-publications/preview-bulk' }
+    - { id: availability.publication.bulk_publish, method: POST, path: '/availability-slots/learner-publications/bulk' }
     - { id: learner.courses.list, method: GET, path: /learner/courses }
     - { id: learner.offers.list, method: GET, path: '/learner/courses/{courseId}/offers' }
     - { id: learner.upcoming.list, method: GET, path: '/learner/courses/{courseId}/upcoming' }
