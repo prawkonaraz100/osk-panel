@@ -4732,3 +4732,80 @@ test.describe('A17 bulk lesson rescheduling uses OSK wall time outside the organ
     console.log('CALENDAR_A17_BULK_RESCHEDULE_TIMEZONE_PASS: Auckland browser preserves Los Angeles OSK wall times, duration, course and atomic batch')
   })
 })
+
+
+test.describe('A17 instructor absence resolution uses OSK wall time outside the browser timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('absence conflict preview and atomic reschedule preserve Los Angeles local time in an Auckland browser', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'a17-absence-resolution-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    const refreshed = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    expect((await refreshed).status()).toBe(200)
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+
+    const lesson = await createLesson(page, fixture, 'Jazda A17 — kolizja nieobecności', '10:00')
+    expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
+    expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
+    const replacement = await createInstructor(page, fixture.location, 'a17-absence-resolution-replacement')
+
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const panel = page.getByTestId('availability-panel')
+    await panel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+    const editor = page.getByTestId('instructor-absence-editor')
+    await editor.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+    await editor.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+    const row = editor.getByTestId('absence-interval')
+    await row.getByLabel('Początek nieobecności').fill('2026-09-15T09:00')
+    await row.getByLabel('Koniec nieobecności').fill('2026-09-15T12:00')
+
+    const preview = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+    await editor.getByRole('button', { name: 'Sprawdź kolizje wszystkich nieobecności' }).click()
+    expect((await preview).status()).toBe(200)
+    await expect(editor.getByText('Plan przełożenia jazd')).toBeVisible()
+    await expect(editor).toContainText('Jazda A17 — kolizja nieobecności')
+    await expect(editor).toContainText('10:00')
+    await expect(editor).not.toContainText('05:00')
+
+    await editor.getByTestId('absence-resolution-instructor').selectOption(replacement.id)
+    const resolvePath = '/api/v1/instructors/' + fixture.instructor.id + '/absences/resolve'
+    page.once('dialog', dialog => dialog.accept())
+    const resolved = responseFor(page, resolvePath, 'POST')
+    await editor.getByRole('button', { name: 'Przenieś jazdy i zapisz nieobecności atomowo' }).click()
+    const response = await resolved
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['idempotency-key']).toBeTruthy()
+    expect(await response.json()).toMatchObject({ rescheduled_count: 1 })
+
+    const detail = await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.source_id)
+    expect(detail).toMatchObject({
+      instructor_id: replacement.id,
+      status: 'planned',
+      version: 2,
+      starts_at: '2026-09-15T17:00:00.000000Z',
+      ends_at: '2026-09-15T18:00:00.000000Z',
+    })
+    const absences = await getJson(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
+    expect(absences.intervals).toHaveLength(1)
+    expect(await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source_id: lesson.source_id, instructor_id: replacement.id, status: 'planned' }),
+    ]))
+    expect(providerCalls).toEqual([])
+    console.log('CALENDAR_A17_ABSENCE_RESOLUTION_TIMEZONE_PASS: Auckland browser preserves Los Angeles absence and lesson wall times')
+  })
+})
