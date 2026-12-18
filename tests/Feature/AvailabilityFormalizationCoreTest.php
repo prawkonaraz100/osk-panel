@@ -88,6 +88,31 @@ final class AvailabilityFormalizationCoreTest extends TestCase
         $cancelSlot->assertStatus(409);
     }
 
+    public function test_formalization_rejects_practical_lessons_longer_than_four_hours_without_consuming_booking(): void
+    {
+        $fixture = $this->fixture();
+        $slot = $this->bookedSlot($fixture, null, '2026-09-11T14:01:00+02:00');
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeaders([
+                'Idempotency-Key' => (string) Str::uuid7(),
+                'If-Match' => '"v2"',
+            ])
+            ->postJson("/api/v1/availability-slots/{$slot['id']}/formalize", [
+                'course_enrollment_id' => $fixture['course']['id'],
+            ]);
+
+        $response->assertUnprocessable();
+        $this->assertSame(0, DB::table('training_sessions')->count());
+        $current = DB::table('availability_slots')->where('id', $slot['id'])->firstOrFail();
+        $this->assertSame('booked', $current->status);
+        $this->assertNull($current->training_session_id);
+        $this->assertSame(2, DB::table('calendar_resource_claims')
+            ->where('claim_owner_kind', 'availability_slot_booking')
+            ->where('claim_owner_id', $slot['id'])
+            ->count());
+    }
+
     public function test_ambiguous_course_context_rolls_back_and_preserves_booking(): void
     {
         $fixture = $this->fixture();
@@ -283,7 +308,7 @@ final class AvailabilityFormalizationCoreTest extends TestCase
      * } $fixture
      * @return array<string,mixed>
      */
-    private function bookedSlot(array $fixture, ?string $locationId = null): array
+    private function bookedSlot(array $fixture, ?string $locationId = null, string $endsAt = '2026-09-11T11:00:00+02:00'): array
     {
         $slots = app(AvailabilitySlotService::class);
         $slot = $slots->create(
@@ -293,7 +318,7 @@ final class AvailabilityFormalizationCoreTest extends TestCase
                 'vehicle_id' => null,
                 'location_id' => $locationId,
                 'starts_at' => '2026-09-11T10:00:00+02:00',
-                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'ends_at' => $endsAt,
             ],
             (string) Str::uuid7(),
         );
