@@ -746,6 +746,4 @@ final class CalendarDrivingLessonCoreTest extends TestCase
                 ->assertCreated()->assertJsonPath('duration_minutes', $minutes);
         }
     }
-
-
 }
