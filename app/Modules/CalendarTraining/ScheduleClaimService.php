@@ -3,6 +3,7 @@
 namespace App\Modules\CalendarTraining;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -194,8 +195,8 @@ final class ScheduleClaimService
                 $conflicts[] = [
                     'resource' => $resource['kind'],
                     'source_kind' => (string) $row->claim_owner_kind,
-                    'starts_at' => \Carbon\CarbonImmutable::parse((string) $row->starts_at)->toIso8601String(),
-                    'ends_at' => \Carbon\CarbonImmutable::parse((string) $row->ends_at)->toIso8601String(),
+                    'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->toIso8601String(),
+                    'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->toIso8601String(),
                 ];
             }
         }

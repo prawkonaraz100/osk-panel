@@ -53,7 +53,7 @@ final class CalendarDrivingLessonService
     }
 
     /**
-     * @param array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string} $input
+     * @param  array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
      * @return array<string,mixed>
      */
     public function preflight(string $sessionId, array $input): array

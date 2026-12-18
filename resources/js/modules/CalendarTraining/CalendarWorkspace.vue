@@ -3751,10 +3751,16 @@ function handleError(caught: unknown): void {
             <p v-if="resourceAvailabilityPreview.state === 'incomplete'">
               Wybierz aktywny kurs, instruktora, datę, godzinę i poprawny czas trwania, aby sprawdzić dostępność.
             </p>
-            <p v-else-if="resourceAvailabilityPreview.state === 'loading'" role="status">
+            <p
+              v-else-if="resourceAvailabilityPreview.state === 'loading'"
+              role="status"
+            >
               Sprawdzanie dostępności kursanta i zasobów na serwerze…
             </p>
-            <p v-else-if="resourceAvailabilityPreview.state === 'unavailable'" role="alert">
+            <p
+              v-else-if="resourceAvailabilityPreview.state === 'unavailable'"
+              role="alert"
+            >
               {{ resourceAvailabilityPreview.error }} Zapis nadal wykona własną atomową kontrolę konfliktów.
             </p>
             <template v-else-if="resourceAvailabilityPreview.state === 'conflict'">
@@ -3770,7 +3776,10 @@ function handleError(caught: unknown): void {
                 </li>
               </ul>
             </template>
-            <p v-else-if="resourceAvailabilityPreview.state === 'available'" role="status">
+            <p
+              v-else-if="resourceAvailabilityPreview.state === 'available'"
+              role="status"
+            >
               Serwer nie wykrył obecnie konfliktu dla wybranego kursanta i zasobów.
             </p>
             <small>

@@ -37,7 +37,7 @@ final class TrainingSessionService
      * Read-only availability check using the exact resource claims and absence
      * rules enforced by create/update. The result is advisory; writes recheck.
      *
-     * @param array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string} $input
+     * @param  array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
      * @return array{available:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,checked_at:string,duration_minutes:int}
      */
     public function preflight(string $sessionId, string $courseId, array $input): array
