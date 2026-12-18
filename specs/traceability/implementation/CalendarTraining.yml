@@ -591,3 +591,12 @@ changed_scope:
     ui: sidebar legend reuses exact filter/calendar chip color classes for general event, practical lesson, group theory session and important date
     acceptance_test: Chromium verifies visible accessible legend, all four type labels, matching existing color classes and type-versus-status clarification
     status: IMPLEMENTED
+
+  - evidence: docs/468-calendar-a17-availability-publication-timezone.md + resources/js/modules/CalendarTraining/AvailabilityPanel.vue + app/Modules/CalendarTraining/AvailabilitySlotService.php
+    requirement: office availability slot list, create and edit forms use the active organization's IANA timezone for civil month boundaries and wall-clock values independently of the browser timezone
+    domain_data: existing organizations.timezone + availability_slots; no new persistence
+    api_use_case: existing GET/POST /api/v1/availability-slots with organization-local civil range converted to UTC instants
+    permission: existing calendar.view and calendar.publish_student_slots with unchanged tenant/resource scope
+    ui: AvailabilityPanel range query, slot date labels and datetime-local create/edit form use organizationTimezone; no automatic learner publication
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 availability slot publication timezone, Chromium Pacific/Auckland with OSK America/Los_Angeles
+    status: IMPLEMENTED
