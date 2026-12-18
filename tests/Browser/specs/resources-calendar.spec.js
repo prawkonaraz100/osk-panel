@@ -2556,6 +2556,70 @@ test('office generator previews resource conflicts and saves only explicitly acc
 })
 
 
+test.describe('A17 proposal generator preserves OSK wall time across spring DST', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('Warsaw Sunday transition window is skipped and the following Sunday previews at 01:00–04:00', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-proposal-spring-dst')
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const availability = page.getByTestId('availability-panel')
+    await availability.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+    const template = page.getByTestId('weekly-template-editor')
+    await template.getByLabel('Instruktor grafiku').selectOption(fixture.instructor.id)
+    await template.getByRole('button', { name: 'Dodaj przedział' }).click()
+    const interval = template.getByTestId('weekly-interval')
+    await interval.getByLabel('Dzień tygodnia').selectOption('7')
+    await interval.getByLabel('Od', { exact: true }).fill('01:00')
+    await interval.getByLabel('Do', { exact: true }).fill('04:00')
+    const templateSaved = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', 'PUT')
+    await template.getByRole('button', { name: 'Zapisz grafik' }).click()
+    expect((await templateSaved).status()).toBe(200)
+
+    const generator = page.getByTestId('driving-schedule-proposals')
+    const coursesLoaded = responseFor(page, '/api/v1/students/' + fixture.studentId + '/course-enrollments')
+    await generator.getByLabel('Kursant').selectOption(fixture.studentId)
+    expect((await coursesLoaded).status()).toBe(200)
+    await generator.getByLabel('Aktywny kurs').selectOption(fixture.courseId)
+    await generator.getByTestId('proposal-instructor-select').selectOption(fixture.instructor.id)
+    await generator.getByLabel('Od dnia').fill('2027-03-28')
+    await generator.getByLabel('Do dnia').fill('2027-04-04')
+    await generator.getByLabel('Czas jazdy (min)').fill('60')
+    await generator.getByLabel('Krok propozycji (min)').fill('60')
+
+    const before = (await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')
+    const pending = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/preview', 'POST')
+    await generator.getByRole('button', { name: 'Generuj podgląd propozycji' }).click()
+    const response = await pending
+    expect(response.status()).toBe(200)
+    const preview = await response.json()
+    expect(preview.available_count).toBe(3)
+    expect(preview.conflict_count).toBe(0)
+    expect(preview.candidates.map(item => new Date(item.starts_at).toISOString())).toEqual([
+      '2027-04-03T23:00:00.000Z',
+      '2027-04-04T00:00:00.000Z',
+      '2027-04-04T01:00:00.000Z',
+    ])
+    const localStarts = preview.candidates.map(item => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(item.starts_at)).replace(' ', 'T'))
+    expect(localStarts).toEqual([
+      '2027-04-04T01:00',
+      '2027-04-04T02:00',
+      '2027-04-04T03:00',
+    ])
+    await expect(generator.locator('.candidate-list li')).toHaveCount(3)
+    await expect(generator).toContainText('To wyłącznie podgląd. Nie tworzy jazd, terminów dostępności ani rezerwacji.')
+    expect((await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')).toEqual(before)
+  })
+})
+
+
 test('office compares instructor proposal availability before explicitly saving selected times', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-proposal-instructor-comparison')
   const secondInstructor = await createInstructor(page, fixture.location, 'proposal-comparison')
