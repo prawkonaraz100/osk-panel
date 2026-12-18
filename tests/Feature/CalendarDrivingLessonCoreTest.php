@@ -7,6 +7,7 @@ use App\Modules\CalendarTraining\CalendarEventService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
+use App\Modules\ResourcesCore\VehicleService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Carbon\CarbonImmutable;
