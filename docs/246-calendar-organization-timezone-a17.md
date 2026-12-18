@@ -102,3 +102,10 @@ Nowy test Chromium działa w `Pacific/Auckland` dla OSK `America/Los_Angeles`. U
 
 To nowy, odrębny dowód dla porównania dostępności zasobów. Nie powtarza testów #448–#451 i nie zamyka A17: pozostałe projekcje oraz niezależny odbiór operatora nadal wymagają osobnego rozliczenia.
 
+## A17 — macierz propozycji instruktor–pojazd w czasie OSK (PR #453)
+
+`DrivingScheduleProposalPanel` wykonuje osobne podglądy dla kombinacji instruktor–pojazd. To odrębny przepływ od opublikowanych terminów sprawdzanych w PR #452. Test PR #453 uruchamia Chromium `Pacific/Auckland` dla OSK `America/Los_Angeles` i sprawdza cztery kombinacje dwóch instruktorów i dwóch pojazdów w lokalnym dniu 2026-09-15. Każde preview musi zwrócić dokładnie dwa wolne kandydaty odpowiadające 09:00 i 10:00 czasu OSK (16:00Z i 17:00Z), niezależnie od daty urządzenia. Po wyborze i jawnej akceptacji sprawdzane są zapisane jazdy i dokładna para zasobów. Szczegóły: `docs/406-calendar-a17-proposal-combination-matrix-timezone.md`.
+
+Ten dowód nie powtarza #448–#452 i nie zamyka A17. Pozostają pozostałe projekcje, pełny audyt i niezależny odbiór operatora.
+
+Wynik PR #453: Chromium 143/143 PASS; Implementation CI `50245817954` i API Contract Gate `50245817980` SUCCESS na SHA `9656c184b38d56580ed417fe1b3e6a9740bd077d`. Test potwierdza cztery preview, dwa instants UTC 16:00Z/17:00Z, lokalne etykiety 09:00/10:00 i zapis wyłącznie wybranej pary. Po zapisaniu tego wpisu dokumentacji oba gate'y muszą być ponowione na nowym finalnym SHA.
