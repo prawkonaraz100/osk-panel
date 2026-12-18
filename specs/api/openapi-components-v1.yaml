@@ -1751,7 +1751,7 @@ components:
             required: [sequence, from_status, to_status, version_before, version_after, actor_kind, reason, occurred_at]
             properties:
               sequence: { type: integer, minimum: 1 }
-              from_status: { type: [string, 'null'], enum: [pending, approved, rejected, withdrawn, conflict, 'null'] }
+              from_status: { type: [string, 'null'], enum: [pending, approved, rejected, withdrawn, conflict, null] }
               to_status: { type: string, enum: [pending, approved, rejected, withdrawn, conflict] }
               version_before: { type: [integer, 'null'], minimum: 1 }
               version_after: { type: integer, minimum: 1 }
