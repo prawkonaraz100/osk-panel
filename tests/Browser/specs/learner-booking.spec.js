@@ -224,7 +224,7 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(officePanel.getByLabel('Status wniosków')).toHaveValue('pending')
   const requestCard = officePanel.getByTestId('office-booking-request-' + request.id)
   await expect(requestCard.getByText('Historia wniosku (1)')).toBeVisible()
-  page.once('dialog', dialog => dialog.accept())
+  // The page-level dialog handler above already accepts the approval confirmation.
   const approvedResponse = responseFor(page, '/api/v1/calendar/learner-booking-requests/' + request.id + '/approve', 'POST')
   await requestCard.getByRole('button', { name: 'Zatwierdź i zarezerwuj' }).click()
   expect((await approvedResponse).status()).toBe(200)
