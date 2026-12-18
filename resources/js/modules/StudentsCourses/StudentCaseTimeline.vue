@@ -5,7 +5,7 @@ import { api, ApiError } from '../ResourcesCore/api'
 
 type Entry = {
   id: string
-  department: 'sales' | 'finance' | 'training' | 'documents'
+  department: 'sales' | 'finance' | 'training' | 'documents' | 'exams'
   at: string
   type: string
   from: string | null
@@ -22,6 +22,13 @@ type Entry = {
   contact_follow_up?: string | null
   document_type?: string
   revision?: number
+  session_type?: 'theory' | 'practical'
+  duration_minutes?: number
+  exam_part?: 'theory' | 'practical'
+  attempt_sequence?: number
+  exam_passed?: boolean
+  exam_score?: number | null
+  exam_max_score?: number | null
   operator_id: string | null
   reason: string | null
 }
@@ -46,9 +53,15 @@ const props = defineProps<{
 const timeline = ref<Timeline | null>(null)
 const busy = ref(false)
 const error = ref('')
-const departments = { documents: 'Dokumenty', sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse' }
+const departments = { documents: 'Dokumenty', sales: 'Sprzedaż · historia osoby', training: 'Szkolenie', finance: 'Finanse', exams: 'Egzaminy wewnętrzne' }
 const labels: Record<string, string> = {
   contact_recorded: 'Wpis kontaktu', contact_corrected: 'Kontakt po korekcie',
+  session_scheduled: 'Zaplanowano zajęcia', attendance_confirmed: 'Potwierdzenie obecności',
+  session_completed: 'Zakończono zajęcia', session_cancelled: 'Anulowano zajęcia',
+  exam_attempt_created: 'Utworzono podejście', exam_attempt_started: 'Rozpoczęto egzamin',
+  exam_attempt_finished: 'Zakończono egzamin', exam_technical_abort: 'Przerwano technicznie',
+  exam_invalidated: 'Unieważniono podejście', exam_result: 'Wynik egzaminu',
+  present: 'Obecny', absent: 'Nieobecny',
   training_record_card: 'Karta szkolenia', theory_delivery_journal: 'Dziennik teorii',
   generated: 'Wygenerowano', approved: 'Zatwierdzono', printed: 'Wydrukowano',
   signed_scan_attached: 'Dołączono podpisany skan', electronic_presented: 'Udostępniono elektronicznie',
@@ -166,6 +179,15 @@ async function load(): Promise<void> {
             <div v-if="event.contact_follow_up">
               Dalszy termin: {{ date.format(new Date(event.contact_follow_up)) }}
             </div>
+          </div>
+          <div v-if="event.session_type">
+            {{ event.session_type === 'practical' ? 'Jazda praktyczna' : 'Sesja teorii' }} · {{ event.duration_minutes }} min
+          </div>
+          <div v-if="event.exam_part">
+            Egzamin {{ event.exam_part === 'theory' ? 'teoretyczny' : 'praktyczny' }} · podejście nr {{ event.attempt_sequence }}
+          </div>
+          <div v-if="typeof event.exam_passed === 'boolean'">
+            Wynik: {{ event.exam_passed ? 'zdany' : 'niezdany' }}<span v-if="event.exam_score !== null && event.exam_score !== undefined"> · {{ event.exam_score }}/{{ event.exam_max_score }}</span>
           </div>
           <div v-if="event.document_type">
             {{ label(event.document_type) }} · R{{ event.revision }}

@@ -33,6 +33,10 @@ CRM OSK jest procesem obejmującym co najmniej:
 
 Wpis testu w tabeli jest punktem odniesienia, nie deklaracją, że cały obszar został odebrany. Zielone CI nie zastępuje testu operacyjnego, przeglądu prywatności ani potwierdzenia konfiguracji konkretnej szkoły.
 
+## Rozszerzenie osi sprawy kursanta — szkolenie i egzaminy
+
+Oś sprawy w profilu kursanta agreguje istniejące zdarzenia planowania zajęć, potwierdzenia obecności, zakończenia/anulowania sesji oraz utworzenia/rozpoczęcia/zakończenia/unieważnienia podejść do egzaminów wewnętrznych. Wyniki egzaminów są widoczne wyłącznie z `exams.results.view`; same podejścia wymagają `exams.view`, a zajęcia `training_sessions.view`. Każdy dział jest niezależnie filtrowany przez bieżące uprawnienia i zakres kursanta/kursu. To rozszerzenie odczytu nie zmienia statusu CRM **NIE WYDAWAĆ** i nie zastępuje niezależnego odbioru operatora.
+
 ## Pakiet A17 — czas lokalny OSK (PR #358 scalony)
 
 - Kalendarz pobiera IANA timezone z autoryzowanego `/api/v1/calendar/context` i liczy granice okresów w czasie organizacji.
