@@ -109,3 +109,7 @@ To nowy, odrębny dowód dla porównania dostępności zasobów. Nie powtarza te
 Ten dowód nie powtarza #448–#452 i nie zamyka A17. Pozostają pozostałe projekcje, pełny audyt i niezależny odbiór operatora.
 
 Wynik PR #453: Chromium 143/143 PASS; Implementation CI `50245817954` i API Contract Gate `50245817980` SUCCESS na SHA `9656c184b38d56580ed417fe1b3e6a9740bd077d`. Test potwierdza cztery preview, dwa instants UTC 16:00Z/17:00Z, lokalne etykiety 09:00/10:00 i zapis wyłącznie wybranej pary. Po zapisaniu tego wpisu dokumentacji oba gate'y muszą być ponowione na nowym finalnym SHA.
+
+## A17 — nakładka grafiku i nieobecności instruktora (PR #454)
+
+Nakładka tygodniowego planera łączy lokalny szablon pracy z absencjami zapisanymi jako instants. Nowy test w `docs/407-calendar-a17-instructor-absence-overlay-timezone.md` uruchamia Chromium `Pacific/Auckland` dla OSK `America/Los_Angeles`, zapisuje absencję wtorek 23:00–środa 01:00 czasu szkoły i sprawdza jej podział na wtorkowe 23:00–24:00 oraz środowe 00:00–01:00. Weryfikuje również kanoniczny zakres UTC 2026-09-16T06:00:00Z–08:00:00Z i lokalny grafik 09:00–12:00. Jest to odrębna projekcja od porównania slotów i generatora propozycji w PR #452–#453. A17 pozostaje otwarte dla pozostałych projekcji i niezależnego odbioru operatora.
