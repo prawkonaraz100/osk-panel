@@ -3941,3 +3941,84 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     await expect(dialog).toHaveCount(0)
   })
 })
+
+test.describe('A17 resource availability comparison uses the OSK timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('instructor comparison uses Los Angeles local-day bounds and labels outside the OSK timezone', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-resource-availability-compare')
+    const secondInstructor = await createInstructor(page, fixture.location, 'a17-resource-availability-compare-second')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    for (const [instructorId, start, end] of [
+      [fixture.instructor.id, '2026-09-15T10:00:00-07:00', '2026-09-15T11:00:00-07:00'],
+      [secondInstructor.id, '2026-09-15T12:00:00-07:00', '2026-09-15T13:00:00-07:00'],
+    ]) {
+      const response = await page.request.post('/api/v1/availability-slots', {
+        headers: {
+          Accept: 'application/json',
+          'X-CSRF-TOKEN': csrfToken,
+          'Idempotency-Key': randomUUID(),
+        },
+        data: {
+          instructor_id: instructorId,
+          vehicle_id: fixture.vehicle.id,
+          location_id: fixture.location.id,
+          starts_at: start,
+          ends_at: end,
+        },
+      })
+      expect(response.status()).toBe(201)
+    }
+
+    await page.goto('/kalendarz')
+    await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+    const compare = page.getByTestId('availability-compare')
+    await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
+    await compare.getByLabel('Początek zakresu porównania').fill('2026-09-15')
+    await compare.getByLabel('Koniec zakresu porównania').fill('2026-09-15')
+    await compare.locator('[data-instructor-option-id="' + fixture.instructor.id + '"] input[type="checkbox"]').check()
+    await compare.locator('[data-instructor-option-id="' + secondInstructor.id + '"] input[type="checkbox"]').check()
+
+    const availabilityRequests = []
+    page.on('request', request => {
+      const url = new URL(request.url())
+      if (url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId) {
+        availabilityRequests.push(url)
+      }
+    })
+    await compare.getByTestId('compare-resources').click()
+    await expect(compare.locator('[data-resource-id]')).toHaveCount(2)
+    await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('1 wolnych terminów')
+    await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('10:00')
+    await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('11:00')
+    await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('1 wolnych terminów')
+    await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('12:00')
+    await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('13:00')
+
+    expect(availabilityRequests).toHaveLength(2)
+    for (const url of availabilityRequests) {
+      expect(url.searchParams.get('from')).toBe('2026-09-15T07:00:00.000Z')
+      expect(url.searchParams.get('to')).toBe('2026-09-16T07:00:00.000Z')
+    }
+    expect(new Set(availabilityRequests.map(url => url.searchParams.get('staff_id')))).toEqual(
+      new Set([fixture.instructor.id, secondInstructor.id]),
+    )
+    expect(await getJson(page, '/api/v1/availability-slots?student_id=' + fixture.studentId + '&from=2026-09-15T07%3A00%3A00.000Z&to=2026-09-16T07%3A00%3A00.000Z')).toHaveLength(2)
+    console.log('CALENDAR_A17_AVAILABILITY_COMPARE_PASS: Auckland browser compares Los Angeles OSK slots using the exact 24-hour local day and local labels')
+  })
+})
+
