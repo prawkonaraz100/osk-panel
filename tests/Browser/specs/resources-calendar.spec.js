@@ -1442,7 +1442,7 @@ test('staff previews and atomically publishes selected learner slots in bulk', a
   const detail = panel.getByTestId('availability-detail')
   const root = '/api/v1/availability-slots'
 
-  async function createSlot(start: string, end: string) {
+  async function createSlot(start, end) {
     await panel.getByRole('button', { name: 'Publikuj termin' }).click()
     await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
     await detail.getByLabel('Pojazd terminu').selectOption(fixture.vehicle.id)

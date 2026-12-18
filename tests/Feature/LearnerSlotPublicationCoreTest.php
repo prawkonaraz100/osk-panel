@@ -288,7 +288,7 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             ];
             $preview = $this->postJson('/api/v1/availability-slots/learner-publications/preview-bulk', ['items' => $items])
                 ->assertOk()
-                ->assertHeader('Cache-Control', 'no-store')
+                ->assertHeader('Cache-Control', 'no-store, private')
                 ->assertJsonPath('count', 2)
                 ->assertJsonCount(2, 'items');
             $this->assertSame(0, DB::table('learner_slot_publications')->count());
