@@ -257,7 +257,7 @@ changed_scope:
     api_use_case: calendar.driving_schedule_proposals.preview + calendar.driving_schedule_proposals.accept
     permission: training_sessions.create with tenant-scoped active CourseEnrollment and active instructor/vehicle/location validation; default-deny and no automatic grants
     ui: resources/js/modules/CalendarTraining/DrivingScheduleProposalPanel.vue mounted in CalendarWorkspace; CRM handoff query parameter preselects the converted student and loads active courses
-    acceptance_test: Tests\\Feature\\DrivingScheduleProposalCoreTest and Browser resources-calendar.spec.js office generator preview/explicit acceptance scenario
+    acceptance_test: Tests\\Feature\\DrivingScheduleProposalCoreTest and Browser resources-calendar.spec.js office generator preview/explicit acceptance scenario; DrivingScheduleProposalCoreTest DST spring/fall preview skips ambiguous/nonexistent transition windows and preserves following local Sunday slots in America/Los_Angeles; Chromium resources-calendar.spec.js verifies Europe/Warsaw spring transition preview with browser America/Los_Angeles and no writes
     status: IMPLEMENTED
 
   - evidence: docs/243-calendar-role-focused-views.md
