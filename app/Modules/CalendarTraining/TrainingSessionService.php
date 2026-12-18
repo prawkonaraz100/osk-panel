@@ -33,6 +33,52 @@ final class TrainingSessionService
         return array_values($query->get()->map(fn (\stdClass $row): array => $this->present($row))->all());
     }
 
+    /**
+     * Read-only availability check using the exact resource claims and absence
+     * rules enforced by create/update. The result is advisory; writes recheck.
+     *
+     * @param array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string} $input
+     * @return array{available:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,checked_at:string,duration_minutes:int}
+     */
+    public function preflight(string $sessionId, string $courseId, array $input): array
+    {
+        $membership = $this->scopeAuthorizer->requireCourseForCreate(
+            $sessionId,
+            'training_sessions.create',
+            $courseId,
+            $input['instructor_id'],
+        );
+        $course = DB::table('course_enrollments')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $courseId)
+            ->first();
+        if ($course === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $this->assertCourseActive($course);
+        [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at']);
+        $vehicleId = $input['vehicle_id'] ?? null;
+        $locationId = $input['location_id'] ?? null;
+        $this->assertResources($membership['organization_id'], $input['instructor_id'], $vehicleId, $locationId);
+        $conflicts = $this->claims->inspectTrainingSessionConflicts(
+            $membership['organization_id'],
+            (string) $course->student_id,
+            $input['instructor_id'],
+            $vehicleId,
+            $locationId,
+            $startsAt,
+            $endsAt,
+        );
+
+        return [
+            'available' => $conflicts === [],
+            'conflicts' => $conflicts,
+            'checked_at' => now()->toIso8601String(),
+            'duration_minutes' => $minutes,
+        ];
+    }
+
     /** @return array<string,mixed> */
     public function get(string $sessionId, string $trainingSessionId): array
     {

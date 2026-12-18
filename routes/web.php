@@ -258,6 +258,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/availability-slots/{slotId}/formalize', [AvailabilitySlotController::class, 'formalize']);
     Route::post('/availability-slots/{slotId}/cancel', [AvailabilitySlotController::class, 'cancel']);
 
+    Route::post('/calendar/driving-lessons/preflight', [CalendarDrivingLessonController::class, 'preflight']);
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
     Route::post('/calendar/driving-lessons/series', [RecurringDrivingLessonSeriesController::class, 'create']);
     Route::post('/calendar/driving-lessons/bulk-reschedule', [TrainingSessionController::class, 'bulkReschedule']);
