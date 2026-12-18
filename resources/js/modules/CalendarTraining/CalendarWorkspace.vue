@@ -430,7 +430,7 @@ watch(
       return
     }
 
-    resourceAvailabilityPreview.value = { state: 'loading', conflicts: [] }
+    resourceAvailabilityPreview.value = { state: 'loading', conflicts: [], blocked: false, blockers: [], warnings: [] }
     resourcePreflightTimer = setTimeout(() => {
       void requestResourcePreflight(sequence)
     }, 250)
