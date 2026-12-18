@@ -147,7 +147,6 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(0, DB::table('training_sessions')->count());
     }
 
-
     public function test_series_preserves_local_weekly_clock_across_non_warsaw_spring_and_fall_dst_transitions(): void
     {
         $fixture = $this->fixture();
