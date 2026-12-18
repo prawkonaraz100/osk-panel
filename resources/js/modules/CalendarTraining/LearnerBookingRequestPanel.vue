@@ -129,7 +129,11 @@ onMounted(() => { void load() })
       <div class="queue-controls">
         <label>
           Status wniosków
-          <select v-model="statusFilter" :disabled="loading || !!savingId" @change="load">
+          <select
+            v-model="statusFilter"
+            :disabled="loading || !!savingId"
+            @change="load"
+          >
             <option value="pending">Oczekujące ({{ counts.pending }})</option>
             <option value="approved">Zatwierdzone ({{ counts.approved }})</option>
             <option value="rejected">Odrzucone ({{ counts.rejected }})</option>
@@ -138,7 +142,13 @@ onMounted(() => { void load() })
             <option value="all">Wszystkie ({{ counts.total }})</option>
           </select>
         </label>
-        <button type="button" :disabled="loading || !!savingId" @click="load">Odśwież kolejkę</button>
+        <button
+          type="button"
+          :disabled="loading || !!savingId"
+          @click="load"
+        >
+          Odśwież kolejkę
+        </button>
       </div>
     </header>
     <p
@@ -174,12 +184,28 @@ onMounted(() => { void load() })
       :data-testid="'office-booking-request-' + item.id"
     >
       <strong>Termin: {{ item.starts_at ? dateFormat.format(new Date(item.starts_at)) : 'Termin niedostępny' }}</strong>
-      <small>Status: {{ item.status }} · Wersja: {{ item.version }} · Zgłoszono: {{ dateFormat.format(new Date(item.created_at)) }}<template v-if="item.decided_at"> · Decyzja: {{ dateFormat.format(new Date(item.decided_at)) }}</template></small>
-      <p v-if="item.decision_reason" class="decision-reason">Powód decyzji: {{ item.decision_reason }}</p>
-      <details v-if="item.history?.length" class="request-history">
+      <small>
+        Status: {{ item.status }} · Wersja: {{ item.version }} · Zgłoszono: {{ dateFormat.format(new Date(item.created_at)) }}
+        <template v-if="item.decided_at">
+          · Decyzja: {{ dateFormat.format(new Date(item.decided_at)) }}
+        </template>
+      </small>
+      <p
+        v-if="item.decision_reason"
+        class="decision-reason"
+      >
+        Powód decyzji: {{ item.decision_reason }}
+      </p>
+      <details
+        v-if="item.history?.length"
+        class="request-history"
+      >
         <summary>Historia wniosku ({{ item.history.length }})</summary>
         <ol>
-          <li v-for="entry in item.history" :key="entry.sequence">
+          <li
+            v-for="entry in item.history"
+            :key="entry.sequence"
+          >
             <strong>{{ entry.from_status ?? 'Utworzono' }} → {{ entry.to_status }}</strong>
             <span>{{ dateFormat.format(new Date(entry.occurred_at)) }} · {{ entry.actor_kind === 'learner' ? 'Kursant' : 'Biuro OSK' }} · wersja {{ entry.version_after }}</span>
             <span v-if="entry.reason">Powód: {{ entry.reason }}</span>
