@@ -627,43 +627,43 @@ final class CalendarEventCoreTest extends TestCase
     {
         DB::transaction(function (): void {
             FoundationSchema::ensureGroupTheoryMigrated();
-        $fixture = $this->fixture(true);
-        $actor = $fixture['actor'];
-        FoundationSchema::grant($actor['membership_id'], 'group_training_sessions.view', ['organization']);
-        FoundationSchema::grant($actor['membership_id'], 'group_training_sessions.create', ['organization']);
+            $fixture = $this->fixture(true);
+            $actor = $fixture['actor'];
+            FoundationSchema::grant($actor['membership_id'], 'group_training_sessions.view', ['organization']);
+            FoundationSchema::grant($actor['membership_id'], 'group_training_sessions.create', ['organization']);
 
-        $group = app(GroupTrainingSessionService::class)->create($actor['session_id'], [
-            'starts_at' => '2026-09-11T10:00:00+02:00',
-            'ends_at' => '2026-09-11T11:30:00+02:00',
-            'instructor_id' => $fixture['instructor']['id'],
-            'course_enrollment_ids' => [$fixture['course']['id']],
-        ]);
+            $group = app(GroupTrainingSessionService::class)->create($actor['session_id'], [
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:30:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'course_enrollment_ids' => [$fixture['course']['id']],
+            ]);
 
-        $this->withSession(['auth_session_id' => $actor['session_id']])
-            ->getJson('/api/v1/calendar/events?from=2026-09-11T07:00:00Z&to=2026-09-11T12:00:00Z&event_type[]=group_theory_session')
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id', $group['id'])
-            ->assertJsonPath('0.source_kind', 'group_training_session')
-            ->assertJsonPath('0.source_id', $group['id'])
-            ->assertJsonPath('0.event_type', 'group_theory_session')
-            ->assertJsonPath('0.name', 'Sesja teorii grupowej')
-            ->assertJsonPath('0.instructor_id', $fixture['instructor']['id'])
-            ->assertJsonPath('0.student_id', null)
-            ->assertJsonPath('0.vehicle_id', null)
-            ->assertJsonPath('0.status', 'planned');
+            $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->getJson('/api/v1/calendar/events?from=2026-09-11T07:00:00Z&to=2026-09-11T12:00:00Z&event_type[]=group_theory_session')
+                ->assertOk()
+                ->assertJsonCount(1)
+                ->assertJsonPath('0.id', $group['id'])
+                ->assertJsonPath('0.source_kind', 'group_training_session')
+                ->assertJsonPath('0.source_id', $group['id'])
+                ->assertJsonPath('0.event_type', 'group_theory_session')
+                ->assertJsonPath('0.name', 'Sesja teorii grupowej')
+                ->assertJsonPath('0.instructor_id', $fixture['instructor']['id'])
+                ->assertJsonPath('0.student_id', null)
+                ->assertJsonPath('0.vehicle_id', null)
+                ->assertJsonPath('0.status', 'planned');
 
-        $this->getJson('/api/v1/calendar/events?from=2026-09-11T07:00:00Z&to=2026-09-11T12:00:00Z&student_id='.$fixture['student']['id'])
-            ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.source_id', $group['id']);
+            $this->getJson('/api/v1/calendar/events?from=2026-09-11T07:00:00Z&to=2026-09-11T12:00:00Z&student_id='.$fixture['student']['id'])
+                ->assertOk()
+                ->assertJsonCount(1)
+                ->assertJsonPath('0.source_id', $group['id']);
 
-        $this->getJson('/api/v1/calendar/events?from=2026-09-11T07:00:00Z&to=2026-09-11T12:00:00Z&vehicle_id='.Str::uuid7())
-            ->assertOk()
-            ->assertJsonCount(0);
+            $this->getJson('/api/v1/calendar/events?from=2026-09-11T07:00:00Z&to=2026-09-11T12:00:00Z&vehicle_id='.Str::uuid7())
+                ->assertOk()
+                ->assertJsonCount(0);
 
-        $this->get('/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11')
-            ->assertOk()
+            $this->get('/api/v1/calendar/export.ics?from=2026-09-11&to=2026-09-11')
+                ->assertOk()
             ->assertSee('SUMMARY:Teoria grupowa');
         });
     }
