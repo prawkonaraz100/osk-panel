@@ -3673,6 +3673,63 @@ test('calendar daily plan downloads a dedicated complete PDF artifact', async ({
 })
 
 
+
+test.describe('A17 calendar resource boards use the organization timezone outside Poland', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('instructor, vehicle and day views preserve the same Warsaw civil date and time', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-cross-view-timezone')
+    const name = 'Jazda A17 — 10:00 czasu OSK'
+    await createLesson(page, fixture, name, '10:00')
+
+    const instructorRequest = responseFor(page, '/api/v1/calendar/events')
+    await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+    const instructorResponse = await instructorRequest
+    expect(instructorResponse.status()).toBe(200)
+    const instructorRange = new URL(instructorResponse.url()).searchParams
+    expect(instructorRange.get('from')).toBe('2026-09-13T22:00:00.000Z')
+    expect(instructorRange.get('to')).toBe('2026-09-20T22:00:00.000Z')
+
+    const instructorBoard = page.getByTestId('instructor-week-board')
+    const instructorColumn = instructorBoard.getByTestId('instructor-week-column').filter({ hasText: 'Jan Instruktor' }).first()
+    const instructorLesson = instructorColumn.locator('.instructor-week-item-trigger').filter({ hasText: name })
+    await expect(instructorLesson).toHaveCount(1)
+    await expect(instructorLesson).toContainText('10:00–11:00')
+    await expect(instructorColumn.locator('.instructor-week-day').filter({ hasText: name })).toContainText('Wt · 15')
+
+    const vehicleRequest = responseFor(page, '/api/v1/calendar/events')
+    await page.getByTestId('calendar-vehicle-view-button').click()
+    const vehicleResponse = await vehicleRequest
+    expect(vehicleResponse.status()).toBe(200)
+    const vehicleRange = new URL(vehicleResponse.url()).searchParams
+    expect(vehicleRange.get('from')).toBe('2026-09-13T22:00:00.000Z')
+    expect(vehicleRange.get('to')).toBe('2026-09-20T22:00:00.000Z')
+
+    const vehicleBoard = page.getByTestId('vehicle-week-board')
+    const vehicleColumn = vehicleBoard.locator('[data-vehicle-id="' + fixture.vehicle.id + '"]')
+    const vehicleLesson = vehicleColumn.locator('.instructor-week-item-trigger').filter({ hasText: name })
+    await expect(vehicleLesson).toHaveCount(1)
+    await expect(vehicleLesson).toContainText('10:00–11:00')
+    await expect(vehicleColumn.locator('.instructor-week-day').filter({ hasText: name })).toContainText('Wt · 15')
+
+    const dayRequest = responseFor(page, '/api/v1/calendar/events')
+    await page.getByRole('group', { name: 'Widok kalendarza' }).getByRole('button', { name: 'Dzień', exact: true }).click()
+    const dayResponse = await dayRequest
+    expect(dayResponse.status()).toBe(200)
+    const dayRange = new URL(dayResponse.url()).searchParams
+    expect(dayRange.get('from')).toBe('2026-09-14T22:00:00.000Z')
+    expect(dayRange.get('to')).toBe('2026-09-15T22:00:00.000Z')
+
+    const dayTimeline = page.getByTestId('calendar-day-timeline')
+    await expect(dayTimeline.locator('.day-timeline-header')).toContainText('Europe/Warsaw')
+    await expect(dayTimeline.locator('.day-timeline-time').first()).toHaveText('00:00')
+    await expect(dayTimeline.locator('.day-timeline-time').last()).toHaveText('23:30')
+    const dayLesson = dayTimeline.locator('.day-timeline-event-trigger').filter({ hasText: name })
+    await expect(dayLesson).toHaveCount(1)
+    await expect(dayLesson).toContainText('10:00–11:00')
+  })
+})
+
 test('vehicle week planner surfaces document expiry warnings without blocking schedule actions', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-vehicle-document-readiness')
   // calendarFixture fixes the browser clock to 2026-09-15; seed dates must
