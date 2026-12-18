@@ -5,6 +5,10 @@ Data: 2026-09-15
 **Authority:** `CURRENT-PROJECT-STATUS-001`  
 **Status:** `CURRENT`
 
+## Current verified checkpoint — 2026-12-08
+
+Latest read-only verification of the live main ref: `b340c727ebbf8de6709add61b9b96c30dc5df6a3`. [CI #799](https://github.com/prawkonaraz100/osk-panel/actions/runs/47121514789) 7/7, PHP 399/6713, Chromium 26/26, CI restore PASS. [Artifact 15730718286](https://github.com/prawkonaraz100/osk-panel/actions/runs/47121514789/artifacts/15730718286), tar.gz SHA-256 `00dae32e58a23eca21ade5b5951cdb97d8a4f46f6039b7d947887700192e47f8`. #110 minimum productization accepted; previous statements that browser golden paths are missing are historical. #140/#145 merged. #146 draft green [CI #802](https://github.com/prawkonaraz100/osk-panel/actions/runs/47125595183), not on main. #141 draft old base; #142 conflicts; #143/#144 evidence only. Existing demo host access blocked; no target evidence from CI. #106 remains unchanged and pinned to its earlier candidate. No production authorization. See [product roadmap](product-roadmap-crm.md) for proposed post-Core scope and open-PR disposition. Older evidence sections below are historical baseline, not a claim of latest runtime.
+
 ## Purpose
 
 Ten dokument jest bieżącym source-of-truth dla pytania „na jakim etapie jest
@@ -141,11 +145,10 @@ Completed development support:
 
 - `SAMPLE-DATA-001`: **accepted** on `2f42eaaff8fc41cddee5ddba5c39f1d58033ed5a`; PR #115; candidate head `275e9dc47c5b507d49b96cf4ce79205b0ec78d49`; candidate Implementation CI #680 **5/5 PASS** plus API Contract #511 **PASS**; accepted Implementation CI #681 **6/6 PASS** plus API Contract #512 **PASS**. PostgreSQL: **384 tests / 6348 assertions**; restore drill **PASS**; release artifact `10401437249`, archive digest `sha256:197ed111da545c12c07add947a1760be82858eed9830f4ba84ce4bc327046540`. The original accepted scope is a clearly labelled non-production sample Terms document and sample license pricing. PR #127 accepted a narrow internal-exam sample-pricing extension (`SAMPLE-INTERNAL-EXAM`, 2.00 PLN) using the same production-forbidden sample mode; it is development data, not approved production pricing.
 
-Current productization gaps confirmed by code audit:
+Productization status after #110:
 
-1. no browser E2E suite for complete user golden paths,
-2. frontend routing is currently a lightweight pathname shell rather than a full
-   router/state-management architecture.
+1. representative browser golden-path minimum accepted; coverage is not exhaustive,
+2. frontend routing remains a lightweight pathname shell; consolidation is a follow-up, not a launch blocker.
 
 Registration UI is accepted on `main`. This does **not** remove the production legal prerequisite: a real published/versioned Terms authority remains required before production registration can be enabled.
 
@@ -180,11 +183,13 @@ release smoke.
 
 ## Next execution order
 
-1. add browser E2E golden paths for the accepted productized flows,
-2. fix repository defects exposed by those browser paths,
-3. cut and verify the final immutable release candidate,
-4. choose/provision target infrastructure,
-5. collect all nine external evidence classes against that final immutable release,
+1. review outstanding draft fixes and rerun exact-head validation,
+2. restore verified isolated demo access and perform pilot smoke,
+3. choose and explicitly approve final immutable release candidate,
+4. choose/provision target infrastructure with authorization,
+5. explicitly retarget #106 and collect all nine external evidence classes,
 6. run final fail-closed go-live evidence validation.
+
+Post-Core development proposals are tracked separately in the CRM roadmap. Product-owner direction (2026-12-08): prioritize the complete OSK CRM; AI is deferred until explicit approval. Deterministic workflow automation and reporting remain in scope.
 
 Do not reactivate PKK as part of this sequence.
