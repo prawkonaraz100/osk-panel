@@ -141,3 +141,14 @@ Operator tworzy dwie syntetyczne jazdy o 10:00 i 12:00 czasu szkoły, zaznacza j
 - idempotency key, komunikat potwierdzenia oraz brak wywołań PKK/PWPW.
 
 Test nie zmienia polityki przeplanowania i nie wykonuje automatycznych zapisów poza jawną komendą operatora. To kolejny kodowy dowód A17, nie niezależny odbiór operatora ani zamknięcie A17/A21.
+
+
+## A17 — planowanie nieobecności i atomowe przełożenie kolizji w strefie OSK
+
+Test Chromium w `tests/Browser/specs/resources-calendar.spec.js` działa w `Pacific/Auckland`, a organizacja używa `America/Los_Angeles`. Ustawia nieobecność instruktora w lokalnym przedziale 09:00–12:00 czasu szkoły, w którym znajduje się zaplanowana jazda 10:00–11:00. Weryfikuje:
+- instants UTC jazdy przed i po zapisie oraz lokalną datę/godzinę OSK;
+- podgląd kolizji bez mutacji i etykietę jazdy w czasie OSK, nie urządzenia;
+- jawny wybór instruktora zastępczego i atomowy zapis nieobecności z przełożeniem jazdy;
+- Idempotency-Key, wersję/status jazdy, zapisany przedział nieobecności i brak wywołań PKK/PWPW.
+
+Test obejmuje istniejący przepływ operatora. Nie dodaje automatycznego przeplanowania, nowych uprawnień, notyfikacji ani dostawców. Jest kolejnym dowodem kodowym A17, a nie niezależnym odbiorem operatora ani zamknięciem A17/A21.

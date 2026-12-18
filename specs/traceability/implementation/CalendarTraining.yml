@@ -517,7 +517,7 @@ changed_scope:
     api_use_case: POST /api/v1/instructors/{instructorId}/absences/resolve with Idempotency-Key, exact conflict-set validation and per-session optimistic version
     permission: existing calendar.publish_student_slots for the instructor absence and training_sessions.edit target scope for every moved lesson; no new grants or scope widening
     ui: AvailabilityPanel > InstructorAbsenceEditor previews all draft intervals, displays only authorized lesson projections, requires explicit per-lesson replacement time/resources and a second confirmation
-    acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_instructor_absence_resolution_moves_all_conflicting_lessons_and_saves_absence_atomically + stale-version rollback test + Chromium resources-calendar.spec.js
+    acceptance_test: Tests\\Feature\\CalendarDrivingLessonCoreTest::test_instructor_absence_resolution_moves_all_conflicting_lessons_and_saves_absence_atomically + stale-version rollback test + Chromium resources-calendar.spec.js + A17 Pacific/Auckland browser and America/Los_Angeles OSK absence-resolution timezone regression
     status: IMPLEMENTED
   - evidence: docs/246-calendar-organization-timezone-a17.md#A17-ICS + app/Modules/CalendarTraining/CalendarIcsExporter.php + app/Modules/CalendarTraining/CalendarSubscriptionFeedController.php
     requirement: date-range ICS export and private instructor feed use the active organization's IANA local-day boundaries, preserve distinct UTC instants across 23/25-hour DST days and repeated fall-back wall times, and exclude events outside the half-open local-day range

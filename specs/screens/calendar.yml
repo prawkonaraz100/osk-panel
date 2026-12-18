@@ -760,6 +760,11 @@ instructor_absence_resolution_plan:
   automatic_rescheduling: false
   notifications: false
   acceptance: chromium_instructor_absence_resolution_plan_and_postgresql_atomic_rollback
+  a17_timezone_regression:
+    browser_timezone: Pacific/Auckland
+    organization_timezone: America/Los_Angeles
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 instructor absence resolution timezone
+    verifies: [absence_local_interval, conflict_preview_wall_time, moved_lesson_utc_instants, atomic_absence_save, no_external_provider_calls]
 
 instructor_week_availability_overlay:
   source:
