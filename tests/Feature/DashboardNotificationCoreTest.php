@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\InstructorNotificationPreferences;
+use App\Modules\StudentFinance\FinanceReminderService;
+use App\Modules\StudentFinance\StudentFinanceService;
+use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -152,22 +155,45 @@ final class DashboardNotificationCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor(false);
         $session = ['auth_session_id' => $actor['session_id']];
-        $notice = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.finance'), null, 'finance.payment_due');
+        FoundationSchema::grant($actor['membership_id'], 'students.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'students.create', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'student_finance.create_charge', ['organization']);
+
+        $student = app(StudentService::class)->create($actor['session_id'], [
+            'first_name' => 'Finansowy',
+            'last_name' => 'Test',
+            'pesel' => '02070803628',
+            'no_pesel' => false,
+        ], (string) Str::uuid7());
+        app(StudentFinanceService::class)->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Zaległa rata',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            'due_at' => now('Europe/Warsaw')->subDay()->toDateString(),
+        ], (string) Str::uuid7());
+
         $settings = DB::table('organization_settings')->where('organization_id', $actor['organization_id']);
         $settings->update(['preferences' => json_encode(['finance_reminders' => ['enabled' => true]], JSON_THROW_ON_ERROR)]);
-        $url = "/api/v1/notifications/{$notice}/read";
-        $key = ['Idempotency-Key' => (string) Str::uuid7()];
-        $this->withSession($session)->postJson($url, [], $key)->assertNotFound();
+        $reminders = app(FinanceReminderService::class);
+        $this->assertSame(0, $reminders->run());
+
         FoundationSchema::grant($actor['membership_id'], 'student_finance.view', ['organization']);
+        $this->assertSame(1, $reminders->run());
+        $notifications = $this->withSession($session)->getJson('/api/v1/notifications')->assertOk()->json('data');
+        $this->assertCount(1, $notifications);
+        $id = (string) $notifications[0]['id'];
+        $url = "/api/v1/notifications/{$id}/read";
+        $key = ['Idempotency-Key' => (string) Str::uuid7()];
         $saved = $this->withSession($session)->postJson($url, [], $key)->assertOk()->json();
         $this->withSession($session)->postJson($url, [], $key)->assertExactJson($saved);
+
         FoundationSchema::grant($actor['membership_id'], 'student_finance.view', []);
         $this->withSession($session)->getJson('/api/v1/notifications')->assertJsonPath('meta.total', 0);
         $this->withSession($session)->postJson($url, [], $key)->assertNotFound()->assertJsonMissingPath('payload');
+
         FoundationSchema::grant($actor['membership_id'], 'student_finance.view', ['organization']);
         $settings->update(['preferences' => '{}']);
         $this->withSession($session)->postJson($url, [], $key)->assertNotFound()->assertJsonMissingPath('payload');
-        $this->assertSame($saved['read_at'], DB::table('notifications')->where('id', $notice)->value('read_at'));
+        $this->assertSame($saved['read_at'], DB::table('notifications')->where('id', $id)->value('read_at'));
     }
 
     public function test_booking_notices_respect_both_switches_without_hiding_other_notifications(): void
