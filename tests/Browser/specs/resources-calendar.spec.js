@@ -4566,8 +4566,16 @@ test('calendar resource filters explain expired and expiring staff and vehicle d
   expect(staffRead.status()).toBe(200)
   const staffEtag = staffRead.headers().etag
   expect(staffEtag).toBeTruthy()
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
   const staffUpdated = await page.request.patch('/api/v1/staff/' + fixture.instructor.id, {
-    headers: { 'If-Match': staffEtag, Accept: 'application/json' },
+    headers: {
+      'If-Match': staffEtag,
+      Accept: 'application/json',
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Request-Id': randomUUID(),
+    },
     data: {
       card_valid_until: '2026-09-14',
       medical_exam_valid_until: '2026-09-25',
@@ -4582,7 +4590,13 @@ test('calendar resource filters explain expired and expiring staff and vehicle d
   const vehicleEtag = vehicleRead.headers().etag
   expect(vehicleEtag).toBeTruthy()
   const vehicleUpdated = await page.request.patch('/api/v1/vehicles/' + fixture.vehicle.id, {
-    headers: { 'If-Match': vehicleEtag, Accept: 'application/json' },
+    headers: {
+      'If-Match': vehicleEtag,
+      Accept: 'application/json',
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+      'X-Request-Id': randomUUID(),
+    },
     data: { oc_valid_until: '2026-09-15' },
   })
   expect(vehicleUpdated.status()).toBe(200)
