@@ -193,6 +193,56 @@ final class ActivityNotificationService
 
         if (! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {
             $query->whereNotIn('type', FinanceReminderService::TYPES);
+        } else {
+            // Finance reminders are actionable projections, not permanent
+            // inbox items: hide them as soon as the charge is settled,
+            // cancelled, or no longer in the reminder window.
+            $today = now('Europe/Warsaw')->toDateString();
+            $until = now('Europe/Warsaw')->addDays(3)->toDateString();
+
+            $query->where(function (Builder $visible) use ($today, $until): void {
+                $visible->whereNotIn('notifications.type', FinanceReminderService::TYPES)
+                    ->orWhere(function (Builder $finance) use ($today, $until): void {
+                        $finance->where(function (Builder $type) use ($today, $until): void {
+                            $type->where(function (Builder $overdue) use ($today): void {
+                                $overdue->where('notifications.type', 'finance.payment_overdue')
+                                    ->whereExists(function ($event) use ($today): void {
+                                        $event->selectRaw('1')
+                                            ->from('domain_events as finance_event')
+                                            ->join('student_charges as finance_charge', function ($join): void {
+                                                $join->on('finance_charge.organization_id', '=', 'finance_event.organization_id')
+                                                    ->whereRaw('finance_charge.id::text = finance_event.aggregate_id');
+                                            })
+                                            ->whereColumn('finance_event.id', 'notifications.source_event_id')
+                                            ->whereColumn('finance_event.organization_id', 'notifications.organization_id')
+                                            ->where('finance_event.event_scope', 'organization')
+                                            ->where('finance_event.aggregate_type', 'student_charge')
+                                            ->whereNull('finance_charge.cancelled_at')
+                                            ->where('finance_charge.due_at', '<', $today)
+                                            ->whereRaw('finance_charge.amount_minor > (SELECT COALESCE(SUM(finance_payment.amount_minor), 0) FROM student_payments AS finance_payment WHERE finance_payment.organization_id = finance_charge.organization_id AND finance_payment.charge_id = finance_charge.id AND finance_payment.reversed_at IS NULL)');
+                                    });
+                            })->orWhere(function (Builder $due) use ($today, $until): void {
+                                $due->where('notifications.type', 'finance.payment_due')
+                                    ->whereExists(function ($event) use ($today, $until): void {
+                                        $event->selectRaw('1')
+                                            ->from('domain_events as finance_event')
+                                            ->join('student_charges as finance_charge', function ($join): void {
+                                                $join->on('finance_charge.organization_id', '=', 'finance_event.organization_id')
+                                                    ->whereRaw('finance_charge.id::text = finance_event.aggregate_id');
+                                            })
+                                            ->whereColumn('finance_event.id', 'notifications.source_event_id')
+                                            ->whereColumn('finance_event.organization_id', 'notifications.organization_id')
+                                            ->where('finance_event.event_scope', 'organization')
+                                            ->where('finance_event.aggregate_type', 'student_charge')
+                                            ->whereNull('finance_charge.cancelled_at')
+                                            ->where('finance_charge.due_at', '>=', $today)
+                                            ->where('finance_charge.due_at', '<=', $until)
+                                            ->whereRaw('finance_charge.amount_minor > (SELECT COALESCE(SUM(finance_payment.amount_minor), 0) FROM student_payments AS finance_payment WHERE finance_payment.organization_id = finance_charge.organization_id AND finance_payment.charge_id = finance_charge.id AND finance_payment.reversed_at IS NULL)');
+                                    });
+                            });
+                        });
+                    });
+            });
         }
 
         return $query;
