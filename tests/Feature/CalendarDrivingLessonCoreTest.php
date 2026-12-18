@@ -740,10 +740,14 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
                 ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload)
                 ->assertOk()->assertJsonPath('duration_minutes', $minutes);
-            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            $created = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
                 ->withHeader('Idempotency-Key', (string) Str::uuid7())
                 ->postJson('/api/v1/calendar/driving-lessons', $payload)
-                ->assertCreated()->assertJsonPath('duration_minutes', $minutes);
+                ->assertCreated();
+            $this->assertSame(
+                $minutes,
+                (int) DB::table('training_sessions')->where('id', $created->json('source_id'))->value('duration_minutes'),
+            );
         }
     }
 }
