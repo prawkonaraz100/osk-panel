@@ -126,3 +126,18 @@ Pakiet przeglądarkowy obejmuje pięć projekcji operacyjnych, których dotychcz
 - PDF planu dnia: parametr cywilnej daty pozostaje 2026-09-15, nagłówek odpowiedzi wskazuje `America/Los_Angeles`, a artefakt zawiera oczekiwany wpis.
 
 Wszystkie rekordy są syntetyczne. Testy nie dodają endpointów, migracji, uprawnień, grantów, automatycznego planowania, zapisów do dostawców ani aktywacji funkcji OSK. Ten pakiet poszerza dowód A17, ale nie jest niezależnym odbiorem operatora i nie zamyka A17. CRM pozostaje **NIE WYDAWAĆ**, A21 `BLOCKED_EXTERNAL_EVIDENCE`.
+
+
+## A17 — zbiorcze przeplanowanie jazd w strefie OSK (pakiet testowy)
+
+Test Chromium dla `BulkDrivingLessonReschedulePanel` działa w strefie urządzenia `Pacific/Auckland`, podczas gdy organizacja używa `America/Los_Angeles`. Kontrolowany instant `2026-09-15T16:00:00Z` jest 09:00 we wtorek 15 września w OSK i już kolejnym dniem w Auckland.
+
+Operator tworzy dwie syntetyczne jazdy o 10:00 i 12:00 czasu szkoły, zaznacza je i przesuwa o jeden dzień. Test sprawdza:
+- wejściowe instants UTC oraz etykiety lokalne obu jazd;
+- zakres i etykietę strefy organizacji w panelu;
+- dokładne instants UTC po przesunięciu oraz zachowanie godzin 10:00–11:00 i 12:00–13:00 czasu OSK;
+- różnicę dat i godzin między OSK a urządzeniem;
+- wersję każdej sesji, niezmienione powiązanie z kursem i status planned;
+- idempotency key, komunikat potwierdzenia oraz brak wywołań PKK/PWPW.
+
+Test nie zmienia polityki przeplanowania i nie wykonuje automatycznych zapisów poza jawną komendą operatora. To kolejny kodowy dowód A17, nie niezależny odbiór operatora ani zamknięcie A17/A21.

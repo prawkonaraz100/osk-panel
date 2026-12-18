@@ -817,6 +817,11 @@ bulk_driving_lesson_reschedule:
   conflict_behavior: rollback_entire_batch_and_prompt_operator_to_refresh
   automatic_notifications: false
   automatic_cancellation: false
+  a17_timezone_regression:
+    browser_timezone: Pacific/Auckland
+    organization_timezone: America/Los_Angeles
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 bulk reschedule timezone
+    verifies: [local_wall_time, actual_duration, course_binding, version_increment, atomic_batch, no_external_provider_calls]
 
 accessibility:
   lesson_editor_dialog:

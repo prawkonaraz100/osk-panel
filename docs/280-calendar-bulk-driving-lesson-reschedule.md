@@ -30,3 +30,10 @@ Przy zamknięciu dnia, zmianie dostępności albo nieobecności instruktora biur
 - Feature: walidacja minimalnej liczby pozycji, unikalnych ID i Idempotency-Key oraz bezpieczny replay identycznego żądania bez ponownego zwiększenia wersji.
 - Chromium: operator zaznacza dwie jazdy w kalendarzu, przesuwa je o jeden dzień w czasie OSK i widzi odświeżony grafik.
 - Implementation CI i API Contract Gate muszą być zielone na identycznym finalnym SHA przed merge.
+
+
+## A17 — weryfikacja niezależności od strefy urządzenia
+
+Dodatkowy test Chromium w `tests/Browser/specs/resources-calendar.spec.js` uruchamia operatora w `Pacific/Auckland`, a organizację ustawia na `America/Los_Angeles`. Dwie syntetyczne jazdy z lokalnymi godzinami 10:00 i 12:00 są przesuwane o jeden dzień. Test porównuje UTC instants przed i po zapisie, lokalne etykiety OSK, odrębne daty urządzenia, czas trwania, wersje i powiązanie z tym samym kursem. Sprawdza też idempotency key oraz brak wywołań PKK/PWPW.
+
+Dowód dotyczy istniejącej komendy i UI; nie dodaje endpointu, migracji, uprawnienia, automatycznego przeplanowania ani dostawcy.
