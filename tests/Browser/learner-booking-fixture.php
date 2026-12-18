@@ -120,6 +120,14 @@ try {
             'initial_password' => $password,
         ], (string) Str::uuid7());
 
+        $upcomingStart = CarbonImmutable::now($timezone)->addDays(3)->setTime(10, 0, 0);
+        $upcomingLesson = app(TrainingSessionService::class)->create((string) $owner->session_id, (string) $course['id'], [
+            'session_type' => 'practical',
+            'instructor_id' => $instructor['id'],
+            'starts_at' => $upcomingStart->toIso8601String(),
+            'ends_at' => $upcomingStart->addHour()->toIso8601String(),
+        ], (string) Str::uuid7());
+
         $slotStart = CarbonImmutable::now($timezone)->addDays(7)->setTime(10, 0, 0);
         $slotEnd = $slotStart->addHour();
         $slot = app(AvailabilitySlotService::class)->create((string) $owner->session_id, [
@@ -146,6 +154,8 @@ try {
             'slot_id' => (string) $slot['id'],
             'publication_id' => (string) $publication['id'],
             'slot_starts_at' => (string) $slot['starts_at'],
+            'upcoming_lesson_id' => (string) $upcomingLesson['id'],
+            'upcoming_starts_at' => $upcomingStart->toIso8601String(),
             'timezone' => $timezone,
         ];
     });
