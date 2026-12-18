@@ -174,6 +174,8 @@ paths:
   /calendar/learner-booking-requests/{requestId}/approve: { $ref: './paths/learner-booking.yaml#/paths/~1calendar~1learner-booking-requests~1{requestId}~1approve' }
   /calendar/learner-booking-requests/{requestId}/reject: { $ref: './paths/learner-booking.yaml#/paths/~1calendar~1learner-booking-requests~1{requestId}~1reject' }
 
+  /availability-slots/learner-publications/preview-bulk: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1learner-publications~1preview-bulk' }
+  /availability-slots/learner-publications/bulk: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1learner-publications~1bulk' }
   /availability-slots/{slotId}/learner-publication: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication' }
   /availability-slots/{slotId}/learner-publication/preview: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1preview' }
   /availability-slots/{slotId}/learner-publication/{publicationId}/withdraw: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1{publicationId}~1withdraw' }

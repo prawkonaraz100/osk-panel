@@ -59,6 +59,74 @@ final class LearnerSlotPublicationController
         ))->header('Cache-Control', 'no-store');
     }
 
+    public function previewBulk(Request $request): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $items = $this->bulkItems($request);
+        $preview = array_map(
+            fn (array $item): array => $this->preflight->preview(
+                $session,
+                $item['slot_id'],
+                $item['driving_category_id'],
+                $item['slot_version'],
+            ),
+            $items,
+        );
+
+        return response()->json(['count' => count($preview), 'items' => $preview])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    public function publishBulk(Request $request): JsonResponse
+    {
+        $session = $this->sessionId($request);
+        $items = $this->bulkItems($request);
+
+        return response()->json($this->publications->publishMany(
+            $session,
+            $items,
+            $this->idempotencyKey($request),
+            (string) $request->attributes->get('request_id'),
+        ))->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * @return list<array{slot_id:string,slot_version:int,driving_category_id:string}>
+     */
+    private function bulkItems(Request $request): array
+    {
+        $input = $request->all();
+        if (array_diff(array_keys($input), ['items']) !== []) {
+            throw ValidationException::withMessages(['request' => ['Unknown request fields.']]);
+        }
+        if (is_array($input['items'] ?? null)) {
+            foreach ($input['items'] as $item) {
+                if (! is_array($item) || array_diff(array_keys($item), ['slot_id', 'slot_version', 'driving_category_id']) !== []) {
+                    throw ValidationException::withMessages(['items' => ['Each item must contain only slot_id, slot_version and driving_category_id.']]);
+                }
+            }
+        }
+
+        $validated = Validator::make($input, [
+            'items' => ['required', 'array', 'min:1', 'max:25'],
+            'items.*.slot_id' => ['required', 'uuid', 'distinct'],
+            'items.*.slot_version' => ['required', 'integer', 'min:1', 'max:999999999'],
+            'items.*.driving_category_id' => ['required', 'uuid'],
+        ])->validate();
+
+        /** @var list<array{slot_id:string,slot_version:int|string,driving_category_id:string}> $validatedItems */
+        $validatedItems = $validated['items'];
+
+        return array_map(
+            static fn (array $item): array => [
+                'slot_id' => (string) $item['slot_id'],
+                'slot_version' => (int) $item['slot_version'],
+                'driving_category_id' => (string) $item['driving_category_id'],
+            ],
+            $validatedItems,
+        );
+    }
+
     public function withdraw(Request $request, string $slotId, string $publicationId): JsonResponse
     {
         $session = $this->sessionId($request);

@@ -31,6 +31,8 @@ operations:
     - { id: availability.publication.preview, method: GET, path: '/availability-slots/{slotId}/learner-publication/preview' }
     - { id: availability.publication.publish, method: POST, path: '/availability-slots/{slotId}/learner-publication' }
     - { id: availability.publication.withdraw, method: POST, path: '/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw' }
+    - { id: availability.publication.bulk_preview, method: POST, path: '/availability-slots/learner-publications/preview-bulk' }
+    - { id: availability.publication.bulk_publish, method: POST, path: '/availability-slots/learner-publications/bulk' }
     - { id: learner.courses.list, method: GET, path: /learner/courses }
     - { id: learner.offers.list, method: GET, path: '/learner/courses/{courseId}/offers' }
     - { id: learner.upcoming.list, method: GET, path: '/learner/courses/{courseId}/upcoming' }
@@ -470,13 +472,13 @@ operations:
 
 coverage_status:
   stage3_contract_gate: PASS
-  frozen_at: 2026-12-14
+  frozen_at: 2026-12-18
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 259
-  unique_openapi_path_method_operations_required: 245
+  http_requirement_rows: 261
+  unique_openapi_path_method_operations_required: 247
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 255
+  direct_and_shared_http_requirements_with_operationId_mapping: 257
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true

@@ -513,8 +513,27 @@ learner_slot_publication_commands_own_product:
   unchanged_current_publication: no_op
   audit: [availability.learner_publication.published, availability.learner_publication.withdrawn]
   reserves_resources: false
-  learner_http_and_staff_ui: deferred
+  learner_http_and_staff_ui: implemented_single_slot_and_bulk_publish
   acceptance: LearnerSlotPublicationCoreTest
+
+learner_slot_bulk_publication_own_product:
+  entrypoint: calendar_availability_panel
+  selection: explicit_operator_selection_from_current_visible_availability_results
+  maximum_items: 25
+  eligible_slots: available_unbooked_slots_with_exact_loaded_version
+  category: one_explicit_active_category_valid_for_every_selected_slot
+  preview: all_selected_slots_must_pass_or_no_preview_is_authoritative
+  publish: one_explicit_confirmation_and_one_idempotent_atomic_command
+  transaction: all_publications_commit_or_all_roll_back
+  revalidate_on_write: tenant_scope_permission_slot_version_category_resources_and_live_claim_conflicts
+  permission: existing_calendar.publish_student_slots
+  organization_opt_in: existing_per_organization_switch_default_false
+  global_kill_switch: existing_learner_booking_enabled
+  default_deny: true
+  reserves_resources: false
+  sends_notifications: false
+  creates_training_credit: false
+  acceptance: LearnerSlotPublicationCoreTest_and_Chromium_bulk_learner_publication
 
 learner_published_slot_projection_own_product:
   confidence: OWN_PRODUCT_DECISION

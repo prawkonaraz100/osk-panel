@@ -23,6 +23,8 @@ type Person = { id: string; first_name: string; last_name: string; archived_at: 
 type Staff = Person & { staff_type_codes: string[] }
 type Vehicle = { id: string; make: string; model: string; registration_number: string; archived_at: string | null }
 type Location = { id: string; name: string; archived_at: string | null }
+type DrivingCategory = { id: string; code: string; label: string; active: boolean }
+type BulkPublicationPreview = { slot_id: string; slot_version: number; driving_category_id: string; starts_at: string; ends_at: string }
 type Course = { id: string; driving_category_code: string; training_type: string; started_at: string; cancelled_at: string | null; training_stage: string }
 type Page<T> = { data: T[]; meta: { last_page: number } }
 type SlotForm = { instructor_id: string; vehicle_id: string; location_id: string; starts_at: string; ends_at: string }
@@ -41,6 +43,14 @@ const instructors = ref<Staff[]>([])
 const students = ref<Person[]>([])
 const vehicles = ref<Vehicle[]>([])
 const locations = ref<Location[]>([])
+const drivingCategories = ref<DrivingCategory[]>([])
+const selectedPublicationIds = ref<string[]>([])
+const publicationCategoryId = ref('')
+const bulkPublicationPreview = ref<BulkPublicationPreview[] | null>(null)
+const bulkPublicationPreviewKey = ref('')
+const bulkPublicationBusy = ref(false)
+const bulkPublicationError = ref('')
+const bulkPublicationNotice = ref('')
 const selected = ref<Slot | null>(null)
 const mode = ref<'create' | 'edit' | 'detail' | ''>('')
 const form = ref<SlotForm>(emptyForm())
@@ -59,7 +69,7 @@ const templateOpen = ref(props.initialSection === 'weekly')
 const templateBusy = ref(false)
 const absenceOpen = ref(props.initialSection === 'absence')
 const absenceBusy = ref(false)
-const busy = computed(() => slotBusy.value || publicationBusy.value || templateBusy.value || absenceBusy.value)
+const busy = computed(() => slotBusy.value || publicationBusy.value || templateBusy.value || absenceBusy.value || bulkPublicationBusy.value)
 const learnerBookingEnabled = document.querySelector<HTMLMetaElement>('meta[name="learner-booking-enabled"]')?.content === 'true'
 const blocked = ref(false)
 const error = ref('')
@@ -105,6 +115,97 @@ const visibleSlots = computed(() => slots.value.filter(slot =>
   && (!dateFilter.value || dateFilter.value === slotDateKey(slot.starts_at))
   && (durationFilter.value === 'all' || Math.round((new Date(slot.ends_at).getTime() - new Date(slot.starts_at).getTime()) / 60000) === Number(durationFilter.value)),
 ))
+const selectedPublicationSlots = computed(() => selectedPublicationIds.value
+  .map(id => slots.value.find(slot => slot.id === id))
+  .filter((slot): slot is Slot => slot !== undefined && slotStatus(slot) === 'available'))
+const bulkPublicationSelectionKey = computed(() => JSON.stringify({
+  category: publicationCategoryId.value,
+  items: selectedPublicationSlots.value
+    .map(slot => ({ slot_id: slot.id, slot_version: slot.version, driving_category_id: publicationCategoryId.value }))
+    .sort((left, right) => left.slot_id.localeCompare(right.slot_id)),
+}))
+const canPublishBulk = computed(() => current.value && bulkPublicationPreview.value !== null
+  && bulkPublicationPreviewKey.value !== ''
+  && bulkPublicationPreviewKey.value === bulkPublicationSelectionKey.value
+  && selectedPublicationSlots.value.length === bulkPublicationPreview.value.length
+  && selectedPublicationSlots.value.length > 0)
+
+function clearBulkPublication(): void {
+  selectedPublicationIds.value = []
+  bulkPublicationPreview.value = null
+  bulkPublicationPreviewKey.value = ''
+  bulkPublicationError.value = ''
+  bulkPublicationNotice.value = ''
+}
+
+async function previewBulkPublication(): Promise<void> {
+  const selectedSlots = selectedPublicationSlots.value
+  if (!learnerBookingEnabled || !current.value || busy.value || selectedSlots.length < 1 || selectedSlots.length > 25
+    || selectedSlots.length !== selectedPublicationIds.value.length || !publicationCategoryId.value) return
+  bulkPublicationBusy.value = true
+  bulkPublicationError.value = ''
+  bulkPublicationNotice.value = ''
+  bulkPublicationPreview.value = null
+  bulkPublicationPreviewKey.value = ''
+  const items = selectedSlots.map(slot => ({
+    slot_id: slot.id,
+    slot_version: slot.version,
+    driving_category_id: publicationCategoryId.value,
+  }))
+  try {
+    const { data } = await api<{ count: number; items: BulkPublicationPreview[] }>(
+      root + '/learner-publications/preview-bulk',
+      { method: 'POST', body: JSON.stringify({ items }) },
+    )
+    if (data.count !== items.length || data.items.length !== items.length) {
+      throw new Error('Niepełny wynik podglądu publikacji.')
+    }
+    bulkPublicationPreview.value = data.items
+    bulkPublicationPreviewKey.value = bulkPublicationSelectionKey.value
+    bulkPublicationNotice.value = 'Wszystkie wybrane terminy przeszły kontrolę. Zapis ponownie sprawdzi dostępność i wersje.'
+  } catch (caught: unknown) {
+    bulkPublicationError.value = caught instanceof ApiError
+      ? Object.values(caught.fields).flat()[0] ?? caught.message
+      : 'Nie udało się zweryfikować całego zestawu. Żaden termin nie został udostępniony.'
+  } finally {
+    bulkPublicationBusy.value = false
+  }
+}
+
+async function publishBulk(): Promise<void> {
+  const selectedSlots = selectedPublicationSlots.value
+  if (!canPublishBulk.value || busy.value || selectedSlots.length !== selectedPublicationIds.value.length) return
+  if (!window.confirm('Udostępnić kursantom wszystkie ' + selectedSlots.length + ' wybrane terminy? Zapis jest atomowy: błąd jednego terminu wycofa całą operację.')) return
+  bulkPublicationBusy.value = true
+  bulkPublicationError.value = ''
+  bulkPublicationNotice.value = ''
+  const items = selectedSlots.map(slot => ({
+    slot_id: slot.id,
+    slot_version: slot.version,
+    driving_category_id: publicationCategoryId.value,
+  }))
+  try {
+    const { data } = await api<{ count: number; publications: unknown[] }>(
+      root + '/learner-publications/bulk',
+      { method: 'POST', idempotent: true, body: JSON.stringify({ items }) },
+    )
+    if (data.count !== items.length || data.publications.length !== items.length) {
+      throw new Error('Niepełny wynik publikacji zbiorczej.')
+    }
+    bulkPublicationBusy.value = false
+    notice.value = 'Udostępniono kursantom ' + data.count + ' terminów.'
+    clearBulkPublication()
+    emit('changed')
+    await refresh()
+  } catch (caught: unknown) {
+    bulkPublicationError.value = caught instanceof ApiError
+      ? Object.values(caught.fields).flat()[0] ?? caught.message
+      : 'Nie udało się potwierdzić publikacji. Odśwież terminy przed kolejną operacją.'
+  } finally {
+    bulkPublicationBusy.value = false
+  }
+}
+
 const hasActiveFilters = computed(() => statusFilter.value !== 'all'
   || Boolean(studentFilter.value || instructorFilter.value || vehicleFilter.value || locationFilter.value || dateFilter.value)
   || durationFilter.value !== 'all' || rangeFrom.value !== month.value + '-01' || rangeTo.value !== monthEnd(month.value))
@@ -181,17 +282,20 @@ async function loadReferences(): Promise<void> {
     allPages<Person>('/api/v1/students'),
     allPages<Vehicle>('/api/v1/vehicles'),
     api<Location[]>('/api/v1/locations'),
+    api<DrivingCategory[]>('/api/v1/driving-categories'),
   ] as const)
   if (results[0].status === 'fulfilled') instructors.value = results[0].value.filter(item => item.staff_type_codes.includes('Instructor') && !item.archived_at)
   if (results[1].status === 'fulfilled') students.value = results[1].value.filter(item => !item.archived_at)
   if (results[2].status === 'fulfilled') vehicles.value = results[2].value.filter(item => !item.archived_at)
   if (results[3].status === 'fulfilled') locations.value = results[3].value.data.filter(item => !item.archived_at)
+  if (results[4].status === 'fulfilled') drivingCategories.value = results[4].value.data.filter(item => item.active)
   referenceError.value = results.some(result => result.status === 'rejected') ? 'Nie wszystkie zasoby są dostępne w Twoim zakresie uprawnień. Nie wybieraj zastępczych zasobów.' : ''
   referencesLoading.value = false
 }
 async function refresh(): Promise<void> {
   if (loading.value || busy.value) return
   resetSelection()
+  clearBulkPublication()
   error.value = ''
   slots.value = []
   blocked.value = true
@@ -410,6 +514,21 @@ watch(month, () => {
   rangeTo.value = monthEnd(month.value)
   void refresh()
 })
+watch(
+  [selectedPublicationIds, publicationCategoryId],
+  () => {
+    bulkPublicationPreview.value = null
+    bulkPublicationPreviewKey.value = ''
+    bulkPublicationError.value = ''
+    bulkPublicationNotice.value = ''
+  },
+  { deep: true },
+)
+watch(
+  [statusFilter, instructorFilter, vehicleFilter, locationFilter, dateFilter, durationFilter, rangeFrom, rangeTo],
+  clearBulkPublication,
+)
+
 onMounted(() => {
   void loadReferences()
   void refresh()
@@ -655,6 +774,78 @@ onMounted(() => {
     >
       Wyświetlono {{ visibleSlots.length }} z {{ slots.length }} terminów
     </p>
+    <section
+      v-if="learnerBookingEnabled && selectedPublicationIds.length"
+      class="bulk-publication-toolbar"
+      data-testid="bulk-learner-publication"
+      aria-label="Zbiorcze udostępnianie terminów kursantom"
+    >
+      <p>Wybrano {{ selectedPublicationIds.length }} z maksymalnie 25 terminów. Publikacja nie rezerwuje zasobów.</p>
+      <label>
+        Kategoria prawa jazdy dla wybranych terminów
+        <select
+          v-model="publicationCategoryId"
+          :disabled="busy"
+        >
+          <option value="">Wybierz kategorię</option>
+          <option
+            v-for="category in drivingCategories"
+            :key="category.id"
+            :value="category.id"
+          >
+            {{ category.code }} · {{ category.label }}
+          </option>
+        </select>
+      </label>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="busy || !publicationCategoryId || selectedPublicationSlots.length !== selectedPublicationIds.length"
+        data-testid="preview-bulk-publication"
+        @click="previewBulkPublication"
+      >
+        Sprawdź wszystkie terminy
+      </button>
+      <button
+        type="button"
+        class="button ghost"
+        :disabled="busy"
+        @click="clearBulkPublication"
+      >
+        Wyczyść wybór
+      </button>
+      <p
+        v-if="bulkPublicationPreview"
+        role="status"
+        data-testid="bulk-publication-preview"
+      >
+        Zweryfikowano {{ bulkPublicationPreview.length }} terminów. Zmiany wersji lub dostępności unieważnią publikację.
+      </p>
+      <button
+        v-if="bulkPublicationPreview"
+        type="button"
+        class="button primary"
+        :disabled="!canPublishBulk || busy"
+        data-testid="publish-bulk-publication"
+        @click="publishBulk"
+      >
+        Udostępnij {{ bulkPublicationPreview.length }} terminów kursantom
+      </button>
+      <p
+        v-if="bulkPublicationError"
+        class="flash error"
+        role="alert"
+      >
+        {{ bulkPublicationError }}
+      </p>
+      <p
+        v-if="bulkPublicationNotice"
+        class="flash success"
+        role="status"
+      >
+        {{ bulkPublicationNotice }}
+      </p>
+    </section>
     <p
       v-if="error"
       class="flash error"
@@ -692,6 +883,20 @@ onMounted(() => {
         data-testid="availability-slot"
         :data-slot-id="slot.id"
       >
+        <label
+          v-if="learnerBookingEnabled && slotStatus(slot) === 'available'"
+          class="availability-bulk-select"
+        >
+          <input
+            v-model="selectedPublicationIds"
+            type="checkbox"
+            :value="slot.id"
+            data-testid="bulk-publication-slot-select"
+            :disabled="!current || busy || (selectedPublicationIds.length >= 25 && !selectedPublicationIds.includes(slot.id))"
+            :aria-label="'Wybierz termin ' + dateTime(slot.starts_at) + ' do zbiorczego udostępnienia'"
+          >
+          <span>Wybierz</span>
+        </label>
         <div>
           <strong>{{ dateTime(slot.starts_at) }} – {{ dateTime(slot.ends_at) }}</strong>
           <span data-testid="availability-status">
@@ -940,6 +1145,11 @@ onMounted(() => {
 .availability-panel input, .availability-panel select { min-width: 0; max-width: 100%; padding: 9px; border: 1px solid #b7c1cc; border-radius: 4px; background: white; color: inherit; }
 .availability-row { border-top: 1px solid #e5e7eb; padding: 12px 0; }
 .availability-row > div { display: grid; gap: 4px; }
+.availability-bulk-select { display: flex !important; align-items: center; gap: 6px !important; white-space: nowrap; }
+.availability-bulk-select input { width: 18px; height: 18px; }
+.bulk-publication-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px; margin: 12px 0; border: 1px solid #dfe3e8; border-radius: 6px; background: #f7f8fa; }
+.bulk-publication-toolbar p { flex: 1 1 100%; margin: 0; }
+.bulk-publication-toolbar label { min-width: 220px; }
 .availability-row span { font-size: 13px; color: #526170; }
 .availability-detail { background: #f7f8fa; border: 1px solid #dfe3e8; padding: 14px; margin-top: 12px; }
 .availability-detail fieldset { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; border: 0; padding: 8px 0 16px; }

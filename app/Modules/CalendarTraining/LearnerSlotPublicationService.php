@@ -152,6 +152,62 @@ final class LearnerSlotPublicationService
     }
 
     /**
+     * Publish a bounded set of selected learner offers as one all-or-nothing command.
+     *
+     * @param  list<array{slot_id:string,slot_version:int,driving_category_id:string}>  $items
+     * @return array{count:int,publications:list<array<string,mixed>>}
+     */
+    public function publishMany(string $sessionId, array $items, string $idempotencyKey, string $requestId): array
+    {
+        $membership = $this->scopeAuthorizer->membership($sessionId);
+        if (! $this->featureAccess->isEnabledForOrganization($membership['organization_id'])) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $ordered = $items;
+        usort($ordered, static fn (array $left, array $right): int => strcmp($left['slot_id'], $right['slot_id']));
+
+        // Recheck target authorization before the batch idempotency replay path.
+        foreach ($ordered as $item) {
+            $this->inspect($sessionId, $item['slot_id']);
+        }
+
+        return DB::transaction(function () use ($sessionId, $membership, $ordered, $idempotencyKey, $requestId): array {
+            $result = $this->idempotency->execute(
+                $membership['organization_id'],
+                'availability.learner_publication.bulk_publish',
+                $idempotencyKey,
+                ['membership_id' => $membership['id'], 'user_id' => $membership['user_id'], 'items' => $ordered],
+                function () use ($sessionId, $ordered, $requestId): array {
+                    $publications = [];
+                    foreach ($ordered as $item) {
+                        $publications[] = $this->publish(
+                            $sessionId,
+                            $item['slot_id'],
+                            $item['driving_category_id'],
+                            $item['slot_version'],
+                            (string) Str::uuid7(),
+                            $requestId,
+                        );
+                    }
+
+                    return [
+                        'status' => 200,
+                        'resource_type' => 'learner_slot_publication_batch',
+                        'resource_id' => (string) Str::uuid7(),
+                        'body' => ['count' => count($publications), 'publications' => $publications],
+                    ];
+                },
+            );
+
+            /** @var array{count:int,publications:list<array<string,mixed>>} $body */
+            $body = $result['body'];
+
+            return $body;
+        });
+    }
+
+    /**
      * Lock tenant, durable session, membership and slot before idempotency lookup.
      * Authorization is checked on replay as well as on the initial write.
      *

@@ -86,6 +86,50 @@ paths:
             application/json:
               schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/LearnerBookingReceipt' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /availability-slots/learner-publications/preview-bulk:
+    post:
+      tags: [Calendar]
+      operationId: staffPublicationBulkPreview
+      x-requirement-id: availability.publication.bulk_preview
+      x-permission: calendar.publish_student_slots
+      description: Advisory all-or-nothing preview for 1 to 25 selected slot versions. It creates no publications or reservations. Organization opt-in remains disabled by default; the global emergency kill switch can disable all organizations.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/BulkStaffPublicationRequest' }
+      responses:
+        '200':
+          description: Every selected slot passed the publication preflight
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/BulkStaffPublicationPreview' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /availability-slots/learner-publications/bulk:
+    post:
+      tags: [Calendar]
+      operationId: staffPublicationBulkPublish
+      x-requirement-id: availability.publication.bulk_publish
+      x-permission: calendar.publish_student_slots
+      description: Atomically publish 1 to 25 explicitly selected slot versions. All slots are revalidated and the entire batch rolls back if any slot is stale, unavailable, outside tenant/scope or invalid. Organization opt-in remains disabled by default; the global emergency kill switch can disable all organizations.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/BulkStaffPublicationRequest' }
+      responses:
+        '200':
+          description: All selected publications were committed atomically
+          headers:
+            Cache-Control: { schema: { type: string, const: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/BulkStaffPublicationResult' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /availability-slots/{slotId}/learner-publication:
     get:
       tags: [Calendar]
