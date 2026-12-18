@@ -582,3 +582,12 @@ changed_scope:
     ui: CalendarWorkspace sidebar shows accessible per-resource indicators and detail text; instructor weekly header shows staff document details; vehicle weekly header preserves existing warnings; legend clarifies severity and server authority
     acceptance_test: calendar-resource-readiness.test.mjs covers staff/vehicle expiry boundaries, missing/malformed dates and formatting + Chromium resources-calendar.spec.js updates synthetic staff/vehicle document dates via versioned APIs and verifies indicators/legend
     status: IMPLEMENTED
+
+  - evidence: docs/465-calendar-event-color-legend.md + specs/screens/calendar.yml#event_color_legend + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: calendar sidebar provides an accessible legend for all event-type colors and explicitly distinguishes event type from event status and resource availability
+    domain_data: existing calendar event_type projection; no new persistence
+    api_use_case: existing authorized calendar event projection; no new endpoint or API contract
+    permission: existing calendar.view and resource visibility; no new permissions or grants
+    ui: sidebar legend reuses exact filter/calendar chip color classes for general event, practical lesson, group theory session and important date
+    acceptance_test: Chromium verifies visible accessible legend, all four type labels, matching existing color classes and type-versus-status clarification
+    status: IMPLEMENTED
