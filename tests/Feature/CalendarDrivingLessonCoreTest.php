@@ -732,10 +732,13 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         }
 
         foreach ([15, 240] as $minutes) {
+            $startsAt = $minutes === 15
+                ? CarbonImmutable::parse('2026-09-11T10:00:00+02:00')
+                : CarbonImmutable::parse('2026-09-11T14:00:00+02:00');
             $payload = [
                 ...$base,
-                'starts_at' => '2026-09-11T10:00:00+02:00',
-                'ends_at' => CarbonImmutable::parse('2026-09-11T10:00:00+02:00')->addMinutes($minutes)->toIso8601String(),
+                'starts_at' => $startsAt->toIso8601String(),
+                'ends_at' => $startsAt->addMinutes($minutes)->toIso8601String(),
             ];
             $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
                 ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload)
