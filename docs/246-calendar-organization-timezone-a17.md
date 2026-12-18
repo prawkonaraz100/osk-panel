@@ -72,3 +72,8 @@ Rozszerzono dowody dla serii w `America/Los_Angeles` o oba kierunki zmiany offse
 - wiosna 2027: piątkowe 10:00 pozostaje 10:00 po przejściu z PST na PDT, a UTC przesuwa się z 18:00 na 17:00.
 
 Chromium uruchomione w `America/Los_Angeles` tworzy w formularzu serię OSK `Europe/Warsaw` obejmującą koniec czasu letniego. Weryfikuje trzy instants UTC, wszystkie trzy lokalne daty/godziny oraz zachowanie kursu, instruktora, pojazdu i lokalizacji. Godzina lokalna OSK jest autorytetem, nie strefa przeglądarki.
+
+
+## A17 — generator propozycji przez DST (PR #449)
+
+Dokumentację dowodu generatora propozycji uzupełnia `docs/403-calendar-a17-proposal-generator-dst.md`: PostgreSQL sprawdza jesienne i wiosenne przejścia America/Los_Angeles, pominięcie niejednoznacznego/nieistniejącego okna oraz trzy kolejne sloty 01:00–03:00 w lokalnej niedzieli po zmianie. Chromium sprawdza wiosenne przejście Europe/Warsaw z przeglądarką America/Los_Angeles i brak zapisów przy podglądzie. PR #448 jest scalony w `77e6094ccd527598b36cc70e7bc06807875b6eae`; A17 nadal wymaga waitlisty, pozostałych projekcji i niezależnego odbioru.
