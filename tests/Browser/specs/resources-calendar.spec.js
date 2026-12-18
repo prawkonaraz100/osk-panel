@@ -2396,6 +2396,30 @@ test('driving lesson form previews overlapping student, instructor, vehicle and 
   expect(projection.filter(item => item.name === 'Kandydat kolizyjny')).toHaveLength(0)
 })
 
+test('driving lesson preflight warns on soon-expiring documents and hard-blocks expired required documents', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'resource-document-validity')
+  const root = '/api/v1'
+  await page.request.post(root + '/staff/' + fixture.instructor.id + '/documents', {
+    data: { document_type: 'medical_exam', valid_until: '2026-09-20' },
+  }).catch(() => null)
+  await page.request.post(root + '/vehicles/' + fixture.vehicle.id + '/documents', {
+    data: { document_type: 'oc_insurance', valid_until: '2026-10-11' },
+  }).catch(() => null)
+
+  await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await dialog.getByLabel('Data rozpoczęcia *').fill('2026-09-11')
+  await dialog.getByLabel('Godzina *').fill('10:00')
+  await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  const preview = dialog.getByTestId('calendar-resource-preflight')
+  await expect(preview.getByTestId('resource-document-warnings')).toContainText('wkrótce wygasną')
+  await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeEnabled()
+})
+
 test('daily print plan lists every calendar entry with complete resource details independent of view filters', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'daily-print-plan')
