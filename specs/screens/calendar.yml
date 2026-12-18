@@ -47,7 +47,11 @@ resource_filters:
       - label: Jan Nowak
       - label: Anna Nowak
     add_action: add_staff_from_calendar
-    warning_indicator_semantics: TO_VERIFY
+    warning_indicator_semantics: OWN_PRODUCT_DECISION
+    warning_sources: [card_valid_until, medical_exam_valid_until, psychological_exam_valid_until]
+    warning_window_days: 30
+    warning_statuses: [expired, expiring, unknown]
+    presentation: sidebar_indicator_with_document_details_and_weekly_instructor_header
   vehicles:
     multi_select_by_checkbox: true
     select_all: true
@@ -60,7 +64,11 @@ resource_filters:
         category_labels: [B]
       - label: Yamaha MT-07
     add_action: add_vehicle_from_calendar
-    warning_indicator_semantics: TO_VERIFY
+    warning_indicator_semantics: OWN_PRODUCT_DECISION
+    warning_sources: [next_inspection_at, oc_valid_until, ac_valid_until]
+    warning_window_days: 30
+    warning_statuses: [expired, expiring, unknown]
+    presentation: sidebar_indicator_with_document_details_and_weekly_vehicle_header
   locations:
     multi_select_by_checkbox: true
     select_all: true
@@ -360,6 +368,28 @@ shareable_operator_view_state:
   no_new_api_or_database: true
   acceptance: chromium_student_filter_survives_reload_and_clear_removes_query_parameter
 
+resource_document_readiness_warnings:
+  confidence: OWN_PRODUCT_DECISION
+  implementation_gate: CALENDAR-RESOURCE-DOCUMENT-READINESS-001
+  source_fields:
+    staff: [card_valid_until, medical_exam_valid_until, psychological_exam_valid_until]
+    vehicle: [next_inspection_at, oc_valid_until, ac_valid_until]
+  date_authority: active_organization_iana_timezone_civil_date
+  statuses:
+    expired: expiry_date_before_organization_local_date
+    expiring: expiry_date_from_today_through_30_days_inclusive
+    unknown: malformed_source_date
+  missing_date: no_warning_and_never_assumed_valid
+  presentation:
+    sidebar: severity_indicator_with_accessible_document_detail
+    instructor_week: staff_document_details
+    vehicle_week: existing_vehicle_document_details
+    legend: expired_expiring_unknown
+  scheduling_authority: server_side_preflight_and_write_validation
+  client_warning_is_not_eligibility_decision: true
+  additional_api_or_database: none
+  acceptance: calendar_resource_readiness_unit_tests_and_Chromium_resource_document_warning_test
+
 resource_weekly_workload_summary:
   confidence: OWN_PRODUCT_DECISION
   implementation_gate: CALENDAR-RESOURCE-WEEKLY-WORKLOAD-001
@@ -386,7 +416,6 @@ remaining_gaps:
   - notifications
   - self_booking
   - employee_work_time_tracking_ui
-  - main_resource_warning_indicator_exact_semantics
   - colors_and_legend
   - permissions
 
