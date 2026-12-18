@@ -319,11 +319,18 @@ async function assignSelectedCourses(): Promise<void> {
         class="bulk-course-assignment"
         aria-label="Masowe przypisanie instruktora prowadzącego"
       >
-        <p>Możesz zaznaczyć kursy tylko z tej strony raportu. Każdy zapis jest osobnym poleceniem i podlega aktualnej wersji kursu oraz uprawnieniom.</p>
+        <p>
+          Możesz zaznaczyć kursy tylko z tej strony raportu. Każdy zapis jest osobnym poleceniem i podlega aktualnej wersji kursu oraz uprawnieniom.
+        </p>
         <label>
           Nowy instruktor prowadzący
-          <select v-model="selectedInstructorId" :disabled="assigning || confirmingAssignment">
-            <option value="">Wybierz aktywnego instruktora</option>
+          <select
+            v-model="selectedInstructorId"
+            :disabled="assigning || confirmingAssignment"
+          >
+            <option value="">
+              Wybierz aktywnego instruktora
+            </option>
             <option
               v-for="item in instructors"
               :key="item.id"
@@ -333,7 +340,9 @@ async function assignSelectedCourses(): Promise<void> {
             </option>
           </select>
         </label>
-        <p>Zaznaczono kursów: {{ selectedCourseIds.length }}</p>
+        <p>
+          Zaznaczono kursów: {{ selectedCourseIds.length }}
+        </p>
         <button
           v-if="!confirmingAssignment"
           type="button"
@@ -343,18 +352,45 @@ async function assignSelectedCourses(): Promise<void> {
         >
           Przygotuj przypisanie
         </button>
-        <div v-else class="bulk-confirmation">
-          <p>Potwierdź przypisanie instruktora {{ instructors.find(item => item.id === pendingInstructorId)?.first_name }} {{ instructors.find(item => item.id === pendingInstructorId)?.last_name }} do {{ selectedCourseIds.length }} wybranych kursów.</p>
-          <button type="button" class="button primary" :disabled="assigning" @click="assignSelectedCourses">
+        <div
+          v-else
+          class="bulk-confirmation"
+        >
+          <p>
+            Potwierdź przypisanie instruktora {{ instructors.find(item => item.id === pendingInstructorId)?.first_name }} {{ instructors.find(item => item.id === pendingInstructorId)?.last_name }} do {{ selectedCourseIds.length }} wybranych kursów.
+          </p>
+          <button
+            type="button"
+            class="button primary"
+            :disabled="assigning"
+            @click="assignSelectedCourses"
+          >
             {{ assigning ? 'Zapisywanie…' : 'Potwierdź przypisanie' }}
           </button>
-          <button type="button" class="button ghost" :disabled="assigning" @click="cancelAssignment">
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="assigning"
+            @click="cancelAssignment"
+          >
             Anuluj
           </button>
         </div>
-        <p v-if="assignmentMessage" role="status">{{ assignmentMessage }}</p>
-        <ul v-if="assignmentFailures.length" class="bulk-failures" aria-label="Kursy wymagające ręcznej weryfikacji">
-          <li v-for="(failure, index) in assignmentFailures" :key="failure.student + ':' + index">
+        <p
+          v-if="assignmentMessage"
+          role="status"
+        >
+          {{ assignmentMessage }}
+        </p>
+        <ul
+          v-if="assignmentFailures.length"
+          class="bulk-failures"
+          aria-label="Kursy wymagające ręcznej weryfikacji"
+        >
+          <li
+            v-for="(failure, index) in assignmentFailures"
+            :key="failure.student + ':' + index"
+          >
             {{ failure.student }} — {{ failure.message }}
           </li>
         </ul>
