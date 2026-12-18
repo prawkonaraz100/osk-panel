@@ -147,6 +147,60 @@ final class CalendarRecurringDrivingLessonCoreTest extends TestCase
         $this->assertSame(0, DB::table('training_sessions')->count());
     }
 
+
+    public function test_series_preserves_local_weekly_clock_across_non_warsaw_spring_and_fall_dst_transitions(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+
+        foreach ([
+            [
+                'starts_at' => '2026-10-30T10:00',
+                'ends_at' => '2026-10-30T11:00',
+                'local_starts' => ['2026-10-30 10:00', '2026-11-06 10:00', '2026-11-13 10:00'],
+                'utc_starts' => ['2026-10-30T17:00:00+00:00', '2026-11-06T18:00:00+00:00', '2026-11-13T18:00:00+00:00'],
+            ],
+            [
+                'starts_at' => '2027-03-05T10:00',
+                'ends_at' => '2027-03-05T11:00',
+                'local_starts' => ['2027-03-05 10:00', '2027-03-12 10:00', '2027-03-19 10:00'],
+                'utc_starts' => ['2027-03-05T18:00:00+00:00', '2027-03-12T18:00:00+00:00', '2027-03-19T17:00:00+00:00'],
+            ],
+        ] as $case) {
+            $payload = $this->payload($fixture, 3);
+            $payload['starts_at'] = $case['starts_at'];
+            $payload['ends_at'] = $case['ends_at'];
+
+            $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->withHeader('Idempotency-Key', (string) Str::uuid7())
+                ->postJson('/api/v1/calendar/driving-lessons/series', $payload);
+
+            $response->assertCreated()->assertJsonCount(3, 'created');
+            $created = $response->json('created');
+            $this->assertSame(
+                $case['utc_starts'],
+                array_map(
+                    static fn (array $lesson): string => CarbonImmutable::parse($lesson['starts_at'])->utc()->toIso8601String(),
+                    $created,
+                ),
+            );
+            $this->assertSame(
+                $case['local_starts'],
+                array_map(
+                    static fn (array $lesson): string => CarbonImmutable::parse($lesson['starts_at'])
+                        ->setTimezone('America/Los_Angeles')
+                        ->format('Y-m-d H:i'),
+                    $created,
+                ),
+            );
+        }
+
+        $this->assertSame(6, DB::table('training_sessions')->count());
+        $this->assertSame(12, DB::table('calendar_resource_claims')->count());
+    }
+
     /** @return array<string,mixed> */
     private function fixture(): array
     {
