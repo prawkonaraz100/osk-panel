@@ -322,7 +322,7 @@ async function assignSelectedCourses(): Promise<void> {
         <p>Możesz zaznaczyć kursy tylko z tej strony raportu. Każdy zapis jest osobnym poleceniem i podlega aktualnej wersji kursu oraz uprawnieniom.</p>
         <label>
           Nowy instruktor prowadzący
-          <select v-model="selectedInstructorId" :disabled="assigning">
+          <select v-model="selectedInstructorId" :disabled="assigning || confirmingAssignment">
             <option value="">Wybierz aktywnego instruktora</option>
             <option
               v-for="item in instructors"
