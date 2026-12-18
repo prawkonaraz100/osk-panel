@@ -383,7 +383,6 @@ resource_weekly_workload_summary:
 remaining_gaps:
   - duration_exact_validation
   - driving_lesson_backend_required_resources
-  - warning_vs_hard_block_for_expired_resources
   - recurrence
   - notifications
   - self_booking
