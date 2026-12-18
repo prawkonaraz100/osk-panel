@@ -67,6 +67,28 @@ final class CalendarDrivingLessonCoreTest extends TestCase
     public function test_server_preflight_reports_all_overlapping_resource_claims_without_reserving_them(): void
     {
         $fixture = $this->fixture();
+        $vehicle = app(VehicleService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+                'make' => 'Toyota',
+                'model' => 'Yaris',
+                'category_ids' => [],
+                'location_ids' => [],
+            ],
+            (string) Str::uuid7(),
+        );
+        $location = app(LocationService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'type_code' => 'branch',
+                'name' => 'Filia preflight',
+                'street_and_number' => 'Testowa 1',
+                'postal_code' => '00-001',
+                'city_reference' => 'Warszawa',
+            ],
+            (string) Str::uuid7(),
+        );
         $lesson = app(CalendarDrivingLessonService::class)->create(
             $fixture['actor']['session_id'],
             [
@@ -74,8 +96,8 @@ final class CalendarDrivingLessonCoreTest extends TestCase
                 'starts_at' => '2026-09-11T10:00:00+02:00',
                 'ends_at' => '2026-09-11T11:00:00+02:00',
                 'instructor_id' => $fixture['instructor']['id'],
-                'vehicle_id' => $fixture['vehicle']['id'],
-                'location_id' => $fixture['location']['id'],
+                'vehicle_id' => $vehicle['id'],
+                'location_id' => $location['id'],
             ],
             (string) Str::uuid7(),
         );
