@@ -82,3 +82,8 @@ Dokumentację dowodu generatora propozycji uzupełnia `docs/403-calendar-a17-pro
 ## A17 — waitlista i niejednoznaczne godziny DST (PR #450)
 
 Dokumentację dowodu uzupełnia `docs/404-calendar-a17-waitlist-dst.md`: PostgreSQL odrzuca w America/Los_Angeles nieistniejące 02:30 podczas wiosennego DST i powtórzone 01:30 jesienią; poprawne preferencje po zmianie mapują się do UTC i zwracają właściwy slot. Chromium uruchomione w America/Los_Angeles potwierdza analogiczną walidację dla Europe/Warsaw oraz poprawne zapisanie 10:00–11:00 czasu OSK jako 08:00–09:00 UTC. Żaden błędny formularz nie wysyła POST, a prawidłowy wpis pozostaje oczekujący — bez oferty i rezerwacji.
+
+
+## A17 — projekcje kursanta w strefie OSK (PR #451)
+
+`docs/405-calendar-a17-learner-projections-timezone.md` opisuje przekrojowy test Chromium: przeglądarka działa w `Pacific/Auckland`, OSK w `America/Los_Angeles`. Test sprawdza formalną jazdę z `/upcoming`, opublikowaną ofertę, wniosek przed/po odświeżeniu oraz historię po jawnej akceptacji biura. Każda etykieta daty i godziny ma odpowiadać strefie OSK. Fixture jest syntetyczny i uruchamia się wyłącznie w CI; nie zmienia ustawień szkoły ani nie tworzy wdrożenia.
