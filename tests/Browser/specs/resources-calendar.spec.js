@@ -4797,9 +4797,9 @@ test.describe('A17 instructor absence resolution uses OSK wall time outside the 
       instructor_id: replacement.id,
       status: 'planned',
       version: 2,
-      starts_at: '2026-09-15T17:00:00.000000Z',
-      ends_at: '2026-09-15T18:00:00.000000Z',
     })
+    expect(new Date(detail.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
+    expect(new Date(detail.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
     const absences = await getJson(page, '/api/v1/instructors/' + fixture.instructor.id + '/absences')
     expect(absences.intervals).toHaveLength(1)
     expect(await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')).toEqual(expect.arrayContaining([
