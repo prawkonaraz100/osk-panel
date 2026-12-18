@@ -3757,7 +3757,7 @@ final class InternalExamCoreTest extends TestCase
         $cursor = CarbonImmutable::parse('2026-09-12T06:00:00+02:00');
         $credited = ['theory' => 0, 'practical' => 0];
 
-        foreach (array_merge(array_fill(0, 30, ['type' => 'theory', 'minutes' => 45]), array_fill(0, 4, ['type' => 'practical', 'minutes' => 450])) as $index => $plan) {
+        foreach (array_merge(array_fill(0, 30, ['type' => 'theory', 'minutes' => 45]), array_fill(0, 8, ['type' => 'practical', 'minutes' => 225])) as $index => $plan) {
             $startsAt = $cursor;
             $endsAt = $startsAt->addMinutes($plan['minutes']);
             $session = $training->create($actor['session_id'], $courseId, [
