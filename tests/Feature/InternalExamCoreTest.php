@@ -2903,6 +2903,10 @@ final class InternalExamCoreTest extends TestCase
             ['ordinal' => 2, 'answer' => true],
         ], (string) Str::uuid7());
         $this->assertTrue($result['passed']);
+        $resultId = (string) DB::table('internal_exam_results')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('internal_exam_attempt_id', $attempt['id'])
+            ->value('id');
 
         $url = "/api/v1/students/{$course['student_id']}?include_case_timeline=true&course_id={$course['id']}";
         $visible = $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
@@ -2913,7 +2917,7 @@ final class InternalExamCoreTest extends TestCase
             ->assertJsonFragment(['department' => 'training', 'type' => 'attendance_confirmed', 'to' => 'present'])
             ->assertJsonFragment(['department' => 'training', 'type' => 'session_completed'])
             ->assertJsonFragment(['id' => 'exams:exam_attempt_created:'.$attempt['id'], 'department' => 'exams', 'type' => 'exam_attempt_created', 'exam_part' => 'theory', 'attempt_sequence' => 1])
-            ->assertJsonFragment(['id' => 'exams:exam_result:'.$result['result_id'], 'department' => 'exams', 'type' => 'exam_result', 'exam_passed' => true]);
+            ->assertJsonFragment(['id' => 'exams:exam_result:'.$resultId, 'department' => 'exams', 'type' => 'exam_result', 'exam_passed' => true]);
 
         FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', []);
         $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
