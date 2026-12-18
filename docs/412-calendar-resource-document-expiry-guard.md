@@ -17,7 +17,7 @@ POST /api/v1/calendar/driving-lessons/preflight zwraca:
 - document_checks.warnings dla dokumentów wygasających od dnia jazdy do 30 dni po niej;
 - available=false dla blokady dokumentowej lub konfliktu zasobów; samo ostrzeżenie nie zmienia available.
 
-Każda pozycja zawiera zasób, typ dokumentu, valid_until oraz czytelny komunikat po polsku. Datę jazdy wyznacza strefa Europe/Warsaw.
+Każda pozycja zawiera zasób, typ dokumentu, valid_until oraz czytelny komunikat po polsku. Datę jazdy wyznacza strefa Europe/Warsaw. Po zmianie danych formularz czyści poprzednią ocenę, czeka na aktualny preflight i nie pozwala wysłać formularza podczas sprawdzania ani po potwierdzonej blokadzie.
 
 ## Integralność zapisu
 
