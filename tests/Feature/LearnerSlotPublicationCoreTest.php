@@ -303,7 +303,7 @@ final class LearnerSlotPublicationCoreTest extends TestCase
             $published = $this->postJson('/api/v1/availability-slots/learner-publications/bulk', ['items' => $items], [
                 'Idempotency-Key' => $key,
             ])->assertOk()
-                ->assertHeader('Cache-Control', 'no-store')
+                ->assertHeader('Cache-Control', 'no-store, private')
                 ->assertJsonPath('count', 2)
                 ->assertJsonCount(2, 'publications');
             $snapshot = $published->json();
