@@ -868,7 +868,8 @@ onMounted(() => {
             v-model="selectedPublicationIds"
             type="checkbox"
             :value="slot.id"
-             :disabled="!current || busy || (selectedPublicationIds.length >= 25 && !selectedPublicationIds.includes(slot.id))"
+            data-testid="bulk-publication-slot-select"
+            :disabled="!current || busy || (selectedPublicationIds.length >= 25 && !selectedPublicationIds.includes(slot.id))"
             :aria-label="'Wybierz termin ' + dateTime(slot.starts_at) + ' do zbiorczego udostępnienia'"
           >
           <span>Wybierz</span>
