@@ -33,6 +33,7 @@
         $officeContext = null;
         $salesPermissions = [];
         $financePermissions = [];
+        $coursePermissions = [];
         $ownerCockpitVisible = false;
         if ($learnerBookingHasSession && $learnerBookingSessionId !== null) {
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
@@ -46,6 +47,11 @@
                         $salesPermissions[] = $permission;
                     }
                 }
+                foreach (['courses.edit'] as $permission) {
+                    if ($authorizer->grantedScopes($membership['id'], $permission) !== []) {
+                        $coursePermissions[] = $permission;
+                    }
+                }
                 foreach (['student_finance.view', 'organization_expenses.view'] as $permission) {
                     if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
                         $financePermissions[] = $permission;
@@ -56,6 +62,7 @@
             } catch (\Illuminate\Auth\Access\AuthorizationException | \Illuminate\Auth\AuthenticationException) {
                 $salesPermissions = [];
                 $financePermissions = [];
+                $coursePermissions = [];
                 $ownerCockpitVisible = false;
             }
         }
@@ -64,6 +71,7 @@
         <meta name="office-context" content="{{ $officeContext }}">
     @endif
     <meta name="sales-permissions" content="{{ implode(',', $salesPermissions) }}">
+    <meta name="course-permissions" content="{{ implode(',', $coursePermissions) }}">
     <meta name="owner-cockpit-visible" content="{{ $ownerCockpitVisible ? 'true' : 'false' }}">
     <title>OSK Panel</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])

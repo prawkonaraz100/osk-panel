@@ -1018,6 +1018,7 @@ final class CourseEnrollmentService
             }
             $rows[] = [
                 'course_id' => $course->id,
+                'version' => (int) $course->version,
                 'student_id' => $course->student_id,
                 'student_name' => $course->first_name.' '.$course->last_name,
                 'category' => $course->category,

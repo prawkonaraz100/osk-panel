@@ -740,6 +740,31 @@ final class StudentsCoursesCoreTest extends TestCase
         $this->assertStringNotContainsString('44051401458', $auditText);
     }
 
+    public function test_course_progress_report_exposes_version_for_optimistic_assignment(): void
+    {
+        $actor = $this->studentCourseActor();
+        FoundationSchema::grant($actor['membership_id'], 'exams.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', ['organization']);
+
+        $student = $this->student($actor);
+        $course = $this->course($actor, $student['id']);
+
+        $report = app(CourseEnrollmentService::class)->progressReport(
+            $actor['session_id'],
+            1,
+            10,
+            [],
+            [],
+            null,
+            null,
+            false,
+        );
+
+        self::assertCount(1, $report['data']);
+        self::assertSame($course['id'], $report['data'][0]['course_id']);
+        self::assertSame($course['version'], $report['data'][0]['version']);
+    }
+
     private function studentCourseActor(): array
     {
         $actor = FoundationSchema::actor();

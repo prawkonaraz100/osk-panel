@@ -755,6 +755,122 @@ test('student course training lifecycle records attendance and credits practical
 })
 
 
+test('progress report bulk assignment updates only selected courses with optimistic versions', async ({ page }) => {
+  const email = await registerOwner(page, 'bulk-course-assignment')
+  const originalInstructor = await instructorFixture(page, 'bulk-course-original')
+  const targetInstructor = await instructorFixture(page, 'bulk-course-target')
+  const fixture = execFileSync('php', ['tests/Browser/owner-course-assignment-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
+  expect(fixture.trim()).toBe('BROWSER_COURSE_ASSIGNMENT_GRANT=PASS')
+
+  const courses = []
+  for (const surname of ['Bulk Kurs A', 'Bulk Kurs B', 'Bulk Kurs C']) {
+    await page.goto('/kursanci')
+    await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
+    const dialog = page.getByRole('dialog')
+    await studentFields(dialog, surname)
+    await dialog.getByRole('checkbox', { name: 'Dodaj pierwszy kurs razem z kursantem' }).check()
+    await courseFields(dialog, originalInstructor, 'BULK-PKK-' + surname.replace(/[^A-Z]/g, ''))
+    const createdResponse = responseFor(page, '/api/v1/students', 'POST')
+    await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+    expect((await createdResponse).status()).toBe(201)
+    await expect(page).toHaveURL(/\/kursanci\/[0-9a-f-]{36}$/)
+    const studentId = new URL(page.url()).pathname.split('/').pop()
+    const courseResponse = await page.request.get('/api/v1/students/' + studentId + '/course-enrollments')
+    expect(courseResponse.status()).toBe(200)
+    const studentCourses = await courseResponse.json()
+    expect(studentCourses).toHaveLength(1)
+    courses.push({ id: studentCourses[0].id, studentId, surname })
+  }
+
+  await page.goto('/kursanci')
+  await page.getByRole('button', { name: 'Raport postępów' }).click()
+  const report = page.getByRole('region', { name: 'Raport postępów' })
+  await expect(report.getByLabel('Zaznacz kurs Maria Bulk Kurs A')).toBeVisible()
+  await expect(report.getByLabel('Zaznacz kurs Maria Bulk Kurs B')).toBeVisible()
+  await expect(report.getByLabel('Zaznacz kurs Maria Bulk Kurs C')).toBeVisible()
+
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs A').check()
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs B').check()
+  await report.getByLabel('Nowy instruktor prowadzący').selectOption(targetInstructor)
+  await report.getByRole('button', { name: 'Przygotuj przypisanie' }).click()
+  await expect(report.getByText(/Potwierdź przypisanie instruktora/)).toContainText('2 wybranych kursów')
+
+  const patchResponses = new Map()
+  page.on('response', response => {
+    const request = response.request()
+    const match = new URL(response.url()).pathname.match(/^\/api\/v1\/course-enrollments\/([0-9a-f-]+)$/)
+    if (request.method() === 'PATCH' && match) patchResponses.set(match[1], response)
+  })
+  await report.getByRole('button', { name: 'Potwierdź przypisanie' }).click()
+  await expect.poll(() => patchResponses.size).toBe(2)
+  expect([...patchResponses.keys()].sort()).toEqual(courses.slice(0, 2).map(course => course.id).sort())
+  for (const response of patchResponses.values()) {
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe('"v1"')
+    expect(response.request().postDataJSON()).toEqual({ lead_instructor_id: targetInstructor })
+  }
+  await expect(report.getByRole('status')).toContainText('Zapisano przypisanie dla 2 z 2 kursów.')
+
+  for (const [index, course] of courses.entries()) {
+    const persisted = await page.request.get('/api/v1/course-enrollments/' + course.id)
+    expect(persisted.status()).toBe(200)
+    const body = await persisted.json()
+    expect(body.lead_instructor_id).toBe(index < 2 ? targetInstructor : originalInstructor)
+    expect(body.version).toBe(index < 2 ? 2 : 1)
+  }
+
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs A').check()
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs C').check()
+  await report.getByRole('button', { name: 'Przygotuj przypisanie' }).click()
+  const concurrentUpdate = await page.evaluate(async ({ courseId, instructorId }) => {
+    const officeContext = document.querySelector('meta[name="office-context"]')?.content
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+      'X-Request-Id': crypto.randomUUID(),
+      'If-Match': '"v2"',
+    }
+    if (officeContext) headers['X-Office-Context'] = officeContext
+    const response = await fetch('/api/v1/course-enrollments/' + courseId, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ lead_instructor_id: instructorId }),
+    })
+    return { status: response.status, body: await response.json() }
+  }, { courseId: courses[0].id, instructorId: originalInstructor })
+  expect(concurrentUpdate.status).toBe(200)
+  expect(concurrentUpdate.body.version).toBe(3)
+
+  patchResponses.clear()
+  await report.getByRole('button', { name: 'Potwierdź przypisanie' }).click()
+  await expect.poll(() => patchResponses.size).toBe(2)
+  expect([...patchResponses.keys()].sort()).toEqual([courses[0].id, courses[2].id].sort())
+  expect(patchResponses.get(courses[0].id).status()).toBe(409)
+  expect(patchResponses.get(courses[0].id).request().headers()['if-match']).toBe('"v2"')
+  expect(patchResponses.get(courses[2].id).status()).toBe(200)
+  expect(patchResponses.get(courses[2].id).request().headers()['if-match']).toBe('"v1"')
+  await expect(report.getByRole('status')).toContainText('Zapisano przypisanie dla 1 z 2 kursów.')
+  await expect(report.getByRole('list', { name: 'Kursy wymagające ręcznej weryfikacji' })).toContainText('Maria Bulk Kurs A')
+  await expect(report.getByRole('list', { name: 'Kursy wymagające ręcznej weryfikacji' })).toContainText('Kurs zmienił się od czasu pobrania raportu')
+
+  const afterPartial = await Promise.all(courses.map(course => page.request.get('/api/v1/course-enrollments/' + course.id)))
+  const afterPartialBodies = await Promise.all(afterPartial.map(response => response.json()))
+  expect(afterPartialBodies.map(course => [course.lead_instructor_id, course.version])).toEqual([
+    [originalInstructor, 3],
+    [targetInstructor, 2],
+    [targetInstructor, 2],
+  ])
+
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs C').check()
+  await report.getByLabel('Kategoria').selectOption('C')
+  await report.getByRole('button', { name: 'Pokaż raport' }).click()
+  await expect(report).toContainText('Brak aktywnych kursów dla wybranych filtrów.')
+  await report.getByLabel('Kategoria').selectOption('B')
+  await report.getByRole('button', { name: 'Pokaż raport' }).click()
+  await expect(report.getByText('Zaznaczono kursów: 0')).toBeVisible()
+})
+
 test('course completion is blocked by unmet theory and practical requirements and persists the requirement snapshot', async ({ page }) => {
   await registerOwner(page, 'course-requirements-gate')
   const instructor = await instructorFixture(page, 'course-requirements-gate')

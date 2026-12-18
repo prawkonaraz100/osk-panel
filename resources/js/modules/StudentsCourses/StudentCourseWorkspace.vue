@@ -1189,7 +1189,7 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
           :categories="categories"
           :stages="stageOptions"
           :locations="locations"
-          :instructors="staff.filter(person => person.staff_type_codes.includes('Instructor'))"
+          :instructors="staff.filter(person => person.staff_type_codes.includes('Instructor') && !person.archived_at)"
           :instructor-map="instructorMap"
           :location-map="locationMap"
           :stage-label="stageLabel"
