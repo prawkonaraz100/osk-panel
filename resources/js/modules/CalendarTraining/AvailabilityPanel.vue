@@ -783,9 +783,16 @@ onMounted(() => {
       <p>Wybrano {{ selectedPublicationIds.length }} z maksymalnie 25 terminów. Publikacja nie rezerwuje zasobów.</p>
       <label>
         Kategoria prawa jazdy dla wybranych terminów
-        <select v-model="publicationCategoryId" :disabled="busy">
+        <select
+          v-model="publicationCategoryId"
+          :disabled="busy"
+        >
           <option value="">Wybierz kategorię</option>
-          <option v-for="category in drivingCategories" :key="category.id" :value="category.id">
+          <option
+            v-for="category in drivingCategories"
+            :key="category.id"
+            :value="category.id"
+          >
             {{ category.code }} · {{ category.label }}
           </option>
         </select>
@@ -807,7 +814,11 @@ onMounted(() => {
       >
         Wyczyść wybór
       </button>
-      <p v-if="bulkPublicationPreview" role="status" data-testid="bulk-publication-preview">
+      <p
+        v-if="bulkPublicationPreview"
+        role="status"
+        data-testid="bulk-publication-preview"
+      >
         Zweryfikowano {{ bulkPublicationPreview.length }} terminów. Zmiany wersji lub dostępności unieważnią publikację.
       </p>
       <button
@@ -820,8 +831,20 @@ onMounted(() => {
       >
         Udostępnij {{ bulkPublicationPreview.length }} terminów kursantom
       </button>
-      <p v-if="bulkPublicationError" class="flash error" role="alert">{{ bulkPublicationError }}</p>
-      <p v-if="bulkPublicationNotice" class="flash success" role="status">{{ bulkPublicationNotice }}</p>
+      <p
+        v-if="bulkPublicationError"
+        class="flash error"
+        role="alert"
+      >
+        {{ bulkPublicationError }}
+      </p>
+      <p
+        v-if="bulkPublicationNotice"
+        class="flash success"
+        role="status"
+      >
+        {{ bulkPublicationNotice }}
+      </p>
     </section>
     <p
       v-if="error"
