@@ -108,3 +108,4 @@ To nowy, odrębny dowód dla porównania dostępności zasobów. Nie powtarza te
 
 Ten dowód nie powtarza #448–#452 i nie zamyka A17. Pozostają pozostałe projekcje, pełny audyt i niezależny odbiór operatora.
 
+Wynik PR #453: Chromium 143/143 PASS; Implementation CI `50245817954` i API Contract Gate `50245817980` SUCCESS na SHA `9656c184b38d56580ed417fe1b3e6a9740bd077d`. Test potwierdza cztery preview, dwa instants UTC 16:00Z/17:00Z, lokalne etykiety 09:00/10:00 i zapis wyłącznie wybranej pary. Po zapisaniu tego wpisu dokumentacji oba gate'y muszą być ponowione na nowym finalnym SHA.
