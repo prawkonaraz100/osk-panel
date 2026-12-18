@@ -618,6 +618,11 @@ test('student course training lifecycle records attendance and credits practical
   expect(sessionsResponse.status()).toBe(200)
   expect(await sessionsResponse.json()).toMatchObject([{ id: sessionId, session_type: 'practical', status: 'completed', duration_minutes: 60 }])
   await page.reload()
+  // progress_course intentionally reopens the course-detail drawer on reload.
+  // Close that restored drawer before exercising the list-row reopen path below.
+  const restoredCourseDrawer = page.getByRole('dialog')
+  await expect(restoredCourseDrawer).toBeVisible()
+  await restoredCourseDrawer.getByRole('button', { name: 'Zamknij' }).click()
   const persisted = await page.request.get('/api/v1/course-enrollments/' + courseId + '/training-hours')
   expect(persisted.status()).toBe(200)
   expect((await persisted.json()).current_osk.practical_minutes).toBe(60)
