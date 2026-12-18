@@ -2453,7 +2453,7 @@ test('driving lesson preflight hard-blocks an expired vehicle document in the of
 })
 
 test('driving lesson form rejects durations outside fifteen minutes to four hours before preflight or save', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'practical-duration-guard')
+  await calendarFixture(page, 'practical-duration-guard')
   await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
