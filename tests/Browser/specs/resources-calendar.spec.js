@@ -4637,3 +4637,98 @@ test('calendar resource filters explain expired and expiring staff and vehicle d
   await expect(legend).toContainText('Nieprawidłowa data źródłowa')
   await expect(legend).toContainText('Ostateczna walidacja możliwości zapisania jazdy pozostaje po stronie serwera')
 })
+
+
+test.describe('A17 bulk lesson rescheduling uses OSK wall time outside the organization timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('bulk reschedule preserves Los Angeles lesson dates, wall times and durations in an Auckland browser', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'a17-bulk-reschedule-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // 09:00 on Sep 15 in Los Angeles is already Sep 16 in Auckland.
+    await page.clock.setFixedTime(new Date('2026-09-15T16:00:00Z'))
+    const refreshed = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    expect((await refreshed).status()).toBe(200)
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+
+    const first = await createLesson(page, fixture, 'Jazda A17 zbiorcza pierwsza', '10:00')
+    const second = await createLesson(page, fixture, 'Jazda A17 zbiorcza druga', '12:00')
+    expect(new Date(first.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
+    expect(new Date(second.starts_at).toISOString()).toBe('2026-09-15T19:00:00.000Z')
+
+    await page.getByTestId('open-bulk-reschedule').click()
+    const panel = page.getByTestId('bulk-driving-lesson-reschedule')
+    await expect(panel).toContainText('Strefa szkoły: America/Los_Angeles')
+    await expect(panel).toContainText('10:00–11:00')
+    await expect(panel).toContainText('12:00–13:00')
+    await panel.getByRole('checkbox').nth(0).check()
+    await panel.getByRole('checkbox').nth(1).check()
+    await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+
+    let confirmation = ''
+    page.once('dialog', async dialog => {
+      confirmation = dialog.message()
+      await dialog.accept()
+    })
+    const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+    await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+    const response = await pending
+    expect(response.status()).toBe(200)
+    expect(confirmation).toContain('Przesunąć 2 jazdy o 1 dni?')
+    expect(response.request().headers()['idempotency-key']).toBeTruthy()
+
+    const body = await response.json()
+    expect(body.count).toBe(2)
+    expect(body.updated.map(item => item.id)).toEqual([first.source_id, second.source_id])
+    expect(body.updated.map(item => new Date(item.starts_at).toISOString())).toEqual([
+      '2026-09-16T17:00:00.000Z',
+      '2026-09-16T19:00:00.000Z',
+    ])
+    expect(body.updated.map(item => new Date(item.ends_at).toISOString())).toEqual([
+      '2026-09-16T18:00:00.000Z',
+      '2026-09-16T20:00:00.000Z',
+    ])
+    expect(body.updated.every(item => item.version === 2 && item.course_enrollment_id === fixture.courseId)).toBeTruthy()
+    await expect(panel).toHaveCount(0)
+    await expect(page.getByText('Zbiorczo przeplanowano 2 jazdy. Grafik został odświeżony.', { exact: true })).toBeVisible()
+
+    const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+    const firstEvent = events.find(item => item.source_id === first.source_id)
+    const secondEvent = events.find(item => item.source_id === second.source_id)
+    expect(firstEvent.status).toBe('planned')
+    expect(secondEvent.status).toBe('planned')
+    const oskLabel = value => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date(value))
+    const deviceLabel = value => new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Pacific/Auckland',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date(value))
+    expect(oskLabel(firstEvent.starts_at)).toBe('2026-09-16 10:00')
+    expect(oskLabel(firstEvent.ends_at)).toBe('2026-09-16 11:00')
+    expect(oskLabel(secondEvent.starts_at)).toBe('2026-09-16 12:00')
+    expect(oskLabel(secondEvent.ends_at)).toBe('2026-09-16 13:00')
+    expect(deviceLabel(firstEvent.starts_at)).toBe('2026-09-17 05:00')
+    expect(deviceLabel(secondEvent.starts_at)).toBe('2026-09-17 07:00')
+    expect(providerCalls).toEqual([])
+    console.log('CALENDAR_A17_BULK_RESCHEDULE_TIMEZONE_PASS: Auckland browser preserves Los Angeles OSK wall times, duration, course and atomic batch')
+  })
+})
