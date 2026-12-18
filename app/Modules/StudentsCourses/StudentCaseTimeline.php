@@ -51,17 +51,24 @@ final class StudentCaseTimeline
                 $course->cancelled_at !== null => 'cancelled',
                 default => 'active',
             };
-            foreach (DB::table('course_enrollment_lifecycle_events')->where('organization_id', $organization)
-                ->where('course_enrollment_id', $courseId)->get() as $event) {
-                $payload = json_decode((string) $event->event_payload_redacted, true);
-                $entry = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
-                    $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
-                    $event->from_lifecycle_state, $event->to_lifecycle_state);
-                if (isset($payload['instructor_to'])) {
-                    $entry['assignment_from'] = isset($payload['instructor_from']) ? ($staff['profiles'][$payload['instructor_from']] ?? 'restricted') : null;
-                    $entry['assignment_to'] = $staff['profiles'][$payload['instructor_to']] ?? 'restricted';
+            try {
+                // Course lifecycle history belongs to the training department and must
+                // obey the same independent, current permission and target scope.
+                $this->trainingScope->requireCourseProjectionTarget($sessionId, 'training_sessions.view', $courseId);
+                foreach (DB::table('course_enrollment_lifecycle_events')->where('organization_id', $organization)
+                    ->where('course_enrollment_id', $courseId)->get() as $event) {
+                    $payload = json_decode((string) $event->event_payload_redacted, true);
+                    $entry = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
+                        $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
+                        $event->from_lifecycle_state, $event->to_lifecycle_state);
+                    if (isset($payload['instructor_to'])) {
+                        $entry['assignment_from'] = isset($payload['instructor_from']) ? ($staff['profiles'][$payload['instructor_from']] ?? 'restricted') : null;
+                        $entry['assignment_to'] = $staff['profiles'][$payload['instructor_to']] ?? 'restricted';
+                    }
+                    $events[] = $entry;
                 }
-                $events[] = $entry;
+            } catch (AuthorizationException|ResourceDomainException) {
+                // Student/course visibility does not grant training lifecycle history.
             }
             try {
                 $visibility = $this->scope->visibility($sessionId, 'formal_documents.view');
