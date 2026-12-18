@@ -76,6 +76,7 @@ final class StudentCaseTimeline
                             'assignment_from' => is_string($from) ? ($staff['profiles'][$from] ?? 'restricted') : null,
                             'assignment_to' => $staff['profiles'][$to] ?? 'restricted',
                         ];
+
                     continue;
                 }
                 if (! $trainingLifecycleVisible) {
