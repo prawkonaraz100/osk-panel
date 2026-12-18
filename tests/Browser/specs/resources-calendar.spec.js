@@ -1420,6 +1420,76 @@ test('staff calendar publishes replaces and withdraws a real learner offer', asy
 
 
 
+test('staff previews and atomically publishes selected learner slots in bulk', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'bulk-learner-publication')
+  const day = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(Date.now() + 2 * 86400000))
+  await page.clock.setFixedTime(new Date(day + 'T09:00:00Z'))
+  await page.goto('/ustawienia')
+  await expect(page.getByRole('heading', { name: 'Rezerwacja jazd przez kursantów' })).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  const enablement = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
+  expect((await enablement).status()).toBe(200)
+  await expect(page.locator('.settings-booking-card').getByText('Włączone', { exact: true })).toBeVisible()
+
+  await page.goto('/kalendarz')
+  await expect(page.locator('meta[name="learner-booking-enabled"]')).toHaveAttribute('content', 'true')
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const panel = page.getByTestId('availability-panel')
+  const detail = panel.getByTestId('availability-detail')
+  const root = '/api/v1/availability-slots'
+
+  async function createSlot(start: string, end: string) {
+    await panel.getByRole('button', { name: 'Publikuj termin' }).click()
+    await detail.getByLabel('Instruktor terminu').selectOption(fixture.instructor.id)
+    await detail.getByLabel('Pojazd terminu').selectOption(fixture.vehicle.id)
+    await detail.getByLabel('Lokalizacja terminu').selectOption(fixture.location.id)
+    await detail.getByLabel('Początek terminu').fill(day + 'T' + start)
+    await detail.getByLabel('Koniec terminu').fill(day + 'T' + end)
+    const created = responseFor(page, root, 'POST')
+    await detail.getByRole('button', { name: 'Zapisz termin' }).click()
+    const response = await created
+    expect(response.status()).toBe(201)
+    return response.json()
+  }
+
+  const first = await createSlot('10:00', '11:00')
+  const second = await createSlot('12:00', '13:00')
+  const firstRow = panel.locator('[data-slot-id="' + first.id + '"]')
+  const secondRow = panel.locator('[data-slot-id="' + second.id + '"]')
+  await firstRow.getByTestId('bulk-publication-slot-select').check()
+  await secondRow.getByTestId('bulk-publication-slot-select').check()
+  const bulk = panel.getByTestId('bulk-learner-publication')
+  await expect(bulk).toContainText('Wybrano 2')
+  await bulk.getByLabel('Kategoria prawa jazdy dla wybranych terminów').selectOption(fixture.instructor.category_ids[0])
+
+  const preview = responseFor(page, root + '/learner-publications/preview-bulk', 'POST')
+  await bulk.getByTestId('preview-bulk-publication').click()
+  expect((await preview).status()).toBe(200)
+  await expect(bulk.getByTestId('bulk-publication-preview')).toContainText('Zweryfikowano 2')
+  expect((await getJson(page, root + '/' + first.id + '/learner-publication')).publication).toBeNull()
+  expect((await getJson(page, root + '/' + second.id + '/learner-publication')).publication).toBeNull()
+
+  page.once('dialog', dialog => dialog.accept())
+  const publishing = responseFor(page, root + '/learner-publications/bulk', 'POST')
+  await bulk.getByTestId('publish-bulk-publication').click()
+  const response = await publishing
+  expect(response.status()).toBe(200)
+  const result = await response.json()
+  expect(result.count).toBe(2)
+  expect(result.publications).toHaveLength(2)
+  expect(new Set(result.publications.map(item => item.slot_id))).toEqual(new Set([first.id, second.id]))
+  expect((await getJson(page, root + '/' + first.id + '/learner-publication')).publication).not.toBeNull()
+  expect((await getJson(page, root + '/' + second.id + '/learner-publication')).publication).not.toBeNull()
+  await expect(panel.getByTestId('bulk-learner-publication')).toHaveCount(0)
+  await expect(panel).toContainText('Udostępniono kursantom 2 terminów.')
+  expect(providerCalls).toEqual([])
+})
+
+
 test('staff searches availability slots by Warsaw day and assigned vehicle', async ({ page }) => {
   const fixture = await calendarFixture(page, 'availability-slot-filters')
   const day = new Intl.DateTimeFormat('sv-SE', {
