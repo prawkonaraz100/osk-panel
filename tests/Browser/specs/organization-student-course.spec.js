@@ -819,6 +819,46 @@ test('progress report bulk assignment updates only selected courses with optimis
     expect(body.version).toBe(index < 2 ? 2 : 1)
   }
 
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs A').check()
+  await report.getByLabel('Zaznacz kurs Maria Bulk Kurs C').check()
+  await report.getByRole('button', { name: 'Przygotuj przypisanie' }).click()
+  const concurrentUpdate = await page.evaluate(async ({ courseId, instructorId }) => {
+    const officeContext = document.querySelector('meta[name="office-context"]')?.content
+    const headers = {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+      'X-Request-Id': crypto.randomUUID(),
+      'If-Match': '"v2"',
+    }
+    if (officeContext) headers['X-Office-Context'] = officeContext
+    const response = await fetch('/api/v1/course-enrollments/' + courseId, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ lead_instructor_id: instructorId }),
+    })
+    return { status: response.status, body: await response.json() }
+  }, { courseId: courses[0].id, instructorId: originalInstructor })
+  expect(concurrentUpdate.status).toBe(200)
+  expect(concurrentUpdate.body.version).toBe(3)
+
+  patchResponses.clear()
+  await report.getByRole('button', { name: 'Potwierdź przypisanie' }).click()
+  await expect.poll(() => patchResponses.size).toBe(2)
+  expect(patchResponses.get(courses[0].id).status()).toBe(409)
+  expect(patchResponses.get(courses[2].id).status()).toBe(200)
+  await expect(report.getByRole('status')).toContainText('Zapisano przypisanie dla 1 z 2 kursów.')
+  await expect(report.getByLabel('Kursy wymagające ręcznej weryfikacji')).toContainText('Maria Bulk Kurs A')
+  await expect(report.getByLabel('Kursy wymagające ręcznej weryfikacji')).toContainText('Kurs zmienił się od czasu pobrania raportu')
+
+  const afterPartial = await Promise.all(courses.map(course => page.request.get('/api/v1/course-enrollments/' + course.id)))
+  const afterPartialBodies = await Promise.all(afterPartial.map(response => response.json()))
+  expect(afterPartialBodies.map(course => [course.lead_instructor_id, course.version])).toEqual([
+    [originalInstructor, 3],
+    [targetInstructor, 2],
+    [targetInstructor, 2],
+  ])
+
   await report.getByLabel('Zaznacz kurs Maria Bulk Kurs C').check()
   await report.getByLabel('Kategoria').selectOption('C')
   await report.getByRole('button', { name: 'Pokaż raport' }).click()
