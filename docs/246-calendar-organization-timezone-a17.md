@@ -155,11 +155,11 @@ Test obejmuje istniejący przepływ operatora. Nie dodaje automatycznego przepla
 
 ## A17 — panel dostępności biura i publikowanie wolnych terminów (PR #468)
 
-Test Chromium działa w \`Pacific/Auckland\`, a syntetyczna organizacja CI w \`America/Los_Angeles\`. Obejmuje odrębny przepływ panelu biura, którego dotychczasowy test publikacji pojedynczego terminu działał w strefie Warszawy:
+Test Chromium działa w `Pacific/Auckland`, a syntetyczna organizacja CI w `America/Los_Angeles`. Obejmuje odrębny przepływ panelu biura, którego dotychczasowy test publikacji pojedynczego terminu działał w strefie Warszawy:
 - zakres wrześniowego miesiąca jest pobierany od lokalnej północy 1 września do lokalnej północy 1 października OSK (odpowiednie instants UTC), a nie według daty urządzenia;
 - utworzenie terminu 10:00–11:00 czasu OSK zapisuje instants UTC 17:00–18:00;
 - lista po zapisie i ponownym wejściu pokazuje datę/godzinę OSK;
 - formularz edycji odczytuje te same wartości cywilne 10:00–11:00;
 - test nie publikuje oferty kursantom, nie tworzy rezerwacji i nie wywołuje PKK/PWPW.
 
-Jest to kolejny automatyczny dowód kodowy A17 dla panelu dostępności biura. Nie zamyka A17 ani nie zastępuje niezależnego odbioru operatora. CRM pozostaje **NIE WYDAWAĆ**, a A21 \`BLOCKED_EXTERNAL_EVIDENCE\`.
+Jest to kolejny automatyczny dowód kodowy A17 dla panelu dostępności biura. Nie zamyka A17 ani nie zastępuje niezależnego odbioru operatora. CRM pozostaje **NIE WYDAWAĆ**, a A21 `BLOCKED_EXTERNAL_EVIDENCE`.
