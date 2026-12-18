@@ -167,6 +167,11 @@ final class LearnerSlotPublicationService
         $ordered = $items;
         usort($ordered, static fn (array $left, array $right): int => strcmp($left['slot_id'], $right['slot_id']));
 
+        // Recheck target authorization before the batch idempotency replay path.
+        foreach ($ordered as $item) {
+            $this->inspect($sessionId, $item['slot_id']);
+        }
+
         return DB::transaction(function () use ($sessionId, $membership, $ordered, $idempotencyKey, $requestId): array {
             $result = $this->idempotency->execute(
                 $membership['organization_id'],
@@ -195,7 +200,10 @@ final class LearnerSlotPublicationService
                 },
             );
 
-            return $result['body'];
+            /** @var array{count:int,publications:list<array<string,mixed>>} $body */
+            $body = $result['body'];
+
+            return $body;
         });
     }
 

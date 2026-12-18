@@ -114,13 +114,16 @@ final class LearnerSlotPublicationController
             'items.*.driving_category_id' => ['required', 'uuid'],
         ])->validate();
 
+        /** @var list<array{slot_id:string,slot_version:int|string,driving_category_id:string}> $validatedItems */
+        $validatedItems = $validated['items'];
+
         return array_map(
             static fn (array $item): array => [
                 'slot_id' => (string) $item['slot_id'],
                 'slot_version' => (int) $item['slot_version'],
                 'driving_category_id' => (string) $item['driving_category_id'],
             ],
-            $validated['items'],
+            $validatedItems,
         );
     }
 
