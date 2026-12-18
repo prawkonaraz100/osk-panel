@@ -223,7 +223,6 @@ final class DrivingScheduleProposalCoreTest extends TestCase
         ];
     }
 
-
     public function test_proposal_generator_skips_dst_transition_windows_and_keeps_following_local_sunday_slots(): void
     {
         $fixture = $this->fixture();
