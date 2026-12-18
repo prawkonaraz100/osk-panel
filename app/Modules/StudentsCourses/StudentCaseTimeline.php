@@ -65,24 +65,25 @@ final class StudentCaseTimeline
                 ->where('course_enrollment_id', $courseId)->get() as $event) {
                 $payload = json_decode((string) $event->event_payload_redacted, true);
                 $instructorChange = is_array($payload) && isset($payload['instructor_to']);
-                if (! $instructorChange && ! $trainingLifecycleVisible) {
-                    continue;
-                }
-                // Do not leak stage/state/reason fields from a mixed lifecycle row
-                // when only the instructor-assignment projection is authorized.
-                $entry = $instructorChange && ! $trainingLifecycleVisible
-                    ? $this->event('training', $event->id, $event->occurred_at, $event->event_type,
-                        null, null, $event->actor_user_id)
-                    : $this->event('training', $event->id, $event->occurred_at, $event->event_type,
-                        $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
-                        $event->from_lifecycle_state, $event->to_lifecycle_state);
                 if ($instructorChange) {
+                    // Instructor assignment is course ownership metadata, not training
+                    // history. Project it as its own department so courses.view never
+                    // accidentally exposes training lifecycle details.
                     $from = $payload['instructor_from'] ?? null;
                     $to = $payload['instructor_to'];
-                    $entry['assignment_from'] = is_string($from) ? ($staff['profiles'][$from] ?? 'restricted') : null;
-                    $entry['assignment_to'] = $staff['profiles'][$to] ?? 'restricted';
+                    $events[] = $this->event('courses', $event->id, $event->occurred_at, $event->event_type,
+                        null, null, $event->actor_user_id) + [
+                            'assignment_from' => is_string($from) ? ($staff['profiles'][$from] ?? 'restricted') : null,
+                            'assignment_to' => $staff['profiles'][$to] ?? 'restricted',
+                        ];
+                    continue;
                 }
-                $events[] = $entry;
+                if (! $trainingLifecycleVisible) {
+                    continue;
+                }
+                $events[] = $this->event('training', $event->id, $event->occurred_at, $event->event_type,
+                    $event->from_training_stage, $event->to_training_stage, $event->actor_user_id, $event->reason,
+                    $event->from_lifecycle_state, $event->to_lifecycle_state);
             }
             try {
                 $visibility = $this->scope->visibility($sessionId, 'formal_documents.view');
