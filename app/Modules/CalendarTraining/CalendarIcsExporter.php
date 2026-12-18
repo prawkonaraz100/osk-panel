@@ -21,7 +21,7 @@ final class CalendarIcsExporter
             'from' => $start->utc()->toIso8601String(),
             'to' => $end->utc()->toIso8601String(),
             'staff_id' => $staffId,
-            'event_type' => ['general_event', 'driving_lesson'],
+            'event_type' => ['general_event', 'driving_lesson', 'group_theory_session'],
         ]);
 
         return $this->render($events);
@@ -41,7 +41,12 @@ final class CalendarIcsExporter
             $lines[] = 'DTSTAMP:'.$stamp;
             $lines[] = 'DTSTART:'.CarbonImmutable::parse((string) $event['starts_at'])->utc()->format('Ymd\\THis\\Z');
             $lines[] = 'DTEND:'.CarbonImmutable::parse((string) $event['ends_at'])->utc()->format('Ymd\\THis\\Z');
-            $lines[] = 'SUMMARY:'.($event['event_type'] === 'driving_lesson' ? 'Jazda szkoleniowa' : 'Wydarzenie OSK');
+            $summary = match ($event['event_type']) {
+                'driving_lesson' => 'Jazda szkoleniowa',
+                'group_theory_session' => 'Teoria grupowa',
+                default => 'Wydarzenie OSK',
+            };
+            $lines[] = 'SUMMARY:'.$summary;
             $lines[] = 'CLASS:PRIVATE';
             $lines[] = 'END:VEVENT';
         }

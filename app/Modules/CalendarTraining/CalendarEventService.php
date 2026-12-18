@@ -3,6 +3,7 @@
 namespace App\Modules\CalendarTraining;
 
 use App\Modules\AuditNotification\AtomicAuditOutbox;
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\OrganizationLocalDateTime;
 use Carbon\CarbonImmutable;
@@ -14,6 +15,7 @@ final class CalendarEventService
 {
     public function __construct(
         private readonly CalendarEventScopeAuthorizer $scopeAuthorizer,
+        private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly CalendarDrivingLessonService $drivingLessons,
         private readonly CalendarAvailabilityBookingProjectionService $availabilityBookings,
         private readonly CalendarImportantDateProjectionService $importantDates,
@@ -87,6 +89,103 @@ final class CalendarEventService
                 ...$this->availabilityBookings->list($sessionId, $filters),
                 ...$this->drivingLessons->list($sessionId, $filters),
             ];
+        }
+
+        if ($types === [] || in_array('group_theory_session', $types, true)) {
+            $groupViewScopes = $this->tenantAuthorizer->grantedScopes(
+                $visibility['membership']['id'],
+                'group_training_sessions.view',
+            );
+
+            if ($groupViewScopes !== []) {
+                $organizationId = $visibility['membership']['organization_id'];
+                $groupQuery = DB::table('group_training_sessions as g')
+                    ->where('g.organization_id', $organizationId);
+
+                if (($filters['from'] ?? null) !== null) {
+                    $groupQuery->where('g.ends_at', '>', CarbonImmutable::parse((string) $filters['from'])->toIso8601String());
+                }
+                if (($filters['to'] ?? null) !== null) {
+                    $groupQuery->where('g.starts_at', '<', CarbonImmutable::parse((string) $filters['to'])->toIso8601String());
+                }
+                if (($filters['staff_id'] ?? null) !== null) {
+                    $groupQuery->where('g.instructor_id', $filters['staff_id']);
+                }
+                if (($filters['student_id'] ?? null) !== null) {
+                    $studentId = (string) $filters['student_id'];
+                    $groupQuery->whereExists(function (Builder $participants) use ($organizationId, $studentId): void {
+                        $participants->selectRaw('1')
+                            ->from('group_training_session_participants as p')
+                            ->join('course_enrollments as c', function ($join): void {
+                                $join->on('c.id', '=', 'p.course_enrollment_id')
+                                    ->on('c.organization_id', '=', 'p.organization_id');
+                            })
+                            ->whereColumn('p.group_training_session_id', 'g.id')
+                            ->where('p.organization_id', $organizationId)
+                            ->where('c.student_id', $studentId);
+                    });
+                }
+                if (($filters['vehicle_id'] ?? null) !== null || ($filters['location_id'] ?? null) !== null) {
+                    $groupQuery->whereRaw('1 = 0');
+                }
+
+                if (! $visibility['unrestricted']) {
+                    $groupQuery->where(function (Builder $scope) use ($visibility, $organizationId): void {
+                        $hasClause = false;
+                        if ($visibility['own_instructor_id'] !== null) {
+                            $scope->where('g.instructor_id', $visibility['own_instructor_id']);
+                            $hasClause = true;
+                        }
+                        if ($visibility['assigned_student_ids'] !== []) {
+                            $assignedStudentIds = $visibility['assigned_student_ids'];
+                            $participantScope = static function (Builder $participants) use ($organizationId, $assignedStudentIds): void {
+                                $participants->selectRaw('1')
+                                    ->from('group_training_session_participants as p')
+                                    ->join('course_enrollments as c', function ($join): void {
+                                        $join->on('c.id', '=', 'p.course_enrollment_id')
+                                            ->on('c.organization_id', '=', 'p.organization_id');
+                                    })
+                                    ->whereColumn('p.group_training_session_id', 'g.id')
+                                    ->where('p.organization_id', $organizationId)
+                                    ->whereIn('c.student_id', $assignedStudentIds);
+                            };
+                            if ($hasClause) {
+                                $scope->orWhereExists($participantScope);
+                            } else {
+                                $scope->whereExists($participantScope);
+                            }
+                            $hasClause = true;
+                        }
+                        if (! $hasClause) {
+                            $scope->whereRaw('1 = 0');
+                        }
+                    });
+                }
+
+                foreach ($groupQuery
+                    ->select(['g.id', 'g.instructor_id', 'g.starts_at', 'g.ends_at', 'g.status', 'g.version'])
+                    ->orderBy('g.starts_at')
+                    ->orderBy('g.id')
+                    ->get() as $row) {
+                    $items[] = [
+                        'id' => (string) $row->id,
+                        'source_kind' => 'group_training_session',
+                        'source_id' => (string) $row->id,
+                        'course_enrollment_id' => null,
+                        'event_type' => 'group_theory_session',
+                        'name' => 'Sesja teorii grupowej',
+                        'starts_at' => (string) $row->starts_at,
+                        'ends_at' => (string) $row->ends_at,
+                        'student_id' => null,
+                        'instructor_id' => (string) $row->instructor_id,
+                        'vehicle_id' => null,
+                        'location_id' => null,
+                        'custom_meeting_place' => null,
+                        'status' => (string) $row->status,
+                        'version' => (int) $row->version,
+                    ];
+                }
+            }
         }
 
         if ($types === [] || in_array('important_date', $types, true)) {

@@ -876,10 +876,10 @@ components:
       required: [id, source_kind, source_id, event_type, starts_at, ends_at, status, version]
       properties:
         id: { type: string, format: uuid }
-        source_kind: { type: string, enum: [calendar_event, availability_slot_booking, training_session, staff_document, vehicle_document, important_date], readOnly: true }
+        source_kind: { type: string, enum: [calendar_event, availability_slot_booking, training_session, group_training_session, staff_document, vehicle_document, important_date], readOnly: true }
         source_id: { type: string, readOnly: true }
         course_enrollment_id: { type: [string, 'null'], format: uuid, readOnly: true }
-        event_type: { type: string, enum: [general_event, driving_lesson, important_date] }
+        event_type: { type: string, enum: [general_event, driving_lesson, group_theory_session, important_date] }
         name: { type: [string, 'null'] }
         starts_at: { type: string, format: date-time }
         ends_at: { type: string, format: date-time }
