@@ -1952,7 +1952,7 @@ test('office records contact, completes a task and opens the converted student p
   const correctedChargeResult = await correctedChargeResponse
   expect(correctedChargeResult.status()).toBe(201)
   const correctedCharge = await correctedChargeResult.json()
-  expect(correctedCharge).toMatchObject({ course_enrollment_id: course.id, amount: { amount_minor: 260000, currency: 'PLN' } })
+  expect(correctedCharge).toMatchObject({ course_enrollment_id: course.id, original_amount: { amount_minor: 260000, currency: 'PLN' } })
 
   await page.reload()
   const finalChargesResponse = await page.request.get(studentPath + '/charges')
