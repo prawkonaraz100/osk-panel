@@ -45,3 +45,10 @@ Use an isolated, reviewed controlled migration plan consistent with the reposito
 - Chromium E2E: real learner submits and withdraws request; office queue sees only own organization; authorized office approves/rejects; learner sees resulting state; stale/conflict retry; responsive and keyboard behavior; disabled OSK and unauthorized office remain blocked.
 - Backend Pint/PHPStan, frontend lint/typecheck/build, Implementation CI, browser-e2e, PostgreSQL runtime, API Contract Gate, secret scan and traceability all remain required. Never weaken, skip, or relabel a gate.
 - Draft remains until the complete current-head CI and API Contract Gate are green. No production/demo deployment. Sales CRM remains NOT RELEASED.
+
+
+## Rozszerzenie przestrzeni biura — filtry i historia decyzji
+
+Panel biura udostępnia filtr po istniejących statusach wniosków (pending, approved, rejected, withdrawn, conflict, all) oraz liczniki statusów dla aktywnej organizacji. Każda pozycja prezentuje chronologiczną, append-only historię przejść wraz z wersją, rodzajem aktora, powodem i czasem. Projekcja historii jest ograniczona do aktora z istniejącym learner_booking_requests.review; nie ujawnia identyfikatorów aktorów ani danych osobowych kursanta. Nie powstaje nowy endpoint ani grant. Decyzja zatwierdzenia wymaga jawnego potwierdzenia; zatwierdzenie nadal rewaliduje slot i zasoby atomowo po stronie serwera.
+
+Test Chromium obejmuje licznik i filtr statusów, odczyt historii utworzenia, zatwierdzenie przez UI oraz ponowny odczyt historii z zapisem aktora biura. API contract opisuje agregaty statusów i pola historii. CRM pozostaje **NIE WYDAWAĆ**; A21 pozostaje BLOCKED_EXTERNAL_EVIDENCE.

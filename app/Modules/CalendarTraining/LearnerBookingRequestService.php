@@ -50,6 +50,17 @@ use Illuminate\Support\Str;
  *     withdrawn_at: mixed,
  *     driving_category_id: mixed
  * }
+ * @phpstan-type LearnerBookingHistoryRow object{
+ *     request_id: mixed,
+ *     sequence: mixed,
+ *     from_status: mixed,
+ *     to_status: mixed,
+ *     request_version_before: mixed,
+ *     request_version_after: mixed,
+ *     actor_kind: mixed,
+ *     reason: mixed,
+ *     occurred_at: mixed
+ * }
  * @phpstan-type LearnerBookingAccountRow object{auth_login_identifier_id: mixed}
  * @phpstan-type LearnerBookingMembership array{organization_id: string, id: string, user_id: string}
  * @phpstan-type LearnerBookingCommandResult array{status: int, resource_type: string, resource_id: string, body: array<string, mixed>}
@@ -284,8 +295,31 @@ final class LearnerBookingRequestService
 
         /** @var Collection<int, LearnerBookingRequestRow> $rows */
         $rows = $query->orderBy('created_at')->limit(100)->get();
+        $counts = DB::table('learner_booking_requests')
+            ->where('organization_id', $membership['organization_id'])
+            ->select('status', DB::raw('COUNT(*) as aggregate'))
+            ->groupBy('status')
+            ->get()
+            ->keyBy('status');
+        $statusCounts = [];
+        foreach (['pending', 'approved', 'rejected', 'withdrawn', 'conflict'] as $state) {
+            $statusCounts[$state] = (int) ($counts->get($state)->aggregate ?? 0);
+        }
+        $requestIds = $rows->pluck('id')->map(static fn ($id): string => (string) $id)->all();
+        /** @var Collection<string, Collection<int, LearnerBookingHistoryRow>> $history */
+        $history = $requestIds === []
+            ? collect()
+            : DB::table('learner_booking_request_events')
+                ->where('organization_id', $membership['organization_id'])
+                ->whereIn('request_id', $requestIds)
+                ->orderBy('sequence')
+                ->get(['request_id', 'sequence', 'from_status', 'to_status', 'request_version_before', 'request_version_after', 'actor_kind', 'reason', 'occurred_at'])
+                ->groupBy('request_id');
 
-        return ['items' => array_values($rows->map(fn ($row) => $this->present($row))->all())];
+        return [
+            'items' => array_values($rows->map(fn ($row) => $this->presentForOffice($row, $history->get((string) $row->id, collect())))->all()),
+            'counts' => $statusCounts + ['total' => array_sum($statusCounts)],
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -764,6 +798,31 @@ final class LearnerBookingRequestService
         if (! Schema::hasTable('learner_booking_requests') || ! Schema::hasTable('learner_booking_request_events')) {
             throw new ResourceDomainException('LEARNER_BOOKING_REQUESTS_UNAVAILABLE', 503, 'Learner booking request schema is not available.');
         }
+    }
+
+    /**
+     * Office-only projection of append-only transitions. Actor identifiers and
+     * learner personal data are deliberately excluded from this history.
+     *
+     * @param  LearnerBookingRequestRow  $row
+     * @param  Collection<int, LearnerBookingHistoryRow>  $history
+     * @return array<string, mixed>
+     */
+    private function presentForOffice(object $row, Collection $history): array
+    {
+        return [
+            ...$this->present($row),
+            'history' => array_values($history->map(static fn (object $event): array => [
+                'sequence' => (int) $event->sequence,
+                'from_status' => $event->from_status === null ? null : (string) $event->from_status,
+                'to_status' => (string) $event->to_status,
+                'version_before' => $event->request_version_before === null ? null : (int) $event->request_version_before,
+                'version_after' => (int) $event->request_version_after,
+                'actor_kind' => (string) $event->actor_kind,
+                'reason' => $event->reason === null ? null : (string) $event->reason,
+                'occurred_at' => (string) $event->occurred_at,
+            ])->all()),
+        ];
     }
 
     /**
