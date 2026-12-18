@@ -360,7 +360,7 @@ async function assignSelectedCourses(): Promise<void> {
         </ul>
       </section>
       <div
-        v-else-if="report.data.length"
+        v-if="report.data.length"
         class="report-scroll"
       >
         <table class="student-table">
