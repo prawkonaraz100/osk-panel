@@ -3584,7 +3584,7 @@ function handleError(caught: unknown): void {
         >
           <p
             v-if="error"
-            class="form-note full"
+            class="form-note full flash error calendar-form-error"
             role="alert"
             data-testid="calendar-form-error"
           >
