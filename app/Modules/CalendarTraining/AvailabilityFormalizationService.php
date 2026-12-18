@@ -397,8 +397,12 @@ final class AvailabilityFormalizationService
         if ($seconds <= 0 || $seconds % 60 !== 0) {
             throw ResourceDomainException::rule('Formal TrainingSession must have a positive whole-minute duration.');
         }
+        $minutes = intdiv($seconds, 60);
+        if ($minutes < 15 || $minutes > 240) {
+            throw ResourceDomainException::rule('Practical driving lessons must last between 15 and 240 minutes.');
+        }
 
-        return [$start->toIso8601String(), $end->toIso8601String(), intdiv($seconds, 60)];
+        return [$start->toIso8601String(), $end->toIso8601String(), $minutes];
     }
 
     private function assertResources(
