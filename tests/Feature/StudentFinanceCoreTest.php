@@ -104,6 +104,71 @@ final class StudentFinanceCoreTest extends TestCase
         )->machineCode);
     }
 
+    public function test_finance_reminders_are_per_recipient_and_expire_after_full_settlement(): void
+    {
+        $this->travelTo(now('Europe/Warsaw')->setDate(2026, 12, 10)->setTime(12, 0));
+        $actor = $this->financeActor();
+        $student = $this->student($actor);
+        $finance = app(StudentFinanceService::class);
+        $charge = $finance->createCharge($actor['session_id'], $student['id'], [
+            'title' => 'Rata częściowa',
+            'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            'due_at' => '2026-12-09',
+        ], (string) Str::uuid7());
+        $finance->recordPayment($actor['session_id'], $student['id'], [
+            'charge_id' => $charge['id'],
+            'amount' => ['amount_minor' => 3000, 'currency' => 'PLN'],
+            'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+
+        $secondMembership = FoundationSchema::member($actor['organization_id']);
+        $secondUserId = (string) DB::table('organization_memberships')->where('id', $secondMembership)->value('user_id');
+        $secondSessionId = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $secondSessionId,
+            'user_id' => $secondUserId,
+            'organization_membership_id' => $secondMembership,
+            'token_or_framework_session_hash' => hash('sha256', $secondSessionId),
+            'created_at' => now(),
+        ]);
+        FoundationSchema::grant($secondMembership, 'student_finance.view', ['organization']);
+
+        app(OrganizationSettingsService::class)->updateFinanceReminders(
+            $actor['session_id'], 1, true, (string) Str::uuid7(),
+        );
+        $reminders = app(FinanceReminderService::class);
+        $this->assertSame(2, $reminders->run());
+        $this->assertSame(0, $reminders->run());
+
+        $notifications = app(ActivityNotificationService::class);
+        $ownerItems = $notifications->listNotifications($actor['session_id'], 1, 100, false)['data'];
+        $secondItems = $notifications->listNotifications($secondSessionId, 1, 100, false)['data'];
+        $this->assertCount(1, $ownerItems);
+        $this->assertCount(1, $secondItems);
+        $this->assertSame('finance.payment_overdue', $ownerItems[0]['type']);
+        $this->assertSame('finance.payment_overdue', $secondItems[0]['type']);
+        $this->assertSame(3000, (int) DB::table('student_payments')->where('charge_id', $charge['id'])->sum('amount_minor'));
+
+        $secondRead = $notifications->markRead($secondSessionId, (string) $secondItems[0]['id']);
+        $this->assertNotNull($secondRead['read_at']);
+        $this->assertNull($notifications->listNotifications($actor['session_id'], 1, 100, true)['data'][0]['read_at']);
+        $this->assertSame($secondRead['read_at'], $notifications->listNotifications($secondSessionId, 1, 100, false)['data'][0]['read_at']);
+
+        $finance->recordPayment($actor['session_id'], $student['id'], [
+            'charge_id' => $charge['id'],
+            'amount' => ['amount_minor' => 7000, 'currency' => 'PLN'],
+            'paid_at' => now()->toIso8601String(),
+        ], (string) Str::uuid7());
+
+        $this->assertSame([], $notifications->listNotifications($actor['session_id'], 1, 100, false)['data']);
+        $this->assertSame([], $notifications->listNotifications($secondSessionId, 1, 100, false)['data']);
+        $this->assertSame(0, $reminders->run());
+        $this->assertSame(2, DB::table('notifications')->where('organization_id', $actor['organization_id'])->count());
+
+        $foreign = $this->financeActor();
+        $this->assertSame([], $notifications->listNotifications($foreign['session_id'], 1, 100, false)['data']);
+    }
+
     public function test_installment_split_preserves_total_and_history_and_replays_once(): void
     {
         $actor = $this->financeActor();
