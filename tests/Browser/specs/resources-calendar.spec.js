@@ -4204,3 +4204,141 @@ test.describe('A17 instructor availability overlay uses OSK-local days', () => {
   })
 })
 
+
+
+test.describe('A17 remaining operator projections use the organization timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  async function setOrganizationTimezone(page, timezone) {
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const response = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone },
+    })
+    expect(response.status()).toBe(200)
+    expect((await response.json()).timezone).toBe(timezone)
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    const loaded = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    expect((await loaded).status()).toBe(200)
+  }
+
+  test('daily dispatch board keeps assigned and unassigned lanes on the OSK local day', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-dispatch-projections-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    const assignedName = 'A17 dyspozytornia 10:00 OSK'
+    await createLesson(page, fixture, assignedName, '10:00')
+    const incomplete = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.courseId,
+      name: 'A17 nieprzypisana 12:00 OSK',
+      starts_at: '2026-09-15T19:00:00Z',
+      ends_at: '2026-09-15T20:00:00Z',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
+      location_id: fixture.location.id,
+    })
+    expect(incomplete).toMatchObject({ status: 'planned', vehicle_id: null })
+
+    await page.getByTestId('calendar-dispatch-view-button').click()
+    const board = page.getByTestId('calendar-dispatch-board')
+    await expect(board).toBeVisible()
+    const instructorAssigned = board.getByTestId('dispatch-instructor-group').getByTestId('dispatch-lesson-card')
+      .filter({ hasText: assignedName })
+    const vehicleAssigned = board.getByTestId('dispatch-vehicle-group').getByTestId('dispatch-lesson-card')
+      .filter({ hasText: assignedName })
+    await expect(instructorAssigned).toHaveCount(1)
+    await expect(vehicleAssigned).toHaveCount(1)
+    await expect(instructorAssigned).toContainText('10:00–11:00')
+    await expect(vehicleAssigned).toContainText('10:00–11:00')
+    const unassigned = board.locator('.dispatch-unassigned').getByTestId('dispatch-lesson-card')
+      .filter({ hasText: 'A17 nieprzypisana 12:00 OSK' })
+    await expect(unassigned).toContainText('12:00–13:00')
+    await expect(unassigned.locator('button.dispatch-lesson-open')).toHaveAttribute('aria-label', /15\.09\.2026/)
+  })
+
+  test('mobile instructor agenda renders the OSK date and wall-clock time outside its timezone', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-mobile-instructor-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    const name = 'A17 mobilna jazda instruktora'
+    await createLesson(page, fixture, name, '10:00')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/kalendarz?view=instructors')
+    const mobile = page.getByTestId('instructor-mobile-day')
+    await expect(mobile).toBeVisible()
+    const item = mobile.locator('.instructor-mobile-day-item').filter({ hasText: name })
+    await expect(item).toHaveCount(1)
+    await expect(item).toContainText('10:00–11:00')
+    await expect(item).toHaveAttribute('aria-label', /15\.09\.2026.*10:00–11:00/)
+  })
+
+  test('mobile vehicle agenda renders the OSK date and wall-clock time outside its timezone', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-mobile-vehicle-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    const name = 'A17 mobilna jazda pojazdu'
+    await createLesson(page, fixture, name, '10:00')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/kalendarz?view=vehicles')
+    const mobile = page.getByTestId('vehicle-mobile-day')
+    await expect(mobile).toBeVisible()
+    const item = mobile.locator('.instructor-mobile-day-item').filter({ hasText: name })
+    await expect(item).toHaveCount(1)
+    await expect(item).toContainText('10:00–11:00')
+    await expect(item).toHaveAttribute('aria-label', /15\.09\.2026.*10:00–11:00/)
+  })
+
+  test('unassigned lesson queue formats its date and time in the OSK timezone', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-unassigned-queue-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.courseId,
+      name: 'A17 kolejka bez pojazdu',
+      starts_at: '2026-09-15T19:00:00Z',
+      ends_at: '2026-09-15T20:00:00Z',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
+      location_id: fixture.location.id,
+    })
+    expect(lesson).toMatchObject({ status: 'planned', vehicle_id: null })
+    const loaded = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    expect((await loaded).status()).toBe(200)
+    await page.getByTestId('calendar-unassigned-view-button').click()
+    const queue = page.getByTestId('unassigned-lesson-queue')
+    const card = queue.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + lesson.id + '"]')
+    await expect(card).toBeVisible()
+    await expect(card.locator('.unassigned-lesson-time')).toContainText('15.09.2026')
+    await expect(card.locator('.unassigned-lesson-time')).toContainText('12:00')
+    await expect(card.locator('.unassigned-lesson-time')).not.toContainText('07:00')
+  })
+
+  test('daily plan PDF uses the OSK civil date and timezone header', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-daily-plan-pdf-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    await createLesson(page, fixture, 'A17 plan dnia 10:00 OSK', '10:00')
+    await page.getByTestId('open-daily-plan-print').click()
+    const downloadPending = page.waitForEvent('download')
+    await page.getByTestId('download-daily-plan-pdf').click()
+    const download = await downloadPending
+    const downloadUrl = new URL(download.url())
+    expect(downloadUrl.pathname).toBe('/api/v1/calendar/day-plan.pdf')
+    expect(downloadUrl.searchParams.get('date')).toBe('2026-09-15')
+    expect(download.suggestedFilename()).toBe('plan-dnia-2026-09-15.pdf')
+    expect(await download.failure()).toBeNull()
+    const response = await page.request.get(download.url())
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toContain('application/pdf')
+    expect(response.headers()['cache-control']).toBe('no-store, private')
+    expect(response.headers()['x-calendar-timezone']).toBe('America/Los_Angeles')
+    expect(response.headers()['x-calendar-row-count']).toBe('1')
+    const bytes = await response.body()
+    expect(bytes.subarray(0, 8).toString()).toBe('%PDF-1.4')
+    expect(bytes.toString('latin1')).toContain('PNR-CALENDAR-DAILY-PLAN-V1')
+    expect(bytes.toString('latin1')).toContain(Buffer.from('A17 plan dnia 10:00 OSK').toString('hex'))
+  })
+})
