@@ -230,6 +230,21 @@ async function dragLessonToDay(source, targetDay) {
   })
 }
 
+test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
+  await calendarFixture(page, 'calendar-event-color-legend')
+  const legend = page.getByTestId('calendar-event-legend')
+  await expect(legend).toBeVisible()
+  await expect(legend).toContainText('Wydarzenie ogólne')
+  await expect(legend).toContainText('Jazda praktyczna')
+  await expect(legend).toContainText('Sesja teorii grupowej')
+  await expect(legend).toContainText('Ważna data')
+  await expect(legend.locator('.filter-dot.general')).toHaveCount(1)
+  await expect(legend.locator('.filter-dot.drive')).toHaveCount(1)
+  await expect(legend.locator('.filter-dot.theory')).toHaveCount(1)
+  await expect(legend.locator('.filter-dot.important')).toHaveCount(1)
+  await expect(legend).toContainText('Kolor określa rodzaj wpisu, nie jego status')
+})
+
 test('calendar creates a complete weekly series of practical driving lessons from the real UI', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-recurring-series')
   await page.getByTestId('open-recurring-series').click()
