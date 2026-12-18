@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 
 const root = new URL('../../..', import.meta.url).pathname
 
@@ -1868,6 +1868,115 @@ test('office records contact, completes a task and opens the converted student p
   await expect(secondRow).toContainText('Kurs kat. C')
   await expect(secondRow).toContainText('Do zapłaty')
   await expect(page.locator('.finance-summary-grid')).toContainText('3550,00 zł')
+
+  // A09: the converted lead's course, its charge and the received payment stay
+  // linked across replay, overpayment rejection, reversal and corrected charge.
+  const paidPayment = await paid.json()
+  const paymentKey = paid.request().headers()['idempotency-key']
+  expect(paymentKey).toBeTruthy()
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const replayedPayment = await page.request.post(studentPath + '/payments', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': paymentKey,
+    },
+    data: paid.request().postDataJSON(),
+  })
+  expect(replayedPayment.status()).toBe(201)
+  expect((await replayedPayment.json()).id).toBe(paidPayment.id)
+
+  const overpayment = await page.request.post(studentPath + '/payments', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': randomUUID(),
+    },
+    data: {
+      charge_id: charge.id,
+      amount: { amount_minor: 180000, currency: 'PLN' },
+      paid_at: '2026-09-11T12:00:00+02:00',
+    },
+  })
+  expect(overpayment.status()).toBe(409)
+  const paymentsAfterReplay = await page.request.get(studentPath + '/payments')
+  expect(paymentsAfterReplay.status()).toBe(200)
+  expect(await paymentsAfterReplay.json()).toHaveLength(1)
+
+  const reversalKey = randomUUID()
+  const reversalPayload = { reason: 'Korekta A09 — błędnie przypisana wpłata' }
+  const reversed = await page.request.post(studentPath + '/payments/' + paidPayment.id + '/reverse', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': reversalKey,
+    },
+    data: reversalPayload,
+  })
+  expect(reversed.status()).toBe(200)
+  expect((await reversed.json()).reversed_at).toBeTruthy()
+  const reversalReplay = await page.request.post(studentPath + '/payments/' + paidPayment.id + '/reverse', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': reversalKey,
+    },
+    data: reversalPayload,
+  })
+  expect(reversalReplay.status()).toBe(200)
+  expect((await reversalReplay.json()).id).toBe(paidPayment.id)
+
+  const cancelledCharge = await page.request.post(studentPath + '/charges/' + charge.id + '/cancel', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+      'X-Request-Id': randomUUID(),
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { reason: 'Korekta A09 — zastąpienie należności' },
+  })
+  expect(cancelledCharge.status()).toBe(200)
+  expect((await cancelledCharge.json()).status).toBe('cancelled')
+
+  await page.getByRole('button', { name: 'Dodaj należność' }).click()
+  await dialog.getByLabel('Tytuł *').fill('Kurs biurowy B — korekta')
+  await dialog.getByLabel('Kwota *').fill('2600,00')
+  await dialog.getByLabel('Termin płatności').fill('2099-12-31')
+  await dialog.getByLabel('Powiązany kurs').selectOption(course.id)
+  const correctedChargeResponse = responseFor(page, studentPath + '/charges', 'POST')
+  await dialog.getByRole('button', { name: 'Dodaj należność' }).click()
+  const correctedChargeResult = await correctedChargeResponse
+  expect(correctedChargeResult.status()).toBe(201)
+  const correctedCharge = await correctedChargeResult.json()
+  expect(correctedCharge).toMatchObject({ course_enrollment_id: course.id, original_amount: { amount_minor: 260000, currency: 'PLN' } })
+
+  await page.reload()
+  const finalChargesResponse = await page.request.get(studentPath + '/charges')
+  expect(finalChargesResponse.status()).toBe(200)
+  const finalCharges = await finalChargesResponse.json()
+  expect(finalCharges).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: charge.id, course_enrollment_id: course.id, status: 'cancelled' }),
+    expect.objectContaining({ id: correctedCharge.id, course_enrollment_id: course.id }),
+    expect.objectContaining({ id: secondCharge.id, course_enrollment_id: secondCourse.id }),
+  ]))
+  const finalPaymentsResponse = await page.request.get(studentPath + '/payments')
+  expect(finalPaymentsResponse.status()).toBe(200)
+  const finalPayments = await finalPaymentsResponse.json()
+  expect(finalPayments).toHaveLength(1)
+  expect(finalPayments[0]).toMatchObject({ id: paidPayment.id, charge_id: charge.id })
+  expect(finalPayments[0].reversed_at).toBeTruthy()
+  const financeDashboardResponse = await page.request.get('/api/v1/finance/summary')
+  expect(financeDashboardResponse.status()).toBe(200)
+  expect(await financeDashboardResponse.json()).toMatchObject({
+    total_charged_minor: 440000,
+    total_paid_minor: 0,
+    balance_minor: 440000,
+  })
+  await expect(page.locator('.finance-summary-grid')).toContainText('4400,00 zł')
   await verifyOfficeTraining(page, studentId, course.id, instructor, vehicle)
   const secondCourseHoursResponse = await page.request.get('/api/v1/course-enrollments/' + secondCourse.id + '/training-hours')
   expect(secondCourseHoursResponse.status()).toBe(200)
