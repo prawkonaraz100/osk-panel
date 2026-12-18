@@ -229,6 +229,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/learner-booking-requests/{requestId}/approve', [LearnerBookingRequestController::class, 'approve']);
     Route::post('/calendar/learner-booking-requests/{requestId}/reject', [LearnerBookingRequestController::class, 'reject']);
 
+    Route::post('/availability-slots/learner-publications/preview-bulk', [LearnerSlotPublicationController::class, 'previewBulk']);
+    Route::post('/availability-slots/learner-publications/bulk', [LearnerSlotPublicationController::class, 'publishBulk']);
     Route::get('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'inspect']);
     Route::get('/availability-slots/{slotId}/learner-publication/preview', [LearnerSlotPublicationController::class, 'preview']);
     Route::post('/availability-slots/{slotId}/learner-publication', [LearnerSlotPublicationController::class, 'publish']);
