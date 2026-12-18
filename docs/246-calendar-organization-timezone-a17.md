@@ -55,3 +55,11 @@ Dowody dodane w PR #441:
 - `CalendarEventCoreTest::test_private_ics_feed_keeps_both_instants_of_the_repeated_organization_local_hour`.
 
 To zamyka dodatkowy kodowy zakres eksportu ICS w A17 po zielonym CI. Nie zamyka całego A17 ani audytu CRM: nadal wymagane są pozostałe dowody CRM i niezależny odbiór operatora. CRM pozostaje **NIE WYDAWAĆ**.
+## A17 — dodatkowy dowód przeglądarkowy widoków zasobów (PR #447)
+
+tests/Browser/specs/resources-calendar.spec.js uruchamia Chromium w America/Los_Angeles przy organizacji Europe/Warsaw. Jedna syntetyczna jazda zapisana na wtorek 15 września o 10:00 czasu OSK jest odczytywana bez przesunięcia w:
+- tygodniowym planie instruktora,
+- tygodniowym planie pojazdu,
+- dobowej osi czasu.
+
+Test asercyjnie sprawdza również półotwarte zakresy API: tydzień od lokalnej północy 14 września do lokalnej północy 21 września oraz dzień 15 września do następnej lokalnej północy. Oba zakresy są porównywane z odpowiadającymi im instants UTC, a oś dnia musi zachować etykietę Europe/Warsaw i pełne 24 godziny. To jest dowód przeglądarkowy dla tych trzech projekcji, nie zamknięcie całego A17 ani niezależny odbiór operatora.
