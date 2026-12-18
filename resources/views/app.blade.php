@@ -33,6 +33,7 @@
         $officeContext = null;
         $salesPermissions = [];
         $financePermissions = [];
+        $coursePermissions = [];
         $ownerCockpitVisible = false;
         if ($learnerBookingHasSession && $learnerBookingSessionId !== null) {
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
@@ -44,6 +45,11 @@
                 foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.create', 'training_sessions.create', 'locations.view'] as $permission) {
                     if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
                         $salesPermissions[] = $permission;
+                    }
+                }
+                foreach (['courses.edit'] as $permission) {
+                    if ($authorizer->grantedScopes($membership['id'], $permission) !== []) {
+                        $coursePermissions[] = $permission;
                     }
                 }
                 foreach (['student_finance.view', 'organization_expenses.view'] as $permission) {
@@ -64,6 +70,7 @@
         <meta name="office-context" content="{{ $officeContext }}">
     @endif
     <meta name="sales-permissions" content="{{ implode(',', $salesPermissions) }}">
+    <meta name="course-permissions" content="{{ implode(',', $coursePermissions) }}">
     <meta name="owner-cockpit-visible" content="{{ $ownerCockpitVisible ? 'true' : 'false' }}">
     <title>OSK Panel</title>
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
