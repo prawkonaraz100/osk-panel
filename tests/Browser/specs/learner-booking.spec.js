@@ -144,6 +144,19 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(offer).toHaveCount(1)
   const expectedOfferTime = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: fixture.timezone }).format(new Date(fixture.slot_starts_at))
   await expect(offer.locator('strong')).toContainText(expectedOfferTime)
+
+  // Upcoming formal lessons, available offers, requests and booking history must
+  // all render the OSK wall time even though this browser runs in Pacific/Auckland.
+  const upcomingPath = '/api/v1/learner/courses/' + fixture.course_id + '/upcoming'
+  const upcomingResponse = await page.request.get(upcomingPath)
+  expect(upcomingResponse.status()).toBe(200)
+  expect((await upcomingResponse.json()).items[0]).toMatchObject({
+    id: fixture.upcoming_lesson_id,
+    starts_at: fixture.upcoming_starts_at,
+  })
+  const expectedUpcomingTime = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'full', timeStyle: 'short', timeZone: fixture.timezone }).format(new Date(fixture.upcoming_starts_at))
+  const upcomingSection = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Zaplanowane jazdy' }) })
+  await expect(upcomingSection.locator('article strong')).toContainText(expectedUpcomingTime)
   const learnerCourses = await page.request.get('/api/v1/learner/courses')
   expect(learnerCourses.status()).toBe(200)
   expect((await learnerCourses.json()).items[0]).toMatchObject({ timezone: 'America/Los_Angeles' })
@@ -180,6 +193,7 @@ test('learner books and cancels a published slot through the real self-service U
   await expect(page.getByTestId('learner-booking-request-receipt')).toContainText('Wniosek wysłany do biura OSK')
   await expect(page.getByTestId('learner-booking-request')).toHaveCount(1)
   await expect(page.getByTestId('learner-booking-request')).toContainText('Oczekuje na decyzję biura')
+  await expect(page.getByTestId('learner-booking-request').locator('strong')).toContainText(expectedOfferTime)
 
   // A pending request is not a reservation: the exact same published offer remains visible.
   await expect(page.getByTestId('learner-offer')).toHaveCount(1)
@@ -214,6 +228,7 @@ test('learner books and cancels a published slot through the real self-service U
   expect((await learnerAgain).status()).toBe(200)
   await expect(page.getByTestId('learner-booking-request')).toContainText('Zaakceptowany')
   await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
+  await expect(page.getByTestId('learner-booking-history-item').locator('strong')).toContainText(expectedOfferTime)
 
 })
 
