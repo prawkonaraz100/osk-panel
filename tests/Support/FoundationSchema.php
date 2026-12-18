@@ -440,11 +440,14 @@ final class FoundationSchema
         // is ever observable to those guards.
         $calendarResetTables = [
             'calendar_resource_claims',
+            'calendar_waitlist_events',
+            'calendar_waitlist_entries',
             'calendar_event_lifecycle_events',
             'calendar_events',
             'availability_slot_lifecycle_events',
             'availability_slots',
             'training_session_calendar_details',
+            'training_session_attendance',
             'training_sessions',
             'group_training_attendance_events',
             'group_training_session_participants',
@@ -477,7 +480,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events'], true)) {
+            if (in_array($table, ['sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events'], true)) {
                 DB::table($table)->truncate();
 
                 continue;
