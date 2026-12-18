@@ -705,4 +705,47 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             'location_id' => null,
         ];
     }
+
+    public function test_practical_lesson_duration_is_limited_to_fifteen_through_two_hundred_forty_minutes_on_preflight_and_write(): void
+    {
+        $fixture = $this->fixture();
+        $base = [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'instructor_id' => $fixture['instructor']['id'],
+        ];
+
+        foreach ([
+            ['starts_at' => '2026-09-11T10:00:00+02:00', 'ends_at' => '2026-09-11T10:14:00+02:00'],
+            ['starts_at' => '2026-09-11T10:00:00+02:00', 'ends_at' => '2026-09-11T14:01:00+02:00'],
+        ] as $interval) {
+            $payload = [...$base, ...$interval];
+            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload)
+                ->assertStatus(422);
+
+            $before = DB::table('training_sessions')->count();
+            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->withHeader('Idempotency-Key', (string) Str::uuid7())
+                ->postJson('/api/v1/calendar/driving-lessons', $payload)
+                ->assertStatus(422);
+            $this->assertSame($before, DB::table('training_sessions')->count());
+        }
+
+        foreach ([15, 240] as $minutes) {
+            $payload = [
+                ...$base,
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => CarbonImmutable::parse('2026-09-11T10:00:00+02:00')->addMinutes($minutes)->toIso8601String(),
+            ];
+            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->postJson('/api/v1/calendar/driving-lessons/preflight', $payload)
+                ->assertOk()->assertJsonPath('duration_minutes', $minutes);
+            $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->withHeader('Idempotency-Key', (string) Str::uuid7())
+                ->postJson('/api/v1/calendar/driving-lessons', $payload)
+                ->assertCreated()->assertJsonPath('duration_minutes', $minutes);
+        }
+    }
+
+
 }
