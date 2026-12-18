@@ -315,11 +315,17 @@ type ResourceConflict = {
 type ResourceAvailabilityPreview = {
   state: 'incomplete' | 'loading' | 'available' | 'conflict' | 'unavailable'
   conflicts: ResourceConflict[]
+  blocked: boolean
+  blockers: Array<{ resource: string; document_type: string; valid_until: string; message: string }>
+  warnings: Array<{ resource: string; document_type: string; valid_until: string; message: string }>
   error?: string
 }
 const resourceAvailabilityPreview = ref<ResourceAvailabilityPreview>({
   state: 'incomplete',
   conflicts: [],
+  blocked: false,
+  blockers: [],
+  warnings: [],
 })
 let resourcePreflightSequence = 0
 let resourcePreflightTimer: ReturnType<typeof setTimeout> | null = null
@@ -356,6 +362,12 @@ async function requestResourcePreflight(sequence: number): Promise<void> {
       conflicts: ResourceConflict[]
       checked_at: string
       duration_minutes: number
+      blocked: boolean
+      document_checks: {
+        blocked: boolean
+        blockers: Array<{ resource: string; document_type: string; valid_until: string; message: string }>
+        warnings: Array<{ resource: string; document_type: string; valid_until: string; message: string }>
+      }
     }>('/api/v1/calendar/driving-lessons/preflight', {
       method: 'POST',
       body: JSON.stringify({
@@ -369,14 +381,20 @@ async function requestResourcePreflight(sequence: number): Promise<void> {
     })
     if (sequence !== resourcePreflightSequence) return
     resourceAvailabilityPreview.value = {
-      state: data.available ? 'available' : 'conflict',
+      state: data.conflicts.length > 0 ? 'conflict' : 'available',
       conflicts: data.conflicts,
+      blocked: data.blocked || data.document_checks.blocked,
+      blockers: data.document_checks.blockers,
+      warnings: data.document_checks.warnings,
     }
   } catch (caught: unknown) {
     if (sequence !== resourcePreflightSequence) return
     resourceAvailabilityPreview.value = {
       state: 'unavailable',
       conflicts: [],
+      blocked: false,
+      blockers: [],
+      warnings: [],
       error: caught instanceof ApiError ? caught.message : 'Nie udało się sprawdzić dostępności na serwerze.',
     }
   }
@@ -3782,8 +3800,34 @@ function handleError(caught: unknown): void {
             >
               Serwer nie wykrył obecnie konfliktu dla wybranego kursanta i zasobów.
             </p>
+            <div
+              v-if="resourceAvailabilityPreview.blockers.length"
+              class="resource-preflight-warning"
+              role="alert"
+              data-testid="resource-document-blockers"
+            >
+              <strong>Blokada zapisu — wymagane dokumenty są nieważne:</strong>
+              <ul>
+                <li v-for="item in resourceAvailabilityPreview.blockers" :key="item.resource + '-' + item.document_type">
+                  {{ item.message }}
+                </li>
+              </ul>
+            </div>
+            <div
+              v-if="resourceAvailabilityPreview.warnings.length"
+              class="resource-preflight-notice"
+              role="status"
+              data-testid="resource-document-warnings"
+            >
+              <strong>Ostrzeżenie — dokumenty wkrótce wygasną:</strong>
+              <ul>
+                <li v-for="item in resourceAvailabilityPreview.warnings" :key="item.resource + '-' + item.document_type">
+                  {{ item.message }}
+                </li>
+              </ul>
+            </div>
             <small>
-              Podgląd serwerowy sprawdza aktualne rezerwacje i nieobecności instruktora. Nie rezerwuje zasobów ani nie gwarantuje dostępności — zapis ponownie waliduje wszystkie warunki atomowo.
+              Podgląd serwerowy sprawdza konflikty oraz ważność zapisanych dokumentów. Wygasły wymagany dokument blokuje zapis również po stronie serwera; ostrzeżenie nie blokuje. Preflight nie rezerwuje zasobów — zapis ponownie waliduje warunki atomowo.
             </small>
           </section>
 
@@ -3798,7 +3842,7 @@ function handleError(caught: unknown): void {
             <button
               class="button primary"
               type="submit"
-              :disabled="saving || courseLoading || (form.event_type === 'driving_lesson' && Boolean(form.student_id) && !form.course_enrollment_id)"
+              :disabled="saving || courseLoading || (form.event_type === 'driving_lesson' && (Boolean(form.student_id) && !form.course_enrollment_id || resourceAvailabilityPreview.blocked))"
             >
               {{ saving ? 'Zapisywanie…' : 'Zapisz' }}
             </button>
@@ -3812,7 +3856,7 @@ function handleError(caught: unknown): void {
 <style scoped>
 .availability-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .resource-preflight{display:grid;gap:6px;padding:12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;font-size:13px;line-height:1.45}
-.resource-preflight p{margin:0}.resource-preflight ul{margin:0;padding-left:20px}.resource-preflight-warning{color:#92400e;font-weight:700}.resource-preflight small{color:#6b7280}
+.resource-preflight p{margin:0}.resource-preflight ul{margin:0;padding-left:20px}.resource-preflight-warning{color:#991b1b;font-weight:700}.resource-preflight-notice{padding:10px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#92400e}.resource-preflight small{color:#6b7280}
 
 .calendar-search,.calendar-status-filter{display:grid;gap:4px;font-size:12px;color:#6b7280}.calendar-search input,.calendar-status-filter select{min-height:36px;border:1px solid #d1d5db;border-radius:6px;padding:6px 9px}
 .calendar-workspace {
