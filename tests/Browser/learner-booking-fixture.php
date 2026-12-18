@@ -8,6 +8,7 @@ ob_start();
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\LearnerSlotPublicationService;
+use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\LearningAccess\LearningAccountService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
