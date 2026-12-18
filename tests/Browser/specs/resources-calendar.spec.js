@@ -4117,8 +4117,10 @@ test.describe('A17 proposal resource-combination matrix uses the OSK timezone', 
     await expect(candidates).toHaveCount(2)
     await expect(candidates.nth(0)).toContainText('09:00')
     await expect(candidates.nth(1)).toContainText('10:00')
-    await expect(candidates).not.toContainText('04:00')
-    await expect(candidates).not.toContainText('05:00')
+    await expect(candidates.nth(0)).not.toContainText('04:00')
+    await expect(candidates.nth(0)).not.toContainText('05:00')
+    await expect(candidates.nth(1)).not.toContainText('04:00')
+    await expect(candidates.nth(1)).not.toContainText('05:00')
 
     const acceptedRequest = responseFor(page, '/api/v1/calendar/driving-schedule-proposals/accept', 'POST')
     await generator.getByRole('button', { name: 'Akceptuj i zapisz wybrane' }).click()
