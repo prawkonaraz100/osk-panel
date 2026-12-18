@@ -1831,6 +1831,21 @@ function handleError(caught: unknown): void {
           </label>
         </section>
 
+        <section
+          class="filter-section calendar-event-legend"
+          aria-label="Legenda kolorów wpisów kalendarza"
+          data-testid="calendar-event-legend"
+        >
+          <h2>Legenda wpisów</h2>
+          <ul>
+            <li><span class="filter-dot general" aria-hidden="true" /> Wydarzenie ogólne</li>
+            <li><span class="filter-dot drive" aria-hidden="true" /> Jazda praktyczna</li>
+            <li><span class="filter-dot theory" aria-hidden="true" /> Sesja teorii grupowej</li>
+            <li><span class="filter-dot important" aria-hidden="true" /> Ważna data</li>
+          </ul>
+          <small>Kolor określa rodzaj wpisu, nie jego status ani dostępność zasobu.</small>
+        </section>
+
         <section class="filter-section">
           <div class="filter-heading">
             <h2>Pracownicy</h2>
@@ -3939,6 +3954,9 @@ function handleError(caught: unknown): void {
 </template>
 
 <style scoped>
+.calendar-event-legend ul { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.calendar-event-legend li { display: flex; align-items: center; gap: 9px; font-size: 12px; color: #374151; }
+.calendar-event-legend small { display: block; color: #6b7280; font-size: 11px; line-height: 1.45; }
 .availability-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .resource-preflight{display:grid;gap:6px;padding:12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;font-size:13px;line-height:1.45}
 .resource-preflight p{margin:0}.resource-preflight ul{margin:0;padding-left:20px}.resource-preflight-warning{color:#991b1b;font-weight:700}.resource-preflight-notice{padding:10px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#92400e}.resource-preflight small{color:#6b7280}
