@@ -124,7 +124,7 @@ const bulkPublicationSelectionKey = computed(() => JSON.stringify({
     .map(slot => ({ slot_id: slot.id, slot_version: slot.version, driving_category_id: publicationCategoryId.value }))
     .sort((left, right) => left.slot_id.localeCompare(right.slot_id)),
 }))
-const canPublishBulk = computed(() => bulkPublicationPreview.value !== null
+const canPublishBulk = computed(() => current.value && bulkPublicationPreview.value !== null
   && bulkPublicationPreviewKey.value !== ''
   && bulkPublicationPreviewKey.value === bulkPublicationSelectionKey.value
   && selectedPublicationSlots.value.length === bulkPublicationPreview.value.length
@@ -140,7 +140,7 @@ function clearBulkPublication(): void {
 
 async function previewBulkPublication(): Promise<void> {
   const selectedSlots = selectedPublicationSlots.value
-  if (!learnerBookingEnabled || busy.value || selectedSlots.length < 1 || selectedSlots.length > 25
+  if (!learnerBookingEnabled || !current.value || busy.value || selectedSlots.length < 1 || selectedSlots.length > 25
     || selectedSlots.length !== selectedPublicationIds.value.length || !publicationCategoryId.value) return
   bulkPublicationBusy.value = true
   bulkPublicationError.value = ''
@@ -192,7 +192,8 @@ async function publishBulk(): Promise<void> {
     if (data.count !== items.length || data.publications.length !== items.length) {
       throw new Error('Niepełny wynik publikacji zbiorczej.')
     }
-    bulkPublicationNotice.value = 'Udostępniono kursantom ' + data.count + ' terminów.'
+    bulkPublicationBusy.value = false
+    notice.value = 'Udostępniono kursantom ' + data.count + ' terminów.'
     clearBulkPublication()
     emit('changed')
     await refresh()
@@ -524,7 +525,7 @@ watch(
   { deep: true },
 )
 watch(
-  [statusFilter, instructorFilter, vehicleFilter, locationFilter, dateFilter, durationFilter],
+  [statusFilter, instructorFilter, vehicleFilter, locationFilter, dateFilter, durationFilter, rangeFrom, rangeTo],
   clearBulkPublication,
 )
 
@@ -867,7 +868,7 @@ onMounted(() => {
             v-model="selectedPublicationIds"
             type="checkbox"
             :value="slot.id"
-            :disabled="busy || (selectedPublicationIds.length >= 25 && !selectedPublicationIds.includes(slot.id))"
+             :disabled="!current || busy || (selectedPublicationIds.length >= 25 && !selectedPublicationIds.includes(slot.id))"
             :aria-label="'Wybierz termin ' + dateTime(slot.starts_at) + ' do zbiorczego udostępnienia'"
           >
           <span>Wybierz</span>
