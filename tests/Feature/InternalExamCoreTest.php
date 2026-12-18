@@ -2740,8 +2740,8 @@ final class InternalExamCoreTest extends TestCase
         FoundationSchema::grant($actor['membership_id'], 'staff.view', ['organization']);
         $this->withSession($session)->getJson($url)->assertOk()
             ->assertJsonPath('case_timeline.instructor_id', $replacement['id'])
-            ->assertJsonFragment(['assignment_from' => null, 'assignment_to' => 'Jan Instruktor'])
-            ->assertJsonFragment(['assignment_from' => 'Jan Instruktor', 'assignment_to' => 'Anna Zastępstwo', 'is_self' => true]);
+            ->assertJsonFragment(['department' => 'courses', 'assignment_from' => null, 'assignment_to' => 'Jan Instruktor'])
+            ->assertJsonFragment(['department' => 'courses', 'assignment_from' => 'Jan Instruktor', 'assignment_to' => 'Anna Zastępstwo', 'is_self' => true]);
         $courses->update($actor['session_id'], $course['id'], ['lead_instructor_id' => $course['lead_instructor_id']], (string) Str::uuid7(), '"v2"');
         $this->withSession($session)->getJson($url)->assertOk()
             ->assertJsonFragment(['assignment_from' => 'Anna Zastępstwo', 'assignment_to' => 'Jan Instruktor'])
@@ -2887,9 +2887,22 @@ final class InternalExamCoreTest extends TestCase
         );
 
         $this->examFixtures($actor, $course, 'theory');
-        $attempt = app(InternalExamService::class)->createAttempt(
+        $examService = app(InternalExamService::class);
+        $attempt = $examService->createAttempt(
             $actor['session_id'], $course['id'], 'theory', 'pl', (string) Str::uuid7(),
         );
+        $station = $this->station($actor);
+        $access = $examService->createAccess(
+            $actor['session_id'], $attempt['id'], 'assigned_exam_station', $station, null, null, (string) Str::uuid7(),
+        );
+        $examService->startLocal(
+            $actor['session_id'], $access['id'], $this->stationCredential($station), (string) Str::uuid7(),
+        );
+        $result = $examService->submitAsStaff($actor['session_id'], $attempt['id'], [
+            ['ordinal' => 1, 'answer' => 'A'],
+            ['ordinal' => 2, 'answer' => true],
+        ], (string) Str::uuid7());
+        $this->assertTrue($result['passed']);
 
         $url = "/api/v1/students/{$course['student_id']}?include_case_timeline=true&course_id={$course['id']}";
         $visible = $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
@@ -2899,13 +2912,22 @@ final class InternalExamCoreTest extends TestCase
             ->assertJsonFragment(['department' => 'training', 'type' => 'session_scheduled', 'session_type' => 'practical', 'duration_minutes' => 60])
             ->assertJsonFragment(['department' => 'training', 'type' => 'attendance_confirmed', 'to' => 'present'])
             ->assertJsonFragment(['department' => 'training', 'type' => 'session_completed'])
-            ->assertJsonFragment(['id' => 'exams:exam_attempt_created:'.$attempt['id'], 'department' => 'exams', 'type' => 'exam_attempt_created', 'exam_part' => 'theory', 'attempt_sequence' => 1]);
+            ->assertJsonFragment(['id' => 'exams:exam_attempt_created:'.$attempt['id'], 'department' => 'exams', 'type' => 'exam_attempt_created', 'exam_part' => 'theory', 'attempt_sequence' => 1])
+            ->assertJsonFragment(['id' => 'exams:exam_result:'.$result['result_id'], 'department' => 'exams', 'type' => 'exam_result', 'exam_passed' => true]);
 
         FoundationSchema::grant($actor['membership_id'], 'training_sessions.view', []);
         $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
             ->assertJsonPath('case_timeline.training_visible', false)
-            ->assertJsonMissing(['department' => 'training', 'type' => 'session_scheduled'])
+            ->assertJsonMissing(['department' => 'training'])
+            ->assertJsonFragment(['department' => 'courses'])
             ->assertJsonPath('case_timeline.exams_visible', true);
+
+        FoundationSchema::grant($actor['membership_id'], 'exams.results.view', []);
+        $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
+            ->assertJsonPath('case_timeline.exams_visible', true)
+            ->assertJsonPath('case_timeline.exam_results_visible', false)
+            ->assertJsonFragment(['department' => 'exams', 'type' => 'exam_attempt_created'])
+            ->assertJsonMissing(['type' => 'exam_result']);
 
         FoundationSchema::grant($actor['membership_id'], 'exams.view', []);
         $this->withSession(['auth_session_id' => $actor['session_id']])->getJson($url)->assertOk()
