@@ -1838,10 +1838,22 @@ function handleError(caught: unknown): void {
         >
           <h2>Legenda wpisów</h2>
           <ul>
-            <li><span class="filter-dot general" aria-hidden="true" /> Wydarzenie ogólne</li>
-            <li><span class="filter-dot drive" aria-hidden="true" /> Jazda praktyczna</li>
-            <li><span class="filter-dot theory" aria-hidden="true" /> Sesja teorii grupowej</li>
-            <li><span class="filter-dot important" aria-hidden="true" /> Ważna data</li>
+            <li>
+              <span class="filter-dot general" aria-hidden="true" />
+              Wydarzenie ogólne
+            </li>
+            <li>
+              <span class="filter-dot drive" aria-hidden="true" />
+              Jazda praktyczna
+            </li>
+            <li>
+              <span class="filter-dot theory" aria-hidden="true" />
+              Sesja teorii grupowej
+            </li>
+            <li>
+              <span class="filter-dot important" aria-hidden="true" />
+              Ważna data
+            </li>
           </ul>
           <small>Kolor określa rodzaj wpisu, nie jego status ani dostępność zasobu.</small>
         </section>
