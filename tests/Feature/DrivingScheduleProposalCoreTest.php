@@ -223,6 +223,70 @@ final class DrivingScheduleProposalCoreTest extends TestCase
         ];
     }
 
+
+    public function test_proposal_generator_skips_dst_transition_windows_and_keeps_following_local_sunday_slots(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+        $this->saveTemplate($fixture, [[
+            'day' => 7, 'start' => '01:00', 'end' => '04:00',
+        ]]);
+
+        foreach ([
+            [
+                'from' => '2026-11-01',
+                'to' => '2026-11-08',
+                'local_date' => '2026-11-08',
+                'utc_starts' => [
+                    '2026-11-08T09:00:00+00:00',
+                    '2026-11-08T10:00:00+00:00',
+                    '2026-11-08T11:00:00+00:00',
+                ],
+            ],
+            [
+                'from' => '2027-03-14',
+                'to' => '2027-03-21',
+                'local_date' => '2027-03-21',
+                'utc_starts' => [
+                    '2027-03-21T08:00:00+00:00',
+                    '2027-03-21T09:00:00+00:00',
+                    '2027-03-21T10:00:00+00:00',
+                ],
+            ],
+        ] as $case) {
+            $payload = $this->payload($fixture);
+            $payload['from'] = $case['from'];
+            $payload['to'] = $case['to'];
+
+            $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->postJson('/api/v1/calendar/driving-schedule-proposals/preview', $payload);
+
+            $response->assertOk()->assertJsonPath('available_count', 3)->assertJsonPath('conflict_count', 0);
+            $candidates = $response->json('candidates');
+            $this->assertCount(3, $candidates);
+            $this->assertSame(
+                $case['utc_starts'],
+                array_map(
+                    static fn (array $candidate): string => CarbonImmutable::parse($candidate['starts_at'])->utc()->toIso8601String(),
+                    $candidates,
+                ),
+            );
+            $this->assertSame(
+                [$case['local_date'], $case['local_date'], $case['local_date']],
+                array_map(
+                    static fn (array $candidate): string => CarbonImmutable::parse($candidate['starts_at'])
+                        ->setTimezone('America/Los_Angeles')
+                        ->format('Y-m-d'),
+                    $candidates,
+                ),
+            );
+            $this->assertSame(0, DB::table('training_sessions')->count());
+            $this->assertSame(0, DB::table('calendar_resource_claims')->count());
+        }
+    }
+
     public function test_proposal_candidates_follow_non_warsaw_organization_wall_time(): void
     {
         $fixture = $this->fixture();
