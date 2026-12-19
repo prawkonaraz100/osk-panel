@@ -92,3 +92,12 @@ changed_scope:
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
     acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_storage_availability_failure_keeps_upload_pending_and_retryable + Tests\\Feature\\UploadAssetRuntimeTest::test_storage_read_failure_keeps_upload_pending_and_retryable + Tests\\Feature\\UploadAssetRuntimeTest::test_materialization_write_failure_removes_partial_final_object_and_preserves_reservation + Tests\\Feature\\UploadAssetRuntimeTest::test_materialization_verification_read_failure_removes_final_object_and_preserves_reservation
     status: IMPLEMENTED
+
+  - evidence: docs/482-crm-file-library-expired-reservation-cleanup-a38b.md + app/Modules/UploadsAssets/UploadReservationCleanupService.php + routes/console.php + tests/Feature/UploadAssetRuntimeTest.php
+    requirement: abandoned expired pending reservations are swept in bounded batches; row lock and expiry recheck serialize cleanup against completion; only validated tenant-bound reservation objects are removed; storage/database failures remain retryable; ready assets are immutable and excluded
+    domain_data: file_assets + purpose-bound object_storage
+    api_use_case: scheduled uploads:reservations:expire command; no HTTP endpoint
+    permission: system maintenance command; no new OSK permission or grant
+    ui: NO_UI_CHANGE_EXISTING_PURPOSE_BOUND_UPLOAD_TRANSPORT
+    acceptance_test: UploadAssetRuntimeTest::test_expired_upload_reservation_sweeper_rejects_stale_pending_rows_and_preserves_fresh_and_ready_assets + UploadAssetRuntimeTest::test_expired_upload_reservation_cleanup_failure_keeps_pending_row_retryable
+    status: IMPLEMENTED

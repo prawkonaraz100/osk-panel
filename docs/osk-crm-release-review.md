@@ -94,3 +94,8 @@ Stan BLOCKED_EXTERNAL_EVIDENCE z specs/current-project-status.yml pozostaje blok
 - Search/status filters and browser print styling are included. Dedicated daily PDF is implemented in PR #409 (pending full CI and merge); durable waitlist remains a separate policy- and evidence-gated gap.
 - Waitlist policy must be defined before implementation (eligibility, ordering, expiry, consent, retention, offer/notification behavior and resource reservation). Provider/cost and consent/retention decisions require Tomasz.
 - No migration, grants, external providers, production/demo deployment or automatic activation.
+
+
+## A38B status after PR #482
+
+PR #482 adds only bounded, retry-safe cleanup of abandoned expired upload reservations. The scheduled command is tenant-binding-aware and excludes ready assets; PostgreSQL/S3-compatible regressions cover successful cleanup and retry after storage deletion failure. This does not close A38B: broader logging, recovery and remaining file-library review remain open. CRM remains **NIE WYDAWAĆ** and A21 remains **BLOCKED_EXTERNAL_EVIDENCE**.
