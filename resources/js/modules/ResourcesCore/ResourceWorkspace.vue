@@ -642,7 +642,7 @@ async function confirmArchiveImpact(kind: 'staff' | 'vehicle', id: string, label
       : ''
     const capNotice = impact.truncated ? '\nOdczyt serwera ograniczono do pierwszych 100 pozycji.' : ''
     if (impact.total > 0) {
-      error.value = `Nie można zarchiwizować ${label}: ${impact.total} przyszłych lub trwających pozycji grafiku nadal używa tego zasobu. Najpierw przełóż albo odwołaj te zajęcia w kalendarzu. Archiwizacja nie zmienia grafiku.`
+      error.value = `Nie można zarchiwizować ${label}: ${impact.total} przyszłych lub trwających pozycji grafiku nadal używa tego zasobu.\n${entries.join('\n')}${omitted}${capNotice}\nNajpierw przełóż albo odwołaj te zajęcia w kalendarzu. Archiwizacja nie zmienia grafiku.`
       return false
     }
     return window.confirm(`Archiwizacja: ${label}\n\nNie znaleziono przyszłych ani trwających zajęć przypisanych do tego zasobu. Historia pozostanie zachowana. Kontynuować?`)
