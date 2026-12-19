@@ -357,24 +357,67 @@ onMounted(refresh)
             </option>
           </select>
         </label>
-        <section class="reschedule-preflight" aria-live="polite" data-testid="reschedule-preflight">
+        <section
+          class="reschedule-preflight"
+          aria-live="polite"
+          data-testid="reschedule-preflight"
+        >
           <strong>Kontrola konfliktów przed zapisem</strong>
-          <p v-if="preview.state === 'loading'" role="status">Sprawdzanie kursanta, instruktora i zasobów…</p>
-          <p v-else-if="preview.state === 'incomplete'">Uzupełnij poprawny termin i instruktora, aby sprawdzić dostępność.</p>
-          <p v-else-if="preview.state === 'unavailable'" role="alert">{{ preview.error }} Zapis nadal zostanie sprawdzony atomowo przez serwer.</p>
-          <p v-else-if="preview.state === 'available'" role="status">Brak wykrytych konfliktów dla wybranego terminu.</p>
+          <p
+            v-if="preview.state === 'loading'"
+            role="status"
+          >
+            Sprawdzanie kursanta, instruktora i zasobów…
+          </p>
+          <p v-else-if="preview.state === 'incomplete'">
+            Uzupełnij poprawny termin i instruktora, aby sprawdzić dostępność.
+          </p>
+          <p
+            v-else-if="preview.state === 'unavailable'"
+            role="alert"
+          >
+            {{ preview.error }} Zapis nadal zostanie sprawdzony atomowo przez serwer.
+          </p>
+          <p
+            v-else-if="preview.state === 'available'"
+            role="status"
+          >
+            Brak wykrytych konfliktów dla wybranego terminu.
+          </p>
           <template v-if="preview.conflicts.length">
-            <p role="alert">Nie można zapisać tej zmiany — wykryto {{ preview.conflicts.length }} konfliktów:</p>
-            <ul><li v-for="(conflict, index) in preview.conflicts" :key="conflict.resource + '-' + conflict.source_kind + '-' + index">
-              {{ resourceLabel(conflict.resource) }} · {{ localInput(conflict.starts_at) }}–{{ localInput(conflict.ends_at) }} ({{ sourceLabel(conflict.source_kind) }})
-            </li></ul>
+            <p role="alert">
+              Nie można zapisać tej zmiany — wykryto {{ preview.conflicts.length }} konfliktów:
+            </p>
+            <ul>
+              <li
+                v-for="(conflict, index) in preview.conflicts"
+                :key="conflict.resource + '-' + conflict.source_kind + '-' + index"
+              >
+                {{ resourceLabel(conflict.resource) }} · {{ localInput(conflict.starts_at) }}–{{ localInput(conflict.ends_at) }} ({{ sourceLabel(conflict.source_kind) }})
+              </li>
+            </ul>
           </template>
-          <div v-if="preview.blockers.length" role="alert">
+          <div
+            v-if="preview.blockers.length"
+            role="alert"
+          >
             <strong>Blokada dokumentów:</strong>
-            <ul><li v-for="(blocker, index) in preview.blockers" :key="index">{{ blocker.message }}</li></ul>
+            <ul>
+              <li
+                v-for="(blocker, index) in preview.blockers"
+                :key="index"
+              >
+                {{ blocker.message }}
+              </li>
+            </ul>
           </div>
           <ul v-if="preview.warnings.length" class="reschedule-warnings">
-            <li v-for="(warning, index) in preview.warnings" :key="index">{{ warning.message }}</li>
+            <li
+              v-for="(warning, index) in preview.warnings"
+              :key="index"
+            >
+              {{ warning.message }}
+            </li>
           </ul>
         </section>
         <label>
