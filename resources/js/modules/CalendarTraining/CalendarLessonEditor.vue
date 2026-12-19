@@ -426,7 +426,7 @@ onMounted(refresh)
           </button>
           <button
             type="submit"
-            :disabled="busy || loading || lesson.status !== 'planned'"
+            :disabled="busy || loading || lesson.status !== 'planned' || preview.state === 'loading' || preview.conflicts.length > 0 || preview.blockers.length > 0"
           >
             {{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}
           </button>
