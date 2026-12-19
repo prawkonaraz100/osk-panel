@@ -200,60 +200,158 @@ async function copyDay(): Promise<void> {
 </script>
 
 <template>
-  <section class="calendar-card day-copy-panel" aria-labelledby="day-copy-title" data-testid="calendar-day-copy">
+  <section
+    class="calendar-card day-copy-panel"
+    aria-labelledby="day-copy-title"
+    data-testid="calendar-day-copy"
+  >
     <header>
       <div>
-        <h2 id="day-copy-title">Kopiowanie dnia instruktora</h2>
-        <p>Utwórz nowe, zaplanowane jazdy na inny dzień. Nie kopiujemy obecności, rozliczeń ani historii.</p>
+        <h2 id="day-copy-title">
+          Kopiowanie dnia instruktora
+        </h2>
+        <p>
+          Utwórz nowe, zaplanowane jazdy na inny dzień. Nie kopiujemy obecności, rozliczeń ani historii.
+        </p>
       </div>
-      <button class="button ghost" type="button" :disabled="loading || checking || saving" @click="emit('close')">Zamknij</button>
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading || checking || saving"
+        @click="emit('close')"
+      >
+        Zamknij
+      </button>
     </header>
     <div class="day-copy-fields">
       <label>Dzień źródłowy
-        <input v-model="sourceDate" type="date" :disabled="loading || checking || saving" @change="clearPreview">
+        <input
+          v-model="sourceDate"
+          type="date"
+          :disabled="loading || checking || saving"
+          @change="clearPreview"
+        >
       </label>
       <label>Instruktor źródłowy
-        <select v-model="sourceInstructorId" :disabled="loading || checking || saving" @change="clearPreview">
+        <select
+          v-model="sourceInstructorId"
+          :disabled="loading || checking || saving"
+          @change="clearPreview"
+        >
           <option value="">Wybierz instruktora</option>
-          <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+          <option
+            v-for="item in activeInstructors"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.first_name }} {{ item.last_name }}
+          </option>
         </select>
       </label>
-      <button class="button ghost" type="button" :disabled="loading || checking || saving || !sourceDate || !sourceInstructorId" @click="loadDay">
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading || checking || saving || !sourceDate || !sourceInstructorId"
+        @click="loadDay"
+      >
         {{ loading ? 'Pobieranie…' : 'Pobierz jazdy dnia' }}
       </button>
       <label>Dzień docelowy
-        <input v-model="targetDate" type="date" :disabled="checking || saving" @change="clearPreview">
+        <input
+          v-model="targetDate"
+          type="date"
+          :disabled="checking || saving"
+          @change="clearPreview"
+        >
       </label>
       <label>Instruktor docelowy
-        <select v-model="targetInstructorId" :disabled="checking || saving" @change="clearPreview">
+        <select
+          v-model="targetInstructorId"
+          :disabled="checking || saving"
+          @change="clearPreview"
+        >
           <option value="">Wybierz instruktora</option>
-          <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+          <option
+            v-for="item in activeInstructors"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.first_name }} {{ item.last_name }}
+          </option>
         </select>
       </label>
-      <button class="button primary" type="button" :disabled="checking || saving || !lessons.length || !targetDate || !targetInstructorId" @click="preview">
+      <button
+        class="button primary"
+        type="button"
+        :disabled="checking || saving || !lessons.length || !targetDate || !targetInstructorId"
+        @click="preview"
+      >
         {{ checking ? 'Sprawdzanie konfliktów…' : 'Sprawdź cały plan' }}
       </button>
     </div>
-    <p v-if="lessons.length" class="day-copy-count">Znaleziono {{ lessons.length }} zaplanowanych jazd do skopiowania.</p>
-    <p v-if="notice" role="status" class="day-copy-notice">{{ notice }}</p>
-    <p v-if="error" role="alert" class="day-copy-error">{{ error }}</p>
-    <div v-if="prepared" class="day-copy-preview" aria-live="polite">
+    <p
+      v-if="lessons.length"
+      class="day-copy-count"
+    >
+      Znaleziono {{ lessons.length }} zaplanowanych jazd do skopiowania.
+    </p>
+    <p
+      v-if="notice"
+      role="status"
+      class="day-copy-notice"
+    >
+      {{ notice }}
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+      class="day-copy-error"
+    >
+      {{ error }}
+    </p>
+    <div
+      v-if="prepared"
+      class="day-copy-preview"
+      aria-live="polite"
+    >
       <h3>Wynik kontroli przed zapisem</h3>
       <ul>
-        <li v-for="(plan, index) in plans" :key="plan.source.source_id">
+        <li
+          v-for="(plan, index) in plans"
+          :key="plan.source.source_id"
+        >
           <strong>{{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}</strong>
-          <span>Kursant: {{ studentLabel(plan.source.student_id) }} · {{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }} · Instruktor: {{ instructorLabel(plan.instructor_id) }}</span>
-          <span v-if="plan.conflicts.length || plan.blocked" class="conflict">
+          <span>
+            Kursant: {{ studentLabel(plan.source.student_id) }} · {{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }} · Instruktor: {{ instructorLabel(plan.instructor_id) }}
+          </span>
+          <span
+            v-if="plan.conflicts.length || plan.blocked"
+            class="conflict"
+          >
             Konflikt: {{ conflictLabels(plan).join(', ') || 'brak' }}{{ plan.blocked ? ' · blokada wymaganych dokumentów' : '' }}
           </span>
-          <span v-else>Bez konfliktu w chwili kontroli</span>
-          <span v-if="plan.warnings.length">Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}</span>
+          <span v-else>
+            Bez konfliktu w chwili kontroli
+          </span>
+          <span v-if="plan.warnings.length">
+            Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}
+          </span>
         </li>
       </ul>
-      <button class="button primary" type="button" :disabled="saving || conflictCount > 0 || !plans.length" @click="copyDay">
+      <button
+        class="button primary"
+        type="button"
+        :disabled="saving || conflictCount > 0 || !plans.length"
+        @click="copyDay"
+      >
         {{ saving ? 'Kopiowanie…' : 'Potwierdź kopiowanie ' + plans.length + ' jazd' }}
       </button>
-      <p v-if="conflictCount" class="conflict">Zapis zablokowany: popraw konflikty i wykonaj kontrolę ponownie.</p>
+      <p
+        v-if="conflictCount"
+        class="conflict"
+      >
+        Zapis zablokowany: popraw konflikty i wykonaj kontrolę ponownie.
+      </p>
     </div>
   </section>
 </template>
