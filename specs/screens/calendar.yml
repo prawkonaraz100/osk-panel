@@ -1004,3 +1004,36 @@ accessibility:
       new_permissions_or_grants: false
       new_persistence: false
       server_schedule_claim_validation_unchanged: true
+
+instructor_day_copy:
+  entrypoint: calendar_header_action
+  action_label: Kopiuj dzień instruktora
+  source:
+    date: organization_local_civil_date
+    instructor: active_instructor
+    events: planned_practical_training_sessions_only
+    read_scope: existing_calendar_view_and_training_sessions_view
+  destination:
+    date: organization_local_civil_date
+    instructor: explicitly_selected_active_instructor
+  preview:
+    operation: per_lesson_existing_server_preflight
+    reports: [student_conflict, instructor_conflict, vehicle_conflict, location_conflict, expired_required_documents, document_warnings]
+    write_before_confirmation: false
+    any_conflict_or_blocker_disables_confirmation: true
+  confirmation:
+    endpoint: POST /api/v1/calendar/driving-lessons/bulk-copy
+    permission: training_sessions.create
+    default_deny: true
+    idempotency: required
+    transaction: all_or_nothing
+    max_lessons: 50
+  copy_semantics:
+    copied: [course_enrollment, organization_local_wall_clock_time, duration, instructor, vehicle, location, display_name, custom_meeting_place]
+    not_copied: [attendance, completion, cancellation, training_hour_ledger, lifecycle_history, audit_history]
+    each_new_lesson_starts: planned_version_1
+  concurrency:
+    preview_is_advisory: true
+    final_write_rechecks_all_claims_and_document_rules: true
+    failure_rolls_back_every_new_lesson: true
+  no_provider_or_activation_side_effects: true
