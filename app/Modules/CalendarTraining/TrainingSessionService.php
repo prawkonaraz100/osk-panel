@@ -14,7 +14,7 @@ final class TrainingSessionService
         private readonly TrainingSessionScopeAuthorizer $scopeAuthorizer,
         private readonly ScheduleClaimService $claims,
         private readonly AtomicAuditOutbox $auditOutbox,
-    {}
+    ) {}
 
     /** @return list<array<string,mixed>> */
     public function listForCourse(string $sessionId, string $courseId): array
@@ -95,7 +95,7 @@ final class TrainingSessionService
         string $instructorId,
         ?string $vehicleId,
         ?string $locationId,
-    {
+    ): \stdClass {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
             $sessionId,
             'training_sessions.edit',
@@ -163,7 +163,7 @@ final class TrainingSessionService
         string $instructorId,
         ?string $vehicleId,
         string $startsAt,
-    {
+    ): array {
         $lessonDate = CarbonImmutable::parse($startsAt)->setTimezone('Europe/Warsaw')->toDateString();
         $warningThrough = CarbonImmutable::parse($lessonDate)->addDays(30)->toDateString();
         $documents = [];
@@ -253,7 +253,7 @@ final class TrainingSessionService
         string $instructorId,
         ?string $vehicleId,
         string $startsAt,
-    {
+    ): void {
         $checks = $this->resourceDocumentChecks($organizationId, $instructorId, $vehicleId, $startsAt);
         if ($checks['blocked']) {
             throw ResourceDomainException::conflict(
@@ -371,7 +371,7 @@ final class TrainingSessionService
         array $input,
         string $requestId,
         ?string $expectedTag,
-    {
+    ): array {
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
         $locator = DB::table('training_sessions')
             ->where('organization_id', $snapshot['organization_id'])
@@ -591,7 +591,7 @@ final class TrainingSessionService
         string $status,
         string $requestId,
         ?string $expectedTag,
-    {
+    ): array {
         if (in_array($status, ['present', 'absent'], true) === false) {
             throw ResourceDomainException::rule('Attendance status must be present or absent.');
         }
@@ -891,7 +891,7 @@ final class TrainingSessionService
         ?string $sourceEntryId,
         string $requestId,
         ?string $expectedCourseTag,
-    {
+    ): array {
         if (in_array($trainingPart, ['theory', 'practical'], true) === false) {
             throw ResourceDomainException::rule('Training part must be theory or practical.');
         }
@@ -1116,7 +1116,7 @@ final class TrainingSessionService
         string $instructorId,
         ?string $vehicleId,
         ?string $locationId,
-    {
+    ): void {
         $this->assertActiveTenantResource('staff_profiles', $organizationId, $instructorId, 'Instructor');
         if ($vehicleId !== null) {
             $this->assertActiveTenantResource('vehicles', $organizationId, $vehicleId, 'Vehicle');
@@ -1176,7 +1176,7 @@ final class TrainingSessionService
         ?string $locationId,
         ?string $displayName,
         ?string $customMeetingPlace,
-    {
+    ): void {
         if ($sessionType !== 'practical' && ($displayName !== null || $customMeetingPlace !== null)) {
             throw ResourceDomainException::rule('Calendar-only metadata is allowed only for practical TrainingSession records.');
         }
@@ -1207,7 +1207,7 @@ final class TrainingSessionService
         string $trainingSessionId,
         ?string $displayName,
         ?string $customMeetingPlace,
-    {
+    ): void {
         $current = $this->calendarDetails($organizationId, $trainingSessionId, true);
         if ($current === null) {
             if ($displayName === null && $customMeetingPlace === null) {
