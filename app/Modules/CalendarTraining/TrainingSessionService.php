@@ -111,7 +111,44 @@ final class TrainingSessionService
             throw ResourceDomainException::notFound();
         }
 
-        return $this->preflight($sessionId, (string) $session->course_enrollment_id, $input, $trainingSessionId);
+        $course = DB::table('course_enrollments')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $session->course_enrollment_id)
+            ->first();
+        if ($course === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $this->assertCourseActive($course);
+        [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at'], true);
+        $vehicleId = $input['vehicle_id'] ?? null;
+        $locationId = $input['location_id'] ?? null;
+        $this->assertResources($membership['organization_id'], $input['instructor_id'], $vehicleId, $locationId);
+        $conflicts = $this->claims->inspectTrainingSessionConflicts(
+            $membership['organization_id'],
+            (string) $course->student_id,
+            $input['instructor_id'],
+            $vehicleId,
+            $locationId,
+            $startsAt,
+            $endsAt,
+            $trainingSessionId,
+        );
+        $documentChecks = $this->resourceDocumentChecks(
+            $membership['organization_id'],
+            $input['instructor_id'],
+            $vehicleId,
+            $startsAt,
+        );
+
+        return [
+            'available' => $conflicts === [] && ! $documentChecks['blocked'],
+            'blocked' => $documentChecks['blocked'],
+            'conflicts' => $conflicts,
+            'document_checks' => $documentChecks,
+            'checked_at' => now()->toIso8601String(),
+            'duration_minutes' => $minutes,
+        ];
     }
 
     /**
