@@ -48,7 +48,7 @@ const error = ref('')
 const notice = ref('')
 const prepared = ref(false)
 const copiedCount = ref(0)
-const activeVehicles = computed(() => props.instructors.filter(item => !item.archived_at))
+const activeVehicles = computed(() => props.vehicles.filter(item => !item.archived_at))
 const conflictCount = computed(() => plans.value.filter(item => !item.available || item.blocked).length)
 
 function message(caught: unknown): string {
@@ -58,7 +58,7 @@ function message(caught: unknown): string {
   return caught instanceof Error ? caught.message : 'Nie udało się wykonać operacji.'
 }
 function instructorLabel(id: string): string {
-  const item = activeVehicles.value.find(candidate => candidate.id === id)
+  const item = props.instructors.find(candidate => candidate.id === id)
   return item ? item.first_name + ' ' + item.last_name : 'Nieznany instruktor'
 }
 function vehicleLabel(id: string): string {
@@ -82,7 +82,7 @@ function clearPreview(): void {
 }
 async function loadDay(): Promise<void> {
   if (!sourceDate.value || !sourceVehicleId.value) {
-    error.value = 'Wybierz dzień i instruktora, którego grafik chcesz skopiować.'
+    error.value = 'Wybierz dzień i pojazd, którego grafik chcesz skopiować.'
     return
   }
   loading.value = true
@@ -152,7 +152,8 @@ async function preview(): Promise<void> {
       checked.push({
         source: lesson,
         ...interval,
-        instructor_id: targetVehicleId.value,
+        instructor_id: lesson.instructor_id,
+        vehicle_id: targetVehicleId.value,
         available: response.data.available,
         conflicts: response.data.conflicts,
         blocked: response.data.blocked,
