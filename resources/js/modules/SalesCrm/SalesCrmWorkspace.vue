@@ -24,7 +24,6 @@ type RetentionPreview = { enabled: boolean; policy_version: number; retention_mo
 type ArchivedLead = { id: string; first_name: string; last_name: string; status: string; archived_at: string; version: number; anonymized: boolean; converted_student: boolean }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const can = (permission: string) => permissions.has(permission)
-const canViewStudentAttention = computed(() => ['students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'].every(can))
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
 const reasons: Record<string, string[]> = { lost: ['competitor', 'not_interested', 'price', 'schedule', 'unreachable', 'other'], withdrawn: ['duplicate_enquiry', 'other', 'requested_no_contact'], new: ['new_information', 'operator_reopened', 'other'] }
@@ -1184,7 +1183,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           @open="openQueuedLead"
         />
         <StudentAttentionQueue
-          v-if="queueOpen && canViewStudentAttention"
+          v-if="queueOpen"
           :revision="queueRevision"
           @open="openStudentAttention"
         />
