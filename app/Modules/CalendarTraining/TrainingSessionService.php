@@ -95,8 +95,7 @@ final class TrainingSessionService
         string $instructorId,
         ?string $vehicleId,
         ?string $locationId,
-    ): \stdClass
-    {
+    ): \stdClass {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
             $sessionId,
             'training_sessions.edit',
