@@ -261,6 +261,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/availability-slots/{slotId}/cancel', [AvailabilitySlotController::class, 'cancel']);
 
     Route::post('/calendar/driving-lessons/preflight', [CalendarDrivingLessonController::class, 'preflight']);
+    Route::post('/calendar/driving-lessons/{sessionId}/reschedule-preflight', [CalendarDrivingLessonController::class, 'preflightUpdate'])->whereUuid('sessionId');
     Route::post('/calendar/driving-lessons', [CalendarDrivingLessonController::class, 'create']);
     Route::post('/calendar/driving-lessons/bulk-copy', [CalendarDrivingLessonController::class, 'bulkCopy']);
     Route::post('/calendar/driving-lessons/series', [RecurringDrivingLessonSeriesController::class, 'create']);
