@@ -786,7 +786,7 @@ calendar_ics_timezone_projections:
   export:
     source: existing_authorized_calendar_event_projection
     date_range: inclusive_organization_local_civil_dates
-    default_range: current_calendar_period_in_organization_timezone
+    default_range: actual_month_for_month_view_or_visible_local_period_for_other_views
     event_instants: UTC
     privacy: redacted_event_summaries_only
   private_instructor_feed:
