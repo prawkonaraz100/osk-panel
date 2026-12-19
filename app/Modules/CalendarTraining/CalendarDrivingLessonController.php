@@ -35,6 +35,24 @@ final class CalendarDrivingLessonController
         return response()->json($this->drivingLessons->preflight($this->sessionId($request), $input));
     }
 
+    public function preflightUpdate(Request $request, string $sessionId): JsonResponse
+    {
+        /** @var array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string} $input */
+        $input = $this->validated($request, [
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date'],
+            'instructor_id' => ['required', 'uuid'],
+            'vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'location_id' => ['sometimes', 'nullable', 'uuid'],
+        ]);
+
+        return response()->json($this->drivingLessons->preflightUpdate(
+            $this->sessionId($request),
+            $sessionId,
+            $input,
+        ));
+    }
+
     public function create(Request $request): JsonResponse
     {
         /** @var array{course_enrollment_id?:?string,student_id?:?string,name?:?string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string,custom_meeting_place?:?string} $input */
