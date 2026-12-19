@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Modules\\UploadsAssets;
+namespace App\Modules\UploadsAssets;
 
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Facades\\Storage;
-use Illuminate\\Support\\Str;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use LogicException;
 use RuntimeException;
 use Throwable;
