@@ -938,9 +938,12 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   }
   page.on('request', observeRetry)
   await page.route(url => url.pathname === detailPath, route => route.abort('failed'), { times: 1 })
-  await rows.click()
-  const detailFailure = page.getByRole('region', { name: 'Błąd pobierania szczegółów leada' })
   const targetName = targetLead.first_name + ' ' + targetLead.last_name
+  const targetRow = list.locator('li').filter({ hasText: targetName }).getByRole('button')
+  await expect(targetRow).toBeVisible()
+  await targetRow.click()
+  await expect.poll(() => detailRequests).toEqual(['GET'])
+  const detailFailure = page.getByRole('region', { name: 'Błąd pobierania szczegółów leada' })
   await expect(detailFailure.getByRole('alert')).toContainText(targetName)
   await expect(page.getByRole('region', { name: 'Szczegóły leada' })).toHaveCount(0)
   await expect(list.getByTestId('lead-list-stale')).toHaveCount(0)
