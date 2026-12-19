@@ -662,6 +662,7 @@ final class ResourcesCoreTest extends TestCase
         $staff = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
         app(StaffService::class)->createPanelAccount($actor['session_id'], $staff['id'], (string) Str::uuid7());
         $link = DB::table('staff_membership_links')->where('staff_profile_id', $staff['id'])->whereNull('unlinked_at')->firstOrFail();
+        $membershipStatusBefore = DB::table('organization_memberships')->where('id', $link->organization_membership_id)->value('status');
         $start = now()->addDays(2)->utc();
         app(CalendarEventService::class)->create($actor['session_id'], [
             'event_type' => 'general_event', 'name' => 'Przyszłe zajęcie instruktora',
@@ -679,7 +680,7 @@ final class ResourcesCoreTest extends TestCase
         $this->assertStringContainsString('Reschedule or cancel them before archiving', $exception->getMessage());
         $this->assertNull(DB::table('staff_profiles')->where('id', $staff['id'])->value('archived_at'));
         $this->assertNull(DB::table('staff_membership_links')->where('id', $link->id)->value('unlinked_at'));
-        $this->assertSame('active', DB::table('organization_memberships')->where('id', $link->organization_membership_id)->value('status'));
+        $this->assertSame($membershipStatusBefore, DB::table('organization_memberships')->where('id', $link->organization_membership_id)->value('status'));
         $this->assertSame(1, DB::table('calendar_resource_claims')->where('instructor_id', $staff['id'])->count());
     }
 
