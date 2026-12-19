@@ -20,11 +20,26 @@ final class SalesLeadController
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceIdempotency $idempotency,
         private readonly SalesLeadService $leads,
+        private readonly SalesStudentAttentionQueueService $studentAttentionQueue,
     ) {}
 
     public function report(Request $request, SalesReportService $report): JsonResponse
     {
         return response()->json($report->summary($this->sessionId($request)))->header('Cache-Control', 'no-store');
+    }
+
+    public function studentAttentionQueue(Request $request): JsonResponse
+    {
+        $input = Validator::make($request->query(), [
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+        ])->validate();
+
+        return response()->json($this->studentAttentionQueue->list(
+            $this->sessionId($request),
+            (int) ($input['page'] ?? 1),
+            (int) ($input['per_page'] ?? 20),
+        ))->header('Cache-Control', 'private, no-store');
     }
 
     public function members(Request $request): JsonResponse
