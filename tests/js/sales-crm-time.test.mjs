@@ -10,6 +10,7 @@ test('contact history wall times use the OSK timezone, not the browser timezone'
   const instant = organizationLocalDateTimeToInstant('2030-01-15T12:30:45', 'Europe/Warsaw')
   assert.equal(instant, '2030-01-15T11:30:45.000Z')
   assert.equal(organizationLocalDateTimeValue(instant, 'Europe/Warsaw'), '2030-01-15T12:30:45')
+  assert.equal(organizationLocalDateTimeValue('2030-01-15T11:00:00.000Z', 'Europe/Warsaw'), '2030-01-15T12:00')
   assert.match(formatOrganizationDateTime(instant, 'Europe/Warsaw'), /12:30/)
   assert.match(formatOrganizationDateTime(instant, 'Europe/Warsaw'), /GMT\+1/)
 })
