@@ -57,14 +57,12 @@ final class TrainingSessionService
         }
 
         $this->assertCourseActive($course);
-        [$startsAt, $endsAt, $minutes] = $this->interval($input['starts_at'], $input['ends_at'], true);
-        $vehicleId = $input['vehicle_id'] ?? null;
-        $locationId = $input['location_id'] ?? null;
-        $this->assertResources($membership['organization_id'], $input['instructor_id'], $vehicleId, $locationId);
+        [$startsAt, $endsAt, $minutes] = $this->interval($startsAtInput, $endsAtInput, true);
+        $this->assertResources($membership['organization_id'], $instructorId, $vehicleId, $locationId);
         $conflicts = $this->claims->inspectTrainingSessionConflicts(
             $membership['organization_id'],
             (string) $course->student_id,
-            $input['instructor_id'],
+            $instructorId,
             $vehicleId,
             $locationId,
             $startsAt,
@@ -73,12 +71,12 @@ final class TrainingSessionService
         );
         $documentChecks = $this->resourceDocumentChecks(
             $membership['organization_id'],
-            $input['instructor_id'],
+            $instructorId,
             $vehicleId,
             $startsAt,
         );
 
-        return [
+        return (object) [
             'available' => $conflicts === [] && $documentChecks['blocked'] === false,
             'blocked' => $documentChecks['blocked'],
             'conflicts' => $conflicts,
@@ -88,11 +86,15 @@ final class TrainingSessionService
         ];
     }
 
-    /**
-     * @param array<string, mixed> $input
-     * @return array<string, mixed>
-     */
-    public function preflightUpdate(string $sessionId, string $trainingSessionId, array $input): array
+    public function preflightUpdate(
+        string $sessionId,
+        string $trainingSessionId,
+        string $startsAtInput,
+        string $endsAtInput,
+        string $instructorId,
+        ?string $vehicleId,
+        ?string $locationId,
+    ): \stdClass
     {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
             $sessionId,

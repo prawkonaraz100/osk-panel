@@ -49,7 +49,11 @@ final class CalendarDrivingLessonController
         return response()->json($this->drivingLessons->preflightUpdate(
             $this->sessionId($request),
             $sessionId,
-            $input,
+            $input['starts_at'],
+            $input['ends_at'],
+            $input['instructor_id'],
+            $input['vehicle_id'] ?? null,
+            $input['location_id'] ?? null,
         ));
     }
 
