@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
@@ -47,6 +47,11 @@ const original = ref<Record<string, unknown> | null>(null)
 const canUndo = ref(false)
 const editorDialog = ref<HTMLElement | null>(null)
 const startsAtInput = ref<HTMLInputElement | null>(null)
+type Conflict = { resource: string; source_kind: string; starts_at: string; ends_at: string }
+type Preview = { state: 'incomplete' | 'loading' | 'available' | 'conflict' | 'unavailable'; conflicts: Conflict[]; blockers: Array<{ message: string }>; warnings: Array<{ message: string }>; error: string }
+const preview = ref<Preview>({ state: 'incomplete', conflicts: [], blockers: [], warnings: [], error: '' })
+let previewTimer: ReturnType<typeof setTimeout> | null = null
+let previewSequence = 0
 
 function localInput(value: string): string {
   return localMinute(value, props.organizationTimezone)
@@ -109,6 +114,50 @@ function payload() {
     custom_meeting_place: customPlace.value.trim() || null,
   }
 }
+function resourceLabel(resource: string): string {
+  return ({ student: 'Kursant', instructor: 'Instruktor', vehicle: 'Pojazd', location: 'Lokalizacja', instructor_absence: 'Nieobecność instruktora' } as Record<string, string>)[resource] ?? 'Zasób'
+}
+function sourceLabel(source: string): string {
+  return ({ training_session: 'inna jazda lub sesja', calendar_event: 'wydarzenie kalendarza', group_training_session: 'teoria grupowa', availability_slot_booking: 'rezerwacja terminu', instructor_absence: 'nieobecność instruktora' } as Record<string, string>)[source] ?? 'zajętość'
+}
+async function requestPreview(sequence: number): Promise<void> {
+  try {
+    const next = payload()
+    const result = await api<{
+      conflicts: Conflict[]
+      document_checks: { blockers: Array<{ message: string }>; warnings: Array<{ message: string }> }
+    }>('/api/v1/calendar/driving-lessons/' + encodeURIComponent(props.lesson.source_id) + '/reschedule-preflight', {
+      method: 'POST',
+      body: JSON.stringify(next),
+    })
+    if (sequence !== previewSequence) return
+    preview.value = {
+      state: result.data.conflicts.length || result.data.document_checks.blockers.length ? 'conflict' : 'available',
+      conflicts: result.data.conflicts,
+      blockers: result.data.document_checks.blockers,
+      warnings: result.data.document_checks.warnings,
+      error: '',
+    }
+  } catch (caught) {
+    if (sequence !== previewSequence) return
+    preview.value = { state: 'unavailable', conflicts: [], blockers: [], warnings: [], error: message(caught) }
+  }
+}
+watch([startsAt, endsAt, instructorId, vehicleId, locationId, loading], () => {
+  const sequence = ++previewSequence
+  if (previewTimer !== null) clearTimeout(previewTimer)
+  previewTimer = null
+  if (loading.value || !startsAt.value || !endsAt.value || !instructorId.value) {
+    preview.value = { state: 'incomplete', conflicts: [], blockers: [], warnings: [], error: '' }
+    return
+  }
+  preview.value = { state: 'loading', conflicts: [], blockers: [], warnings: [], error: '' }
+  previewTimer = setTimeout(() => { void requestPreview(sequence) }, 200)
+})
+onBeforeUnmount(() => {
+  previewSequence += 1
+  if (previewTimer !== null) clearTimeout(previewTimer)
+})
 async function save(): Promise<void> {
   if (busy.value || loading.value || !etag.value || props.lesson.status !== 'planned') return
   busy.value = true
@@ -302,6 +351,26 @@ onMounted(refresh)
             </option>
           </select>
         </label>
+        <section class="reschedule-preflight" aria-live="polite" data-testid="reschedule-preflight">
+          <strong>Kontrola konfliktów przed zapisem</strong>
+          <p v-if="preview.state === 'loading'" role="status">Sprawdzanie kursanta, instruktora i zasobów…</p>
+          <p v-else-if="preview.state === 'incomplete'">Uzupełnij poprawny termin i instruktora, aby sprawdzić dostępność.</p>
+          <p v-else-if="preview.state === 'unavailable'" role="alert">{{ preview.error }} Zapis nadal zostanie sprawdzony atomowo przez serwer.</p>
+          <p v-else-if="preview.state === 'available'" role="status">Brak wykrytych konfliktów dla wybranego terminu.</p>
+          <template v-if="preview.conflicts.length">
+            <p role="alert">Nie można zapisać tej zmiany — wykryto {{ preview.conflicts.length }} konfliktów:</p>
+            <ul><li v-for="(conflict, index) in preview.conflicts" :key="conflict.resource + '-' + conflict.source_kind + '-' + index">
+              {{ resourceLabel(conflict.resource) }} · {{ localInput(conflict.starts_at) }}–{{ localInput(conflict.ends_at) }} ({{ sourceLabel(conflict.source_kind) }})
+            </li></ul>
+          </template>
+          <div v-if="preview.blockers.length" role="alert">
+            <strong>Blokada dokumentów:</strong>
+            <ul><li v-for="(blocker, index) in preview.blockers" :key="index">{{ blocker.message }}</li></ul>
+          </div>
+          <ul v-if="preview.warnings.length" class="reschedule-warnings">
+            <li v-for="(warning, index) in preview.warnings" :key="index">{{ warning.message }}</li>
+          </ul>
+        </section>
         <label>
           Nazwa
           <input
