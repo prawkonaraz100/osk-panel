@@ -2112,42 +2112,6 @@ test('daily dispatch board reconciles instructor and vehicle lanes and surfaces 
   await expect(page.getByRole('dialog', { name: /Jazda bez pojazdu/ })).toBeVisible()
 })
 
-test('mobile daily dispatch board switches between instructor and vehicle resource lanes without losing assignment queue', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'mobile-dispatch-resource-focus')
-  await createLesson(page, fixture, 'Mobilna dyspozytornia kompletna', '10:00')
-  const incomplete = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
-    course_enrollment_id: fixture.courseId,
-    name: 'Mobilna dyspozytornia bez pojazdu',
-    starts_at: '2026-09-15T12:00:00+02:00',
-    ends_at: '2026-09-15T13:00:00+02:00',
-    instructor_id: fixture.instructor.id,
-    vehicle_id: null,
-    location_id: fixture.location.id,
-  })
-  expect(incomplete).toMatchObject({ status: 'planned', vehicle_id: null })
-
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/kalendarz?view=dispatch')
-  const board = page.getByTestId('calendar-dispatch-board')
-  const resourceSwitch = board.getByTestId('dispatch-mobile-resource-switch')
-  const instructors = board.getByTestId('dispatch-instructor-group')
-  const vehicles = board.getByTestId('dispatch-vehicle-group')
-  await expect(resourceSwitch).toBeVisible()
-  await expect(resourceSwitch.getByRole('button', { name: /Instruktorzy/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(instructors).toBeVisible()
-  await expect(instructors).toContainText('Mobilna dyspozytornia kompletna')
-  await expect(vehicles).toBeHidden()
-  await expect(board.locator('.dispatch-unassigned')).toContainText('Mobilna dyspozytornia bez pojazdu')
-
-  await resourceSwitch.getByRole('button', { name: /Pojazdy/ }).click()
-  await expect(resourceSwitch.getByRole('button', { name: /Pojazdy/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(vehicles).toBeVisible()
-  await expect(vehicles).toContainText('Mobilna dyspozytornia kompletna')
-  await expect(instructors).toBeHidden()
-  await expect(board.locator('.dispatch-unassigned')).toContainText('Mobilna dyspozytornia bez pojazdu')
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-})
- 
 test('daily dispatch board explicitly records attendance and atomically completes selected practical lessons', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'dispatch-bulk-completion')

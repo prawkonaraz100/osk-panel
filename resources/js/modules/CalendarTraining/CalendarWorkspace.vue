@@ -123,7 +123,6 @@ const notice = ref('')
 const view = ref<CalendarView>('month')
 const mobileInstructorId = ref('')
 const mobileVehicleId = ref('')
-const mobileDispatchResourceFocus = ref<'instructors' | 'vehicles'>('instructors')
 const cursor = ref(new Date())
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
@@ -2710,34 +2709,9 @@ function handleError(caught: unknown): void {
               </button>
             </article>
           </section>
-          <div
-            class="dispatch-mobile-resource-switch"
-            role="group"
-            aria-label="Zasoby dyspozytorni"
-            data-testid="dispatch-mobile-resource-switch"
-          >
-            <button
-              type="button"
-              :aria-pressed="mobileDispatchResourceFocus === 'instructors'"
-              aria-controls="dispatch-instructor-group"
-              @click="mobileDispatchResourceFocus = 'instructors'"
-            >
-              Instruktorzy ({{ dispatchInstructorRows.length }})
-            </button>
-            <button
-              type="button"
-              :aria-pressed="mobileDispatchResourceFocus === 'vehicles'"
-              aria-controls="dispatch-vehicle-group"
-              @click="mobileDispatchResourceFocus = 'vehicles'"
-            >
-              Pojazdy ({{ dispatchVehicleRows.length }})
-            </button>
-          </div>
           <div class="dispatch-resource-columns">
             <section
-              id="dispatch-instructor-group"
               class="dispatch-resource-group"
-              :class="{ 'dispatch-resource-group-mobile-hidden': mobileDispatchResourceFocus !== 'instructors' }"
               data-testid="dispatch-instructor-group"
               aria-labelledby="dispatch-instructors-heading"
             >
@@ -2810,9 +2784,7 @@ function handleError(caught: unknown): void {
               </p>
             </section>
             <section
-              id="dispatch-vehicle-group"
               class="dispatch-resource-group"
-              :class="{ 'dispatch-resource-group-mobile-hidden': mobileDispatchResourceFocus !== 'vehicles' }"
               data-testid="dispatch-vehicle-group"
               aria-labelledby="dispatch-vehicles-heading"
             >
@@ -4623,33 +4595,6 @@ button.instructor-mobile-day-open { cursor: pointer; }
   align-items: start;
 }
 
-.dispatch-mobile-resource-switch {
-  display: none;
-  gap: 8px;
-  margin: 0 0 10px;
-}
-.dispatch-mobile-resource-switch button {
-  min-width: 0;
-  min-height: 44px;
-  flex: 1 1 0;
-  padding: 8px 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  color: #334155;
-  font: inherit;
-  font-weight: 700;
-}
-.dispatch-mobile-resource-switch button[aria-pressed="true"] {
-  border-color: #9a7a18;
-  background: #fff8df;
-  color: #4a3b0b;
-}
-.dispatch-mobile-resource-switch button:focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: 2px;
-}
-
 .dispatch-resource-group {
   padding: 12px;
   border: 1px solid #e2e8f0;
@@ -4752,16 +4697,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .dispatch-mobile-resource-switch {
-    display: flex;
-  }
-
   .dispatch-resource-columns {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .dispatch-resource-group-mobile-hidden {
-    display: none;
   }
 
   .dispatch-bulk-completion-row { grid-template-columns: minmax(0, 1fr); }

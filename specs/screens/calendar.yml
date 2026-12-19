@@ -1082,29 +1082,3 @@ vehicle_day_copy:
     final_write_rechecks_all_claims_and_document_rules: true
     failure_rolls_back_every_new_lesson: true
   no_provider_or_activation_side_effects: true
-
-mobile_dispatch_resource_focus:
-  viewport_max_width_px: 760
-  entrypoint: existing_daily_dispatch_board
-  default_focus: instructors
-  controls:
-    role: group
-    accessible_name: Zasoby dyspozytorni
-    choices: [instructors, vehicles]
-    touch_target_min_height_px: 44
-    active_state: aria_pressed
-    controls_target: matching_resource_group
-  behavior:
-    inactive_group_hidden_on_mobile_only: true
-    desktop_both_groups_visible: true
-    assignment_summary_remains_visible: true
-    unassigned_queue_remains_visible: true
-    bulk_completion_remains_available: true
-    api_requests_on_switch: false
-    writes_on_switch: false
-    resource_scope_unchanged: true
-  accessibility:
-    keyboard_native_buttons: true
-    visible_focus: true
-    active_state_not_color_only: true
-  no_provider_or_activation_side_effects: true

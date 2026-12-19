@@ -682,12 +682,3 @@ changed_scope:
     ui: CalendarVehicleDayCopyPanel selects source date/vehicle and destination date/vehicle, preserves each lesson's instructor and course, displays conflicts/blockers/warnings and requires explicit confirmation
     acceptance_test: CalendarDrivingLessonCoreTest proves target-vehicle reassignment preserves course/instructor and writes the expected claim; resources-calendar.spec.js proves same-day collision blocks writes and a conflict-free destination copies the full set idempotently
     status: IMPLEMENTED
-
-  - evidence: docs/483-calendar-mobile-dispatch-resource-focus.md + specs/screens/calendar.yml#mobile_dispatch_resource_focus + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
-    requirement: on narrow viewports the daily dispatch board can switch between its instructor and vehicle resource groups without losing the shared assignment queue or changing data; desktop continues to show both groups together
-    domain_data: existing authorized calendar event projection and existing instructor/vehicle resource rows; no new persistence
-    api_use_case: existing GET /api/v1/calendar/events only; switching resource perspective is client-side presentation state
-    permission: existing calendar.view and existing resource visibility; no new permissions, grants or scope widening
-    ui: mobile-only 44px touch targets switch the visible resource group with aria-pressed and aria-controls; assignment summary, unassigned queue and bulk completion remain available; desktop two-column board is unchanged
-    acceptance_test: resources-calendar.spec.js mobile daily dispatch board switches between instructor and vehicle resource lanes without losing assignment queue + existing daily dispatch board reconciles instructor and vehicle lanes
-    status: IMPLEMENTED
