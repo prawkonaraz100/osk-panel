@@ -782,6 +782,16 @@ instructor_week_availability_overlay:
   error_state: explicit_not_empty_data
   doc: docs/271-calendar-instructor-availability-overlay.md
 
+calendar_week_timeline_timezone_projection:
+  source: existing_authorized_calendar_event_projection
+  organization_timezone: active_organization_iana_timezone
+  browser_timezone_independent: true
+  day_columns: seven_organization_local_civil_dates
+  event_position: organization_local_wall_clock_and_exact_utc_instants
+  free_slot_creation: selected_organization_local_date_and_wall_clock
+  acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 weekly time grid uses OSK civil days outside the organization timezone
+  no_new_persistence_or_permissions: true
+
 calendar_ics_timezone_projections:
   export:
     source: existing_authorized_calendar_event_projection
