@@ -661,7 +661,7 @@ changed_scope:
     api_use_case: existing GET /api/v1/calendar/events and POST /api/v1/calendar/driving-lessons/preflight for preview; new idempotent POST /api/v1/calendar/driving-lessons/bulk-copy delegates every create to TrainingSessionService inside one outer transaction
     permission: existing calendar.view and training_sessions.view for source projection plus explicit training_sessions.create for each final create; tenant and own/assigned scopes remain unchanged; no grants
     ui: CalendarDayCopyPanel selects source date/instructor and destination date/instructor, displays every preflight conflict/blocker/warning, and requires explicit confirmation
-    acceptance_test: CalendarDrivingLessonCoreTest proves whole-batch rollback on a conflicting item and default-deny without training_sessions.create; resources-calendar.spec.js verifies conflict prevents writes and successful copy persists all new planned lessons
+    acceptance_test: CalendarDrivingLessonCoreTest proves whole-batch rollback on a conflicting item and default-deny without training_sessions.create; resources-calendar.spec.js verifies conflict prevents writes and successful copy persists all new planned lessons; A17 instructor day-copy regression proves Los Angeles local-day UTC bounds, 10:00/12:00 wall-clock preservation and atomic copy from a Pacific/Auckland browser
     status: IMPLEMENTED
 
   - evidence: docs/477-calendar-reschedule-conflict-preflight.md + specs/screens/calendar.yml#lesson_management_own_product + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1{sessionId}~1reschedule-preflight + resources/js/modules/CalendarTraining/CalendarLessonEditor.vue

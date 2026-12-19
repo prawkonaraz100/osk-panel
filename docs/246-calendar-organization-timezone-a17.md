@@ -215,3 +215,16 @@ To odrębna projekcja od miesięcznego, dziennego, mobilnego i zasobowego widoku
 ## A17 — sesje teorii grupowej w lokalnym dniu OSK (PR #478)
 
 Wspólny kalendarz pokazuje także sesje teorii grupowej, których źródłem pozostaje `group_training_sessions`. Dodatkowy dowód A17 sprawdza tę projekcję w odrębnej strefie urządzenia: przeglądarka działa w `Pacific/Auckland`, a organizacja w `America/Los_Angeles`. Sesja o 10:00 czasu OSK (17:00Z) musi pozostać we wtorkowym lokalnym dniu OSK, a zakres API biegnie od lokalnej północy do następnej lokalnej północy. Test sprawdza także brak ujawnienia listy uczestników i brak przesunięcia etykiety na 03:00 czasu Auckland. Nie dodaje endpointu, migracji, uprawnienia ani nowego zapisu; nie zmienia źródła prawdy frekwencji grupowej. A17 nadal wymaga pozostałych projekcji i niezależnego odbioru operatora; CRM pozostaje **NIE WYDAWAĆ**, a A21 `BLOCKED_EXTERNAL_EVIDENCE`.
+
+
+## A17 — kopiowanie dnia instruktora i pojazdu w strefie OSK (nowy dowód)
+
+Dwa odrębne testy Chromium uruchamiają przeglądarkę w `Pacific/Auckland`, a organizację w `America/Los_Angeles`. Kontrolowany instant `2026-09-15T17:00:00Z` oznacza 16 września na urządzeniu, ale 15 września w OSK. Oba istniejące przepływy kopiowania całego dnia muszą używać cywilnych granic OSK:
+
+- źródłowy dzień 15.09.2026 jest pobierany jako półotwarty zakres UTC `2026-09-15T07:00:00Z`–`2026-09-16T07:00:00Z`;
+- jazdy 10:00 i 12:00 czasu OSK pozostają odpowiednio 17:00Z i 19:00Z, a docelowy dzień 16.09.2026 zachowuje te godziny i rzeczywisty czas trwania;
+- kopiowanie na ten sam dzień/te same zasoby jest blokowane przez preflight i nie wykonuje zapisu;
+- kopiowanie instruktora zachowuje kursy i instruktora, a kopiowanie pojazdu zachowuje kursy i instruktora oraz jawnie zmienia pojazd na wybrany docelowy;
+- finalny POST jest pojedynczy, ma Idempotency-Key, tworzy wyłącznie nowe planned/version 1 sesje, a źródłowy dzień pozostaje bez zmian.
+
+Dowód obejmuje istniejące projekcje, preflight i atomowy bulk-copy. Nie dodaje endpointu, migracji, uprawnienia, automatycznego planowania, rezerwacji ani publikacji terminów. To kolejny automatyczny dowód kodowy A17, nie niezależny odbiór operatora i nie zamknięcie A17/A21. CRM pozostaje **NIE WYDAWAĆ**, a A21 `BLOCKED_EXTERNAL_EVIDENCE`.

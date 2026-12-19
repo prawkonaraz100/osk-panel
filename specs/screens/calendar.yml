@@ -1046,6 +1046,14 @@ instructor_day_copy:
     preview_is_advisory: true
     final_write_rechecks_all_claims_and_document_rules: true
     failure_rolls_back_every_new_lesson: true
+  timezone_regression:
+    browser_timezone: Pacific/Auckland
+    organization_timezone: America/Los_Angeles
+    source_day_utc_range: ['2026-09-15T07:00:00Z', '2026-09-16T07:00:00Z']
+    destination_day: '2026-09-16'
+    preserves_osklocal_wall_clock_and_elapsed_duration: true
+    same_day_resource_conflict_blocks_all_writes: true
+    acceptance_test: resources-calendar.spec.js A17 instructor day copy uses OSK civil date outside browser timezone
   no_provider_or_activation_side_effects: true
 
 
@@ -1081,6 +1089,15 @@ vehicle_day_copy:
     preview_is_advisory: true
     final_write_rechecks_all_claims_and_document_rules: true
     failure_rolls_back_every_new_lesson: true
+  timezone_regression:
+    browser_timezone: Pacific/Auckland
+    organization_timezone: America/Los_Angeles
+    source_day_utc_range: ['2026-09-15T07:00:00Z', '2026-09-16T07:00:00Z']
+    destination_day: '2026-09-16'
+    preserves_osklocal_wall_clock_and_elapsed_duration: true
+    selected_target_vehicle_is_explicit: true
+    same_day_resource_conflict_blocks_all_writes: true
+    acceptance_test: resources-calendar.spec.js A17 vehicle day copy uses OSK civil date outside browser timezone
   no_provider_or_activation_side_effects: true
 
 mobile_dispatch_resource_focus:
