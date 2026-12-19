@@ -440,6 +440,7 @@ operations:
     - { id: sales.lead.privacy-hold.release, method: POST, path: '/sales/leads/{leadId}/privacy-holds/{holdId}/release' }
     - { id: sales.lead.anonymize, method: POST, path: '/sales/leads/{leadId}/anonymize' }
     - { id: sales.report.get, method: GET, path: /sales/report }
+    - { id: sales.student_attention_queue.list, method: GET, path: /sales/student-attention-queue }
     - { id: sales.members.list, method: GET, path: /sales/members }
     - { id: private_views.get, method: GET, path: '/private-views/{area}' }
     - { id: private_views.replace, method: PUT, path: '/private-views/{area}' }
