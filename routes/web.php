@@ -74,6 +74,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/sales/leads/{leadId}/marketing-consents', [SalesLeadPrivacyController::class, 'consents'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/marketing-consents', [SalesLeadPrivacyController::class, 'grantConsent'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/marketing-consents/revoke', [SalesLeadPrivacyController::class, 'revokeConsent'])->whereUuid('leadId');
+    Route::get('/sales/leads/{leadId}/privacy-holds', [SalesLeadPrivacyController::class, 'privacyHolds'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/privacy-holds', [SalesLeadPrivacyController::class, 'addHold'])->whereUuid('leadId');
     Route::post('/sales/leads/{leadId}/privacy-holds/{holdId}/release', [SalesLeadPrivacyController::class, 'releaseHold'])->whereUuid('leadId')->whereUuid('holdId');
     Route::post('/sales/leads/{leadId}/anonymize', [SalesLeadPrivacyController::class, 'anonymize'])->whereUuid('leadId');
