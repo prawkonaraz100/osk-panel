@@ -522,3 +522,27 @@ bulk_actions:
       payment_or_conversion: false
     confirmation: required_with_selected_count_title_due_time_and_assignee
     result: succeeded_count_and_manual_verification_names
+
+student_attention_queue:
+  entrypoint: contact_queue_workspace
+  visibility:
+    requires_all_permissions: [sales_leads.view, students.view, courses.view, training_sessions.view, formal_documents.view]
+    default_deny: true
+    assigned_student_scopes: intersected_across_all_domains
+  data:
+    active_courses_only: true
+    no_progress: net_credited_training_ledger_minutes_equals_zero_or_less
+    documents: [training_record_card, theory_delivery_journal]
+    document_issue_states: [missing, regeneration_required]
+    unavailable_document_check: visible_warning_not_overdue
+    synthetic_document_due_dates: forbidden
+  filters: [all, no_progress, documents]
+  pagination:
+    page_size: 50
+    server_side_filtering: true
+  item:
+    fields: [student_name, category_code, training_stage, no_credited_training_minutes, document_issues]
+    action: open_student_course_profile
+    target: /kursanci/{student_id}?progress_course={course_id}
+  mutations: none
+  external_messages: none
