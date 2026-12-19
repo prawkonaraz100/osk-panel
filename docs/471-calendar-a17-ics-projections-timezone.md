@@ -2,7 +2,7 @@
 
 ## Luka dowodowa
 
-Dotychczasowe testy eksportu i subskrypcji ICS potwierdzały redakcję danych i autoryzację, a testy backendowe sprawdzały granice lokalnych dni i DST. Brakowało jednego testu Chromium, który uruchamia te projekcje w strefie urządzenia różnej od strefy organizacji.
+Dotychczasowe testy eksportu i subskrypcji ICS potwierdzały redakcję danych i autoryzację, a testy backendowe sprawdzały granice lokalnych dni i DST. Brakowało testu Chromium uruchamiającego te projekcje w strefie urządzenia różnej od strefy organizacji. Nowy test wykrył również usterkę źródłową: miesięczny eksport używał 42-komórkowej siatki widoku, przez co zakres zaczynał się w poprzednim miesiącu. `openExport()` został poprawiony tak, aby w widoku miesiąca eksportował rzeczywisty miesiąc kalendarzowy; pozostałe widoki nadal eksportują swój widoczny zakres lokalny.
 
 ## Dowód
 
