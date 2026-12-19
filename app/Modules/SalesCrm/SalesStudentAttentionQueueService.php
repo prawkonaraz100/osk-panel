@@ -24,7 +24,7 @@ final class SalesStudentAttentionQueueService
     ) {}
 
     /** @return array{data:list<array<string,mixed>>,meta:array<string,mixed>} */
-    public function list(string $sessionId, int $page, int $perPage): array
+    public function list(string $sessionId, int $page, int $perPage, string $kind): array
     {
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
@@ -46,7 +46,7 @@ final class SalesStudentAttentionQueueService
         $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
         $asOf = CarbonImmutable::now('UTC')->setTimezone($timezone);
         if ($visibleStudentIds === []) {
-            return $this->emptyResult($page, $perPage, $timezone, $asOf);
+            return $this->emptyResult($perPage, $timezone, $asOf);
         }
 
         $credited = DB::table('training_hour_ledger_entries')
@@ -108,7 +108,9 @@ final class SalesStudentAttentionQueueService
             if ($hasUnavailableDocument) {
                 $documentsUnavailable++;
             }
-            if (! $noProgress && $documentIssues === []) {
+            if (($kind === 'no_progress' && ! $noProgress)
+                || ($kind === 'documents' && $documentIssues === [])
+                || ($kind === 'all' && ! $noProgress && $documentIssues === [])) {
                 continue;
             }
 
@@ -155,7 +157,7 @@ final class SalesStudentAttentionQueueService
     }
 
     /** @return array{data:list<array<string,mixed>>,meta:array<string,mixed>} */
-    private function emptyResult(int $page, int $perPage, string $timezone, CarbonImmutable $asOf): array
+    private function emptyResult(int $perPage, string $timezone, CarbonImmutable $asOf): array
     {
         return [
             'data' => [],
