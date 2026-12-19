@@ -1903,6 +1903,13 @@ function handleError(caught: unknown): void {
                 class="filter-dot theory"
                 aria-hidden="true"
               />
+              Sesja teorii indywidualnej
+            </li>
+            <li>
+              <span
+                class="filter-dot theory"
+                aria-hidden="true"
+              />
               Sesja teorii grupowej
             </li>
             <li>
