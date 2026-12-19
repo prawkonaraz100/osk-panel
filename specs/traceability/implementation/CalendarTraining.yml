@@ -340,6 +340,15 @@ changed_scope:
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js instructor weekly planner overlays saved working hours and absences for each day
     status: IMPLEMENTED
 
+  - evidence: specs/screens/calendar.yml#calendar_week_timeline_timezone_projection + docs/472-calendar-a17-week-timeline-timezone.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CalendarTraining/calendar-day-timeline.js
+    requirement: seven-day time grid places events and resolves free-slot creation dates and wall-clock values using the active organization's IANA timezone independently of the browser timezone
+    domain_data: existing calendar event projection, organization timezone and calendar resource claims; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events and existing versioned practical lesson create flow; no new endpoint
+    permission: existing calendar.view and training_sessions.create with unchanged tenant/resource scope; no new grants
+    ui: weekly timeline renders seven organization-local day columns, exact local event labels and free-slot editor values; no automatic scheduling
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 weekly time grid uses OSK civil days outside the organization timezone
+    status: IMPLEMENTED
+
   - evidence: specs/screens/calendar.yml#calendar_ics_timezone_projections + docs/471-calendar-a17-ics-projections-timezone.md + app/Modules/CalendarTraining/CalendarIcsExporter.php + app/Modules/CalendarTraining/CalendarSubscriptionFeedController.php
     requirement: calendar date-range export and private instructor subscription feed resolve civil-day boundaries and visible dates using the active organization's IANA timezone while preserving exact UTC event instants and redacted event summaries
     domain_data: existing calendar_events, training_sessions, organization timezone and private subscription token hash; no new persistence
