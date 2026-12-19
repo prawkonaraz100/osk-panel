@@ -25,6 +25,7 @@ const draft = ref<ReturnType<typeof form>>()
 const draftError = ref('')
 const time = (value: string) => formatOrganizationDateTime(value, props.organizationTimezone)
 function form(entry?: Entry) {
+  draftError.value = ''
   return {
     occurred: organizationLocalDateTimeValue(entry?.occurred_at ?? new Date().toISOString(), props.organizationTimezone),
     channel: entry?.channel ?? '', direction: entry?.direction ?? '', outcome: entry?.outcome ?? '',
