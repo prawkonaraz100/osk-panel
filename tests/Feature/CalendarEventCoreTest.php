@@ -623,6 +623,44 @@ final class CalendarEventCoreTest extends TestCase
         $this->getJson($path.'?from=2026-09-01T00:00:00Z&to=2026-09-02T00:00:00Z')->assertOk();
     }
 
+    public function test_group_theory_calendar_projection_uses_organization_local_day_boundaries(): void
+    {
+        DB::beginTransaction();
+        try {
+            FoundationSchema::ensureGroupTheoryMigrated();
+            $fixture = $this->fixture(true);
+            $actor = $fixture['actor'];
+            DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
+            FoundationSchema::grant($actor['membership_id'], 'group_training_sessions.view', ['organization']);
+            FoundationSchema::grant($actor['membership_id'], 'group_training_sessions.create', ['organization']);
+
+            $group = app(GroupTrainingSessionService::class)->create($actor['session_id'], [
+                'starts_at' => '2026-09-15T10:00:00-07:00',
+                'ends_at' => '2026-09-15T11:00:00-07:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'course_enrollment_ids' => [$fixture['course']['id']],
+            ]);
+            app(GroupTrainingSessionService::class)->create($actor['session_id'], [
+                'starts_at' => '2026-09-16T00:00:00-07:00',
+                'ends_at' => '2026-09-16T01:00:00-07:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'course_enrollment_ids' => [$fixture['course']['id']],
+            ]);
+
+            $this->withSession(['auth_session_id' => $actor['session_id']])
+                ->getJson('/api/v1/calendar/events?from=2026-09-15T07:00:00Z&to=2026-09-16T07:00:00Z&event_type[]=group_theory_session')
+                ->assertOk()
+                ->assertJsonCount(1)
+                ->assertJsonPath('0.id', $group['id'])
+                ->assertJsonPath('0.starts_at', '2026-09-15 17:00:00+00')
+                ->assertJsonPath('0.ends_at', '2026-09-15 18:00:00+00');
+        } finally {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+        }
+    }
+
     public function test_calendar_projects_group_theory_sessions_with_existing_group_and_calendar_authorization(): void
     {
         DB::beginTransaction();
