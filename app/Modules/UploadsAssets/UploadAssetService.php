@@ -575,7 +575,7 @@ final class UploadAssetService
     }
 
     /**
-     * @param array{id:string,organization_id:string,user_id:string} $membership
+     * @param  array{id:string,organization_id:string,user_id:string}  $membership
      */
     private function rejectPending(
         array $membership,
