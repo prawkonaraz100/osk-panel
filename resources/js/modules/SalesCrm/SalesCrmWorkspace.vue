@@ -363,6 +363,9 @@ async function refreshDetail(id: string): Promise<void> {
   taskError.value = null
   consentProjection.value = { current: {}, history: [] }
   consentError.value = null
+  privacyHoldRequestSequence += 1
+  privacyHolds.value = { active: null, history: [] }
+  privacyHoldError.value = ''
   await loadTasks(id)
   await loadConsentHistory(id)
   await loadPrivacyHolds(id)
@@ -414,7 +417,7 @@ async function loadPrivacyHolds(id: string): Promise<void> {
 function createPrivacyHold(): void {
   const lead = selected.value
   const reasonText = privacyHoldReason.value.trim()
-  if (!lead || !can('sales_leads.privacy.manage') || !reasonText || privacyHolds.value.active) return
+  if (!lead || !can('sales_leads.privacy.manage') || privacyHoldLoading.value || !reasonText || privacyHolds.value.active) return
   void run(async () => {
     await api(base + '/' + lead.id + '/privacy-holds', {
       method: 'POST',
