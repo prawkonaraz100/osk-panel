@@ -128,7 +128,13 @@ async function requestPreview(sequence: number): Promise<void> {
       document_checks: { blockers: Array<{ message: string }>; warnings: Array<{ message: string }> }
     }>('/api/v1/calendar/driving-lessons/' + encodeURIComponent(props.lesson.source_id) + '/reschedule-preflight', {
       method: 'POST',
-      body: JSON.stringify(next),
+      body: JSON.stringify({
+        starts_at: next.starts_at,
+        ends_at: next.ends_at,
+        instructor_id: next.instructor_id,
+        vehicle_id: next.vehicle_id,
+        location_id: next.location_id,
+      }),
     })
     if (sequence !== previewSequence) return
     preview.value = {
