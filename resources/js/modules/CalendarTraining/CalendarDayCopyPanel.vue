@@ -4,6 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
 type Instructor = { id: string; first_name: string; last_name: string; archived_at: string | null }
+type Student = { id: string; first_name: string; last_name: string }
 type Lesson = {
   source_id: string
   source_kind: string
@@ -29,7 +30,7 @@ type Plan = {
   blocked: boolean
   warnings: Array<{ resource: string; message: string }>
 }
-const props = defineProps<{ organizationTimezone: string; instructors: Instructor[] }>()
+const props = defineProps<{ organizationTimezone: string; instructors: Instructor[]; students: Student[] }>()
 const emit = defineEmits<{ close: []; saved: [count: number] }>()
 const today = localMinute(new Date().toISOString(), props.organizationTimezone).slice(0, 10)
 const sourceDate = ref(today)
@@ -57,6 +58,15 @@ function message(caught: unknown): string {
 function instructorLabel(id: string): string {
   const item = activeInstructors.value.find(candidate => candidate.id === id)
   return item ? item.first_name + ' ' + item.last_name : 'Nieznany instruktor'
+}
+function studentLabel(id: string | null): string {
+  if (!id) return 'Nieprzypisany kursant'
+  const item = props.students.find(candidate => candidate.id === id)
+  return item ? item.first_name + ' ' + item.last_name : 'Kursant spoza załadowanej listy'
+}
+function conflictLabels(plan: Plan): string[] {
+  const labels: Record<string, string> = { student: 'Kursant', instructor: 'Instruktor', vehicle: 'Pojazd', location: 'Miejsce' }
+  return [...new Set(plan.conflicts.map(item => labels[item.resource] ?? item.resource))]
 }
 function clearPreview(): void {
   plans.value = []
@@ -232,9 +242,9 @@ async function copyDay(): Promise<void> {
       <ul>
         <li v-for="(plan, index) in plans" :key="plan.source.source_id">
           <strong>{{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}</strong>
-          <span>{{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }} · {{ instructorLabel(plan.instructor_id) }}</span>
+          <span>Kursant: {{ studentLabel(plan.source.student_id) }} · {{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }} · Instruktor: {{ instructorLabel(plan.instructor_id) }}</span>
           <span v-if="plan.conflicts.length || plan.blocked" class="conflict">
-            Konflikt/blokada: {{ [...new Set(plan.conflicts.map(item => item.resource))].join(', ') || 'dokument lub uprawnienie' }}
+            Konflikt: {{ conflictLabels(plan).join(', ') || 'brak' }}{{ plan.blocked ? ' · blokada wymaganych dokumentów' : '' }}
           </span>
           <span v-else>Bez konfliktu w chwili kontroli</span>
           <span v-if="plan.warnings.length">Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}</span>
