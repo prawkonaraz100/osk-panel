@@ -309,6 +309,19 @@ test('calendar creates a complete weekly series of practical driving lessons fro
 test('dashboard demo regression: form events and formal lesson on the third at 16:00 survive reload and Today once', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   await registerOwner(page, 'dashboard-demo-december')
+  const organizationSettings = await getJson(page, '/api/v1/organization/settings')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'If-Match': '"v' + organizationSettings.version + '"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { timezone: 'Europe/Warsaw' },
+  })
+  expect(timezoneUpdate.status()).toBe(200)
+  expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
   const before = await getJson(page, '/api/v1/dashboard')
   // Keep the third day of the server's current month for reproducible future reruns.
   // In December 2026 this reproduces the reported date exactly.
@@ -4108,6 +4121,70 @@ test('vehicle week planner surfaces document expiry warnings without blocking sc
   await expect(createAction).toBeEnabled()
   await createAction.click()
   await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+
+test.describe('A17 vehicle document warnings use the OSK civil date', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('expiry boundaries follow Los Angeles local today when Auckland is already on the next day', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-vehicle-document-warning-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // 17:00Z is 10:00 on Sep 15 in Los Angeles, but Sep 16 in Auckland.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+    const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+    expect(xsrfCookie).toBeTruthy()
+    const requestHeaders = {
+      'Idempotency-Key': randomUUID(),
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+    }
+
+    const inspection = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+      headers: requestHeaders,
+      data: { document_type: 'technical_inspection', valid_until: '2026-09-15', asset_id: null },
+    })
+    expect(inspection.status()).toBe(201)
+    const insurance = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+      headers: { ...requestHeaders, 'Idempotency-Key': randomUUID() },
+      data: { document_type: 'oc_insurance', valid_until: '2026-10-15', asset_id: null },
+    })
+    expect(insurance.status()).toBe(201)
+    const distant = await page.request.post('/api/v1/vehicles/' + fixture.vehicle.id + '/documents', {
+      headers: { ...requestHeaders, 'Idempotency-Key': randomUUID() },
+      data: { document_type: 'ac_insurance', valid_until: '2026-10-16', asset_id: null },
+    })
+    expect(distant.status()).toBe(201)
+
+    const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+    await page.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
+    await page.getByTestId('calendar-vehicle-view-button').click()
+
+    const column = page.locator('[data-vehicle-id="' + fixture.vehicle.id + '"]')
+    const warning = column.getByTestId('vehicle-document-warning')
+    await expect(warning).toContainText('Badanie techniczne: wygasa dziś')
+    await expect(warning).toContainText('OC: wygasa za 30 dni (2026-10-15)')
+    await expect(warning).not.toContainText('AC:')
+    await expect(warning).not.toContainText('wygasło 2026-09-15')
+    const legend = page.getByTestId('resource-document-legend')
+    await expect(legend).toContainText('liczone według daty lokalnej OSK')
+    console.log('CALENDAR_A17_VEHICLE_DOCUMENT_WARNING_TIMEZONE_PASS: expiry boundaries use Los Angeles civil date outside the OSK timezone')
+  })
 })
 
 

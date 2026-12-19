@@ -340,6 +340,15 @@ changed_scope:
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js instructor weekly planner overlays saved working hours and absences for each day
     status: IMPLEMENTED
 
+  - evidence: specs/screens/calendar.yml#vehicle_week_document_readiness_warnings + docs/469-calendar-a17-vehicle-document-warning-timezone.md
+    requirement: vehicle document expiry warnings compare date-only validity fields against the active organization's civil date, independently of the browser timezone, and remain informational
+    domain_data: existing vehicle resource projection + organizations.timezone
+    api_use_case: existing calendar resource reads and organization calendar context
+    permission: existing calendar.view and vehicle resource visibility; no new grants or scope widening
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue vehicleDocumentWarnings using organizationLocalDate
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 vehicle document warnings OSK civil date
+    status: IMPLEMENTED
+
   - evidence: docs/272-calendar-week-time-grid.md
     requirement: authorized office users can inspect seven organization-local day timelines in parallel, with DST-safe elapsed-time geometry, independent day scrolling, overlap lanes and quick-create from an unambiguous free slot
     domain_data: existing authorized calendar event projection + organizations.timezone

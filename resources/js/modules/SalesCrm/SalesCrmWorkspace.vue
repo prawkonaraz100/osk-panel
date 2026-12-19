@@ -696,14 +696,13 @@ function saveLead(): void {
 async function refreshAfterConfirmedWrite(leadId: string, successMessage: string): Promise<void> {
   projectionRefreshFailed.value = false
   projectionLeadId.value = leadId
+  // Confirm the successful write immediately; projection refresh is follow-up work.
+  notice.value = successMessage
   try {
-    await load()
-    await refreshDetail(leadId)
+    await Promise.all([load(), refreshDetail(leadId)])
     projectionLeadId.value = ''
-    notice.value = successMessage
   } catch {
     projectionRefreshFailed.value = true
-    notice.value = successMessage
   }
 }
 function retryProjectionRefresh(): void {
