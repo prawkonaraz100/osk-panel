@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
