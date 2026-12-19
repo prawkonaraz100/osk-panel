@@ -39,3 +39,10 @@ No new communications, paid providers, SMS/e-mail/push, imports/exports, notes/a
 - Regression: PostgreSQL queue/report DST boundary test plus Chromium with a different browser timezone; full CI and API Contract Gate remain required.
 
 This file records the acceptance contract only. Do not mark A17 implemented until the tests prove the whole path on the same SHA.
+
+
+## Contact-history projection added to the A17 acceptance set
+
+The audit found one remaining browser-local path: ContactHistory.vue formatted and created occurred_at, follow_up_at and recorded_at with the device timezone. The A17 CRM candidate now receives the authoritative meta.timezone already loaded by SalesCrmWorkspace.vue, renders those instants in the OSK timezone with an explicit UTC offset, and resolves datetime-local wall times to UTC before calling the existing endpoint. Nonexistent spring-forward minutes and repeated fall-back minutes fail closed without a write. Seconds are preserved.
+
+This is a candidate implementation, not closure of the complete A17 gate. The remaining calendar projections and independent operator acceptance still have to be completed. CRM remains NIE WYDAWAĆ.
