@@ -52,6 +52,14 @@ final class TrainingSessionScopeAuthorizer
         return $this->context($sessionId, 'training_sessions.view');
     }
 
+    /**
+     * @return array{
+     *   membership:array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int},
+     *   scopes:list<string>,
+     *   staff_profile_id:?string,
+     *   assigned_student_ids:list<string>
+     * }
+     */
     private function context(string $sessionId, string $permission): array
     {
         $membership = $this->membership($sessionId);
