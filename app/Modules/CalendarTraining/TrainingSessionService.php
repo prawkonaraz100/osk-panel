@@ -928,7 +928,7 @@ final class TrainingSessionService
                 }
             }
 
-            $entryType = $source !== null && $minutes === -((int) $source->minutes) ? 'reversal' : 'correction';
+            $entryType = $source !== null && $minutes === (0 - (int) $source->minutes) ? 'reversal' : 'correction';
             if ($entryType === 'reversal') {
                 $alreadyReversed = DB::table('training_hour_ledger_entries')
                     ->where('organization_id', $actor['organization_id'])
