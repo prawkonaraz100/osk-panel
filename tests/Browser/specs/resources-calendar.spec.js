@@ -4984,21 +4984,23 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     expect(timezoneUpdate.status()).toBe(200)
     expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
 
-    // 17:00Z is 10:00 on Sep 15 in Los Angeles, but Sep 16 in Auckland.
-    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    // 17:00Z is 09:00 on Dec 19 in Los Angeles, but Dec 20 in Auckland.
+    // The event later that evening is still inside the private feed's live retention window.
+    await page.clock.setFixedTime(new Date('2026-12-19T17:00:00Z'))
+    fixture.day = '2026-12-19'
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
     const calendarEvents = responseFor(page, '/api/v1/calendar/events')
     await page.goto('/kalendarz')
     expect((await calendarEvents).status()).toBe(200)
 
-    const lesson = await createLesson(page, fixture, 'A17 ICS lokalna jazda', '10:00')
-    expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
-    expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
+    const lesson = await createLesson(page, fixture, 'A17 ICS lokalna jazda', '23:00')
+    expect(new Date(lesson.starts_at).toISOString()).toBe('2026-12-20T07:00:00.000Z')
+    expect(new Date(lesson.ends_at).toISOString()).toBe('2026-12-20T08:00:00.000Z')
 
     await page.getByRole('button', { name: 'Eksportuj kalendarz (ICS)', exact: true }).click()
     const editor = page.getByTestId('calendar-export')
-    await expect(editor.getByLabel('Eksport od', { exact: true })).toHaveValue('2026-09-01')
-    await expect(editor.getByLabel('Eksport do (włącznie)', { exact: true })).toHaveValue('2026-09-30')
+    await expect(editor.getByLabel('Eksport od', { exact: true })).toHaveValue('2026-12-01')
+    await expect(editor.getByLabel('Eksport do (włącznie)', { exact: true })).toHaveValue('2026-12-31')
     const downloadPending = page.waitForEvent('download')
     const exportResponsePending = responseFor(page, '/api/v1/calendar/export.ics')
     await editor.getByRole('button', { name: 'Pobierz plik ICS' }).click()
@@ -5009,8 +5011,8 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     expect(exportUrl.searchParams.get('to')).toBe('2026-09-30')
     const download = await downloadPending
     const exportBody = await readFile(await download.path(), 'utf8')
-    expect(exportBody).toContain('DTSTART:20260915T170000Z')
-    expect(exportBody).toContain('DTEND:20260915T180000Z')
+    expect(exportBody).toContain('DTSTART:20261220T070000Z')
+    expect(exportBody).toContain('DTEND:20261220T080000Z')
     expect(exportBody).toContain('SUMMARY:Jazda szkoleniowa')
     expect(exportBody).not.toContain('A17 ICS lokalna jazda')
 
@@ -5023,8 +5025,8 @@ test.describe('A17 calendar ICS projections use the OSK timezone', () => {
     const feed = await page.request.get(feedUrl)
     expect(feed.status()).toBe(200)
     const feedBody = await feed.text()
-    expect(feedBody).toContain('DTSTART:20260915T170000Z')
-    expect(feedBody).toContain('DTEND:20260915T180000Z')
+    expect(feedBody).toContain('DTSTART:20261220T070000Z')
+    expect(feedBody).toContain('DTEND:20261220T080000Z')
     expect(feedBody).toContain('SUMMARY:Jazda szkoleniowa')
     expect(feedBody).not.toContain('A17 ICS lokalna jazda')
     expect(providerCalls).toEqual([])
