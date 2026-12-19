@@ -2425,6 +2425,29 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
   await expect(page.getByRole('status')).toContainText('Zapisano politykę retencji tej szkoły.')
   await expect(page.getByRole('button', { name: 'Podgląd rekordów do anonimizacji' })).toBeEnabled()
 
+  const holdPanel = page.getByTestId('lead-privacy-hold-panel')
+  await expect(holdPanel).toBeVisible()
+  const holdPath = '/api/v1/sales/leads/' + createdLead.id + '/privacy-holds'
+  const createdHold = responseFor(page, holdPath, 'POST')
+  await holdPanel.getByLabel('Rodzaj wstrzymania').selectOption('legal_hold')
+  await holdPanel.getByLabel('Powód wstrzymania').fill('Weryfikacja reklamacji')
+  await holdPanel.getByRole('button', { name: 'Wstrzymaj anonimizację' }).click()
+  expect((await createdHold).status()).toBe(201)
+  await expect(holdPanel.getByTestId('active-privacy-hold')).toContainText('Weryfikacja reklamacji')
+  await expect(holdPanel).toContainText('Utworzono wstrzymanie')
+  const holdList = await page.request.get(holdPath)
+  expect(holdList.status()).toBe(200)
+  expect(await holdList.json()).toMatchObject({
+    active: { hold_code: 'legal_hold', reason: 'Weryfikacja reklamacji' },
+    history: [{ event_type: 'created', reason_code: 'legal_hold' }],
+  })
+  const releasedHold = responseFor(page, holdPath + '/' + (await holdList.json()).active.id + '/release', 'POST')
+  page.once('dialog', dialog => dialog.accept())
+  await holdPanel.getByRole('button', { name: 'Zwolnij wstrzymanie' }).click()
+  expect((await releasedHold).status()).toBe(200)
+  await expect(holdPanel).not.toContainText('Weryfikacja reklamacji')
+  await expect(holdPanel).toContainText('Zwolniono wstrzymanie')
+
   const archive = responseFor(page, '/api/v1/sales/leads/' + createdLead.id + '/archive', 'POST')
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Archiwizuj lead' }).click()
