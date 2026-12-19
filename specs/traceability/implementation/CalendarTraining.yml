@@ -636,3 +636,12 @@ changed_scope:
     ui: AvailabilityPanel range query, slot date labels and datetime-local create/edit form use organizationTimezone; no automatic learner publication
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 availability slot publication timezone, Chromium Pacific/Auckland with OSK America/Los_Angeles
     status: IMPLEMENTED
+
+  - evidence: specs/screens/calendar.yml#student_week_view + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office staff can start a formal practical lesson directly from a selected student's weekly plan with the student and organization-local day prefilled and a suggested first free 60-minute start
+    domain_data: existing authorized calendar event projection, selected student and active course enrollments; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events + existing student course-enrollment lookup + existing POST /api/v1/calendar/driving-lessons with canonical resource preflight and write validation
+    permission: existing calendar.view and student list scope for projection; existing training_sessions.create and tenant/resource authorization on submit; no new grants
+    ui: each student-week day header offers an explicit quick-create action; suggestion scans 08:00–19:00 in 30-minute steps against active student commitments; form preselects student/date/time and retains explicit course selection and resource preflight
+    acceptance_test: resources-calendar.spec.js student weekly plan quick-create preselects the student and first free organization-local time; verifies persisted lesson and exact UTC instants
+    status: IMPLEMENTED
