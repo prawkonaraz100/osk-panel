@@ -34,6 +34,7 @@ final class UploadReservationCleanupService
         foreach ($uploadIds as $uploadId) {
             try {
                 $didExpire = DB::transaction(function () use ($uploadId, $cutoff): bool {
+                    /** @var object{id:string,organization_id:string,purpose:string,storage_key:string,storage_disk:string,status:string,created_at:string,deleted_at:?string}|null $row */
                     $row = DB::table('file_assets')
                         ->where('id', $uploadId)
                         ->lockForUpdate()
@@ -91,6 +92,7 @@ final class UploadReservationCleanupService
         ];
     }
 
+    /** @param object{id:string,organization_id:string,purpose:string,storage_key:string} $row */
     private function assertReservationBinding(object $row): void
     {
         $segments = explode('/', (string) $row->storage_key);
