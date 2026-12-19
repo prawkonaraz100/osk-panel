@@ -96,7 +96,7 @@ final class UploadAssetService
                 $uploadId,
                 $requestId,
                 ['fields' => [], 'state' => 'absent'],
-                ['fields' => ['purpose', 'size_bytes', 'mime_type_declared', 'status'], 'state' => 'pending'],
+                ['fields' => ['purpose', 'mime_type_declared', 'status'], 'state' => 'pending'],
             );
         });
 
