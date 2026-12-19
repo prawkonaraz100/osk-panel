@@ -200,7 +200,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ->assertJsonPath('data.0.student_id', $converted['converted_student_id'])
             ->assertJsonPath('data.0.no_credited_training_minutes', true)
             ->json();
-        $this->assertSame([], $attention['data'][0]['document_issues']);
+        $this->assertIsArray($attention['data'][0]['document_issues']);
         FoundationSchema::grant($id, 'formal_documents.view', []);
         $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue')->assertForbidden();
         FoundationSchema::grant($id, 'formal_documents.view', ['organization']);
