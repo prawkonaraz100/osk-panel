@@ -784,6 +784,51 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ->assertForbidden();
     }
 
+
+    public function test_bulk_day_copy_can_reassign_the_vehicle_without_changing_the_instructor_or_course(): void
+    {
+        $fixture = $this->fixture();
+        $sourceVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $targetVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00',
+            'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => $sourceVehicle['id'],
+        ], (string) Str::uuid7());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-copy', [
+                'lessons' => [[
+                    'course_enrollment_id' => $fixture['course']['id'],
+                    'starts_at' => '2026-09-12T10:00:00+02:00',
+                    'ends_at' => '2026-09-12T11:00:00+02:00',
+                    'instructor_id' => $fixture['instructor']['id'],
+                    'vehicle_id' => $targetVehicle['id'],
+                ]],
+            ]);
+
+        $response->assertCreated()->assertJsonPath('count', 1);
+        $created = $response->json('created.0');
+        $this->assertSame($fixture['course']['id'], $created['course_enrollment_id']);
+        $this->assertSame($fixture['instructor']['id'], $created['instructor_id']);
+        $this->assertSame($targetVehicle['id'], $created['vehicle_id']);
+        $this->assertSame(2, DB::table('training_sessions')->count());
+        $this->assertSame(1, DB::table('calendar_resource_claims')
+            ->where('claim_owner_kind', 'training_session')
+            ->where('claim_owner_id', $created['id'])
+            ->where('vehicle_id', $targetVehicle['id'])
+            ->count());
+    }
+
     private function fixture(): array
     {
         $actor = FoundationSchema::actor();
