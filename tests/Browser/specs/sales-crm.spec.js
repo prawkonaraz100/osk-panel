@@ -2723,7 +2723,9 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
     await page.getByLabel('E-mail', { exact: true }).fill('contact-timezone@example.test')
     const leadCreated = responseFor(page, '/api/v1/sales/leads', 'POST')
     await page.getByRole('button', { name: 'Zapisz lead' }).click()
-    expect((await leadCreated).status()).toBe(201)
+    const leadResponse = await leadCreated
+    expect(leadResponse.status()).toBe(201)
+    const lead = await leadResponse.json()
 
     const history = page.getByRole('region', { name: 'Historia kontaktów' })
     await history.getByRole('button', { name: 'Historia kontaktów' }).click()
@@ -2736,7 +2738,7 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
     await history.getByLabel('Kanał zdarzenia').selectOption('phone')
     await history.getByLabel('Kierunek').selectOption('outbound')
     await history.getByLabel('Wynik kontaktu').selectOption('reached')
-    const contactCreated = responseFor(page, '/api/v1/sales/leads/', 'POST')
+    const contactCreated = responseFor(page, '/api/v1/sales/leads/' + lead.id + '/contacts', 'POST')
     await history.getByRole('button', { name: 'Zapisz wpis' }).click()
     const contactResponse = await contactCreated
     expect(contactResponse.status()).toBe(200)
