@@ -91,6 +91,95 @@ final class CalendarEventService
             ];
         }
 
+        if ($types === [] || in_array('individual_theory_session', $types, true)) {
+            $organizationId = $visibility['membership']['organization_id'];
+            $theoryQuery = DB::table('training_sessions as ts')
+                ->join('course_enrollments as c', function ($join): void {
+                    $join->on('c.id', '=', 'ts.course_enrollment_id')
+                        ->on('c.organization_id', '=', 'ts.organization_id');
+                })
+                ->where('ts.organization_id', $organizationId)
+                ->where('ts.session_type', 'theory');
+
+            if (($filters['from'] ?? null) !== null) {
+                $theoryQuery->where('ts.ends_at', '>', CarbonImmutable::parse((string) $filters['from'])->toIso8601String());
+            }
+            if (($filters['to'] ?? null) !== null) {
+                $theoryQuery->where('ts.starts_at', '<', CarbonImmutable::parse((string) $filters['to'])->toIso8601String());
+            }
+            if (($filters['staff_id'] ?? null) !== null) {
+                $theoryQuery->where('ts.instructor_id', $filters['staff_id']);
+            }
+            if (($filters['student_id'] ?? null) !== null) {
+                $theoryQuery->where('c.student_id', $filters['student_id']);
+            }
+            if (($filters['vehicle_id'] ?? null) !== null) {
+                $theoryQuery->where('ts.vehicle_id', $filters['vehicle_id']);
+            }
+            if (($filters['location_id'] ?? null) !== null) {
+                $theoryQuery->where('ts.location_id', $filters['location_id']);
+            }
+
+            if (! $visibility['unrestricted']) {
+                $theoryQuery->where(function (Builder $scope) use ($visibility): void {
+                    $hasClause = false;
+                    if ($visibility['own_instructor_id'] !== null) {
+                        $scope->where('ts.instructor_id', $visibility['own_instructor_id']);
+                        $hasClause = true;
+                    }
+                    if ($visibility['assigned_student_ids'] !== []) {
+                        if ($hasClause) {
+                            $scope->orWhereIn('c.student_id', $visibility['assigned_student_ids']);
+                        } else {
+                            $scope->whereIn('c.student_id', $visibility['assigned_student_ids']);
+                        }
+                        $hasClause = true;
+                    }
+                    if ($visibility['assigned_location_ids'] !== []) {
+                        if ($hasClause) {
+                            $scope->orWhereIn('ts.location_id', $visibility['assigned_location_ids']);
+                        } else {
+                            $scope->whereIn('ts.location_id', $visibility['assigned_location_ids']);
+                        }
+                        $hasClause = true;
+                    }
+                    if (! $hasClause) {
+                        $scope->whereRaw('1 = 0');
+                    }
+                });
+            }
+
+            foreach ($theoryQuery
+                ->select([
+                    'ts.id', 'ts.course_enrollment_id', 'c.student_id', 'ts.instructor_id',
+                    'ts.vehicle_id', 'ts.location_id', 'ts.display_name', 'ts.custom_meeting_place',
+                    'ts.starts_at', 'ts.ends_at', 'ts.status', 'ts.version',
+                ])
+                ->orderBy('ts.starts_at')
+                ->orderBy('ts.id')
+                ->get() as $row) {
+                $items[] = [
+                    'id' => (string) $row->id,
+                    'source_kind' => 'training_session',
+                    'source_id' => (string) $row->id,
+                    'course_enrollment_id' => (string) $row->course_enrollment_id,
+                    'event_type' => 'individual_theory_session',
+                    'name' => $row->display_name === null || trim((string) $row->display_name) === ''
+                        ? 'Sesja teorii'
+                        : (string) $row->display_name,
+                    'starts_at' => (string) $row->starts_at,
+                    'ends_at' => (string) $row->ends_at,
+                    'student_id' => (string) $row->student_id,
+                    'instructor_id' => (string) $row->instructor_id,
+                    'vehicle_id' => $row->vehicle_id === null ? null : (string) $row->vehicle_id,
+                    'location_id' => $row->location_id === null ? null : (string) $row->location_id,
+                    'custom_meeting_place' => $row->custom_meeting_place === null ? null : (string) $row->custom_meeting_place,
+                    'status' => (string) $row->status,
+                    'version' => (int) $row->version,
+                ];
+            }
+        }
+
         if ($types === [] || in_array('group_theory_session', $types, true)) {
             $groupViewScopes = $this->tenantAuthorizer->grantedScopes(
                 $visibility['membership']['id'],
