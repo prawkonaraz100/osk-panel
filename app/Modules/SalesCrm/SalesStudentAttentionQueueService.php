@@ -5,8 +5,8 @@ namespace App\Modules\SalesCrm;
 use App\Modules\FormalDocuments\FormalTrainingDocumentService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
-use Illuminate\Auth\Access\AuthorizationException;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 final class SalesStudentAttentionQueueService
@@ -35,7 +35,7 @@ final class SalesStudentAttentionQueueService
         foreach (self::VISIBILITY_PERMISSIONS as $permission) {
             $visibility = $this->studentScope->visibility($sessionId, $permission);
             if ($visibility['membership']['id'] !== $membership['id']) {
-                throw new \Illuminate\Auth\Access\AuthorizationException('Office context changed.');
+                throw new AuthorizationException('Office context changed.');
             }
             if (! $visibility['unrestricted']) {
                 $visibleStudentIds = $visibleStudentIds === null
