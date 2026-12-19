@@ -11,7 +11,7 @@ final class BulkDrivingLessonCopyService
     /**
      * Create a copied instructor day as one all-or-nothing transaction.
      *
-     * @param list<array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string,custom_meeting_place?:?string}> $lessons
+     * @param  list<array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string,custom_meeting_place?:?string}>  $lessons
      * @return array{count:int,created:list<array<string,mixed>>}
      */
     public function create(string $sessionId, array $lessons, string $requestId): array
