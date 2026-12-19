@@ -89,6 +89,7 @@ async function loadDay(): Promise<void> {
       item.source_kind === 'training_session'
       && item.event_type === 'driving_lesson'
       && item.status === 'planned'
+      && localMinute(item.starts_at, props.organizationTimezone).slice(0, 10) === sourceDate.value
       && item.instructor_id === sourceInstructorId.value
       && Boolean(item.course_enrollment_id),
     )
