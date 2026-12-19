@@ -159,30 +159,29 @@ async function copyDay(): Promise<void> {
   error.value = ''
   copiedCount.value = 0
   try {
-    for (const plan of plans.value) {
-      await api('/api/v1/calendar/driving-lessons', {
-        method: 'POST',
-        idempotent: true,
-        body: JSON.stringify({
+    const result = await api<{ count: number }>('/api/v1/calendar/driving-lessons/bulk-copy', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({
+        lessons: plans.value.map(plan => ({
           course_enrollment_id: plan.source.course_enrollment_id,
-          name: plan.source.name,
+          display_name: plan.source.name,
           starts_at: plan.starts_at,
           ends_at: plan.ends_at,
           instructor_id: plan.instructor_id,
           vehicle_id: plan.source.vehicle_id,
           location_id: plan.source.location_id,
           custom_meeting_place: plan.source.custom_meeting_place,
-        }),
-      })
-      copiedCount.value += 1
-    }
-    notice.value = 'Skopiowano ' + copiedCount.value + ' jazd. Oryginalny grafik i historia odbytych zajęć pozostały bez zmian.'
+        })),
+      }),
+    })
+    copiedCount.value = result.data.count
+    notice.value = 'Skopiowano ' + copiedCount.value + ' jazd. Wszystkie zostały utworzone atomowo; oryginalny grafik i historia odbytych zajęć pozostały bez zmian.'
     emit('saved', copiedCount.value)
     prepared.value = false
   } catch (caught) {
-    error.value = message(caught) + ' Utworzono już ' + copiedCount.value + ' z ' + plans.value.length + ' jazd; odśwież kalendarz przed ponowieniem.'
+    error.value = message(caught) + ' Nie utworzono żadnej jazdy z tej operacji. Odśwież grafik i wykonaj kontrolę ponownie.'
     prepared.value = false
-    emit('saved', copiedCount.value)
   } finally {
     saving.value = false
   }
