@@ -18,6 +18,7 @@ event_color_legend:
   entries:
     general_event: Wydarzenie ogólne
     driving_lesson: Jazda praktyczna
+    individual_theory_session: Sesja teorii indywidualnej
     group_theory_session: Sesja teorii grupowej
     important_date: Ważna data
   semantics: color_identifies_event_type_not_status_or_resource_availability
@@ -28,12 +29,14 @@ event_type_filters:
   confirmed_options:
     - general_event
     - driving_lesson
+    - individual_theory_session
     - group_theory_session
     - important_date
   observed_labels:
     general_event: Wydarzenie
     driving_lesson: Jazda
-    group_theory_session: Sesje teorii
+    individual_theory_session: Sesje teorii indywidualnej
+    group_theory_session: Sesje teorii grupowej
     important_date: Ważne daty
   important_date_present_in_manual_create_selector: false
   important_date_observed_in_calendar_data: false
