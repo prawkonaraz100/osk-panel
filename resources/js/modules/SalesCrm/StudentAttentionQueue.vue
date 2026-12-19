@@ -34,6 +34,7 @@ const meta = ref<Meta | null>(null)
 const page = ref(1)
 const filter = ref<'all' | 'no_progress' | 'documents'>('all')
 const loading = ref(false)
+const denied = ref(false)
 const error = ref('')
 const visibleItems = computed(() => items.value)
 const documentLabels: Record<DocumentIssue['document_type'], string> = {
@@ -54,6 +55,10 @@ async function refresh(): Promise<void> {
     items.value = result.data.data
     meta.value = result.data.meta
   } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 403) {
+      denied.value = true
+      return
+    }
     error.value = errorMessage(caught)
   } finally {
     loading.value = false
@@ -80,6 +85,7 @@ watch([page, filter], refresh)
 
 <template>
   <section
+    v-if="!denied"
     class="sales-card student-attention-queue"
     aria-labelledby="student-attention-title"
     data-testid="student-attention-queue"
