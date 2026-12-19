@@ -2031,6 +2031,8 @@ test('office records contact, completes a task and opens the converted student p
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const studentAttention = page.getByTestId('student-attention-queue')
   await expect(studentAttention).toBeVisible()
+  await studentAttention.getByRole('button', { name: 'Dokumenty do przygotowania' }).click()
+  await expect(studentAttention).toContainText('brak dokumentu')
   await studentAttention.getByRole('button', { name: 'Brak zaliczonych godzin' }).click()
   await expect(studentAttention).toContainText('Brak zaliczonych godzin szkolenia')
   const openNoProgressCourse = studentAttention.getByRole('button', { name: 'Otwórz kurs' }).first()
