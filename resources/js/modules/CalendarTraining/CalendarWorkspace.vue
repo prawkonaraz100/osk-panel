@@ -1786,7 +1786,8 @@ function handleError(caught: unknown): void {
     <CalendarDayCopyPanel
       v-if="dayCopyOpen"
       :organization-timezone="organizationTimezone"
-      :instructors="staff"
+       :instructors="staff"
+      :students="students"
       @close="dayCopyOpen = false"
       @saved="loadEvents"
     />
