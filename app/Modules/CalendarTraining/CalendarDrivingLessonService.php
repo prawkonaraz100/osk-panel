@@ -67,8 +67,8 @@ final class CalendarDrivingLessonService
         string $startsAt,
         string $endsAt,
         string $instructorId,
-        string|null $vehicleId,
-        string|null $locationId,
+        ?string $vehicleId,
+        ?string $locationId,
     ): \stdClass {
         return $this->training->preflightUpdate(
             $sessionId,

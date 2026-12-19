@@ -40,7 +40,7 @@ final class TrainingSessionService
      * @param  array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
      * @return array{available:bool,blocked:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,document_checks:array{blocked:bool,blockers:list<array{resource:string,document_type:string,valid_until:string,message:string}>,warnings:list<array{resource:string,document_type:string,valid_until:string,message:string}>},checked_at:string,duration_minutes:int}
      */
-    public function preflight(string $sessionId, string $courseId, array $input, ?string $excludeTrainingSessionId = null): array
+    public function preflight(string $sessionId, string $courseId, array $input): array
     {
         $membership = $this->scopeAuthorizer->requireCourseForCreate(
             $sessionId,
@@ -69,7 +69,6 @@ final class TrainingSessionService
             $locationId,
             $startsAt,
             $endsAt,
-            $excludeTrainingSessionId,
         );
         $documentChecks = $this->resourceDocumentChecks(
             $membership['organization_id'],
@@ -94,8 +93,8 @@ final class TrainingSessionService
         string $startsAtInput,
         string $endsAtInput,
         string $instructorId,
-        string|null $vehicleId,
-        string|null $locationId,
+        ?string $vehicleId,
+        ?string $locationId,
     ): \stdClass
     {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
