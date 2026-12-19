@@ -17,7 +17,7 @@ final class CalendarDrivingLessonService
     ) {}
 
     /**
-     * @param  array{course_enrollment_id?:?string,student_id?:?string,name?:?string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string,custom_meeting_place?:?string}  $input
+     * @param  array{course_enrollment_id?:?string,student_id?:?string,name?:?string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:string|null,location_id?:string|null,custom_meeting_place?:?string}  $input
      * @return array<string,mixed>
      */
     public function create(string $sessionId, array $input, string $requestId): array
@@ -53,7 +53,7 @@ final class CalendarDrivingLessonService
     }
 
     /**
-     * @param  array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
+     * @param  array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:string|null,location_id?:string|null}  $input
      * @return array<string,mixed>
      */
     public function preflight(string $sessionId, array $input): array
@@ -61,7 +61,7 @@ final class CalendarDrivingLessonService
         return $this->training->preflight($sessionId, $input['course_enrollment_id'], $input);
     }
 
-    /** @param array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string} $input
+    /** @param array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:string|null,location_id?:string|null} $input
      *  @return array<string,mixed>
      */
     public function preflightUpdate(string $sessionId, string $trainingSessionId, array $input): array
@@ -70,7 +70,7 @@ final class CalendarDrivingLessonService
     }
 
     /**
-     * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
+     * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:string|null,location_id?:string|null,event_type?:list<string>}  $filters
      * @return list<array<string,mixed>>
      */
     public function list(string $sessionId, array $filters): array
@@ -234,7 +234,7 @@ final class CalendarDrivingLessonService
     }
 
     /**
-     * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:?string,location_id?:?string,event_type?:list<string>}  $filters
+     * @param  array{from?:?string,to?:?string,student_id?:?string,staff_id?:?string,vehicle_id?:string|null,location_id?:string|null,event_type?:list<string>}  $filters
      */
     private function applyFilters(Builder $query, array $filters): void
     {

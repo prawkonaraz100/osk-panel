@@ -79,7 +79,7 @@ final class TrainingSessionService
         );
 
         return [
-            'available' => $conflicts === [] && ! $documentChecks['blocked'],
+            'available' => $conflicts === [] && !$documentChecks['blocked'],
             'blocked' => $documentChecks['blocked'],
             'conflicts' => $conflicts,
             'document_checks' => $documentChecks,
@@ -142,7 +142,7 @@ final class TrainingSessionService
         );
 
         return [
-            'available' => $conflicts === [] && ! $documentChecks['blocked'],
+            'available' => $conflicts === [] && !$documentChecks['blocked'],
             'blocked' => $documentChecks['blocked'],
             'conflicts' => $conflicts,
             'document_checks' => $documentChecks,
