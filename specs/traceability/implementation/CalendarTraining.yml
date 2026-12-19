@@ -340,6 +340,15 @@ changed_scope:
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js instructor weekly planner overlays saved working hours and absences for each day
     status: IMPLEMENTED
 
+  - evidence: specs/screens/calendar.yml#calendar_ics_timezone_projections + docs/471-calendar-a17-ics-projections-timezone.md + app/Modules/CalendarTraining/CalendarIcsExporter.php + app/Modules/CalendarTraining/CalendarSubscriptionFeedController.php
+    requirement: calendar date-range export and private instructor subscription feed resolve civil-day boundaries and visible dates using the active organization's IANA timezone while preserving exact UTC event instants and redacted event summaries
+    domain_data: existing calendar_events, training_sessions, organization timezone and private subscription token hash; no new persistence
+    api_use_case: GET /api/v1/calendar/export.ics and existing private instructor ICS feed
+    permission: existing calendar.view/export scope and explicitly enabled private instructor subscription; no new grants or automatic subscription activation
+    ui: CalendarWorkspace export defaults use organization-local current period; existing private subscription panel remains explicit operator opt-in
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 calendar ICS projections use the OSK timezone; CalendarEventCoreTest 23/25-hour local-day and repeated-hour feed coverage
+    status: IMPLEMENTED
+
   - evidence: specs/screens/calendar.yml#staff_week_document_readiness_warnings + docs/470-calendar-a17-staff-document-warning-timezone.md
     requirement: instructor document expiry warnings compare date-only staff validity fields against the active organization's civil date, independently of the browser timezone, and remain informational
     domain_data: existing staff resource projection + organizations.timezone
