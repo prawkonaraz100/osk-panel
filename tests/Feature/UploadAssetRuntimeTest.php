@@ -6,6 +6,7 @@ use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -656,6 +657,78 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertNull($asset->ready_at);
         $this->assertTrue($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
         $this->assertFalse($this->s3->doesObjectExist($this->bucket, $reservation['final_key']));
+    }
+
+    public function test_expired_upload_reservation_sweeper_rejects_stale_pending_rows_and_preserves_fresh_and_ready_assets(): void
+    {
+        $actor = FoundationSchema::actor();
+        $expired = $this->reserveStaffPhoto($actor, 'expired-sweeper.png', $this->pngBytes());
+        $fresh = $this->reserveStaffPhoto($actor, 'fresh-sweeper.png', $this->pngBytes());
+        $ready = $this->reserveStaffPhoto($actor, 'ready-sweeper.png', $this->pngBytes());
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$ready['upload_id'].'/complete', ['sha256' => $ready['hash']])
+            ->assertOk();
+
+        DB::table('file_assets')->where('id', $expired['upload_id'])->update([
+            'created_at' => now()->subMinutes(16),
+        ]);
+        DB::table('file_assets')->where('id', $ready['upload_id'])->update([
+            'created_at' => now()->subMinutes(16),
+        ]);
+
+        $exit = Artisan::call('uploads:reservations:expire', ['--limit' => 100]);
+        $output = Artisan::output();
+
+        $this->assertSame(0, $exit);
+        $this->assertStringContainsString('UPLOAD_RESERVATIONS_CANDIDATES=1', $output);
+        $this->assertStringContainsString('UPLOAD_RESERVATIONS_EXPIRED=1', $output);
+        $this->assertStringContainsString('UPLOAD_RESERVATIONS_FAILED=0', $output);
+
+        $this->assertSame('rejected', DB::table('file_assets')->where('id', $expired['upload_id'])->value('status'));
+        $this->assertSame('pending', DB::table('file_assets')->where('id', $fresh['upload_id'])->value('status'));
+        $this->assertSame('ready', DB::table('file_assets')->where('id', $ready['upload_id'])->value('status'));
+        $this->assertFalse(Storage::disk('s3')->exists($expired['reservation_key']));
+        $this->assertTrue(Storage::disk('s3')->exists($fresh['reservation_key']));
+        $readyKey = (string) DB::table('file_assets')->where('id', $ready['upload_id'])->value('storage_key');
+        $this->assertTrue(Storage::disk('s3')->exists($readyKey));
+    }
+
+    public function test_expired_upload_reservation_cleanup_failure_keeps_pending_row_retryable(): void
+    {
+        $actor = FoundationSchema::actor();
+        $reservation = $this->reserveStaffPhoto($actor, 'retry-sweeper.png', $this->pngBytes());
+        DB::table('file_assets')->where('id', $reservation['upload_id'])->update([
+            'created_at' => now()->subMinutes(16),
+        ]);
+
+        $attempts = 0;
+        $disk = \Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('delete')
+            ->twice()
+            ->with($reservation['reservation_key'])
+            ->andReturnUsing(function (string $key) use (&$attempts): bool {
+                $attempts++;
+                if ($attempts === 1) {
+                    return false;
+                }
+
+                $this->s3->deleteObject(['Bucket' => $this->bucket, 'Key' => $key]);
+
+                return true;
+            });
+        Storage::shouldReceive('disk')->twice()->with('s3')->andReturn($disk);
+
+        $firstExit = Artisan::call('uploads:reservations:expire', ['--limit' => 100]);
+        $this->assertSame(1, $firstExit);
+        $this->assertSame('pending', DB::table('file_assets')->where('id', $reservation['upload_id'])->value('status'));
+        $this->assertTrue($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
+
+        $secondExit = Artisan::call('uploads:reservations:expire', ['--limit' => 100]);
+        $this->assertSame(0, $secondExit);
+        $this->assertSame('rejected', DB::table('file_assets')->where('id', $reservation['upload_id'])->value('status'));
+        $this->assertFalse($this->s3->doesObjectExist($this->bucket, $reservation['reservation_key']));
     }
 
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
