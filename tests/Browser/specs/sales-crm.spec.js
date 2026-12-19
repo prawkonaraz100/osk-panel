@@ -752,6 +752,7 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
     await page.getByRole('button', { name: 'Zapisz lead' }).click()
     expect((await created).status()).toBe(201)
     await expect(page.getByText('Zapisano lead.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeEnabled()
   }
   for (let index = 0; index < 26; index++) await addRangeLead(index)
   const list = page.getByRole('region', { name: 'Lista leadów' })

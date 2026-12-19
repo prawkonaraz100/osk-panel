@@ -2671,6 +2671,43 @@ test('calendar provides a student-centric weekly plan with workload summary', as
   await expect(workspace.getByText('1 h 0 min')).toBeVisible()
 })
 
+test('student weekly plan quick-create preselects the student and first free organization-local time', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-student-week-quick-create')
+  await createLesson(page, fixture, 'Zajęta jazda kursanta', '10:00')
+  await page.getByTestId('calendar-student-filter').selectOption(fixture.studentId)
+  await page.getByTestId('calendar-student-view-button').click()
+
+  const workspace = page.getByTestId('student-week-workspace')
+  const quickCreate = workspace.getByRole('button', {
+    name: 'Dodaj jazdę kursantowi: Maria Kalendarzowa · 2026-09-15',
+  })
+  await expect(quickCreate).toBeVisible()
+  await expect(quickCreate).toContainText('Dodaj jazdę 08:00')
+  await quickCreate.click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
+  await expect(dialog.getByLabel('Kursant (opcjonalnie)')).toHaveValue(fixture.studentId)
+  await expect(dialog.getByLabel('Kurs *')).toHaveValue(fixture.courseId)
+  await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
+  await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
+  await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
+
+  const create = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const response = await create
+  expect(response.status()).toBe(201)
+  const lesson = await response.json()
+  expect(lesson.student_id).toBe(fixture.studentId)
+  expect(lesson.course_enrollment_id).toBe(fixture.courseId)
+  expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T06:00:00.000Z')
+  expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T07:00:00.000Z')
+  await expect(dialog).toHaveCount(0)
+})
+
+
 
 test('office waitlist proposes a free slot and books only after explicit acceptance', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-office-waitlist')

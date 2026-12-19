@@ -762,6 +762,39 @@ function openInstructorLesson(date: Date, instructorId: string): void {
   drawerOpen.value = true
 }
 
+function studentStartTime(date: Date, studentId: string): string | null {
+  const dayKey = dateKey(date)
+  const occupied = (allEventIndexes.value.byDate.get(dayKey) ?? [])
+    .filter((item) => item.student_id === studentId && ['scheduled', 'planned', 'booked', 'booked_unformalized'].includes(item.status))
+    .map((item) => ({ start: new Date(item.starts_at).getTime(), end: new Date(item.ends_at).getTime() }))
+
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const time = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+    const start = buildDateTime(dayKey, time)
+    if (!start) continue
+    const end = new Date(start.getTime() + 60 * 60_000)
+    if (!occupied.some((slot) => start.getTime() < slot.end && end.getTime() > slot.start)) return time
+  }
+
+  return null
+}
+
+function openStudentLesson(date: Date, studentId: string): void {
+  const startTime = studentStartTime(date, studentId)
+  if (!startTime) return
+
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: startTime,
+    student_id: studentId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
 async function loadCalendarContext(): Promise<boolean> {
   try {
     const result = await api<{ timezone: string; as_of: string }>('/api/v1/calendar/context')
@@ -3094,6 +3127,15 @@ function handleError(caught: unknown): void {
               <header>
                 <strong>{{ WEEKDAY_LABELS[index] }} · {{ formatDayNumber(day.date) }}</strong>
                 <span>{{ day.items.filter(isFormalLesson).length }} jazd</span>
+                <button
+                  type="button"
+                  class="quick-lesson student-week-quick-create"
+                  :disabled="!studentStartTime(day.date, studentFilter)"
+                  :aria-label="'Dodaj jazdę kursantowi: ' + selectedStudentLabel + ' · ' + day.key"
+                  @click="openStudentLesson(day.date, studentFilter)"
+                >
+                  {{ studentStartTime(day.date, studentFilter) ? '＋ Dodaj jazdę ' + studentStartTime(day.date, studentFilter) : 'Brak wolnego okna' }}
+                </button>
               </header>
               <article
                 v-for="item in day.items"
