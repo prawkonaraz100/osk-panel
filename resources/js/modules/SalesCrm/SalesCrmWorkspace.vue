@@ -2251,7 +2251,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               <button
                 type="button"
                 class="button ghost"
-                :disabled="busy"
+                :disabled="busy || privacyHoldLoading"
                 @click="releasePrivacyHold(privacyHolds.active.id)"
               >
                 Zwolnij wstrzymanie
@@ -2260,7 +2260,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             <form v-else class="sales-fields" @submit.prevent="createPrivacyHold">
               <label>
                 Rodzaj wstrzymania
-                <select v-model="privacyHoldCode" :disabled="busy">
+                <select v-model="privacyHoldCode" :disabled="busy || privacyHoldLoading">
                   <option value="legal_hold">Wstrzymanie prawne</option>
                   <option value="dispute">Spór</option>
                   <option value="investigation">Postępowanie wyjaśniające</option>
@@ -2269,9 +2269,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               </label>
               <label>
                 Powód wstrzymania
-                <input v-model="privacyHoldReason" maxlength="500" required :disabled="busy">
+                <input v-model="privacyHoldReason" maxlength="500" required :disabled="busy || privacyHoldLoading">
               </label>
-              <button type="submit" class="button ghost" :disabled="busy || !privacyHoldReason.trim()">
+              <button type="submit" class="button ghost" :disabled="busy || privacyHoldLoading || !privacyHoldReason.trim()">
                 Wstrzymaj anonimizację
               </button>
             </form>
