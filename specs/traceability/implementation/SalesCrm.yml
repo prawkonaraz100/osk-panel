@@ -810,3 +810,12 @@ changed_scope:
     semantics: no progress means net credited ledger minutes <= 0; missing/regeneration_required documents are actionable; unavailable document freshness is not classified as overdue; no formal document due-date field exists and no synthetic due date is invented
     acceptance_test: SalesCrmLeadsApiCoreTest::test_office_search_and_follow_up_segments_after_conversion verifies no-progress course inclusion and default-deny without formal_documents.view; sales-crm.spec.js office records contact test verifies CRM visibility, filter and one-click course handoff
     status: IMPLEMENTED
+
+  - evidence: specs/screens/sales-crm-leads.yml#contact_history_timezone + docs/481-crm-contact-history-osk-timezone-a17.md
+    requirement: contact history event, follow-up and recorded timestamps display in the active organization's IANA timezone; local datetime inputs convert to one UTC instant independent of the browser timezone and reject DST gaps/repeated wall times
+    domain_data: existing sales_lead_contacts.occurred_at + follow_up_at + recorded_at; no schema change
+    api_use_case: existing GET/POST /sales/leads/{leadId}/contacts; API contract unchanged
+    permission: existing sales_leads.view and sales_leads.edit with current tenant scope; no new grants
+    ui: resources/js/modules/SalesCrm/ContactHistory.vue receives the authoritative organization timezone from SalesCrmWorkspace.vue
+    acceptance_test: tests/js/sales-crm-time.test.mjs; Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_contacts_are_versioned_idempotent_append_only_and_scoped; Chromium A17 contact-history scenario with America/Los_Angeles browser and Europe/Warsaw OSK
+    status: IMPLEMENTED

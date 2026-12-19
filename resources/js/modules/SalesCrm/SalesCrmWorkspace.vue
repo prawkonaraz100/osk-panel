@@ -2073,6 +2073,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             :lead-id="selected.id"
             :version="selected.version"
             :members="members"
+            :organization-timezone="organizationTimezone"
             :busy="busy"
             :withdrawn="selected.status === 'withdrawn'"
             :editable="can('sales_leads.edit')"

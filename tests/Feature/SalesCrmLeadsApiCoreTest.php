@@ -70,6 +70,9 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         $this->withSession($auth)->postJson($url, ['outcome' => 'unknown'] + $data, $headers)->assertStatus(422);
         $first = $this->withSession($auth)->postJson($url, $data, $headers)->assertOk()->assertJsonPath('version', 2)->json();
         $this->withSession($auth)->postJson($url, $data, $headers)->assertExactJson($first);
+        $storedContact = DB::table('sales_lead_contacts')->where('id', $first['contact_id'])->first();
+        $this->assertSame('2025-03-10T09:00:00+00:00', CarbonImmutable::parse($storedContact->occurred_at)->utc()->toIso8601String());
+        $this->assertSame('2030-10-10T10:00:00+00:00', CarbonImmutable::parse($storedContact->follow_up_at)->utc()->toIso8601String());
         $this->withSession($auth)->postJson($url, ['outcome' => 'reached'] + $data, $headers)->assertStatus(409);
         $current = $service->get($session, $lead['id']);
         $this->assertSame('new', $current['status']);

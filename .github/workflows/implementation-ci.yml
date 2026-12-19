@@ -127,6 +127,10 @@ jobs:
   browser-e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     env:
       OSK_BROWSER_E2E: '1'
       APP_ENV: local
@@ -160,14 +164,14 @@ jobs:
           docker compose up -d --wait
           printf 'SENSITIVE_IDENTIFIER_LOOKUP_KEY=%s\n' "$(php -r 'echo bin2hex(random_bytes(32));')" >> .env
           php tests/Browser/bootstrap.php
-      - name: Execute real browser golden paths
+      - name: Execute real browser golden paths (shard ${{ matrix.shard }}/3)
         working-directory: tests/Browser
-        run: npm test
+        run: npm test -- --shard=${{ matrix.shard }}/3
       - name: Upload browser test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-e2e-${{ github.sha }}
+          name: browser-e2e-${{ github.sha }}-${{ matrix.shard }}
           path: |
             tests/Browser/playwright-report/
             tests/Browser/test-results/

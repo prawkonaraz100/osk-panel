@@ -546,3 +546,23 @@ student_attention_queue:
     target: /kursanci/{student_id}?progress_course={course_id}
   mutations: none
   external_messages: none
+
+
+contact_history_timezone:
+  source: active_organization_timezone_from_sales_lead_list_meta
+  display_timezone: active_organization_iana
+  displayed_instants: [occurred_at, follow_up_at, recorded_at]
+  include_utc_offset: true
+  datetime_local_inputs: [occurred_at, follow_up_at]
+  conversion: organization_local_wall_time_to_one_utc_instant
+  browser_timezone_is_authority: false
+  invalid_or_nonexistent_wall_time: reject_without_write
+  repeated_dst_wall_time: reject_without_write
+  seconds_precision: preserved
+  backend: existing_contact_history_endpoint_and_utc_timestamp_columns
+  permissions: existing_sales_leads_view_and_sales_leads_edit
+  external_messages_or_providers: none
+  acceptance:
+    - tests/js/sales-crm-time.test.mjs
+    - Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_contacts_are_versioned_idempotent_append_only_and_scoped
+    - tests/Browser/specs/sales-crm.spec.js A17 CRM contact history uses the OSK timezone independently of the device
