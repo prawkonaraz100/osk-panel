@@ -784,7 +784,6 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             ->assertForbidden();
     }
 
-
     public function test_bulk_day_copy_can_reassign_the_vehicle_without_changing_the_instructor_or_course(): void
     {
         $fixture = $this->fixture();
