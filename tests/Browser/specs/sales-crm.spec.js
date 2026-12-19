@@ -2707,3 +2707,61 @@ test('sales CRM bulk assignment targets only selected visible leads and records 
   await expect(page.locator('.sales-list li').filter({ hasText: 'Barbara Masowa' }).getByTestId('lead-list-assignee')).toHaveText('Opiekun: Anna Testowa')
   await expect(page.locator('.sales-list li').filter({ hasText: 'Celina BezZmian' }).getByTestId('lead-list-assignee')).toHaveText('Bez opiekuna')
 })
+
+
+test.describe('A17 CRM contact history uses the OSK timezone independently of the device', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('records and displays contact times in Warsaw and rejects DST gaps and repeats', async ({ page }) => {
+    const owner = await registerOwner(page)
+    execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'set-timezone=Europe/Warsaw'], { cwd: root, env: process.env })
+    await page.clock.install({ time: new Date('2030-01-15T11:00:00Z') })
+    await page.goto('/sprzedaz')
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill('Anna')
+    await page.getByLabel('Nazwisko', { exact: true }).fill('Historia czasu')
+    await page.getByLabel('E-mail', { exact: true }).fill('contact-timezone@example.test')
+    const leadCreated = responseFor(page, '/api/v1/sales/leads', 'POST')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await leadCreated).status()).toBe(201)
+
+    const history = page.getByRole('region', { name: 'Historia kontaktów' })
+    await history.getByRole('button', { name: 'Historia kontaktów' }).click()
+    await expect(history).toContainText('Strefa czasowa OSK: Europe/Warsaw')
+    await expect(history).toContainText('Brak wpisów kontaktu.')
+    await history.getByRole('button', { name: 'Dodaj wpis kontaktu' }).click()
+    await expect(history.getByLabel('Czas zdarzenia')).toHaveValue('2030-01-15T12:00:00')
+    await history.getByLabel('Czas zdarzenia').fill('2030-01-15T12:30:45')
+    await history.getByLabel('Dalszy termin po zdarzeniu').fill('2030-01-15T13:15:30')
+    await history.getByLabel('Kanał zdarzenia').selectOption('phone')
+    await history.getByLabel('Kierunek').selectOption('outbound')
+    await history.getByLabel('Wynik kontaktu').selectOption('reached')
+    const contactCreated = responseFor(page, '/api/v1/sales/leads/', 'POST')
+    await history.getByRole('button', { name: 'Zapisz wpis' }).click()
+    const contactResponse = await contactCreated
+    expect(contactResponse.status()).toBe(200)
+    expect(contactResponse.request().postDataJSON().occurred_at).toBe('2030-01-15T11:30:45.000Z')
+    expect(contactResponse.request().postDataJSON().follow_up_at).toBe('2030-01-15T12:15:30.000Z')
+    await expect(history).toContainText('12:30')
+    await expect(history).toContainText('13:15')
+    await expect(history).toContainText('GMT+1')
+
+    let contactWrites = 0
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/contacts')) contactWrites++
+    })
+    await history.getByRole('button', { name: 'Dodaj wpis kontaktu' }).click()
+    await history.getByLabel('Czas zdarzenia').fill('2030-03-31T02:30:00')
+    await history.getByLabel('Kanał zdarzenia').selectOption('phone')
+    await history.getByLabel('Kierunek').selectOption('outbound')
+    await history.getByLabel('Wynik kontaktu').selectOption('no_answer')
+    await history.getByRole('button', { name: 'Zapisz wpis' }).click()
+    await expect(history.getByRole('alert')).toContainText('nie istnieje lub występuje dwukrotnie')
+    expect(contactWrites).toBe(0)
+
+    await history.getByLabel('Czas zdarzenia').fill('2030-10-27T02:30:00')
+    await history.getByRole('button', { name: 'Zapisz wpis' }).click()
+    await expect(history.getByRole('alert')).toContainText('nie istnieje lub występuje dwukrotnie')
+    expect(contactWrites).toBe(0)
+  })
+})
