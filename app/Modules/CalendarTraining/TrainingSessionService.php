@@ -88,12 +88,6 @@ final class TrainingSessionService
         ];
     }
 
-    /**
-     * Preview a reschedule under the existing edit permission and target scope.
-     *
-     * @param array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:string|null,location_id?:string|null} $input
-     * @return array<string,mixed>
-     */
     public function preflightUpdate(string $sessionId, string $trainingSessionId, array $input): array
     {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
