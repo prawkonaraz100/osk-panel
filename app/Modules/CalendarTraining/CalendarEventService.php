@@ -312,6 +312,12 @@ final class CalendarEventService
             $items = [...$items, ...$this->importantDates->list($sessionId, $filters)];
         }
 
+        foreach ($items as &$item) {
+            $item['starts_at'] = $this->formatApiDateTime((string) $item['starts_at']);
+            $item['ends_at'] = $this->formatApiDateTime((string) $item['ends_at']);
+        }
+        unset($item);
+
         usort($items, static function (array $left, array $right): int {
             $time = strcmp((string) $left['starts_at'], (string) $right['starts_at']);
 
@@ -821,6 +827,11 @@ final class CalendarEventService
         return $value === '' ? null : $value;
     }
 
+    private function formatApiDateTime(string $value): string
+    {
+        return CarbonImmutable::parse($value)->toIso8601String();
+    }
+
     /** @return array<string,mixed> */
     private function present(\stdClass $row): array
     {
@@ -831,8 +842,8 @@ final class CalendarEventService
             'course_enrollment_id' => null,
             'event_type' => (string) $row->event_type,
             'name' => $this->nullableText($row->name),
-            'starts_at' => (string) $row->starts_at,
-            'ends_at' => (string) $row->ends_at,
+            'starts_at' => $this->formatApiDateTime((string) $row->starts_at),
+            'ends_at' => $this->formatApiDateTime((string) $row->ends_at),
             'student_id' => $this->nullableUuid($row->student_id),
             'instructor_id' => $this->nullableUuid($row->instructor_id),
             'vehicle_id' => $this->nullableUuid($row->vehicle_id),

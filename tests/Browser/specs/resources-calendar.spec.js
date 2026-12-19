@@ -498,10 +498,12 @@ test('planned formal lesson is visible once on initial dashboard and full calend
   const dashboard = await getJson(page, '/api/v1/dashboard')
   expect(dashboard.calendar.period_start).toBe(before.calendar.period_start)
   expect(dashboard.calendar.period_end).toBe(before.calendar.period_end)
-  expect(dashboard.calendar.events.filter(item => item.id === lesson.id)).toEqual([{
-    id: lesson.id, name: lesson.name, event_type: lesson.event_type,
-    starts_at: lesson.starts_at, ends_at: lesson.ends_at, status: 'planned',
-  }])
+  const dashboardEvent = dashboard.calendar.events.find(item => item.id === lesson.id)
+  expect(dashboardEvent).toMatchObject({
+    id: lesson.id, name: lesson.name, event_type: lesson.event_type, status: 'planned',
+  })
+  expect(Date.parse(dashboardEvent.starts_at)).toBe(Date.parse(lesson.starts_at))
+  expect(Date.parse(dashboardEvent.ends_at)).toBe(Date.parse(lesson.ends_at))
   await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
   await expect(event).toHaveCount(1)
   await page.reload()
@@ -3915,8 +3917,6 @@ test('shared calendar displays individual theory sessions with course-scoped stu
     course_enrollment_id: fixture.courseId,
     event_type: 'individual_theory_session',
     name: 'Sesja teorii',
-    starts_at: session.starts_at,
-    ends_at: session.ends_at,
     student_id: fixture.studentId,
     instructor_id: fixture.instructor.id,
     vehicle_id: null,
@@ -3924,6 +3924,10 @@ test('shared calendar displays individual theory sessions with course-scoped stu
     status: 'planned',
     version: 1,
   })
+  expect(events[0].starts_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  expect(events[0].ends_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  expect(Date.parse(events[0].starts_at)).toBe(Date.parse(session.starts_at))
+  expect(Date.parse(events[0].ends_at)).toBe(Date.parse(session.ends_at))
 
   await page.reload()
   const chip = page.locator('.calendar-chip.theory').filter({ hasText: 'Sesja teorii' })
@@ -4783,8 +4787,8 @@ test.describe('A17 remaining operator projections use the organization timezone'
     expect(events[0]).toMatchObject({
       id: group.id,
       event_type: 'group_theory_session',
-      starts_at: '2026-09-15 17:00:00+00',
-      ends_at: '2026-09-15 18:00:00+00',
+      starts_at: '2026-09-15T17:00:00+00:00',
+      ends_at: '2026-09-15T18:00:00+00:00',
     })
     expect(events[0]).not.toHaveProperty('participants')
 
@@ -5447,4 +5451,177 @@ test('office can copy a vehicle day to another vehicle after the full schedule p
   expect(copied.map(item => item.status)).toEqual(['planned', 'planned'])
   expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
   expect(copied.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
+})
+
+
+test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates outside the browser timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  async function setOrganizationTimezone(page, timezone) {
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const response = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone },
+    })
+    expect(response.status()).toBe(200)
+    expect((await response.json()).timezone).toBe(timezone)
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    const loaded = responseFor(page, '/api/v1/calendar/events')
+    await page.reload()
+    expect((await loaded).status()).toBe(200)
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+  }
+
+  function expectRfc3339Instants(actualValues, expectedValues) {
+    expect(actualValues).toHaveLength(expectedValues.length)
+    const actualInstants = actualValues.map(value => {
+      expect(value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+      const instant = Date.parse(value)
+      expect(Number.isFinite(instant)).toBe(true)
+      return instant
+    })
+    expect(actualInstants).toEqual(expectedValues.map(value => Date.parse(value)))
+  }
+
+  function oskWallClock(value) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(value))
+    const fields = Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]))
+    return `${fields.year}-${fields.month}-${fields.day} ${fields.hour}:${fields.minute}`
+  }
+
+  function expectOskDayCopyInstants(copied, payload) {
+    expectRfc3339Instants(copied.map(item => item.starts_at), payload.map(item => item.starts_at))
+    expectRfc3339Instants(copied.map(item => item.ends_at), payload.map(item => item.ends_at))
+    expect(copied.map(item => oskWallClock(item.starts_at))).toEqual([
+      '2026-09-16 10:00',
+      '2026-09-16 12:00',
+    ])
+    expect(copied.map(item => Date.parse(item.ends_at) - Date.parse(item.starts_at))).toEqual([
+      60 * 60 * 1000,
+      60 * 60 * 1000,
+    ])
+  }
+
+  test('instructor day copy reads and creates the complete day using Los Angeles civil time', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-instructor-day-copy-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    const first = await createLesson(page, fixture, 'A17 kopia instruktora 10:00 OSK', '10:00')
+    const second = await createLesson(page, fixture, 'A17 kopia instruktora 12:00 OSK', '12:00')
+
+    await page.getByTestId('open-calendar-day-copy').click()
+    const panel = page.getByTestId('calendar-day-copy')
+    await panel.getByLabel('Dzień źródłowy').fill('2026-09-15')
+    await panel.getByLabel('Instruktor źródłowy').selectOption(fixture.instructor.id)
+    const loaded = responseFor(page, '/api/v1/calendar/events')
+    await panel.getByRole('button', { name: 'Pobierz jazdy dnia' }).click()
+    const sourceResponse = await loaded
+    expect(sourceResponse.status()).toBe(200)
+    const sourceUrl = new URL(sourceResponse.url())
+    expect(sourceUrl.searchParams.get('from')).toBe('2026-09-15T07:00:00.000Z')
+    expect(sourceUrl.searchParams.get('to')).toBe('2026-09-16T07:00:00.000Z')
+    await expect(panel).toContainText('Znaleziono 2 zaplanowanych jazd')
+
+    await panel.getByLabel('Dzień docelowy').fill('2026-09-15')
+    await panel.getByLabel('Instruktor docelowy').selectOption(fixture.instructor.id)
+    await panel.getByRole('button', { name: 'Sprawdź cały plan' }).click()
+    await expect(panel).toContainText('Żadna jazda nie została skopiowana.')
+    await expect(panel.getByRole('button', { name: /Potwierdź kopiowanie/ })).toBeDisabled()
+
+    await panel.getByLabel('Dzień docelowy').fill('2026-09-16')
+    await panel.getByRole('button', { name: 'Sprawdź cały plan' }).click()
+    await expect(panel).toContainText('Wszystkie jazdy przeszły kontrolę')
+    const writes = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') writes.push(request)
+    })
+    await panel.getByRole('button', { name: 'Potwierdź kopiowanie 2 jazd' }).click()
+    await expect(panel).toContainText('Skopiowano 2 jazd')
+    expect(writes).toHaveLength(1)
+    expect(writes[0].headers()['idempotency-key']).toBeTruthy()
+    const payload = writes[0].postDataJSON().lessons
+    expect(payload).toHaveLength(2)
+    expect(payload.map(item => item.starts_at)).toEqual(['2026-09-16T17:00:00.000Z', '2026-09-16T19:00:00.000Z'])
+    expect(payload.map(item => item.ends_at)).toEqual(['2026-09-16T18:00:00.000Z', '2026-09-16T20:00:00.000Z'])
+
+    const targetDay = await getJson(page, '/api/v1/calendar/events?from=2026-09-16T07:00:00.000Z&to=2026-09-17T07:00:00.000Z&event_type[]=driving_lesson')
+    const copied = targetDay.filter(item => item.name?.startsWith('A17 kopia instruktora'))
+    expect(copied).toHaveLength(2)
+    expect(copied.map(item => item.course_enrollment_id)).toEqual([first.course_enrollment_id, second.course_enrollment_id])
+    expectOskDayCopyInstants(copied, payload)
+    expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
+    expect(copied.every(item => item.status === 'planned' && item.version === 1)).toBe(true)
+    const sourceDay = await getJson(page, '/api/v1/calendar/events?from=2026-09-15T07:00:00.000Z&to=2026-09-16T07:00:00.000Z&event_type[]=driving_lesson')
+    expect(sourceDay.filter(item => item.name?.startsWith('A17 kopia instruktora'))).toHaveLength(2)
+  })
+
+  test('vehicle day copy preserves OSK wall time and assigns the copied batch to the selected vehicle', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-vehicle-day-copy-timezone')
+    await setOrganizationTimezone(page, 'America/Los_Angeles')
+    const first = await createLesson(page, fixture, 'A17 kopia pojazdu 10:00 OSK', '10:00')
+    const second = await createLesson(page, fixture, 'A17 kopia pojazdu 12:00 OSK', '12:00')
+    const targetVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+
+    const panelOpen = responseFor(page, '/api/v1/calendar/events')
+    await page.goto('/kalendarz')
+    expect((await panelOpen).status()).toBe(200)
+    await page.getByTestId('open-calendar-vehicle-day-copy').click()
+    const panel = page.getByTestId('calendar-vehicle-day-copy')
+    await panel.getByLabel('Dzień źródłowy').fill('2026-09-15')
+    await panel.getByLabel('Pojazd źródłowy').selectOption(fixture.vehicle.id)
+    const loaded = responseFor(page, '/api/v1/calendar/events')
+    await panel.getByRole('button', { name: 'Pobierz jazdy dnia' }).click()
+    const sourceResponse = await loaded
+    expect(sourceResponse.status()).toBe(200)
+    const sourceUrl = new URL(sourceResponse.url())
+    expect(sourceUrl.searchParams.get('from')).toBe('2026-09-15T07:00:00.000Z')
+    expect(sourceUrl.searchParams.get('to')).toBe('2026-09-16T07:00:00.000Z')
+    await expect(panel).toContainText('Znaleziono 2 zaplanowanych jazd')
+
+    await panel.getByLabel('Dzień docelowy').fill('2026-09-15')
+    await panel.getByLabel('Pojazd docelowy').selectOption(fixture.vehicle.id)
+    await panel.getByRole('button', { name: 'Sprawdź cały plan' }).click()
+    await expect(panel).toContainText('Żadna jazda nie została skopiowana.')
+    await expect(panel.getByRole('button', { name: /Potwierdź kopiowanie/ })).toBeDisabled()
+
+    await panel.getByLabel('Dzień docelowy').fill('2026-09-16')
+    await panel.getByLabel('Pojazd docelowy').selectOption(targetVehicle.id)
+    await panel.getByRole('button', { name: 'Sprawdź cały plan' }).click()
+    await expect(panel).toContainText('Wszystkie jazdy przeszły kontrolę')
+    const writes = []
+    page.on('request', request => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') writes.push(request)
+    })
+    await panel.getByRole('button', { name: 'Potwierdź kopiowanie 2 jazd' }).click()
+    await expect(panel).toContainText('Skopiowano 2 jazd')
+    expect(writes).toHaveLength(1)
+    expect(writes[0].headers()['idempotency-key']).toBeTruthy()
+    const payload = writes[0].postDataJSON().lessons
+    expect(payload).toHaveLength(2)
+    expect(payload.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
+    expect(payload.map(item => item.starts_at)).toEqual(['2026-09-16T17:00:00.000Z', '2026-09-16T19:00:00.000Z'])
+    expect(payload.map(item => item.ends_at)).toEqual(['2026-09-16T18:00:00.000Z', '2026-09-16T20:00:00.000Z'])
+
+    const targetDay = await getJson(page, '/api/v1/calendar/events?from=2026-09-16T07:00:00.000Z&to=2026-09-17T07:00:00.000Z&event_type[]=driving_lesson&vehicle_id=' + targetVehicle.id)
+    const copied = targetDay.filter(item => item.name?.startsWith('A17 kopia pojazdu'))
+    expect(copied).toHaveLength(2)
+    expect(copied.map(item => item.course_enrollment_id)).toEqual([first.course_enrollment_id, second.course_enrollment_id])
+    expectOskDayCopyInstants(copied, payload)
+    expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
+    expect(copied.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
+    expect(copied.every(item => item.status === 'planned' && item.version === 1)).toBe(true)
+  })
 })
