@@ -411,7 +411,10 @@ onMounted(refresh)
               </li>
             </ul>
           </div>
-          <ul v-if="preview.warnings.length" class="reschedule-warnings">
+          <ul
+            v-if="preview.warnings.length"
+            class="reschedule-warnings"
+          >
             <li
               v-for="(warning, index) in preview.warnings"
               :key="index"
