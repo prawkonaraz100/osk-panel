@@ -5,6 +5,7 @@ namespace App\Modules\SalesCrm;
 use App\Modules\FormalDocuments\FormalTrainingDocumentService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\StudentsCourses\StudentCourseScopeAuthorizer;
+use Illuminate\Auth\Access\AuthorizationException;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
