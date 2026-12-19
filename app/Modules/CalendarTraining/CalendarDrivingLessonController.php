@@ -102,7 +102,7 @@ final class CalendarDrivingLessonController
                 return [
                     'status' => 201,
                     'resource_type' => 'training_session_batch',
-                    'resource_id' => (string) $body['created'][0]['id'],
+                    'resource_id' => (string) ($body['created'][0]['id'] ?? Str::uuid7()),
                     'body' => $body,
                 ];
             },
