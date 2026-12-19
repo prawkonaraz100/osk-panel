@@ -3832,6 +3832,64 @@ test('group theory attendance remains default-deny until explicitly granted to t
 })
 
 
+test('shared calendar displays individual theory sessions with course-scoped student and instructor details', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-individual-theory-projection')
+  const csrf = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const created = await page.request.post('/api/v1/course-enrollments/' + fixture.courseId + '/training-sessions', {
+    headers: { 'Idempotency-Key': randomUUID(), 'X-CSRF-TOKEN': csrf },
+    data: {
+      session_type: 'theory',
+      starts_at: '2026-09-16T10:00:00+02:00',
+      ends_at: '2026-09-16T10:45:00+02:00',
+      instructor_id: fixture.instructor.id,
+      location_id: fixture.location.id,
+    },
+  })
+  expect(created.status()).toBe(201)
+  const session = await created.json()
+  expect(session).toMatchObject({
+    session_type: 'theory',
+    status: 'planned',
+    course_enrollment_id: fixture.courseId,
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+
+  const projection = await page.request.get(
+    '/api/v1/calendar/events?from=2026-09-16T00:00:00Z&to=2026-09-17T00:00:00Z&event_type[]=individual_theory_session',
+  )
+  expect(projection.status()).toBe(200)
+  const events = await projection.json()
+  expect(events).toHaveLength(1)
+  expect(events[0]).toMatchObject({
+    id: session.id,
+    source_kind: 'training_session',
+    source_id: session.id,
+    course_enrollment_id: fixture.courseId,
+    event_type: 'individual_theory_session',
+    name: 'Sesja teorii',
+    starts_at: session.starts_at,
+    ends_at: session.ends_at,
+    student_id: fixture.studentId,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    location_id: fixture.location.id,
+    status: 'planned',
+    version: 1,
+  })
+
+  await page.reload()
+  const chip = page.locator('.calendar-chip.theory').filter({ hasText: 'Sesja teorii' })
+  await expect(chip).toHaveCount(1)
+  await expect(chip).toContainText('10:00')
+  await chip.click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByText('Szkolenie teoretyczne')).toBeVisible()
+  await expect(drawer.getByTestId('training-session-status')).toHaveText('Zaplanowana')
+  await expect(drawer).toContainText('Maria Kalendarzowa')
+  await expect(drawer.getByRole('button', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
+})
+
 test('shared calendar displays group theory sessions without exposing participant identities', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-group-theory-projection', true)
   grantGroupAttendance(fixture.email)
