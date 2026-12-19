@@ -15,6 +15,7 @@ final class CalendarEventService
 {
     public function __construct(
         private readonly CalendarEventScopeAuthorizer $scopeAuthorizer,
+        private readonly TrainingSessionScopeAuthorizer $trainingSessionScopeAuthorizer,
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly CalendarDrivingLessonService $drivingLessons,
         private readonly CalendarAvailabilityBookingProjectionService $availabilityBookings,
@@ -91,7 +92,12 @@ final class CalendarEventService
             ];
         }
 
-        if ($types === [] || in_array('individual_theory_session', $types, true)) {
+        $trainingViewScopes = $this->tenantAuthorizer->grantedScopes(
+            $visibility['membership']['id'],
+            'training_sessions.view',
+        );
+        if (($types === [] || in_array('individual_theory_session', $types, true)) && $trainingViewScopes !== []) {
+            $trainingAccess = $this->trainingSessionScopeAuthorizer->calendarListAccess($sessionId);
             $organizationId = $visibility['membership']['organization_id'];
             $theoryQuery = DB::table('training_sessions as ts')
                 ->join('course_enrollments as c', function ($join): void {
@@ -122,6 +128,27 @@ final class CalendarEventService
             }
             if (($filters['location_id'] ?? null) !== null) {
                 $theoryQuery->where('ts.location_id', $filters['location_id']);
+            }
+
+            if (! in_array('organization', $trainingAccess['scopes'], true)) {
+                $theoryQuery->where(function (Builder $scope) use ($trainingAccess): void {
+                    $hasClause = false;
+                    if ($trainingAccess['staff_profile_id'] !== null && in_array('own', $trainingAccess['scopes'], true)) {
+                        $scope->where('ts.instructor_id', $trainingAccess['staff_profile_id']);
+                        $hasClause = true;
+                    }
+                    if ($trainingAccess['assigned_student_ids'] !== [] && in_array('assigned_students', $trainingAccess['scopes'], true)) {
+                        if ($hasClause) {
+                            $scope->orWhereIn('c.student_id', $trainingAccess['assigned_student_ids']);
+                        } else {
+                            $scope->whereIn('c.student_id', $trainingAccess['assigned_student_ids']);
+                        }
+                        $hasClause = true;
+                    }
+                    if (! $hasClause) {
+                        $scope->whereRaw('1 = 0');
+                    }
+                });
             }
 
             if (! $visibility['unrestricted']) {
