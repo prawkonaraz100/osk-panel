@@ -59,6 +59,14 @@ function localInput(value: string): string {
 function iso(value: string): string | null {
   return zonedInstant(value, props.organizationTimezone)
 }
+
+function conflictCountLabel(count: number): string {
+  if (count === 1) return 'wykryto 1 konflikt'
+  const lastTwo = count % 100
+  const last = count % 10
+  if (last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14)) return `wykryto ${count} konflikty`
+  return `wykryto ${count} konfliktów`
+}
 function message(caught: unknown): string {
   if (caught instanceof ApiError) {
     if (caught.status === 409 || caught.status === 412 || caught.status === 428) return 'Grafik lub wersja jazdy zmieniły się. Odśwież dane i sprawdź dostępność zasobów.'
@@ -359,13 +367,15 @@ onMounted(refresh)
         </label>
         <section
           class="reschedule-preflight"
+          role="region"
+          aria-label="Wynik kontroli konfliktów"
           aria-live="polite"
+          aria-atomic="true"
           data-testid="reschedule-preflight"
         >
           <strong>Kontrola konfliktów przed zapisem</strong>
           <p
             v-if="preview.state === 'loading'"
-            role="status"
           >
             Sprawdzanie kursanta, instruktora i zasobów…
           </p>
@@ -380,13 +390,12 @@ onMounted(refresh)
           </p>
           <p
             v-else-if="preview.state === 'available'"
-            role="status"
           >
             Brak wykrytych konfliktów dla wybranego terminu.
           </p>
           <template v-if="preview.conflicts.length">
             <p role="alert">
-              Nie można zapisać tej zmiany — wykryto {{ preview.conflicts.length }} konfliktów:
+              Nie można zapisać tej zmiany — {{ conflictCountLabel(preview.conflicts.length) }}:
             </p>
             <ul>
               <li
