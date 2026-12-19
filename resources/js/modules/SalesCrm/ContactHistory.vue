@@ -135,7 +135,13 @@ function operator(row: Entry) {
         v-if="draft && editable"
         @submit.prevent="save"
       >
-        <p v-if="draftError" role="alert" class="notice error">{{ draftError }}</p>
+        <p
+          v-if="draftError"
+          role="alert"
+          class="notice error"
+        >
+          {{ draftError }}
+        </p>
         <fieldset :disabled="busy">
           <legend>{{ draft.previous ? 'Korekta wpisu ' + draft.previous.slice(-8) : 'Nowy wpis' }}</legend>
           <label>Czas zdarzenia
@@ -143,8 +149,8 @@ function operator(row: Entry) {
               v-model="draft.occurred"
               type="datetime-local"
               step="1"
-              @input="draftError = ''"
               required
+              @input="draftError = ''"
             >
           </label>
           <label>Kanał zdarzenia
