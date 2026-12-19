@@ -98,6 +98,10 @@ final class CalendarEventService
                     $join->on('c.id', '=', 'ts.course_enrollment_id')
                         ->on('c.organization_id', '=', 'ts.organization_id');
                 })
+                ->leftJoin('training_session_calendar_details as d', function ($join): void {
+                    $join->on('d.training_session_id', '=', 'ts.id')
+                        ->on('d.organization_id', '=', 'ts.organization_id');
+                })
                 ->where('ts.organization_id', $organizationId)
                 ->where('ts.session_type', 'theory');
 
@@ -152,7 +156,7 @@ final class CalendarEventService
             foreach ($theoryQuery
                 ->select([
                     'ts.id', 'ts.course_enrollment_id', 'c.student_id', 'ts.instructor_id',
-                    'ts.vehicle_id', 'ts.location_id', 'ts.display_name', 'ts.custom_meeting_place',
+                    'ts.vehicle_id', 'ts.location_id', 'd.display_name', 'd.custom_meeting_place',
                     'ts.starts_at', 'ts.ends_at', 'ts.status', 'ts.version',
                 ])
                 ->orderBy('ts.starts_at')
