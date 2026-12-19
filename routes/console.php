@@ -2,6 +2,7 @@
 
 use App\Modules\CalendarTraining\LearnerBookingReminderService;
 use App\Modules\StudentFinance\FinanceReminderService;
+use App\Modules\UploadsAssets\UploadReservationCleanupService;
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationExecutionJournal;
 use App\Support\Migrations\MigrationPlan;
@@ -2244,10 +2245,9 @@ Artisan::command(
     }
 )->purpose('Run one registered Stage-5 organization expenses extension phase under exact identities and the shared migration lock.');
 
-
 Artisan::command(
     'uploads:reservations:expire {--limit=100 : Maximum expired reservations to process (1-500)}',
-    function (\App\Modules\UploadsAssets\UploadReservationCleanupService $cleanup): int {
+    function (UploadReservationCleanupService $cleanup): int {
         $rawLimit = $this->option('limit');
         $limit = filter_var($rawLimit, FILTER_VALIDATE_INT);
         if (! is_int($limit) || $limit < 1 || $limit > 500) {
