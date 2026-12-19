@@ -907,7 +907,10 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
     await expect(list.getByTestId('sales-applied-filter-count')).toHaveText('Zastosowane filtry: ' + (status ? 2 : 1))
     await expect(search).toHaveValue('Inna')
   }
+  const newLeadsResponse = responseFor(page, '/api/v1/sales/leads')
   await list.getByRole('button', { name: 'Pokaż nowe leady' }).click()
+  const newLeadsResult = await newLeadsResponse
+  expect(newLeadsResult.status()).toBe(200)
   const chips = list.getByRole('group', { name: 'Aktywne filtry' })
   const removeStage = chips.getByRole('button', { name: 'Usuń filtr: Etap: Nowy' })
   await expect(removeStage).toBeVisible()
