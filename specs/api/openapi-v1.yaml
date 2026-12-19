@@ -81,6 +81,7 @@ paths:
   /sales/leads/{leadId}/privacy-holds: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1privacy-holds' }
   /sales/leads/{leadId}/privacy-holds/{holdId}/release: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1privacy-holds~1{holdId}~1release' }
   /sales/leads/{leadId}/anonymize: { $ref: './paths/sales-crm-privacy.yaml#/paths/~1sales~1leads~1{leadId}~1anonymize' }
+  /sales/student-attention-queue: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1student-attention-queue' }
   /sales/report: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1report' }
   /sales/members: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1members' }
   /private-views/{area}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1private-views~1{area}' }
