@@ -2232,9 +2232,23 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             data-testid="lead-privacy-hold-panel"
           >
             <h3>Wstrzymanie retencji</h3>
-            <p>Aktywne wstrzymanie blokuje anonimizację tego leada. Powód i historia są dostępne wyłącznie dla uprawnionych osób w tej organizacji.</p>
-            <p v-if="privacyHoldLoading" role="status">Ładowanie wstrzymań…</p>
-            <p v-if="privacyHoldError" role="alert" class="notice error">{{ privacyHoldError }}</p>
+            <p>
+              Aktywne wstrzymanie blokuje anonimizację tego leada. Powód i historia są dostępne wyłącznie
+              dla uprawnionych osób w tej organizacji.
+            </p>
+            <p
+              v-if="privacyHoldLoading"
+              role="status"
+            >
+              Ładowanie wstrzymań…
+            </p>
+            <p
+              v-if="privacyHoldError"
+              role="alert"
+              class="notice error"
+            >
+              {{ privacyHoldError }}
+            </p>
             <button
               v-if="privacyHoldError"
               type="button"
@@ -2245,8 +2259,12 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Ponów odczyt wstrzymania
             </button>
             <template v-if="privacyHolds.active">
-              <p role="status" data-testid="active-privacy-hold">
-                Aktywne: {{ privacyHolds.active.hold_code }} · {{ privacyHolds.active.reason }} · {{ formatDateTime(privacyHolds.active.created_at) }}
+              <p
+                role="status"
+                data-testid="active-privacy-hold"
+              >
+                Aktywne: {{ privacyHolds.active.hold_code }} · {{ privacyHolds.active.reason }} ·
+                {{ formatDateTime(privacyHolds.active.created_at) }}
               </p>
               <button
                 type="button"
@@ -2257,10 +2275,17 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 Zwolnij wstrzymanie
               </button>
             </template>
-            <form v-else class="sales-fields" @submit.prevent="createPrivacyHold">
+            <form
+              v-else
+              class="sales-fields"
+              @submit.prevent="createPrivacyHold"
+            >
               <label>
                 Rodzaj wstrzymania
-                <select v-model="privacyHoldCode" :disabled="busy || privacyHoldLoading">
+                <select
+                  v-model="privacyHoldCode"
+                  :disabled="busy || privacyHoldLoading"
+                >
                   <option value="legal_hold">Wstrzymanie prawne</option>
                   <option value="dispute">Spór</option>
                   <option value="investigation">Postępowanie wyjaśniające</option>
@@ -2269,14 +2294,26 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               </label>
               <label>
                 Powód wstrzymania
-                <input v-model="privacyHoldReason" maxlength="500" required :disabled="busy || privacyHoldLoading">
+                <input
+                  v-model="privacyHoldReason"
+                  maxlength="500"
+                  required
+                  :disabled="busy || privacyHoldLoading"
+                >
               </label>
-              <button type="submit" class="button ghost" :disabled="busy || privacyHoldLoading || !privacyHoldReason.trim()">
+              <button
+                type="submit"
+                class="button ghost"
+                :disabled="busy || privacyHoldLoading || !privacyHoldReason.trim()"
+              >
                 Wstrzymaj anonimizację
               </button>
             </form>
             <ol v-if="privacyHolds.history.length">
-              <li v-for="event in privacyHolds.history" :key="event.id">
+              <li
+                v-for="event in privacyHolds.history"
+                :key="event.id"
+              >
                 {{ event.event_type === 'created' ? 'Utworzono wstrzymanie' : 'Zwolniono wstrzymanie' }}
                 · {{ event.hold_code }} · {{ event.reason_code }} · {{ formatDateTime(event.occurred_at) }}
               </li>
