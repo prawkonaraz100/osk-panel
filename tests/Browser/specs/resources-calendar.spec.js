@@ -498,10 +498,12 @@ test('planned formal lesson is visible once on initial dashboard and full calend
   const dashboard = await getJson(page, '/api/v1/dashboard')
   expect(dashboard.calendar.period_start).toBe(before.calendar.period_start)
   expect(dashboard.calendar.period_end).toBe(before.calendar.period_end)
-  expect(dashboard.calendar.events.filter(item => item.id === lesson.id)).toEqual([{
-    id: lesson.id, name: lesson.name, event_type: lesson.event_type,
-    starts_at: lesson.starts_at, ends_at: lesson.ends_at, status: 'planned',
-  }])
+  const dashboardEvent = dashboard.calendar.events.find(item => item.id === lesson.id)
+  expect(dashboardEvent).toMatchObject({
+    id: lesson.id, name: lesson.name, event_type: lesson.event_type, status: 'planned',
+  })
+  expect(Date.parse(dashboardEvent.starts_at)).toBe(Date.parse(lesson.starts_at))
+  expect(Date.parse(dashboardEvent.ends_at)).toBe(Date.parse(lesson.ends_at))
   await page.getByRole('button', { name: 'Dzisiaj', exact: true }).click()
   await expect(event).toHaveCount(1)
   await page.reload()
@@ -3915,8 +3917,6 @@ test('shared calendar displays individual theory sessions with course-scoped stu
     course_enrollment_id: fixture.courseId,
     event_type: 'individual_theory_session',
     name: 'Sesja teorii',
-    starts_at: session.starts_at,
-    ends_at: session.ends_at,
     student_id: fixture.studentId,
     instructor_id: fixture.instructor.id,
     vehicle_id: null,
@@ -3924,6 +3924,10 @@ test('shared calendar displays individual theory sessions with course-scoped stu
     status: 'planned',
     version: 1,
   })
+  expect(events[0].starts_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  expect(events[0].ends_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
+  expect(Date.parse(events[0].starts_at)).toBe(Date.parse(session.starts_at))
+  expect(Date.parse(events[0].ends_at)).toBe(Date.parse(session.ends_at))
 
   await page.reload()
   const chip = page.locator('.calendar-chip.theory').filter({ hasText: 'Sesja teorii' })
@@ -4783,8 +4787,8 @@ test.describe('A17 remaining operator projections use the organization timezone'
     expect(events[0]).toMatchObject({
       id: group.id,
       event_type: 'group_theory_session',
-      starts_at: '2026-09-15 17:00:00+00',
-      ends_at: '2026-09-15 18:00:00+00',
+      starts_at: '2026-09-15T17:00:00+00:00',
+      ends_at: '2026-09-15T18:00:00+00:00',
     })
     expect(events[0]).not.toHaveProperty('participants')
 
@@ -5477,7 +5481,7 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
   function expectRfc3339Instants(actualValues, expectedValues) {
     expect(actualValues).toHaveLength(expectedValues.length)
     const actualInstants = actualValues.map(value => {
-      expect(value).toMatch(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/)
+      expect(value).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/)
       const instant = Date.parse(value)
       expect(Number.isFinite(instant)).toBe(true)
       return instant
