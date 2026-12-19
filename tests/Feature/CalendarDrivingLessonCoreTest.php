@@ -691,6 +691,34 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $this->assertSame(1, DB::table('training_sessions')->where('status', 'planned')->count());
     }
 
+    public function test_bulk_day_copy_requires_explicit_training_session_create_permission(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('membership_permissions')
+            ->where('membership_id', $fixture['actor']['membership_id'])
+            ->where('permission_code', 'training_sessions.create')
+            ->delete();
+        DB::table('membership_permission_scopes')
+            ->where('membership_id', $fixture['actor']['membership_id'])
+            ->where('permission_code', 'training_sessions.create')
+            ->delete();
+
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-copy', [
+                'lessons' => [[
+                    'course_enrollment_id' => $fixture['course']['id'],
+                    'starts_at' => '2026-09-11T12:00:00+02:00',
+                    'ends_at' => '2026-09-11T13:00:00+02:00',
+                    'instructor_id' => $fixture['instructor']['id'],
+                ]],
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(0, DB::table('training_sessions')->count());
+        $this->assertSame(0, DB::table('calendar_resource_claims')->count());
+    }
+
     private function fixture(): array
     {
         $actor = FoundationSchema::actor();
