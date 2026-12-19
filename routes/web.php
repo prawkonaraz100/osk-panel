@@ -77,6 +77,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/sales/leads/{leadId}/privacy-holds/{holdId}/release', [SalesLeadPrivacyController::class, 'releaseHold'])->whereUuid('leadId')->whereUuid('holdId');
     Route::post('/sales/leads/{leadId}/anonymize', [SalesLeadPrivacyController::class, 'anonymize'])->whereUuid('leadId');
     Route::get('/sales/report', [SalesLeadController::class, 'report']);
+    Route::get('/sales/student-attention-queue', [SalesLeadController::class, 'studentAttentionQueue']);
     Route::get('/sales/members', [SalesLeadController::class, 'members']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
