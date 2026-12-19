@@ -168,7 +168,7 @@ operations:
     - { id: calendar.instructor_absences.get, method: GET, path: '/instructors/{instructorId}/absences' }
     - { id: calendar.instructor_absences.resolve, method: POST, path: '/instructors/{instructorId}/absences/resolve' }
     - { id: calendar.driving_lessons.preflight, method: POST, path: /calendar/driving-lessons/preflight }
-    - { id: calendar.driving_lessons.reschedule_preflight, method: POST, path: /calendar/driving-lessons/{sessionId}/reschedule-preflight }
+    - { id: calendar.driving_lessons.reschedule_preflight, method: POST, path: '/calendar/driving-lessons/{sessionId}/reschedule-preflight' }
     - { id: calendar.driving_lessons.create, method: POST, path: /calendar/driving-lessons }
     - { id: calendar.driving_lessons.bulk_copy, method: POST, path: /calendar/driving-lessons/bulk-copy }
     - { id: calendar.driving_lessons.create_series, method: POST, path: /calendar/driving-lessons/series }
