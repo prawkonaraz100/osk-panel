@@ -400,6 +400,57 @@ paths:
                         starts_at: { type: string, format: date-time }
                         ends_at: { type: string, format: date-time }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lessons/bulk-copy:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonsBulkCopy
+      x-requirement-id: calendar.driving_lessons.bulk_copy
+      x-permission: training_sessions.create
+      description: Creates a complete copied instructor day as new planned practical TrainingSessions in one transaction. Each course, instructor, vehicle, location, document rule and shared resource claim is revalidated by the canonical training-session create command. Any failure rolls back every new lesson. Attendance, completion, training-hour ledger, lifecycle and audit history are never copied. Explicit permission is required; default-deny.
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lessons]
+              properties:
+                lessons:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [course_enrollment_id, starts_at, ends_at, instructor_id]
+                    properties:
+                      course_enrollment_id: { type: string, format: uuid }
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                      instructor_id: { type: string, format: uuid }
+                      vehicle_id: { type: [string, 'null'], format: uuid }
+                      location_id: { type: [string, 'null'], format: uuid }
+                      display_name: { type: [string, 'null'], maxLength: 255 }
+                      custom_meeting_place: { type: [string, 'null'], maxLength: 255 }
+      responses:
+        '201':
+          description: All copied lessons created atomically, or no schedule mutation on any validation/conflict failure
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, created]
+                properties:
+                  count: { type: integer, minimum: 1, maximum: 50 }
+                  created:
+                    type: array
+                    minItems: 1
+                    maxItems: 50
+                    items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons:
     post:
       tags: [Calendar, Training]
