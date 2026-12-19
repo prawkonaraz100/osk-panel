@@ -28,13 +28,13 @@ type Meta = {
 }
 const props = defineProps<{ revision: number }>()
 const emit = defineEmits<{ open: [item: { studentId: string; courseId: string }] }>()
+type Result = { data: AttentionItem[]; meta: Meta }
 const items = ref<AttentionItem[]>([])
 const meta = ref<Meta | null>(null)
 const page = ref(1)
 const filter = ref<'all' | 'no_progress' | 'documents'>('all')
 const loading = ref(false)
 const error = ref('')
-const refreshedAt = ref('')
 const visibleItems = computed(() => items.value.filter(item => {
   if (filter.value === 'no_progress') return item.no_credited_training_minutes
   if (filter.value === 'documents') return item.document_issues.length > 0
@@ -54,10 +54,9 @@ async function refresh(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const result = await api<AttentionItem[]>('/api/v1/sales/student-attention-queue?page=' + page.value + '&per_page=50')
-    items.value = result.data
-    meta.value = (result as unknown as { meta: Meta }).meta
-    refreshedAt.value = new Date().toISOString()
+    const result = await api<Result>('/api/v1/sales/student-attention-queue?page=' + page.value + '&per_page=50')
+    items.value = result.data.data
+    meta.value = result.data.meta
   } catch (caught) {
     error.value = errorMessage(caught)
   } finally {
