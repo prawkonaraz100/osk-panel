@@ -61,6 +61,10 @@ final class CalendarDrivingLessonService
         return $this->training->preflight($sessionId, $input['course_enrollment_id'], $input);
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     public function preflightUpdate(string $sessionId, string $trainingSessionId, array $input): array
     {
         return $this->training->preflightUpdate($sessionId, $trainingSessionId, $input);

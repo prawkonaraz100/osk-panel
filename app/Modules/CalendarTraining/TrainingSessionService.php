@@ -88,6 +88,10 @@ final class TrainingSessionService
         ];
     }
 
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
     public function preflightUpdate(string $sessionId, string $trainingSessionId, array $input): array
     {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
