@@ -6,10 +6,10 @@ Dotychczasowe testy eksportu i subskrypcji ICS potwierdzały redakcję danych i 
 
 ## Dowód
 
-Chromium działa w `Pacific/Auckland`, a syntetyczna organizacja w `America/Los_Angeles`. Przy `2026-09-15T17:00:00Z`:
-- data urządzenia to 16.09.2026, data OSK to 15.09.2026;
-- domyślny eksport miesiąca obejmuje 01–30.09 według kalendarza OSK;
-- jazda 10:00–11:00 czasu OSK pozostaje w ICS jako `DTSTART:20260915T170000Z` i `DTEND:20260915T180000Z`;
+Chromium działa w `Pacific/Auckland`, a syntetyczna organizacja w `America/Los_Angeles`. Przy `2026-12-19T17:00:00Z`:
+- data urządzenia to 16.09.2026, data OSK to 19.12.2026;
+- domyślny eksport miesiąca obejmuje 01–31.12 według kalendarza OSK;
+- jazda 10:00–11:00 czasu OSK pozostaje w ICS jako `DTSTART:20261220T070000Z` i `DTEND:20261220T080000Z`;
 - prywatny kanał instruktora zachowuje te same instants UTC;
 - oba pliki zawierają zredagowany opis, nie prywatną nazwę jazdy.
 
