@@ -63,17 +63,19 @@ function changeFilter(next: typeof filter.value): void {
   if (filter.value === next) return
   page.value = 1
   filter.value = next
-  void refresh()
 }
 function open(item: AttentionItem): void {
   emit('open', { studentId: item.student_id, courseId: item.course_id })
 }
 onMounted(refresh)
 watch(() => props.revision, () => {
-  page.value = 1
-  refresh()
+  if (page.value === 1) {
+    void refresh()
+  } else {
+    page.value = 1
+  }
 })
-watch(page, refresh)
+watch([page, filter], refresh)
 </script>
 
 <template>
@@ -100,7 +102,11 @@ watch(page, refresh)
         Odśwież
       </button>
     </header>
-    <div class="attention-filters" role="group" aria-label="Filtr spraw kursantów">
+    <div
+      class="attention-filters"
+      role="group"
+      aria-label="Filtr spraw kursantów"
+    >
       <button
         type="button"
         :aria-pressed="filter === 'all'"
@@ -142,15 +148,23 @@ watch(page, refresh)
     >
       Brak spraw w wybranym widoku.
     </p>
-    <ul v-else class="attention-list">
+    <ul
+      v-else
+      class="attention-list"
+    >
       <li
         v-for="item in visibleItems"
         :key="item.course_id"
       >
         <div class="attention-main">
           <strong>{{ item.student_name }}</strong>
-          <span>Kategoria {{ item.category_code }} · etap: {{ item.training_stage }}</span>
-          <span v-if="item.no_credited_training_minutes" class="attention-reason">
+          <span>
+            Kategoria {{ item.category_code }} · etap: {{ item.training_stage }}
+          </span>
+          <span
+            v-if="item.no_credited_training_minutes"
+            class="attention-reason"
+          >
             Brak zaliczonych godzin szkolenia
           </span>
           <span
@@ -161,7 +175,10 @@ watch(page, refresh)
             {{ documentLabels[issue.document_type] }}:
             {{ issue.state === 'missing' ? 'brak dokumentu' : 'wymaga odświeżenia' }}
           </span>
-          <span v-if="item.documents_check_unavailable" class="attention-warning">
+          <span
+            v-if="item.documents_check_unavailable"
+            class="attention-warning"
+          >
             Nie udało się ocenić świeżości dokumentów — sprawdź ręcznie.
           </span>
         </div>
@@ -174,8 +191,13 @@ watch(page, refresh)
         </button>
       </li>
     </ul>
-    <footer v-if="meta && meta.last_page > 1" class="attention-pagination">
-      <span>Strona {{ meta.page }} z {{ meta.last_page }}</span>
+    <footer
+      v-if="meta && meta.last_page > 1"
+      class="attention-pagination"
+    >
+      <span>
+        Strona {{ meta.page }} z {{ meta.last_page }}
+      </span>
       <button
         class="button ghost"
         type="button"
@@ -193,7 +215,10 @@ watch(page, refresh)
         Następna
       </button>
     </footer>
-    <p v-if="meta?.documents_check_unavailable" class="attention-warning">
+    <p
+      v-if="meta?.documents_check_unavailable"
+      class="attention-warning"
+    >
       Nie można było ocenić świeżości dokumentów dla {{ meta.documents_check_unavailable }} kursów. Nie są one automatycznie oznaczane jako zaległe.
     </p>
   </section>
