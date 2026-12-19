@@ -650,6 +650,47 @@ final class CalendarDrivingLessonCoreTest extends TestCase
      *   course:array<string,mixed>
      * }
      */
+    public function test_bulk_day_copy_rolls_back_every_new_lesson_when_any_target_conflicts(): void
+    {
+        $fixture = $this->fixture();
+        app(CalendarDrivingLessonService::class)->create(
+            $fixture['actor']['session_id'],
+            [
+                'course_enrollment_id' => $fixture['course']['id'],
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+            ],
+            (string) Str::uuid7(),
+        );
+        $beforeSessions = DB::table('training_sessions')->count();
+        $beforeClaims = DB::table('calendar_resource_claims')->count();
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-copy', [
+                'lessons' => [
+                    [
+                        'course_enrollment_id' => $fixture['course']['id'],
+                        'starts_at' => '2026-09-11T12:00:00+02:00',
+                        'ends_at' => '2026-09-11T13:00:00+02:00',
+                        'instructor_id' => $fixture['instructor']['id'],
+                    ],
+                    [
+                        'course_enrollment_id' => $fixture['course']['id'],
+                        'starts_at' => '2026-09-11T10:30:00+02:00',
+                        'ends_at' => '2026-09-11T11:30:00+02:00',
+                        'instructor_id' => $fixture['instructor']['id'],
+                    ],
+                ],
+            ]);
+
+        $response->assertStatus(409);
+        $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
+        $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
+        $this->assertSame(1, DB::table('training_sessions')->where('status', 'planned')->count());
+    }
+
     private function fixture(): array
     {
         $actor = FoundationSchema::actor();
