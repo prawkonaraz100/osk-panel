@@ -322,6 +322,8 @@ test('dashboard demo regression: form events and formal lesson on the third at 1
   })
   expect(timezoneUpdate.status()).toBe(200)
   expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
+  const calendarContext = await getJson(page, '/api/v1/calendar/context')
+  expect(calendarContext.timezone).toBe('Europe/Warsaw')
   const before = await getJson(page, '/api/v1/dashboard')
   // Keep the third day of the server's current month for reproducible future reruns.
   // In December 2026 this reproduces the reported date exactly.
