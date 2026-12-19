@@ -1724,7 +1724,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
 
 test('office records contact, completes a task and opens the converted student profile', async ({ page }) => {
   const owner = await registerOwner(page)
-  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-student-attention'], { cwd: root, env: process.env })
   const vehicle = await prepareOfficeVehicle(page)
   await page.goto('/pracownicy')
   await page.getByRole('button', { name: 'Dodaj pracownika' }).click()
@@ -2027,6 +2027,15 @@ test('office records contact, completes a task and opens the converted student p
   await expect(generator.getByLabel('Aktywny kurs')).toHaveValue(course.id)
   expect(scheduleWrites).toEqual([])
 
+  await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  const studentAttention = page.getByTestId('student-attention-queue')
+  await expect(studentAttention).toBeVisible()
+  await studentAttention.getByRole('button', { name: 'Brak zaliczonych godzin' }).click()
+  await expect(studentAttention).toContainText('Brak zaliczonych godzin szkolenia')
+  const openNoProgressCourse = studentAttention.getByRole('button', { name: 'Otwórz kurs' }).first()
+  await openNoProgressCourse.click()
+  await expect(page).toHaveURL(new RegExp('/kursanci/' + studentId + '\\?progress_course=' + secondCourse.id))
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })
