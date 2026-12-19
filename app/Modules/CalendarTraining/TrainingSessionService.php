@@ -593,7 +593,7 @@ final class TrainingSessionService
         string $requestId,
         ?string $expectedTag,
     ): array {
-        if (! in_array($status, ['present', 'absent'], true)) {
+        if (in_array($status, ['present', 'absent'], true) === false) {
             throw ResourceDomainException::rule('Attendance status must be present or absent.');
         }
 
@@ -708,7 +708,7 @@ final class TrainingSessionService
             if ($attendance === null || $attendance->confirmed_at === null || $attendance->confirmed_by_user_id === null) {
                 throw ResourceDomainException::conflict('Verified attendance is required before completion.');
             }
-            if (! in_array((string) $attendance->status, ['present', 'absent'], true)) {
+            if (in_array((string) $attendance->status, ['present', 'absent'], true) === false) {
                 throw ResourceDomainException::conflict('Attendance status is invalid.');
             }
 
@@ -893,7 +893,7 @@ final class TrainingSessionService
         string $requestId,
         ?string $expectedCourseTag,
     ): array {
-        if (! in_array($trainingPart, ['theory', 'practical'], true)) {
+        if (in_array($trainingPart, ['theory', 'practical'], true) === false) {
             throw ResourceDomainException::rule('Training part must be theory or practical.');
         }
         if ($minutes === 0) {
@@ -1078,7 +1078,7 @@ final class TrainingSessionService
 
     private function sessionType(string $value): string
     {
-        if (! in_array($value, ['theory', 'practical'], true)) {
+        if (in_array($value, ['theory', 'practical'], true) === false) {
             throw ResourceDomainException::rule('TrainingSession type must be theory or practical.');
         }
 
@@ -1146,7 +1146,7 @@ final class TrainingSessionService
         }
         $normalized = trim(trim($expectedTag), '"');
         $normalized = str_starts_with($normalized, 'v') ? substr($normalized, 1) : $normalized;
-        if (! ctype_digit($normalized) || (int) $normalized !== (int) $row->version) {
+        if (ctype_digit($normalized) === false || (int) $normalized !== (int) $row->version) {
             throw ResourceDomainException::conflict('TrainingSession changed since it was loaded.');
         }
     }
