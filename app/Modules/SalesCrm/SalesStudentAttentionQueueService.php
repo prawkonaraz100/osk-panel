@@ -96,6 +96,7 @@ final class SalesStudentAttentionQueueService
             foreach ($documentStates as $documentType => $state) {
                 if ($state === 'unavailable') {
                     $hasUnavailableDocument = true;
+
                     continue;
                 }
                 if (in_array($state, ['missing', 'regeneration_required'], true)) {
