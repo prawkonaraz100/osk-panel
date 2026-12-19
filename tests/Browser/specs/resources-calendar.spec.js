@@ -5124,6 +5124,7 @@ test.describe('A17 weekly time grid uses OSK civil days outside the organization
   test.use({ timezoneId: 'Pacific/Auckland' })
 
   test('seven day timelines keep lesson placement and free-slot creation on the Los Angeles local day', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
     const fixture = await calendarFixture(page, 'a17-week-timeline-timezone')
     const settings = await getJson(page, '/api/v1/organization/settings')
     const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
@@ -5169,7 +5170,7 @@ test.describe('A17 weekly time grid uses OSK civil days outside the organization
     await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
     await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
     await dialog.getByRole('button', { name: 'Anuluj' }).click()
-    expect(watchProviderCalls(page)).toEqual([])
+    expect(providerCalls).toEqual([])
     console.log('CALENDAR_A17_WEEK_TIMELINE_TIMEZONE_PASS: seven-day timeline and free-slot editor preserve Los Angeles local civil date and wall time in an Auckland browser')
   })
 })
