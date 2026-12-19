@@ -309,6 +309,19 @@ test('calendar creates a complete weekly series of practical driving lessons fro
 test('dashboard demo regression: form events and formal lesson on the third at 16:00 survive reload and Today once', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   await registerOwner(page, 'dashboard-demo-december')
+  const organizationSettings = await getJson(page, '/api/v1/organization/settings')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'If-Match': '"v' + organizationSettings.version + '"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { timezone: 'Europe/Warsaw' },
+  })
+  expect(timezoneUpdate.status()).toBe(200)
+  expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
   const before = await getJson(page, '/api/v1/dashboard')
   // Keep the third day of the server's current month for reproducible future reruns.
   // In December 2026 this reproduces the reported date exactly.
