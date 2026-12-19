@@ -17,7 +17,8 @@ final class TrainingSessionService
     ) {}
 
     /** @return list<array<string,mixed>> */
-    public function listForCourse(string $sessionId, string $courseId): array {
+    public function listForCourse(string $sessionId, string $courseId): array
+    {
         $access = $this->scopeAuthorizer->courseListAccess($sessionId, 'training_sessions.view', $courseId);
         $query = DB::table('training_sessions')
             ->where('organization_id', $access['membership']['organization_id'])
@@ -39,7 +40,8 @@ final class TrainingSessionService
      * @param  array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
      * @return array{available:bool,blocked:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,document_checks:array{blocked:bool,blockers:list<array{resource:string,document_type:string,valid_until:string,message:string}>,warnings:list<array{resource:string,document_type:string,valid_until:string,message:string}>},checked_at:string,duration_minutes:int}
      */
-    public function preflight(string $sessionId, string $courseId, array $input): array {
+    public function preflight(string $sessionId, string $courseId, array $input): array
+    {
         $membership = $this->scopeAuthorizer->requireCourseForCreate(
             $sessionId,
             'training_sessions.create',
@@ -261,7 +263,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    public function get(string $sessionId, string $trainingSessionId): array {
+    public function get(string $sessionId, string $trainingSessionId): array
+    {
         $actor = $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.view', $trainingSessionId);
         $row = DB::table('training_sessions')
             ->where('organization_id', $actor['organization_id'])
@@ -278,7 +281,8 @@ final class TrainingSessionService
      * @param  array{session_type:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string,custom_meeting_place?:?string}  $input
      * @return array<string,mixed>
      */
-    public function create(string $sessionId, string $courseId, array $input, string $requestId): array {
+    public function create(string $sessionId, string $courseId, array $input, string $requestId): array
+    {
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
 
         return DB::transaction(function () use ($sessionId, $snapshot, $courseId, $input, $requestId): array {
@@ -490,7 +494,8 @@ final class TrainingSessionService
      * @param  list<array{training_session_id:string,version:int,attendance_status:string}>  $updates
      * @return array{completed:list<array<string,mixed>>,count:int}
      */
-    public function bulkComplete(string $sessionId, array $updates, string $requestId): array {
+    public function bulkComplete(string $sessionId, array $updates, string $requestId): array
+    {
         if (count($updates) < 2 || count($updates) > 20) {
             throw ResourceDomainException::rule('Bulk completion requires between 2 and 20 practical lessons.');
         }
@@ -669,7 +674,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    public function complete(string $sessionId, string $trainingSessionId, string $requestId, ?string $expectedTag = null): array {
+    public function complete(string $sessionId, string $trainingSessionId, string $requestId, ?string $expectedTag = null): array
+    {
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
         $locator = DB::table('training_sessions')
             ->where('organization_id', $snapshot['organization_id'])
@@ -765,7 +771,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    public function cancel(string $sessionId, string $trainingSessionId, string $reason, string $requestId): array {
+    public function cancel(string $sessionId, string $trainingSessionId, string $reason, string $requestId): array
+    {
         $reason = trim($reason);
         if ($reason === '') {
             throw ResourceDomainException::rule('Cancellation reason is required.');
@@ -826,7 +833,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    public function hours(string $sessionId, string $courseId): array {
+    public function hours(string $sessionId, string $courseId): array
+    {
         $actor = $this->scopeAuthorizer->requireCourseProjectionTarget($sessionId, 'training_sessions.view', $courseId);
         $course = DB::table('course_enrollments')
             ->where('organization_id', $actor['organization_id'])
@@ -1015,15 +1023,18 @@ final class TrainingSessionService
     }
 
     /** @param array<string,mixed> $session */
-    public function etag(array $session): string {
+    public function etag(array $session): string
+    {
         return '"v'.(int) $session['version'].'"';
     }
 
-    public function courseEtag(int $version): string {
+    public function courseEtag(int $version): string
+    {
         return '"v'.$version.'"';
     }
 
-    private function lockedCourse(string $organizationId, string $courseId): \stdClass {
+    private function lockedCourse(string $organizationId, string $courseId): \stdClass
+    {
         $row = DB::table('course_enrollments')
             ->where('organization_id', $organizationId)
             ->where('id', $courseId)
@@ -1036,7 +1047,8 @@ final class TrainingSessionService
         return $row;
     }
 
-    private function lockedSession(string $organizationId, string $trainingSessionId): \stdClass {
+    private function lockedSession(string $organizationId, string $trainingSessionId): \stdClass
+    {
         $row = DB::table('training_sessions')
             ->where('organization_id', $organizationId)
             ->where('id', $trainingSessionId)
@@ -1049,19 +1061,22 @@ final class TrainingSessionService
         return $row;
     }
 
-    private function assertCourseActive(\stdClass $course): void {
+    private function assertCourseActive(\stdClass $course): void
+    {
         if ($this->courseLifecycleState($course) !== 'active') {
             throw ResourceDomainException::conflict('TrainingSession mutation requires an active CourseEnrollment.');
         }
     }
 
-    private function assertPlanned(\stdClass $session): void {
+    private function assertPlanned(\stdClass $session): void
+    {
         if ((string) $session->status !== 'planned') {
             throw ResourceDomainException::conflict('Only a planned TrainingSession may be changed by this command.');
         }
     }
 
-    private function sessionType(string $value): string {
+    private function sessionType(string $value): string
+    {
         if (in_array($value, ['theory', 'practical'], true) === false) {
             throw ResourceDomainException::rule('TrainingSession type must be theory or practical.');
         }
@@ -1070,7 +1085,8 @@ final class TrainingSessionService
     }
 
     /** @return array{0:string,1:string,2:int} */
-    private function interval(string $rawStart, string $rawEnd, bool $practical = false): array {
+    private function interval(string $rawStart, string $rawEnd, bool $practical = false): array
+    {
         try {
             $start = CarbonImmutable::parse($rawStart);
             $end = CarbonImmutable::parse($rawEnd);
@@ -1110,7 +1126,8 @@ final class TrainingSessionService
         }
     }
 
-    private function assertActiveTenantResource(string $table, string $organizationId, string $id, string $label): void {
+    private function assertActiveTenantResource(string $table, string $organizationId, string $id, string $label): void
+    {
         $exists = DB::table($table)
             ->where('organization_id', $organizationId)
             ->where('id', $id)
@@ -1121,7 +1138,8 @@ final class TrainingSessionService
         }
     }
 
-    private function assertSessionVersion(\stdClass $row, ?string $expectedTag): void {
+    private function assertSessionVersion(\stdClass $row, ?string $expectedTag): void
+    {
         if ($expectedTag === null || trim($expectedTag) === '') {
             throw new ResourceDomainException('PRECONDITION_REQUIRED', 428, 'If-Match with current TrainingSession version is required.');
         }
@@ -1132,7 +1150,8 @@ final class TrainingSessionService
         }
     }
 
-    private function assertCourseVersion(\stdClass $row, ?string $expectedTag): void {
+    private function assertCourseVersion(\stdClass $row, ?string $expectedTag): void
+    {
         if ($expectedTag === null || trim($expectedTag) === '') {
             throw new ResourceDomainException('PRECONDITION_REQUIRED', 428, 'If-Match with current CourseEnrollment version is required.');
         }
@@ -1143,7 +1162,8 @@ final class TrainingSessionService
         }
     }
 
-    private function sameInstant(string $left, string $right): bool {
+    private function sameInstant(string $left, string $right): bool
+    {
         try {
             return CarbonImmutable::parse($left)->equalTo(CarbonImmutable::parse($right));
         } catch (\Throwable) {
@@ -1165,7 +1185,8 @@ final class TrainingSessionService
         }
     }
 
-    private function calendarDetails(string $organizationId, string $trainingSessionId, bool $lock = false): ?\stdClass {
+    private function calendarDetails(string $organizationId, string $trainingSessionId, bool $lock = false): ?\stdClass
+    {
         $query = DB::table('training_session_calendar_details')
             ->where('organization_id', $organizationId)
             ->where('training_session_id', $trainingSessionId)
@@ -1214,7 +1235,8 @@ final class TrainingSessionService
             ]);
     }
 
-    private function nullableText(mixed $value): ?string {
+    private function nullableText(mixed $value): ?string
+    {
         if ($value === null) {
             return null;
         }
@@ -1223,7 +1245,8 @@ final class TrainingSessionService
         return $value === '' ? null : $value;
     }
 
-    private function nullableUuidValue(mixed $value): ?string {
+    private function nullableUuidValue(mixed $value): ?string
+    {
         if ($value === null) {
             return null;
         }
@@ -1232,7 +1255,8 @@ final class TrainingSessionService
         return $value === '' ? null : $value;
     }
 
-    private function courseLifecycleState(\stdClass $row): string {
+    private function courseLifecycleState(\stdClass $row): string
+    {
         if ($row->completed_at !== null) {
             return 'completed';
         }
@@ -1247,7 +1271,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    private function present(\stdClass $row): array {
+    private function present(\stdClass $row): array
+    {
         $details = $this->calendarDetails((string) $row->organization_id, (string) $row->id);
 
         return [
@@ -1273,7 +1298,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    private function presentAttendance(\stdClass $row, int $sessionVersion): array {
+    private function presentAttendance(\stdClass $row, int $sessionVersion): array
+    {
         return [
             'training_session_id' => (string) $row->training_session_id,
             'course_enrollment_id' => (string) $row->course_enrollment_id,
@@ -1286,7 +1312,8 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    private function presentLedgerEntry(\stdClass $row): array {
+    private function presentLedgerEntry(\stdClass $row): array
+    {
         return [
             'id' => (string) $row->id,
             'course_enrollment_id' => (string) $row->course_enrollment_id,
