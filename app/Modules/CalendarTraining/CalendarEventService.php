@@ -829,7 +829,7 @@ final class CalendarEventService
 
     private function formatApiDateTime(string $value): string
     {
-        return CarbonImmutable::parse($value)->utc()->toIso8601String();
+        return CarbonImmutable::parse($value)->toIso8601String();
     }
 
     /** @return array<string,mixed> */
