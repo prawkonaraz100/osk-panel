@@ -152,7 +152,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $id = $actor['membership_id'];
-        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.edit', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'training_sessions.create', 'exams.view'] as $permission) {
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.edit', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'training_sessions.create', 'exams.view', 'formal_documents.view'] as $permission) {
             FoundationSchema::grant($id, $permission, ['organization']);
         }
         $session = $actor['session_id'];
@@ -193,6 +193,17 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ->assertJsonPath('data.0.driving_category_code', 'B')
             ->json();
         $this->assertSame('unassigned', $dispatch['data'][0]['training_stage']);
+        $attention = $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue')
+            ->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.course_id', $course['id'])
+            ->assertJsonPath('data.0.student_id', $converted['converted_student_id'])
+            ->assertJsonPath('data.0.no_credited_training_minutes', true)
+            ->json();
+        $this->assertSame([], $attention['data'][0]['document_issues']);
+        FoundationSchema::grant($id, 'formal_documents.view', []);
+        $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue')->assertForbidden();
+        FoundationSchema::grant($id, 'formal_documents.view', ['organization']);
         $this->withSession($auth)->getJson('/api/v1/sales/leads?contact_queue=needs_schedule&queue_scope=mine')
             ->assertOk()->assertJsonPath('meta.total', 0);
         $url = '/api/v1/students?course_progress=true&category=B&contact_on=';
