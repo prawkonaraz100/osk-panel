@@ -199,3 +199,14 @@ Nie dodano endpointów, migracji, uprawnień, grantów ani automatycznej subskry
 
 
 Uzupełnienie PR #471: test wykrył, że eksport w widoku miesiąca brał początek/koniec 42-komórkowej siatki (w tym dni sąsiedniego miesiąca). `CalendarWorkspace.openExport()` używa teraz pierwszego i ostatniego dnia rzeczywistego miesiąca, a dla pozostałych widoków zachowuje zakres widocznego okresu OSK. Regresja jest przypięta asercjami domyślnego zakresu 01–31.12 i zdarzenia mieszczącego się w siedmiodniowym buforze wstecznym prywatnego kanału.
+
+
+## A17 — tygodniowa siatka czasu i tworzenie z wolnego slotu
+
+Test Chromium działa w `Pacific/Auckland`, a organizacja syntetyczna w `America/Los_Angeles`. Przy `2026-09-15T17:00:00Z` urządzenie jest już w środę 16 września, podczas gdy OSK nadal jest we wtorek 15 września. Tygodniowa siatka musi:
+- pokazać siedem dni cywilnych OSK i umieścić jazdę 10:00–11:00 wyłącznie w kolumnie 15 września;
+- zachować dokładne instants UTC 17:00–18:00;
+- otworzyć formularz z datą 15 września i godziną 11:00 po wybraniu wolnego slotu;
+- utrzymać lokalny zakres osi 00:00–23:30 i nie wywoływać dostawców zewnętrznych.
+
+To odrębna projekcja od miesięcznego, dziennego, mobilnego i zasobowego widoku kalendarza. Wykorzystuje istniejące API i istniejące uprawnienia. Nie dodaje automatycznego planowania, nowych grantów, endpointów, powiadomień ani publikacji terminów. A17 pozostaje otwarte do niezależnego odbioru operatora; A21 `BLOCKED_EXTERNAL_EVIDENCE`; CRM **NIE WYDAWAĆ**.
