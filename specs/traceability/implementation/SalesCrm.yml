@@ -800,3 +800,13 @@ changed_scope:
     ui: SalesCrmWorkspace current-page selection (maximum 50), task title, organization-local due time, active assignee, explicit confirmation, eligibility guard for closed leads and per-lead result summary
     acceptance_test: Chromium selects two of three visible leads, creates exactly two tasks with distinct idempotency keys, verifies the third lead remains untouched and confirms existing task reads
     status: IMPLEMENTED
+
+  - evidence: docs/476-crm-student-attention-queue.md + specs/screens/sales-crm-leads.yml#student_attention_queue + specs/api/paths/sales-crm-leads.yaml#/paths/~1sales~1student-attention-queue + resources/js/modules/SalesCrm/StudentAttentionQueue.vue + app/Modules/SalesCrm/SalesStudentAttentionQueueService.php
+    requirement: CRM office queue identifies active student courses with zero net credited training minutes and/or missing or stale formal training documents, and opens the canonical student/course profile in one action
+    domain_data: existing course_enrollments, students, training_hour_ledger_entries, formal_training_documents and canonical FormalTrainingDocumentService evidence projection; no new persisted data
+    api_use_case: GET /api/v1/sales/student-attention-queue?page=1&per_page=50&kind=all
+    permission: sales_leads.view plus the intersection of students.view, courses.view, training_sessions.view and formal_documents.view; default-deny and assigned-student scope intersection; no permission grants
+    ui: CRM contact queue workspace adds server-filtered views for all items, no credited hours and documents requiring preparation; each row opens the existing student course profile
+    semantics: no progress means net credited ledger minutes <= 0; missing/regeneration_required documents are actionable; unavailable document freshness is not classified as overdue; no formal document due-date field exists and no synthetic due date is invented
+    acceptance_test: SalesCrmLeadsApiCoreTest::test_office_search_and_follow_up_segments_after_conversion verifies no-progress course inclusion and default-deny without formal_documents.view; sales-crm.spec.js office records contact test verifies CRM visibility, filter and one-click course handoff
+    status: IMPLEMENTED

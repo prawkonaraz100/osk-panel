@@ -743,18 +743,26 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   await page.goto('/sprzedaz')
-  async function addRangeLead(index) {
-    await page.getByRole('button', { name: 'Dodaj lead' }).click()
-    await page.getByLabel('Imię', { exact: true }).fill('Anna')
-    await page.getByLabel('Nazwisko', { exact: true }).fill((index === 51 ? 'Inna' : 'Testowa') + String.fromCharCode(65 + index % 26) + (index < 26 ? 'A' : 'B'))
-    await page.getByLabel('E-mail', { exact: true }).fill('range' + index + '@example.test')
-    const created = responseFor(page, '/api/v1/sales/leads', 'POST')
-    await page.getByRole('button', { name: 'Zapisz lead' }).click()
-    expect((await created).status()).toBe(201)
-    await expect(page.getByText('Zapisano lead.', { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeEnabled()
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  async function seedRangeLead(index) {
+    const created = await page.request.post('/api/v1/sales/leads', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'Idempotency-Key': randomUUID(),
+      },
+      data: {
+        first_name: 'Anna',
+        last_name: (index === 51 ? 'Inna' : 'Testowa') + String.fromCharCode(65 + index % 26) + (index < 26 ? 'A' : 'B'),
+        email: 'range' + index + '@example.test',
+      },
+    })
+    expect(created.status()).toBe(201)
   }
-  for (let index = 0; index < 26; index++) await addRangeLead(index)
+  for (let index = 0; index < 26; index++) await seedRangeLead(index)
+  const firstRangeRefresh = responseFor(page, '/api/v1/sales/leads')
+  await page.getByRole('button', { name: 'Odśwież listę' }).click()
+  expect((await firstRangeRefresh).status()).toBe(200)
   const list = page.getByRole('region', { name: 'Lista leadów' })
   const range = list.getByTestId('sales-lead-range')
   const rows = list.locator('li button')
@@ -769,7 +777,10 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await expect(range).toHaveText('1–25 z 26')
   await expect(rows).toHaveCount(25)
 
-  for (let index = 26; index < 52; index++) await addRangeLead(index)
+  for (let index = 26; index < 52; index++) await seedRangeLead(index)
+  const secondRangeRefresh = responseFor(page, '/api/v1/sales/leads')
+  await page.getByRole('button', { name: 'Odśwież listę' }).click()
+  expect((await secondRangeRefresh).status()).toBe(200)
   await expect(range).toHaveText('1–25 z 52')
   const search = page.getByLabel('Szukaj leadów')
   await search.fill('Testowa')
@@ -1724,7 +1735,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
 
 test('office records contact, completes a task and opens the converted student profile', async ({ page }) => {
   const owner = await registerOwner(page)
-  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-student-attention'], { cwd: root, env: process.env })
   const vehicle = await prepareOfficeVehicle(page)
   await page.goto('/pracownicy')
   await page.getByRole('button', { name: 'Dodaj pracownika' }).click()
@@ -2027,6 +2038,17 @@ test('office records contact, completes a task and opens the converted student p
   await expect(generator.getByLabel('Aktywny kurs')).toHaveValue(course.id)
   expect(scheduleWrites).toEqual([])
 
+  await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  const studentAttention = page.getByTestId('student-attention-queue')
+  await expect(studentAttention).toBeVisible()
+  await studentAttention.getByRole('button', { name: 'Dokumenty do przygotowania' }).click()
+  await expect(studentAttention).toContainText('brak dokumentu')
+  await studentAttention.getByRole('button', { name: 'Brak zaliczonych godzin' }).click()
+  await expect(studentAttention).toContainText('Brak zaliczonych godzin szkolenia')
+  const openNoProgressCourse = studentAttention.getByRole('button', { name: 'Otwórz kurs' }).first()
+  await openNoProgressCourse.click()
+  await expect(page).toHaveURL(new RegExp('/kursanci/' + studentId + '\\?progress_course=' + secondCourse.id))
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })

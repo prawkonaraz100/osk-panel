@@ -31,6 +31,7 @@ use App\Modules\ResourcesCore\ResourceApiMiddleware;
 use App\Modules\ResourcesCore\ResourceController;
 use App\Modules\SalesCrm\SalesLeadController;
 use App\Modules\SalesCrm\SalesLeadPrivacyController;
+use App\Modules\SalesCrm\SalesStudentAttentionQueueController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
 use App\Modules\StudentsCourses\PrivateViewController;
@@ -77,6 +78,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/sales/leads/{leadId}/privacy-holds/{holdId}/release', [SalesLeadPrivacyController::class, 'releaseHold'])->whereUuid('leadId')->whereUuid('holdId');
     Route::post('/sales/leads/{leadId}/anonymize', [SalesLeadPrivacyController::class, 'anonymize'])->whereUuid('leadId');
     Route::get('/sales/report', [SalesLeadController::class, 'report']);
+    Route::get('/sales/student-attention-queue', [SalesStudentAttentionQueueController::class, 'index']);
     Route::get('/sales/members', [SalesLeadController::class, 'members']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);

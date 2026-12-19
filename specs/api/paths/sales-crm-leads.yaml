@@ -45,6 +45,64 @@ paths:
         '403': { description: Current access denied }
         '409': { description: Changed revision or context }
         '422': { description: Invalid view or filters }
+  /sales/student-attention-queue:
+    get:
+      tags: [SalesCRM, Students]
+      operationId: salesStudentAttentionQueueList
+      x-requirement-id: sales.student_attention_queue.list
+      x-permission: [sales_leads.view, students.view, courses.view, training_sessions.view, formal_documents.view]
+      x-runtime-status: implemented
+      description: Read-only office queue of active courses with no net credited training minutes and/or formal documents missing or requiring regeneration. Intersects every existing student/course/training/document visibility scope. Document freshness unavailable is surfaced as unavailable, never classified as overdue. The data model has no student formal-document due-date field; no synthetic deadline is invented.
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Tenant- and resource-scoped current student attention items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [course_id, student_id, student_name, category_code, training_stage, started_at, no_credited_training_minutes, document_issues, documents_check_unavailable]
+                      properties:
+                        course_id: { type: string, format: uuid }
+                        student_id: { type: string, format: uuid }
+                        student_name: { type: string }
+                        category_code: { type: string }
+                        training_stage: { type: string }
+                        started_at: { type: string, format: date-time }
+                        no_credited_training_minutes: { type: boolean }
+                        document_issues:
+                          type: array
+                          items:
+                            type: object
+                            required: [document_type, state]
+                            properties:
+                              document_type: { type: string, enum: [training_record_card, theory_delivery_journal] }
+                              state: { type: string, enum: [missing, regeneration_required] }
+                        documents_check_unavailable: { type: boolean }
+                  meta:
+                    type: object
+                    required: [page, per_page, total, last_page, documents_check_unavailable, timezone, as_of]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      per_page: { type: integer, minimum: 1, maximum: 50 }
+                      total: { type: integer, minimum: 0 }
+                      last_page: { type: integer, minimum: 1 }
+                      documents_check_unavailable: { type: integer, minimum: 0 }
+                      timezone: { type: string }
+                      as_of: { type: string, format: date-time }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/report:
     get:
       tags: [SalesCRM]
