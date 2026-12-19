@@ -151,6 +151,12 @@ final class SalesLeadPrivacyController
         return response()->json($result['body'], $result['status'])->header('Cache-Control', 'private, no-store');
     }
 
+    public function privacyHolds(Request $request, string $leadId): JsonResponse
+    {
+        return response()->json($this->privacy->privacyHolds($this->sessionId($request), $leadId))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function addHold(Request $request, string $leadId): JsonResponse
     {
         $input = Validator::make($request->all(), [
