@@ -5117,3 +5117,59 @@ test.describe('A17 availability slot publication uses the OSK timezone', () => {
     console.log('CALENDAR_A17_AVAILABILITY_PUBLICATION_TIMEZONE_PASS: Auckland browser preserves Los Angeles availability month and slot wall time')
   })
 })
+
+
+
+test.describe('A17 weekly time grid uses OSK civil days outside the organization timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('seven day timelines keep lesson placement and free-slot creation on the Los Angeles local day', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'a17-week-timeline-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // At 17:00Z Los Angeles is still Tuesday 15 September, Auckland is Wednesday 16 September.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+    await page.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
+
+    const lesson = await createLesson(page, fixture, 'Jazda A17 tygodniowa oś czasu', '10:00')
+    expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
+    expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
+
+    await page.getByTestId('calendar-week-timeline-button').click()
+    const board = page.getByTestId('calendar-week-timeline')
+    await expect(board).toBeVisible()
+    await expect(board.locator('[data-day-key]')).toHaveCount(7)
+
+    const organizationDay = board.locator('[data-day-key="2026-09-15"]')
+    const browserNextDay = board.locator('[data-day-key="2026-09-16"]')
+    const event = organizationDay.locator('.day-timeline-event-trigger').filter({ hasText: lesson.name })
+    await expect(event).toHaveCount(1)
+    await expect(event).toContainText('10:00–11:00')
+    await expect(organizationDay).toContainText('Wt')
+    await expect(browserNextDay.locator('.day-timeline-event-trigger').filter({ hasText: lesson.name })).toHaveCount(0)
+    await expect(organizationDay.locator('.day-timeline-time').first()).toHaveText('00:00')
+    await expect(organizationDay.locator('.day-timeline-time').last()).toHaveText('23:30')
+
+    await organizationDay.getByRole('button', { name: 'Dodaj wpis od 11:00' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+    await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
+    await dialog.getByRole('button', { name: 'Anuluj' }).click()
+    expect(watchProviderCalls(page)).toEqual([])
+    console.log('CALENDAR_A17_WEEK_TIMELINE_TIMEZONE_PASS: seven-day timeline and free-slot editor preserve Los Angeles local civil date and wall time in an Auckland browser')
+  })
+})
