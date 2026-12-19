@@ -645,3 +645,12 @@ changed_scope:
     ui: each student-week day header offers an explicit quick-create action; suggestion scans 08:00–19:00 in 30-minute steps against active student commitments; form preselects student/date/time and retains explicit course selection and resource preflight
     acceptance_test: resources-calendar.spec.js student weekly plan quick-create preselects the student and first free organization-local time; verifies persisted lesson and exact UTC instants
     status: IMPLEMENTED
+
+  - evidence: specs/screens/calendar.yml#calendar_navigation + app/Modules/CalendarTraining/CalendarEventService.php + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office staff see individual theory training sessions alongside practical lessons and group theory sessions in the shared calendar, with existing student/course/resource filters and a safe detail view
+    domain_data: existing training_sessions joined to course_enrollments and optional training_session_calendar_details, tenant constrained; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events with event_type[]=individual_theory_session; no new endpoint
+    permission: intersection of existing calendar.view and training_sessions.view organization/own-instructor/assigned-student scopes, plus existing calendar resource visibility; no scope widening
+    ui: individual theory receives its own filter label, shares theory color family, renders its date/time and course-scoped student/instructor/location context, opens existing TrainingSessionDrawer read-only for theory
+    acceptance_test: resources-calendar.spec.js shared calendar displays individual theory sessions with course-scoped student and instructor details; verifies API projection and Chromium drawer without exposing participant collections or enabling practical-only edit actions
+    status: IMPLEMENTED
