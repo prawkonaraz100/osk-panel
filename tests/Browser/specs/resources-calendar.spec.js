@@ -2690,7 +2690,7 @@ test('student weekly plan quick-create preselects the student and first free org
   await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
   await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
   await expect(dialog.getByLabel('Kursant (opcjonalnie)')).toHaveValue(fixture.studentId)
-  await expect(dialog.getByLabel('Kurs (wymagany)')).toHaveValue(fixture.courseEnrollmentId)
+  await expect(dialog.getByLabel('Kurs *')).toHaveValue(fixture.courseEnrollmentId)
   await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(fixture.instructor.id)
   await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
   await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
