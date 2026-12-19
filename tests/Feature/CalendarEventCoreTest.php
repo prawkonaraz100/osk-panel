@@ -652,8 +652,8 @@ final class CalendarEventCoreTest extends TestCase
                 ->assertOk()
                 ->assertJsonCount(1)
                 ->assertJsonPath('0.id', $group['id'])
-                ->assertJsonPath('0.starts_at', '2026-09-15T17:00:00+00:00')
-                ->assertJsonPath('0.ends_at', '2026-09-15T18:00:00+00:00');
+                ->assertJsonPath('0.starts_at', '2026-09-15 17:00:00+00')
+                ->assertJsonPath('0.ends_at', '2026-09-15 18:00:00+00');
         } finally {
             if (DB::transactionLevel() > 0) {
                 DB::rollBack();

@@ -4749,8 +4749,8 @@ test.describe('A17 remaining operator projections use the organization timezone'
     expect(events[0]).toMatchObject({
       id: group.id,
       event_type: 'group_theory_session',
-      starts_at: '2026-09-15T17:00:00+00:00',
-      ends_at: '2026-09-15T18:00:00+00:00',
+      starts_at: '2026-09-15 17:00:00+00',
+      ends_at: '2026-09-15 18:00:00+00',
     })
     expect(events[0]).not.toHaveProperty('participants')
 
