@@ -2729,7 +2729,7 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
 
     const history = page.getByRole('region', { name: 'Historia kontaktów' })
     await history.getByRole('button', { name: 'Historia kontaktów' }).click()
-    await expect(history).toContainText('Strefa czasowa OSK: Europe/Warsaw')
+    await expect(history).toContainText('w strefie czasowej OSK: Europe/Warsaw')
     await expect(history).toContainText('Brak wpisów kontaktu.')
     await history.getByRole('button', { name: 'Dodaj wpis kontaktu' }).click()
     await expect(history.getByLabel('Czas zdarzenia')).toHaveValue('2030-01-15T12:00:00')
