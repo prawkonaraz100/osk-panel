@@ -391,7 +391,7 @@ final class SalesLeadPrivacyService
                 'event_type' => (string) $event->event_type,
                 'reason_code' => (string) $event->reason_code,
                 'occurred_at' => CarbonImmutable::parse($event->occurred_at)->toIso8601String(),
-            ])->all();
+            ])->values()->all();
 
         return [
             'active' => $active === null ? null : [
