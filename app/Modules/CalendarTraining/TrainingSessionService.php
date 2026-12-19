@@ -94,8 +94,8 @@ final class TrainingSessionService
         string $startsAtInput,
         string $endsAtInput,
         string $instructorId,
-        ?string $vehicleId,
-        ?string $locationId,
+        string|null $vehicleId,
+        string|null $locationId,
     ): \stdClass
     {
         $membership = $this->scopeAuthorizer->requireSessionTarget(
