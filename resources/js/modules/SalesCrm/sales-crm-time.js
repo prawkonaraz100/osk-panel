@@ -14,7 +14,7 @@ export function organizationLocalDateTimeValue(value, timeZone) {
       hourCycle: 'h23',
     }).formatToParts(date).filter(part => part.type !== 'literal').map(part => [part.type, part.value]))
     if (!parts.year || !parts.month || !parts.day || !parts.hour || !parts.minute || !parts.second) return ''
-    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}`
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}${parts.second === '00' ? '' : `:${parts.second}`}`
   } catch {
     return ''
   }
