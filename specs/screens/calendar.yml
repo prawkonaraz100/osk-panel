@@ -798,7 +798,7 @@ calendar_ics_timezone_projections:
     browser_timezone: Pacific/Auckland
     organization_timezone: America/Los_Angeles
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 calendar ICS projections use the OSK timezone
-    verifies: [export_default_month_dates, inclusive_local_date_scope, exact_utc_event_instants, private_instructor_feed, no_private_event_names, no_external_provider_calls]
+    verifies: [export_default_month_dates, inclusive_local_date_scope, exact_utc_event_instants_inside_private_feed_retention_window, private_instructor_feed, no_private_event_names, no_external_provider_calls]
   no_new_persistence_or_permissions: true
 
 vehicle_week_document_readiness_warnings:
