@@ -5474,6 +5474,44 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
     expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
   }
 
+  function expectRfc3339Instants(actualValues, expectedValues) {
+    expect(actualValues).toHaveLength(expectedValues.length)
+    const actualInstants = actualValues.map(value => {
+      expect(value).toMatch(/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/)
+      const instant = Date.parse(value)
+      expect(Number.isFinite(instant)).toBe(true)
+      return instant
+    })
+    expect(actualInstants).toEqual(expectedValues.map(value => Date.parse(value)))
+  }
+
+  function oskWallClock(value) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(value))
+    const fields = Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, part.value]))
+    return `${fields.year}-${fields.month}-${fields.day} ${fields.hour}:${fields.minute}`
+  }
+
+  function expectOskDayCopyInstants(copied, payload) {
+    expectRfc3339Instants(copied.map(item => item.starts_at), payload.map(item => item.starts_at))
+    expectRfc3339Instants(copied.map(item => item.ends_at), payload.map(item => item.ends_at))
+    expect(copied.map(item => oskWallClock(item.starts_at))).toEqual([
+      '2026-09-16 10:00',
+      '2026-09-16 12:00',
+    ])
+    expect(copied.map(item => Date.parse(item.ends_at) - Date.parse(item.starts_at))).toEqual([
+      60 * 60 * 1000,
+      60 * 60 * 1000,
+    ])
+  }
+
   test('instructor day copy reads and creates the complete day using Los Angeles civil time', async ({ page }) => {
     const fixture = await calendarFixture(page, 'a17-instructor-day-copy-timezone')
     await setOrganizationTimezone(page, 'America/Los_Angeles')
@@ -5519,8 +5557,7 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
     const copied = targetDay.filter(item => item.name?.startsWith('A17 kopia instruktora'))
     expect(copied).toHaveLength(2)
     expect(copied.map(item => item.course_enrollment_id)).toEqual([first.course_enrollment_id, second.course_enrollment_id])
-    expect(copied.map(item => item.starts_at)).toEqual(payload.map(item => item.starts_at))
-    expect(copied.map(item => item.ends_at)).toEqual(payload.map(item => item.ends_at))
+    expectOskDayCopyInstants(copied, payload)
     expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
     expect(copied.every(item => item.status === 'planned' && item.version === 1)).toBe(true)
     const sourceDay = await getJson(page, '/api/v1/calendar/events?from=2026-09-15T07:00:00.000Z&to=2026-09-16T07:00:00.000Z&event_type[]=driving_lesson')
@@ -5578,8 +5615,7 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
     const copied = targetDay.filter(item => item.name?.startsWith('A17 kopia pojazdu'))
     expect(copied).toHaveLength(2)
     expect(copied.map(item => item.course_enrollment_id)).toEqual([first.course_enrollment_id, second.course_enrollment_id])
-    expect(copied.map(item => item.starts_at)).toEqual(payload.map(item => item.starts_at))
-    expect(copied.map(item => item.ends_at)).toEqual(payload.map(item => item.ends_at))
+    expectOskDayCopyInstants(copied, payload)
     expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
     expect(copied.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
     expect(copied.every(item => item.status === 'planned' && item.version === 1)).toBe(true)
