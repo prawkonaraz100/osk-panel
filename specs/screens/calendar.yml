@@ -112,7 +112,7 @@ calendar_navigation:
     filter: session_type_theory_only
     projection: read_only_individual_theory_session
     event_type: individual_theory_session
-    visibility: existing_calendar_view_scope_and_assigned_resource_student_filters
+    visibility: intersection_of_existing_calendar_view_and_training_sessions_view_scopes_with_assigned_resource_student_filters
     fields: [course_enrollment_id, student_id, instructor_id, location_id, starts_at, ends_at, status, version]
     no_participant_collection: true
     detail_action: existing_training_session_drawer
