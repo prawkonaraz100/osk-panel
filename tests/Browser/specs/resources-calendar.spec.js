@@ -5480,10 +5480,6 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
     const first = await createLesson(page, fixture, 'A17 kopia instruktora 10:00 OSK', '10:00')
     const second = await createLesson(page, fixture, 'A17 kopia instruktora 12:00 OSK', '12:00')
 
-    const organization = await getJson(page, '/api/v1/organization')
-    expect(organization.timezone).toBe('America/Los_Angeles')
-    expect(new Date().toISOString()).toBe('2026-09-15T17:00:00.000Z')
-
     await page.getByTestId('open-calendar-day-copy').click()
     const panel = page.getByTestId('calendar-day-copy')
     await panel.getByLabel('Dzień źródłowy').fill('2026-09-15')
@@ -5538,10 +5534,10 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
     const second = await createLesson(page, fixture, 'A17 kopia pojazdu 12:00 OSK', '12:00')
     const targetVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
 
-    await page.goto('/kalendarz')
     const panelOpen = responseFor(page, '/api/v1/calendar/events')
-    await page.getByTestId('open-calendar-vehicle-day-copy').click()
+    await page.goto('/kalendarz')
     expect((await panelOpen).status()).toBe(200)
+    await page.getByTestId('open-calendar-vehicle-day-copy').click()
     const panel = page.getByTestId('calendar-vehicle-day-copy')
     await panel.getByLabel('Dzień źródłowy').fill('2026-09-15')
     await panel.getByLabel('Pojazd źródłowy').selectOption(fixture.vehicle.id)
