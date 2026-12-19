@@ -59,15 +59,27 @@ watch(() => props.leadId, () => {
 })
 watch(() => props.version, () => {
   draft.value = undefined
+  draftError.value = ''
   if (open.value) void read()
 })
 function save() {
   const d = draft.value
   if (!d) return
+  const occurredAt = organizationLocalDateTimeToInstant(d.occurred, props.organizationTimezone)
+  if (!occurredAt) {
+    draftError.value = 'Podany czas zdarzenia nie istnieje lub występuje dwukrotnie w strefie czasowej OSK. Wybierz jednoznaczną godzinę.'
+    return
+  }
+  const followUpAt = d.next ? organizationLocalDateTimeToInstant(d.next, props.organizationTimezone) : null
+  if (d.next && !followUpAt) {
+    draftError.value = 'Dalszy termin nie istnieje lub występuje dwukrotnie w strefie czasowej OSK. Wybierz jednoznaczną godzinę.'
+    return
+  }
+  draftError.value = ''
   emit('record', {
-    occurred_at: new Date(d.occurred).toISOString(), channel: d.channel, direction: d.direction,
-    outcome: d.outcome, follow_up_at: d.next ? new Date(d.next).toISOString() : null,
-    schedule: !!d.next && d.schedule, corrects_id: d.previous || null, correction_reason: d.reason || null,
+    occurred_at: occurredAt, channel: d.channel, direction: d.direction, outcome: d.outcome,
+    follow_up_at: followUpAt,
+    schedule: !!followUpAt && d.schedule, corrects_id: d.previous || null, correction_reason: d.reason || null,
   })
 }
 function operator(row: Entry) {
@@ -218,7 +230,7 @@ function operator(row: Entry) {
           </button>
           <button
             type="button"
-            @click="draft = undefined"
+            @click="draft = undefined; draftError = ''"
           >
             Porzuć wpis
           </button>
