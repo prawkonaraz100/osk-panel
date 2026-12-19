@@ -107,6 +107,17 @@ calendar_navigation:
     resource: instructor_only
     student_and_vehicle_filters: participant_match_and_unassigned_vehicle_semantics
     mutations: existing_group_training_attendance_workspace_only
+  individual_theory_sessions:
+    source: existing_training_sessions_joined_to_same_tenant_course_enrollments
+    filter: session_type_theory_only
+    projection: read_only_individual_theory_session
+    event_type: individual_theory_session
+    visibility: existing_calendar_view_scope_and_assigned_resource_student_filters
+    fields: [course_enrollment_id, student_id, instructor_id, location_id, starts_at, ends_at, status, version]
+    no_participant_collection: true
+    detail_action: existing_training_session_drawer
+    mutation: existing_student_profile_theory_session_workspace_only
+    no_new_endpoint_or_persistence: true
   confirmed:
     - previous_period
     - next_period
@@ -506,7 +517,8 @@ individual_theory_session_management_own_product:
   planning_does_not_credit_hours: true
   stale_or_unknown_write: require_explicit_list_refresh_no_automatic_retry
   acceptance: chromium_theory_planning_and_completion
-  deferred: [group_theory, calendar_projection_for_theory, session_edit_cancel_ui, learner_self_service]
+  calendar_projection: existing_authorized_calendar_view_read_only_individual_theory_session
+  deferred: [group_theory, session_edit_cancel_ui, learner_self_service]
 
 learner_booking_read_own_product:
   confidence: OWN_PRODUCT_DECISION
