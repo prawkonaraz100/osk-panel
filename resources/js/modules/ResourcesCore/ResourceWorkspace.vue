@@ -641,10 +641,11 @@ async function confirmArchiveImpact(kind: 'staff' | 'vehicle', id: string, label
       ? `\nPokazano ${entries.length} pierwszych pozycji z ${impact.total}.`
       : ''
     const capNotice = impact.truncated ? '\nOdczyt serwera ograniczono do pierwszych 100 pozycji.' : ''
-    const impactText = impact.total === 0
-      ? 'Nie znaleziono przyszłych ani trwających zajęć przypisanych do tego zasobu.'
-      : `Znaleziono ${impact.total} przyszłych lub trwających pozycji grafiku:\n${entries.join('\n')}${omitted}${capNotice}`
-    return window.confirm(`Archiwizacja: ${label}\n\n${impactText}\n\nArchiwizacja nie przenosi ani nie anuluje tych pozycji. Czy mimo to kontynuować?`)
+    if (impact.total > 0) {
+      error.value = `Nie można zarchiwizować ${label}: ${impact.total} przyszłych lub trwających pozycji grafiku nadal używa tego zasobu.\n${entries.join('\n')}${omitted}${capNotice}\nNajpierw przełóż albo odwołaj te zajęcia w kalendarzu. Archiwizacja nie zmienia grafiku.`
+      return false
+    }
+    return window.confirm(`Archiwizacja: ${label}\n\nNie znaleziono przyszłych ani trwających zajęć przypisanych do tego zasobu. Historia pozostanie zachowana. Kontynuować?`)
   } catch (caught: unknown) {
     handleError(caught)
     return false

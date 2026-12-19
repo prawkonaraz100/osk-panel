@@ -21,6 +21,7 @@ final class VehicleService
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceScopeAuthorizer $scopeAuthorizer,
         private readonly AtomicAuditOutbox $auditOutbox,
+        private readonly ResourceArchiveImpactService $archiveImpact,
     ) {}
 
     /** @return array{data:list<array<string,mixed>>,meta:array<string,int>} */
@@ -306,6 +307,9 @@ final class VehicleService
             $current = $row->archived_at !== null;
             if ($current === $archive) {
                 return $this->present($row);
+            }
+            if ($archive) {
+                $this->archiveImpact->assertNoUpcomingClaims($actor['organization_id'], 'vehicle', $vehicleId);
             }
             if (! $archive) {
                 $this->assertIdentityAvailable(

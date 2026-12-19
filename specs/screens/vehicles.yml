@@ -142,6 +142,8 @@ archive_delete:
   archive_demo_status: DEMO_BLOCKED
   delete_confirmation_confirmed: true
   own_product_policy:
+    archive_precondition: all_future_or_ongoing_calendar_claims_must_be_rescheduled_or_cancelled
+    archive_does_not_mutate_calendar: true
     source: specs/design/core-lifecycle.yml
     default: archive
     restore_supported: true
@@ -185,6 +187,6 @@ remaining_real_gaps:
     - engine_capacity_range
     - photo_file_rules
     - photo_removal_commit_behavior
-    - archived_vehicle_future_event_resolution
+    - archived_vehicle_future_event_resolution: IMPLEMENTED_AS_FAIL_CLOSED_ARCHIVE_PRECONDITION
     - exact_category_dictionary
     - success_error_messages

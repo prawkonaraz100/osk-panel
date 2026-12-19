@@ -15,6 +15,22 @@ final class ResourceArchiveImpactService
 
     public function __construct(private readonly TenantAuthorizer $authorizer) {}
 
+    public function assertNoUpcomingClaims(string $organizationId, string $kind, string $resourceId): void
+    {
+        $definition = self::RESOURCE_COLUMNS[$kind] ?? throw ResourceDomainException::notFound();
+        $hasClaims = DB::table('calendar_resource_claims')
+            ->where('organization_id', $organizationId)
+            ->where($definition['column'], $resourceId)
+            ->where('ends_at', '>', CarbonImmutable::now('UTC')->toIso8601String())
+            ->exists();
+
+        if ($hasClaims) {
+            throw ResourceDomainException::conflict(
+                'Resource has future or ongoing calendar assignments. Reschedule or cancel them before archiving.',
+            );
+        }
+    }
+
     /** @return array{resource_kind:string,resource_id:string,timezone:string,as_of:string,total:int,truncated:bool,upcoming_claims:list<array{claim_kind:string,claim_id:string,starts_at:string,ends_at:string}>} */
     public function preview(string $sessionId, string $kind, string $resourceId): array
     {

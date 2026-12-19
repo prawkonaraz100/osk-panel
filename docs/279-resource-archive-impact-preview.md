@@ -28,3 +28,8 @@ Archiwizacja pracownika lub pojazdu odłącza zasób od bieżącego katalogu, al
 - Feature: brak ujawnienia student_id, brak mutacji claimów i profilu, tenant isolation oraz wymagane uprawnienie.
 - Chromium: przed archiwizacją pojawia się podgląd z liczbą, kategorią i godzinami; po potwierdzeniu archiwizacja zachowuje istniejącą zaplanowaną jazdę.
 - Pełne Implementation CI oraz API Contract Gate na dokładnie tym samym finalnym SHA.
+
+
+## Follow-up — fail-closed archive precondition (PR #479)
+
+The preview remains read-only. The domain services recheck the same future/ongoing claim boundary inside the archive transaction after locking the organization and resource. If any claim remains, archive returns HTTP 409 before staff membership unlink/suspension or resource mutation. The UI shows the number of remaining assignments and requires the office to reschedule or cancel them first. No claim is automatically moved or cancelled, and history is preserved.
