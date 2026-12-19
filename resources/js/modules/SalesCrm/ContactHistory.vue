@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { api } from '../ResourcesCore/api'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 import { channels, directions, outcomes, reasons } from './contactLabels'
+import { formatOrganizationDateTime, organizationLocalDateTimeToInstant, organizationLocalDateTimeValue } from './sales-crm-time.js'
 
 type Entry = {
   id: string; occurred_at: string; recorded_at: string; actor_membership_id: string; is_self: boolean
@@ -13,6 +14,7 @@ type History = { data: Entry[]; page: number; last_page: number; total: number }
 const props = defineProps<{
   leadId: string; version: number; busy: boolean; editable: boolean; withdrawn: boolean
   members: { id: string; label: string }[]
+  organizationTimezone: string
 }>()
 const emit = defineEmits<{ record: [payload: Record<string, unknown>] }>()
 const open = ref(false)
@@ -20,16 +22,13 @@ const history = ref<History>()
 const loading = ref(false)
 const error = ref<SalesCrmReadFailure | null>(null)
 const draft = ref<ReturnType<typeof form>>()
-const time = (value: string) => new Date(value).toLocaleString('pl-PL')
-function local(value: string) {
-  const date = new Date(value)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
-}
+const draftError = ref('')
+const time = (value: string) => formatOrganizationDateTime(value, props.organizationTimezone)
 function form(entry?: Entry) {
   return {
-    occurred: local(entry?.occurred_at ?? new Date().toISOString()),
+    occurred: organizationLocalDateTimeValue(entry?.occurred_at ?? new Date().toISOString(), props.organizationTimezone),
     channel: entry?.channel ?? '', direction: entry?.direction ?? '', outcome: entry?.outcome ?? '',
-    next: entry?.follow_up_at ? local(entry.follow_up_at) : '', schedule: false,
+    next: entry?.follow_up_at ? organizationLocalDateTimeValue(entry.follow_up_at, props.organizationTimezone) : '', schedule: false,
     previous: entry?.id ?? '', reason: '',
   }
 }
@@ -90,7 +89,7 @@ function operator(row: Entry) {
       Historia kontaktów
     </button>
     <template v-if="open">
-      <p>Wpisy od najnowszego zapisu. Użyj czasu lokalnego urządzenia. Otwarcie telefonu lub poczty nie zapisuje kontaktu.</p>
+      <p>Wpisy od najnowszego zapisu. Wszystkie czasy są prezentowane i wprowadzane w strefie czasowej OSK: {{ props.organizationTimezone }}. Otwarcie telefonu lub poczty nie zapisuje kontaktu.</p>
       <p v-if="loading">
         Wczytywanie…
       </p>
@@ -123,6 +122,7 @@ function operator(row: Entry) {
         v-if="draft && editable"
         @submit.prevent="save"
       >
+        <p v-if="draftError" role="alert" class="notice error">{{ draftError }}</p>
         <fieldset :disabled="busy">
           <legend>{{ draft.previous ? 'Korekta wpisu ' + draft.previous.slice(-8) : 'Nowy wpis' }}</legend>
           <label>Czas zdarzenia
@@ -130,6 +130,7 @@ function operator(row: Entry) {
               v-model="draft.occurred"
               type="datetime-local"
               step="1"
+              @input="draftError = ''"
               required
             >
           </label>
@@ -198,6 +199,7 @@ function operator(row: Entry) {
               v-model="draft.next"
               type="datetime-local"
               step="1"
+              @input="draftError = ''"
             >
           </label>
           <label v-if="draft.next && !withdrawn">
