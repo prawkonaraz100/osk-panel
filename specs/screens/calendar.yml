@@ -802,6 +802,25 @@ vehicle_week_document_readiness_warnings:
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 vehicle document warnings OSK civil date
     verifies: [today_is_not_expired, inclusive_30_day_boundary, distant_document_no_warning, warning_only_no_scheduling_gate]
 
+staff_week_document_readiness_warnings:
+  source: existing_staff_resource_projection
+  fields: [card_valid_until, medical_exam_valid_until, psychological_exam_valid_until]
+  date_authority: active_organization_iana_civil_date
+  statuses:
+    expired: before_organization_local_today
+    expiring: today_through_next_30_calendar_days_inclusive
+    distant: no_warning
+    missing: no_positive_validity_claim
+    malformed: explicit_unknown_warning
+  placement: instructor_week_column_header_and_staff_filter
+  warning_only: true
+  does_not_block_scheduling_or_mutate_resources: true
+  a17_timezone_regression:
+    browser_timezone: Pacific/Auckland
+    organization_timezone: America/Los_Angeles
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 staff document warnings OSK civil date
+    verifies: [today_is_not_expired, inclusive_30_day_boundary, instructor_week_projection, no_external_provider_calls]
+
 bulk_driving_lesson_reschedule:
   action: shift_selected_planned_lessons
   enabled_when: at_least_two_planned_lessons_in_loaded_period

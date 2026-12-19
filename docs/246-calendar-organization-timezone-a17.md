@@ -174,3 +174,14 @@ Test Chromium działa w `Pacific/Auckland`, a organizacja syntetyczna w `America
 - legenda jawnie wskazuje datę lokalną OSK, a ostrzeżenia pozostają informacyjne.
 
 Jest to nowy test regresji granic daty cywilnej dla projekcji ważności dokumentów pojazdu. Nie zmienia walidacji zapisu jazd, uprawnień, danych produkcyjnych ani ustawień realnych OSK. Nie zamyka A17 i nie zastępuje niezależnego odbioru operatora; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`, a CRM **NIE WYDAWAĆ**.
+
+
+## A17 — ważność dokumentów instruktora według daty cywilnej OSK
+
+Test Chromium działa w `Pacific/Auckland`, a organizacja syntetyczna w `America/Los_Angeles`. Przy kontrolowanym `2026-09-15T17:00:00Z` data urządzenia jest już 16 września, a lokalna data OSK pozostaje 15 września. Test tygodniowego widoku instruktorów sprawdza:
+- uprawnienia instruktora ważne do 15 września jako „wygasa dziś”, nie „wygasło”;
+- badania lekarskie ważne do 15 października na inkluzywnej granicy 30 dni;
+- spójność ostrzeżenia w nagłówku tygodniowej kolumny i filtrze pracowników;
+- informacyjny charakter ostrzeżeń i brak wywołań zewnętrznych dostawców.
+
+To odrębny dowód dla projekcji dokumentów pracownika; nie powtarza #469, który sprawdza dokumenty pojazdu. Nie zmienia walidacji planowania, uprawnień, ustawień realnych OSK ani danych produkcyjnych. A17 nadal wymaga niezależnego odbioru operatora; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`, a CRM **NIE WYDAWAĆ**.

@@ -4124,6 +4124,80 @@ test('vehicle week planner surfaces document expiry warnings without blocking sc
 })
 
 
+test.describe('A17 staff document warnings use the OSK civil date', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('instructor document expiry boundaries follow Los Angeles local today outside the OSK timezone', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'a17-staff-document-warning-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // 17:00Z is 10:00 on Sep 15 in Los Angeles, but Sep 16 in Auckland.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+
+    const staffRead = await page.request.get('/api/v1/staff/' + fixture.instructor.id, {
+      headers: { Accept: 'application/json' },
+    })
+    expect(staffRead.status()).toBe(200)
+    const instructor = await staffRead.json()
+    const staffEtag = staffRead.headers().etag
+    expect(staffEtag).toBeTruthy()
+    const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+    expect(xsrfCookie).toBeTruthy()
+    const staffUpdated = await page.request.patch('/api/v1/staff/' + fixture.instructor.id, {
+      headers: {
+        'If-Match': staffEtag,
+        Accept: 'application/json',
+        'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-Request-Id': randomUUID(),
+      },
+      data: {
+        card_valid_until: '2026-09-15',
+        medical_exam_valid_until: '2026-10-15',
+      },
+    })
+    expect(staffUpdated.status()).toBe(200)
+
+    const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+    await page.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
+    await page.getByRole('button', { name: 'Instruktorzy', exact: true }).click()
+
+    const column = page.getByTestId('instructor-week-column')
+      .filter({ hasText: instructor.first_name + ' ' + instructor.last_name })
+    await expect(column).toHaveCount(1)
+    const warning = column.getByTestId('staff-document-warning')
+    await expect(warning).toContainText('Uprawnienia instruktora: wygasa dziś')
+    await expect(warning).toContainText('Badania lekarskie: wygasa za 30 dni (2026-10-15)')
+    await expect(warning).not.toContainText('wygasło 2026-09-15')
+
+    const filterWarning = page.getByTestId('staff-document-warning-indicator')
+    await expect(filterWarning).toHaveCount(1)
+    await expect(filterWarning).toHaveAttribute('title', /Uprawnienia instruktora: wygasa dziś/)
+    await expect(filterWarning).toHaveAttribute('title', /Badania lekarskie: wygasa za 30 dni/)
+
+    const legend = page.getByTestId('resource-document-legend')
+    await expect(legend).toContainText('liczone według daty lokalnej OSK')
+    expect(providerCalls).toEqual([])
+    console.log('CALENDAR_A17_STAFF_DOCUMENT_WARNING_TIMEZONE_PASS: instructor expiry boundaries use Los Angeles civil date outside the OSK timezone')
+  })
+})
+
+
 test.describe('A17 vehicle document warnings use the OSK civil date', () => {
   test.use({ timezoneId: 'Pacific/Auckland' })
 
