@@ -412,7 +412,7 @@ final class TrainingSessionService
             if (! $this->sameInstant((string) $row->starts_at, $startsAt)) {
                 $changed[] = 'starts_at';
             }
-            if (!$this->sameInstant((string) $row->ends_at, $endsAt)) {
+            if (! $this->sameInstant((string) $row->ends_at, $endsAt)) {
                 $changed[] = 'ends_at';
             }
             if ((int) $row->duration_minutes !== $minutes) {
