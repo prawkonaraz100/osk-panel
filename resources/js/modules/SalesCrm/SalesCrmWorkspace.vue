@@ -22,6 +22,9 @@ type ConsentProjection = { current: Partial<Record<ConsentChannel, { granted: bo
 type PrivacyPolicy = { retention_months: number | null; policy_reference: string | null; policy_version: number; effective_at: string | null; enabled: boolean }
 type RetentionPreview = { enabled: boolean; policy_version: number; retention_months?: number; cutoff_at?: string; eligible_count: number; eligible: Array<{ lead_id: string; archived_at: string; converted_student: boolean; version: number }> }
 type ArchivedLead = { id: string; first_name: string; last_name: string; status: string; archived_at: string; version: number; anonymized: boolean; converted_student: boolean }
+type PrivacyHold = { id: string; hold_code: string; reason: string; created_at: string }
+type PrivacyHoldEvent = { id: string; hold_id: string; hold_code: string; event_type: 'created' | 'released'; reason_code: string; occurred_at: string }
+type PrivacyHoldProjection = { active: PrivacyHold | null; history: PrivacyHoldEvent[] }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
@@ -97,6 +100,12 @@ const retentionPreview = ref<RetentionPreview | null>(null)
 const retentionPreviewError = ref('')
 const archivedLeads = ref<ArchivedLead[]>([])
 const archivedLeadsError = ref('')
+const privacyHolds = ref<PrivacyHoldProjection>({ active: null, history: [] })
+const privacyHoldLoading = ref(false)
+const privacyHoldError = ref('')
+const privacyHoldCode = ref('legal_hold')
+const privacyHoldReason = ref('')
+let privacyHoldRequestSequence = 0
 const eligible = computed(() => selected.value !== null && ['new', 'contacted', 'qualified', 'offer_sent'].includes(selected.value.status))
 const canConvert = computed(() => can('sales_leads.convert') && eligible.value)
 let command: { signature: string; key: string } | null = null
@@ -356,6 +365,7 @@ async function refreshDetail(id: string): Promise<void> {
   consentError.value = null
   await loadTasks(id)
   await loadConsentHistory(id)
+  await loadPrivacyHolds(id)
 }
 async function loadOlderActivity(): Promise<void> {
   const lead = selected.value
@@ -384,6 +394,52 @@ async function loadConsentHistory(id: string): Promise<void> {
   } finally {
     if (request === consentRequestSequence && selected.value?.id === id) consentLoading.value = false
   }
+}
+async function loadPrivacyHolds(id: string): Promise<void> {
+  if (!can('sales_leads.privacy.manage')) return
+  const request = ++privacyHoldRequestSequence
+  privacyHoldLoading.value = true
+  privacyHoldError.value = ''
+  try {
+    const projection = (await api<PrivacyHoldProjection>(base + '/' + id + '/privacy-holds')).data
+    if (request !== privacyHoldRequestSequence || selected.value?.id !== id) return
+    privacyHolds.value = projection
+  } catch (caught: unknown) {
+    if (request !== privacyHoldRequestSequence || selected.value?.id !== id) return
+    privacyHoldError.value = fail(caught)
+  } finally {
+    if (request === privacyHoldRequestSequence && selected.value?.id === id) privacyHoldLoading.value = false
+  }
+}
+function createPrivacyHold(): void {
+  const lead = selected.value
+  const reasonText = privacyHoldReason.value.trim()
+  if (!lead || !can('sales_leads.privacy.manage') || !reasonText || privacyHolds.value.active) return
+  void run(async () => {
+    await api(base + '/' + lead.id + '/privacy-holds', {
+      method: 'POST',
+      idempotent: true,
+      body: JSON.stringify({ hold_code: privacyHoldCode.value, reason: reasonText }),
+    })
+    privacyHoldReason.value = ''
+    await loadPrivacyHolds(lead.id)
+    retentionPreview.value = null
+    notice.value = 'Zapisano wstrzymanie retencji dla wybranego leada.'
+  })
+}
+function releasePrivacyHold(holdId: string): void {
+  const lead = selected.value
+  if (!lead || !can('sales_leads.privacy.manage')) return
+  if (!window.confirm('Zwolnić wstrzymanie retencji? Operacja zostanie zapisana w historii audytowej.')) return
+  void run(async () => {
+    await api(base + '/' + lead.id + '/privacy-holds/' + holdId + '/release', {
+      method: 'POST',
+      idempotent: true,
+    })
+    await loadPrivacyHolds(lead.id)
+    retentionPreview.value = null
+    notice.value = 'Zwolniono wstrzymanie retencji.'
+  })
 }
 async function loadTasks(id: string): Promise<void> {
   const request = ++taskRequestSequence
@@ -2163,6 +2219,63 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               >
                 {{ contactChannelLabels[event.channel] }} — {{ event.status === 'granted' ? 'udzielona' : 'wycofana' }}
                 · {{ event.wording_version }} · {{ event.source }} · {{ formatDateTime(event.recorded_at) }}
+              </li>
+            </ol>
+          </section>
+          <section
+            v-if="can('sales_leads.privacy.manage')"
+            aria-label="Wstrzymanie retencji"
+            class="sales-card"
+            data-testid="lead-privacy-hold-panel"
+          >
+            <h3>Wstrzymanie retencji</h3>
+            <p>Aktywne wstrzymanie blokuje anonimizację tego leada. Powód i historia są dostępne wyłącznie dla uprawnionych osób w tej organizacji.</p>
+            <p v-if="privacyHoldLoading" role="status">Ładowanie wstrzymań…</p>
+            <p v-if="privacyHoldError" role="alert" class="notice error">{{ privacyHoldError }}</p>
+            <button
+              v-if="privacyHoldError"
+              type="button"
+              class="button ghost"
+              :disabled="busy || privacyHoldLoading"
+              @click="loadPrivacyHolds(selected.id)"
+            >
+              Ponów odczyt wstrzymania
+            </button>
+            <template v-if="privacyHolds.active">
+              <p role="status" data-testid="active-privacy-hold">
+                Aktywne: {{ privacyHolds.active.hold_code }} · {{ privacyHolds.active.reason }} · {{ formatDateTime(privacyHolds.active.created_at) }}
+              </p>
+              <button
+                type="button"
+                class="button ghost"
+                :disabled="busy"
+                @click="releasePrivacyHold(privacyHolds.active.id)"
+              >
+                Zwolnij wstrzymanie
+              </button>
+            </template>
+            <form v-else class="sales-fields" @submit.prevent="createPrivacyHold">
+              <label>
+                Rodzaj wstrzymania
+                <select v-model="privacyHoldCode" :disabled="busy">
+                  <option value="legal_hold">Wstrzymanie prawne</option>
+                  <option value="dispute">Spór</option>
+                  <option value="investigation">Postępowanie wyjaśniające</option>
+                  <option value="other">Inny powód</option>
+                </select>
+              </label>
+              <label>
+                Powód wstrzymania
+                <input v-model="privacyHoldReason" maxlength="500" required :disabled="busy">
+              </label>
+              <button type="submit" class="button ghost" :disabled="busy || !privacyHoldReason.trim()">
+                Wstrzymaj anonimizację
+              </button>
+            </form>
+            <ol v-if="privacyHolds.history.length">
+              <li v-for="event in privacyHolds.history" :key="event.id">
+                {{ event.event_type === 'created' ? 'Utworzono wstrzymanie' : 'Zwolniono wstrzymanie' }}
+                · {{ event.hold_code }} · {{ event.reason_code }} · {{ formatDateTime(event.occurred_at) }}
               </li>
             </ol>
           </section>
