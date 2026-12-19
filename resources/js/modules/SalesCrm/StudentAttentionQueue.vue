@@ -35,11 +35,7 @@ const page = ref(1)
 const filter = ref<'all' | 'no_progress' | 'documents'>('all')
 const loading = ref(false)
 const error = ref('')
-const visibleItems = computed(() => items.value.filter(item => {
-  if (filter.value === 'no_progress') return item.no_credited_training_minutes
-  if (filter.value === 'documents') return item.document_issues.length > 0
-  return true
-}))
+const visibleItems = computed(() => items.value)
 const documentLabels: Record<DocumentIssue['document_type'], string> = {
   training_record_card: 'Karta przeprowadzonych zajęć',
   theory_delivery_journal: 'Dziennik zajęć teoretycznych',
@@ -54,7 +50,7 @@ async function refresh(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const result = await api<Result>('/api/v1/sales/student-attention-queue?page=' + page.value + '&per_page=50')
+    const result = await api<Result>('/api/v1/sales/student-attention-queue?page=' + page.value + '&per_page=50&kind=' + filter.value)
     items.value = result.data.data
     meta.value = result.data.meta
   } catch (caught) {
@@ -64,7 +60,10 @@ async function refresh(): Promise<void> {
   }
 }
 function changeFilter(next: typeof filter.value): void {
+  if (filter.value === next) return
+  page.value = 1
   filter.value = next
+  void refresh()
 }
 function open(item: AttentionItem): void {
   emit('open', { studentId: item.student_id, courseId: item.course_id })
