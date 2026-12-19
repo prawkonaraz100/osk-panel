@@ -133,7 +133,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(rowChannels).toHaveText(['Preferowany kontakt: SMS'])
   await page.getByRole('button', { name: 'Edytuj dane' }).click()
   await expect(page.getByLabel('Kategoria prawa jazdy')).toHaveValue(categoryB.id)
-  await expect(page.getByRole('textbox', { name: 'Następny kontakt' })).toHaveValue('2020-01-15T12:00')
+  await expect(page.getByRole('textbox', { name: 'Następny kontakt' })).toHaveValue('2030-01-15T12:00')
   await page.getByRole('textbox', { name: 'Następny kontakt' }).fill('2030-01-16T13:30')
   await page.getByLabel('Preferowany kanał kontaktu').selectOption('email')
   const updatedLead = page.waitForResponse(response =>
@@ -2715,7 +2715,7 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
   test('records and displays contact times in Warsaw and rejects DST gaps and repeats', async ({ page }) => {
     const owner = await registerOwner(page)
     execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'set-timezone=Europe/Warsaw'], { cwd: root, env: process.env })
-    await page.clock.install({ time: new Date('2030-01-15T11:00:00Z') })
+    await page.clock.install({ time: new Date('2020-01-15T11:00:00Z') })
     await page.goto('/sprzedaz')
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
     await page.getByLabel('Imię', { exact: true }).fill('Anna')
@@ -2732,7 +2732,7 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
     await expect(history).toContainText('w strefie czasowej OSK: Europe/Warsaw')
     await expect(history).toContainText('Brak wpisów kontaktu.')
     await history.getByRole('button', { name: 'Dodaj wpis kontaktu' }).click()
-    await expect(history.getByLabel('Czas zdarzenia')).toHaveValue('2030-01-15T12:00')
+    await expect(history.getByLabel('Czas zdarzenia')).toHaveValue('2020-01-15T12:00')
     await history.getByLabel('Czas zdarzenia').fill('2020-01-15T12:30:45')
     await history.getByLabel('Dalszy termin po zdarzeniu').fill('2020-01-15T13:15:30')
     await history.getByLabel('Kanał zdarzenia').selectOption('phone')
@@ -2753,7 +2753,7 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
       if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/contacts')) contactWrites++
     })
     await history.getByRole('button', { name: 'Dodaj wpis kontaktu' }).click()
-    await history.getByLabel('Czas zdarzenia').fill('2030-03-31T02:30:00')
+    await history.getByLabel('Czas zdarzenia').fill('2030-03-31T02:30')
     await history.getByLabel('Kanał zdarzenia').selectOption('phone')
     await history.getByLabel('Kierunek').selectOption('outbound')
     await history.getByLabel('Wynik kontaktu').selectOption('no_answer')
@@ -2761,7 +2761,7 @@ test.describe('A17 CRM contact history uses the OSK timezone independently of th
     await expect(history.getByRole('alert')).toContainText('nie istnieje lub występuje dwukrotnie')
     expect(contactWrites).toBe(0)
 
-    await history.getByLabel('Czas zdarzenia').fill('2030-10-27T02:30:00')
+    await history.getByLabel('Czas zdarzenia').fill('2030-10-27T02:30')
     await history.getByRole('button', { name: 'Zapisz wpis' }).click()
     await expect(history.getByRole('alert')).toContainText('nie istnieje lub występuje dwukrotnie')
     expect(contactWrites).toBe(0)
