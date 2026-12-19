@@ -4964,6 +4964,75 @@ test.describe('A17 instructor absence resolution uses OSK wall time outside the 
 
 
 
+test.describe('A17 calendar ICS projections use the OSK timezone', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('calendar export and private instructor feed preserve Los Angeles local-day scope outside the OSK timezone', async ({ page }) => {
+    const providerCalls = watchProviderCalls(page)
+    const fixture = await calendarFixture(page, 'a17-ics-projections-timezone')
+    const settings = await getJson(page, '/api/v1/organization/settings')
+    const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'America/Los_Angeles' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('America/Los_Angeles')
+
+    // 17:00Z is 10:00 on Sep 15 in Los Angeles, but Sep 16 in Auckland.
+    await page.clock.setFixedTime(new Date('2026-09-15T17:00:00Z'))
+    expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Pacific/Auckland')
+    const calendarEvents = responseFor(page, '/api/v1/calendar/events')
+    await page.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
+
+    const lesson = await createLesson(page, fixture, 'A17 ICS lokalna jazda', '10:00')
+    expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T17:00:00.000Z')
+    expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T18:00:00.000Z')
+
+    await page.getByRole('button', { name: 'Eksportuj kalendarz (ICS)', exact: true }).click()
+    const editor = page.getByTestId('calendar-export')
+    await expect(editor.getByLabel('Eksport od', { exact: true })).toHaveValue('2026-09-01')
+    await expect(editor.getByLabel('Eksport do (włącznie)', { exact: true })).toHaveValue('2026-09-30')
+    const downloadPending = page.waitForEvent('download')
+    const exportResponsePending = responseFor(page, '/api/v1/calendar/export.ics')
+    await editor.getByRole('button', { name: 'Pobierz plik ICS' }).click()
+    const exported = await exportResponsePending
+    expect(exported.status()).toBe(200)
+    const exportUrl = new URL(exported.url())
+    expect(exportUrl.searchParams.get('from')).toBe('2026-09-01')
+    expect(exportUrl.searchParams.get('to')).toBe('2026-09-30')
+    const download = await downloadPending
+    const exportBody = await readFile(await download.path(), 'utf8')
+    expect(exportBody).toContain('DTSTART:20260915T170000Z')
+    expect(exportBody).toContain('DTEND:20260915T180000Z')
+    expect(exportBody).toContain('SUMMARY:Jazda szkoleniowa')
+    expect(exportBody).not.toContain('A17 ICS lokalna jazda')
+
+    await page.getByRole('button', { name: 'Subskrypcje kalendarza', exact: true }).click()
+    const subscription = page.getByTestId('calendar-subscription')
+    await subscription.getByLabel('Pracownik subskrypcji').selectOption(fixture.instructor.id)
+    await subscription.getByRole('button', { name: 'Włącz subskrypcję' }).click()
+    await subscription.getByRole('button', { name: 'Potwierdź zmianę subskrypcji' }).click()
+    const feedUrl = await subscription.getByLabel('Prywatny adres ICS').inputValue()
+    const feed = await page.request.get(feedUrl)
+    expect(feed.status()).toBe(200)
+    const feedBody = await feed.text()
+    expect(feedBody).toContain('DTSTART:20260915T170000Z')
+    expect(feedBody).toContain('DTEND:20260915T180000Z')
+    expect(feedBody).toContain('SUMMARY:Jazda szkoleniowa')
+    expect(feedBody).not.toContain('A17 ICS lokalna jazda')
+    expect(providerCalls).toEqual([])
+    console.log('CALENDAR_A17_ICS_PROJECTIONS_TIMEZONE_PASS: export and private instructor feed retain Los Angeles civil-day scope and UTC event instants outside the OSK timezone')
+  })
+})
+
+
 test.describe('A17 availability slot publication uses the OSK timezone', () => {
   test.use({ timezoneId: 'Pacific/Auckland' })
 
