@@ -1020,8 +1020,14 @@ function printPlan(): void {
 }
 
 function openExport(): void {
-  exportFrom.value = dateKeyInTimeZone(period.value.start, organizationTimezone.value)
-  exportTo.value = addCalendarDays(dateKeyInTimeZone(period.value.end, organizationTimezone.value), -1)
+  if (view.value === 'month') {
+    const [year, month] = dateKey(cursor.value).split('-').map(Number)
+    exportFrom.value = dateKey(new Date(Date.UTC(year, month - 1, 1, 12)))
+    exportTo.value = dateKey(new Date(Date.UTC(year, month, 0, 12)))
+  } else {
+    exportFrom.value = dateKeyInTimeZone(period.value.start, organizationTimezone.value)
+    exportTo.value = addCalendarDays(dateKeyInTimeZone(period.value.end, organizationTimezone.value), -1)
+  }
   exportStaff.value = selectedStaff.value.length === 1 ? selectedStaff.value[0] ?? '' : ''
   exportError.value = ''
   exportOpen.value = true

@@ -782,6 +782,25 @@ instructor_week_availability_overlay:
   error_state: explicit_not_empty_data
   doc: docs/271-calendar-instructor-availability-overlay.md
 
+calendar_ics_timezone_projections:
+  export:
+    source: existing_authorized_calendar_event_projection
+    date_range: inclusive_organization_local_civil_dates
+    default_range: actual_month_for_month_view_or_visible_local_period_for_other_views
+    event_instants: UTC
+    privacy: redacted_event_summaries_only
+  private_instructor_feed:
+    source: existing_private_subscription_token_and_calendar_event_projection
+    day_boundaries: organization_local_midnight_to_next_local_midnight
+    event_instants: UTC
+    privacy: redacted_event_summaries_only
+  a17_timezone_regression:
+    browser_timezone: Pacific/Auckland
+    organization_timezone: America/Los_Angeles
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 calendar ICS projections use the OSK timezone
+    verifies: [export_default_month_dates, inclusive_local_date_scope, exact_utc_event_instants_inside_private_feed_retention_window, private_instructor_feed, no_private_event_names, no_external_provider_calls]
+  no_new_persistence_or_permissions: true
+
 vehicle_week_document_readiness_warnings:
   source: existing_vehicle_resource_projection
   fields: [next_inspection_at, oc_valid_until, ac_valid_until]
