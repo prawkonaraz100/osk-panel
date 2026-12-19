@@ -2243,3 +2243,29 @@ Artisan::command(
         }
     }
 )->purpose('Run one registered Stage-5 organization expenses extension phase under exact identities and the shared migration lock.');
+
+
+Artisan::command(
+    'uploads:reservations:expire {--limit=100 : Maximum expired reservations to process (1-500)}',
+    function (\\App\\Modules\\UploadsAssets\\UploadReservationCleanupService $cleanup): int {
+        $rawLimit = $this->option('limit');
+        $limit = filter_var($rawLimit, FILTER_VALIDATE_INT);
+        if (! is_int($limit) || $limit < 1 || $limit > 500) {
+            $this->error('Upload reservation cleanup limit must be an integer from 1 to 500.');
+
+            return Command::FAILURE;
+        }
+
+        $result = $cleanup->expire($limit);
+        $this->line('UPLOAD_RESERVATIONS_CANDIDATES='.$result['candidates']);
+        $this->line('UPLOAD_RESERVATIONS_EXPIRED='.$result['expired']);
+        $this->line('UPLOAD_RESERVATIONS_FAILED='.$result['failed']);
+        $this->line('UPLOAD_RESERVATIONS_TTL_MINUTES='.$result['ttl_minutes']);
+
+        return $result['failed'] === 0 ? Command::SUCCESS : Command::FAILURE;
+    },
+)->purpose('Expire abandoned purpose-bound upload reservations and remove their temporary objects safely.');
+
+Schedule::command('uploads:reservations:expire --limit=100')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping(30);
