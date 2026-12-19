@@ -210,3 +210,8 @@ Test Chromium działa w `Pacific/Auckland`, a organizacja syntetyczna w `America
 - utrzymać lokalny zakres osi 00:00–23:30 i nie wywoływać dostawców zewnętrznych.
 
 To odrębna projekcja od miesięcznego, dziennego, mobilnego i zasobowego widoku kalendarza. Wykorzystuje istniejące API i istniejące uprawnienia. Nie dodaje automatycznego planowania, nowych grantów, endpointów, powiadomień ani publikacji terminów. A17 pozostaje otwarte do niezależnego odbioru operatora; A21 `BLOCKED_EXTERNAL_EVIDENCE`; CRM **NIE WYDAWAĆ**.
+
+
+## A17 — sesje teorii grupowej w lokalnym dniu OSK (PR #478)
+
+Wspólny kalendarz pokazuje także sesje teorii grupowej, których źródłem pozostaje `group_training_sessions`. Dodatkowy dowód A17 sprawdza tę projekcję w odrębnej strefie urządzenia: przeglądarka działa w `Pacific/Auckland`, a organizacja w `America/Los_Angeles`. Sesja o 10:00 czasu OSK (17:00Z) musi pozostać we wtorkowym lokalnym dniu OSK, a zakres API biegnie od lokalnej północy do następnej lokalnej północy. Test sprawdza także brak ujawnienia listy uczestników i brak przesunięcia etykiety na 03:00 czasu Auckland. Nie dodaje endpointu, migracji, uprawnienia ani nowego zapisu; nie zmienia źródła prawdy frekwencji grupowej. A17 nadal wymaga pozostałych projekcji i niezależnego odbioru operatora; CRM pozostaje **NIE WYDAWAĆ**, a A21 `BLOCKED_EXTERNAL_EVIDENCE`.
