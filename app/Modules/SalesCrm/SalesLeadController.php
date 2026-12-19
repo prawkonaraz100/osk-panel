@@ -33,12 +33,14 @@ final class SalesLeadController
         $input = Validator::make($request->query(), [
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            'kind' => ['sometimes', 'string', 'in:all,no_progress,documents'],
         ])->validate();
 
         return response()->json($this->studentAttentionQueue->list(
             $this->sessionId($request),
             (int) ($input['page'] ?? 1),
             (int) ($input['per_page'] ?? 20),
+            (string) ($input['kind'] ?? 'all'),
         ))->header('Cache-Control', 'private, no-store');
     }
 
