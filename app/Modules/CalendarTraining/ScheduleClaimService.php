@@ -4,6 +4,7 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
@@ -176,6 +177,7 @@ final class ScheduleClaimService
         ?string $locationId,
         string $startsAt,
         string $endsAt,
+        ?string $excludeTrainingSessionId = null,
     ): array {
         $conflicts = [];
         foreach ($this->desiredResources($studentId, $instructorId, $vehicleId, $locationId) as $resource) {
@@ -183,6 +185,12 @@ final class ScheduleClaimService
             $rows = DB::table('calendar_resource_claims')
                 ->where('organization_id', $organizationId)
                 ->where($column, $resource['id'])
+                ->when($excludeTrainingSessionId !== null, function (Builder $query) use ($excludeTrainingSessionId): void {
+                    $query->where(function (Builder $owner) use ($excludeTrainingSessionId): void {
+                        $owner->where('claim_owner_kind', '!=', 'training_session')
+                            ->orWhere('claim_owner_id', '!=', $excludeTrainingSessionId);
+                    });
+                })
                 ->whereRaw(
                     "tstzrange(starts_at, ends_at, '[)') && tstzrange(CAST(? AS timestamptz), CAST(? AS timestamptz), '[)')",
                     [$startsAt, $endsAt],

@@ -38,7 +38,7 @@ final class TrainingSessionService
      * rules enforced by create/update. The result is advisory; writes recheck.
      *
      * @param  array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
-     * @return array{available:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,checked_at:string,duration_minutes:int}
+     * @return array{available:bool,blocked:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,document_checks:array{blocked:bool,blockers:list<array{resource:string,document_type:string,valid_until:string,message:string}>,warnings:list<array{resource:string,document_type:string,valid_until:string,message:string}>},checked_at:string,duration_minutes:int}
      */
     public function preflight(string $sessionId, string $courseId, array $input): array
     {
@@ -78,7 +78,69 @@ final class TrainingSessionService
         );
 
         return [
-            'available' => $conflicts === [] && ! $documentChecks['blocked'],
+            'available' => $conflicts === [] && $documentChecks['blocked'] === false,
+            'blocked' => $documentChecks['blocked'],
+            'conflicts' => $conflicts,
+            'document_checks' => $documentChecks,
+            'checked_at' => now()->toIso8601String(),
+            'duration_minutes' => $minutes,
+        ];
+    }
+
+    public function preflightUpdate(
+        string $sessionId,
+        string $trainingSessionId,
+        string $startsAtInput,
+        string $endsAtInput,
+        string $instructorId,
+        ?string $vehicleId,
+        ?string $locationId,
+    ): \stdClass {
+        $membership = $this->scopeAuthorizer->requireSessionTarget(
+            $sessionId,
+            'training_sessions.edit',
+            $trainingSessionId,
+        );
+        $session = DB::table('training_sessions')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $trainingSessionId)
+            ->where('session_type', 'practical')
+            ->where('status', 'planned')
+            ->first();
+        if ($session === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $course = DB::table('course_enrollments')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $session->course_enrollment_id)
+            ->first();
+        if ($course === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $this->assertCourseActive($course);
+        [$startsAt, $endsAt, $minutes] = $this->interval($startsAtInput, $endsAtInput, true);
+        $this->assertResources($membership['organization_id'], $instructorId, $vehicleId, $locationId);
+        $conflicts = $this->claims->inspectTrainingSessionConflicts(
+            $membership['organization_id'],
+            (string) $course->student_id,
+            $instructorId,
+            $vehicleId,
+            $locationId,
+            $startsAt,
+            $endsAt,
+            $trainingSessionId,
+        );
+        $documentChecks = $this->resourceDocumentChecks(
+            $membership['organization_id'],
+            $instructorId,
+            $vehicleId,
+            $startsAt,
+        );
+
+        return (object) [
+            'available' => $conflicts === [] && $documentChecks['blocked'] === false,
             'blocked' => $documentChecks['blocked'],
             'conflicts' => $conflicts,
             'document_checks' => $documentChecks,
@@ -530,7 +592,7 @@ final class TrainingSessionService
         string $requestId,
         ?string $expectedTag,
     ): array {
-        if (! in_array($status, ['present', 'absent'], true)) {
+        if (in_array($status, ['present', 'absent'], true) === false) {
             throw ResourceDomainException::rule('Attendance status must be present or absent.');
         }
 
@@ -645,7 +707,7 @@ final class TrainingSessionService
             if ($attendance === null || $attendance->confirmed_at === null || $attendance->confirmed_by_user_id === null) {
                 throw ResourceDomainException::conflict('Verified attendance is required before completion.');
             }
-            if (! in_array((string) $attendance->status, ['present', 'absent'], true)) {
+            if (in_array((string) $attendance->status, ['present', 'absent'], true) === false) {
                 throw ResourceDomainException::conflict('Attendance status is invalid.');
             }
 
@@ -830,7 +892,7 @@ final class TrainingSessionService
         string $requestId,
         ?string $expectedCourseTag,
     ): array {
-        if (! in_array($trainingPart, ['theory', 'practical'], true)) {
+        if (in_array($trainingPart, ['theory', 'practical'], true) === false) {
             throw ResourceDomainException::rule('Training part must be theory or practical.');
         }
         if ($minutes === 0) {
@@ -865,7 +927,7 @@ final class TrainingSessionService
                 }
             }
 
-            $entryType = $source !== null && $minutes === -((int) $source->minutes) ? 'reversal' : 'correction';
+            $entryType = $source !== null && $minutes === (0 - (int) $source->minutes) ? 'reversal' : 'correction';
             if ($entryType === 'reversal') {
                 $alreadyReversed = DB::table('training_hour_ledger_entries')
                     ->where('organization_id', $actor['organization_id'])
@@ -1015,7 +1077,7 @@ final class TrainingSessionService
 
     private function sessionType(string $value): string
     {
-        if (! in_array($value, ['theory', 'practical'], true)) {
+        if (in_array($value, ['theory', 'practical'], true) === false) {
             throw ResourceDomainException::rule('TrainingSession type must be theory or practical.');
         }
 
@@ -1083,7 +1145,7 @@ final class TrainingSessionService
         }
         $normalized = trim(trim($expectedTag), '"');
         $normalized = str_starts_with($normalized, 'v') ? substr($normalized, 1) : $normalized;
-        if (! ctype_digit($normalized) || (int) $normalized !== (int) $row->version) {
+        if (ctype_digit($normalized) === false || (int) $normalized !== (int) $row->version) {
             throw ResourceDomainException::conflict('TrainingSession changed since it was loaded.');
         }
     }
@@ -1095,7 +1157,7 @@ final class TrainingSessionService
         }
         $normalized = trim(trim($expectedTag), '"');
         $normalized = str_starts_with($normalized, 'v') ? substr($normalized, 1) : $normalized;
-        if (! ctype_digit($normalized) || (int) $normalized !== (int) $row->version) {
+        if (ctype_digit($normalized) === false || (int) $normalized !== (int) $row->version) {
             throw ResourceDomainException::conflict('CourseEnrollment changed since it was loaded.');
         }
     }

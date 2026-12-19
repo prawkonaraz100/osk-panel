@@ -663,3 +663,12 @@ changed_scope:
     ui: CalendarDayCopyPanel selects source date/instructor and destination date/instructor, displays every preflight conflict/blocker/warning, and requires explicit confirmation
     acceptance_test: CalendarDrivingLessonCoreTest proves whole-batch rollback on a conflicting item and default-deny without training_sessions.create; resources-calendar.spec.js verifies conflict prevents writes and successful copy persists all new planned lessons
     status: IMPLEMENTED
+
+  - evidence: docs/477-calendar-reschedule-conflict-preflight.md + specs/screens/calendar.yml#lesson_management_own_product + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1{sessionId}~1reschedule-preflight + resources/js/modules/CalendarTraining/CalendarLessonEditor.vue
+    requirement: before saving a planned practical lesson reschedule, the office editor explains current student, instructor, vehicle, location, instructor-absence and required-document conflicts; the current lesson's own claims are excluded, other conflicting claims remain visible
+    domain_data: existing training_sessions, course_enrollments, calendar_resource_claims, instructor absences and current staff/vehicle document records; no new persistence
+    api_use_case: POST /api/v1/calendar/driving-lessons/{sessionId}/reschedule-preflight
+    permission: training_sessions.edit with existing target session scope; no training_sessions.create grant or new permission; default-deny
+    ui: drag-to-edit opens versioned lesson editor; a debounced read-only preflight explains each conflict in OSK-local time and blocks save while known conflicts/document blockers remain; unavailable preview is clearly marked and versioned PATCH still performs authoritative validation
+    acceptance_test: CalendarDrivingLessonCoreTest reschedule preview excludes own claims and reports other student/instructor conflicts + edit permission default-deny; resources-calendar.spec.js drag reschedule displays conflicts before save, disables save, then allows a conflict-free target
+    status: IMPLEMENTED
