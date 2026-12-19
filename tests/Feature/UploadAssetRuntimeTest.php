@@ -130,6 +130,79 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertSame(1, DB::table('file_assets')->where('id', $uploadId)->count());
     }
 
+    public function test_upload_lifecycle_transitions_write_atomic_redacted_audit_and_outbox_records(): void
+    {
+        $actor = FoundationSchema::actor();
+        $bytes = $this->pngBytes();
+        $reservation = $this->reserveStaffPhoto($actor, 'audited-upload.png', $bytes);
+
+        $this->assertUploadLifecycleAudit('uploads.reservation.created', $reservation['upload_id'], 'organization_membership', 'absent', 'pending');
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$reservation['upload_id'].'/complete', ['sha256' => $reservation['hash']])
+            ->assertOk();
+
+        $this->assertUploadLifecycleAudit('uploads.asset.ready', $reservation['upload_id'], 'organization_membership', 'pending', 'ready');
+
+        $invalid = $this->reserveStaffPhoto($actor, 'audited-invalid-upload.png', $this->pdfBytes());
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$invalid['upload_id'].'/complete', ['sha256' => $invalid['hash']])
+            ->assertStatus(422);
+
+        $this->assertUploadLifecycleAudit('uploads.asset.rejected', $invalid['upload_id'], 'organization_membership', 'pending', 'rejected');
+
+        $expired = $this->reserveStaffPhoto($actor, 'audited-expired-upload.png', $bytes);
+        DB::table('file_assets')->where('id', $expired['upload_id'])->update([
+            'created_at' => now()->subMinutes(16),
+        ]);
+
+        $this->assertSame(0, Artisan::call('uploads:reservations:expire', ['--limit' => 100]));
+        $this->assertUploadLifecycleAudit('uploads.reservation.expired', $expired['upload_id'], 'system', 'pending', 'rejected');
+    }
+
+    private function assertUploadLifecycleAudit(
+        string $action,
+        string $uploadId,
+        string $actorKind,
+        string $beforeState,
+        string $afterState,
+    ): void {
+        $audit = DB::table('audit_logs')
+            ->where('action', $action)
+            ->where('entity_type', 'file_asset')
+            ->where('entity_id', $uploadId)
+            ->firstOrFail();
+
+        $this->assertSame($actorKind, $audit->actor_kind);
+        $this->assertNotSame('', (string) $audit->request_id);
+
+        $before = json_decode((string) $audit->before_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $after = json_decode((string) $audit->after_redacted_json, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($beforeState, $before['state']);
+        $this->assertSame($afterState, $after['state']);
+
+        $event = DB::table('domain_events')
+            ->where('required_audit_log_id', $audit->id)
+            ->where('event_type', $action)
+            ->firstOrFail();
+        $outbox = DB::table('outbox_messages')
+            ->where('domain_event_id', $event->id)
+            ->where('event_type', $action)
+            ->firstOrFail();
+
+        $this->assertSame($audit->request_id, $event->request_id);
+        $this->assertSame($audit->request_id, $outbox->request_id);
+        $this->assertSame('pending', $outbox->publication_state);
+
+        $payload = json_decode((string) $outbox->payload, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($action, $payload['event_type']);
+        $this->assertArrayNotHasKey('storage_key', $after);
+        $this->assertArrayNotHasKey('sha256', $after);
+        $this->assertArrayNotHasKey('filename', $after);
+    }
+
     public function test_invalid_content_is_rejected_and_never_becomes_ready(): void
     {
         $actor = FoundationSchema::actor();

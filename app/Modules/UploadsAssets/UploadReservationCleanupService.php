@@ -2,6 +2,7 @@
 
 namespace App\Modules\UploadsAssets;
 
+use App\Modules\AuditNotification\AtomicAuditOutbox;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -12,6 +13,8 @@ use Throwable;
 
 final class UploadReservationCleanupService
 {
+    public function __construct(private readonly AtomicAuditOutbox $auditOutbox) {}
+
     /** @return array{candidates:int,expired:int,failed:int,limit:int,ttl_minutes:int} */
     public function expire(int $limit = 100): array
     {
@@ -69,6 +72,17 @@ final class UploadReservationCleanupService
                     if ($updated !== 1) {
                         throw new RuntimeException('Expired upload reservation state changed during cleanup.');
                     }
+
+                    $this->auditOutbox->recordOrganizationSystemEvent(
+                        (string) $row->organization_id,
+                        'uploads.reservation.expired',
+                        'file_asset',
+                        (string) $row->id,
+                        (string) Str::uuid7(),
+                        ['fields' => ['status'], 'state' => 'pending'],
+                        ['fields' => ['status'], 'state' => 'rejected'],
+                        'reservation_expired',
+                    );
 
                     return true;
                 });

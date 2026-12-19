@@ -101,3 +101,12 @@ changed_scope:
     ui: NO_UI_CHANGE_EXISTING_PURPOSE_BOUND_UPLOAD_TRANSPORT
     acceptance_test: UploadAssetRuntimeTest::test_expired_upload_reservation_sweeper_rejects_stale_pending_rows_and_preserves_fresh_and_ready_assets + UploadAssetRuntimeTest::test_expired_upload_reservation_cleanup_failure_keeps_pending_row_retryable
     status: IMPLEMENTED
+
+  - evidence: docs/238-crm-file-library-security-closure.md + app/Modules/UploadsAssets/UploadAssetService.php + app/Modules/UploadsAssets/UploadReservationCleanupService.php + app/Modules/AuditNotification/AtomicAuditOutbox.php + database/seeders/FoundationReferenceCatalogSeeder.php
+    requirement: existing purpose-bound upload reservation creation, successful verified finalization, validation rejection and scheduled expiry each persist metadata-only audit, domain event and outbox intent atomically with the corresponding file_assets state transition; organization actors are attributed to the active membership and scheduled cleanup uses the system actor
+    domain_data: file_assets + audit_logs + domain_events + outbox_messages
+    api_use_case: uploads.presign + uploads.complete + scheduled uploads:reservations:expire command
+    permission: existing active_membership_and_parent_domain_permission; scheduled expiry uses system maintenance actor without new OSK permission
+    ui: NO_UI_CHANGE_EXISTING_PURPOSE_BOUND_UPLOAD_TRANSPORT
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_lifecycle_transitions_write_atomic_redacted_audit_and_outbox_records + existing upload reservation, completion and cleanup retry tests
+    status: IMPLEMENTED

@@ -2,6 +2,7 @@
 
 namespace App\Modules\UploadsAssets;
 
+use App\Modules\AuditNotification\AtomicAuditOutbox;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\ResourceScopeAuthorizer;
@@ -32,13 +33,14 @@ final class UploadAssetService
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceScopeAuthorizer $resourceScope,
         private readonly StudentCourseScopeAuthorizer $courseScope,
+        private readonly AtomicAuditOutbox $auditOutbox,
     ) {}
 
     /**
      * @param  array<string,mixed>  $input
      * @return array{upload_id:string,upload_url:string,expires_at:string}
      */
-    public function presign(string $sessionId, array $input): array
+    public function presign(string $sessionId, array $input, string $requestId): array
     {
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
         $purpose = (string) ($input['purpose'] ?? '');
@@ -66,23 +68,37 @@ final class UploadAssetService
         $disk = $this->storageDisk();
         $uploadUrl = $this->presignedPutUrl($disk, $storageKey, $expiresAt);
 
-        DB::table('file_assets')->insert([
-            'id' => $uploadId,
-            'organization_id' => $membership['organization_id'],
-            'storage_disk' => $disk,
-            'storage_key' => $storageKey,
-            'original_filename' => $filename,
-            'mime_type_declared' => $declaredMime,
-            'mime_type_detected' => null,
-            'size_bytes' => $sizeBytes,
-            'sha256' => $expectedHash,
-            'purpose' => $purpose,
-            'status' => 'pending',
-            'created_by_user_id' => $membership['user_id'],
-            'created_at' => CarbonImmutable::now(),
-            'ready_at' => null,
-            'deleted_at' => null,
-        ]);
+        DB::transaction(function () use ($membership, $uploadId, $disk, $storageKey, $filename, $declaredMime, $sizeBytes, $expectedHash, $purpose, $requestId): void {
+            DB::table('file_assets')->insert([
+                'id' => $uploadId,
+                'organization_id' => $membership['organization_id'],
+                'storage_disk' => $disk,
+                'storage_key' => $storageKey,
+                'original_filename' => $filename,
+                'mime_type_declared' => $declaredMime,
+                'mime_type_detected' => null,
+                'size_bytes' => $sizeBytes,
+                'sha256' => $expectedHash,
+                'purpose' => $purpose,
+                'status' => 'pending',
+                'created_by_user_id' => $membership['user_id'],
+                'created_at' => CarbonImmutable::now(),
+                'ready_at' => null,
+                'deleted_at' => null,
+            ]);
+
+            $this->auditOutbox->recordOrganizationEvent(
+                $membership['organization_id'],
+                $membership['id'],
+                $membership['user_id'],
+                'uploads.reservation.created',
+                'file_asset',
+                $uploadId,
+                $requestId,
+                ['fields' => [], 'state' => 'absent'],
+                ['fields' => ['purpose', 'size_bytes', 'mime_type_declared', 'status'], 'state' => 'pending'],
+            );
+        });
 
         return [
             'upload_id' => $uploadId,
@@ -95,7 +111,7 @@ final class UploadAssetService
      * @param  array<string,mixed>  $input
      * @return array{id:string,purpose:string,media_type:string,size_bytes:int,status:string}
      */
-    public function complete(string $sessionId, string $uploadId, array $input): array
+    public function complete(string $sessionId, string $uploadId, array $input, string $requestId): array
     {
         $membership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
 
@@ -132,7 +148,7 @@ final class UploadAssetService
 
         $createdAt = CarbonImmutable::parse((string) $data['created_at']);
         if ($createdAt->addMinutes($this->ttlMinutes())->isPast()) {
-            $this->rejectPending($membership['organization_id'], $uploadId, (string) $data['storage_disk'], (string) $data['storage_key']);
+            $this->rejectPending($membership, $uploadId, (string) $data['storage_disk'], (string) $data['storage_key'], $requestId, 'uploads.reservation.expired', 'reservation_expired');
             throw new UploadRejectedException(
                 'Upload reservation expired before completion.',
                 $uploadId,
@@ -181,7 +197,7 @@ final class UploadAssetService
             $bytes,
         );
         if ($rejection !== null) {
-            $this->rejectPending($membership['organization_id'], $uploadId, $disk, $reservationKey, $detectedMime);
+            $this->rejectPending($membership, $uploadId, $disk, $reservationKey, $requestId, 'uploads.asset.rejected', 'validation_failed', $detectedMime);
             throw new UploadRejectedException($rejection, $uploadId);
         }
 
@@ -207,6 +223,7 @@ final class UploadAssetService
                 $bytes,
                 $purpose,
                 $binding,
+                $requestId,
             ): array {
                 $currentMembership = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
                 if ((string) $currentMembership['organization_id'] !== (string) $membership['organization_id']) {
@@ -274,6 +291,18 @@ final class UploadAssetService
                 if ($ready === null || (string) $ready->status !== 'ready' || (string) $ready->storage_key !== $finalKey) {
                     throw ResourceDomainException::conflict('Ready upload asset was not persisted.');
                 }
+
+                $this->auditOutbox->recordOrganizationEvent(
+                    $membership['organization_id'],
+                    $membership['id'],
+                    $membership['user_id'],
+                    'uploads.asset.ready',
+                    'file_asset',
+                    $uploadId,
+                    $requestId,
+                    ['fields' => ['status'], 'state' => 'pending'],
+                    ['fields' => ['status', 'mime_type_detected', 'ready_at'], 'state' => 'ready'],
+                );
 
                 return $this->present($ready);
             });
@@ -545,23 +574,61 @@ final class UploadAssetService
         return implode('/', [$prefix, $organizationId, $purpose, $parentType, $parentId, $uploadId]);
     }
 
+    /**
+     * @param array{id:string,organization_id:string,user_id:string} $membership
+     */
     private function rejectPending(
-        string $organizationId,
+        array $membership,
         string $uploadId,
         string $disk,
         string $reservationKey,
+        string $requestId,
+        string $action,
+        string $reason,
         ?string $detectedMime = null,
     ): void {
-        DB::table('file_assets')
-            ->where('organization_id', $organizationId)
-            ->where('id', $uploadId)
-            ->where('status', 'pending')
-            ->update([
-                'mime_type_detected' => $detectedMime,
-                'status' => 'rejected',
-            ]);
+        DB::transaction(function () use ($membership, $uploadId, $disk, $reservationKey, $requestId, $action, $reason, $detectedMime): void {
+            $row = DB::table('file_assets')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $uploadId)
+                ->lockForUpdate()
+                ->first();
 
-        Storage::disk($disk)->delete($reservationKey);
+            if ($row === null || (string) $row->status !== 'pending' || $row->deleted_at !== null) {
+                return;
+            }
+
+            $this->auditOutbox->recordOrganizationEvent(
+                $membership['organization_id'],
+                $membership['id'],
+                $membership['user_id'],
+                $action,
+                'file_asset',
+                $uploadId,
+                $requestId,
+                ['fields' => ['status'], 'state' => 'pending'],
+                ['fields' => ['status', 'mime_type_detected'], 'state' => 'rejected'],
+                $reason,
+            );
+
+            if (Storage::disk($disk)->delete($reservationKey) !== true) {
+                throw ResourceDomainException::conflict('Rejected upload reservation object could not be removed.');
+            }
+
+            $updated = DB::table('file_assets')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $uploadId)
+                ->where('status', 'pending')
+                ->whereNull('deleted_at')
+                ->update([
+                    'mime_type_detected' => $detectedMime,
+                    'status' => 'rejected',
+                ]);
+
+            if ($updated !== 1) {
+                throw ResourceDomainException::conflict('Upload reservation state changed during rejection.');
+            }
+        });
     }
 
     private function sanitizeFilename(string $filename): string
