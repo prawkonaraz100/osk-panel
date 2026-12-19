@@ -788,11 +788,11 @@ final class CalendarDrivingLessonCoreTest extends TestCase
     {
         $fixture = $this->fixture();
         $sourceVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -8),
             'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
         ], (string) Str::uuid7());
         $targetVehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
-            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -8),
             'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
         ], (string) Str::uuid7());
         app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
