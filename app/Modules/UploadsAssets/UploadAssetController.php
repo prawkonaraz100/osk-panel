@@ -32,7 +32,7 @@ final class UploadAssetController
         ]);
 
         return response()->json(
-            $this->uploads->presign($this->sessionId($request), $input),
+            $this->uploads->presign($this->sessionId($request), $input, $this->requestId($request)),
             201,
         );
     }
@@ -62,7 +62,7 @@ final class UploadAssetController
             ],
             function () use ($sessionId, $uploadId, $input, $request): array {
                 try {
-                    $body = $this->uploads->complete($sessionId, $uploadId, $input);
+                    $body = $this->uploads->complete($sessionId, $uploadId, $input, $this->requestId($request));
 
                     return [
                         'status' => 200,

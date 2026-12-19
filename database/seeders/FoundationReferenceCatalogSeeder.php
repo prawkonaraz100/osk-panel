@@ -44,6 +44,10 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'availability.learner_booking_request.approved' => 'resources.lifecycle.v1',
         'availability.learner_booking_request.rejected' => 'resources.lifecycle.v1',
         'availability.learner_booking_request.conflict' => 'resources.lifecycle.v1',
+        'uploads.reservation.created' => 'resources.lifecycle.v1',
+        'uploads.asset.ready' => 'resources.lifecycle.v1',
+        'uploads.asset.rejected' => 'resources.lifecycle.v1',
+        'uploads.reservation.expired' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void
