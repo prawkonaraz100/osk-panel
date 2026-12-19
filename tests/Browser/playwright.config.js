@@ -14,9 +14,7 @@ if (process.env.OSK_BROWSER_E2E === '1') {
 export default defineConfig({
   testDir: './specs',
   fullyParallel: false,
-  // The isolated CI runner has capacity for three independent spec files;
-  // keep each file serial while avoiding a 20-minute suite-wide bottleneck.
-  workers: 3,
+  workers: 2,
   retries: 0,
   forbidOnly: true,
   timeout: 45_000,
