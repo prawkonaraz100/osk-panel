@@ -5363,3 +5363,52 @@ test('office can copy an instructor day only after the full schedule passes conf
   expect(copied.every(item => item.version === 1)).toBe(true)
   expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
 })
+
+
+test('office can copy a vehicle day to another vehicle after the full schedule passes conflict preflight', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-copy-vehicle-day')
+  const first = await createLesson(page, fixture, 'Kopia pojazdu — pierwsza', '10:00')
+  const second = await createLesson(page, fixture, 'Kopia pojazdu — druga', '12:00')
+  const targetVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+  const loadedEvents = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loadedEvents).status()).toBe(200)
+
+  await page.getByTestId('open-calendar-vehicle-day-copy').click()
+  const panel = page.getByTestId('calendar-vehicle-day-copy')
+  await panel.getByLabel('Dzień źródłowy').fill('2026-09-15')
+  await panel.getByLabel('Pojazd źródłowy').selectOption(fixture.vehicle.id)
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await panel.getByRole('button', { name: 'Pobierz jazdy dnia' }).click()
+  expect((await loaded).status()).toBe(200)
+  await expect(panel).toContainText('Znaleziono 2 zaplanowanych jazd')
+
+  await panel.getByLabel('Dzień docelowy').fill('2026-09-15')
+  await panel.getByLabel('Pojazd docelowy').selectOption(fixture.vehicle.id)
+  await panel.getByRole('button', { name: 'Sprawdź cały plan' }).click()
+  await expect(panel).toContainText('Żadna jazda nie została skopiowana.')
+  await expect(panel.getByRole('button', { name: /Potwierdź kopiowanie/ })).toBeDisabled()
+
+  await panel.getByLabel('Dzień docelowy').fill('2026-09-16')
+  await panel.getByLabel('Pojazd docelowy').selectOption(targetVehicle.id)
+  await panel.getByRole('button', { name: 'Sprawdź cały plan' }).click()
+  await expect(panel).toContainText('Wszystkie jazdy przeszły kontrolę')
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') writes.push(request)
+  })
+  await panel.getByRole('button', { name: 'Potwierdź kopiowanie 2 jazd' }).click()
+  await expect(panel).toContainText('Skopiowano 2 jazd')
+  expect(writes).toHaveLength(1)
+  expect(writes[0].headers()['idempotency-key']).toBeTruthy()
+  expect(writes[0].postDataJSON().lessons).toHaveLength(2)
+  expect(writes[0].postDataJSON().lessons.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
+
+  const targetDay = await getJson(page, '/api/v1/calendar/events?from=2026-09-15T22:00:00.000Z&to=2026-09-16T22:00:00.000Z&event_type[]=driving_lesson&vehicle_id=' + targetVehicle.id)
+  const copied = targetDay.filter(item => item.name?.startsWith('Kopia pojazdu'))
+  expect(copied).toHaveLength(2)
+  expect(copied.map(item => item.course_enrollment_id)).toEqual([first.course_enrollment_id, second.course_enrollment_id])
+  expect(copied.map(item => item.status)).toEqual(['planned', 'planned'])
+  expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
+  expect(copied.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
+})

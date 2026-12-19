@@ -672,3 +672,13 @@ changed_scope:
     ui: drag-to-edit opens versioned lesson editor; a debounced read-only preflight explains each conflict in OSK-local time and blocks save while known conflicts/document blockers remain; unavailable preview is clearly marked and versioned PATCH still performs authoritative validation
     acceptance_test: CalendarDrivingLessonCoreTest reschedule preview excludes own claims and reports other student/instructor conflicts + edit permission default-deny; resources-calendar.spec.js drag reschedule displays conflicts before save, disables save, then allows a conflict-free target
     status: IMPLEMENTED
+
+
+  - evidence: docs/480-calendar-vehicle-day-copy.md + specs/screens/calendar.yml#vehicle_day_copy + resources/js/modules/CalendarTraining/CalendarVehicleDayCopyPanel.vue + app/Modules/CalendarTraining/BulkDrivingLessonCopyService.php
+    requirement: office staff can copy all planned practical lessons assigned to one vehicle on an organization-local day to another active vehicle and destination day after per-lesson conflict/document preflight; all copied lessons are created or none
+    domain_data: existing calendar event projection, course_enrollments, training_sessions and calendar_resource_claims; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events filtered by vehicle_id, POST /api/v1/calendar/driving-lessons/preflight and idempotent POST /api/v1/calendar/driving-lessons/bulk-copy
+    permission: existing calendar.view and training_sessions.view for source projection plus explicit training_sessions.create for each final create; tenant and own/assigned scopes unchanged; no grants
+    ui: CalendarVehicleDayCopyPanel selects source date/vehicle and destination date/vehicle, preserves each lesson's instructor and course, displays conflicts/blockers/warnings and requires explicit confirmation
+    acceptance_test: CalendarDrivingLessonCoreTest proves target-vehicle reassignment preserves course/instructor and writes the expected claim; resources-calendar.spec.js proves same-day collision blocks writes and a conflict-free destination copies the full set idempotently
+    status: IMPLEMENTED

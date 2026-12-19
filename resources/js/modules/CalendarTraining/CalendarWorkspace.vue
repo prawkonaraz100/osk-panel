@@ -9,6 +9,7 @@ import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
+import CalendarVehicleDayCopyPanel from './CalendarVehicleDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
@@ -132,6 +133,7 @@ const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const bulkRescheduleOpen = ref(false)
 const dayCopyOpen = ref(false)
+const vehicleDayCopyOpen = ref(false)
 const bulkCompletionSelection = ref<string[]>([])
 const bulkCompletionAttendance = ref<Record<string, 'present' | 'absent' | ''>>({})
 const bulkCompletionConfirmOpen = ref(false)
@@ -1733,6 +1735,15 @@ function handleError(caught: unknown): void {
           Kopiuj dzień instruktora
         </button>
         <button
+          class="button ghost"
+          type="button"
+          :disabled="vehicleDayCopyOpen || !referencesLoaded || loading"
+          data-testid="open-calendar-vehicle-day-copy"
+          @click="vehicleDayCopyOpen = true"
+        >
+          Kopiuj dzień pojazdu
+        </button>
+        <button
           class="button primary"
           type="button"
           @click="openCreate()"
@@ -1789,6 +1800,15 @@ function handleError(caught: unknown): void {
       :instructors="staff"
       :students="students"
       @close="dayCopyOpen = false"
+      @saved="loadEvents"
+    />
+    <CalendarVehicleDayCopyPanel
+      v-if="vehicleDayCopyOpen"
+      :organization-timezone="organizationTimezone"
+      :vehicles="vehicles"
+      :instructors="staff"
+      :students="students"
+      @close="vehicleDayCopyOpen = false"
       @saved="loadEvents"
     />
 
