@@ -145,7 +145,7 @@ final class SalesStudentAttentionQueueService
         $page = min($page, $lastPage);
 
         return [
-            'data' => array_values(array_slice($items, ($page - 1) * $perPage, $perPage)),
+            'data' => array_slice($items, ($page - 1) * $perPage, $perPage),
             'meta' => [
                 'page' => $page,
                 'per_page' => $perPage,
