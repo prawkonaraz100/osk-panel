@@ -166,9 +166,20 @@ calendar_navigation:
     content: chronological_calendar_items_for_selected_student
     summary_metrics: [non_cancelled_lesson_count, planned_lesson_count, completed_lesson_count, scheduled_minutes]
     cancelled_lessons: excluded_from_summary_metrics
-    read_only: true
+    event_projection: read_only
     detail_action: open_existing_formal_training_session_drawer
-    authorization: existing_calendar_view_and_student_list_scopes
+    quick_create:
+      action: create_formal_practical_lesson_for_selected_student
+      placement: each_day_header
+      prefilled: [student_id, organization_local_date, suggested_start_time]
+      suggested_duration_minutes: 60
+      candidate_step_minutes: 30
+      search_window: ["08:00", "19:00"]
+      suggestion_excludes_student_commitments: [scheduled, planned, booked, booked_unformalized]
+      suggestion_is_not_a_resource_reservation: true
+      server_resource_preflight_and_write_validation_remain_authoritative: true
+      active_course_selection: explicit_when_multiple_and_single_active_course_prefilled
+    authorization: existing_calendar_view_and_student_list_scopes_plus_training_sessions.create_on_submit
     additional_api_or_external_provider: none
   observed_view: month
   observed_period_label: wrzesień 2026
