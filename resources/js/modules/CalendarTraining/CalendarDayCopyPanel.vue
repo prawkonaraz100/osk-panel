@@ -73,9 +73,14 @@ async function loadDay(): Promise<void> {
   clearPreview()
   lessons.value = []
   try {
+    const [year, month, day] = sourceDate.value.split('-').map(Number)
+    const nextDay = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10)
+    const from = zonedInstant(sourceDate.value + 'T00:00', props.organizationTimezone)
+    const to = zonedInstant(nextDay + 'T00:00', props.organizationTimezone)
+    if (!from || !to) throw new Error('Nie można wyznaczyć granic dnia w strefie czasowej OSK.')
     const params = new URLSearchParams({
-      from: new Date(sourceDate.value + 'T00:00:00').toISOString(),
-      to: new Date(sourceDate.value + 'T23:59:59').toISOString(),
+      from,
+      to,
       staff_id: sourceInstructorId.value,
       'event_type[]': 'driving_lesson',
     })
@@ -115,8 +120,8 @@ async function preview(): Promise<void> {
       const response = await api<{
         available: boolean
         conflicts: Plan['conflicts']
-        blockers?: Array<{ resource: string; message: string }>
-        warnings?: Array<{ resource: string; message: string }>
+        blocked: boolean
+        document_checks?: { warnings?: Array<{ resource: string; message: string }> }
       }>('/api/v1/calendar/driving-lessons/preflight', {
         method: 'POST',
         body: JSON.stringify({
@@ -133,8 +138,8 @@ async function preview(): Promise<void> {
         instructor_id: targetInstructorId.value,
         available: response.data.available,
         conflicts: response.data.conflicts,
-        blocked: Boolean(response.data.blockers?.length),
-        warnings: response.data.warnings ?? [],
+        blocked: response.data.blocked,
+        warnings: response.data.document_checks?.warnings ?? [],
       })
     }
     plans.value = checked
