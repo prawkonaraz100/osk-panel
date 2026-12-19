@@ -5298,12 +5298,13 @@ test('office can copy an instructor day only after the full schedule passes conf
   await expect(panel).toContainText('Wszystkie jazdy przeszły kontrolę')
   const writes = []
   page.on('request', request => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons') writes.push(request)
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') writes.push(request)
   })
   await panel.getByRole('button', { name: 'Potwierdź kopiowanie 2 jazd' }).click()
   await expect(panel).toContainText('Skopiowano 2 jazd')
-  expect(writes).toHaveLength(2)
-  expect(writes.every(request => Boolean(request.headers()['idempotency-key']))).toBe(true)
+  expect(writes).toHaveLength(1)
+  expect(writes[0].headers()['idempotency-key']).toBeTruthy()
+  expect(writes[0].postDataJSON().lessons).toHaveLength(2)
 
   const targetDay = await getJson(page, '/api/v1/calendar/events?from=2026-09-15T22:00:00.000Z&to=2026-09-16T22:00:00.000Z&event_type[]=driving_lesson')
   const copied = targetDay.filter(item => item.name?.startsWith('Kopia dnia'))
