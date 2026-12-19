@@ -19,7 +19,7 @@ import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicl
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
 type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned'
-type CalendarEventType = 'general_event' | 'driving_lesson' | 'group_theory_session' | 'important_date'
+type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
   id: string
@@ -260,7 +260,7 @@ const staff = ref<StaffResource[]>([])
 const vehicles = ref<VehicleResource[]>([])
 const locations = ref<LocationResource[]>([])
 
-const selectedTypes = ref<CalendarEventType[]>(['general_event', 'driving_lesson', 'group_theory_session', 'important_date'])
+const selectedTypes = ref<CalendarEventType[]>(['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date'])
 const selectedStaff = ref<string[]>([])
 const selectedVehicles = ref<string[]>([])
 const selectedLocations = ref<string[]>([])
@@ -846,7 +846,7 @@ async function loadReferences(): Promise<void> {
 
 const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
-const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'group_theory_session', 'important_date']
+const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date']
 const initialCalendarStateApplied = ref(false)
 
 function queryIds(name: string, legacyValue: string | null): string[] | null {
@@ -974,7 +974,7 @@ async function loadEvents(): Promise<void> {
     const params = new URLSearchParams()
     params.set('from', period.value.start.toISOString())
     params.set('to', period.value.end.toISOString())
-    ;(['general_event', 'driving_lesson', 'group_theory_session', 'important_date'] as CalendarEventType[])
+    ;(['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date'] as CalendarEventType[])
       .forEach((type) => params.append('event_type[]', type))
 
     const result = await api<CalendarItem[]>(`/api/v1/calendar/events?${params.toString()}`)
@@ -1158,8 +1158,12 @@ function isFormalLesson(item: CalendarItem): item is FormalLessonCalendarItem {
   return item.event_type === 'driving_lesson' && item.source_kind === 'training_session'
 }
 
+function isIndividualTheorySession(item: CalendarItem): boolean {
+  return item.event_type === 'individual_theory_session' && item.source_kind === 'training_session'
+}
+
 function openLesson(item: CalendarItem): void {
-  if (isFormalLesson(item)) selectedLesson.value = item
+  if (isFormalLesson(item) || isIndividualTheorySession(item)) selectedLesson.value = item
 }
 
 function openLessonEditor(item: CalendarItem, target: { date: string; time: string; instructorId?: string; vehicleId?: string } | null = null): void {
@@ -1378,6 +1382,7 @@ function formatRegistrationNumber(value: string): string {
 function eventLabel(item: CalendarItem): string {
   if (item.name?.trim()) return item.name
   if (item.event_type === 'driving_lesson') return 'Jazda'
+  if (item.event_type === 'individual_theory_session') return 'Sesja teorii'
   if (item.event_type === 'group_theory_session') return 'Teoria grupowa'
   if (item.event_type === 'important_date') return 'Ważna data'
   return 'Wydarzenie'
@@ -1391,7 +1396,8 @@ function eventMeta(item: CalendarItem): string {
 function eventAccessibleLabel(item: CalendarItem): string {
   const type = item.event_type === 'driving_lesson'
     ? 'Jazda'
-    : item.event_type === 'group_theory_session' ? 'Teoria grupowa'
+    : item.event_type === 'individual_theory_session' ? 'Teoria indywidualna'
+      : item.event_type === 'group_theory_session' ? 'Teoria grupowa'
       : item.event_type === 'important_date' ? 'Ważna data' : 'Wydarzenie'
   const date = formatCalendarDateKey(eventDateKey(item))
   const time = item.all_day
@@ -1454,13 +1460,14 @@ function eventDetails(item: CalendarItem): string {
 function typeLabel(type: CalendarEventType): string {
   if (type === 'general_event') return 'Wydarzenia'
   if (type === 'driving_lesson') return 'Jazdy'
-  if (type === 'group_theory_session') return 'Sesje teorii'
+  if (type === 'individual_theory_session') return 'Sesje teorii indywidualnej'
+  if (type === 'group_theory_session') return 'Sesje teorii grupowej'
   return 'Ważne daty'
 }
 
 function typeClass(item: CalendarItem): string {
   if (item.event_type === 'driving_lesson') return 'drive'
-  if (item.event_type === 'group_theory_session') return 'theory'
+  if (item.event_type === 'individual_theory_session' || item.event_type === 'group_theory_session') return 'theory'
   if (item.event_type === 'important_date') return 'important'
   return 'general'
 }
@@ -1853,7 +1860,7 @@ function handleError(caught: unknown): void {
         <section class="filter-section">
           <h2>Rodzaje</h2>
           <label
-            v-for="type in (['general_event', 'driving_lesson', 'group_theory_session', 'important_date'] as CalendarEventType[])"
+            v-for="type in (['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date'] as CalendarEventType[])"
             :key="type"
             class="check-row"
           >
@@ -1864,7 +1871,7 @@ function handleError(caught: unknown): void {
             >
             <span
               class="filter-dot"
-              :class="type === 'driving_lesson' ? 'drive' : type === 'group_theory_session' ? 'theory' : type === 'important_date' ? 'important' : 'general'"
+              :class="type === 'driving_lesson' ? 'drive' : type === 'individual_theory_session' || type === 'group_theory_session' ? 'theory' : type === 'important_date' ? 'important' : 'general'"
             />
             <span>{{ typeLabel(type) }}</span>
           </label>
