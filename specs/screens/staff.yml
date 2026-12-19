@@ -158,6 +158,8 @@ archive_delete:
   competitor_visible_actions_confirmed: true
   exact_competitor_effects: UNOBSERVABLE_NONBLOCKING
   own_product_policy:
+    archive_precondition: all_future_or_ongoing_calendar_claims_must_be_rescheduled_or_cancelled
+    archive_does_not_mutate_calendar: true
     source: specs/design/core-lifecycle.yml
     default: archive_or_deactivate
     hard_delete_after_historical_use: false
@@ -196,5 +198,5 @@ remaining_real_gaps:
     - default_role_template_for_new_account
     - password_reset_UI
     - field_validation_rules
-    - archived_staff_future_calendar_event_resolution
+    - archived_staff_future_calendar_event_resolution: IMPLEMENTED_AS_FAIL_CLOSED_ARCHIVE_PRECONDITION
     - success_error_messages

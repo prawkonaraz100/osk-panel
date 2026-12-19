@@ -22,6 +22,7 @@ final class StaffService
         private readonly ResourceScopeAuthorizer $scopeAuthorizer,
         private readonly AtomicAuditOutbox $auditOutbox,
         private readonly MembershipGovernance $membershipGovernance,
+        private readonly ResourceArchiveImpactService $archiveImpact,
     ) {}
 
     /** @return array{data:list<array<string,mixed>>,meta:array<string,int>} */
@@ -250,6 +251,8 @@ final class StaffService
             if ($staff->archived_at !== null) {
                 return $this->present($staff);
             }
+
+            $this->archiveImpact->assertNoUpcomingClaims($actor['organization_id'], 'staff', $staffId);
 
             $link = DB::table('staff_membership_links')
                 ->where('organization_id', $actor['organization_id'])

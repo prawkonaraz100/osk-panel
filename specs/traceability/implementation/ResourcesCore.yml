@@ -96,8 +96,8 @@ changed_scope:
     acceptance_test: tests/Browser/specs/tenant-permissions.spec.js (E2E-021)
     status: IMPLEMENTED
 
-  - evidence: docs/279-resource-archive-impact-preview.md + specs/api/paths/resources.yaml
-    requirement: before archiving an instructor or vehicle, the office can inspect future and ongoing calendar claims without exposing student identity or changing the schedule
+  - evidence: docs/279-resource-archive-impact-preview.md + docs/479-resource-archive-claims-guard.md + specs/api/paths/resources.yaml + specs/screens/staff.yml + specs/screens/vehicles.yml
+    requirement: before archiving an instructor or vehicle, the office can inspect future and ongoing calendar claims without exposing student identity; archive is denied atomically until every future or ongoing claim is rescheduled or cancelled
     domain_data: calendar_resource_claims + staff_profiles + vehicles
     api_use_case: staff.archive_impact + vehicles.archive_impact
     permission: existing staff.archive or vehicles.archive, checked within the active organization

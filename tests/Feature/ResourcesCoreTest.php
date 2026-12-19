@@ -652,6 +652,63 @@ final class ResourcesCoreTest extends TestCase
         $this->assertNull(DB::table('vehicles')->where('id', $vehicle['id'])->value('archived_at'));
     }
 
+    public function test_staff_archive_is_blocked_without_partial_membership_or_schedule_changes_when_future_claims_exist(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'staff.archive', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'staff.accounts.manage', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
+        $staff = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
+        app(StaffService::class)->createPanelAccount($actor['session_id'], $staff['id'], (string) Str::uuid7());
+        $link = DB::table('staff_membership_links')->where('staff_profile_id', $staff['id'])->whereNull('unlinked_at')->firstOrFail();
+        $start = now()->addDays(2)->utc();
+        app(CalendarEventService::class)->create($actor['session_id'], [
+            'event_type' => 'general_event', 'name' => 'Przyszłe zajęcie instruktora',
+            'starts_at' => $start->toIso8601String(), 'ends_at' => $start->addHour()->toIso8601String(),
+            'student_id' => null, 'instructor_id' => $staff['id'], 'vehicle_id' => null,
+            'location_id' => null, 'custom_meeting_place' => null,
+        ], (string) Str::uuid7());
+
+        $exception = $this->captureDomainException(fn () => app(StaffService::class)->archive(
+            $actor['session_id'], $staff['id'], (string) Str::uuid7(), 'employment ended',
+        ));
+
+        $this->assertSame('RESOURCE_VERSION_CONFLICT', $exception->machineCode);
+        $this->assertSame(409, $exception->httpStatus);
+        $this->assertStringContainsString('Reschedule or cancel them before archiving', $exception->getMessage());
+        $this->assertNull(DB::table('staff_profiles')->where('id', $staff['id'])->value('archived_at'));
+        $this->assertNull(DB::table('staff_membership_links')->where('id', $link->id)->value('unlinked_at'));
+        $this->assertSame('active', DB::table('organization_memberships')->where('id', $link->organization_membership_id)->value('status'));
+        $this->assertSame(1, DB::table('calendar_resource_claims')->where('instructor_id', $staff['id'])->count());
+    }
+
+    public function test_vehicle_archive_is_blocked_without_schedule_changes_when_future_claims_exist(): void
+    {
+        $actor = FoundationSchema::actor();
+        FoundationSchema::grant($actor['membership_id'], 'vehicles.archive', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.manage.organization', ['organization']);
+        $instructor = $this->createStaff($actor, ['staff_type_codes' => ['Instructor']]);
+        $vehicle = $this->createVehicle($actor);
+        $start = now()->addDays(2)->utc();
+        app(CalendarEventService::class)->create($actor['session_id'], [
+            'event_type' => 'general_event', 'name' => 'Przyszłe zajęcie pojazdu',
+            'starts_at' => $start->toIso8601String(), 'ends_at' => $start->addHour()->toIso8601String(),
+            'student_id' => null, 'instructor_id' => $instructor['id'], 'vehicle_id' => $vehicle['id'],
+            'location_id' => null, 'custom_meeting_place' => null,
+        ], (string) Str::uuid7());
+
+        $exception = $this->captureDomainException(fn () => app(VehicleService::class)->archive(
+            $actor['session_id'], $vehicle['id'], (string) Str::uuid7(), 'fleet change',
+        ));
+
+        $this->assertSame('RESOURCE_VERSION_CONFLICT', $exception->machineCode);
+        $this->assertSame(409, $exception->httpStatus);
+        $this->assertNull(DB::table('vehicles')->where('id', $vehicle['id'])->value('archived_at'));
+        $this->assertSame(1, DB::table('calendar_resource_claims')->where('vehicle_id', $vehicle['id'])->count());
+    }
+
     /**
      * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      * @param  array<string,mixed>  $overrides

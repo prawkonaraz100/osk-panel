@@ -3116,7 +3116,7 @@ test('calendar mobile agenda, keyboard period navigation and retryable loading e
 })
 
 
-test('staff archive confirmation previews future lessons before preserving the archive lifecycle', async ({ page }) => {
+test('staff archive is blocked until future calendar claims are resolved', async ({ page }) => {
   const fixture = await calendarFixture(page, 'staff-archive-impact')
   await page.goto('/kalendarz')
   await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
@@ -3138,15 +3138,14 @@ test('staff archive confirmation previews future lessons before preserving the a
 
   await page.getByRole('button', { name: 'Archiwizuj', exact: true }).click()
 
-  await expect.poll(() => dialogs.length).toBe(2)
-  expect(dialogs[0]).toContain('Znaleziono 1 przyszłych lub trwających pozycji grafiku')
-  expect(dialogs[0]).toContain('Wydarzenie kalendarza')
-  await expect.poll(async () => (await getJson(page, '/api/v1/staff/' + fixture.instructor.id)).archived_at).not.toBeNull()
+  await expect(page.getByRole('alert')).toContainText('Nie można zarchiwizować')
+  expect(dialogs).toHaveLength(0)
+  expect((await getJson(page, '/api/v1/staff/' + fixture.instructor.id)).archived_at).toBeNull()
   const events = await getJson(page, '/api/v1/calendar/events?event_type[]=general_event')
   expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
 })
 
-test('vehicle archive confirmation previews future lessons before preserving the archive lifecycle', async ({ page }) => {
+test('vehicle archive is blocked until future calendar claims are resolved', async ({ page }) => {
   const fixture = await calendarFixture(page, 'vehicle-archive-impact')
   await page.goto('/kalendarz')
   await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
@@ -3169,10 +3168,9 @@ test('vehicle archive confirmation previews future lessons before preserving the
 
   await page.getByRole('button', { name: 'Archiwizuj', exact: true }).click()
 
-  await expect.poll(() => dialogs.length).toBe(2)
-  expect(dialogs[0]).toContain('Znaleziono 1 przyszłych lub trwających pozycji grafiku')
-  expect(dialogs[0]).toContain('Wydarzenie kalendarza')
-  await expect.poll(async () => (await getJson(page, '/api/v1/vehicles/' + fixture.vehicle.id)).archived_at).not.toBeNull()
+  await expect(page.getByRole('alert')).toContainText('Nie można zarchiwizować')
+  expect(dialogs).toHaveLength(0)
+  expect((await getJson(page, '/api/v1/vehicles/' + fixture.vehicle.id)).archived_at).toBeNull()
   const events = await getJson(page, '/api/v1/calendar/events?event_type[]=general_event')
   expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
 })
