@@ -691,10 +691,10 @@ changed_scope:
   - evidence: specs/database/sales-crm-privacy.yml + app/Modules/SalesCrm/SalesLeadPrivacyService.php + app/Modules/SalesCrm/SalesLeadPrivacyController.php + tests/Feature/SalesCrmPrivacyCoreTest.php
     requirement: A15 organization-scoped retention policy has no implicit period; archive/restore is explicit and versioned; preview excludes open tasks and active privacy holds; anonymization is an audited transaction that retains lead identity linkage, lifecycle/contact/consent evidence, audit/outbox and does not mutate students, courses or formal training documents
     domain_data: sales_crm_privacy_policies + sales_lead_privacy_holds + sales_leads.anonymized_at and archive_reason_code
-    api_use_case: GET /sales/archived-leads; PUT /sales/privacy-policy; GET /sales/retention/preview; POST /sales/leads/{leadId}/archive|restore|anonymize
+    api_use_case: GET /sales/archived-leads; PUT /sales/privacy-policy; GET /sales/retention/preview; GET/POST /sales/leads/{leadId}/privacy-holds; POST /sales/leads/{leadId}/privacy-holds/{holdId}/release; POST /sales/leads/{leadId}/archive|restore|anonymize
     permission: sales_leads.archive + sales_leads.privacy.manage; both organization-scoped and default-deny for existing memberships
-    ui: Sales CRM lead detail and organization privacy settings
-    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    ui: Sales CRM lead detail exposes the active hold, reason and append-only history; authorized operators can create and explicitly release a hold; organization privacy settings retain the existing preview/anonymization controls
+    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php verifies tenant-scoped hold listing, event history and release; tests/Browser/specs/sales-crm.spec.js verifies hold creation/release and that the hold is visible in the selected lead privacy panel
     status: IN_PROGRESS
   - evidence: specs/database/sales-crm-privacy.yml + app/Modules/SalesCrm/SalesLeadPrivacyService.php + app/Modules/SalesCrm/SalesLeadPrivacyController.php + tests/Feature/SalesCrmPrivacyCoreTest.php
     requirement: A16 marketing consent is absent/false by default; grant and withdrawal append immutable purpose/channel/version/source/time/actor evidence; current state is derived from the latest event; no message delivery or provider side effect exists
