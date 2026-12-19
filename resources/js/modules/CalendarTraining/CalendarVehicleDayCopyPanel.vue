@@ -109,7 +109,7 @@ async function loadDay(): Promise<void> {
       && item.vehicle_id === sourceVehicleId.value
       && Boolean(item.course_enrollment_id),
     )
-    if (!lessons.value.length) notice.value = 'W tym dniu instruktor nie ma zaplanowanych jazd praktycznych do skopiowania.'
+    if (!lessons.value.length) notice.value = 'W tym dniu pojazd nie ma zaplanowanych jazd praktycznych do skopiowania.'
   } catch (caught) {
     error.value = message(caught)
   } finally {
@@ -133,6 +133,8 @@ async function preview(): Promise<void> {
   try {
     const checked: Plan[] = []
     for (const lesson of lessons.value) {
+      const instructorId = lesson.instructor_id
+      if (!instructorId) throw new Error('Nie można skopiować jazdy bez przypisanego instruktora. Uzupełnij prowadzącego i ponów kontrolę.')
       const interval = targetInterval(lesson)
       const response = await api<{
         available: boolean
@@ -144,7 +146,7 @@ async function preview(): Promise<void> {
         body: JSON.stringify({
           course_enrollment_id: lesson.course_enrollment_id,
           ...interval,
-          instructor_id: lesson.instructor_id,
+          instructor_id: instructorId,
           vehicle_id: targetVehicleId.value,
           location_id: lesson.location_id,
         }),
@@ -152,7 +154,7 @@ async function preview(): Promise<void> {
       checked.push({
         source: lesson,
         ...interval,
-        instructor_id: lesson.instructor_id,
+        instructor_id: instructorId,
         vehicle_id: targetVehicleId.value,
         available: response.data.available,
         conflicts: response.data.conflicts,
