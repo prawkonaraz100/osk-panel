@@ -2737,6 +2737,7 @@ function handleError(caught: unknown): void {
             <section
               class="dispatch-resource-group"
               :class="{ 'dispatch-resource-group-mobile-hidden': mobileDispatchResourceFocus !== 'instructors' }"
+              id="dispatch-instructor-group"
               data-testid="dispatch-instructor-group"
               aria-labelledby="dispatch-instructors-heading"
             >
@@ -2811,6 +2812,7 @@ function handleError(caught: unknown): void {
             <section
               class="dispatch-resource-group"
               :class="{ 'dispatch-resource-group-mobile-hidden': mobileDispatchResourceFocus !== 'vehicles' }"
+              id="dispatch-vehicle-group"
               data-testid="dispatch-vehicle-group"
               aria-labelledby="dispatch-vehicles-heading"
             >
