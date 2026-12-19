@@ -26,8 +26,10 @@ const draftError = ref('')
 const time = (value: string) => formatOrganizationDateTime(value, props.organizationTimezone)
 function form(entry?: Entry) {
   draftError.value = ''
+  const defaultOccurredAt = new Date()
+  defaultOccurredAt.setSeconds(0, 0)
   return {
-    occurred: organizationLocalDateTimeValue(entry?.occurred_at ?? new Date().toISOString(), props.organizationTimezone),
+    occurred: organizationLocalDateTimeValue(entry?.occurred_at ?? defaultOccurredAt.toISOString(), props.organizationTimezone),
     channel: entry?.channel ?? '', direction: entry?.direction ?? '', outcome: entry?.outcome ?? '',
     next: entry?.follow_up_at ? organizationLocalDateTimeValue(entry.follow_up_at, props.organizationTimezone) : '', schedule: false,
     previous: entry?.id ?? '', reason: '',
