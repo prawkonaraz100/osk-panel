@@ -26,7 +26,7 @@ final class TrainingSessionService
             ->orderBy('starts_at')
             ->orderBy('id');
 
-        if (!$access['unrestricted']) {
+        if (! $access['unrestricted']) {
             $query->where('instructor_id', $access['own_instructor_id']);
         }
 
@@ -409,7 +409,7 @@ final class TrainingSessionService
             $this->assertCalendarMetadata((string) $row->session_type, $locationId, $displayName, $customMeetingPlace);
 
             $changed = [];
-            if (!$this->sameInstant((string) $row->starts_at, $startsAt)) {
+            if (! $this->sameInstant((string) $row->starts_at, $startsAt)) {
                 $changed[] = 'starts_at';
             }
             if (!$this->sameInstant((string) $row->ends_at, $endsAt)) {
@@ -1133,7 +1133,7 @@ final class TrainingSessionService
             ->where('id', $id)
             ->whereNull('archived_at')
             ->exists();
-        if (!$exists) {
+        if (! $exists) {
             throw ResourceDomainException::rule($label.' must be an active resource in the same organization.');
         }
     }
