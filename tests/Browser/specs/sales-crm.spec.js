@@ -760,6 +760,9 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
     expect(created.status()).toBe(201)
   }
   for (let index = 0; index < 26; index++) await seedRangeLead(index)
+  const firstRangeRefresh = responseFor(page, '/api/v1/sales/leads')
+  await page.getByRole('button', { name: 'Odśwież listę' }).click()
+  expect((await firstRangeRefresh).status()).toBe(200)
   const list = page.getByRole('region', { name: 'Lista leadów' })
   const range = list.getByTestId('sales-lead-range')
   const rows = list.locator('li button')
@@ -775,6 +778,9 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await expect(rows).toHaveCount(25)
 
   for (let index = 26; index < 52; index++) await seedRangeLead(index)
+  const secondRangeRefresh = responseFor(page, '/api/v1/sales/leads')
+  await page.getByRole('button', { name: 'Odśwież listę' }).click()
+  expect((await secondRangeRefresh).status()).toBe(200)
   await expect(range).toHaveText('1–25 z 52')
   const search = page.getByLabel('Szukaj leadów')
   await search.fill('Testowa')
