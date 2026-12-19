@@ -185,3 +185,14 @@ Test Chromium działa w `Pacific/Auckland`, a organizacja syntetyczna w `America
 - informacyjny charakter ostrzeżeń i brak wywołań zewnętrznych dostawców.
 
 To odrębny dowód dla projekcji dokumentów pracownika; nie powtarza #469, który sprawdza dokumenty pojazdu. Nie zmienia walidacji planowania, uprawnień, ustawień realnych OSK ani danych produkcyjnych. A17 nadal wymaga niezależnego odbioru operatora; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`, a CRM **NIE WYDAWAĆ**.
+
+
+## A17 — eksport ICS i prywatny kanał instruktora
+
+Test Chromium działa w `Pacific/Auckland`, a OSK syntetyczne w `America/Los_Angeles`. Przy kontrolowanym `2026-09-15T17:00:00Z` data urządzenia to 16 września, a lokalna data OSK to 15 września. Test obejmuje dwie odrębne projekcje:
+- panel eksportu ustawia domyślny zakres września według okresu kalendarza OSK: 1–30 września, a nie daty przeglądarki;
+- eksport zawiera jazdę z lokalnego 15 września 10:00–11:00 jako dokładne instants UTC 17:00–18:00;
+- prywatny kanał ICS instruktora zawiera te same instants, bez ujawniania prywatnej nazwy jazdy;
+- test włącza prywatny kanał wyłącznie przez istniejący jawny przepływ operatora i nie korzysta z zewnętrznych dostawców.
+
+Nie dodano endpointów, migracji, uprawnień, grantów ani automatycznej subskrypcji. A17 pozostaje otwarte do pozostałych projekcji i niezależnego odbioru operatora; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`; CRM **NIE WYDAWAĆ**.
