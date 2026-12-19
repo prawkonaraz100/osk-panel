@@ -1,0 +1,262 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { ApiError, api } from '../ResourcesCore/api'
+import { localMinute, zonedInstant } from './warsawTime'
+
+type Instructor = { id: string; first_name: string; last_name: string; archived_at: string | null }
+type Lesson = {
+  source_id: string
+  source_kind: string
+  event_type: string
+  course_enrollment_id: string | null
+  name: string | null
+  starts_at: string
+  ends_at: string
+  instructor_id: string | null
+  vehicle_id: string | null
+  location_id: string | null
+  custom_meeting_place: string | null
+  student_id: string | null
+  status: string
+}
+type Plan = {
+  source: Lesson
+  starts_at: string
+  ends_at: string
+  instructor_id: string
+  available: boolean
+  conflicts: Array<{ resource: string; source_kind: string; starts_at: string; ends_at: string }>
+  blocked: boolean
+  warnings: Array<{ resource: string; message: string }>
+}
+const props = defineProps<{ organizationTimezone: string; instructors: Instructor[] }>()
+const emit = defineEmits<{ close: []; saved: [count: number] }>()
+const today = localMinute(new Date().toISOString(), props.organizationTimezone).slice(0, 10)
+const sourceDate = ref(today)
+const targetDate = ref(today)
+const sourceInstructorId = ref('')
+const targetInstructorId = ref('')
+const lessons = ref<Lesson[]>([])
+const plans = ref<Plan[]>([])
+const loading = ref(false)
+const checking = ref(false)
+const saving = ref(false)
+const error = ref('')
+const notice = ref('')
+const prepared = ref(false)
+const copiedCount = ref(0)
+const activeInstructors = computed(() => props.instructors.filter(item => !item.archived_at))
+const conflictCount = computed(() => plans.value.filter(item => !item.available || item.blocked).length)
+
+function message(caught: unknown): string {
+  if (caught instanceof ApiError) {
+    return Object.values(caught.fields).flat()[0] ?? caught.message
+  }
+  return caught instanceof Error ? caught.message : 'Nie udało się wykonać operacji.'
+}
+function instructorLabel(id: string): string {
+  const item = activeInstructors.value.find(candidate => candidate.id === id)
+  return item ? item.first_name + ' ' + item.last_name : 'Nieznany instruktor'
+}
+function clearPreview(): void {
+  plans.value = []
+  prepared.value = false
+  notice.value = ''
+  error.value = ''
+}
+async function loadDay(): Promise<void> {
+  if (!sourceDate.value || !sourceInstructorId.value) {
+    error.value = 'Wybierz dzień i instruktora, którego grafik chcesz skopiować.'
+    return
+  }
+  loading.value = true
+  clearPreview()
+  lessons.value = []
+  try {
+    const params = new URLSearchParams({
+      from: new Date(sourceDate.value + 'T00:00:00').toISOString(),
+      to: new Date(sourceDate.value + 'T23:59:59').toISOString(),
+      staff_id: sourceInstructorId.value,
+      'event_type[]': 'driving_lesson',
+    })
+    const result = await api<Lesson[]>('/api/v1/calendar/events?' + params.toString())
+    lessons.value = result.data.filter(item =>
+      item.source_kind === 'training_session'
+      && item.event_type === 'driving_lesson'
+      && item.status === 'planned'
+      && item.instructor_id === sourceInstructorId.value
+      && Boolean(item.course_enrollment_id),
+    )
+    if (!lessons.value.length) notice.value = 'W tym dniu instruktor nie ma zaplanowanych jazd praktycznych do skopiowania.'
+  } catch (caught) {
+    error.value = message(caught)
+  } finally {
+    loading.value = false
+  }
+}
+function targetInterval(lesson: Lesson): { starts_at: string; ends_at: string } {
+  const sourceStart = new Date(lesson.starts_at)
+  const sourceEnd = new Date(lesson.ends_at)
+  const sourceLocalStart = localMinute(lesson.starts_at, props.organizationTimezone)
+  const start = zonedInstant(targetDate.value + 'T' + sourceLocalStart.slice(11, 16), props.organizationTimezone)
+  if (!start) throw new Error('Docelowa godzina nie istnieje lub jest niejednoznaczna w strefie czasowej OSK.')
+  const duration = sourceEnd.getTime() - sourceStart.getTime()
+  if (duration <= 0) throw new Error('Jazda źródłowa ma nieprawidłowy czas trwania.')
+  return { starts_at: start, ends_at: new Date(new Date(start).getTime() + duration).toISOString() }
+}
+async function preview(): Promise<void> {
+  if (checking.value || !lessons.value.length || !targetDate.value || !targetInstructorId.value) return
+  checking.value = true
+  clearPreview()
+  try {
+    const checked: Plan[] = []
+    for (const lesson of lessons.value) {
+      const interval = targetInterval(lesson)
+      const response = await api<{
+        available: boolean
+        conflicts: Plan['conflicts']
+        blockers?: Array<{ resource: string; message: string }>
+        warnings?: Array<{ resource: string; message: string }>
+      }>('/api/v1/calendar/driving-lessons/preflight', {
+        method: 'POST',
+        body: JSON.stringify({
+          course_enrollment_id: lesson.course_enrollment_id,
+          ...interval,
+          instructor_id: targetInstructorId.value,
+          vehicle_id: lesson.vehicle_id,
+          location_id: lesson.location_id,
+        }),
+      })
+      checked.push({
+        source: lesson,
+        ...interval,
+        instructor_id: targetInstructorId.value,
+        available: response.data.available,
+        conflicts: response.data.conflicts,
+        blocked: Boolean(response.data.blockers?.length),
+        warnings: response.data.warnings ?? [],
+      })
+    }
+    plans.value = checked
+    prepared.value = true
+    notice.value = checked.length
+      ? (conflictCount.value ? 'Wykryto konflikty lub blokady. Żadna jazda nie została skopiowana.' : 'Wszystkie jazdy przeszły kontrolę. Potwierdź kopiowanie, aby utworzyć nowe jazdy.')
+      : 'Brak jazd do skopiowania.'
+  } catch (caught) {
+    error.value = message(caught)
+  } finally {
+    checking.value = false
+  }
+}
+async function copyDay(): Promise<void> {
+  if (!prepared.value || conflictCount.value || saving.value || plans.value.length === 0) return
+  saving.value = true
+  error.value = ''
+  copiedCount.value = 0
+  try {
+    for (const plan of plans.value) {
+      await api('/api/v1/calendar/driving-lessons', {
+        method: 'POST',
+        idempotent: true,
+        body: JSON.stringify({
+          course_enrollment_id: plan.source.course_enrollment_id,
+          name: plan.source.name,
+          starts_at: plan.starts_at,
+          ends_at: plan.ends_at,
+          instructor_id: plan.instructor_id,
+          vehicle_id: plan.source.vehicle_id,
+          location_id: plan.source.location_id,
+          custom_meeting_place: plan.source.custom_meeting_place,
+        }),
+      })
+      copiedCount.value += 1
+    }
+    notice.value = 'Skopiowano ' + copiedCount.value + ' jazd. Oryginalny grafik i historia odbytych zajęć pozostały bez zmian.'
+    emit('saved', copiedCount.value)
+    prepared.value = false
+  } catch (caught) {
+    error.value = message(caught) + ' Utworzono już ' + copiedCount.value + ' z ' + plans.value.length + ' jazd; odśwież kalendarz przed ponowieniem.'
+    prepared.value = false
+    emit('saved', copiedCount.value)
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <section class="calendar-card day-copy-panel" aria-labelledby="day-copy-title" data-testid="calendar-day-copy">
+    <header>
+      <div>
+        <h2 id="day-copy-title">Kopiowanie dnia instruktora</h2>
+        <p>Utwórz nowe, zaplanowane jazdy na inny dzień. Nie kopiujemy obecności, rozliczeń ani historii.</p>
+      </div>
+      <button class="button ghost" type="button" :disabled="loading || checking || saving" @click="emit('close')">Zamknij</button>
+    </header>
+    <div class="day-copy-fields">
+      <label>Dzień źródłowy
+        <input v-model="sourceDate" type="date" :disabled="loading || checking || saving" @change="clearPreview">
+      </label>
+      <label>Instruktor źródłowy
+        <select v-model="sourceInstructorId" :disabled="loading || checking || saving" @change="clearPreview">
+          <option value="">Wybierz instruktora</option>
+          <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+        </select>
+      </label>
+      <button class="button ghost" type="button" :disabled="loading || checking || saving || !sourceDate || !sourceInstructorId" @click="loadDay">
+        {{ loading ? 'Pobieranie…' : 'Pobierz jazdy dnia' }}
+      </button>
+      <label>Dzień docelowy
+        <input v-model="targetDate" type="date" :disabled="checking || saving" @change="clearPreview">
+      </label>
+      <label>Instruktor docelowy
+        <select v-model="targetInstructorId" :disabled="checking || saving" @change="clearPreview">
+          <option value="">Wybierz instruktora</option>
+          <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+        </select>
+      </label>
+      <button class="button primary" type="button" :disabled="checking || saving || !lessons.length || !targetDate || !targetInstructorId" @click="preview">
+        {{ checking ? 'Sprawdzanie konfliktów…' : 'Sprawdź cały plan' }}
+      </button>
+    </div>
+    <p v-if="lessons.length" class="day-copy-count">Znaleziono {{ lessons.length }} zaplanowanych jazd do skopiowania.</p>
+    <p v-if="notice" role="status" class="day-copy-notice">{{ notice }}</p>
+    <p v-if="error" role="alert" class="day-copy-error">{{ error }}</p>
+    <div v-if="prepared" class="day-copy-preview" aria-live="polite">
+      <h3>Wynik kontroli przed zapisem</h3>
+      <ul>
+        <li v-for="(plan, index) in plans" :key="plan.source.source_id">
+          <strong>{{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}</strong>
+          <span>{{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }} · {{ instructorLabel(plan.instructor_id) }}</span>
+          <span v-if="plan.conflicts.length || plan.blocked" class="conflict">
+            Konflikt/blokada: {{ [...new Set(plan.conflicts.map(item => item.resource))].join(', ') || 'dokument lub uprawnienie' }}
+          </span>
+          <span v-else>Bez konfliktu w chwili kontroli</span>
+          <span v-if="plan.warnings.length">Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}</span>
+        </li>
+      </ul>
+      <button class="button primary" type="button" :disabled="saving || conflictCount > 0 || !plans.length" @click="copyDay">
+        {{ saving ? 'Kopiowanie…' : 'Potwierdź kopiowanie ' + plans.length + ' jazd' }}
+      </button>
+      <p v-if="conflictCount" class="conflict">Zapis zablokowany: popraw konflikty i wykonaj kontrolę ponownie.</p>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.day-copy-panel{margin:0 0 18px;padding:18px;border:1px solid #e5e7eb;border-radius:14px;background:#fff}
+.day-copy-panel header{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.day-copy-panel h2{margin:0;font-size:18px}
+.day-copy-panel p{color:#596273;font-size:13px}
+.day-copy-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.day-copy-fields label{display:grid;gap:5px;font-size:12px;font-weight:700;color:#374151}
+.day-copy-fields input,.day-copy-fields select{min-width:0;min-height:40px;padding:7px 9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font:inherit}
+.day-copy-preview{margin-top:16px;padding:14px;border:1px solid #e5e7eb;border-radius:10px}
+.day-copy-preview ul{display:grid;gap:10px;padding-left:22px}
+.day-copy-preview li{display:grid;gap:3px;font-size:13px}
+.day-copy-preview span{color:#596273}
+.day-copy-preview .conflict,.day-copy-error{color:#991b1b}
+.day-copy-notice{color:#365314}
+.day-copy-count{font-weight:700}
+@media(max-width:760px){.day-copy-fields{grid-template-columns:1fr}.day-copy-panel header{align-items:flex-start}}
+</style>
