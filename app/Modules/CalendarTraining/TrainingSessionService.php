@@ -40,7 +40,7 @@ final class TrainingSessionService
      * @param  array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string}  $input
      * @return array{available:bool,conflicts:list<array{resource:string,source_kind:string,starts_at:string,ends_at:string}>,checked_at:string,duration_minutes:int}
      */
-    public function preflight(string $sessionId, string $courseId, array $input): array
+    public function preflight(string $sessionId, string $courseId, array $input, ?string $excludeTrainingSessionId = null): array
     {
         $membership = $this->scopeAuthorizer->requireCourseForCreate(
             $sessionId,
@@ -69,6 +69,7 @@ final class TrainingSessionService
             $locationId,
             $startsAt,
             $endsAt,
+            $excludeTrainingSessionId,
         );
         $documentChecks = $this->resourceDocumentChecks(
             $membership['organization_id'],
@@ -85,6 +86,32 @@ final class TrainingSessionService
             'checked_at' => now()->toIso8601String(),
             'duration_minutes' => $minutes,
         ];
+    }
+
+    /**
+     * Preview a reschedule under the existing edit permission and target scope.
+     *
+     * @param array{starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string} $input
+     * @return array<string,mixed>
+     */
+    public function preflightUpdate(string $sessionId, string $trainingSessionId, array $input): array
+    {
+        $membership = $this->scopeAuthorizer->requireSessionTarget(
+            $sessionId,
+            'training_sessions.edit',
+            $trainingSessionId,
+        );
+        $session = DB::table('training_sessions')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $trainingSessionId)
+            ->where('session_type', 'practical')
+            ->where('status', 'planned')
+            ->first();
+        if ($session === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        return $this->preflight($sessionId, (string) $session->course_enrollment_id, $input, $trainingSessionId);
     }
 
     /**
