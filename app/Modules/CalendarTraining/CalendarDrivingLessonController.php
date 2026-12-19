@@ -81,7 +81,7 @@ final class CalendarDrivingLessonController
             'lessons.*' => ['required', 'array:course_enrollment_id,starts_at,ends_at,instructor_id,vehicle_id,location_id,display_name,custom_meeting_place'],
             'lessons.*.course_enrollment_id' => ['required', 'uuid'],
             'lessons.*.starts_at' => ['required', 'date'],
-            'lessons.*.ends_at' => ['required', 'date', 'after:lessons.*.starts_at'],
+            'lessons.*.ends_at' => ['required', 'date'],
             'lessons.*.instructor_id' => ['required', 'uuid'],
             'lessons.*.vehicle_id' => ['sometimes', 'nullable', 'uuid'],
             'lessons.*.location_id' => ['sometimes', 'nullable', 'uuid'],
