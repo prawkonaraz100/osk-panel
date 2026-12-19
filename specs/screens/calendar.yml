@@ -654,6 +654,16 @@ lesson_management_own_product:
     persistence: explicit_confirmation_in_editor
     completed_or_cancelled: forbidden
     client_preview_is_reservation: false
+  reschedule_preflight:
+    endpoint: POST /api/v1/calendar/driving-lessons/{sessionId}/reschedule-preflight
+    permission: training_sessions.edit
+    target_scope: existing_session_scope
+    excludes_only: current_training_session_claims
+    reports: [student_conflict, instructor_conflict, vehicle_conflict, location_conflict, instructor_absence, expired_required_documents, document_warnings]
+    read_only: true
+    save_disabled_when: [known_resource_conflict, expired_required_document, preview_pending]
+    unavailable_preview: allow_save_with_explicit_warning_and_authoritative_server_recheck
+    write_authority: versioned_PATCH_training_sessions
   copy:
     endpoint: POST /api/v1/calendar/driving-lessons
     idempotency: required
