@@ -8,6 +8,7 @@ import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
+import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
@@ -130,6 +131,7 @@ const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const bulkRescheduleOpen = ref(false)
+const dayCopyOpen = ref(false)
 const bulkCompletionSelection = ref<string[]>([])
 const bulkCompletionAttendance = ref<Record<string, 'present' | 'absent' | ''>>({})
 const bulkCompletionConfirmOpen = ref(false)
@@ -1722,6 +1724,15 @@ function handleError(caught: unknown): void {
           Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
         <button
+          class="button ghost"
+          type="button"
+          :disabled="dayCopyOpen || !referencesLoaded || loading"
+          data-testid="open-calendar-day-copy"
+          @click="dayCopyOpen = true"
+        >
+          Kopiuj dzień instruktora
+        </button>
+        <button
           class="button primary"
           type="button"
           @click="openCreate()"
@@ -1772,6 +1783,13 @@ function handleError(caught: unknown): void {
 
     <LearnerBookingRequestPanel :organization-timezone="organizationTimezone" />
     <CalendarWaitlistPanel :organization-timezone="organizationTimezone" />
+    <CalendarDayCopyPanel
+      v-if="dayCopyOpen"
+      :organization-timezone="organizationTimezone"
+      :instructors="staff"
+      @close="dayCopyOpen = false"
+      @saved="loadEvents"
+    />
 
     <section
       v-if="exportOpen"
