@@ -196,3 +196,6 @@ Test Chromium działa w `Pacific/Auckland`, a OSK syntetyczne w `America/Los_Ang
 - test włącza prywatny kanał wyłącznie przez istniejący jawny przepływ operatora i nie korzysta z zewnętrznych dostawców.
 
 Nie dodano endpointów, migracji, uprawnień, grantów ani automatycznej subskrypcji. A17 pozostaje otwarte do pozostałych projekcji i niezależnego odbioru operatora; A21 pozostaje `BLOCKED_EXTERNAL_EVIDENCE`; CRM **NIE WYDAWAĆ**.
+
+
+Uzupełnienie PR #471: test wykrył, że eksport w widoku miesiąca brał początek/koniec 42-komórkowej siatki (w tym dni sąsiedniego miesiąca). `CalendarWorkspace.openExport()` używa teraz pierwszego i ostatniego dnia rzeczywistego miesiąca, a dla pozostałych widoków zachowuje zakres widocznego okresu OSK. Regresja jest przypięta asercjami domyślnego zakresu 01–30.09.
