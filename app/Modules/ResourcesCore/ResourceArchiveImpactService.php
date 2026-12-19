@@ -15,7 +15,6 @@ final class ResourceArchiveImpactService
 
     public function __construct(private readonly TenantAuthorizer $authorizer) {}
 
-    /** @return array{resource_kind:string,resource_id:string,timezone:string,as_of:string,total:int,truncated:bool,upcoming_claims:list<array{claim_kind:string,claim_id:string,starts_at:string,ends_at:string}>} */
     public function assertNoUpcomingClaims(string $organizationId, string $kind, string $resourceId): void
     {
         $definition = self::RESOURCE_COLUMNS[$kind] ?? throw ResourceDomainException::notFound();
@@ -32,6 +31,7 @@ final class ResourceArchiveImpactService
         }
     }
 
+    /** @return array{resource_kind:string,resource_id:string,timezone:string,as_of:string,total:int,truncated:bool,upcoming_claims:list<array{claim_kind:string,claim_id:string,starts_at:string,ends_at:string}>} */
     public function preview(string $sessionId, string $kind, string $resourceId): array
     {
         $definition = self::RESOURCE_COLUMNS[$kind] ?? throw ResourceDomainException::notFound();
