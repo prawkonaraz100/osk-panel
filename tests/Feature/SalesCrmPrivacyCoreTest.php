@@ -84,6 +84,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.privacy.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
+        FoundationSchema::grant($other['membership_id'], 'sales_leads.view', ['organization']);
         FoundationSchema::grant($other['membership_id'], 'sales_leads.privacy.manage', ['organization']);
 
         $lead = app(SalesLeadService::class)->create($actor['session_id'], [
