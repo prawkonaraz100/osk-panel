@@ -17,6 +17,7 @@ final class CalendarDrivingLessonController
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly ResourceIdempotency $idempotency,
         private readonly CalendarDrivingLessonService $drivingLessons,
+        private readonly BulkDrivingLessonCopyService $bulkCopy,
     ) {}
 
     public function preflight(Request $request): JsonResponse
@@ -70,6 +71,44 @@ final class CalendarDrivingLessonController
 
         return response()->json($result['body'], $result['status'])
             ->header('ETag', $this->drivingLessons->etag($result['body']));
+    }
+
+    public function bulkCopy(Request $request): JsonResponse
+    {
+        /** @var array{lessons:list<array{course_enrollment_id:string,starts_at:string,ends_at:string,instructor_id:string,vehicle_id?:?string,location_id?:?string,display_name?:?string,custom_meeting_place?:?string}>} $input */
+        $input = $this->validated($request, [
+            'lessons' => ['required', 'array', 'min:1', 'max:50'],
+            'lessons.*' => ['required', 'array:course_enrollment_id,starts_at,ends_at,instructor_id,vehicle_id,location_id,display_name,custom_meeting_place'],
+            'lessons.*.course_enrollment_id' => ['required', 'uuid'],
+            'lessons.*.starts_at' => ['required', 'date'],
+            'lessons.*.ends_at' => ['required', 'date', 'after:lessons.*.starts_at'],
+            'lessons.*.instructor_id' => ['required', 'uuid'],
+            'lessons.*.vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'lessons.*.location_id' => ['sometimes', 'nullable', 'uuid'],
+            'lessons.*.display_name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'lessons.*.custom_meeting_place' => ['sometimes', 'nullable', 'string', 'max:255'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'calendar.driving_lessons.bulk_copy',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($sessionId, $input, $request): array {
+                $body = $this->bulkCopy->create($sessionId, $input['lessons'], $this->requestId($request));
+
+                return [
+                    'status' => 201,
+                    'resource_type' => 'training_session_batch',
+                    'resource_id' => (string) $body['created'][0]['id'],
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
     }
 
     public function get(Request $request, string $sessionId): JsonResponse
