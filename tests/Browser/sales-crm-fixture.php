@@ -35,6 +35,10 @@ $membership = DB::table('organization_memberships as m')
     ->where('m.status', 'active')
     ->sole(['m.id', 'm.organization_id']);
 $argumentOffset = 2;
+$withStudentAttention = ($argv[2] ?? '') === 'with-student-attention';
+if ($withStudentAttention) {
+    $argumentOffset = 3;
+}
 if (($argv[2] ?? '') === 'change-authorization-version') {
     DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
 
@@ -48,8 +52,12 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     DB::table('organizations')->where('id', $membership->organization_id)->update(['timezone' => $timezone]);
     $argumentOffset = 3;
 }
-DB::transaction(function () use ($membership): void {
-    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'training_sessions.create', 'courses.create'] as $permission) {
+DB::transaction(function () use ($membership, $withStudentAttention): void {
+    $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'training_sessions.create', 'courses.create'];
+    if ($withStudentAttention) {
+        $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
+    }
+    foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
     DB::table('locations')->insert([
