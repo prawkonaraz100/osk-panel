@@ -1158,7 +1158,7 @@ final class TrainingSessionService
         }
         $normalized = trim(trim($expectedTag), '"');
         $normalized = str_starts_with($normalized, 'v') ? substr($normalized, 1) : $normalized;
-        if (! ctype_digit($normalized) || (int) $normalized !== (int) $row->version) {
+        if (ctype_digit($normalized) === false || (int) $normalized !== (int) $row->version) {
             throw ResourceDomainException::conflict('CourseEnrollment changed since it was loaded.');
         }
     }
