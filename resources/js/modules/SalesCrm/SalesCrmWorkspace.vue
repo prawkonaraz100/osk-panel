@@ -4,6 +4,7 @@ import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
+import StudentAttentionQueue from './StudentAttentionQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 
@@ -525,6 +526,10 @@ function archiveSelectedLead(): void {
     notice.value = 'Zarchiwizowano lead. Rekord i historia nie zostały usunięte.'
   })
 }
+function openStudentAttention(item: { studentId: string; courseId: string }): void {
+  window.location.assign('/kursanci/' + encodeURIComponent(item.studentId) + '?progress_course=' + encodeURIComponent(item.courseId))
+}
+
 function openQueuedLead(lead: LeadSelection): void {
   if (busy.value) return
   showAllTasks()
@@ -1176,6 +1181,11 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :busy="busy"
           :revision="queueRevision"
           @open="openQueuedLead"
+        />
+        <StudentAttentionQueue
+          v-if="queueOpen && can('students.view') && can('courses.view') && can('training_sessions.view') && can('formal_documents.view')"
+          :revision="queueRevision"
+          @open="openStudentAttention"
         />
         <SalesReportPanel
           v-if="reportOpen && can('sales_lead_tasks.view')"
