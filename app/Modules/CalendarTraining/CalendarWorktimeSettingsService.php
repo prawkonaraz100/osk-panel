@@ -26,6 +26,7 @@ final class CalendarWorktimeSettingsService
         $preferences = json_decode((string) ($settings->preferences ?? '{}'), true);
         $enabled = is_array($preferences) && ($preferences['calendar_worktime']['enabled'] ?? false) === true;
         $global = config('calendar_worktime.enabled', false) === true;
+
         return [
             'enabled' => $enabled,
             'effective_enabled' => $enabled && $global,
@@ -68,6 +69,7 @@ final class CalendarWorktimeSettingsService
                     ['fields' => ['calendar_worktime.enabled'], 'version' => $version],
                 );
             }
+
             return $this->get($sessionId);
         });
     }
