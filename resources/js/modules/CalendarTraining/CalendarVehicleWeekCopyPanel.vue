@@ -166,7 +166,7 @@ async function preview(): Promise<void> {
         body: JSON.stringify({
           course_enrollment_id: lesson.course_enrollment_id,
           ...interval,
-          instructor_id: plan.source.instructor_id,
+          instructor_id: lesson.instructor_id,
           vehicle_id: vehicleId.value,
           location_id: lesson.location_id,
         }),
