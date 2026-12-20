@@ -18,11 +18,12 @@ import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
+import { buildWeeklyDispatchDays } from './calendar-weekly-dispatch.js'
 import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'weekly-dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
@@ -555,6 +556,36 @@ const weekDays = computed(() => {
 
 const dayEvents = computed(() => eventsByDate.value.get(dateKey(cursor.value)) ?? [])
 
+const weeklyDispatchDays = computed(() => buildWeeklyDispatchDays(
+  filteredEvents.value,
+  dateKey(startOfWeek(cursor.value)),
+  organizationTimezone.value,
+))
+
+const weeklyDispatchLessons = computed(() => weeklyDispatchDays.value.flatMap(day => day.items))
+const weeklyDispatchUnassigned = computed(() => weeklyDispatchDays.value
+  .flatMap(day => day.items.filter(item => item.status === 'planned' && (!item.instructor_id || !item.vehicle_id))
+    .map(item => ({ ...item, dispatchDate: day.key, dispatchDayLabel: day.label }))))
+const weeklyDispatchInstructorRows = computed(() => activeStaff.value
+  .filter(person => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
+  .map(person => {
+    const items = weeklyDispatchLessons.value.filter(item => item.instructor_id === person.id)
+    return { ...person, items, workload: summarizeResourceWeek(items) }
+  }))
+const weeklyDispatchVehicleRows = computed(() => activeVehicles.value
+  .filter(vehicle => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
+  .map(vehicle => {
+    const items = weeklyDispatchLessons.value.filter(item => item.vehicle_id === vehicle.id)
+    return { ...vehicle, items, workload: summarizeResourceWeek(items) }
+  }))
+const weeklyDispatchSummary = computed(() => ({
+  total: weeklyDispatchLessons.value.length,
+  assigned: weeklyDispatchDays.value.reduce((sum, day) => sum + day.assigned, 0),
+  missingInstructor: weeklyDispatchDays.value.reduce((sum, day) => sum + day.missingInstructor, 0),
+  missingVehicle: weeklyDispatchDays.value.reduce((sum, day) => sum + day.missingVehicle, 0),
+}))
+
+
 const dispatchLessons = computed(() => dayEvents.value
   .filter((item) => isFormalLesson(item))
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
@@ -865,7 +896,7 @@ async function loadReferences(): Promise<void> {
   referencesLoading.value = false
 }
 
-const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime', 'utilization']
+const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'weekly-dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime', 'utilization']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
 const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date']
 const initialCalendarStateApplied = ref(false)
@@ -1131,7 +1162,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
-  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'dispatch' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned' || view.value === 'utilization') {
+  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'dispatch' || view.value === 'weekly-dispatch' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned' || view.value === 'utilization') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -1664,7 +1695,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
   if (mode === 'month') {
     startDay = monthGridStart(value)
     endDay = addDays(startDay, 42)
-  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'dispatch' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned' || mode === 'utilization') {
+  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'dispatch' || mode === 'weekly-dispatch' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned' || mode === 'utilization') {
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
@@ -2284,6 +2315,15 @@ function handleError(caught: unknown): void {
               @click="switchView('dispatch')"
             >
               Dyspozytornia dnia
+            </button>
+            <button
+              type="button"
+              data-testid="calendar-weekly-dispatch-view-button"
+              :class="{ active: view === 'weekly-dispatch' }"
+              :aria-pressed="view === 'weekly-dispatch'"
+              @click="switchView('weekly-dispatch')"
+            >
+              Dyspozytornia tygodnia
             </button>
             <button
               type="button"
@@ -2975,6 +3015,220 @@ function handleError(caught: unknown): void {
           >
             Brak jazd w wybranym dniu.
           </p>
+        </section>
+        <section
+          v-else-if="view === 'weekly-dispatch'"
+          class="weekly-dispatch-board"
+          data-testid="calendar-weekly-dispatch"
+          aria-label="Dyspozytornia tygodnia"
+        >
+          <header
+            class="weekly-dispatch-summary"
+            role="group"
+            aria-label="Podsumowanie tygodnia"
+            aria-live="polite"
+          >
+            <div>
+              <strong>{{ weeklyDispatchSummary.total }}</strong>
+              <span>Formalne jazdy</span>
+            </div>
+            <div>
+              <strong>{{ weeklyDispatchSummary.assigned }}</strong>
+              <span>Kompletnie przydzielone</span>
+            </div>
+            <div>
+              <strong>{{ weeklyDispatchSummary.missingInstructor }}</strong>
+              <span>Brak instruktora</span>
+            </div>
+            <div>
+              <strong>{{ weeklyDispatchSummary.missingVehicle }}</strong>
+              <span>Brak pojazdu</span>
+            </div>
+          </header>
+          <section
+            class="weekly-dispatch-queue"
+            aria-labelledby="weekly-dispatch-queue-title"
+          >
+            <header>
+              <h3 id="weekly-dispatch-queue-title">
+                Wymaga przydziału — cały tydzień
+              </h3>
+              <span>{{ weeklyDispatchUnassigned.length }} jazd</span>
+            </header>
+            <p
+              v-if="weeklyDispatchUnassigned.length === 0"
+              role="status"
+            >
+              Brak jazd wymagających przydziału w tym tygodniu.
+            </p>
+            <article
+              v-for="item in weeklyDispatchUnassigned"
+              :key="'queue-' + item.source_id"
+              class="dispatch-lesson dispatch-lesson-warning"
+              data-testid="weekly-dispatch-unassigned"
+            >
+              <small>{{ item.dispatchDayLabel }} · {{ eventMeta(item) }}</small>
+              <strong>{{ eventLabel(item) }}</strong>
+              <span class="dispatch-missing">
+                {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
+              </span>
+              <button
+                type="button"
+                class="dispatch-edit"
+                @click="openLessonEditor(item)"
+              >
+                Edytuj / przypisz
+              </button>
+            </article>
+          </section>
+          <div
+            class="weekly-dispatch-mobile-switch"
+            role="group"
+            aria-label="Perspektywa zasobów"
+          >
+            <button
+              type="button"
+              :aria-pressed="mobileDispatchResourceFocus === 'instructors'"
+              @click="mobileDispatchResourceFocus = 'instructors'"
+            >
+              Instruktorzy
+            </button>
+            <button
+              type="button"
+              :aria-pressed="mobileDispatchResourceFocus === 'vehicles'"
+              @click="mobileDispatchResourceFocus = 'vehicles'"
+            >
+              Pojazdy
+            </button>
+          </div>
+          <div class="weekly-dispatch-perspectives">
+            <section
+              :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'instructors' }"
+              aria-labelledby="weekly-instructors-title"
+            >
+              <h3 id="weekly-instructors-title">
+                Instruktorzy
+              </h3>
+              <article
+                v-for="person in weeklyDispatchInstructorRows"
+                :key="person.id"
+                class="weekly-dispatch-resource"
+              >
+                <header>
+                  <strong>{{ person.first_name }} {{ person.last_name }}</strong>
+                  <span>{{ person.workload.total }} jazd · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}</span>
+                </header>
+                <div class="weekly-dispatch-days">
+                  <section
+                    v-for="day in weeklyDispatchDays"
+                    :key="day.key"
+                    class="weekly-dispatch-day"
+                  >
+                    <h4>{{ day.label }}</h4>
+                    <small class="weekly-dispatch-day-summary">
+                      {{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}
+                    </small>
+                    <template
+                      v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                      :key="item.source_id"
+                    >
+                      <button
+                        type="button"
+                        class="weekly-dispatch-lesson"
+                        :aria-label="eventAccessibleLabel(item)"
+                        @click="openLesson(item)"
+                      >
+                        <strong>{{ eventMeta(item) }}</strong>
+                        <span>{{ eventLabel(item) }}</span>
+                      </button>
+                      <button
+                        v-if="item.status === 'planned'"
+                        type="button"
+                        class="dispatch-edit"
+                        @click="openLessonEditor(item)"
+                      >
+                        Edytuj / przypisz
+                      </button>
+                    </template>
+                    <p
+                      v-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                    >
+                      Brak jazd
+                    </p>
+                  </section>
+                </div>
+              </article>
+              <p
+                v-if="weeklyDispatchInstructorRows.length === 0"
+                role="status"
+              >
+                Brak instruktorów w aktywnym filtrze.
+              </p>
+            </section>
+            <section
+              :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'vehicles' }"
+              aria-labelledby="weekly-vehicles-title"
+            >
+              <h3 id="weekly-vehicles-title">
+                Pojazdy
+              </h3>
+              <article
+                v-for="vehicle in weeklyDispatchVehicleRows"
+                :key="vehicle.id"
+                class="weekly-dispatch-resource"
+              >
+                <header>
+                  <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
+                  <span>{{ vehicle.workload.total }} jazd · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}</span>
+                </header>
+                <div class="weekly-dispatch-days">
+                  <section
+                    v-for="day in weeklyDispatchDays"
+                    :key="day.key"
+                    class="weekly-dispatch-day"
+                  >
+                    <h4>{{ day.label }}</h4>
+                    <small class="weekly-dispatch-day-summary">
+                      {{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}
+                    </small>
+                    <template
+                      v-for="item in vehicle.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                      :key="item.source_id"
+                    >
+                      <button
+                        type="button"
+                        class="weekly-dispatch-lesson"
+                        :aria-label="eventAccessibleLabel(item)"
+                        @click="openLesson(item)"
+                      >
+                        <strong>{{ eventMeta(item) }}</strong>
+                        <span>{{ eventLabel(item) }}</span>
+                      </button>
+                      <button
+                        v-if="item.status === 'planned'"
+                        type="button"
+                        class="dispatch-edit"
+                        @click="openLessonEditor(item)"
+                      >
+                        Edytuj / przypisz
+                      </button>
+                    </template>
+                    <p
+                      v-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                    >
+                      Brak jazd
+                    </p>
+                  </section>
+                </div>
+              </article>
+              <p
+                v-if="weeklyDispatchVehicleRows.length === 0"
+                role="status"
+              >
+                Brak pojazdów w aktywnym filtrze.
+              </p>
+            </section>
+          </div>
         </section>
         <div
           v-else-if="view === 'vehicles'"
@@ -4852,6 +5106,33 @@ button.instructor-mobile-day-open { cursor: pointer; }
   .dispatch-bulk-completion-row { grid-template-columns: minmax(0, 1fr); }
 }
 
+
+.weekly-dispatch-board { display:grid; gap:16px; min-width:0; padding:16px; }
+.weekly-dispatch-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.weekly-dispatch-summary > div { display:grid; gap:4px; padding:12px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; }
+.weekly-dispatch-summary strong { font-size:22px; font-variant-numeric:tabular-nums; }
+.weekly-dispatch-summary span,.weekly-dispatch-resource header span { color:#64748b; font-size:12px; }
+.weekly-dispatch-queue,.weekly-dispatch-perspectives > section { display:grid; gap:10px; min-width:0; }
+.weekly-dispatch-queue > header,.weekly-dispatch-resource > header { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.weekly-dispatch-queue h3,.weekly-dispatch-perspectives h3 { margin:0; }
+.weekly-dispatch-perspectives { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
+.weekly-dispatch-resource { display:grid; gap:8px; padding:10px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; min-width:0; }
+.weekly-dispatch-days { display:grid; grid-template-columns:repeat(7,minmax(115px,1fr)); gap:5px; overflow-x:auto; overscroll-behavior-inline:contain; }
+.weekly-dispatch-day { min-width:115px; padding:7px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; }
+.weekly-dispatch-day h4 { margin:0 0 4px; font-size:12px; }
+.weekly-dispatch-day-summary { display:block; min-height:28px; margin-bottom:6px; color:#64748b; font-size:10px; line-height:1.35; }
+.weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
+.weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
+.weekly-dispatch-lesson span { overflow-wrap:anywhere; }
+.weekly-dispatch-mobile-switch { display:none; gap:8px; }
+.weekly-dispatch-mobile-switch button { min-height:44px; flex:1; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font:inherit; }
+.weekly-dispatch-mobile-switch button[aria-pressed="true"] { background:#fff8df; border-color:#9a7a18; }
+@media(max-width:760px) {
+ .weekly-dispatch-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .weekly-dispatch-mobile-switch { display:flex; }
+ .weekly-dispatch-perspectives { grid-template-columns:minmax(0,1fr); }
+ .weekly-dispatch-hidden { display:none !important; }
+}
 .instructor-week-column {
   min-width: 250px;
   border: 1px solid #e5e7eb;
