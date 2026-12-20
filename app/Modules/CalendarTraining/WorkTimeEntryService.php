@@ -216,8 +216,9 @@ final class WorkTimeEntryService
         int $expectedVersion,
         array $input,
         string $requestId,
+        ?string $reasonCode = null,
     ): array {
-        return DB::transaction(function () use ($sessionId, $entryId, $expectedVersion, $input, $requestId): array {
+        return DB::transaction(function () use ($sessionId, $entryId, $expectedVersion, $input, $requestId, $reasonCode): array {
             $snapshot = $this->authorizer->activeMembershipForSession($sessionId);
             $organizationId = $snapshot['organization_id'];
             $this->assertFeatureEnabled($organizationId);
@@ -291,6 +292,7 @@ final class WorkTimeEntryService
                 $requestId,
                 ['fields' => $changed, 'state' => 'recorded', 'version' => (int) $row->version],
                 ['fields' => $changed, 'state' => 'recorded', 'version' => $newVersion],
+                $reasonCode,
             );
 
             return $this->presentById($organizationId, $entryId);
@@ -300,9 +302,9 @@ final class WorkTimeEntryService
     /**
      * @return array{id:string,staff_profile_id:string,staff_name:string,starts_at:string,ends_at:string,break_minutes:int,elapsed_minutes:int,net_minutes:int,status:string,version:int,created_at:string,updated_at:string,voided_at:?string}
      */
-    public function void(string $sessionId, string $entryId, int $expectedVersion, string $requestId): array
+    public function void(string $sessionId, string $entryId, int $expectedVersion, string $requestId, ?string $reasonCode = null): array
     {
-        return DB::transaction(function () use ($sessionId, $entryId, $expectedVersion, $requestId): array {
+        return DB::transaction(function () use ($sessionId, $entryId, $expectedVersion, $requestId, $reasonCode): array {
             $snapshot = $this->authorizer->activeMembershipForSession($sessionId);
             $organizationId = $snapshot['organization_id'];
             $this->assertFeatureEnabled($organizationId);
@@ -345,6 +347,7 @@ final class WorkTimeEntryService
                 $requestId,
                 ['fields' => ['status'], 'state' => 'recorded', 'version' => (int) $row->version],
                 ['fields' => ['status', 'voided_at'], 'state' => 'voided', 'version' => $newVersion],
+                $reasonCode,
             );
 
             return $this->presentById($organizationId, $entryId);
