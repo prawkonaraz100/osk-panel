@@ -691,6 +691,28 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $this->assertSame(1, DB::table('training_sessions')->where('status', 'planned')->count());
     }
 
+    public function test_vehicle_week_copy_persists_lessons_with_the_same_vehicle_atomically(): void
+    {
+        $fixture = $this->fixture();
+        $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), -8), 'make' => 'Toyota', 'model' => 'Yaris', 'category_ids' => [], 'location_ids' => [],
+        ], (string) Str::uuid7());
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-copy', ['lessons' => [
+                ['course_enrollment_id' => $fixture['course']['id'], 'starts_at' => '2026-09-22T10:00:00+02:00', 'ends_at' => '2026-09-22T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => $vehicle['id']],
+                ['course_enrollment_id' => $fixture['course']['id'], 'starts_at' => '2026-09-24T12:00:00+02:00', 'ends_at' => '2026-09-24T13:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => $vehicle['id']],
+            ]]);
+        $response->assertCreated()->assertJsonPath('count', 2);
+        foreach ($response->json('created') as $lesson) {
+            $this->assertSame($vehicle['id'], $lesson['vehicle_id']);
+            $this->assertSame($fixture['instructor']['id'], $lesson['instructor_id']);
+            $this->assertSame('planned', $lesson['status']);
+            $this->assertSame(1, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'training_session')->where('claim_owner_id', $lesson['id'])->where('vehicle_id', $vehicle['id'])->count());
+        }
+        $this->assertSame(2, DB::table('training_sessions')->count());
+    }
+
     public function test_instructor_week_copy_persists_only_the_operator_selected_batch_atomically(): void
     {
         $fixture = $this->fixture();
