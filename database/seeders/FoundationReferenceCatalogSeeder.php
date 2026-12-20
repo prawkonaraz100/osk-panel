@@ -48,9 +48,6 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'uploads.asset.ready' => 'resources.lifecycle.v1',
         'uploads.asset.rejected' => 'resources.lifecycle.v1',
         'uploads.reservation.expired' => 'resources.lifecycle.v1',
-        'worktime.entry.created' => 'resources.lifecycle.v1',
-        'worktime.entry.updated' => 'resources.lifecycle.v1',
-        'worktime.entry.voided' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void
