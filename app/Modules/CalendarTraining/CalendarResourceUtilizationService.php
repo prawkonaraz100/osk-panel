@@ -62,10 +62,10 @@ final class CalendarResourceUtilizationService
             if (! in_array($slot['status'], ['available', 'booked'], true)) {
                 continue;
             }
-            if (is_string($slot['instructor_id']) && $slot['instructor_id'] !== '') {
+            if ($resourceType !== 'vehicle' && is_string($slot['instructor_id']) && $slot['instructor_id'] !== '') {
                 $instructorIds[] = $slot['instructor_id'];
             }
-            if (is_string($slot['vehicle_id']) && $slot['vehicle_id'] !== '') {
+            if ($resourceType !== 'instructor' && is_string($slot['vehicle_id']) && $slot['vehicle_id'] !== '') {
                 $vehicleIds[] = $slot['vehicle_id'];
             }
         }
