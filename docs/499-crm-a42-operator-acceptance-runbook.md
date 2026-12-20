@@ -40,7 +40,9 @@ Jeżeli choć jeden warunek nie jest spełniony, nie rozpoczynaj próby.
 
 ## 3. Przygotowanie dwóch OSK
 
-Użyj wyłącznie testowego buildera opisanego w `docs/498-crm-a41-synthetic-acceptance-dataset.md` i testu `CrmAcceptanceDatasetTest`. Builder jest testowym narzędziem, nie seederem aplikacji ani endpointem.
+A41 jest dowodem automatycznym: builder i `CrmAcceptanceDatasetTest` działają wyłącznie w transakcji testowej z rollbackiem. **Nie tworzą trwałego środowiska do logowania operatora** i nie wolno używać ich jako seedera, endpointu ani narzędzia wdrożeniowego.
+
+Niezależna próba człowieka wymaga osobnego, odizolowanego środowiska akceptacyjnego z danymi syntetycznymi. Administrator przygotowuje je ręcznie przez dozwolone ścieżki aplikacji i jawne nadanie minimalnych grantów syntetycznym członkom; operator nie wykonuje SQL ani nie korzysta z fixture. Jeśli takiego środowiska i zatwierdzonej ścieżki nadania praw nie ma, oznacz próbę jako PENDING — nie obchodź braku przez użycie buildera A41.
 
 Oczekiwany pakiet dla każdej OSK:
 - właściciel oraz syntetyczne członkostwa biura, instruktora i księgowości;
