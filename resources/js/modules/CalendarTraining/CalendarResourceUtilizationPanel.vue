@@ -30,7 +30,6 @@ type Summary = {
   available_slots: number
   booked_minutes: number
   available_minutes: number
-  free_minutes: number
   eligible_minutes: number
   occupancy_percent: number | null
   state: 'available' | 'no_comparison_basis'
@@ -205,7 +204,7 @@ onMounted(() => {
         <p v-if="!report.resources.instructors.length" class="utilization-state" role="status">Brak zapisanych okien dostępności instruktorów w tym okresie.</p>
         <div v-else class="utilization-table-wrap">
           <table>
-            <thead><tr><th>Instruktor</th><th>Zajęte okna</th><th>Wolne okna</th><th>Czas zajęty</th><th>Czas dostępny</th><th>Obłożenie</th></tr></thead>
+            <thead><tr><th>Instruktor</th><th>Zajęte okna</th><th>Dostępne okna</th><th>Czas zajęty</th><th>Czas dostępny</th><th>Obłożenie</th></tr></thead>
             <tbody>
               <tr v-for="resource in report.resources.instructors" :key="resource.id" :data-resource-id="resource.id">
                 <th scope="row">{{ resource.label }}</th>
@@ -236,14 +235,14 @@ onMounted(() => {
         <p v-if="!report.resources.vehicles.length" class="utilization-state" role="status">Brak zapisanych okien dostępności pojazdów w tym okresie.</p>
         <div v-else class="utilization-table-wrap">
           <table>
-            <thead><tr><th>Pojazd</th><th>Zajęte okna</th><th>Wolne okna</th><th>Czas zajęty</th><th>Czas wolny</th><th>Obłożenie</th></tr></thead>
+            <thead><tr><th>Pojazd</th><th>Zajęte okna</th><th>Dostępne okna</th><th>Czas zajęty</th><th>Czas dostępny</th><th>Obłożenie</th></tr></thead>
             <tbody>
               <tr v-for="resource in report.resources.vehicles" :key="resource.id" :data-resource-id="resource.id">
                 <th scope="row">{{ resource.label }}</th>
                 <td>{{ resource.booked_slots }}</td>
                 <td>{{ resource.available_slots }}</td>
                 <td>{{ formatMinutes(resource.booked_minutes) }}</td>
-                <td>{{ formatMinutes(resource.free_minutes) }}</td>
+                <td>{{ formatMinutes(resource.available_minutes) }}</td>
                 <td>{{ percent(resource.occupancy_percent) }}</td>
               </tr>
             </tbody>
@@ -254,7 +253,7 @@ onMounted(() => {
               <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Wolne</th><th>Obłożenie</th></tr></thead>
               <tbody>
                 <tr v-for="day in resource.days" :key="day.date">
-                  <th scope="row">{{ day.date }}</th><td>{{ formatMinutes(day.booked_minutes) }}</td><td>{{ formatMinutes(day.free_minutes) }}</td><td>{{ percent(day.occupancy_percent) }}</td>
+                  <th scope="row">{{ day.date }}</th><td>{{ formatMinutes(day.booked_minutes) }}</td><td>{{ formatMinutes(day.available_minutes) }}</td><td>{{ percent(day.occupancy_percent) }}</td>
                 </tr>
               </tbody>
             </table>
