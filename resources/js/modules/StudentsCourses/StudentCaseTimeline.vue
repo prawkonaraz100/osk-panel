@@ -186,7 +186,7 @@ async function load(): Promise<void> {
           <div v-if="event.contact_channel && event.contact_direction && event.contact_outcome">
             {{ channels[event.contact_channel] }} · {{ directions[event.contact_direction] }} · {{ outcomes[event.contact_outcome] }}
             <div v-if="event.contact_follow_up">
-              Dalszy termin: {{ date.format(new Date(event.contact_follow_up)) }}
+              Dalszy termin: {{ formatEventDate(event.contact_follow_up) }}
             </div>
           </div>
           <div v-if="event.session_type">
