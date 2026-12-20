@@ -89,7 +89,7 @@ final class CalendarWorktimeCoreTest extends TestCase
     public function test_database_rejects_overlapping_recorded_intervals_for_the_same_staff_profile(): void
     {
         $actor = $this->worktimeActor();
-        $service = app(CalendarWorktimeService::class);
+        $service = app(WorkTimeEntryService::class);
         $start = now()->subHours(4);
         $end = now()->subHours(2);
         $service->create($actor['session_id'], [
@@ -99,13 +99,17 @@ final class CalendarWorktimeCoreTest extends TestCase
             'break_minutes' => 0,
         ], (string) Str::uuid7());
 
-        $this->expectException(QueryException::class);
-        $service->create($actor['session_id'], [
+        try {
+            $service->create($actor['session_id'], [
             'staff_profile_id' => $actor['staff_id'],
             'starts_at' => $start->addHour()->toIso8601String(),
             'ends_at' => $end->addHour()->toIso8601String(),
             'break_minutes' => 0,
-        ], (string) Str::uuid7());
+            ], (string) Str::uuid7());
+            $this->fail('Overlapping work-time intervals must conflict.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
     }
 
     public function test_per_organization_switch_is_default_off_and_requires_explicit_settings_permission(): void
