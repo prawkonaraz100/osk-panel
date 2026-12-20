@@ -24,6 +24,9 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'work_time_correction_events',
+        'work_time_breaks',
+        'work_time_entries',
         'calendar_waitlist_events',
         'calendar_waitlist_entries',
         'sales_lead_contacts',
@@ -431,6 +434,7 @@ final class FoundationSchema
     {
         self::ensureMigrated();
         self::ensurePrivacyMigrated();
+        self::ensureWorkTimeMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
@@ -453,6 +457,23 @@ final class FoundationSchema
 
         app(FoundationReferenceCatalogSeeder::class)->run();
         app(ResourceReferenceCatalogSeeder::class)->run();
+    }
+
+    public static function ensureWorkTimeMigrated(): void
+    {
+        if (Schema::hasTable('work_time_entries')
+            && Schema::hasTable('work_time_breaks')
+            && Schema::hasTable('work_time_correction_events')) {
+            return;
+        }
+
+        $exit = Artisan::call('migrate', [
+            '--path' => 'database/migrations/2026_12_20_000001_create_work_time_tracking.php',
+            '--force' => true,
+        ]);
+        if ($exit !== 0) {
+            throw new LogicException('Work-time migration failed: '.Artisan::output());
+        }
     }
 
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
