@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\UploadsAssets\UploadAssetController;
 use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
 use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
@@ -73,14 +74,14 @@ final class UploadAssetRuntimeTest extends TestCase
 
         $this->assertSame([
             [
-                'uri' => 'api/v1/uploads/{uploadId}/complete',
-                'methods' => ['POST'],
-                'action' => \App\Modules\UploadsAssets\UploadAssetController::class.'@complete',
-            ],
-            [
                 'uri' => 'api/v1/uploads/presign',
                 'methods' => ['POST'],
-                'action' => \App\Modules\UploadsAssets\UploadAssetController::class.'@presign',
+                'action' => UploadAssetController::class.'@presign',
+            ],
+            [
+                'uri' => 'api/v1/uploads/{uploadId}/complete',
+                'methods' => ['POST'],
+                'action' => UploadAssetController::class.'@complete',
             ],
         ], $routes);
     }
