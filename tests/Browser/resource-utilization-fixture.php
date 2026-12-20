@@ -35,6 +35,7 @@ $membership = DB::table('organization_memberships as m')
 
 DB::transaction(function () use ($membership): void {
     FoundationSchema::grant((string) $membership->id, 'calendar.resource_utilization.view', ['organization']);
+    FoundationSchema::grant((string) $membership->id, 'calendar.book_for_student', ['organization']);
 });
 
 echo "BROWSER_RESOURCE_UTILIZATION_FIXTURE=PASS\n";
