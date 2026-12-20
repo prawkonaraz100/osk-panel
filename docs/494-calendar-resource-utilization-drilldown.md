@@ -12,7 +12,7 @@ Nowy widok **Kalendarz → Obłożenie zasobów** udostępnia:
 - wybór instruktorów, pojazdów lub obu klas zasobów;
 - opcjonalny filtr lokalizacji;
 - oddzielne sumy dla instruktorów i pojazdów;
-- per-resource liczbę okien zajętych i wolnych, zajęte i wolne minuty oraz procent obłożenia;
+- per-resource liczbę okien zajętych i wolnych, zajęte i dostępne minuty oraz procent obłożenia;
 - rozwijane dzienne rozbicie w strefie OSK;
 - sortowanie zasobów od największej liczby zajętych minut, następnie po nazwie;
 - jawny stan braku podstawy porównania, gdy nie ma kwalifikujących się okien.
@@ -21,9 +21,9 @@ Nowy widok **Kalendarz → Obłożenie zasobów** udostępnia:
 
 Źródłem prawdy jest wyłącznie istniejąca tabela `availability_slots`:
 
-- mianownik: minuty okien przypisanych do danego zasobu w statusie `available` lub `booked`, po przycięciu do wybranego okresu;
+- mianownik: minuty okien przypisanych do danego zasobu w statusie `available` lub `booked`, po przycięciu do wybranego okresu; `available` oznacza wyłącznie status slotu i nie gwarantuje konfliktowej dostępności dla każdego kursanta;
 - licznik: minuty tych samych okien w statusie `booked`;
-- wolny czas: minuty okien w statusie `available`;
+- dostępny (niezarezerwowany) czas: minuty okien w statusie `available`;
 - `cancelled` jest wyłączony z licznika i mianownika;
 - okno przecinające granicę okresu lub lokalnego dnia wnosi tylko rzeczywiste minuty przecięcia;
 - DST jest liczony na granicach lokalnych dni OSK, nie przez założenie 24 godzin;
