@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
@@ -24,6 +25,7 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'work_time_entries',
         'calendar_waitlist_events',
         'calendar_waitlist_entries',
         'sales_lead_contacts',
@@ -296,6 +298,40 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureCalendarWorktimeMigrated(): void
+    {
+        $plan = app(Stage5CalendarWorktimeMigrationPlan::class);
+        $plan->validate();
+
+        $appliedMigrations = Schema::hasTable('migrations')
+            ? DB::table('migrations')->pluck('migration')->all()
+            : [];
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $plan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+            );
+
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:calendar-worktime:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 calendar worktime controlled migration failed: '.Artisan::output());
+            }
+
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
+    }
+
     public static function ensureStudentProgressMigrated(): void
     {
         self::ensureMigrated();
@@ -431,6 +467,7 @@ final class FoundationSchema
     {
         self::ensureMigrated();
         self::ensurePrivacyMigrated();
+        self::ensureCalendarWorktimeMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
