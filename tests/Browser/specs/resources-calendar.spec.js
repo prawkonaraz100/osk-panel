@@ -3696,7 +3696,7 @@ test('daily dispatch board drag and drop prepares resource assignment and saves 
   const targetInstructorLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + secondInstructor.id + '"]')
   await expect(sourceCard).toBeVisible()
   await expect(targetInstructorLane).toBeVisible()
-  await sourceCard.dragTo(targetInstructorLane, { steps: 8 })
+  await sourceCard.locator('.dispatch-lesson-open').dragTo(targetInstructorLane, { steps: 8 })
 
   const instructorEditor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(instructorEditor.getByLabel('Instruktor')).toHaveValue(secondInstructor.id)
