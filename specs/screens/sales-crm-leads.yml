@@ -550,9 +550,22 @@ student_attention_queue:
     server_side_filtering: true
   item:
     fields: [student_name, category_code, training_stage, no_credited_training_minutes, document_issues]
-    action: open_student_course_profile
-    target: /kursanci/{student_id}?progress_course={course_id}
-  mutations: none
+    action: open_next_lesson_planner
+    target: /kalendarz?schedule_student={student_id}&schedule_course={course_id}
+    preserve_exact_student_and_course_context: true
+    initial_course_selection: exact_active_course_only
+    existing_calendar_quick_next_lesson_panel: true
+    operator_must_select_available_candidate: true
+    operator_must_explicitly_save_lesson_in_existing_editor: true
+  scheduling:
+    preflight: existing_server_resource_availability_and_conflict_preview
+    write_rechecks_authoritative_resource_claims: true
+    auto_booking_or_auto_save: false
+    new_permissions_or_grants: none
+    requires_existing_training_sessions_create: true
+    timezone: active_organization_iana
+    audit: existing_training_session_created_audit_outbox
+  mutations: none_until_operator_saves_in_calendar
   external_messages: none
 
 
