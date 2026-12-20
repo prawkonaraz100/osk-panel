@@ -2076,7 +2076,7 @@ test('office records contact, completes a task and opens the converted student p
     )) queueScheduleWrites.push(path)
   })
   await scheduleNoProgressCourse.click()
-  await expect(page).toHaveURL(new RegExp('/kalendarz\\?schedule_student=' + studentId + '&schedule_course=' + secondCourse.id))
+  await expect(page).toHaveURL(new RegExp('/kalendarz\\?schedule_student=' + studentId + '&schedule_course=' + course.id))
   const quickPlanner = page.getByRole('dialog', { name: 'Umów kolejną jazdę' })
   await expect(quickPlanner).toBeVisible()
   await expect(quickPlanner.getByLabel('Aktywny kurs')).toHaveValue(course.id)
