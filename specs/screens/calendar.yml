@@ -1181,3 +1181,38 @@ resource_utilization:
   new_persistence: false
   external_providers: false
   acceptance: CalendarResourceUtilizationTest_and_Chromium_resource_utilization_report
+
+
+crm_student_attention_next_lesson_handoff:
+  entrypoint: /kalendarz?schedule_student={student_id}&schedule_course={course_id}
+  source: CRM student attention queue
+  context:
+    student_id: required_and_verified_against_loaded_active_student
+    course_enrollment_id: required_and_preselected_only_when_exact_course_is_active_for_student
+    query_string_is_not_authorization: true
+  panel: existing_QuickNextLessonPanel
+  availability_preview:
+    endpoint: POST /api/v1/calendar/driving-schedule-proposals/preview
+    checks: [student, instructor, vehicle, location, instructor_absence, resource_documents]
+    read_only: true
+    creates_reservations_or_claims: false
+    osk_timezone: active_organization_iana
+  operator_flow:
+    choose_candidate: required
+    opens_existing_calendar_lesson_editor: true
+    preflight: POST /api/v1/calendar/driving-lessons/preflight
+    save: separate_explicit_operator_action
+    write_revalidates_conflicts_and_claims_atomically: true
+    audit: existing_training_session_created_audit_outbox
+  authorization:
+    existing_training_sessions_create_and_course_visibility: required
+    default_deny: true
+    tenant_scope: active_organization
+    no_permission_grants_or_feature_activation: true
+  side_effects:
+    auto_booking: false
+    sms: false
+    email: false
+    push: false
+    paid_providers: false
+    production_or_demo_deployment: false
