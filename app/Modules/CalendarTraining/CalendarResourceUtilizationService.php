@@ -36,7 +36,10 @@ final class CalendarResourceUtilizationService
         $startLocal = CarbonImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $endLocal = CarbonImmutable::createFromFormat('!Y-m-d', $to, $timezone);
 
-        if ($startLocal === false || $endLocal === false || $endLocal->lessThan($startLocal)) {
+        if ($startLocal === false || $endLocal === false
+            || $startLocal->toDateString() !== $from
+            || $endLocal->toDateString() !== $to
+            || $endLocal->lessThan($startLocal)) {
             throw new InvalidArgumentException('Resource utilization date range must be ordered valid OSK-local dates.');
         }
 
