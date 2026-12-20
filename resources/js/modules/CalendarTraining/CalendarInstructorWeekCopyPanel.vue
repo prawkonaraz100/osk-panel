@@ -26,6 +26,7 @@ type Plan = {
   source: Lesson
   starts_at: string
   ends_at: string
+  available: boolean
   conflicts: Conflict[]
   blocked: boolean
   warnings: Array<{ resource: string; message: string }>
@@ -46,7 +47,7 @@ const notice = ref('')
 const prepared = ref(false)
 const copiedCount = ref(0)
 const activeInstructors = computed(() => props.instructors.filter(item => !item.archived_at))
-const conflictPlans = computed(() => plans.value.filter(item => item.conflicts.length > 0 || item.blocked))
+const conflictPlans = computed(() => plans.value.filter(item => !item.available || item.conflicts.length > 0 || item.blocked))
 const selectedPlans = computed(() => plans.value.filter(item => item.conflicts.length === 0 && !item.blocked))
 const skippedCount = computed(() => conflictPlans.value.filter(item => item.skip).length)
 const readyCount = computed(() => selectedPlans.value.length)
@@ -168,7 +169,7 @@ async function preview(): Promise<void> {
         }),
       })
       checked.push({
-        source: lesson, ...interval, conflicts: response.data.conflicts,
+        source: lesson, ...interval, available: response.data.available, conflicts: response.data.conflicts,
         blocked: response.data.blocked, warnings: response.data.document_checks?.warnings ?? [], skip: false,
       })
     }
@@ -245,6 +246,9 @@ async function copyWeek(): Promise<void> {
       <p>Cel: {{ targetMonday }} – {{ addDays(targetMonday, 6) }} · {{ organizationTimezone }}</p>
     </div>
     <p v-if="lessons.length" class="instructor-week-copy-count">Znaleziono {{ lessons.length }} zaplanowanych jazd do skopiowania.</p>
+    <button v-if="lessons.length && !prepared" class="button primary" type="button" :disabled="checking || saving" @click="preview">
+      {{ checking ? 'Sprawdzanie konfliktów…' : 'Sprawdź cały tydzień' }}
+    </button>
     <p v-if="notice" role="status" class="instructor-week-copy-notice">{{ notice }}</p>
     <p v-if="error" role="alert" class="instructor-week-copy-error">{{ error }}</p>
     <div v-if="prepared" class="instructor-week-copy-preview" aria-live="polite">
@@ -255,7 +259,7 @@ async function copyWeek(): Promise<void> {
           <strong>{{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}</strong>
           <span>Kursant: {{ studentLabel(plan.source.student_id) }} · Pojazd: {{ vehicleLabel(plan.source.vehicle_id) }}</span>
           <span>{{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }}–{{ localMinute(plan.ends_at, organizationTimezone).slice(11, 16) }} · Instruktor: {{ instructorId ? activeInstructors.find(item => item.id === instructorId)?.first_name + ' ' + activeInstructors.find(item => item.id === instructorId)?.last_name : '' }}</span>
-          <span v-if="plan.conflicts.length || plan.blocked" class="conflict">Konflikt/blokada: {{ conflictLabels(plan).join(', ') }}</span>
+          <span v-if="!plan.available || plan.conflicts.length || plan.blocked" class="conflict">Konflikt/blokada: {{ conflictLabels(plan).join(', ') || 'Termin niedostępny' }}</span>
           <span v-else>Bez konfliktu w chwili kontroli</span>
           <span v-if="plan.warnings.length">Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}</span>
           <label v-if="plan.conflicts.length || plan.blocked" class="skip-decision">
