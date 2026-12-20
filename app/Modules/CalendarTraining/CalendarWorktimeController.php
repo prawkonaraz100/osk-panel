@@ -13,6 +13,12 @@ final class CalendarWorktimeController
 {
     public function __construct(private readonly CalendarWorktimeService $worktime) {}
 
+    public function access(Request $request): JsonResponse
+    {
+        return response()->json($this->worktime->access($this->sessionId($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $input = $this->validated($request->query(), [
