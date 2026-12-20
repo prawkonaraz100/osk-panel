@@ -2080,6 +2080,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           <form
             v-if="can('sales_leads.transition') && graph[selected.status]?.length"
             class="sales-fields"
+            data-testid="lead-status-transition-form"
             @submit.prevent="mutate('transitions', { target_status: target, reason_code: reasons[target] ? reason : null })"
           >
             <label>
