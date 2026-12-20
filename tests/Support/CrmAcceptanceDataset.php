@@ -156,7 +156,7 @@ final class CrmAcceptanceDataset
     }
 
     /**
-     * @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      * @return array{student_id:string,course_id:string}
      */
     private function courseFixture(array $actor, string $label): array
@@ -250,7 +250,7 @@ final class CrmAcceptanceDataset
     }
 
     /**
-     * @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      */
     private function grantExamInventory(array $actor): void
     {

@@ -108,7 +108,7 @@ final class CrmAcceptanceDatasetTest extends TestCase
     }
 
     /**
-     * @param array<string,array<string,mixed>> $pack
+     * @param  array<string,array<string,mixed>>  $pack
      * @return array<string,array<string,int>>
      */
     private function assertCompletePack(array $pack): array
@@ -178,7 +178,7 @@ final class CrmAcceptanceDatasetTest extends TestCase
     }
 
     /**
-     * @param array<string,array<string,mixed>> $pack
+     * @param  array<string,array<string,mixed>>  $pack
      */
     private function assertTenantIsolation(array $pack): void
     {
