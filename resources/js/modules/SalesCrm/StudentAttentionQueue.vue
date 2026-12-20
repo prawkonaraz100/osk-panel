@@ -222,7 +222,7 @@ watch([page, filter], refresh)
           type="button"
           @click="open(item)"
         >
-          Otwórz kurs
+          Zaplanuj kolejną jazdę
         </button>
       </li>
     </ul>

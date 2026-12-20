@@ -10,9 +10,10 @@ type Candidate = { id: string; starts_at: string; ends_at: string; available: bo
 type Preview = { proposal_token: string; candidates: Candidate[] }
 type PairResult = { instructor: Instructor; vehicle: Vehicle; preview: Preview | null; error: string }
 
-const props = defineProps<{ studentId: string; students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; organizationTimezone: string }>()
+const props = defineProps<{ studentId: string; initialCourseId?: string; students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; organizationTimezone: string }>()
 const emit = defineEmits<{ close: []; choose: [value: { studentId:string; courseId:string; instructorId:string; vehicleId:string; startsAt:string; endsAt:string }] }>()
 const courses = ref<Course[]>([])
+const coursesLoading = ref(true)
 const courseId = ref('')
 const duration = ref(60)
 const from = ref('')
@@ -39,8 +40,16 @@ onMounted(async()=>{
   try {
     const {data}=await api<Course[]>('/api/v1/students/'+encodeURIComponent(props.studentId)+'/course-enrollments')
     courses.value=data.filter(item=>!item.completed_at&&!item.interrupted_at&&!item.cancelled_at)
-    if(courses.value.length===1) courseId.value=courses.value[0].id
-  } catch(cause) { error.value=cause instanceof ApiError?cause.message:'Nie udało się pobrać aktywnego kursu.' }
+    if (props.initialCourseId) {
+      const requestedCourse = courses.value.find(item => item.id === props.initialCourseId)
+      if (requestedCourse) courseId.value = requestedCourse.id
+      else error.value = 'Wybrany kurs nie jest już aktywny. Odśwież kolejkę spraw kursantów przed planowaniem.'
+    } else if (courses.value.length === 1) courseId.value = courses.value[0].id
+  } catch(cause) {
+    error.value=cause instanceof ApiError?cause.message:'Nie udało się pobrać aktywnego kursu.'
+  } finally {
+    coursesLoading.value = false
+  }
 })
 async function search():Promise<void> {
   if(busy.value)return
@@ -90,9 +99,30 @@ async function search():Promise<void> {
       <p v-if="student">
         Kursant: <strong>{{ student.first_name }} {{ student.last_name }}</strong>
       </p>
+      <p
+        v-if="coursesLoading"
+        role="status"
+      >
+        Ładowanie aktywnych kursów…
+      </p>
+      <p
+        v-else-if="!error && courses.length === 0"
+        role="status"
+      >
+        Brak aktywnego kursu do zaplanowania. Sprawdź kursanta i odśwież kolejkę spraw.
+      </p>
+      <p
+        v-else-if="!coursesLoading && (activeInstructors.length === 0 || activeVehicles.length === 0)"
+        role="status"
+      >
+        Brak aktywnego instruktora lub pojazdu. Uzupełnij zasoby OSK przed planowaniem.
+      </p>
       <label>
         Aktywny kurs
-        <select v-model="courseId">
+        <select
+          v-model="courseId"
+          :disabled="coursesLoading || courses.length === 0"
+        >
           <option value="">
             Wybierz kurs
           </option>
@@ -135,7 +165,7 @@ async function search():Promise<void> {
       </p>
       <button
         type="button"
-        :disabled="busy"
+        :disabled="busy || coursesLoading || courses.length === 0"
         @click="search"
       >
         {{ busy ? 'Sprawdzanie…' : 'Pokaż najbliższe wolne terminy' }}

@@ -154,6 +154,7 @@ const exportTo = ref('')
 const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
 const quickNextStudentId = ref<string | null>(null)
+const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
@@ -866,6 +867,11 @@ onMounted(async () => {
   }
   await loadReferences()
   applyInitialSelections()
+  const scheduleStudentId = query.get('schedule_student')
+  const scheduleCourseId = query.get('schedule_course')
+  if (scheduleStudentId && activeStudents.value.some(item => item.id === scheduleStudentId)) {
+    openQuickNextLesson(scheduleStudentId, scheduleCourseId)
+  }
   if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
   if (!resourceUtilizationVisible.value && view.value === 'utilization') view.value = 'month'
 
@@ -1216,9 +1222,10 @@ function isIndividualTheorySession(item: CalendarItem): boolean {
   return item.event_type === 'individual_theory_session' && item.source_kind === 'training_session'
 }
 
-function openQuickNextLesson(studentId: string | null): void {
+function openQuickNextLesson(studentId: string | null, courseId: string | null = null): void {
   if (!studentId) return
   selectedLesson.value = null
+  quickNextCourseId.value = courseId
   quickNextStudentId.value = studentId
 }
 
@@ -1240,6 +1247,7 @@ function chooseQuickNextLesson(value: { studentId: string; courseId: string; ins
   }
   customMeetingPlaceMode.value = false
   quickNextStudentId.value = null
+  quickNextCourseId.value = null
   error.value = ''
   drawerOpen.value = true
 }
@@ -4180,6 +4188,7 @@ function handleError(caught: unknown): void {
     <QuickNextLessonPanel
       v-if="quickNextStudentId"
       :student-id="quickNextStudentId"
+      :initial-course-id="quickNextCourseId ?? undefined"
       :students="students"
       :instructors="staff"
       :vehicles="vehicles"

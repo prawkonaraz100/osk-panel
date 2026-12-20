@@ -2063,9 +2063,22 @@ test('office records contact, completes a task and opens the converted student p
   await expect(studentAttention).toContainText('brak dokumentu')
   await studentAttention.getByRole('button', { name: 'Brak zaliczonych godzin' }).click()
   await expect(studentAttention).toContainText('Brak zaliczonych godzin szkolenia')
-  const openNoProgressCourse = studentAttention.getByRole('button', { name: 'Otwórz kurs' }).first()
-  await openNoProgressCourse.click()
-  await expect(page).toHaveURL(new RegExp('/kursanci/' + studentId + '\\?progress_course=' + secondCourse.id))
+  const scheduleNoProgressCourse = studentAttention.getByRole('button', { name: 'Zaplanuj kolejną jazdę' }).first()
+  const queueScheduleWrites = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'POST' && (
+      path === '/api/v1/calendar/driving-schedule-proposals/preview'
+      || path === '/api/v1/calendar/driving-schedule-proposals/accept'
+      || path === '/api/v1/calendar/driving-lessons'
+    )) queueScheduleWrites.push(path)
+  })
+  await scheduleNoProgressCourse.click()
+  await expect(page).toHaveURL(new RegExp('/kalendarz\\?schedule_student=' + studentId + '&schedule_course=' + secondCourse.id))
+  const quickPlanner = page.getByRole('dialog', { name: 'Umów kolejną jazdę' })
+  await expect(quickPlanner).toBeVisible()
+  await expect(quickPlanner.getByLabel('Aktywny kurs')).toHaveValue(secondCourse.id)
+  expect(queueScheduleWrites).toEqual([])
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })
@@ -2556,11 +2569,7 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
     body: JSON.stringify({ message: 'Read denied by A18 fixture.' }),
   })
 
-  await page.route(url => url.pathname === '/api/v1/driving-categories', denied, { times: 1 })
   await page.goto('/sprzedaz')
-  const lookup = page.getByTestId('sales-lookup-error').filter({ hasText: 'Kategorie prawa jazdy' })
-  await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
-  await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
 
   async function createLead(lastName, email) {
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
@@ -2579,6 +2588,16 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   // installed before selecting the first record again, so every read below
   // is guaranteed to exercise the intended request path.
   await createLead('Kontrolna', 'a18-control@example.test')
+
+  // Create the fixture leads while the category dictionary is available; then
+  // deny its next read independently so the form's required lookup cannot
+  // block the setup writes being exercised by this permission-boundary test.
+  await page.route(url => url.pathname === '/api/v1/driving-categories', denied, { times: 1 })
+  await page.reload()
+  const lookup = page.getByTestId('sales-lookup-error').filter({ hasText: 'Kategorie prawa jazdy' })
+  await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
+  await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
+
   const base = '/api/v1/sales/leads/' + lead.id
   await page.route(url => url.pathname === base + '/tasks', denied, { times: 1 })
   await page.route(url => url.pathname === base + '/marketing-consents', denied, { times: 1 })

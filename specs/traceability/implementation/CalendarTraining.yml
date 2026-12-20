@@ -756,3 +756,13 @@ changed_scope:
     ui: CalendarWorktimePanel week navigation and grouped daily ledger; week calculations use UTC civil-date arithmetic and display grouping uses the authoritative organization IANA timezone
     acceptance_test: calendar-worktime-time.test.mjs covers cross-zone date conversion, Monday boundaries, DST date arithmetic and daily totals; resources-calendar.spec.js creates two distinct local-day entries from an America/Los_Angeles browser for a Europe/Warsaw OSK and verifies grouping and previous/next week navigation
     status: IMPLEMENTED
+
+
+  - evidence: specs/screens/calendar.yml#crm_student_attention_next_lesson_handoff + docs/506-crm-attention-queue-next-lesson-handoff.md
+    requirement: calendar opens the existing quick next-lesson planner with an exact active student and course from the CRM attention queue; read-only availability preview and conflict checks precede an editor requiring explicit operator save
+    domain_data: existing students + course_enrollments + training_sessions + calendar_resource_claims + organizations.timezone; no new persistence
+    api_use_case: existing POST /calendar/driving-schedule-proposals/preview + POST /calendar/driving-lessons/preflight + POST /calendar/driving-lessons; write revalidates canonical resource claims
+    permission: existing courses.view and training_sessions.create with active organization and assigned-resource scope; default-deny, no new grants
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue query handoff and QuickNextLessonPanel.vue exact course preselection; selected candidate only opens the existing explicit-save editor
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js verifies exact course context and no writes on navigation; resources-calendar.spec.js existing quick-next planner and editor preflight coverage
+    status: IMPLEMENTED
