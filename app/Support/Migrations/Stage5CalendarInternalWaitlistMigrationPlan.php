@@ -14,15 +14,15 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     private const PLAN_FILE = 'database/migration-plan/stage5-calendar-internal-waitlist-plan.json';
 
-    private const PLAN_BLOB = 'c41f7b9289fb7bb033559d0ae55799edcbb7472f';
+    private const PLAN_BLOB = '4084ccb240b7cb5cdeb825b2e84a2380df508ff6';
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-calendar-internal-waitlist-implementations.json';
 
-    private const REGISTRY_BLOB = 'f51096450e756f304707395debe403946f737192';
+    private const REGISTRY_BLOB = '6a204b0460242f82d3b3786d01c9067aeafa8210';
 
     private const AUTHORITY_FILE = 'specs/database/calendar-internal-waitlist-migration-extension.yml';
 
-    private const AUTHORITY_BLOB = '2be02a963340484400798b942fed0fb505aca676';
+    private const AUTHORITY_BLOB = '2189c6a31bb8f233e23003cb4368bf22d7760a46';
 
     private const ROOT = 'database/migrations/stage5/calendar-internal-waitlist';
 

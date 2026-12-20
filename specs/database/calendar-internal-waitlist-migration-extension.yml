@@ -21,13 +21,13 @@ execution_control:
 nodes:
   - node_id: S5CAL-WAITLIST
     object_type: tables
-    object_names: [calendar_waitlist_entries, calendar_waitlist_events]
+    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers]
     phases: [preflight, expand, validate]
 
 entry_contract:
   tenant_key: organization_id
   ordering: [position, created_at, id]
-  statuses: [waiting, offered, fulfilled, cancelled]
+  statuses: [waiting, offered, fulfilled, cancelled]\n  cancelled_lesson_offer_statuses: [offered, accepted, rejected, expired]\n  cancelled_lesson_offer_expiry_minutes: 30\n  cancelled_lesson_offer_source: training_sessions
   active_student_unique: one_waiting_or_offered_per_student_and_organization
   slot_assignment: office_proposal_only_until_explicit_booking_confirmation
   physical_delete: forbidden
@@ -43,7 +43,7 @@ event_contract:
 non_scope:
   public_routes: false
   learner_self_service: false
-  automatic_slot_booking: false
+  automatic_slot_booking: false\n  cancelled_lesson_waitlist_offers: true
   sms_email_push: false
   production_activation: false
   demo_activation: false

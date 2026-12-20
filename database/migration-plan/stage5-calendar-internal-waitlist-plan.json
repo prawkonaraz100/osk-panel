@@ -4,7 +4,7 @@
   "plan_identity": "f3a5a9b5b3f84d5a9e3f2a4d6c8b1e0f7a9c5d3b2e4f6081a3c5e7d9b0f2a4c6",
   "source": {
     "authority_path": "specs/database/calendar-internal-waitlist-migration-extension.yml",
-    "authority_git_blob": "2be02a963340484400798b942fed0fb505aca676",
+    "authority_git_blob": "2189c6a31bb8f233e23003cb4368bf22d7760a46",
     "extension_contract_version": 1,
     "phase_contract_version": 1
   },
@@ -12,21 +12,38 @@
     "plan_identity": "d68ed3b481ccbee6e27f6706ff457622827d79e28eea0befd806ad2b2fd75056",
     "execution_identity": "701616b4f65394e9733d73577d8cf162cd91c12bcc1961a3b5938aa4673ba2d5"
   },
-  "phase_order": ["preflight", "expand", "validate"],
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
   "execution_control": {
     "single_executor": "shared_postgres_advisory_lock",
-    "advisory_lock_keys": [519662, 5001],
+    "advisory_lock_keys": [
+      519662,
+      5001
+    ],
     "blind_retry": false,
     "automatic_destructive_down": false,
     "default_laravel_migrate_discovery": false
   },
-  "nodes": [{
-    "node_id": "S5CAL-WAITLIST",
-    "type": "tables",
-    "order": 10,
-    "object_names": ["calendar_waitlist_entries", "calendar_waitlist_events"],
-    "requires": [],
-    "phases": ["preflight", "expand", "validate"],
-    "restart_classification": "manual_review"
-  }]
+  "nodes": [
+    {
+      "node_id": "S5CAL-WAITLIST",
+      "type": "tables",
+      "order": 10,
+      "object_names": [
+        "calendar_waitlist_entries",
+        "calendar_waitlist_events",
+        "calendar_cancelled_lesson_offers"
+      ],
+      "requires": [],
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
 }
