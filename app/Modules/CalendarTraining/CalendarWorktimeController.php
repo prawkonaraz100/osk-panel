@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 final class CalendarWorktimeController
 {
-    public function __construct(private readonly CalendarWorktimeService $worktime) {}
+    public function __construct(private readonly WorkTimeEntryService $worktime) {}
 
     public function access(Request $request): JsonResponse
     {
@@ -22,12 +22,14 @@ final class CalendarWorktimeController
     public function index(Request $request): JsonResponse
     {
         $input = $this->validated($request->query(), [
-            'from' => ['required', 'date'],
-            'to' => ['required', 'date'],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d'],
             'staff_id' => ['sometimes', 'nullable', 'uuid'],
+            'status' => ['sometimes', 'in:all,recorded,voided'],
         ]);
-        return response()->json($this->worktime->list($this->sessionId($request), $input))
-            ->header('Cache-Control', 'private, no-store');
+        return response()->json($this->worktime->index(
+            $this->sessionId($request), $input['from'], $input['to'], $input['staff_id'] ?? null, $input['status'] ?? 'all',
+        ))->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request): JsonResponse
@@ -45,14 +47,15 @@ final class CalendarWorktimeController
     public function update(Request $request, string $entryId): JsonResponse
     {
         $input = $this->validated($request->all(), [
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['required', 'date', 'after:starts_at'],
-            'break_minutes' => ['required', 'integer', 'min:0'],
+            'staff_profile_id' => ['sometimes', 'uuid'],
+            'starts_at' => ['sometimes', 'date'],
+            'ends_at' => ['sometimes', 'date', 'after:starts_at'],
+            'break_minutes' => ['sometimes', 'integer', 'min:0'],
             'reason_code' => ['required', 'string', 'in:operator_error,source_document,supervisor_review'],
         ]);
-        $version = $this->expectedVersion($request);
-        $body = $this->worktime->correct(
-            $this->sessionId($request), $entryId, $input, $version, $this->requestId($request), $input['reason_code'],
+        $body = $this->worktime->update(
+            $this->sessionId($request), $entryId, $this->expectedVersion($request),
+            array_diff_key($input, ['reason_code' => true]), $this->requestId($request), $input['reason_code'],
         );
         return response()->json($body)->header('ETag', $this->etag($body));
     }
