@@ -4200,7 +4200,7 @@ function handleError(caught: unknown): void {
   text-transform: uppercase;
 }
 
- .calendar-layout--single { grid-template-columns: minmax(0, 1fr); }
+.calendar-layout--single { grid-template-columns: minmax(0, 1fr); }
 
 .calendar-layout {
   display: grid;
