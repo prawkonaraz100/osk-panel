@@ -1250,3 +1250,49 @@ crm_student_attention_next_lesson_handoff:
     push: false
     paid_providers: false
     production_or_demo_deployment: false
+
+instructor_week_copy:
+  source:
+    monday: required
+    instructor: active_instructor_in_active_organization
+    lessons: planned_practical_training_sessions_only
+    range: seven_osklocal_days
+    maximum_lessons: 50
+    excludes: [completed, cancelled, non_training_calendar_events]
+  destination:
+    range: immediately_following_osklocal_week
+    instructor: same_selected_instructor
+    preserve: [course_enrollment, student, vehicle, location, meeting_place, weekday, local_wall_clock, elapsed_duration]
+    timezone: active_organization_iana
+    invalid_or_ambiguous_local_times: block_preview
+  preview:
+    endpoint: POST /api/v1/calendar/driving-lessons/preflight_per_lesson
+    checks: [student, instructor, vehicle, location, instructor_absence, required_documents]
+    show: [student, vehicle, target_local_start, target_local_end, conflict_labels, warnings]
+    read_only: true
+    creates_no_sessions_or_claims: true
+  conflict_decisions:
+    conflicting_lesson_default: do_not_skip
+    explicit_operator_skip_required_for_each_conflict: true
+    save_enabled_only_when_all_conflicts_explicitly_skipped_and_at_least_one_clear_lesson_remains: true
+    selected_clear_lessons_saved_atomically: true
+    no_automatic_partial_save: true
+  authorization:
+    existing_training_sessions_create: required
+    default_deny: true
+    tenant_scope: active_organization
+    no_new_grants: true
+  write:
+    endpoint: POST /api/v1/calendar/driving-lessons/bulk-copy
+    idempotency_key: required
+    operator_confirmation: explicit
+    server_rechecks_claims_and_course_scope: true
+    audit: canonical_training_session_created_events
+  states: [loading, empty, error, preview, saving, saved]
+  side_effects:
+    auto_booking: false
+    sms: false
+    email: false
+    push: false
+    paid_providers: false
+    production_or_demo_deployment: false
