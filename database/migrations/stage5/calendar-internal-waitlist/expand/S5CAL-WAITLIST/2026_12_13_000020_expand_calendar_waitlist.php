@@ -227,6 +227,33 @@ BEFORE INSERT OR UPDATE ON calendar_cancelled_lesson_offers
 FOR EACH ROW EXECUTE FUNCTION calendar_cancelled_lesson_offers_tenant_guard()
 SQL);
 
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_cancelled_lesson_offers_transition_guard() RETURNS trigger
+LANGUAGE plpgsql AS $offer_transition$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offers are retained as immutable lifecycle records';
+    END IF;
+    IF ROW(NEW.organization_id, NEW.waitlist_entry_id, NEW.training_session_id, NEW.course_enrollment_id,
+           NEW.student_id, NEW.source_session_version, NEW.starts_at, NEW.ends_at, NEW.instructor_id,
+           NEW.vehicle_id, NEW.location_id, NEW.offered_by_membership_id, NEW.offered_at, NEW.expires_at, NEW.created_at)
+       IS DISTINCT FROM
+       ROW(OLD.organization_id, OLD.waitlist_entry_id, OLD.training_session_id, OLD.course_enrollment_id,
+           OLD.student_id, OLD.source_session_version, OLD.starts_at, OLD.ends_at, OLD.instructor_id,
+           OLD.vehicle_id, OLD.location_id, OLD.offered_by_membership_id, OLD.offered_at, OLD.expires_at, OLD.created_at) THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offer source snapshot is immutable';
+    END IF;
+    IF OLD.status <> 'offered' OR NEW.status NOT IN ('accepted','rejected','expired') THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'invalid cancelled lesson offer state transition';
+    END IF;
+    RETURN NEW;
+END;
+$offer_transition$;
+CREATE TRIGGER calendar_cancelled_lesson_offers_transition_guard
+BEFORE UPDATE OR DELETE ON calendar_cancelled_lesson_offers
+FOR EACH ROW EXECUTE FUNCTION calendar_cancelled_lesson_offers_transition_guard()
+SQL);
+
         if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
             throw new LogicException('Calendar waitlist expand postcondition failed.');
         }

@@ -302,6 +302,12 @@ final class CalendarWaitlistController
             })
             ->where('w.organization_id', $membership['organization_id'])
             ->where('w.status', 'waiting')
+            ->whereNotExists(static function ($activeOffers): void {
+                $activeOffers->selectRaw('1')->from('calendar_cancelled_lesson_offers as active_offer')
+                    ->whereColumn('active_offer.organization_id', 'w.organization_id')
+                    ->whereColumn('active_offer.waitlist_entry_id', 'w.id')
+                    ->where('active_offer.status', 'offered')->where('active_offer.expires_at', '>', now());
+            })
             ->whereNull('s.archived_at')
             ->whereNull('c.completed_at')
             ->whereNull('c.interrupted_at')
@@ -370,9 +376,10 @@ final class CalendarWaitlistController
             if ($earlier) throw ResourceDomainException::conflict('Najpierw obsłuż wcześniejsze zgłoszenie FIFO.');
             $course = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
                 ->where('id', $lesson->course_enrollment_id)->whereNull('completed_at')->whereNull('interrupted_at')->whereNull('cancelled_at')->first();
+            $candidateCategoryId = $this->activeCourseCategory($membership['organization_id'], (string) $entry->student_id);
             $candidateCourse = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
                 ->where('student_id', $entry->student_id)->whereNull('completed_at')->whereNull('interrupted_at')->whereNull('cancelled_at')
-                ->where('driving_category_id', $entry->driving_category_id)->first();
+                ->where('driving_category_id', $candidateCategoryId)->first();
             if ($course === null || $candidateCourse === null || $course->driving_category_id !== $entry->driving_category_id) {
                 throw ResourceDomainException::conflict('Kurs lub kategoria kandydata zmieniły się.');
             }
@@ -387,7 +394,8 @@ final class CalendarWaitlistController
                 ->where(static function ($q) use ($lesson, $entry): void { $q->where('student_id', $entry->student_id)->orWhere('instructor_id', $lesson->instructor_id); if ($lesson->vehicle_id !== null) $q->orWhere('vehicle_id', $lesson->vehicle_id); })->exists();
             if ($studentConflict || $resourceConflict || $claimConflict) throw ResourceDomainException::conflict('Kandydat lub zasoby nie są już dostępne w tym terminie.');
             if (DB::table('calendar_cancelled_lesson_offers')->where('organization_id', $membership['organization_id'])
-                ->where('training_session_id', $lesson->id)->where('status', 'offered')->where('expires_at', '>', now())->exists()) {
+                ->where('status', 'offered')->where('expires_at', '>', now())
+                ->where(static function ($q) use ($lesson, $entry): void { $q->where('training_session_id', $lesson->id)->orWhere('waitlist_entry_id', $entry->id); })->exists()) {
                 throw ResourceDomainException::conflict('Ta zwolniona jazda ma już aktywną ofertę.');
             }
             $now = now();
