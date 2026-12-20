@@ -5901,7 +5901,9 @@ test('completed lesson offers a conflict-checked next slot and opens the existin
   const templateSave = responseFor(page, '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', 'PUT')
   await template.getByRole('button', { name: 'Zapisz grafik' }).click()
   expect((await templateSave).status()).toBe(200)
-  await page.getByRole('button', { name: 'Zamknij', exact: true }).last().click()
+  await availability.getByRole('button', { name: 'Zamknij grafiki tygodniowe' }).click()
+  await availability.getByRole('button', { name: 'Zamknij dostępność' }).click()
+  await expect(availability).toHaveCount(0)
 
   await page.locator('.calendar-chip').filter({ hasText: lesson.name }).click()
   const details = page.getByRole('dialog')
