@@ -474,6 +474,11 @@ function messageFor(caught: unknown, fallback: string): string {
           Pracownicy
         </a>
         <a
+          href="/czas-pracy"
+        >
+          Ewidencja czasu pracy
+        </a>
+        <a
           href="/pojazdy"
         >
           Pojazdy
