@@ -1,0 +1,52 @@
+meta:
+  project: osk-panel
+  scope: organization_feature_access
+  status: IMPLEMENTATION_BLUEPRINT
+  authority_doc: docs/499-crm-explicit-organization-access.md
+
+purpose:
+  statement: Persist explicit per-organization feature access independently from UI preferences and individual membership permissions.
+
+table:
+  name: organization_feature_access
+  columns:
+    organization_id: {type: uuid, nullable: false, references: organizations.id, on_delete: cascade}
+    feature_code: {type: varchar(64), nullable: false, allowed_values: [sales_crm]}
+    enabled: {type: boolean, nullable: false, default: false}
+    version: {type: integer, nullable: false, default: 1, minimum: 1}
+    created_at: {type: timestamptz, nullable: false}
+    updated_at: {type: timestamptz, nullable: false}
+  primary_key: [organization_id, feature_code]
+  constraints:
+    - organization_feature_access_feature_code_check
+    - organization_feature_access_version_check
+    - organization_feature_access_org_fk
+  missing_row_semantics: disabled
+  no_seed_rows_for_existing_organizations: true
+
+commands:
+  update_sales_crm_organization_access:
+    permission: organization.settings.manage
+    tenant_scope: active_membership.organization_id
+    optimistic_concurrency: organization_feature_access.version
+    idempotency: required
+    transaction:
+      - lock_organization
+      - lock_actor_membership
+      - revalidate_permission
+      - lock_feature_access_row
+      - compare_expected_version
+      - insert_or_update_enabled_and_version
+      - write_redacted_organization_audit_and_outbox
+      - commit
+    membership_permissions_mutation: forbidden
+    role_template_mutation: forbidden
+
+migration:
+  plan: database/migration-plan/stage5-sales-crm-access-plan.json
+  registry: database/migration-plan/stage5-sales-crm-access-implementations.json
+  authority: specs/database/sales-crm-organization-access.yml
+  command: migration:stage5:sales-crm-access:controlled
+  phases: [preflight, expand, validate]
+  default_migrate_discovery: forbidden
+  safe_down: false

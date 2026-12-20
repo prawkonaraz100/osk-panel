@@ -231,6 +231,66 @@ paths:
               schema: { $ref: '../openapi-settings-components.yaml#/components/schemas/OskSettingsProjection' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /organization/settings/sales-crm-access:
+    get:
+      tags: [Organization]
+      operationId: organizationSalesCrmAccessGet
+      x-requirement-id: organization.sales_crm_access.get
+      x-permission: organization.settings.manage
+      x-default: disabled
+      x-version-source: organization_feature_access.version
+      responses:
+        '200':
+          description: Current organization's explicit Sales CRM access switch and feature version; missing row means disabled
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, version, can_manage]
+                properties:
+                  enabled: { type: boolean }
+                  version: { type: integer, minimum: 0 }
+                  can_manage: { type: boolean, const: true }
+        '403': { description: Organization settings management permission required }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    put:
+      tags: [Organization]
+      operationId: organizationSalesCrmAccessUpdate
+      x-requirement-id: organization.sales_crm_access.update
+      x-permission: organization.settings.manage
+      x-default: disabled
+      x-no-automatic-grants: true
+      x-audit: atomic_organization_event_and_outbox
+      x-version-source: organization_feature_access.version
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Explicit per-organization Sales CRM switch updated; individual membership grants are unchanged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, version, can_manage]
+                properties:
+                  enabled: { type: boolean }
+                  version: { type: integer, minimum: 0 }
+                  can_manage: { type: boolean, const: true }
+        '403': { description: Organization settings management permission required }
+        '409': { description: Stale Sales CRM feature version }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /organization/accepted-terms:
     get:
       tags: [Organization]

@@ -30,6 +30,7 @@ if (preg_match('/\Abrowser-sales-crm-[a-f0-9]{12}@example\.test\z/', $email) !==
 // Do not run controlled migrations from parallel fixture processes: they contend
 // for the shared PostgreSQL migration lock and can leave the CRM grants unapplied.
 $requiredSalesTables = [
+    'organization_feature_access',
     'sales_leads',
     'sales_lead_tasks',
     'sales_lead_lifecycle_events',

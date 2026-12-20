@@ -34,6 +34,10 @@ $membership = DB::table('organization_memberships as m')
     ->sole(['m.id', 'm.organization_id']);
 
 DB::transaction(function () use ($membership): void {
+    DB::table('organization_feature_access')->updateOrInsert(
+        ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
+        ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
+    );
     foreach (['sales_leads.view', 'sales_lead_tasks.view', 'student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }

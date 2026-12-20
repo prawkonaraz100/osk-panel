@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "8169c69e470f1074b220f76337883d46ce7b776f",
+  "authority_git_blob": "002a7d0a7eb66d2781d24411672b2655eae4f053",
+  "stage5_root": "database/migrations/stage5/sales-crm-access",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-ACCESS",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/sales-crm-access/preflight/S5CRM-ACCESS/2026_12_20_000010_preflight_sales_crm_access.php",
+      "migration_name": "2026_12_20_000010_preflight_sales_crm_access",
+      "file_git_blob": "b1ccb03d6ac970cc80ee64b0b579230323874c2d",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-ACCESS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/sales-crm-access/expand/S5CRM-ACCESS/2026_12_20_000020_expand_sales_crm_access.php",
+      "migration_name": "2026_12_20_000020_expand_sales_crm_access",
+      "file_git_blob": "23540068c22d041c5799fffd5f879ff43a6a9319",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-ACCESS",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/sales-crm-access/validate/S5CRM-ACCESS/2026_12_20_000030_validate_sales_crm_access.php",
+      "migration_name": "2026_12_20_000030_validate_sales_crm_access",
+      "file_git_blob": "f649656230b3d5e6a1d3e4867d0e244e63141b45",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}
