@@ -99,18 +99,30 @@ async function search():Promise<void> {
       <p v-if="student">
         Kursant: <strong>{{ student.first_name }} {{ student.last_name }}</strong>
       </p>
-      <p v-if="coursesLoading" role="status">
+      <p
+        v-if="coursesLoading"
+        role="status"
+      >
         Ładowanie aktywnych kursów…
       </p>
-      <p v-else-if="!error && courses.length === 0" role="status">
+      <p
+        v-else-if="!error && courses.length === 0"
+        role="status"
+      >
         Brak aktywnego kursu do zaplanowania. Sprawdź kursanta i odśwież kolejkę spraw.
       </p>
-      <p v-else-if="!coursesLoading && (activeInstructors.length === 0 || activeVehicles.length === 0)" role="status">
+      <p
+        v-else-if="!coursesLoading && (activeInstructors.length === 0 || activeVehicles.length === 0)"
+        role="status"
+      >
         Brak aktywnego instruktora lub pojazdu. Uzupełnij zasoby OSK przed planowaniem.
       </p>
       <label>
         Aktywny kurs
-        <select v-model="courseId" :disabled="coursesLoading || courses.length === 0">
+        <select
+          v-model="courseId"
+          :disabled="coursesLoading || courses.length === 0"
+        >
           <option value="">
             Wybierz kurs
           </option>
