@@ -14,7 +14,7 @@ final class CalendarWorktimeSettingsService
         private readonly AtomicAuditOutbox $auditOutbox,
     ) {}
 
-    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,version:int} */
+    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,version:int} */
     public function get(string $sessionId): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
@@ -23,7 +23,13 @@ final class CalendarWorktimeSettingsService
         $preferences = json_decode((string) ($settings->preferences ?? '{}'), true);
         $enabled = is_array($preferences) && ($preferences['calendar_worktime']['enabled'] ?? false) === true;
         $global = config('calendar_worktime.enabled', false) === true;
-        return ['enabled' => $enabled, 'effective_enabled' => $enabled && $global, 'global_enabled' => $global, 'version' => (int) ($settings->version ?? 0)];
+        return [
+            'enabled' => $enabled,
+            'effective_enabled' => $enabled && $global,
+            'global_enabled' => $global,
+            'can_manage' => in_array('organization', $this->authorizer->grantedScopes($membership['id'], 'organization.settings.manage'), true),
+            'version' => (int) ($settings->version ?? 0),
+        ];
     }
 
     /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,version:int} */
