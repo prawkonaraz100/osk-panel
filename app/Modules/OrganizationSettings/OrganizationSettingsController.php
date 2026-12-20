@@ -75,6 +75,7 @@ final class OrganizationSettingsController
             'company_data.postal_code' => ['sometimes', 'string', 'min:1', 'max:20'],
             'company_data.phone' => ['sometimes', 'nullable', 'string', 'max:40'],
             'learner_booking_enabled' => ['sometimes', 'boolean'],
+            'calendar_worktime_enabled' => ['sometimes', 'boolean'],
             'learner_booking_mode' => ['sometimes', 'in:office_approval,instant'],
             'learner_booking_max_upcoming_bookings' => ['sometimes', 'integer', 'min:1', 'max:12'],
             'learner_booking_minimum_booking_notice_hours' => ['sometimes', 'integer', 'min:0', 'max:168'],
@@ -86,6 +87,38 @@ final class OrganizationSettingsController
         if (array_intersect(array_keys($input), $policyFields) !== []
             && (! array_key_exists('learner_booking_enabled', $input) || array_diff(array_keys($input), ['learner_booking_enabled', ...$policyFields]) !== [] || count(array_intersect(array_keys($input), $policyFields)) !== count($policyFields))) {
             throw ValidationException::withMessages(['request' => ['Send the current learner booking switch and the complete school policy.']]);
+        }
+
+        if (array_key_exists('calendar_worktime_enabled', $input)) {
+            if (array_diff(array_keys($input), ['calendar_worktime_enabled']) !== []) {
+                throw ValidationException::withMessages([
+                    'request' => ['The calendar work-time switch must be changed separately from other settings.'],
+                ]);
+            }
+
+            $sessionId = $this->sessionId($request);
+            $membership = $this->authorizer->activeMembershipForSession($sessionId);
+            $expectedVersion = $this->expectedVersion($request, 'organization settings');
+            $organizationId = $membership['organization_id'];
+            $enabled = (bool) $input['calendar_worktime_enabled'];
+            $result = $this->idempotency->execute(
+                $organizationId,
+                'organization.settings.update',
+                $this->idempotencyKey($request),
+                ['expected_version' => $expectedVersion, 'calendar_worktime_enabled' => $enabled],
+                function () use ($sessionId, $expectedVersion, $enabled, $request, $organizationId): array {
+                    return [
+                        'status' => 200,
+                        'resource_type' => 'organization_settings',
+                        'resource_id' => $organizationId,
+                        'body' => $this->settings->updateCalendarWorktime(
+                            $sessionId, $expectedVersion, $enabled, $this->requestId($request),
+                        ),
+                    ];
+                },
+            );
+
+            return response()->json($result['body'], $result['status']);
         }
 
         if (array_key_exists('learner_booking_enabled', $input)) {
