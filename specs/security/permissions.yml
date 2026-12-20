@@ -129,6 +129,9 @@ permission_groups:
     - worktime.view.organization
     - worktime.manage
 
+  calendar_reporting:
+    - calendar.resource_utilization.view
+
   learner_booking_review:
     - learner_booking_requests.review
 
@@ -309,6 +312,7 @@ permission_scope_profile_by_code:
 
   calendar.view: calendar_scoped
   learner_booking_requests.review: organization_only
+  calendar.resource_utilization.view: organization_only
   calendar.manage.own: own_only
   calendar.manage.organization: organization_only
   calendar.publish_student_slots: organization_or_own
@@ -420,7 +424,7 @@ role_templates:
   Owner:
     strategy: all_core_permissions_known_in_this_catalog_version
     registration_excludes_groups: [sales_crm, learner_booking_review, group_theory_attendance]
-    registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view, owner_cockpit.receivables.view]
+    registration_excludes_permissions: [student_finance.view, organization_expenses.view, owner_cockpit.capacity.view, owner_cockpit.training_outcomes.view, owner_cockpit.receivables.view, calendar.resource_utilization.view]
     scope_strategy:
       organization_when_profile_allows_it: true
       own_when_permission_profile_is_own_only: true
