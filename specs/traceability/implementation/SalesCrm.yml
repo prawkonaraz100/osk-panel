@@ -828,3 +828,13 @@ changed_scope:
     ui: StudentAttentionQueue.vue adds explicit filters and factual reasons; no automatic scheduling or notifications
     acceptance_test: SalesCrmLeadsApiCoreTest::test_office_search_and_follow_up_segments_after_conversion verifies no-upcoming projection, filter and live removal after a future practical lesson is created; sales-crm.spec.js verifies both queue filters and reasons
     status: IMPLEMENTED
+
+
+  - evidence: specs/screens/sales-crm-leads.yml#student_attention_queue + docs/506-crm-attention-queue-next-lesson-handoff.md
+    requirement: an operator can open the existing calendar quick next-lesson planner directly from a student attention row with the exact active student and course context, without automatic booking or writes during navigation
+    domain_data: existing students + course_enrollments + training_sessions + calendar_resource_claims; no new persistence
+    api_use_case: existing calendar.driving_schedule_proposals.preview + calendar.driving_lessons.preflight + calendar.driving_lessons.create; no new endpoint
+    permission: existing sales_leads.view and student/course/training visibility intersection plus training_sessions.create for scheduling; all grants remain default-deny and tenant-scoped
+    ui: resources/js/modules/SalesCrm/StudentAttentionQueue.vue action routes to /kalendarz?schedule_student={student_id}&schedule_course={course_id}
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js verifies exact active course preselection and zero scheduling POSTs during queue navigation
+    status: IMPLEMENTED
