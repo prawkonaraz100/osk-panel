@@ -25,7 +25,7 @@ const props = defineProps<{
   readOnly?: boolean
   editable?: boolean
 }>()
-const emit = defineEmits<{ close: []; changed: []; edit: []; 'schedule-next': [] }>()
+const emit = defineEmits<{ close: []; changed: []; edit: []; 'schedule-next': []; 'fill-waitlist': [value: { studentId: string; courseId: string; instructorId: string; vehicleId: string; locationId: string; startsAt: string; endsAt: string }] }>()
 const session = ref<Session | null>(null)
 const hours = ref<Hours | null>(null)
 const etag = ref<string | null>(null)
@@ -36,6 +36,9 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const hoursError = ref('')
+const waitlistCandidates = ref<Array<{ waitlist_entry_id: string; student_id: string; course_enrollment_id: string; first_name: string; last_name: string; position: number }>>([])
+const waitlistLoading = ref(false)
+const waitlistError = ref('')
 const path = '/api/v1/training-sessions/' + encodeURIComponent(props.sessionId)
 const isTheory = computed(() => (session.value?.session_type ?? props.sessionType) === 'theory')
 
@@ -60,6 +63,35 @@ async function loadHours(courseId: string): Promise<void> {
   } catch {
     hoursError.value = 'Nie udało się odczytać godzin szkolenia.'
   }
+}
+
+async function loadWaitlistCandidates(): Promise<void> {
+  if (busy.value || !session.value || session.value.status !== 'cancelled' || isTheory.value) return
+  waitlistLoading.value = true
+  waitlistError.value = ''
+  waitlistCandidates.value = []
+  try {
+    const result = await api<{ data: typeof waitlistCandidates.value }>('/api/v1/calendar/waitlist/cancelled-lessons/' + encodeURIComponent(props.sessionId) + '/candidates')
+    waitlistCandidates.value = result.data.data
+    if (waitlistCandidates.value.length === 0) waitlistError.value = 'Brak pasujących kursantów w kolejce oczekujących.'
+  } catch (caught) {
+    waitlistError.value = caught instanceof ApiError ? caught.message : 'Nie udało się sprawdzić kolejki dla zwolnionego terminu.'
+  } finally {
+    waitlistLoading.value = false
+  }
+}
+
+function chooseWaitlistCandidate(candidate: typeof waitlistCandidates.value[number]): void {
+  if (!session.value || session.value.status !== 'cancelled') return
+  emit('fill-waitlist', {
+    studentId: candidate.student_id,
+    courseId: candidate.course_enrollment_id,
+    instructorId: (session.value as Session & { instructor_id?: string }).instructor_id ?? '',
+    vehicleId: (session.value as Session & { vehicle_id?: string | null }).vehicle_id ?? '',
+    locationId: (session.value as Session & { location_id?: string | null }).location_id ?? '',
+    startsAt: session.value.starts_at,
+    endsAt: session.value.ends_at,
+  })
 }
 
 async function refresh(): Promise<void> {
@@ -160,7 +192,7 @@ function statusLabel(status: string): string {
   return status
 }
 
-onMounted(refresh)
+onMounted(async () => { await refresh(); await loadWaitlistCandidates() })
 </script>
 
 <template>
@@ -201,6 +233,15 @@ onMounted(refresh)
           Umów kolejną jazdę
         </button>
         <button
+          v-if="!isTheory && session?.status === 'cancelled'"
+          type="button"
+          class="secondary"
+          :disabled="busy || waitlistLoading"
+          @click="loadWaitlistCandidates"
+        >
+          {{ waitlistLoading ? 'Sprawdzanie kolejki…' : 'Wypełnij zwolniony termin z kolejki' }}
+        </button>
+        <button
           type="button"
           class="secondary"
           :disabled="busy"
@@ -210,6 +251,18 @@ onMounted(refresh)
           ×
         </button>
       </header>
+      <section v-if="!isTheory && session?.status === 'cancelled'" class="waitlist-vacancy" data-testid="cancelled-slot-waitlist">
+        <h3>Kandydaci z kolejki oczekujących</h3>
+        <p>Wybór otworzy istniejący edytor jazdy. Nic nie zostanie zapisane przed ręcznym potwierdzeniem biura.</p>
+        <p v-if="waitlistLoading" role="status">Sprawdzanie zgodności kursów i terminu…</p>
+        <p v-if="waitlistError" role="status">{{ waitlistError }}</p>
+        <ul v-if="waitlistCandidates.length">
+          <li v-for="candidate in waitlistCandidates" :key="candidate.waitlist_entry_id">
+            <span>{{ candidate.position }}. {{ candidate.first_name }} {{ candidate.last_name }}</span>
+            <button type="button" class="secondary" :disabled="busy" @click="chooseWaitlistCandidate(candidate)">Wybierz i otwórz edytor</button>
+          </li>
+        </ul>
+      </section>
       <p
         v-if="error"
         role="alert"
