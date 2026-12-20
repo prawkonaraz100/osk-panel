@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type DocumentIssue = {
@@ -75,7 +75,19 @@ function changeFilter(next: typeof filter.value): void {
 function open(item: AttentionItem): void {
   emit('open', { studentId: item.student_id, courseId: item.course_id })
 }
-onMounted(refresh)
+function onPageShow(event: PageTransitionEvent): void {
+  if (event.persisted) {
+    void refresh()
+  }
+}
+
+onMounted(() => {
+  void refresh()
+  window.addEventListener('pageshow', onPageShow)
+})
+onUnmounted(() => {
+  window.removeEventListener('pageshow', onPageShow)
+})
 watch(() => props.revision, () => {
   if (page.value === 1) {
     void refresh()

@@ -2061,9 +2061,11 @@ test('office records contact, completes a task and opens the converted student p
   await expect(studentAttention).toBeVisible()
   await studentAttention.getByRole('button', { name: 'Dokumenty do przygotowania' }).click()
   await expect(studentAttention).toContainText('brak dokumentu')
-  await studentAttention.getByRole('button', { name: 'Brak zaliczonych godzin' }).click()
-  await expect(studentAttention).toContainText('Brak zaliczonych godzin szkolenia')
-  const scheduleNoProgressCourse = studentAttention.getByRole('button', { name: 'Zaplanuj kolejną jazdę' }).first()
+  await studentAttention.getByRole('button', { name: 'Brak następnej jazdy' }).click()
+  await expect(studentAttention).toContainText('Brak zaplanowanej kolejnej jazdy praktycznej')
+  const categoryBCourseRow = studentAttention.getByRole('listitem').filter({ hasText: 'Kategoria B' })
+  await expect(categoryBCourseRow).toHaveCount(1)
+  const scheduleNoProgressCourse = categoryBCourseRow.getByRole('button', { name: 'Zaplanuj kolejną jazdę' })
   const queueScheduleWrites = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
@@ -2074,11 +2076,80 @@ test('office records contact, completes a task and opens the converted student p
     )) queueScheduleWrites.push(path)
   })
   await scheduleNoProgressCourse.click()
-  await expect(page).toHaveURL(new RegExp('/kalendarz\\?schedule_student=' + studentId + '&schedule_course=' + secondCourse.id))
+  await expect(page).toHaveURL(new RegExp('/kalendarz\\?schedule_student=' + studentId + '&schedule_course=' + course.id))
   const quickPlanner = page.getByRole('dialog', { name: 'Umów kolejną jazdę' })
   await expect(quickPlanner).toBeVisible()
-  await expect(quickPlanner.getByLabel('Aktywny kurs')).toHaveValue(secondCourse.id)
+  await expect(quickPlanner.getByLabel('Aktywny kurs')).toHaveValue(course.id)
   expect(queueScheduleWrites).toEqual([])
+
+  // Complete the operator workflow: the preview/handoff itself did not write,
+  // but an explicit calendar save creates one planned practical session.
+  await quickPlanner.getByLabel('Zamknij').click()
+  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const nextLessonDialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await nextLessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+  await nextLessonDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda po kolejce CRM')
+  // The attention-queue projection is explicitly about upcoming lessons.
+  // Keep this browser fixture in the future instead of relying on a historical
+  // hard-coded date that eventually becomes an unfinished/past planned session.
+  const plannedLessonDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  await nextLessonDialog.getByLabel('Data rozpoczęcia *').fill(plannedLessonDate)
+  await nextLessonDialog.getByLabel('Godzina *').fill('10:00')
+  await nextLessonDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+  await nextLessonDialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
+  await expect(nextLessonDialog.getByLabel('Kurs *')).toBeEnabled()
+  await nextLessonDialog.getByLabel('Kurs *').selectOption(course.id)
+  await nextLessonDialog.getByLabel('Instruktor (opcjonalnie)').selectOption(instructor.id)
+  await nextLessonDialog.getByLabel('Pojazd (opcjonalnie)').selectOption(vehicle.id)
+  await nextLessonDialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(vehicle.location_ids[0])
+  const resourcePreflight = nextLessonDialog.getByTestId('calendar-resource-preflight')
+  await expect(resourcePreflight).toContainText('Serwer nie wykrył obecnie konfliktu', { timeout: 10000 })
+  const plannedLessonResponse = responseFor(page, '/api/v1/calendar/driving-lessons', 'POST')
+  await nextLessonDialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+  const plannedLessonResult = await plannedLessonResponse
+  expect(plannedLessonResult.status()).toBe(201)
+  const plannedLesson = await plannedLessonResult.json()
+  expect(plannedLesson).toMatchObject({
+    event_type: 'driving_lesson',
+    source_kind: 'training_session',
+    course_enrollment_id: course.id,
+    student_id: studentId,
+    status: 'planned',
+  })
+  const plannedSessionsResponse = await page.request.get('/api/v1/course-enrollments/' + course.id + '/training-sessions')
+  expect(plannedSessionsResponse.status()).toBe(200)
+  expect(await plannedSessionsResponse.json()).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: plannedLesson.source_id, session_type: 'practical', status: 'planned' }),
+  ]))
+
+  // Returning from the calendar can restore the CRM document from BFCache
+  // or load a fresh document. In the first case pageshow refreshes the mounted
+  // queue; in the second, opening the initially collapsed queue performs its
+  // normal mount refresh. Both paths must show the persisted server projection.
+  const restoredQueueResponse = responseFor(page, '/api/v1/sales/student-attention-queue')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/sprzedaz(?:\?.*)?$/)
+  const restoredQueue = page.getByTestId('student-attention-queue')
+  if (!(await restoredQueue.isVisible())) {
+    await page.getByRole('button', { name: 'Kolejka kontaktów', exact: true }).click()
+  }
+  const restoredResponse = await restoredQueueResponse
+  expect(restoredResponse.status()).toBe(200)
+  await expect(restoredQueue).toBeVisible()
+  const needsScheduleFilter = restoredQueue.getByRole('button', { name: 'Brak następnej jazdy' })
+  if (await needsScheduleFilter.getAttribute('aria-pressed') !== 'true') {
+    const filteredQueueResponse = responseFor(page, '/api/v1/sales/student-attention-queue')
+    await needsScheduleFilter.click()
+    expect((await filteredQueueResponse).status()).toBe(200)
+  }
+  const needsScheduleResponse = await page.request.get('/api/v1/sales/student-attention-queue?per_page=50&kind=needs_schedule')
+  expect(needsScheduleResponse.status()).toBe(200)
+  const needsScheduleItems = (await needsScheduleResponse.json()).data
+  expect(needsScheduleItems.map(item => item.course_id)).not.toContain(course.id)
+  expect(needsScheduleItems.map(item => item.course_id)).toContain(secondCourse.id)
+  await expect(restoredQueue.getByRole('listitem').filter({ hasText: 'Kategoria B' })).toHaveCount(0)
+  await expect(restoredQueue.getByRole('listitem').filter({ hasText: 'Kategoria C' })).toHaveCount(1)
+
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })
