@@ -1275,6 +1275,15 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
   const canvas = event.currentTarget
   if (!(canvas instanceof HTMLElement)) return
 
+  const droppedSlot = event.target instanceof HTMLElement
+    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  if (droppedSlot) {
+    const time = droppedSlot.dataset.time
+    if (!droppedSlot.disabled && time) dropWeekTimelineLesson(event, date, time)
+    return
+  }
+
   const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
   const targetRow = rows.reduce<HTMLElement | null>((nearest, row) => {
     const distance = Math.abs(row.getBoundingClientRect().top + 15 - event.clientY)
@@ -3022,62 +3031,202 @@ function handleError(caught: unknown): void {
           data-testid="calendar-weekly-dispatch"
           aria-label="Dyspozytornia tygodnia"
         >
-          <header class="weekly-dispatch-summary" role="group" aria-label="Podsumowanie tygodnia" aria-live="polite">
-            <div><strong>{{ weeklyDispatchSummary.total }}</strong><span>Formalne jazdy</span></div>
-            <div><strong>{{ weeklyDispatchSummary.assigned }}</strong><span>Kompletnie przydzielone</span></div>
-            <div><strong>{{ weeklyDispatchSummary.missingInstructor }}</strong><span>Brak instruktora</span></div>
-            <div><strong>{{ weeklyDispatchSummary.missingVehicle }}</strong><span>Brak pojazdu</span></div>
+          <header
+            class="weekly-dispatch-summary"
+            role="group"
+            aria-label="Podsumowanie tygodnia"
+            aria-live="polite"
+          >
+            <div>
+              <strong>{{ weeklyDispatchSummary.total }}</strong>
+              <span>Formalne jazdy</span>
+            </div>
+            <div>
+              <strong>{{ weeklyDispatchSummary.assigned }}</strong>
+              <span>Kompletnie przydzielone</span>
+            </div>
+            <div>
+              <strong>{{ weeklyDispatchSummary.missingInstructor }}</strong>
+              <span>Brak instruktora</span>
+            </div>
+            <div>
+              <strong>{{ weeklyDispatchSummary.missingVehicle }}</strong>
+              <span>Brak pojazdu</span>
+            </div>
           </header>
-          <section class="weekly-dispatch-queue" aria-labelledby="weekly-dispatch-queue-title">
-            <header><h3 id="weekly-dispatch-queue-title">Wymaga przydziału — cały tydzień</h3><span>{{ weeklyDispatchUnassigned.length }} jazd</span></header>
-            <p v-if="weeklyDispatchUnassigned.length === 0" role="status">Brak jazd wymagających przydziału w tym tygodniu.</p>
-            <article v-for="item in weeklyDispatchUnassigned" :key="'queue-' + item.source_id" class="dispatch-lesson dispatch-lesson-warning" data-testid="weekly-dispatch-unassigned">
+          <section
+            class="weekly-dispatch-queue"
+            aria-labelledby="weekly-dispatch-queue-title"
+          >
+            <header>
+              <h3 id="weekly-dispatch-queue-title">
+                Wymaga przydziału — cały tydzień
+              </h3>
+              <span>{{ weeklyDispatchUnassigned.length }} jazd</span>
+            </header>
+            <p v-if="weeklyDispatchUnassigned.length === 0" role="status">
+              Brak jazd wymagających przydziału w tym tygodniu.
+            </p>
+            <article
+              v-for="item in weeklyDispatchUnassigned"
+              :key="'queue-' + item.source_id"
+              class="dispatch-lesson dispatch-lesson-warning"
+              data-testid="weekly-dispatch-unassigned"
+            >
               <small>{{ item.dispatchDayLabel }} · {{ eventMeta(item) }}</small>
               <strong>{{ eventLabel(item) }}</strong>
-              <span class="dispatch-missing">{{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}</span>
-              <button type="button" class="dispatch-edit" @click="openLessonEditor(item)">Edytuj / przypisz</button>
+              <span class="dispatch-missing">
+                {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
+              </span>
+              <button
+                type="button"
+                class="dispatch-edit"
+                @click="openLessonEditor(item)"
+              >
+                Edytuj / przypisz
+              </button>
             </article>
           </section>
-          <div class="weekly-dispatch-mobile-switch" role="group" aria-label="Perspektywa zasobów">
-            <button type="button" :aria-pressed="mobileDispatchResourceFocus === 'instructors'" @click="mobileDispatchResourceFocus = 'instructors'">Instruktorzy</button>
-            <button type="button" :aria-pressed="mobileDispatchResourceFocus === 'vehicles'" @click="mobileDispatchResourceFocus = 'vehicles'">Pojazdy</button>
+          <div
+            class="weekly-dispatch-mobile-switch"
+            role="group"
+            aria-label="Perspektywa zasobów"
+          >
+            <button
+              type="button"
+              :aria-pressed="mobileDispatchResourceFocus === 'instructors'"
+              @click="mobileDispatchResourceFocus = 'instructors'"
+            >
+              Instruktorzy
+            </button>
+            <button
+              type="button"
+              :aria-pressed="mobileDispatchResourceFocus === 'vehicles'"
+              @click="mobileDispatchResourceFocus = 'vehicles'"
+            >
+              Pojazdy
+            </button>
           </div>
           <div class="weekly-dispatch-perspectives">
-            <section :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'instructors' }" aria-labelledby="weekly-instructors-title">
-              <h3 id="weekly-instructors-title">Instruktorzy</h3>
-              <article v-for="person in weeklyDispatchInstructorRows" :key="person.id" class="weekly-dispatch-resource">
-                <header><strong>{{ person.first_name }} {{ person.last_name }}</strong><span>{{ person.workload.total }} jazd · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}</span></header>
+            <section
+              :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'instructors' }"
+              aria-labelledby="weekly-instructors-title"
+            >
+              <h3 id="weekly-instructors-title">
+                Instruktorzy
+              </h3>
+              <article
+                v-for="person in weeklyDispatchInstructorRows"
+                :key="person.id"
+                class="weekly-dispatch-resource"
+              >
+                <header>
+                  <strong>{{ person.first_name }} {{ person.last_name }}</strong>
+                  <span>{{ person.workload.total }} jazd · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}</span>
+                </header>
                 <div class="weekly-dispatch-days">
-                  <section v-for="day in weeklyDispatchDays" :key="day.key" class="weekly-dispatch-day">
+                  <section
+                    v-for="day in weeklyDispatchDays"
+                    :key="day.key"
+                    class="weekly-dispatch-day"
+                  >
                     <h4>{{ day.label }}</h4>
-                    <small class="weekly-dispatch-day-summary">{{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}</small>
-                    <template v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)" :key="item.source_id">
-                      <button type="button" class="weekly-dispatch-lesson" :aria-label="eventAccessibleLabel(item)" @click="openLesson(item)"><strong>{{ eventMeta(item) }}</strong><span>{{ eventLabel(item) }}</span></button>
-                      <button v-if="item.status === 'planned'" type="button" class="dispatch-edit" @click="openLessonEditor(item)">Edytuj / przypisz</button>
+                    <small class="weekly-dispatch-day-summary">
+                      {{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}
+                    </small>
+                    <template
+                      v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                      :key="item.source_id"
+                    >
+                      <button
+                        type="button"
+                        class="weekly-dispatch-lesson"
+                        :aria-label="eventAccessibleLabel(item)"
+                        @click="openLesson(item)"
+                      >
+                        <strong>{{ eventMeta(item) }}</strong>
+                        <span>{{ eventLabel(item) }}</span>
+                      </button>
+                      <button
+                        v-if="item.status === 'planned'"
+                        type="button"
+                        class="dispatch-edit"
+                        @click="openLessonEditor(item)"
+                      >
+                        Edytuj / przypisz
+                      </button>
                     </template>
-                    <p v-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">Brak jazd</p>
+                    <p
+                      v-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                    >
+                      Brak jazd
+                    </p>
                   </section>
                 </div>
               </article>
-              <p v-if="weeklyDispatchInstructorRows.length === 0" role="status">Brak instruktorów w aktywnym filtrze.</p>
+              <p v-if="weeklyDispatchInstructorRows.length === 0" role="status">
+                Brak instruktorów w aktywnym filtrze.
+              </p>
             </section>
-            <section :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'vehicles' }" aria-labelledby="weekly-vehicles-title">
-              <h3 id="weekly-vehicles-title">Pojazdy</h3>
-              <article v-for="vehicle in weeklyDispatchVehicleRows" :key="vehicle.id" class="weekly-dispatch-resource">
-                <header><strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong><span>{{ vehicle.workload.total }} jazd · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}</span></header>
+            <section
+              :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'vehicles' }"
+              aria-labelledby="weekly-vehicles-title"
+            >
+              <h3 id="weekly-vehicles-title">
+                Pojazdy
+              </h3>
+              <article
+                v-for="vehicle in weeklyDispatchVehicleRows"
+                :key="vehicle.id"
+                class="weekly-dispatch-resource"
+              >
+                <header>
+                  <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
+                  <span>{{ vehicle.workload.total }} jazd · {{ formatResourceWorkloadMinutes(vehicle.workload.minutes) }}</span>
+                </header>
                 <div class="weekly-dispatch-days">
-                  <section v-for="day in weeklyDispatchDays" :key="day.key" class="weekly-dispatch-day">
+                  <section
+                    v-for="day in weeklyDispatchDays"
+                    :key="day.key"
+                    class="weekly-dispatch-day"
+                  >
                     <h4>{{ day.label }}</h4>
-                    <small class="weekly-dispatch-day-summary">{{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}</small>
-                    <template v-for="item in vehicle.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)" :key="item.source_id">
-                      <button type="button" class="weekly-dispatch-lesson" :aria-label="eventAccessibleLabel(item)" @click="openLesson(item)"><strong>{{ eventMeta(item) }}</strong><span>{{ eventLabel(item) }}</span></button>
-                      <button v-if="item.status === 'planned'" type="button" class="dispatch-edit" @click="openLessonEditor(item)">Edytuj / przypisz</button>
+                    <small class="weekly-dispatch-day-summary">
+                      {{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}
+                    </small>
+                    <template
+                      v-for="item in vehicle.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                      :key="item.source_id"
+                    >
+                      <button
+                        type="button"
+                        class="weekly-dispatch-lesson"
+                        :aria-label="eventAccessibleLabel(item)"
+                        @click="openLesson(item)"
+                      >
+                        <strong>{{ eventMeta(item) }}</strong>
+                        <span>{{ eventLabel(item) }}</span>
+                      </button>
+                      <button
+                        v-if="item.status === 'planned'"
+                        type="button"
+                        class="dispatch-edit"
+                        @click="openLessonEditor(item)"
+                      >
+                        Edytuj / przypisz
+                      </button>
                     </template>
-                    <p v-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">Brak jazd</p>
+                    <p
+                      v-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
+                    >
+                      Brak jazd
+                    </p>
                   </section>
                 </div>
               </article>
-              <p v-if="weeklyDispatchVehicleRows.length === 0" role="status">Brak pojazdów w aktywnym filtrze.</p>
+              <p v-if="weeklyDispatchVehicleRows.length === 0" role="status">
+                Brak pojazdów w aktywnym filtrze.
+              </p>
             </section>
           </div>
         </section>
