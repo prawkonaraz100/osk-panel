@@ -1,0 +1,16 @@
+module: CrmAcceptanceDataset
+core_traceability_modules:
+  - sales_crm
+  - students_courses
+  - student_finance
+  - internal_exams
+  - formal_documents
+changed_scope:
+  - evidence: docs/498-crm-a41-synthetic-acceptance-dataset.md
+    requirement: A41 provides a repeatable synthetic-only acceptance pack for two isolated OSKs with multiple permission bundles, active and cancelled courses, open finance balance, internal exam attempt and approved formal document; rollback and recreation must reproduce exact tenant-scoped counts
+    domain_data: organizations + organization_memberships + students + course_enrollments + student_charges + student_payments + internal_exam_attempts + formal_training_documents + file_assets
+    api_use_case: test-only service orchestration; no new runtime API
+    permission: synthetic owner, office, instructor and accounting permission bundles only; no real membership grants
+    ui: NOT_APPLICABLE_TEST_FIXTURE_ONLY
+    acceptance_test: Tests\\Feature\\CrmAcceptanceDatasetTest::test_two_osk_acceptance_pack_is_tenant_isolated_and_recreatable_after_cleanup
+    status: IMPLEMENTED
