@@ -600,10 +600,12 @@ final class CalendarInternalWaitlistTest extends TestCase
         $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
             'waitlist_entry_id' => $entry['id'],
         ])->assertCreated()->json('offer');
-        DB::table('training_sessions')->where('id', $lesson['id'])->update(['status' => 'planned', 'version' => DB::raw('version + 1')]);
+        DB::table('training_sessions')->where('id', $lesson['id'])->update([
+            'starts_at' => '2026-09-11T10:30:00+02:00', 'ends_at' => '2026-09-11T11:30:00+02:00',
+            'version' => DB::raw('version + 1'),
+        ]);
         $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertStatus(409);
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
-        DB::table('training_sessions')->where('id', $lesson['id'])->update(['status' => 'cancelled']);
         Carbon::setTestNow(now()->addMinutes(31));
         $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertStatus(409);
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'expired']);
