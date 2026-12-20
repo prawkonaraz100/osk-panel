@@ -704,3 +704,14 @@ changed_scope:
     delivery: in_app_only; no SMS, email, push, paid provider or external dispatch
     acceptance_test: CalendarScheduleNotificationCoreTest covers transactional source event, opted-in recipients, reassignment old/new recipients, cancellation, global kill switch, membership opt-in, idempotency, tenant isolation and safe payload; DashboardNotificationCoreTest covers preference defaults/API compatibility and inbox kill-switch visibility
     status: IMPLEMENTED
+
+  - evidence: docs/calendar-worktime-ledger-design.md + specs/database/calendar-worktime.yml + specs/screens/calendar-worktime.yml + app/Modules/CalendarTraining/WorkTimeEntryService.php + app/Support/Migrations/WorkTimeEntriesSchema.php + tests/Feature/CalendarWorktimeCoreTest.php + tests/Feature/CalendarWorktimeSchemaTest.php
+    requirement: authorized OSK staff record completed work intervals and breaks; weekly calendar view shows elapsed, break and net time; HR/office can correct with If-Match and void terminally while preserving audit history
+    domain_data: tenant-scoped work_time_entries with composite staff/membership foreign keys, PostgreSQL interval overlap exclusion, version and void provenance; AtomicAuditOutbox history
+    api_use_case: calendarWorktimeAccess/list/create/correct/void/history + organizationCalendarWorktimeSettingsGet/Update
+    permission: existing worktime.view.own (active staff-membership-linked profile only), worktime.view.organization and worktime.manage; organization setting requires organization.settings.manage; no new permissions or grants
+    ui: /kalendarz?view=worktime weekly ledger, organization staff/date filters, elapsed/break/net summaries, create/correct/void/history; Settings OSK contains owner/admin managed per-OSK opt-in
+    activation: CALENDAR_WORKTIME_ENABLED defaults false and calendar_worktime.enabled defaults false; both are required; role templates do not override switches
+    audit: worktime.entry.created/updated/voided via AtomicAuditOutbox in the same transaction; payloads exclude staff names, notes, student/course identifiers and free text
+    acceptance_test: CalendarWorktimeCoreTest covers weekly totals, optimistic correction conflict, terminal void and audit history, overlap conflict and per-OSK default-off switch; CalendarWorktimeSchemaTest covers Stage-5 phases, tenant composite keys and PostgreSQL overlap/interval constraints; CalendarWorktimeUiContractTest covers calendar view and activation controls
+    status: IMPLEMENTED
