@@ -30,6 +30,7 @@ return new class extends Migration
         SQL);
         DB::statement('CREATE INDEX work_time_entries_org_start_idx ON work_time_entries (organization_id, starts_at DESC, id)');
         DB::statement('CREATE INDEX work_time_entries_staff_start_idx ON work_time_entries (organization_id, staff_profile_id, starts_at DESC, id)');
+        DB::statement("CREATE UNIQUE INDEX work_time_entries_one_active_per_staff_uidx ON work_time_entries (organization_id, staff_profile_id) WHERE status IN ('open', 'submitted')");
         DB::statement(<<<'SQL'
             CREATE TABLE work_time_breaks (
                 id uuid PRIMARY KEY,
@@ -43,6 +44,7 @@ return new class extends Migration
             )
         SQL);
         DB::statement('CREATE INDEX work_time_breaks_entry_start_idx ON work_time_breaks (organization_id, work_time_entry_id, starts_at)');
+        DB::statement('CREATE UNIQUE INDEX work_time_breaks_one_active_uidx ON work_time_breaks (organization_id, work_time_entry_id) WHERE ends_at IS NULL');
         DB::statement(<<<'SQL'
             CREATE TABLE work_time_correction_events (
                 id uuid PRIMARY KEY,
