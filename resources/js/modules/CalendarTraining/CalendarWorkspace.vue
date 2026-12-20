@@ -2520,6 +2520,9 @@ function handleError(caught: unknown): void {
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
+                    @dragenter.prevent="allowLessonDrop"
+                    @dragover.prevent="allowLessonDrop"
+                    @drop.stop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">
