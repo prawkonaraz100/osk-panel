@@ -79,6 +79,58 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WaitlistEntry' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/cancelled-lessons/{sessionId}/candidates:
+    get:
+      tags: [Calendar]
+      operationId: calendarWaitlistCancelledLessonCandidates
+      x-requirement-id: calendar.waitlist.cancelled_lesson_candidates
+      x-permission: calendar.manage.organization
+      description: Requires students.view. Returns FIFO waiting entries with an active course in the cancelled lesson category whose preference window overlaps the exact released future interval. Confirms the instructor and vehicle interval is still free. Read-only: no offer, booking, claim or lesson is created. Selecting a candidate opens the existing lesson creation form; normal create preflight and transactional resource checks remain authoritative.
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Matching waitlist candidates and cancelled lesson interval
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cancelled_lesson, data, meta]
+                properties:
+                  cancelled_lesson:
+                    type: object
+                    required: [id, course_enrollment_id, starts_at, ends_at, instructor_id, version]
+                    properties:
+                      id: { type: string, format: uuid }
+                      course_enrollment_id: { type: string, format: uuid }
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                      instructor_id: { type: string, format: uuid }
+                      vehicle_id: { type: string, format: uuid, nullable: true }
+                      location_id: { type: string, format: uuid, nullable: true }
+                      version: { type: integer, minimum: 1 }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [waitlist_entry_id, position, student_id, first_name, last_name, course_enrollment_id]
+                      properties:
+                        waitlist_entry_id: { type: string, format: uuid }
+                        position: { type: integer, minimum: 1 }
+                        student_id: { type: string, format: uuid }
+                        first_name: { type: string }
+                        last_name: { type: string }
+                        course_enrollment_id: { type: string, format: uuid }
+                        preferred_from: { type: string, format: date-time, nullable: true }
+                        preferred_until: { type: string, format: date-time, nullable: true }
+                        note: { type: string, nullable: true }
+                  meta:
+                    type: object
+                    required: [limit, booking_created]
+                    properties:
+                      limit: { type: integer, const: 100 }
+                      booking_created: { type: boolean, const: false }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/waitlist/{entryId}/suggestions:
     get:
       tags: [Calendar]
