@@ -12,6 +12,7 @@ type DayMetric = {
   free_minutes: number
   eligible_minutes: number
   occupancy_percent: number | null
+  state: 'available' | 'no_comparison_basis'
 }
 type ResourceMetric = {
   id: string
@@ -190,13 +191,13 @@ onMounted(() => {
         <article v-if="resourceType !== 'vehicle'" class="utilization-summary" data-testid="instructor-utilization-summary">
           <h3>Instruktorzy</h3>
           <strong>{{ percent(report.totals.instructors.occupancy_percent) }}</strong>
-          <span>{{ report.totals.instructors.resources_with_slots }} zasobów · {{ report.totals.instructors.booked_slots }} zajętych / {{ report.totals.instructors.available_slots }} wolnych okien</span>
+          <span>{{ report.totals.instructors.resources_with_slots }} zasobów · {{ report.totals.instructors.booked_slots }} zajętych, {{ report.totals.instructors.available_slots }} wolnych okien</span>
           <span>{{ formatMinutes(report.totals.instructors.booked_minutes) }} zajęte · {{ formatMinutes(report.totals.instructors.free_minutes) }} wolne</span>
         </article>
         <article v-if="resourceType !== 'instructor'" class="utilization-summary" data-testid="vehicle-utilization-summary">
           <h3>Pojazdy</h3>
           <strong>{{ percent(report.totals.vehicles.occupancy_percent) }}</strong>
-          <span>{{ report.totals.vehicles.resources_with_slots }} zasobów · {{ report.totals.vehicles.booked_slots }} zajętych / {{ report.totals.vehicles.available_slots }} wolnych okien</span>
+          <span>{{ report.totals.vehicles.resources_with_slots }} zasobów · {{ report.totals.vehicles.booked_slots }} zajętych, {{ report.totals.vehicles.available_slots }} wolnych okien</span>
           <span>{{ formatMinutes(report.totals.vehicles.booked_minutes) }} zajęte · {{ formatMinutes(report.totals.vehicles.free_minutes) }} wolne</span>
         </article>
       </div>
