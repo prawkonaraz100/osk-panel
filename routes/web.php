@@ -247,6 +247,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::put('/calendar/waitlist/{entryId}', [CalendarWaitlistController::class, 'update'])->whereUuid('entryId');
     Route::post('/calendar/waitlist/{entryId}/offer', [CalendarWaitlistController::class, 'offer'])->whereUuid('entryId');
     Route::get('/calendar/waitlist/{entryId}/suggestions', [CalendarWaitlistController::class, 'suggestions'])->whereUuid('entryId');
+    Route::get('/calendar/waitlist/cancelled-lessons/{sessionId}/candidates', [CalendarWaitlistController::class, 'cancelledLessonCandidates'])->whereUuid('sessionId');
     Route::post('/calendar/waitlist/{entryId}/accept', [CalendarWaitlistController::class, 'accept'])->whereUuid('entryId');
     Route::post('/calendar/waitlist/{entryId}/close', [CalendarWaitlistController::class, 'close'])->whereUuid('entryId');
 
