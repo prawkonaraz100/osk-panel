@@ -906,7 +906,7 @@ paths:
       tags: [Calendar]
       operationId: calendarResourceUtilization
       x-requirement-id: calendar.resource_utilization
-      x-permission: calendar.view
+      x-permission: calendar.resource_utilization.view
       parameters:
         - name: from
           in: query
