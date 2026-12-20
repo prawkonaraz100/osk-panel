@@ -2848,16 +2848,16 @@ function handleError(caught: unknown): void {
                     v-for="item in person.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
+                    :draggable="isFormalLesson(item) && item.status === 'planned'"
                     data-testid="dispatch-lesson-card"
                     :data-lesson-id="item.source_id"
+                    @dragstart="startLessonDrag($event, item)"
+                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
                       class="dispatch-lesson-open"
-                      :draggable="isFormalLesson(item) && item.status === 'planned'"
                       :aria-label="eventAccessibleLabel(item)"
-                      @dragstart="startLessonDrag($event, item)"
-                      @dragend="finishLessonDrag"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
@@ -2923,16 +2923,16 @@ function handleError(caught: unknown): void {
                     v-for="item in vehicle.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
+                    :draggable="isFormalLesson(item) && item.status === 'planned'"
                     data-testid="dispatch-lesson-card"
                     :data-lesson-id="item.source_id"
+                    @dragstart="startLessonDrag($event, item)"
+                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
                       class="dispatch-lesson-open"
-                      :draggable="isFormalLesson(item) && item.status === 'planned'"
                       :aria-label="eventAccessibleLabel(item)"
-                      @dragstart="startLessonDrag($event, item)"
-                      @dragend="finishLessonDrag"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
