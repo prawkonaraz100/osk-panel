@@ -36,8 +36,11 @@ final class CalendarResourceUtilizationService
         $startLocal = CarbonImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $endLocal = CarbonImmutable::createFromFormat('!Y-m-d', $to, $timezone);
 
-        if ($startLocal === false || $endLocal === false
-            || $startLocal->toDateString() !== $from
+        if ($startLocal === null || $endLocal === null) {
+            throw new InvalidArgumentException('Resource utilization date range must contain valid OSK-local dates.');
+        }
+
+        if ($startLocal->toDateString() !== $from
             || $endLocal->toDateString() !== $to
             || $endLocal->lessThan($startLocal)) {
             throw new InvalidArgumentException('Resource utilization date range must be ordered valid OSK-local dates.');
@@ -155,9 +158,9 @@ final class CalendarResourceUtilizationService
         }
 
         return DB::table('vehicles')->where('organization_id', $organizationId)->whereIn('id', $ids)
-            ->get(['id', 'make', 'model', 'registration_number'])
+            ->get(['id', 'make', 'model', 'registration_number_normalized'])
             ->mapWithKeys(static fn (object $row): array => [
-                (string) $row->id => trim((string) $row->make.' '.(string) $row->model.' · '.(string) $row->registration_number),
+                (string) $row->id => trim((string) $row->make.' '.(string) $row->model.' · '.(string) $row->registration_number_normalized),
             ])
             ->all();
     }
