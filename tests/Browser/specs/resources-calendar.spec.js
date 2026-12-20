@@ -5754,6 +5754,7 @@ test('calendar availability comparison can restart after criteria change while o
 test('calendar resource utilization compares instructor and vehicle recorded-slot occupancy with OSK-local daily detail', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-resource-utilization')
   grantResourceUtilization(fixture.email)
+  await page.reload()
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const createSlot = async (start, end, locationId = fixture.location.id) => {
     const response = await page.request.post('/api/v1/availability-slots', {
