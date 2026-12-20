@@ -49,8 +49,9 @@ test('weekly dispatch assigns instants to the correct OSK day across both DST ch
 
 test('weekly dispatch excludes events outside the week and avoids duplicate projection rows', () => {
   const days = buildWeeklyDispatchDays([
-    lesson('previous', '2026-12-13T23:30:00Z'),
+    lesson('previous', '2026-12-13T22:30:00Z'),
     lesson('inside', '2026-12-14T08:00:00Z'),
+    { ...lesson('inside-projection-copy', '2026-12-14T08:00:00Z'), source_id: 'inside' },
     lesson('next', '2026-12-21T00:30:00Z'),
   ], '2026-12-14', 'Europe/Warsaw')
   assert.equal(days.reduce((count, day) => count + day.items.length, 0), 1)
