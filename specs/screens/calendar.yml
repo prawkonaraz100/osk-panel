@@ -1175,7 +1175,7 @@ resource_utilization:
     no_student_ids_or_names: true
     no_booking_details: true
   limitation: recorded_availability_slots_only_not_total_staff_hours_or_full_fleet_capacity
-  permission: existing_calendar.view_with_existing_availability_scope
+  permission: [calendar.resource_utilization.view_default_deny_organization_only, calendar.view_existing_scoped_visibility]
   writes: false
   new_persistence: false
   external_providers: false
