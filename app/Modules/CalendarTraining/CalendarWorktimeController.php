@@ -49,9 +49,9 @@ final class CalendarWorktimeController
     {
         $input = $this->validated($request->all(), [
             'staff_profile_id' => ['sometimes', 'uuid'],
-            'starts_at' => ['sometimes', 'date'],
-            'ends_at' => ['sometimes', 'date', 'after:starts_at'],
-            'break_minutes' => ['sometimes', 'integer', 'min:0'],
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date', 'after:starts_at'],
+            'break_minutes' => ['required', 'integer', 'min:0'],
             'reason_code' => ['required', 'string', 'in:operator_error,source_document,supervisor_review'],
         ]);
         $body = $this->worktime->update(
