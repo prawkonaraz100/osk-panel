@@ -288,6 +288,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/worktime/{entryId}/void', [CalendarWorktimeController::class, 'void'])->whereUuid('entryId');
     Route::get('/calendar/worktime/{entryId}/history', [CalendarWorktimeController::class, 'history'])->whereUuid('entryId');
 
+    Route::get('/calendar/resource-utilization', [CalendarResourceUtilizationController::class, 'index']);
     Route::get('/calendar/context', [CalendarEventController::class, 'context']);
     Route::get('/calendar/events', [CalendarEventController::class, 'list']);
     Route::post('/calendar/events', [CalendarEventController::class, 'create']);
