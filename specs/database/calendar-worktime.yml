@@ -1,0 +1,107 @@
+meta:
+  project: osk-panel
+  scope: calendar_worktime_v1
+  status: DRAFT_FOR_IMPLEMENTATION
+  decided_at: 2026-12-20
+  authority: docs/calendar-worktime-ledger-design.md
+
+product_boundary:
+  operational_completed_work_intervals_only: true
+  payroll_or_statutory_compliance: false
+  future_or_planned_shifts: false
+  external_integrations: false
+  automatic_tracking_or_geolocation: false
+  student_or_course_data_in_worktime_payload: false
+  lessons_may_overlap_worktime_intervals: true
+
+activation:
+  global_env: CALENDAR_WORKTIME_ENABLED
+  global_default: false
+  organization_setting: calendar_worktime.enabled
+  organization_default: false
+  organization_setting_managed_by: [owner, admin]
+  both_switches_required: true
+  existing_permissions_only: true
+  automatic_permission_grants: false
+
+permissions:
+  view_own: worktime.view.own
+  view_organization: worktime.view.organization
+  manage: worktime.manage
+  new_permission_codes: []
+  role_template_changes: false
+
+schema:
+  table: work_time_entries
+  tenant_key: organization_id
+  primary_key: id
+  columns:
+    id: {type: uuid, nullable: false}
+    organization_id: {type: uuid, nullable: false}
+    staff_profile_id: {type: uuid, nullable: false}
+    starts_at: {type: timestamptz, nullable: false}
+    ends_at: {type: timestamptz, nullable: false}
+    break_minutes: {type: integer, nullable: false, default: 0}
+    status: {type: varchar(12), nullable: false, default: recorded, allowed: [recorded, voided]}
+    version: {type: integer, nullable: false, default: 1}
+    created_by_membership_id: {type: uuid, nullable: false}
+    updated_by_membership_id: {type: uuid, nullable: false}
+    voided_by_membership_id: {type: uuid, nullable: true}
+    created_at: {type: timestamptz, nullable: false}
+    updated_at: {type: timestamptz, nullable: false}
+    voided_at: {type: timestamptz, nullable: true}
+  constraints:
+    - unique (organization_id, id)
+    - composite_fk (organization_id, staff_profile_id) -> staff_profiles
+    - composite_fk (organization_id, created_by_membership_id) -> organization_memberships
+    - composite_fk (organization_id, updated_by_membership_id) -> organization_memberships
+    - composite_fk (organization_id, voided_by_membership_id) -> organization_memberships
+    - ends_at > starts_at
+    - ends_at <= starts_at + interval 24 hours
+    - break_minutes between 0 and elapsed whole minutes
+    - status recorded has null voided_at and voided_by_membership_id
+    - status voided has non-null voided_at and voided_by_membership_id
+    - exclusion gist (organization_id =, staff_profile_id =, tstzrange(starts_at, ends_at, '[)') &&) where status = recorded
+  indexes:
+    - organization_id, staff_profile_id, starts_at
+    - organization_id, starts_at
+  mutation_policy:
+    - completed_intervals_only; ends_at <= current instant
+    - corrections require expected version
+    - void is terminal
+    - no hard delete
+    - audit and mutation are one transaction
+    - audit payload contains field names/state only
+
+audit:
+  actions:
+    - worktime.entry.created
+    - worktime.entry.updated
+    - worktime.entry.voided
+  validator: resources.lifecycle.v1
+  aggregate_type: work_time_entry
+  payload_excludes: [staff name, note, student id, course id, free text]
+  append_only_history: existing audit_logs and domain_events
+
+migration:
+  strategy: controlled_stage5_extension
+  plan_file: database/migration-plan/stage5-calendar-worktime-plan.json
+  registry_file: database/migration-plan/stage5-calendar-worktime-implementations.json
+  root: database/migrations/stage5/calendar-worktime
+  phases: [preflight, expand, validate]
+  node_id: S5CAL-WORKTIME-ENTRIES
+  restart_classification: manual_review
+  safe_down: false
+  ordinary_laravel_migrate_discovery: false
+
+acceptance:
+  - tenant_isolation_and_composite_foreign_keys
+  - permission_scope_own_vs_organization
+  - global_and_organization_switches_default_off
+  - overlap_exclusion_constraint
+  - interval_and_break_validation
+  - optimistic_version_conflict
+  - audit_outbox_atomicity_and_safe_payload
+  - void_is_terminal_and_history_is_retained
+  - browser_weekly_view_create_correct_void
+  - no_payroll_or_external_communication
