@@ -114,6 +114,17 @@ final class CalendarWorktimeCoreTest extends TestCase
         }
     }
 
+    public function test_worktime_access_exposes_the_authoritative_organization_timezone(): void
+    {
+        $actor = $this->worktimeActor();
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Pacific/Auckland']);
+
+        $access = app(WorkTimeEntryService::class)->access($actor['session_id']);
+
+        $this->assertSame('Pacific/Auckland', $access['timezone']);
+        $this->assertTrue($access['can_view']);
+    }
+
     public function test_per_organization_switch_is_default_off_and_requires_explicit_settings_permission(): void
     {
         $actor = FoundationSchema::actor();

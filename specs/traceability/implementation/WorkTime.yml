@@ -7,6 +7,11 @@ changed_scope:
     domain_data: work_time_entries
     api_use_case: completed-entry list/create/update/void/history and weekly summaries
     permission: existing worktime.view.own, worktime.view.organization and worktime.manage only; tenant scope and explicit grants; no automatic grants
-    ui: calendar worktime panel with own and organization views and staff/date filters
-    acceptance_test: CalendarWorktimeCoreTest and CalendarWorktimeSchemaTest verify feature gates, tenant scope, overlap constraints, versioned correction, void and audit behavior
+    ui: calendar worktime panel with own and organization views, staff/date filters and organization-timezone display/input
+    timezone: organization IANA timezone from access projection; browser timezone is never authoritative
+    acceptance_tests:
+      - CalendarWorktimeCoreTest and CalendarWorktimeSchemaTest verify feature gates, tenant scope, overlap constraints, versioned correction, void and audit behavior
+      - CalendarWorktimeCoreTest verifies the access projection returns the organization IANA timezone
+      - calendar-worktime-time.test.mjs verifies cross-zone conversion and fail-closed DST handling
+      - resources-calendar.spec.js verifies the browser uses the OSK timezone for display and writes
     status: IMPLEMENTED

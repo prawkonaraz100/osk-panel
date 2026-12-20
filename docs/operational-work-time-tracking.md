@@ -17,6 +17,8 @@ Moduł służy biuru OSK do ewidencjonowania zakończonych przedziałów pracy p
 - `worktime.view.own` ogranicza widok do własnego profilu personelu powiązanego z aktywnym członkostwem.
 - `worktime.view.organization` udostępnia widok organizacji; `worktime.manage` pozwala tworzyć, korygować i unieważniać wpisy.
 - Każde zapytanie jest ograniczone do tenant/organizacji. Nakładające się aktywne przedziały tego samego pracownika są blokowane przez bazę danych.
+- Daty i godziny listy, historii oraz formularzy są prezentowane i wprowadzane w IANA timezone organizacji, niezależnie od strefy urządzenia. Access projection zwraca tę strefę.
+- Nieistniejące i powtórzone lokalne minuty podczas zmiany DST są odrzucane przed wysłaniem zapisu; operator musi wybrać jednoznaczną godzinę.
 - Korekty są optymistycznie blokowane wersją rekordu; nieaktualna wersja jest odrzucana.
 
 ## Jawnie poza zakresem

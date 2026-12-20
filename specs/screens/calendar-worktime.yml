@@ -13,6 +13,10 @@ visibility:
   - users_without_feature_or_view_permission_do_not_see_the_view
   - own_only_members_see_only_the_staff_profile_linked_to_their_membership
   - organization_viewers_can_filter_by_staff_and_date_range
+timezone:
+  source: organizations.timezone via calendar/worktime/access
+  display: all entry timestamps and datetime-local fields use the OSK IANA timezone, never the browser timezone
+  ambiguous_or_nonexistent_local_minutes: reject_without_write
 layout:
   - week_navigation
   - date_range_filter

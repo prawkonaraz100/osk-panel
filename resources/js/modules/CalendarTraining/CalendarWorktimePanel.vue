@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
+import { localMinute, zonedInstant } from './calendar-worktime-time.js'
 
 type Entry = {
   id: string
@@ -26,8 +27,9 @@ const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
-const from = ref(monday(new Date()))
-const to = ref(addDays(from.value, 6))
+const timezone = ref('Europe/Warsaw')
+const from = ref('')
+const to = ref('')
 const staffId = ref('')
 const result = ref<Result | null>(null)
 const canManage = ref(false)
@@ -39,9 +41,16 @@ const history = ref<Array<{ action: string; before: unknown; after: unknown; rea
 const historyEntry = ref<string | null>(null)
 const hours = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 
-function monday(date: Date): string {
-  const d = new Date(date)
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+function dateInTimezone(value: Date, zone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(value)
+  const part = (type: string) => parts.find(item => item.type === type)?.value ?? ''
+  return `${part('year')}-${part('month')}-${part('day')}`
+}
+function monday(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
   return d.toISOString().slice(0, 10)
 }
 function addDays(date: string, days: number): string {
@@ -50,19 +59,32 @@ function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10)
 }
 function localInput(value: string): string {
-  const d = new Date(value)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return localMinute(value, timezone.value)
 }
 function format(value: string): string {
-  return new Date(value).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })
+  return new Intl.DateTimeFormat('pl-PL', {
+    timeZone: timezone.value, dateStyle: 'short', timeStyle: 'short',
+  }).format(new Date(value))
+}
+function intervalInstants(): { startsAt: string; endsAt: string } {
+  const startsAt = zonedInstant(form.value.starts_at, timezone.value)
+  const endsAt = zonedInstant(form.value.ends_at, timezone.value)
+  if (!startsAt || !endsAt) {
+    throw new Error(`Podaj jednoznaczne godziny w strefie ${timezone.value}. Nieistniejące lub powtórzone godziny zmiany czasu nie są akceptowane.`)
+  }
+  return { startsAt, endsAt }
 }
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const access = await api<{ can_view: boolean; can_manage: boolean }>('/api/v1/calendar/worktime/access')
+    const access = await api<{ can_view: boolean; can_manage: boolean; timezone: string }>('/api/v1/calendar/worktime/access')
     canManage.value = access.data.can_manage
+    timezone.value = access.data.timezone
+    if (!from.value || !to.value) {
+      from.value = monday(dateInTimezone(new Date(), timezone.value))
+      to.value = addDays(from.value, 6)
+    }
     const query = new URLSearchParams({ from: from.value, to: to.value })
     if (staffId.value.trim()) query.set('staff_id', staffId.value.trim())
     result.value = (await api<Result>(`/api/v1/calendar/worktime?${query}`)).data
@@ -80,10 +102,11 @@ async function create(): Promise<void> {
   saving.value = true
   error.value = ''
   try {
+    const interval = intervalInstants()
     await api('/api/v1/calendar/worktime', { method: 'POST', body: JSON.stringify({
       staff_profile_id: form.value.staff_profile_id,
-      starts_at: new Date(form.value.starts_at).toISOString(),
-      ends_at: new Date(form.value.ends_at).toISOString(),
+      starts_at: interval.startsAt,
+      ends_at: interval.endsAt,
       break_minutes: Number(form.value.break_minutes),
     }), idempotent: true })
     notice.value = 'Dodano przedział czasu pracy.'
@@ -104,12 +127,13 @@ async function saveCorrection(): Promise<void> {
   saving.value = true
   error.value = ''
   try {
+    const interval = intervalInstants()
     await api(`/api/v1/calendar/worktime/${editing.value.id}`, {
       method: 'PATCH',
       headers: { 'If-Match': `"v${editing.value.version}"` },
       body: JSON.stringify({
-        starts_at: new Date(form.value.starts_at).toISOString(),
-        ends_at: new Date(form.value.ends_at).toISOString(),
+        starts_at: interval.startsAt,
+        ends_at: interval.endsAt,
         break_minutes: Number(form.value.break_minutes),
         reason_code: correctionReason.value,
       }),
@@ -168,7 +192,7 @@ onMounted(load)
           Czas pracy
         </h2>
         <p>
-          Operacyjne zestawienie zakończonych przedziałów pracy.
+          Operacyjne zestawienie zakończonych przedziałów pracy. Wszystkie daty i godziny są w strefie OSK: <strong>{{ timezone }}</strong>.
         </p>
       </div>
       <div class="worktime-range">
@@ -250,6 +274,9 @@ onMounted(load)
       <h3>
         {{ editing ? 'Korekta wpisu' : 'Dodaj zakończony przedział pracy' }}
       </h3>
+      <p class="worktime-timezone-note">
+        Godziny wpisuj według czasu OSK ({{ timezone }}), niezależnie od strefy urządzenia. Godziny nieistniejące lub powtórzone podczas zmiany czasu wymagają wyboru innej, jednoznacznej godziny.
+      </p>
       <label>
         Pracownik
         <select
@@ -426,7 +453,8 @@ onMounted(load)
 .worktime-summary > div,.worktime-entry-form,.worktime-history { padding:1rem; border:1px solid #e5e7eb; border-radius:10px; }
 .worktime-summary strong { display:block; font-size:1.15rem; }
 .worktime-entry-form { display:flex; flex-wrap:wrap; gap:.75rem; align-items:end; }
-.worktime-entry-form h3 { width:100%; }
+.worktime-entry-form h3,.worktime-timezone-note { width:100%; }
+.worktime-timezone-note { margin:0; color:#64748b; font-size:.85rem; }
 .worktime-entry-form input,.worktime-range input,.worktime-entry-form select { min-width:150px; padding:.45rem; }
 .worktime-actions { min-width:180px; }
 .worktime-history pre { white-space:pre-wrap; font-size:.8rem; }

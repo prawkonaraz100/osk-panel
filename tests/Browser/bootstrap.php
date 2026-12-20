@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
+use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
@@ -169,6 +170,20 @@ try {
             '--force' => true,
         ]) !== 0) {
             throw new RuntimeException('Browser sales CRM schema migration failed: '.Artisan::output());
+        }
+    }
+
+    // The work-time ledger is an explicit Stage-5 extension. It is installed
+    // only in this isolated browser database under its registered plan.
+    $worktimePlan = app(Stage5CalendarWorktimeMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:calendar-worktime:controlled', [
+            '--plan' => $worktimePlan->identity(),
+            '--execution' => $worktimePlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser work-time schema migration failed: '.Artisan::output());
         }
     }
 

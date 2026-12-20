@@ -7,7 +7,7 @@ paths:
       x-permission: worktime.view.organization
       x-permission-alternatives: [worktime.view.own]
       responses:
-        '200': { description: Effective feature and own/organization work-time visibility }
+        '200': { description: Effective feature, own/organization work-time visibility and authoritative organization IANA timezone }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/worktime:
     get:
