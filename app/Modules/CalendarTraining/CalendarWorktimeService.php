@@ -180,6 +180,7 @@ final class CalendarWorktimeService
             'from' => $from->toIso8601String(),
             'to' => $to->toIso8601String(),
             'entries' => $entries,
+            'can_manage' => in_array('organization', $this->authorizer->grantedScopes($membership['id'], 'worktime.manage'), true),
             'summary' => [
                 'elapsed_minutes' => array_sum(array_column($recorded, 'elapsed_minutes')),
                 'break_minutes' => array_sum(array_column($recorded, 'break_minutes')),
