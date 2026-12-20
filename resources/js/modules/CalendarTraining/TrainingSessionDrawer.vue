@@ -25,7 +25,7 @@ const props = defineProps<{
   readOnly?: boolean
   editable?: boolean
 }>()
-const emit = defineEmits<{ close: []; changed: []; edit: [] }>()
+const emit = defineEmits<{ close: []; changed: []; edit: []; 'schedule-next': [] }>()
 const session = ref<Session | null>(null)
 const hours = ref<Hours | null>(null)
 const etag = ref<string | null>(null)
@@ -190,6 +190,15 @@ onMounted(refresh)
           @click="emit('edit')"
         >
           Edytuj / przesuń jazdę
+        </button>
+        <button
+          v-if="!isTheory && (session?.status === 'completed' || session?.status === 'cancelled')"
+          type="button"
+          class="secondary"
+          :disabled="busy"
+          @click="emit('schedule-next')"
+        >
+          Umów kolejną jazdę
         </button>
         <button
           type="button"
