@@ -5176,9 +5176,9 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .day-timeline-all-day .calendar-chip { margin:0; }
 .day-timeline-scroll { max-height:72vh; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; overscroll-behavior:contain; }
 .day-timeline-canvas { position:relative; min-width:540px; background:#fff; }
-.day-timeline-row { position:absolute; left:0; right:0; height:0; z-index:1; border-top:1px solid #e5e7eb; }
+.day-timeline-row { position:absolute; left:0; right:0; height:0; z-index:1; border-top:1px solid #e5e7eb; pointer-events:none; }
 .day-timeline-time { position:absolute; top:-10px; left:8px; width:58px; color:#6b7280; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; }
+.day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; pointer-events:auto; }
 .day-timeline-slot:hover:not(:disabled) { background:#fff9e8; }
 .day-timeline-slot:disabled { cursor:not-allowed; background:repeating-linear-gradient(135deg,transparent,transparent 5px,#f3f4f6 5px,#f3f4f6 9px); }
 .day-timeline-events { position:absolute; top:0; bottom:0; left:72px; right:8px; z-index:2; pointer-events:none; }
