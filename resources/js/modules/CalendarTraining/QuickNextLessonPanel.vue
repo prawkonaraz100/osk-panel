@@ -62,26 +62,126 @@ async function search():Promise<void> {
 </script>
 
 <template>
-  <div class="quick-next-backdrop" @click.self="emit('close')">
-    <section class="quick-next" role="dialog" aria-modal="true" aria-labelledby="quick-next-title">
-      <header><div><span>Szybkie planowanie</span><h2 id="quick-next-title">Umów kolejną jazdę</h2></div><button type="button" aria-label="Zamknij" @click="emit('close')">×</button></header>
-      <p v-if="student">Kursant: <strong>{{ student.first_name }} {{ student.last_name }}</strong></p>
-      <label>Aktywny kurs<select v-model="courseId"><option value="">Wybierz kurs</option><option v-for="course in courses" :key="course.id" :value="course.id">{{ course.id }}</option></select></label>
-      <div class="fields"><label>Od<input v-model="from" type="date"></label><label>Do<input v-model="to" type="date"></label><label>Czas jazdy<select v-model.number="duration"><option :value="45">45 min</option><option :value="60">60 min</option><option :value="90">90 min</option><option :value="120">120 min</option></select></label></div>
-      <p class="hint">Podgląd uwzględnia konflikty kursanta, instruktora, pojazdu, lokalizacji i nieobecności oraz zapisane okna instruktora. Sam podgląd niczego nie rezerwuje.</p>
-      <button type="button" :disabled="busy" @click="search">{{ busy?'Sprawdzanie…':'Pokaż najbliższe wolne terminy' }}</button>
-      <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <div v-for="item in results" :key="item.instructor.id+'-'+item.vehicle.id" class="pair">
+  <div
+    class="quick-next-backdrop"
+    @click.self="emit('close')"
+  >
+    <section
+      class="quick-next"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-next-title"
+    >
+      <header>
+        <div>
+          <span>Szybkie planowanie</span>
+          <h2 id="quick-next-title">
+            Umów kolejną jazdę
+          </h2>
+        </div>
+        <button
+          type="button"
+          aria-label="Zamknij"
+          @click="emit('close')"
+        >
+          ×
+        </button>
+      </header>
+      <p v-if="student">
+        Kursant: <strong>{{ student.first_name }} {{ student.last_name }}</strong>
+      </p>
+      <label>
+        Aktywny kurs
+        <select v-model="courseId">
+          <option value="">
+            Wybierz kurs
+          </option>
+          <option
+            v-for="course in courses"
+            :key="course.id"
+            :value="course.id"
+          >
+            {{ course.id }}
+          </option>
+        </select>
+      </label>
+      <div class="fields">
+        <label>
+          Od
+          <input
+            v-model="from"
+            type="date"
+          >
+        </label>
+        <label>
+          Do
+          <input
+            v-model="to"
+            type="date"
+          >
+        </label>
+        <label>
+          Czas jazdy
+          <select v-model.number="duration">
+            <option :value="45">45 min</option>
+            <option :value="60">60 min</option>
+            <option :value="90">90 min</option>
+            <option :value="120">120 min</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">
+        Podgląd uwzględnia konflikty kursanta, instruktora, pojazdu, lokalizacji i nieobecności oraz zapisane okna instruktora. Sam podgląd niczego nie rezerwuje.
+      </p>
+      <button
+        type="button"
+        :disabled="busy"
+        @click="search"
+      >
+        {{ busy ? 'Sprawdzanie…' : 'Pokaż najbliższe wolne terminy' }}
+      </button>
+      <p
+        v-if="error"
+        role="alert"
+        class="error"
+      >
+        {{ error }}
+      </p>
+      <div
+        v-for="item in results"
+        :key="item.instructor.id + '-' + item.vehicle.id"
+        class="pair"
+      >
         <strong>{{ item.instructor.first_name }} {{ item.instructor.last_name }} · {{ item.vehicle.make }} {{ item.vehicle.model }} ({{ item.vehicle.registration_number }})</strong>
-        <p v-if="item.error" role="alert">{{ item.error }}</p>
+        <p
+          v-if="item.error"
+          role="alert"
+        >
+          {{ item.error }}
+        </p>
         <template v-else-if="item.preview">
-          <button v-for="candidate in item.preview.candidates.filter(value=>value.available).slice(0,3)" :key="candidate.id" type="button" class="candidate" @click="emit('choose',{studentId:props.studentId,courseId,instructorId:item.instructor.id,vehicleId:item.vehicle.id,startsAt:candidate.starts_at,endsAt:candidate.ends_at})">
+          <button
+            v-for="candidate in item.preview.candidates.filter(value => value.available).slice(0, 3)"
+            :key="candidate.id"
+            type="button"
+            class="candidate"
+            @click="emit('choose', { studentId: props.studentId, courseId, instructorId: item.instructor.id, vehicleId: item.vehicle.id, startsAt: candidate.starts_at, endsAt: candidate.ends_at })"
+          >
             {{ display(candidate.starts_at) }}–{{ display(candidate.ends_at) }} · Otwórz edytor
           </button>
-          <p v-if="!item.preview.candidates.some(value=>value.available)">Brak wolnych terminów.</p>
+          <p v-if="!item.preview.candidates.some(value => value.available)">
+            Brak wolnych terminów.
+          </p>
         </template>
       </div>
-      <footer><button type="button" @click="emit('close')">Zamknij</button></footer>
+      <footer>
+        <button
+          type="button"
+          @click="emit('close')"
+        >
+          Zamknij
+        </button>
+      </footer>
     </section>
   </div>
 </template>
