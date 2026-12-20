@@ -26,7 +26,27 @@ $email = $argv[1] ?? '';
 if (preg_match('/\Abrowser-sales-crm-[a-f0-9]{12}@example\.test\z/', $email) !== 1) {
     throw new RuntimeException('Synthetic owner required.');
 }
-FoundationSchema::ensurePrivacyMigrated();
+// Browser runtime migrations are prepared once before Playwright workers start.
+// Do not run controlled migrations from parallel fixture processes: they contend
+// for the shared PostgreSQL migration lock and can leave the CRM grants unapplied.
+$requiredSalesTables = [
+    'sales_leads',
+    'sales_lead_tasks',
+    'sales_lead_lifecycle_events',
+    'sales_lead_contacts',
+    'sales_lead_contact_consents',
+    'sales_crm_privacy_policies',
+    'sales_lead_privacy_holds',
+    'sales_lead_privacy_hold_events',
+];
+foreach ($requiredSalesTables as $table) {
+    if (! DB::getSchemaBuilder()->hasTable($table)) {
+        throw new RuntimeException('Sales CRM controlled schema is incomplete; missing table '.$table.'.');
+    }
+}
+if (! DB::getSchemaBuilder()->hasColumn('sales_leads', 'anonymized_at')) {
+    throw new RuntimeException('Sales CRM controlled schema is incomplete; missing sales_leads.anonymized_at.');
+}
 $membership = DB::table('organization_memberships as m')
     ->join('auth_login_identifiers as i', 'i.user_id', '=', 'm.user_id')
     ->where('i.identifier_normalized', $email)
@@ -57,8 +77,37 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
     }
+    $existingGrants = DB::table('membership_permissions as p')
+        ->join('membership_permission_scopes as s', static function ($join): void {
+            $join->on('s.membership_id', '=', 'p.membership_id')
+                ->on('s.permission_code', '=', 'p.permission_code');
+        })
+        ->where('p.membership_id', (string) $membership->id)
+        ->where('p.granted', true)
+        ->where('s.scope_code', 'organization')
+        ->whereIn('p.permission_code', $permissions)
+        ->distinct('p.permission_code')
+        ->count('p.permission_code');
     foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
+    }
+    $granted = DB::table('membership_permissions as p')
+        ->join('membership_permission_scopes as s', static function ($join): void {
+            $join->on('s.membership_id', '=', 'p.membership_id')
+                ->on('s.permission_code', '=', 'p.permission_code');
+        })
+        ->where('p.membership_id', (string) $membership->id)
+        ->where('p.granted', true)
+        ->where('s.scope_code', 'organization')
+        ->whereIn('p.permission_code', $permissions)
+        ->distinct('p.permission_code')
+        ->count('p.permission_code');
+    if ($granted !== count($permissions)) {
+        throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
+    }
+    // Re-running a timestamp-only fixture must not revoke an authenticated browser session.
+    if ($existingGrants !== count($permissions)) {
+        DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
     }
     DB::table('locations')->insert([
         'id' => (string) Str::uuid7(),

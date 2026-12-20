@@ -79,6 +79,147 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WaitlistEntry' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/cancelled-lessons/{sessionId}/candidates:
+    get:
+      tags: [Calendar]
+      operationId: calendarWaitlistCancelledLessonCandidates
+      x-requirement-id: calendar.waitlist.cancelled_lesson_candidates
+      x-permission: calendar.manage.organization
+      description: >-
+        Requires students.view. Returns FIFO waiting entries with an active course in the cancelled lesson category whose preference window overlaps the exact released future interval. Confirms the instructor and vehicle interval is still free. Read-only: no offer, booking, claim or lesson is created. Selecting a candidate opens the existing lesson creation form; normal create preflight and transactional resource checks remain authoritative.
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Matching waitlist candidates and cancelled lesson interval
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cancelled_lesson, data, meta]
+                properties:
+                  cancelled_lesson:
+                    type: object
+                    required: [id, course_enrollment_id, starts_at, ends_at, instructor_id, version]
+                    properties:
+                      id: { type: string, format: uuid }
+                      course_enrollment_id: { type: string, format: uuid }
+                      starts_at: { type: string, format: date-time }
+                      ends_at: { type: string, format: date-time }
+                      instructor_id: { type: string, format: uuid }
+                      vehicle_id: { type: string, format: uuid, nullable: true }
+                      location_id: { type: string, format: uuid, nullable: true }
+                      version: { type: integer, minimum: 1 }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [waitlist_entry_id, position, student_id, first_name, last_name, course_enrollment_id]
+                      properties:
+                        waitlist_entry_id: { type: string, format: uuid }
+                        position: { type: integer, minimum: 1 }
+                        student_id: { type: string, format: uuid }
+                        first_name: { type: string }
+                        last_name: { type: string }
+                        course_enrollment_id: { type: string, format: uuid }
+                        preferred_from: { type: string, format: date-time, nullable: true }
+                        preferred_until: { type: string, format: date-time, nullable: true }
+                        note: { type: string, nullable: true }
+                  meta:
+                    type: object
+                    required: [limit, booking_created]
+                    properties:
+                      limit: { type: integer, const: 100 }
+                      booking_created: { type: boolean, const: false }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /calendar/waitlist/cancelled-lessons/{sessionId}/offers:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistCancelledLessonOfferCreate
+      x-requirement-id: calendar.waitlist.cancelled_lesson_offer.create
+      x-permission: calendar.manage.organization
+      description: Persist a 30-minute FIFO offer for a candidate and a cancelled practical training session. The source session version and resource/time snapshot are stored. No reservation is made until explicit office acceptance.
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [waitlist_entry_id]
+              properties:
+                waitlist_entry_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Persisted offer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [offer, booking_created]
+                properties:
+                  offer:
+                    type: object
+                    required: [id, status, expires_at, training_session_id, waitlist_entry_id]
+                    properties:
+                      id: { type: string, format: uuid }
+                      status: { type: string, const: offered }
+                      expires_at: { type: string, format: date-time }
+                      training_session_id: { type: string, format: uuid }
+                      waitlist_entry_id: { type: string, format: uuid }
+                  booking_created: { type: boolean, const: false }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/cancelled-lesson-offers/{offerId}/accept:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistCancelledLessonOfferAccept
+      x-requirement-id: calendar.waitlist.cancelled_lesson_offer.accept
+      x-permission: calendar.book_for_student
+      description: Explicit acceptance only. Requires calendar.book_for_student and training_sessions.create. In one transaction locks the offer, cancelled source session, waitlist entry and active course; checks expiry, source version/snapshot, student availability and resource conflicts; creates a new practical training session and closes the waitlist entry. Stale or expired offers are rejected.
+      parameters:
+        - { name: offerId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: Accepted offer and newly created practical session
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [offer, entry, training_session]
+                properties:
+                  offer:
+                    type: object
+                    required: [id, status]
+                    properties:
+                      id: { type: string, format: uuid }
+                      status: { type: string, const: accepted }
+                  entry: { $ref: '#/components/schemas/WaitlistEntry' }
+                  training_session: { type: object }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/cancelled-lesson-offers/{offerId}/reject:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistCancelledLessonOfferReject
+      x-requirement-id: calendar.waitlist.cancelled_lesson_offer.reject
+      x-permission: calendar.manage.organization
+      description: Reject a pending cancelled-lesson offer. The offer is retained as rejected and the waitlist entry is closed. Expired offers transition to expired instead.
+      parameters:
+        - { name: offerId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Rejected or expired offer state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [rejected, expired] }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/waitlist/{entryId}/suggestions:
     get:
       tags: [Calendar]

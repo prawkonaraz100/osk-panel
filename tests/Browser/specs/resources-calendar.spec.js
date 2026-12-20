@@ -175,7 +175,7 @@ function grantResourceUtilization(email) {
   expect(result.trim()).toBe('BROWSER_RESOURCE_UTILIZATION_FIXTURE=PASS')
 }
 
-async function calendarFixture(page, name, secondStudent = false) {
+async function calendarFixture(page, name, secondStudent = false, fixedTime = '2026-09-15T08:00:00+02:00') {
   const email = await registerOwner(page, name)
   const location = await createLocation(page)
   const instructor = await createInstructor(page, location, name)
@@ -183,11 +183,11 @@ async function calendarFixture(page, name, secondStudent = false) {
   const student = await createStudentCourse(page, instructor, 'Kalendarzowa')
   const other = secondStudent ? await createStudentCourse(page, instructor, 'Kolizyjna') : null
   // Fix only the browser clock, so the calendar month/date and DST assertions are reproducible.
-  await page.clock.setFixedTime(new Date('2026-09-15T08:00:00+02:00'))
+  await page.clock.setFixedTime(new Date(fixedTime))
   const pending = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz')
   expect((await pending).status()).toBe(200)
-  return { location, instructor, vehicle, ...student, other, email }
+  return { location, instructor, vehicle, ...student, other, email, day: fixedTime.slice(0, 10) }
 }
 
 async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
@@ -3833,6 +3833,11 @@ test('A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape a
   await expect(editor).toBeVisible()
   const startsAt = editor.getByLabel('Rozpoczęcie')
   await expect(startsAt).toBeFocused()
+  // The preflight request enables the final submit control asynchronously.
+  // Wait for the tab order to settle before asserting the focus-trap boundary.
+  const preflight = editor.getByTestId('reschedule-preflight')
+  await expect(preflight).toContainText('Brak wykrytych konfliktów dla wybranego terminu.')
+  await expect(editor.getByRole('button', { name: 'Zapisz zmianę' })).toBeEnabled()
 
   await page.keyboard.press('Shift+Tab')
   const close = editor.getByLabel('Zamknij')
@@ -5929,4 +5934,54 @@ test('completed lesson offers a conflict-checked next slot and opens the existin
   expect((await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')).toHaveLength(before)
   await page.getByRole('button', { name: 'Zamknij', exact: true }).last().click()
   expect((await getJson(page, '/api/v1/calendar/events')).filter(item => item.event_type === 'driving_lesson')).toHaveLength(before)
+})
+
+
+test('cancelled future lesson offers FIFO waitlist candidates and opens the existing editor without saving', async ({ page }) => {
+  // Keep the calendar's initial visible month aligned with the real server date,
+  // while scheduling the cancelled lesson one day ahead of the server clock.
+  const fixture = await calendarFixture(page, 'calendar-cancelled-slot-waitlist', false, '2026-12-20T08:00:00+01:00')
+  fixture.day = '2026-12-21'
+  const lesson = await createLesson(page, fixture, 'Jazda zwolniona dla kolejki', '10:00')
+  await dashboardMutation(page, '/api/v1/training-sessions/' + lesson.source_id + '/cancel', {
+    reason: 'Kursant odwołał jazdę',
+  })
+  const entry = await dashboardMutation(page, '/api/v1/calendar/waitlist', {
+    student_id: fixture.studentId,
+    preferred_from: '2026-12-21T09:00:00+01:00',
+    preferred_until: '2026-12-21T12:00:00+01:00',
+  })
+  await page.reload()
+  const chip = page.locator('.calendar-chip').filter({ hasText: 'Jazda zwolniona dla kolejki' })
+  await expect(chip).toBeVisible()
+  await chip.click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByTestId('training-session-status')).toContainText('Anulowana')
+  const vacancy = drawer.getByTestId('cancelled-slot-waitlist')
+  await expect(vacancy).toBeVisible()
+  await expect(vacancy).toContainText('Kalendarzowa')
+  const offerResponse = responseFor(page, '/api/v1/calendar/waitlist/cancelled-lessons/' + lesson.source_id + '/offers', 'POST')
+  await vacancy.getByRole('button', { name: 'Przedstaw ofertę na 30 minut' }).click()
+  const offerPayload = await (await offerResponse).json()
+  const persistedOffer = offerPayload.offer
+  expect(persistedOffer.status).toBe('offered')
+  expect(persistedOffer.training_session_id).toBe(lesson.source_id)
+  expect(new Date(persistedOffer.expires_at).getTime()).toBeGreaterThan(Date.now())
+  const choose = vacancy.getByRole('button', { name: 'Wybierz i otwórz edytor' })
+  await expect(choose).toBeVisible()
+  await choose.click()
+  const editor = page.getByRole('dialog')
+  await expect(editor.getByLabel('Kursant (opcjonalnie)')).toHaveValue(fixture.studentId)
+  await expect(editor.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(editor.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await expect(editor.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-12-21')
+  await expect(editor.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(editor.getByText('Sprawdź dane i konflikty w edytorze. Zapis nastąpi dopiero po ręcznym potwierdzeniu.')).toBeVisible()
+  await expect(editor.getByRole('button', { name: 'Zapisz', exact: true })).toBeVisible()
+  expect((await page.request.get('/api/v1/calendar/waitlist')).ok()).toBe(true)
+  expect(entry.id).toBeTruthy()
+  const accepted = await dashboardMutation(page, '/api/v1/calendar/waitlist/cancelled-lesson-offers/' + persistedOffer.id + '/accept', {})
+  expect(accepted.offer.status).toBe('accepted')
+  expect(accepted.training_session.status).toBe('planned')
+  expect(accepted.training_session.course_enrollment_id).toBe(fixture.courseId)
 })

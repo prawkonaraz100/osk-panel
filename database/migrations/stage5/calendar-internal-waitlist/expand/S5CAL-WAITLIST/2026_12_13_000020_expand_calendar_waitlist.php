@@ -76,7 +76,7 @@ CREATE TABLE calendar_waitlist_events (
         REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (actor_membership_id)
         REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','fulfilled','cancelled','reopened'))
+    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired'))
 )
 SQL);
         DB::statement('CREATE INDEX calendar_waitlist_events_history_idx ON calendar_waitlist_events (organization_id, waitlist_entry_id, occurred_at, id)');
@@ -161,7 +161,99 @@ BEFORE INSERT ON calendar_waitlist_events
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_tenant_guard()
 SQL);
 
-        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
+        DB::statement(<<<'SQL'
+CREATE TABLE calendar_cancelled_lesson_offers (
+    id uuid NOT NULL PRIMARY KEY,
+    organization_id uuid NOT NULL,
+    waitlist_entry_id uuid NOT NULL,
+    training_session_id uuid NOT NULL REFERENCES training_sessions (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    course_enrollment_id uuid NOT NULL,
+    student_id uuid NOT NULL,
+    source_session_version bigint NOT NULL,
+    starts_at timestamptz NOT NULL,
+    ends_at timestamptz NOT NULL,
+    instructor_id uuid NOT NULL,
+    vehicle_id uuid NULL,
+    location_id uuid NULL,
+    status varchar(16) NOT NULL,
+    offered_by_membership_id uuid NOT NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    offered_at timestamptz NOT NULL,
+    expires_at timestamptz NOT NULL,
+    responded_by_membership_id uuid NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    responded_at timestamptz NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    CONSTRAINT calendar_cancelled_lesson_offers_entry_fk FOREIGN KEY (organization_id, waitlist_entry_id)
+        REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_cancelled_lesson_offers_status_check CHECK (status IN ('offered','accepted','rejected','expired')),
+    CONSTRAINT calendar_cancelled_lesson_offers_interval_check CHECK (ends_at > starts_at),
+    CONSTRAINT calendar_cancelled_lesson_offers_expiry_check CHECK (expires_at > offered_at),
+    CONSTRAINT calendar_cancelled_lesson_offers_response_check CHECK (
+      (status = 'offered' AND responded_by_membership_id IS NULL AND responded_at IS NULL)
+      OR (status <> 'offered' AND responded_by_membership_id IS NOT NULL AND responded_at IS NOT NULL)
+    )
+)
+SQL);
+        DB::statement("CREATE UNIQUE INDEX calendar_cancelled_lesson_offers_active_entry_idx ON calendar_cancelled_lesson_offers (organization_id, waitlist_entry_id) WHERE status = 'offered'");
+        DB::statement("CREATE UNIQUE INDEX calendar_cancelled_lesson_offers_active_lesson_idx ON calendar_cancelled_lesson_offers (organization_id, training_session_id) WHERE status = 'offered'");
+        DB::statement('CREATE INDEX calendar_cancelled_lesson_offers_expiry_idx ON calendar_cancelled_lesson_offers (organization_id, status, expires_at)');
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_cancelled_lesson_offers_tenant_guard() RETURNS trigger
+LANGUAGE plpgsql AS $offer_guard$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM training_sessions WHERE id = NEW.training_session_id AND organization_id = NEW.organization_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'cancelled lesson source must belong to offer organization';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM calendar_waitlist_entries WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist entry must belong to offer organization and student';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM course_enrollments WHERE id = NEW.course_enrollment_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'candidate course must belong to offer organization and student';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM organization_memberships WHERE id = NEW.offered_by_membership_id AND organization_id = NEW.organization_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'offer actor must belong to offer organization';
+    END IF;
+    IF NEW.responded_by_membership_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM organization_memberships WHERE id = NEW.responded_by_membership_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'offer responder must belong to offer organization';
+    END IF;
+    RETURN NEW;
+END;
+$offer_guard$;
+CREATE TRIGGER calendar_cancelled_lesson_offers_tenant_guard
+BEFORE INSERT OR UPDATE ON calendar_cancelled_lesson_offers
+FOR EACH ROW EXECUTE FUNCTION calendar_cancelled_lesson_offers_tenant_guard()
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_cancelled_lesson_offers_transition_guard() RETURNS trigger
+LANGUAGE plpgsql AS $offer_transition$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offers are retained as immutable lifecycle records';
+    END IF;
+    IF ROW(NEW.organization_id, NEW.waitlist_entry_id, NEW.training_session_id, NEW.course_enrollment_id,
+           NEW.student_id, NEW.source_session_version, NEW.starts_at, NEW.ends_at, NEW.instructor_id,
+           NEW.vehicle_id, NEW.location_id, NEW.offered_by_membership_id, NEW.offered_at, NEW.expires_at, NEW.created_at)
+       IS DISTINCT FROM
+       ROW(OLD.organization_id, OLD.waitlist_entry_id, OLD.training_session_id, OLD.course_enrollment_id,
+           OLD.student_id, OLD.source_session_version, OLD.starts_at, OLD.ends_at, OLD.instructor_id,
+           OLD.vehicle_id, OLD.location_id, OLD.offered_by_membership_id, OLD.offered_at, OLD.expires_at, OLD.created_at) THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offer source snapshot is immutable';
+    END IF;
+    IF OLD.status <> 'offered' OR NEW.status NOT IN ('accepted','rejected','expired') THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'invalid cancelled lesson offer state transition';
+    END IF;
+    RETURN NEW;
+END;
+$offer_transition$;
+CREATE TRIGGER calendar_cancelled_lesson_offers_transition_guard
+BEFORE UPDATE OR DELETE ON calendar_cancelled_lesson_offers
+FOR EACH ROW EXECUTE FUNCTION calendar_cancelled_lesson_offers_transition_guard()
+SQL);
+
+        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events') || ! Schema::hasTable('calendar_cancelled_lesson_offers')) {
             throw new LogicException('Calendar waitlist expand postcondition failed.');
         }
     }

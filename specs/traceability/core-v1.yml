@@ -496,6 +496,10 @@ modules:
       - calendar.server_conflict_detection
       - calendar.waitlist.list
       - calendar.waitlist.create
+      - calendar.waitlist.cancelled_lesson_candidates
+      - calendar.waitlist.cancelled_lesson_offer.create
+      - calendar.waitlist.cancelled_lesson_offer.accept
+      - calendar.waitlist.cancelled_lesson_offer.reject
       - calendar.waitlist.update
       - calendar.waitlist.suggestions
       - calendar.waitlist.offer
@@ -508,6 +512,7 @@ modules:
       - availability_slots
       - calendar_waitlist_entries
       - calendar_waitlist_events
+      - calendar_cancelled_lesson_offers
       - staff_documents
       - vehicle_documents
       - students
@@ -536,6 +541,9 @@ modules:
       - waitlist_is_tenant_scoped_and_fifo
       - waitlist_slot_offer_creates_no_booking_or_resource_claim
       - waitlist_acceptance_revalidates_exact_proposed_slot_version_and_resource_conflicts_atomically
+      - cancelled_lesson_offer_snapshots_source_session_version_and_expires_after_30_minutes
+      - cancelled_lesson_offer_acceptance_rechecks_source_candidate_and_resources_transactionally
+      - cancelled_lesson_offer_rejection_expiry_and_acceptance_are_audited_state_transitions
       - waitlist_event_history_is_append_only_and_entry_closure_is_not_hard_delete
       - availability_booking_does_not_create_training_session_or_training_credit
       - formalization_transfers_reservation_owner_atomically_to_one_practical_training_session
@@ -553,6 +561,7 @@ modules:
       - overlapping_instructor_vehicle_student_conflicts
       - double_booking_race
       - waitlist_default_deny_cross_tenant_fifo_edit_offer_accept_cancel_and_audit
+      - cancelled_lesson_offer_accept_reject_expiry_stale_source_candidate_conflict_and_double_acceptance
       - timezone_boundaries
       - custom_meeting_place_vs_location
 

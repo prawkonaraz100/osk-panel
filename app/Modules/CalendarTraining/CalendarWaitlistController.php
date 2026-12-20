@@ -24,27 +24,36 @@ final class CalendarWaitlistController
 
     private readonly ResourceIdempotency $idempotency;
 
+    private readonly TrainingSessionService $training;
+
     public function __construct(
         TenantAuthorizer $tenants,
         AvailabilitySlotService $slots,
         ResourceIdempotency $idempotency,
+        TrainingSessionService $training,
     ) {
         $this->tenants = $tenants;
         $this->slots = $slots;
         $this->idempotency = $idempotency;
+        $this->training = $training;
     }
 
     public function index(Request $request): JsonResponse
     {
         $membership = $this->membership($request);
+        $this->expireCancelledLessonOffers($membership, $request);
         $query = DB::table('calendar_waitlist_entries as w')
             ->join('students as s', static function ($join): void {
                 $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
             })
+            ->leftJoin('calendar_cancelled_lesson_offers as clo', static function ($join): void {
+                $join->on('clo.organization_id', '=', 'w.organization_id')->on('clo.waitlist_entry_id', '=', 'w.id')
+                    ->where('clo.status', '=', 'offered')->where('clo.expires_at', '>', now());
+            })
             ->where('w.organization_id', $membership['organization_id'])
             ->orderByRaw("CASE WHEN w.status = 'waiting' THEN 0 WHEN w.status = 'offered' THEN 1 ELSE 2 END")
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
-            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at']);
+            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
         $rows = $query->limit(250)->get();
 
         return response()->json(['data' => $rows, 'meta' => ['limit' => 250]]);
@@ -233,6 +242,331 @@ final class CalendarWaitlistController
         });
     }
 
+    public function cancelledLessonCandidates(Request $request, string $sessionId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $this->expireCancelledLessonOffers($membership, $request);
+        $cancelled = DB::table('training_sessions')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $sessionId)
+            ->where('session_type', 'practical')
+            ->where('status', 'cancelled')
+            ->where('starts_at', '>', now())
+            ->first();
+        if ($cancelled === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $course = DB::table('course_enrollments')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $cancelled->course_enrollment_id)
+            ->first();
+        if ($course === null || $course->driving_category_id === null) {
+            throw ResourceDomainException::conflict('Odwołana jazda nie ma aktywnej kategorii kursu.');
+        }
+
+        $resourceConflict = DB::table('training_sessions')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('status', 'planned')
+            ->where('id', '!=', $cancelled->id)
+            ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at])
+            ->where(static function ($resources) use ($cancelled): void {
+                $resources->where('instructor_id', $cancelled->instructor_id);
+                if ($cancelled->vehicle_id !== null) {
+                    $resources->orWhere('vehicle_id', $cancelled->vehicle_id);
+                }
+            })
+            ->exists();
+
+        $claimConflict = DB::table('calendar_resource_claims as claims')
+            ->where('claims.organization_id', $membership['organization_id'])
+            ->whereRaw("tstzrange(claims.starts_at, claims.ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at])
+            ->where(static function ($resources) use ($cancelled): void {
+                $resources->where('claims.instructor_id', $cancelled->instructor_id);
+                if ($cancelled->vehicle_id !== null) {
+                    $resources->orWhere('claims.vehicle_id', $cancelled->vehicle_id);
+                }
+            })
+            ->exists();
+
+        if ($resourceConflict || $claimConflict) {
+            throw ResourceDomainException::conflict('Zwolniony termin ma już konflikt zasobu. Odśwież kalendarz.');
+        }
+
+        $entries = DB::table('calendar_waitlist_entries as w')
+            ->join('students as s', static function ($join): void {
+                $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
+            })
+            ->join('course_enrollments as c', static function ($join): void {
+                $join->on('c.student_id', '=', 'w.student_id')->on('c.organization_id', '=', 'w.organization_id');
+            })
+            ->where('w.organization_id', $membership['organization_id'])
+            ->where('w.status', 'waiting')
+            ->whereNotExists(static function ($activeOffers): void {
+                $activeOffers->selectRaw('1')->from('calendar_cancelled_lesson_offers as active_offer')
+                    ->whereColumn('active_offer.organization_id', 'w.organization_id')
+                    ->whereColumn('active_offer.waitlist_entry_id', 'w.id')
+                    ->where('active_offer.status', 'offered')->where('active_offer.expires_at', '>', now());
+            })
+            ->whereNull('s.archived_at')
+            ->whereNull('c.completed_at')
+            ->whereNull('c.interrupted_at')
+            ->whereNull('c.cancelled_at')
+            ->where('c.driving_category_id', $course->driving_category_id)
+            ->where('w.driving_category_id', $course->driving_category_id)
+            ->where(static function ($preferences) use ($cancelled): void {
+                $preferences->whereNull('w.preferred_from')->orWhere('w.preferred_from', '<=', $cancelled->ends_at);
+            })
+            ->where(static function ($preferences) use ($cancelled): void {
+                $preferences->whereNull('w.preferred_until')->orWhere('w.preferred_until', '>=', $cancelled->starts_at);
+            })
+            ->whereNotExists(static function ($duplicates) use ($cancelled): void {
+                $duplicates->selectRaw('1')->from('training_sessions as existing')
+                    ->whereColumn('existing.organization_id', 'w.organization_id')
+                    ->whereColumn('existing.course_enrollment_id', 'c.id')
+                    ->where('existing.status', 'planned')
+                    ->whereRaw("tstzrange(existing.starts_at, existing.ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at]);
+            })
+            ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
+            ->limit(100)
+            ->get(['w.id as waitlist_entry_id', 'w.position', 'w.preferred_from', 'w.preferred_until', 'w.note',
+                's.id as student_id', 's.first_name', 's.last_name', 'c.id as course_enrollment_id']);
+
+        return response()->json([
+            'cancelled_lesson' => [
+                'id' => $cancelled->id,
+                'course_enrollment_id' => $cancelled->course_enrollment_id,
+                'starts_at' => $cancelled->starts_at,
+                'ends_at' => $cancelled->ends_at,
+                'instructor_id' => $cancelled->instructor_id,
+                'vehicle_id' => $cancelled->vehicle_id,
+                'location_id' => $cancelled->location_id,
+                'version' => (int) $cancelled->version,
+            ],
+            'data' => $entries,
+            'meta' => ['limit' => 100, 'booking_created' => false],
+        ]);
+    }
+
+    public function offerCancelledLesson(Request $request, string $sessionId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $input = $this->validate($request, ['waitlist_entry_id' => ['required', 'uuid']]);
+        $authSessionId = (string) $request->session()->get('auth_session_id');
+        $this->tenants->requireOrganizationPermission($authSessionId, $membership['organization_id'], 'training_sessions.create');
+
+        $offer = DB::transaction(function () use ($membership, $input, $sessionId, $request): array {
+            $lesson = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])
+                ->where('id', $sessionId)->where('session_type', 'practical')->lockForUpdate()->first();
+            if ($lesson === null || $lesson->status !== 'cancelled' || $lesson->starts_at <= now()) {
+                throw ResourceDomainException::conflict('Zwolniona jazda nie jest już dostępna.');
+            }
+            $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                ->where('id', $input['waitlist_entry_id'])->lockForUpdate()->first();
+            if ($entry === null || $entry->status !== 'waiting') {
+                throw ResourceDomainException::conflict('Kandydat nie oczekuje już w kolejce.');
+            }
+            if (($entry->preferred_from !== null && $entry->preferred_from > $lesson->starts_at)
+                || ($entry->preferred_until !== null && $entry->preferred_until < $lesson->ends_at)) {
+                throw ResourceDomainException::conflict('Zwolniony termin nie mieści się już w preferowanym oknie kandydata.');
+            }
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
+            $earlier = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                ->where('status', 'waiting')->where('id', '!=', $entry->id)
+                ->where(static function ($q) use ($entry): void {
+                    $q->where('position', '<', $entry->position)
+                        ->orWhere(static function ($t) use ($entry): void {
+                            $t->where('position', $entry->position)->where('created_at', '<', $entry->created_at);
+                        })
+                        ->orWhere(static function ($t) use ($entry): void {
+                            $t->where('position', $entry->position)->where('created_at', $entry->created_at)->where('id', '<', $entry->id);
+                        });
+                })->exists();
+            if ($earlier) {
+                throw ResourceDomainException::conflict('Najpierw obsłuż wcześniejsze zgłoszenie FIFO.');
+            }
+            $course = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
+                ->where('id', $lesson->course_enrollment_id)->whereNull('completed_at')->whereNull('interrupted_at')->whereNull('cancelled_at')->first();
+            $candidateCategoryId = $this->activeCourseCategory($membership['organization_id'], (string) $entry->student_id);
+            $candidateCourse = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
+                ->where('student_id', $entry->student_id)->whereNull('completed_at')->whereNull('interrupted_at')->whereNull('cancelled_at')
+                ->where('driving_category_id', $candidateCategoryId)->first();
+            if ($course === null || $candidateCourse === null || $course->driving_category_id !== $entry->driving_category_id) {
+                throw ResourceDomainException::conflict('Kurs lub kategoria kandydata zmieniły się.');
+            }
+            $studentConflict = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])
+                ->where('course_enrollment_id', $candidateCourse->id)->where('status', 'planned')
+                ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$lesson->starts_at, $lesson->ends_at])->exists();
+            $resourceConflict = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])->where('status', 'planned')
+                ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$lesson->starts_at, $lesson->ends_at])
+                ->where(static function ($q) use ($lesson): void {
+                    $q->where('instructor_id', $lesson->instructor_id);
+                    if ($lesson->vehicle_id !== null) {
+                        $q->orWhere('vehicle_id', $lesson->vehicle_id);
+                    }
+                })->exists();
+            $claimConflict = DB::table('calendar_resource_claims')->where('organization_id', $membership['organization_id'])
+                ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$lesson->starts_at, $lesson->ends_at])
+                ->where(static function ($q) use ($lesson, $entry): void {
+                    $q->where('student_id', $entry->student_id)->orWhere('instructor_id', $lesson->instructor_id);
+                    if ($lesson->vehicle_id !== null) {
+                        $q->orWhere('vehicle_id', $lesson->vehicle_id);
+                    }
+                })->exists();
+            if ($studentConflict || $resourceConflict || $claimConflict) {
+                throw ResourceDomainException::conflict('Kandydat lub zasoby nie są już dostępne w tym terminie.');
+            }
+            if (DB::table('calendar_cancelled_lesson_offers')->where('organization_id', $membership['organization_id'])
+                ->where('status', 'offered')->where('expires_at', '>', now())
+                ->where(static function ($q) use ($lesson, $entry): void {
+                    $q->where('training_session_id', $lesson->id)->orWhere('waitlist_entry_id', $entry->id);
+                })->exists()) {
+                throw ResourceDomainException::conflict('Ta zwolniona jazda ma już aktywną ofertę.');
+            }
+            $now = now();
+            $row = [
+                'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
+                'waitlist_entry_id' => $entry->id, 'training_session_id' => $lesson->id,
+                'course_enrollment_id' => $candidateCourse->id, 'student_id' => $entry->student_id,
+                'source_session_version' => (int) $lesson->version, 'starts_at' => $lesson->starts_at, 'ends_at' => $lesson->ends_at,
+                'instructor_id' => $lesson->instructor_id, 'vehicle_id' => $lesson->vehicle_id, 'location_id' => $lesson->location_id,
+                'status' => 'offered', 'offered_by_membership_id' => $membership['id'], 'offered_at' => $now,
+                'expires_at' => $now->copy()->addMinutes(30), 'responded_by_membership_id' => null, 'responded_at' => null,
+                'created_at' => $now, 'updated_at' => $now,
+            ];
+            DB::table('calendar_cancelled_lesson_offers')->insert($row);
+            $this->event($membership, (string) $entry->id, 'lesson_offer_created', [], $row, $request);
+
+            return $row;
+        });
+
+        return response()->json(['offer' => $offer, 'booking_created' => false], 201);
+    }
+
+    public function acceptCancelledLessonOffer(Request $request, string $offerId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $sessionId = $request->session()->get('auth_session_id');
+        if (! is_string($sessionId) || ! Str::isUuid($sessionId)) {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+        $requestId = (string) ($request->attributes->get('request_id') ?? Str::uuid7());
+
+        $result = DB::transaction(function () use ($membership, $sessionId, $offerId, $requestId, $request): array {
+            $offer = DB::table('calendar_cancelled_lesson_offers')->where('organization_id', $membership['organization_id'])
+                ->where('id', $offerId)->lockForUpdate()->first();
+            if ($offer === null) {
+                throw ResourceDomainException::notFound();
+            }
+            // Resolve the tenant-scoped resource before checking action permissions so
+            // identifiers belonging to another OSK remain indistinguishable from missing IDs.
+            $this->tenants->requireOrganizationPermission($sessionId, $membership['organization_id'], 'calendar.book_for_student');
+            $this->tenants->requireOrganizationPermission($sessionId, $membership['organization_id'], 'training_sessions.create');
+            if ($offer->status !== 'offered') {
+                throw ResourceDomainException::conflict('Oferta nie jest już aktywna.');
+            }
+            if ($offer->expires_at <= now()) {
+                DB::table('calendar_cancelled_lesson_offers')->where('id', $offerId)->update([
+                    'status' => 'expired', 'responded_by_membership_id' => $membership['id'], 'responded_at' => now(), 'updated_at' => now(),
+                ]);
+                $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_expired', (array) $offer, ['status' => 'expired'], $request);
+
+                return ['expired' => true];
+            }
+            $lesson = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])
+                ->where('id', $offer->training_session_id)->lockForUpdate()->first();
+            if ($lesson === null || $lesson->status !== 'cancelled' || (int) $lesson->version !== (int) $offer->source_session_version
+                || $lesson->starts_at !== $offer->starts_at || $lesson->ends_at !== $offer->ends_at
+                || $lesson->instructor_id !== $offer->instructor_id || $lesson->vehicle_id !== $offer->vehicle_id || $lesson->location_id !== $offer->location_id) {
+                throw ResourceDomainException::conflict('Odwołana jazda została przywrócona lub zmieniona. Oferta jest nieaktualna.');
+            }
+            $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                ->where('id', $offer->waitlist_entry_id)->lockForUpdate()->first();
+            $course = DB::table('course_enrollments')->where('organization_id', $membership['organization_id'])
+                ->where('id', $offer->course_enrollment_id)->where('student_id', $offer->student_id)
+                ->whereNull('completed_at')->whereNull('interrupted_at')->whereNull('cancelled_at')->lockForUpdate()->first();
+            if ($entry === null || $entry->status !== 'waiting' || $course === null || $entry->student_id !== $offer->student_id
+                || ($entry->preferred_from !== null && $entry->preferred_from > $offer->starts_at)
+                || ($entry->preferred_until !== null && $entry->preferred_until < $offer->ends_at)
+                || $entry->driving_category_id !== $course->driving_category_id
+                || $this->activeCourseCategory($membership['organization_id'], (string) $offer->student_id) !== (string) $entry->driving_category_id) {
+                throw ResourceDomainException::conflict('Kandydat nie spełnia już warunków oferty.');
+            }
+            $studentConflict = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])
+                ->where('course_enrollment_id', $course->id)->where('status', 'planned')
+                ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$offer->starts_at, $offer->ends_at])->exists();
+            $resourceConflict = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])->where('status', 'planned')
+                ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$offer->starts_at, $offer->ends_at])
+                ->where(static function ($q) use ($offer): void {
+                    $q->where('instructor_id', $offer->instructor_id);
+                    if ($offer->vehicle_id !== null) {
+                        $q->orWhere('vehicle_id', $offer->vehicle_id);
+                    }
+                })->exists();
+            if ($studentConflict || $resourceConflict) {
+                throw ResourceDomainException::conflict('Termin został zajęty przez inną jazdę.');
+            }
+
+            $created = $this->training->create($sessionId, (string) $course->id, [
+                'session_type' => 'practical', 'starts_at' => (string) $offer->starts_at, 'ends_at' => (string) $offer->ends_at,
+                'instructor_id' => (string) $offer->instructor_id,
+                'vehicle_id' => $offer->vehicle_id === null ? null : (string) $offer->vehicle_id,
+                'location_id' => $offer->location_id === null ? null : (string) $offer->location_id,
+            ], $requestId);
+            $now = now();
+            DB::table('calendar_cancelled_lesson_offers')->where('id', $offerId)->update([
+                'status' => 'accepted', 'responded_by_membership_id' => $membership['id'], 'responded_at' => $now, 'updated_at' => $now,
+            ]);
+            $before = (array) $entry;
+            DB::table('calendar_waitlist_entries')->where('id', $entry->id)->update(['status' => 'fulfilled', 'closed_at' => $now, 'updated_at' => $now]);
+            $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entry->id)->first();
+            $this->event($membership, (string) $entry->id, 'lesson_offer_accepted', $before, [...$after, 'offer_id' => $offerId, 'training_session_id' => $created['id']], $request);
+
+            return ['expired' => false, 'offer' => ['id' => $offerId, 'status' => 'accepted'], 'entry' => $after, 'training_session' => $created];
+        });
+        if ($result['expired']) {
+            return response()->json(['message' => 'Oferta wygasła i nie może zostać zaakceptowana.'], 409);
+        }
+
+        return response()->json($result, 201);
+    }
+
+    public function rejectCancelledLessonOffer(Request $request, string $offerId): JsonResponse
+    {
+        $membership = $this->membership($request);
+
+        return DB::transaction(function () use ($membership, $offerId, $request): JsonResponse {
+            $offer = DB::table('calendar_cancelled_lesson_offers')->where('organization_id', $membership['organization_id'])
+                ->where('id', $offerId)->lockForUpdate()->first();
+            if ($offer === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($offer->status !== 'offered') {
+                throw ResourceDomainException::conflict('Oferta nie jest już aktywna.');
+            }
+            $now = now();
+            $expired = $offer->expires_at <= $now;
+            DB::table('calendar_cancelled_lesson_offers')->where('id', $offerId)->update([
+                'status' => $expired ? 'expired' : 'rejected', 'responded_by_membership_id' => $membership['id'],
+                'responded_at' => $now, 'updated_at' => $now,
+            ]);
+            if (! $expired) {
+                $before = (array) DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $offer->waitlist_entry_id)->lockForUpdate()->first();
+                DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $offer->waitlist_entry_id)->where('status', 'waiting')
+                    ->update(['status' => 'cancelled', 'closed_at' => $now, 'updated_at' => $now]);
+                $after = (array) DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $offer->waitlist_entry_id)->first();
+                $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_rejected', $before, [...$after, 'offer_id' => $offerId], $request);
+            } else {
+                $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_expired', (array) $offer, ['status' => 'expired'], $request);
+            }
+
+            return response()->json(['id' => $offerId, 'status' => $expired ? 'expired' : 'rejected']);
+        });
+    }
+
     public function suggestions(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
@@ -389,6 +723,32 @@ final class CalendarWaitlistController
             $this->event($membership, $entryId, 'cancelled', $before, $after, $request);
 
             return response()->json($after);
+        });
+    }
+
+    /**
+     * Persist lazy expiry whenever the office reads the queue or cancelled-lesson candidates.
+     *
+     * @param  array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int}  $membership
+     */
+    private function expireCancelledLessonOffers(array $membership, Request $request): void
+    {
+        DB::transaction(function () use ($membership, $request): void {
+            $offers = DB::table('calendar_cancelled_lesson_offers')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('status', 'offered')
+                ->where('expires_at', '<=', now())
+                ->lockForUpdate()
+                ->get();
+            foreach ($offers as $offer) {
+                DB::table('calendar_cancelled_lesson_offers')->where('id', $offer->id)->update([
+                    'status' => 'expired',
+                    'responded_by_membership_id' => $membership['id'],
+                    'responded_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_expired', (array) $offer, ['status' => 'expired'], $request);
+            }
         });
     }
 

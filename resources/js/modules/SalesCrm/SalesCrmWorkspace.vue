@@ -2360,7 +2360,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Pokaż starsze zdarzenia ({{ Math.max(0, selected.activity_meta.total - (selected.activity?.length ?? 0)) }})
             </button>
           </section>
-          <template v-if="can('sales_lead_tasks.view')">
+          <section
+            v-if="can('sales_lead_tasks.view')"
+            aria-label="Zadania kontaktowe"
+          >
             <h3>
               Zadania kontaktowe
             </h3>
@@ -2522,7 +2525,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
                 </template>
               </li>
             </ul>
-          </template>
+          </section>
           <form
             v-if="can('sales_lead_tasks.manage') && eligible"
             class="sales-fields"
