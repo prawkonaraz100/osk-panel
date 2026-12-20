@@ -105,6 +105,7 @@ final class CalendarResourceUtilizationTest extends TestCase
             ->assertJsonPath('totals.vehicles.available_minutes', 60)
             ->assertJsonPath('totals.vehicles.eligible_minutes', 150)
             ->assertJsonPath('totals.vehicles.occupancy_percent', 60)
+            ->assertJsonPath('resources.vehicles.0.label', 'Toyota Yaris · UTL1001')
             ->assertJsonPath('resources.instructors.0.days.0.date', '2026-03-08')
             ->assertJsonPath('resources.instructors.0.days.0.available_minutes', 90);
 
