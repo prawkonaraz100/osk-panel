@@ -22,7 +22,6 @@ final class AtomicAuditOutbox
             'hold_code', 'anonymized',
         ],
         'resources.lifecycle.v1' => ['fields', 'state', 'document_type', 'membership_id', 'archived', 'has_login_account'],
-        'worktime.lifecycle.v1' => ['fields', 'state', 'version'],
     ];
 
     /**
