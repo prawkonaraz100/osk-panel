@@ -26,7 +26,7 @@ final class Stage5CalendarWorktimeMigrationPlan
 
     private const AUTHORITY_FILE = 'specs/database/calendar-worktime.yml';
 
-    private const AUTHORITY_BLOB = 'cb9bb60e6662aaacd3df9a58d22748f999efafc0';
+    private const AUTHORITY_BLOB = 'c65576358f7c96b70b623de3a4c9bdcfc33c2589';
 
     private const ROOT = 'database/migrations/stage5/calendar-worktime';
 
