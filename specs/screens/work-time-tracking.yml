@@ -1,0 +1,24 @@
+screen: work_time_tracking
+route: /czas-pracy
+purpose: operational employee time registration and weekly HR overview
+users:
+  employee:
+    permissions: [worktime.view.own]
+    capabilities: [start_work, start_break, end_break, stop_work, view_own_week]
+  hr_office:
+    permissions: [worktime.view.organization, worktime.manage]
+    capabilities: [view_organization_week, correct_submitted_interval, inspect_append_only_history]
+flows:
+  - start work interval
+  - start and end breaks
+  - stop work interval after closing active break
+  - review weekly net minutes and intervals
+  - HR corrects a submitted interval with mandatory reason and retains before/after history
+safety:
+  tenant_scope: mandatory
+  employee_scope: active_staff_membership_link_only
+  default_permissions: deny
+  automatic_permission_grants: false
+  payroll: out_of_scope
+  statutory_compliance_claim: false
+  external_notifications: false
