@@ -275,7 +275,7 @@ changed_scope:
     api_use_case: learner.booking_request.list/submit/withdraw + learner.booking_request.office_queue(status, counts, history)/approve/reject
     permission: dedicated learner session for learner-owned course requests; learner_booking_requests.review requires explicit organization scope grant and is excluded from automatic role-template grants
     ui: LearnerBookingWorkspace.vue and LearnerBookingRequestPanel.vue provide request states and office status filters, status counts, decision history and explicit approval confirmation
-    acceptance_test: LearnerBookingScopeCoreTest default-deny and tenant/session scope; learner-booking.spec.js covers learner request, office status counts/filter, immutable event history, explicit UI approval and learner receipt; remaining rejection/withdrawal and concurrency coverage remains in core booking gates
+    acceptance_test: LearnerBookingScopeCoreTest default-deny and tenant/session scope, learner withdrawal, office rejection with required reason, immutable terminal history, idempotency and concurrent approval/resource conflict coverage; learner-booking.spec.js covers learner request/withdrawal, office approval/rejection, status counts/filter, decision reason, immutable event history and learner receipts
     status: IN_PROGRESS
 
   - evidence: docs/244-learner-booking-office-approval.md
