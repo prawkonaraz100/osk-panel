@@ -1901,8 +1901,9 @@ function handleError(caught: unknown): void {
       @close="availabilityOpen = false"
     />
 
-    <div class="calendar-layout">
+    <div class="calendar-layout" :class="{ 'calendar-layout--single': view === 'utilization' }">
       <aside
+        v-if="view !== 'utilization'"
         class="calendar-sidebar"
         aria-label="Filtry kalendarza"
       >
@@ -2130,7 +2131,7 @@ function handleError(caught: unknown): void {
         data-testid="calendar-card"
       >
         <div class="calendar-toolbar">
-          <label class="calendar-student-filter">Kursant
+          <label v-if="view !== 'utilization'" class="calendar-student-filter">Kursant
             <select
               v-model="studentFilter"
               data-testid="calendar-student-filter"
@@ -2145,7 +2146,7 @@ function handleError(caught: unknown): void {
               </option>
             </select>
           </label>
-          <label class="calendar-search">Szukaj kursanta / zasobu
+          <label v-if="view !== 'utilization'" class="calendar-search">Szukaj kursanta / zasobu
             <input
               v-model="eventSearch"
               type="search"
@@ -2153,7 +2154,7 @@ function handleError(caught: unknown): void {
               data-testid="calendar-search"
             >
           </label>
-          <label class="calendar-status-filter">Status
+          <label v-if="view !== 'utilization'" class="calendar-status-filter">Status
             <select
               v-model="statusFilter"
               data-testid="calendar-status-filter"
@@ -2161,7 +2162,7 @@ function handleError(caught: unknown): void {
               <option value="all">Wszystkie</option><option value="planned">Zaplanowane</option><option value="completed">Zakończone</option><option value="cancelled">Anulowane</option>
             </select>
           </label>
-          <div class="period-nav">
+          <div v-if="view !== 'utilization'" class="period-nav">
             <button
               type="button"
               aria-label="Poprzedni okres"
@@ -2185,6 +2186,7 @@ function handleError(caught: unknown): void {
           </div>
 
           <h2
+            v-if="view !== 'utilization'"
             id="calendar-results-heading"
             class="period-label"
             tabindex="-1"
@@ -4197,6 +4199,8 @@ function handleError(caught: unknown): void {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+ .calendar-layout--single { grid-template-columns: minmax(0, 1fr); }
 
 .calendar-layout {
   display: grid;
