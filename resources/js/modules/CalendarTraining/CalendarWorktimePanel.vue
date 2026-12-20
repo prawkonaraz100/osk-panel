@@ -153,66 +153,267 @@ const summary = computed(() => result.value ? ({ ...result.value.summary, record
 onMounted(load)
 </script>
 
+
 <template>
-  <section class="worktime-panel" aria-labelledby="worktime-heading">
+  <section
+    class="worktime-panel"
+    aria-labelledby="worktime-heading"
+  >
     <header class="worktime-header">
-      <div><p class="eyebrow">Kalendarz · Personel</p><h2 id="worktime-heading">Czas pracy</h2><p>Operacyjne zestawienie zakończonych przedziałów pracy.</p></div>
+      <div>
+        <p class="eyebrow">
+          Kalendarz · Personel
+        </p>
+        <h2 id="worktime-heading">
+          Czas pracy
+        </h2>
+        <p>
+          Operacyjne zestawienie zakończonych przedziałów pracy.
+        </p>
+      </div>
       <div class="worktime-range">
-        <label>Od <input v-model="from" type="date" @change="load"></label>
-        <label>Do <input v-model="to" type="date" @change="load"></label>
-        <label>Pracownik ID <input v-model="staffId" type="text" placeholder="Wszystkie osoby"></label>
-        <button type="button" class="button" :disabled="loading" @click="load">Filtruj</button>
+        <label>
+          Od
+          <input
+            v-model="from"
+            type="date"
+            @change="load"
+          >
+        </label>
+        <label>
+          Do
+          <input
+            v-model="to"
+            type="date"
+            @change="load"
+          >
+        </label>
+        <label>
+          Pracownik ID
+          <input
+            v-model="staffId"
+            type="text"
+            placeholder="Wszystkie osoby"
+          >
+        </label>
+        <button
+          type="button"
+          class="button"
+          :disabled="loading"
+          @click="load"
+        >
+          Filtruj
+        </button>
       </div>
     </header>
 
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
+    <p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-if="notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
 
-    <div v-if="summary" class="worktime-summary">
-      <div><span>Czas całkowity</span><strong>{{ hours(summary.elapsed_minutes) }}</strong></div>
-      <div><span>Przerwy</span><strong>{{ hours(summary.break_minutes) }}</strong></div>
-      <div><span>Czas netto</span><strong>{{ hours(summary.net_minutes) }}</strong></div>
-      <div><span>Wpisy</span><strong>{{ summary.recorded_count }} aktywne · {{ summary.voided_count }} unieważnione</strong></div>
+    <div
+      v-if="summary"
+      class="worktime-summary"
+    >
+      <div>
+        <span>Czas całkowity</span>
+        <strong>{{ hours(summary.elapsed_minutes) }}</strong>
+      </div>
+      <div>
+        <span>Przerwy</span>
+        <strong>{{ hours(summary.break_minutes) }}</strong>
+      </div>
+      <div>
+        <span>Czas netto</span>
+        <strong>{{ hours(summary.net_minutes) }}</strong>
+      </div>
+      <div>
+        <span>Wpisy</span>
+        <strong>{{ summary.recorded_count }} aktywne · {{ summary.voided_count }} unieważnione</strong>
+      </div>
     </div>
 
-    <form v-if="canManage" class="worktime-entry-form" @submit.prevent="editing ? saveCorrection() : create()">
-      <h3>{{ editing ? 'Korekta wpisu' : 'Dodaj zakończony przedział pracy' }}</h3>
-      <label>Pracownik <select v-model="form.staff_profile_id" required :disabled="!!editing"><option value="" disabled>Wybierz pracownika</option><option v-for="person in staffOptions" :key="person.id" :value="person.id">{{ person.first_name }} {{ person.last_name }}</option></select></label>
-      <label>Od <input v-model="form.starts_at" type="datetime-local" required></label>
-      <label>Do <input v-model="form.ends_at" type="datetime-local" required></label>
-      <label>Przerwy (min) <input v-model.number="form.break_minutes" type="number" min="0" required></label>
-      <label v-if="editing">Powód korekty
-        <select v-model="correctionReason"><option value="operator_error">Błąd operatora</option><option value="source_document">Dokument źródłowy</option><option value="supervisor_review">Weryfikacja przełożonego</option></select>
+    <form
+      v-if="canManage"
+      class="worktime-entry-form"
+      @submit.prevent="editing ? saveCorrection() : create()"
+    >
+      <h3>
+        {{ editing ? 'Korekta wpisu' : 'Dodaj zakończony przedział pracy' }}
+      </h3>
+      <label>
+        Pracownik
+        <select
+          v-model="form.staff_profile_id"
+          required
+          :disabled="!!editing"
+        >
+          <option
+            value=""
+            disabled
+          >
+            Wybierz pracownika
+          </option>
+          <option
+            v-for="person in staffOptions"
+            :key="person.id"
+            :value="person.id"
+          >
+            {{ person.first_name }} {{ person.last_name }}
+          </option>
+        </select>
+      </label>
+      <label>
+        Od
+        <input
+          v-model="form.starts_at"
+          type="datetime-local"
+          required
+        >
+      </label>
+      <label>
+        Do
+        <input
+          v-model="form.ends_at"
+          type="datetime-local"
+          required
+        >
+      </label>
+      <label>
+        Przerwy (min)
+        <input
+          v-model.number="form.break_minutes"
+          type="number"
+          min="0"
+          required
+        >
+      </label>
+      <label v-if="editing">
+        Powód korekty
+        <select v-model="correctionReason">
+          <option value="operator_error">Błąd operatora</option>
+          <option value="source_document">Dokument źródłowy</option>
+          <option value="supervisor_review">Weryfikacja przełożonego</option>
+        </select>
       </label>
       <div class="worktime-actions">
-        <button class="button primary" type="submit" :disabled="saving">{{ editing ? 'Zapisz korektę' : 'Dodaj wpis' }}</button>
-        <button v-if="editing" class="button" type="button" @click="editing = null">Anuluj korektę</button>
+        <button
+          class="button primary"
+          type="submit"
+          :disabled="saving"
+        >
+          {{ editing ? 'Zapisz korektę' : 'Dodaj wpis' }}
+        </button>
+        <button
+          v-if="editing"
+          class="button"
+          type="button"
+          @click="editing = null"
+        >
+          Anuluj korektę
+        </button>
       </div>
     </form>
 
-    <div v-if="loading" role="status">Ładowanie ewidencji…</div>
+    <div
+      v-if="loading"
+      role="status"
+    >
+      Ładowanie ewidencji…
+    </div>
     <table v-else-if="result?.data.length">
-      <thead><tr><th>Pracownik</th><th>Od</th><th>Do</th><th>Przerwy</th><th>Netto</th><th>Status</th><th>Historia / akcje</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Pracownik</th>
+          <th>Od</th>
+          <th>Do</th>
+          <th>Przerwy</th>
+          <th>Netto</th>
+          <th>Status</th>
+          <th>Historia / akcje</th>
+        </tr>
+      </thead>
       <tbody>
-        <tr v-for="entry in result.data" :key="entry.id">
-          <td>{{ entry.staff_name }}</td><td>{{ format(entry.starts_at) }}</td><td>{{ format(entry.ends_at) }}</td>
-          <td>{{ hours(entry.break_minutes) }}</td><td>{{ hours(entry.net_minutes) }}</td><td>{{ entry.status }}</td>
+        <tr
+          v-for="entry in result.data"
+          :key="entry.id"
+        >
+          <td>{{ entry.staff_name }}</td>
+          <td>{{ format(entry.starts_at) }}</td>
+          <td>{{ format(entry.ends_at) }}</td>
+          <td>{{ hours(entry.break_minutes) }}</td>
+          <td>{{ hours(entry.net_minutes) }}</td>
+          <td>{{ entry.status }}</td>
           <td class="worktime-actions">
-            <button type="button" class="button" @click="showHistory(entry)">Historia</button>
-            <button v-if="canManage && entry.status === 'recorded'" type="button" class="button" @click="beginCorrection(entry)">Koryguj</button>
-            <button v-if="canManage && entry.status === 'recorded'" type="button" class="button" @click="voidEntry(entry)">Unieważnij</button>
+            <button
+              type="button"
+              class="button"
+              @click="showHistory(entry)"
+            >
+              Historia
+            </button>
+            <button
+              v-if="canManage && entry.status === 'recorded'"
+              type="button"
+              class="button"
+              @click="beginCorrection(entry)"
+            >
+              Koryguj
+            </button>
+            <button
+              v-if="canManage && entry.status === 'recorded'"
+              type="button"
+              class="button"
+              @click="voidEntry(entry)"
+            >
+              Unieważnij
+            </button>
           </td>
         </tr>
       </tbody>
     </table>
-    <p v-else-if="!loading">Brak wpisów w wybranym okresie.</p>
+    <p v-else-if="!loading">
+      Brak wpisów w wybranym okresie.
+    </p>
 
-    <section v-if="historyEntry" class="worktime-history">
+    <section
+      v-if="historyEntry"
+      class="worktime-history"
+    >
       <h3>Historia wpisu</h3>
-      <ol><li v-for="(event, index) in history" :key="index"><strong>{{ event.action }}</strong> · {{ format(event.created_at) }} <span v-if="event.reason_code">({{ event.reason_code }})</span><pre>{{ JSON.stringify({ before: event.before, after: event.after }, null, 2) }}</pre></li></ol>
-      <button type="button" class="button" @click="historyEntry = null">Zamknij historię</button>
+      <ol>
+        <li
+          v-for="(event, index) in history"
+          :key="index"
+        >
+          <strong>{{ event.action }}</strong>
+          · {{ format(event.created_at) }}
+          <span v-if="event.reason_code">
+            ({{ event.reason_code }})
+          </span>
+          <pre>{{ JSON.stringify({ before: event.before, after: event.after }, null, 2) }}</pre>
+        </li>
+      </ol>
+      <button
+        type="button"
+        class="button"
+        @click="historyEntry = null"
+      >
+        Zamknij historię
+      </button>
     </section>
-    <p class="worktime-disclaimer">Zestawienie ma charakter operacyjny. Nie stanowi modułu płacowego ani deklaracji zgodności ustawowej.</p>
+    <p class="worktime-disclaimer">
+      Zestawienie ma charakter operacyjny. Nie stanowi modułu płacowego ani deklaracji zgodności ustawowej.
+    </p>
   </section>
 </template>
 
