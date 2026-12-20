@@ -63,7 +63,7 @@ final class WorkTimeEntryService
             'after' => $row->after_redacted_json === null ? null : json_decode((string) $row->after_redacted_json, true),
             'reason_code' => $row->reason === null ? null : (string) $row->reason,
             'created_at' => CarbonImmutable::parse((string) $row->created_at)->utc()->toIso8601String(),
-        ])->all()];
+        ])->values()->all()];
     }
 
     /**
