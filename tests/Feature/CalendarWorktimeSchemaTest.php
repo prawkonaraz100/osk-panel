@@ -116,7 +116,7 @@ final class CalendarWorktimeSchemaTest extends TestCase
     }
 
     /**
-     * @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      */
     private function insertEntry(
         array $actor,
