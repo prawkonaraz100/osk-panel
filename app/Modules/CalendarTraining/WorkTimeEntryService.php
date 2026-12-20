@@ -57,13 +57,13 @@ final class WorkTimeEntryService
                 'action', 'before_redacted_json', 'after_redacted_json', 'reason', 'created_at',
             ]);
 
-        return ['history' => $rows->map(static fn (object $row): array => [
+        return ['history' => array_values($rows->map(static fn (object $row): array => [
             'action' => (string) $row->action,
             'before' => $row->before_redacted_json === null ? null : json_decode((string) $row->before_redacted_json, true),
             'after' => $row->after_redacted_json === null ? null : json_decode((string) $row->after_redacted_json, true),
             'reason_code' => $row->reason === null ? null : (string) $row->reason,
             'created_at' => CarbonImmutable::parse((string) $row->created_at)->utc()->toIso8601String(),
-        ])->values()->all()];
+        ])->all())];
     }
 
     /**
@@ -390,8 +390,8 @@ final class WorkTimeEntryService
             ->orderBy('l.staff_profile_id')
             ->pluck('l.staff_profile_id')
             ->map(static fn ($id): string => (string) $id)
-            ->values()
             ->all();
+        $staffIds = array_values($staffIds);
 
         return ['organization_id' => $organizationId, 'scope' => 'own', 'staff_profile_ids' => $staffIds];
     }
