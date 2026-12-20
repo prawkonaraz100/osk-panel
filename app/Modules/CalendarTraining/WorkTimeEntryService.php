@@ -35,6 +35,7 @@ final class WorkTimeEntryService
             $canView = false;
         }
         $canManage = in_array('organization', $this->authorizer->grantedScopes($membership['id'], 'worktime.manage'), true);
+
         return ['enabled' => true, 'can_view' => $canView, 'can_manage' => $canManage];
     }
 
