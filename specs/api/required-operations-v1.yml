@@ -85,6 +85,9 @@ operations:
     - { id: calendar.waitlist.list, method: GET, path: /calendar/waitlist }
     - { id: calendar.waitlist.create, method: POST, path: /calendar/waitlist }
     - { id: calendar.waitlist.cancelled_lesson_candidates, method: GET, path: '/calendar/waitlist/cancelled-lessons/{sessionId}/candidates' }
+    - { id: calendar.waitlist.cancelled_lesson_offer.create, method: POST, path: '/calendar/waitlist/cancelled-lessons/{sessionId}/offers' }
+    - { id: calendar.waitlist.cancelled_lesson_offer.accept, method: POST, path: '/calendar/waitlist/cancelled-lesson-offers/{offerId}/accept' }
+    - { id: calendar.waitlist.cancelled_lesson_offer.reject, method: POST, path: '/calendar/waitlist/cancelled-lesson-offers/{offerId}/reject' }
     - { id: calendar.waitlist.update, method: PUT, path: '/calendar/waitlist/{entryId}' }
     - { id: calendar.waitlist.suggestions, method: GET, path: '/calendar/waitlist/{entryId}/suggestions' }
     - { id: calendar.waitlist.offer, method: POST, path: '/calendar/waitlist/{entryId}/offer' }
