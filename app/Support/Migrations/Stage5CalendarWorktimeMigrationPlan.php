@@ -22,7 +22,7 @@ final class Stage5CalendarWorktimeMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-calendar-worktime-implementations.json';
 
-    private const REGISTRY_BLOB = '5b199a28698329d6b1f67c627f5938052883bf04';
+    private const REGISTRY_BLOB = 'cb309f528a46790a660fb2eb746d06134bab0956';
 
     private const AUTHORITY_FILE = 'specs/database/calendar-worktime.yml';
 
