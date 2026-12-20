@@ -29,9 +29,23 @@ if (preg_match('/\Abrowser-sales-crm-[a-f0-9]{12}@example\.test\z/', $email) !==
 // Browser runtime migrations are prepared once before Playwright workers start.
 // Do not run controlled migrations from parallel fixture processes: they contend
 // for the shared PostgreSQL migration lock and can leave the CRM grants unapplied.
-if (! DB::getSchemaBuilder()->hasTable('sales_leads')
-    || ! DB::getSchemaBuilder()->hasTable('sales_lead_contact_consents')) {
-    throw new RuntimeException('Sales CRM schema must be prepared by the browser runtime.');
+$requiredSalesTables = [
+    'sales_leads',
+    'sales_lead_tasks',
+    'sales_lead_lifecycle_events',
+    'sales_lead_contacts',
+    'sales_lead_contact_consents',
+    'sales_crm_privacy_policies',
+    'sales_lead_privacy_holds',
+    'sales_lead_privacy_hold_events',
+];
+foreach ($requiredSalesTables as $table) {
+    if (! DB::getSchemaBuilder()->hasTable($table)) {
+        throw new RuntimeException('Sales CRM controlled schema is incomplete; missing table '.$table.'.');
+    }
+}
+if (! DB::getSchemaBuilder()->hasColumn('sales_leads', 'anonymized_at')) {
+    throw new RuntimeException('Sales CRM controlled schema is incomplete; missing sales_leads.anonymized_at.');
 }
 $membership = DB::table('organization_memberships as m')
     ->join('auth_login_identifiers as i', 'i.user_id', '=', 'm.user_id')

@@ -10,7 +10,6 @@ use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
-use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use Aws\S3\S3Client;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
@@ -65,6 +64,10 @@ try {
     }
 
     FoundationSchema::ensureMigrated();
+
+    // Prepare the complete CRM schema once, before Playwright starts parallel workers.
+    // This executes leads -> contacts -> privacy in the declared controlled-plan order.
+    FoundationSchema::ensurePrivacyMigrated();
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
     // must precede FoundationSchema's explicit training candidate-key write;
@@ -160,19 +163,6 @@ try {
         }
     }
 
-    // CRM browser tests need the real controlled schema, only in this isolated database.
-    $salesPlan = app(Stage5SalesCrmLeadsMigrationPlan::class);
-    foreach (['preflight', 'expand', 'validate'] as $phase) {
-        if (Artisan::call('migration:stage5:sales-crm:controlled', [
-            '--plan' => $salesPlan->identity(),
-            '--execution' => $salesPlan->executionIdentity(),
-            '--phase' => $phase,
-            '--force' => true,
-        ]) !== 0) {
-            throw new RuntimeException('Browser sales CRM schema migration failed: '.Artisan::output());
-        }
-    }
-
     // The work-time ledger is an explicit Stage-5 extension. It is installed
     // only in this isolated browser database under its registered plan.
     $worktimePlan = app(Stage5CalendarWorktimeMigrationPlan::class);
@@ -199,6 +189,12 @@ try {
         'sales_leads' => Schema::hasTable('sales_leads'),
         'sales_lead_tasks' => Schema::hasTable('sales_lead_tasks'),
         'sales_lead_lifecycle_events' => Schema::hasTable('sales_lead_lifecycle_events'),
+        'sales_lead_contacts' => Schema::hasTable('sales_lead_contacts'),
+        'sales_lead_contact_consents' => Schema::hasTable('sales_lead_contact_consents'),
+        'sales_crm_privacy_policies' => Schema::hasTable('sales_crm_privacy_policies'),
+        'sales_lead_privacy_holds' => Schema::hasTable('sales_lead_privacy_holds'),
+        'sales_lead_privacy_hold_events' => Schema::hasTable('sales_lead_privacy_hold_events'),
+        'sales_leads.anonymized_at' => Schema::hasColumn('sales_leads', 'anonymized_at'),
         'group_training_sessions' => Schema::hasTable('group_training_sessions'),
         'group_training_session_participants' => Schema::hasTable('group_training_session_participants'),
         'group_training_attendance_events' => Schema::hasTable('group_training_attendance_events'),
