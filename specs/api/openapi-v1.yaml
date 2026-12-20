@@ -64,6 +64,7 @@ paths:
 
   /organization: { $ref: './paths/auth-organization.yaml#/paths/~1organization' }
   /organization/settings: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings' }
+  /organization/settings/sales-crm-access: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings~1sales-crm-access' }
   /owner-cockpit: { $ref: './paths/commerce-dashboard.yaml#/paths/~1owner-cockpit' }
   /organization/financial-report: { $ref: './paths/commerce-dashboard.yaml#/paths/~1organization~1financial-report' }
   /organization/accepted-terms: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1accepted-terms' }
