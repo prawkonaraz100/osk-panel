@@ -3050,6 +3050,7 @@ function handleError(caught: unknown): void {
                 <div class="weekly-dispatch-days">
                   <section v-for="day in weeklyDispatchDays" :key="day.key" class="weekly-dispatch-day">
                     <h4>{{ day.label }}</h4>
+                    <small class="weekly-dispatch-day-summary">{{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}</small>
                     <template v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)" :key="item.source_id">
                       <button type="button" class="weekly-dispatch-lesson" :aria-label="eventAccessibleLabel(item)" @click="openLesson(item)"><strong>{{ eventMeta(item) }}</strong><span>{{ eventLabel(item) }}</span></button>
                       <button v-if="item.status === 'planned'" type="button" class="dispatch-edit" @click="openLessonEditor(item)">Edytuj / przypisz</button>
@@ -3067,6 +3068,7 @@ function handleError(caught: unknown): void {
                 <div class="weekly-dispatch-days">
                   <section v-for="day in weeklyDispatchDays" :key="day.key" class="weekly-dispatch-day">
                     <h4>{{ day.label }}</h4>
+                    <small class="weekly-dispatch-day-summary">{{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}</small>
                     <template v-for="item in vehicle.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)" :key="item.source_id">
                       <button type="button" class="weekly-dispatch-lesson" :aria-label="eventAccessibleLabel(item)" @click="openLesson(item)"><strong>{{ eventMeta(item) }}</strong><span>{{ eventLabel(item) }}</span></button>
                       <button v-if="item.status === 'planned'" type="button" class="dispatch-edit" @click="openLessonEditor(item)">Edytuj / przypisz</button>
@@ -4968,7 +4970,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-resource { display:grid; gap:8px; padding:10px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; min-width:0; }
 .weekly-dispatch-days { display:grid; grid-template-columns:repeat(7,minmax(115px,1fr)); gap:5px; overflow-x:auto; overscroll-behavior-inline:contain; }
 .weekly-dispatch-day { min-width:115px; padding:7px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; }
-.weekly-dispatch-day h4 { margin:0 0 7px; font-size:12px; }
+.weekly-dispatch-day h4 { margin:0 0 4px; font-size:12px; }
+.weekly-dispatch-day-summary { display:block; min-height:28px; margin-bottom:6px; color:#64748b; font-size:10px; line-height:1.35; }
 .weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
 .weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
