@@ -13,7 +13,7 @@ if (process.env.OSK_BROWSER_E2E === '1') {
 
 export default defineConfig({
   testDir: './specs',
-  fullyParallel: false,
+  fullyParallel: true,
   workers: 2,
   retries: 0,
   forbidOnly: true,
