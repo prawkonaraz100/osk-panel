@@ -274,7 +274,7 @@ final class DashboardNotificationCoreTest extends TestCase
             ->assertOk()->assertJsonPath('schedule_changed', true);
         $this->withSession(['auth_session_id' => $other['session_id']])
             ->getJson('/api/v1/notifications/preferences')->assertOk()
-            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true, 'schedule_changed' => false]);
     }
 
     private function sourceEvent(string $organizationId, string $eventType): string
