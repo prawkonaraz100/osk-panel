@@ -785,3 +785,13 @@ changed_scope:
     boundary: read-only projection; no booking, reservation, resource claim, save blocking or inferred availability guarantee; backend preflight remains authoritative
     acceptance_test: resources-calendar.spec.js verifies OSK-local working interval and absence rendering in weekly dispatch and opens the existing editor with the exact instructor selected
     status: IMPLEMENTED
+
+  - evidence: docs/508-calendar-instructor-week-copy.md + resources/js/modules/CalendarTraining/CalendarInstructorWeekCopyPanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Feature/CalendarDrivingLessonCoreTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator copies planned practical lessons for an instructor from a selected OSK-local week to the immediately following week with per-lesson preview and explicit conflict skip decisions
+    domain_data: existing training_sessions, course_enrollments, students, instructors, vehicles, locations, instructor absences and organization timezone; no new persistence
+    api_use_case: existing calendar events GET, driving-lesson preflight POST and idempotent bulk-copy POST
+    permission: existing training_sessions.create and tenant scoped canonical TrainingSessionService; default-deny; no new grants
+    ui: source Monday and instructor selection, seven-day source range, next-week target, per-item student/vehicle/local time/conflict preview, explicit skip checkbox for every conflict, explicit save of remaining clear lessons
+    boundary: preview creates no sessions or claims; selected batch is atomic; backend rechecks course/resource/document/tenant rules; maximum 50; no automatic booking or partial write
+    acceptance_test: PostgreSQL feature test validates selected bulk batch persistence and claims; Chromium covers conflict preview, default no-skip, explicit skip, one selected write, unchanged source week
+    status: IMPLEMENTED
