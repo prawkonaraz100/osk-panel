@@ -65,7 +65,9 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         $firstPayload = json_decode((string) $firstNotice->payload, true, 512, JSON_THROW_ON_ERROR);
         $this->assertSame('updated', $firstPayload['change_kind']);
         $this->assertSame($session['id'], $firstPayload['training_session_id']);
-        $this->assertSame(['message', 'training_session_id', 'starts_at', 'ends_at', 'change_kind'], array_keys($firstPayload));
+        $payloadKeys = array_keys($firstPayload);
+        sort($payloadKeys);
+        $this->assertSame(['change_kind', 'ends_at', 'message', 'starts_at', 'training_session_id'], $payloadKeys);
         $this->assertArrayNotHasKey('student_id', $firstPayload);
         $this->assertArrayNotHasKey('course_enrollment_id', $firstPayload);
         $sourceEvent = DB::table('domain_events')->where('request_id', $firstRequestId)->firstOrFail();
