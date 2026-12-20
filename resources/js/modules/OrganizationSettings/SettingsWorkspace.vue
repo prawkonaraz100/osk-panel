@@ -703,8 +703,14 @@ onMounted(loadNotificationPreferences)
 
         <section class="settings-card settings-booking-card">
           <header class="settings-card-head">
-            <div><span>Personel</span><h2>Ewidencja czasu pracy</h2></div>
-            <span class="status-pill" :class="worktimeSetting.effective_enabled ? 'success' : 'muted'">
+            <div>
+              <span>Personel</span>
+              <h2>Ewidencja czasu pracy</h2>
+            </div>
+            <span
+              class="status-pill"
+              :class="worktimeSetting.effective_enabled ? 'success' : 'muted'"
+            >
               {{ worktimeSetting.effective_enabled ? 'Włączona' : 'Wyłączona' }}
             </span>
           </header>
@@ -712,12 +718,27 @@ onMounted(loadNotificationPreferences)
             Operacyjny rejestr zakończonych przedziałów pracy, przerw, tygodniowych sum i korekt z historią audytową.
             Nie jest modułem płacowym ani deklaracją zgodności ustawowej.
           </p>
-          <p v-if="!worktimeSetting.global_enabled" class="muted-copy" role="status">
+          <p
+            v-if="!worktimeSetting.global_enabled"
+            class="muted-copy"
+            role="status"
+          >
             Globalny wyłącznik jest wyłączony. Włączenie funkcji dla szkoły nie aktywuje jej bez globalnej zgody.
           </p>
-          <p v-if="worktimeSettingError" class="muted-copy" role="alert">{{ worktimeSettingError }}</p>
-          <button class="button" :class="worktimeSetting.enabled ? 'ghost' : 'primary'" type="button"
-            :disabled="saving" @click="updateWorktimeSetting">
+          <p
+            v-if="worktimeSettingError"
+            class="muted-copy"
+            role="alert"
+          >
+            {{ worktimeSettingError }}
+          </p>
+          <button
+            class="button"
+            :class="worktimeSetting.enabled ? 'ghost' : 'primary'"
+            type="button"
+            :disabled="saving"
+            @click="updateWorktimeSetting"
+          >
             {{ saving ? 'Zapisywanie…' : (worktimeSetting.enabled ? 'Wyłącz ewidencję czasu pracy' : 'Włącz ewidencję czasu pracy') }}
           </button>
         </section>
