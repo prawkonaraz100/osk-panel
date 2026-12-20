@@ -26,6 +26,7 @@ final class CalendarWorktimeSettingsController
             throw ValidationException::withMessages(['If-Match' => ['A current organization settings ETag is required.']]);
         }
         $requestId = $request->attributes->get('request_id');
+
         return response()->json($this->settings->update(
             $this->sessionId($request), (bool) $input['enabled'], (int) $matches[1],
             is_string($requestId) && Str::isUuid($requestId) ? $requestId : (string) Str::uuid7(),
@@ -38,6 +39,7 @@ final class CalendarWorktimeSettingsController
         if (! is_string($sessionId) || $sessionId === '') {
             throw new AuthenticationException('Authenticated application session required.');
         }
+
         return $sessionId;
     }
 }
