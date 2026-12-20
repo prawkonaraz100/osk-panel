@@ -1329,13 +1329,19 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
   const canvas = event.currentTarget
   if (!(canvas instanceof HTMLElement)) return
 
+  // Prefer the slot that actually received the native drop. Geometry-based
+  // selection remains a fallback for drops on the canvas between slot buttons.
+  const eventTarget = event.target
+  const hitSlot = eventTarget instanceof Element
+    ? eventTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
   const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
-  const targetRow = rows.reduce<HTMLElement | null>((nearest, row) => {
+  const targetRow = hitSlot?.closest<HTMLElement>('.day-timeline-row') ?? rows.reduce<HTMLElement | null>((nearest, row) => {
     const distance = Math.abs(row.getBoundingClientRect().top + 15 - event.clientY)
     if (!nearest) return row
     return distance < Math.abs(nearest.getBoundingClientRect().top + 15 - event.clientY) ? row : nearest
   }, null)
-  const targetSlot = targetRow?.querySelector<HTMLButtonElement>('.day-timeline-slot')
+  const targetSlot = hitSlot ?? targetRow?.querySelector<HTMLButtonElement>('.day-timeline-slot')
   const time = targetSlot?.dataset.time
 
   if (!targetSlot || targetSlot.disabled || !time) return
