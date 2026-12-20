@@ -1,0 +1,13 @@
+module: SalesCrmOrganizationAccess
+core_traceability_modules:
+  - sales_crm
+  - organization_settings
+changed_scope:
+  - evidence: docs/499-crm-explicit-organization-access.md
+    requirement: Sales CRM remains disabled by default per organization; only an authorized organization settings manager can explicitly enable or disable it; all Sales CRM API routes and Owner Cockpit sales aggregates are gated; membership permissions remain unchanged and default-deny
+    domain_data: organization_feature_access(organization_id, feature_code=sales_crm, enabled, version)
+    api_use_case: GET and PUT /api/v1/organization/settings/sales-crm-access
+    permission: organization.settings.manage
+    ui: resources/js/modules/OrganizationSettings/SettingsWorkspace.vue
+    acceptance_test: tests/Feature/SalesCrmOrganizationAccessTest.php and tests/Browser/specs/sales-crm.spec.js
+    status: IMPLEMENTED

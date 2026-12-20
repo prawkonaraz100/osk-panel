@@ -22,7 +22,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
 
     public function test_retention_is_disabled_without_an_explicit_organization_policy_and_policy_is_versioned(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.privacy.manage', ['organization']);
         $service = app(SalesLeadPrivacyService::class);
 
@@ -49,7 +49,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
 
     public function test_marketing_consent_is_absent_by_default_and_grant_and_withdrawal_are_append_only(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.consent.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -79,8 +79,8 @@ final class SalesCrmPrivacyCoreTest extends TestCase
 
     public function test_privacy_hold_projection_is_tenant_scoped_and_exposes_audited_release_history(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.privacy.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -117,7 +117,7 @@ final class SalesCrmPrivacyCoreTest extends TestCase
 
     public function test_archive_restore_and_retention_anonymization_preserve_evidence_and_never_touch_student_documents(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach ([
             'sales_leads.create', 'sales_leads.view', 'sales_leads.archive',
             'sales_leads.privacy.manage', 'sales_leads.consent.manage',

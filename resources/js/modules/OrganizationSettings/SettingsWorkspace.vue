@@ -41,6 +41,8 @@ type SettingsProjection = {
   accepted_terms: AcceptedTerm[]
 }
 
+type SalesCrmAccess = { enabled: boolean; version: number; can_manage: boolean }
+
 type SettingsForm = {
   first_name: string
   last_name: string
@@ -141,6 +143,8 @@ const acceptedTerms = ref<AcceptedTerm[]>([])
 const learnerBooking = ref<LearnerBookingSettings>({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, mode: 'office_approval', max_upcoming_bookings: 4, minimum_booking_notice_hours: 12, cancellation_cutoff_hours: 24, reschedule_cutoff_hours: 24 })
 const worktimeSetting = ref({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, version: 0 })
 const worktimeSettingError = ref('')
+const salesCrmAccess = ref<SalesCrmAccess | null>(null)
+const salesCrmAccessError = ref('')
 const form = ref<SettingsForm>(emptyForm())
 const loadedForm = ref<SettingsForm>(emptyForm())
 
@@ -209,10 +213,53 @@ async function loadSettings(): Promise<void> {
     applyProjection(response.data)
     await loadFinanceReminders()
     await loadWorktimeSetting()
+    await loadSalesCrmAccess()
   } catch (cause) {
     error.value = describeError(cause)
   } finally {
     loading.value = false
+  }
+}
+
+async function loadSalesCrmAccess(): Promise<void> {
+  salesCrmAccessError.value = ''
+  salesCrmAccess.value = null
+  try {
+    salesCrmAccess.value = (await api<SalesCrmAccess>('/api/v1/organization/settings/sales-crm-access')).data
+  } catch (cause) {
+    if (!(cause instanceof ApiError && [401, 403, 404].includes(cause.status))) {
+      salesCrmAccessError.value = describeError(cause)
+    }
+  }
+}
+
+async function updateSalesCrmAccess(): Promise<void> {
+  const current = salesCrmAccess.value
+  if (!current || saving.value || !current.can_manage) return
+  const enabled = !current.enabled
+  const confirmation = enabled
+    ? 'Jawnie dopuścić Sales CRM dla tej szkoły? To nie nadaje uprawnień pracownikom. Każdy grant pozostaje osobną decyzją w panelu pracownika.'
+    : 'Wyłączyć Sales CRM dla tej szkoły? Wszystkie trasy CRM natychmiast odmówią dostępu, a indywidualne granty pozostaną zapisane.'
+  if (!window.confirm(confirmation)) return
+
+  saving.value = true
+  salesCrmAccessError.value = ''
+  try {
+    const response = await api<SalesCrmAccess>('/api/v1/organization/settings/sales-crm-access', {
+      method: 'PUT',
+      idempotent: true,
+      headers: { 'If-Match': `"v${current.version}"` },
+      body: JSON.stringify({ enabled }),
+    })
+    salesCrmAccess.value = response.data
+    notice.value = enabled
+      ? 'Sales CRM został jawnie dopuszczony dla tej szkoły. Uprawnienia pracowników nie zostały zmienione.'
+      : 'Sales CRM został wyłączony dla tej szkoły. Uprawnienia pracowników nie zostały zmienione.'
+  } catch (cause) {
+    salesCrmAccessError.value = describeError(cause)
+    await loadSalesCrmAccess()
+  } finally {
+    saving.value = false
   }
 }
 
@@ -740,6 +787,45 @@ onMounted(loadNotificationPreferences)
             @click="updateWorktimeSetting"
           >
             {{ saving ? 'Zapisywanie…' : (worktimeSetting.enabled ? 'Wyłącz ewidencję czasu pracy' : 'Włącz ewidencję czasu pracy') }}
+          </button>
+        </section>
+
+        <section
+          v-if="salesCrmAccess"
+          class="settings-card settings-booking-card"
+          aria-label="Dostęp do Sales CRM"
+        >
+          <header class="settings-card-head">
+            <div>
+              <span>Sprzedaż</span>
+              <h2>Dostęp do Sales CRM</h2>
+            </div>
+            <span
+              class="status-pill"
+              :class="salesCrmAccess.enabled ? 'success' : 'muted'"
+            >
+              {{ salesCrmAccess.enabled ? 'Dopuszczony' : 'Wyłączony' }}
+            </span>
+          </header>
+          <p class="settings-explanation">
+            CRM jest domyślnie wyłączony dla każdej szkoły. Jawne dopuszczenie tej organizacji nie nadaje żadnych uprawnień użytkownikom.
+            Właściciel lub administrator nadal nadaje i odbiera każdą zgodę osobno w ustawieniach konta pracownika.
+          </p>
+          <p
+            v-if="salesCrmAccessError"
+            class="muted-copy"
+            role="alert"
+          >
+            {{ salesCrmAccessError }}
+          </p>
+          <button
+            class="button"
+            :class="salesCrmAccess.enabled ? 'ghost' : 'primary'"
+            type="button"
+            :disabled="saving || !salesCrmAccess.can_manage"
+            @click="updateSalesCrmAccess"
+          >
+            {{ saving ? 'Zapisywanie…' : (salesCrmAccess.enabled ? 'Wyłącz Sales CRM dla tej szkoły' : 'Jawnie dopuść Sales CRM dla tej szkoły') }}
           </button>
         </section>
 

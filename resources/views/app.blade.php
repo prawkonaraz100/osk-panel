@@ -32,6 +32,7 @@
     @php
         $officeContext = null;
         $salesPermissions = [];
+        $salesCrmEnabled = false;
         $financePermissions = [];
         $coursePermissions = [];
         $ownerCockpitVisible = false;
@@ -42,9 +43,16 @@
                 if (request()->is('/', 'raporty-finansowe', 'raporty/wlasciciela', 'sprzedaz', 'kursanci', 'kursanci/*')) {
                     $officeContext = $authorizer::officeContext($membership);
                 }
-                foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.create', 'training_sessions.create', 'locations.view'] as $permission) {
-                    if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
-                        $salesPermissions[] = $permission;
+                $salesCrmEnabled = \Illuminate\Support\Facades\DB::table('organization_feature_access')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('feature_code', 'sales_crm')
+                    ->where('enabled', true)
+                    ->exists();
+                if ($salesCrmEnabled) {
+                    foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'students.create', 'students.view', 'students.edit', 'courses.create', 'training_sessions.create', 'locations.view'] as $permission) {
+                        if (in_array('organization', $authorizer->grantedScopes($membership['id'], $permission), true)) {
+                            $salesPermissions[] = $permission;
+                        }
                     }
                 }
                 foreach (['courses.edit'] as $permission) {
@@ -70,6 +78,7 @@
     @if ($officeContext !== null)
         <meta name="office-context" content="{{ $officeContext }}">
     @endif
+    <meta name="sales-crm-enabled" content="{{ $salesCrmEnabled ? 'true' : 'false' }}">
     <meta name="sales-permissions" content="{{ implode(',', $salesPermissions) }}">
     <meta name="course-permissions" content="{{ implode(',', $coursePermissions) }}">
     <meta name="owner-cockpit-visible" content="{{ $ownerCockpitVisible ? 'true' : 'false' }}">

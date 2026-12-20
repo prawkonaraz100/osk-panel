@@ -1,0 +1,26 @@
+module: sales_crm_organization_access
+scope: explicit_per_organization_feature_access
+table: organization_feature_access
+feature_code: sales_crm
+default: disabled_when_no_row
+columns:
+  organization_id: uuid references organizations.id on delete cascade
+  feature_code: varchar(64), constrained to sales_crm
+  enabled: boolean not null default false
+  version: integer not null default 1, minimum 1
+  created_at: timestamptz
+  updated_at: timestamptz
+primary_key: [organization_id, feature_code]
+migration:
+  plan: database/migration-plan/stage5-sales-crm-access-plan.json
+  registry: database/migration-plan/stage5-sales-crm-access-implementations.json
+  command: migration:stage5:sales-crm-access:controlled
+  phases: [preflight, expand, validate]
+  restart_classification: manual_review
+  safe_down: false
+security:
+  no_default_rows: true
+  missing_row_means_disabled: true
+  no_membership_grants: true
+  audit_actor_is_recorded_in_atomic_audit_outbox: true
+  tenant_isolation: organization_id

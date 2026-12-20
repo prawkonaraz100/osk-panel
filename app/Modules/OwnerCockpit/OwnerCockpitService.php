@@ -47,7 +47,10 @@ final class OwnerCockpitService
         return DB::transaction(function () use ($sessionId, $organizationId, $from, $to, $timezone, $start, $end, $previousFrom, $previousTo, $onlyDomain): array {
             DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $asOf = CarbonImmutable::now('UTC');
-            $salesAllowed = ($onlyDomain === null || $onlyDomain === 'sales') && $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
+            $salesFeatureEnabled = DB::table('organization_feature_access')->where('organization_id', $organizationId)
+                ->where('feature_code', 'sales_crm')->where('enabled', true)->exists();
+            $salesAllowed = $salesFeatureEnabled && ($onlyDomain === null || $onlyDomain === 'sales')
+                && $this->allowed($sessionId, $organizationId, ['sales_leads.view', 'sales_lead_tasks.view']);
             $financeAllowed = ($onlyDomain === null || $onlyDomain === 'finance') && $this->allowed($sessionId, $organizationId, ['student_finance.view', 'organization_expenses.view']);
             $capacityAllowed = ($onlyDomain === null || $onlyDomain === 'capacity') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.capacity.view']);
             $trainingOutcomesAllowed = ($onlyDomain === null || $onlyDomain === 'training_outcomes') && $this->allowed($sessionId, $organizationId, ['owner_cockpit.training_outcomes.view']);

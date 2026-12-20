@@ -8,6 +8,7 @@ use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmAccessMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
@@ -139,6 +140,7 @@ final class FoundationSchema
         'auth_login_identifiers',
         'organization_contact_addresses',
         'organization_settings',
+        'organization_feature_access',
         'data_scopes',
         'permissions',
         'users',
@@ -262,6 +264,7 @@ final class FoundationSchema
         // insert-only while current policy pointers are safely reconciled.
         app(FoundationReferenceCatalogSeeder::class)->run();
         app(ResourceReferenceCatalogSeeder::class)->run();
+        self::ensureSalesCrmAccessMigrated();
     }
 
     public static function ensureGroupTheoryMigrated(): void
@@ -463,6 +466,38 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureSalesCrmAccessMigrated(): void
+    {
+        self::ensurePrivacyMigrated();
+        $plan = app(Stage5SalesCrmAccessMigrationPlan::class);
+        $plan->validate();
+        $appliedMigrations = Schema::hasTable('migrations')
+            ? DB::table('migrations')->pluck('migration')->all()
+            : [];
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $plan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! in_array($step['migration_name'], $appliedMigrations, true),
+            );
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:sales-crm-access:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 Sales CRM access controlled migration failed: '.Artisan::output());
+            }
+            $appliedMigrations = DB::table('migrations')->pluck('migration')->all();
+        }
+    }
+
     public static function reset(): void
     {
         self::ensureMigrated();
@@ -492,6 +527,24 @@ final class FoundationSchema
     }
 
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
+    public static function actorWithSalesCrm(bool $owner = true): array
+    {
+        if (! Schema::hasTable('organization_feature_access')) {
+            if (! Schema::hasTable('organizations')) {
+                self::ensureMigrated();
+            } else {
+                self::ensureSalesCrmAccessMigrated();
+            }
+        }
+        $actor = self::actor($owner);
+        DB::table('organization_feature_access')->updateOrInsert(
+            ['organization_id' => $actor['organization_id'], 'feature_code' => 'sales_crm'],
+            ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
+        );
+
+        return $actor;
+    }
+
     public static function actor(bool $owner = true): array
     {
         $org = (string) Str::uuid7();

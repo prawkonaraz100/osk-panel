@@ -35,8 +35,8 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
 
     public function test_funnel_counts_distinct_historical_stages_and_osk_local_cohorts(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'sales_leads.create', 'sales_leads.transition'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -116,8 +116,8 @@ final class SalesCrmFunnelAnalyticsTest extends TestCase
 
     public function test_funnel_excludes_archived_and_foreign_organization_leads(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $user) {
             foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_leads.create'] as $permission) {
                 FoundationSchema::grant($user['membership_id'], $permission, ['organization']);

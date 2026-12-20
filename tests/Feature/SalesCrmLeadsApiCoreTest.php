@@ -45,8 +45,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     public function test_contacts_are_versioned_idempotent_append_only_and_scoped(): void
     {
         FoundationSchema::ensureContactsMigrated();
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $user) {
             foreach (['sales_leads.create', 'sales_leads.edit', 'sales_leads.view'] as $permission) {
                 FoundationSchema::grant($user['membership_id'], $permission, ['organization']);
@@ -101,7 +101,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_person_search_narrows_stably_without_per_row_queries(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'students.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -153,7 +153,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_office_search_and_follow_up_segments_after_conversion(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $id = $actor['membership_id'];
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.edit', 'students.view', 'courses.create', 'courses.view', 'training_sessions.view', 'training_sessions.create', 'exams.view', 'formal_documents.view'] as $permission) {
             FoundationSchema::grant($id, $permission, ['organization']);
@@ -218,7 +218,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_private_exam_views_are_hidden_during_revocation_and_survive_other_edits(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $session = ['auth_session_id' => $actor['session_id']];
         $path = '/api/v1/private-views/students';
         $this->withSession($session)->getJson('/api/v1/private-views/unknown')->assertNotFound();
@@ -244,8 +244,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_private_views_isolate_memberships_validate_filters_and_recheck_permissions(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         $member = FoundationSchema::member($actor['organization_id']);
         $session = ['auth_session_id' => $actor['session_id']];
         $path = '/api/v1/private-views/queue';
@@ -282,8 +282,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_create_list_detail_and_update_are_tenant_scoped_audited_and_versioned(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
             FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
@@ -329,8 +329,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_list_can_filter_by_source_code_case_insensitively_and_remains_tenant_scoped(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $member) {
             FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
             FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
@@ -365,8 +365,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_list_filters_by_preferred_contact_channel_without_cross_tenant_leaks(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $member) {
             FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
             FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
@@ -409,8 +409,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_list_filters_requested_driving_category_and_updates_it_without_cross_tenant_leaks(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $member) {
             FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
             FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
@@ -469,8 +469,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_list_filters_creation_dates_inclusively_and_remains_tenant_scoped(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $member) {
             FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
             FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
@@ -515,8 +515,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_list_distinguishes_overdue_and_upcoming_follow_ups_without_leaking_tenants(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach ([$actor, $other] as $member) {
             FoundationSchema::grant($member['membership_id'], 'sales_leads.view', ['organization']);
             FoundationSchema::grant($member['membership_id'], 'sales_leads.create', ['organization']);
@@ -558,7 +558,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_update_rejects_stale_version_and_create_requires_a_contact_channel(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -587,7 +587,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_sales_http_local_datetime_inputs_are_resolved_by_the_active_organization_timezone(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -634,7 +634,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_created_date_filters_use_osk_calendar_day_boundaries_across_dst(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
         foreach (['sales_leads.view', 'sales_leads.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -666,8 +666,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_contact_queue_merges_same_instant_only_and_applies_scope_before_pagination(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         $colleague = FoundationSchema::member($actor['organization_id']);
         foreach ([$actor, $other] as $user) {
             foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_leads.transition', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
@@ -724,7 +724,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
     public function test_contact_queue_today_and_overdue_use_the_school_clock(): void
     {
         $this->travelTo(new \DateTimeImmutable('2030-10-27T00:30:00Z'), function (): void {
-            $actor = FoundationSchema::actor();
+            $actor = FoundationSchema::actorWithSalesCrm();
             foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view'] as $permission) {
                 FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
             }
@@ -783,7 +783,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
         foreach ($cases as $case) {
             $this->travelTo(new \DateTimeImmutable($case['now']), function () use ($case): void {
-                $actor = FoundationSchema::actor();
+                $actor = FoundationSchema::actorWithSalesCrm();
                 foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
                     FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
                 }
@@ -844,7 +844,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_assignment_and_follow_up_tasks_are_permission_gated_tenant_scoped_and_audited(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $assigneeId = FoundationSchema::member($actor['organization_id']);
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -884,7 +884,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_task_projection_requires_its_own_permission_and_task_mutations_reject_stale_versions(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $assigneeId = FoundationSchema::member($actor['organization_id']);
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -927,7 +927,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_closing_lead_rolls_back_status_and_existing_tasks_when_cancellation_evidence_fails(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -992,7 +992,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_and_task_assignment_reject_revoked_memberships_without_writes(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $revoked = FoundationSchema::member($actor['organization_id']);
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.assign', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -1035,7 +1035,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_complete_lead_transition_matrix_preserves_evidence_on_every_rejection(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition', 'sales_leads.convert', 'students.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -1141,7 +1141,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_creation_and_edits_are_visible_in_paged_immutable_history_without_contact_values_in_audit(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.edit'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -1215,7 +1215,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_lifecycle_transitions_require_valid_reasons_and_record_immutable_evidence(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.transition'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -1265,8 +1265,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_lifecycle_transitions_enforce_permissions_tenant_scope_and_state_graph(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
         FoundationSchema::grant($actor['membership_id'], 'sales_leads.create', ['organization']);
         FoundationSchema::grant($other['membership_id'], 'sales_leads.transition', ['organization']);
@@ -1309,7 +1309,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_withdrawn_lead_requires_reason_and_blocks_new_follow_up_tasks(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $assigneeId = FoundationSchema::member($actor['organization_id']);
         foreach (['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.transition', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -1389,7 +1389,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_office_access_matrix_in_existing_school_does_not_infer_crm_access_from_other_duties(): void
     {
-        $owner = FoundationSchema::actor();
+        $owner = FoundationSchema::actorWithSalesCrm();
         $sales = '/api/v1/sales/leads?q=Kowalska';
         $report = '/api/v1/sales/report';
         $this->withSession(['auth_session_id' => $owner['session_id']])->getJson($sales)->assertForbidden();
@@ -1429,7 +1429,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_new_sales_permissions_are_default_deny(): void
     {
-        $actor = FoundationSchema::actor(false);
+        $actor = FoundationSchema::actorWithSalesCrm(false);
 
         try {
             app(SalesLeadService::class)->list($actor['session_id'], 1, 25, null, [], null, null, null, 'desc');
@@ -1441,7 +1441,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_conversion_rolls_back_student_and_events_on_audit_or_outbox_failure(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -1489,8 +1489,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_duplicate_lookup_scopes_contacts_and_rechecks_candidates_before_linking(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         $session = $actor['session_id'];
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create', 'students.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
@@ -1586,8 +1586,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_two_staff_converting_the_same_lead_concurrently_create_one_student(): void
     {
-        $first = FoundationSchema::actor(false);
-        $second = FoundationSchema::actor(false);
+        $first = FoundationSchema::actorWithSalesCrm(false);
+        $second = FoundationSchema::actorWithSalesCrm(false);
         $org = $first['organization_id'];
         DB::table('organization_memberships')->where('id', $second['membership_id'])->update(['organization_id' => $org]);
         foreach ([$first, $second] as $staff) {
@@ -1673,8 +1673,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_sales_http_isolates_schools_even_after_session_membership_changes(): void
     {
-        $first = FoundationSchema::actor();
-        $second = FoundationSchema::actor();
+        $first = FoundationSchema::actorWithSalesCrm();
+        $second = FoundationSchema::actorWithSalesCrm();
         $alternate = (string) Str::uuid7();
         DB::table('organization_memberships')->insert([
             'id' => $alternate, 'organization_id' => $second['organization_id'], 'user_id' => $first['user_id'],
@@ -1793,7 +1793,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_office_context_is_a_precondition_and_never_grants_access(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         $session = ['auth_session_id' => $actor['session_id']];
         $membership = DB::table('organization_memberships')->where('id', $actor['membership_id']);
         $headers = static fn (): array => ['X-Office-Context' => TenantAuthorizer::officeContext(
@@ -1815,7 +1815,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership(): void
     {
-        $actor = FoundationSchema::actor(false);
+        $actor = FoundationSchema::actorWithSalesCrm(false);
         $member = $actor['membership_id'];
         $session = ['auth_session_id' => $actor['session_id']];
         $view = 'sales_leads.view';
@@ -1905,7 +1905,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_http_create_and_convert_retries_require_current_permissions_and_do_not_repeat_writes(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.assign', 'sales_leads.view', 'sales_leads.convert', 'students.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -1967,8 +1967,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_conversion_is_explicit_atomic_and_tenant_scoped(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.view', 'students.create', 'students.view', 'students.edit'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
             FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
@@ -2083,8 +2083,8 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_sales_report_counts_only_current_tenant_and_requires_both_read_permissions(): void
     {
-        $actor = FoundationSchema::actor();
-        $other = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
         $service = app(SalesLeadService::class);
         $report = app(SalesReportService::class);
         foreach ([$actor, $other] as $tenant) {
@@ -2158,7 +2158,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_lead_transition_task_creation_and_archive_roll_back_when_audit_or_outbox_fails(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach ([
             'sales_leads.create',
             'sales_leads.view',
@@ -2264,7 +2264,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_conversion_rolls_back_student_and_idempotency_record_when_audit_or_outbox_fails(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.convert', 'students.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -2355,7 +2355,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
 
     public function test_sales_report_excludes_archived_leads_and_uses_exclusive_overdue_boundary_across_warsaw_dst(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach ([
             'sales_leads.create',
             'sales_leads.view',

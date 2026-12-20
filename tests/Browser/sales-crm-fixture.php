@@ -30,6 +30,7 @@ if (preg_match('/\Abrowser-sales-crm-[a-f0-9]{12}@example\.test\z/', $email) !==
 // Do not run controlled migrations from parallel fixture processes: they contend
 // for the shared PostgreSQL migration lock and can leave the CRM grants unapplied.
 $requiredSalesTables = [
+    'organization_feature_access',
     'sales_leads',
     'sales_lead_tasks',
     'sales_lead_lifecycle_events',
@@ -73,6 +74,10 @@ if (str_starts_with((string) ($argv[2] ?? ''), 'set-timezone=')) {
     $argumentOffset = 3;
 }
 DB::transaction(function () use ($membership, $withStudentAttention): void {
+    DB::table('organization_feature_access')->updateOrInsert(
+        ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
+        ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
+    );
     $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'training_sessions.create', 'courses.create'];
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
@@ -104,6 +109,14 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
         ->count('p.permission_code');
     if ($granted !== count($permissions)) {
         throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
+    }
+    $featureEnabled = DB::table('organization_feature_access')
+        ->where('organization_id', (string) $membership->organization_id)
+        ->where('feature_code', 'sales_crm')
+        ->where('enabled', true)
+        ->exists();
+    if (! $featureEnabled) {
+        throw new RuntimeException('Sales CRM fixture did not explicitly enable the synthetic organization feature.');
     }
     // Re-running a timestamp-only fixture must not revoke an authenticated browser session.
     if ($existingGrants !== count($permissions)) {

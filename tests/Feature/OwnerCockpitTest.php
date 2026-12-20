@@ -42,7 +42,7 @@ final class OwnerCockpitTest extends TestCase
 
     public function test_owner_cockpit_uses_equal_adjacent_local_periods_and_independent_domain_permissions(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_leads.create', 'sales_leads.transition'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
@@ -57,7 +57,7 @@ final class OwnerCockpitTest extends TestCase
             $leadService->transition($actor['session_id'], $lead['id'], 'contacted', null, (string) Str::uuid7(), '"v1"');
             $leadService->transition($actor['session_id'], $lead['id'], 'qualified', null, (string) Str::uuid7(), '"v2"');
 
-            $foreign = FoundationSchema::actor();
+            $foreign = FoundationSchema::actorWithSalesCrm();
             foreach (['sales_leads.view', 'sales_lead_tasks.view', 'sales_leads.create'] as $permission) {
                 FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
             }
@@ -101,7 +101,7 @@ final class OwnerCockpitTest extends TestCase
 
     public function test_a22_2_capacity_is_default_deny_clipped_and_excludes_cancelled_slots(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         FoundationSchema::grant($actor['membership_id'], 'staff.create', ['organization']);
         FoundationSchema::grant($actor['membership_id'], 'owner_cockpit.capacity.view', ['organization']);
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
@@ -124,7 +124,7 @@ final class OwnerCockpitTest extends TestCase
             ]);
         }
 
-        $foreign = FoundationSchema::actor();
+        $foreign = FoundationSchema::actorWithSalesCrm();
         FoundationSchema::grant($foreign['membership_id'], 'staff.create', ['organization']);
         $foreignInstructor = app(StaffService::class)->create($foreign['session_id'], [
             'email' => 'foreign.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
@@ -169,7 +169,7 @@ final class OwnerCockpitTest extends TestCase
 
     public function test_a22_3_receivables_are_historically_reconstructed_and_independently_default_deny(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         foreach ([
             'students.view', 'students.create',
             'student_finance.create_charge', 'student_finance.cancel_charge',
@@ -226,7 +226,7 @@ final class OwnerCockpitTest extends TestCase
             $finance->reversePayment($actor['session_id'], $student['id'], $paymentBeforeCutoff['id'], 'Odwrócenie po dacie raportu', (string) Str::uuid7());
             $finance->cancelCharge($actor['session_id'], $student['id'], $dueToday['id'], 'Anulowanie po dacie raportu', (string) Str::uuid7());
 
-            $foreign = FoundationSchema::actor();
+            $foreign = FoundationSchema::actorWithSalesCrm();
             foreach (['students.view', 'students.create', 'student_finance.create_charge'] as $permission) {
                 FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
             }
@@ -283,7 +283,7 @@ final class OwnerCockpitTest extends TestCase
 
     public function test_default_period_is_derived_from_the_organization_timezone(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Pacific/Auckland']);
         Carbon::setTestNow('2027-01-01T10:30:00Z');
         CarbonImmutable::setTestNow('2027-01-01T10:30:00Z');
@@ -302,7 +302,7 @@ final class OwnerCockpitTest extends TestCase
 
     public function test_a23_2_formal_document_freshness_is_aggregate_only_default_deny_and_read_only(): void
     {
-        $actor = FoundationSchema::actor();
+        $actor = FoundationSchema::actorWithSalesCrm();
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
 
         self::assertNull(app(OwnerCockpitService::class)->report($actor['session_id'], '2027-03-28', '2027-03-28')['formal_document_freshness']);

@@ -43,6 +43,19 @@ sections:
       - billing_data
     important_model_rule: company_address_is_not_a_training_location
 
+  - id: sales_crm_access
+    label: Dostęp do Sales CRM
+    visible_when: organization.settings.manage
+    default: disabled
+    activation: explicit_owner_or_authorized_admin_confirmation
+    effect: gates_all_sales_crm_routes_and_owner_cockpit_sales_domain_for_this_organization
+    permission_grants: unchanged_and_individually_managed_per_membership
+    revocation: immediate_for_subsequent_requests
+    audit: atomic_organization_event_and_outbox
+    concurrency: organization_feature_access.version
+    idempotency: required
+    no_automatic_activation: true
+
   - id: pkk_api_data
     label: Dane API PKK
     integration_optional: true

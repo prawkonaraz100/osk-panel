@@ -59,6 +59,10 @@ operations:
       type: security_capability
       requirement: only_local_allowlisted_application_paths_after_password_or_social_auth
 
+  organization_feature_access:
+    - { id: organization.sales_crm_access.get, method: GET, path: /organization/settings/sales-crm-access }
+    - { id: organization.sales_crm_access.update, method: PUT, path: /organization/settings/sales-crm-access }
+
   dashboard:
     - { id: owner_cockpit.get, method: GET, path: /owner-cockpit, sources: [docs/383-crm-owner-cockpit-a22.md, specs/screens/owner-cockpit.yml] }
     - { id: dashboard.get, method: GET, path: /dashboard, sources: [docs/74-main-dashboard.md, specs/screens/main-dashboard.yml] }
@@ -495,13 +499,13 @@ operations:
 
 coverage_status:
   stage3_contract_gate: PASS
-  frozen_at: 2026-12-19
+  frozen_at: 2026-12-20
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 280
-  unique_openapi_path_method_operations_required: 266
+  http_requirement_rows: 282
+  unique_openapi_path_method_operations_required: 268
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 268
+  direct_and_shared_http_requirements_with_operationId_mapping: 270
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
