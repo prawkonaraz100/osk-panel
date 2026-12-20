@@ -111,10 +111,11 @@ final class WorkTimeEntriesSchema
             }
         }
 
-        $constraints = array_map(
-            static fn (object $row): string => (string) $row->conname,
-            DB::select("SELECT conname FROM pg_constraint WHERE conrelid = 'work_time_entries'::regclass"),
-        );
+        $constraints = DB::table('pg_constraint')
+            ->whereRaw("conrelid = 'work_time_entries'::regclass")
+            ->pluck('conname')
+            ->map(static fn ($name): string => (string) $name)
+            ->all();
         foreach ([
             'work_time_entries_org_staff_fk',
             'work_time_entries_org_created_by_fk',
