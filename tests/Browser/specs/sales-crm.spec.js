@@ -2084,7 +2084,7 @@ test('office records contact, completes a task and opens the converted student p
 
   // Complete the operator workflow: the preview/handoff itself did not write,
   // but an explicit calendar save creates one planned practical session.
-  await quickPlanner.getByRole('button', { name: 'Zamknij' }).click()
+  await quickPlanner.getByLabel('Zamknij').click()
   await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const nextLessonDialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
   await nextLessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
