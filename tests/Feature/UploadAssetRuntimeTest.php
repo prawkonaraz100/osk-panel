@@ -8,8 +8,8 @@ use Database\Seeders\FormalTrainingDocumentTemplateSeeder;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -75,12 +75,12 @@ final class UploadAssetRuntimeTest extends TestCase
             [
                 'uri' => 'api/v1/uploads/{uploadId}/complete',
                 'methods' => ['POST'],
-                'action' => \\App\\Modules\\UploadsAssets\\UploadAssetController::class.'@complete',
+                'action' => \App\Modules\UploadsAssets\UploadAssetController::class.'@complete',
             ],
             [
                 'uri' => 'api/v1/uploads/presign',
                 'methods' => ['POST'],
-                'action' => \\App\\Modules\\UploadsAssets\\UploadAssetController::class.'@presign',
+                'action' => \App\Modules\UploadsAssets\UploadAssetController::class.'@presign',
             ],
         ], $routes);
     }
