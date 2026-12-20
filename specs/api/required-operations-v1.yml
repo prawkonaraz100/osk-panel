@@ -26,6 +26,14 @@ rules:
   confirmed_screen_capability_may_not_be_removed_because_aggregate_is_shorter: true
 
 operations:
+  work_time:
+    - { id: worktime.entry.start, method: POST, path: /work-time/entries }
+    - { id: worktime.break.start, method: POST, path: '/work-time/entries/{entryId}/breaks' }
+    - { id: worktime.break.end, method: POST, path: '/work-time/entries/{entryId}/breaks/end' }
+    - { id: worktime.entry.stop, method: POST, path: '/work-time/entries/{entryId}/stop' }
+    - { id: worktime.weekly.summary, method: GET, path: /work-time/weekly }
+    - { id: worktime.entry.correct, method: PATCH, path: '/work-time/entries/{entryId}/correction' }
+    - { id: worktime.entry.history, method: GET, path: '/work-time/entries/{entryId}/history' }
   learner_booking:
     - { id: availability.publication.inspect, method: GET, path: '/availability-slots/{slotId}/learner-publication' }
     - { id: availability.publication.preview, method: GET, path: '/availability-slots/{slotId}/learner-publication/preview' }
