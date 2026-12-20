@@ -3691,11 +3691,10 @@ test('daily dispatch board drag and drop prepares resource assignment and saves 
   expect(await vehicleSaved.json()).toMatchObject({ id: lesson.id, vehicle_id: fixture.vehicle.id, version: 2 })
   await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
   expect((await calendarRefresh).status()).toBe(200)
-  await expect(sourceCard).toBeVisible()
-  await editor.getByLabel('Zamknij').click()
-
   const sourceLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + fixture.instructor.id + '"]')
   const sourceCard = sourceLane.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + lesson.id + '"]')
+  await expect(sourceCard).toBeVisible()
+  await editor.getByLabel('Zamknij').click()
   const targetInstructorLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + secondInstructor.id + '"]')
   await expect(sourceCard).toBeVisible()
   await expect(targetInstructorLane).toBeVisible()
