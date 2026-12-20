@@ -1314,6 +1314,16 @@ function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): v
   openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
 }
 
+function dropVehicleLessonAtPosition(event: DragEvent, vehicleId: string): void {
+  const target = event.target
+  const day = target instanceof Element
+    ? target.closest<HTMLElement>('.instructor-week-day')
+    : null
+  const date = day?.dataset.workDate
+  if (!date) return
+  dropVehicleLesson(event, date, vehicleId)
+}
+
 function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): void {
   event.preventDefault()
   const id = event.dataTransfer?.getData('application/x-osk-training-session')
@@ -3423,6 +3433,8 @@ function handleError(caught: unknown): void {
             class="instructor-week-column"
             data-testid="vehicle-week-column"
             :data-vehicle-id="vehicle.id"
+            @dragover.prevent="allowLessonDrop"
+            @drop.capture="dropVehicleLessonAtPosition($event, vehicle.id)"
           >
             <header class="instructor-week-heading">
               <strong>{{ vehicle.make }} {{ vehicle.model }}</strong>
@@ -3446,9 +3458,9 @@ function handleError(caught: unknown): void {
               :key="day.key"
               class="instructor-week-day"
               :class="{ today: day.today }"
+              :data-work-date="day.key"
               @dragenter.prevent
               @dragover.prevent="allowLessonDrop"
-              @drop="dropVehicleLesson($event, day.key, vehicle.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
