@@ -792,8 +792,7 @@ final class TrainingSessionService
         string $reason,
         string $requestId,
         bool $notifyScheduleChange = false,
-    ): array
-    {
+    ): array {
         $reason = trim($reason);
         if ($reason === '') {
             throw ResourceDomainException::rule('Cancellation reason is required.');
