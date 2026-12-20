@@ -96,7 +96,7 @@ final class CalendarWorktimeSchemaTest extends TestCase
     }
 
     /**
-     * @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
+     * @param  array{organization_id:string,user_id:string,membership_id:string,session_id:string}  $actor
      * @return array<string,mixed>
      */
     private function createInstructor(array $actor, string $firstName, string $lastName): array
