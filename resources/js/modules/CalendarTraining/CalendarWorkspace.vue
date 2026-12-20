@@ -2337,7 +2337,7 @@ function handleError(caught: unknown): void {
           :organization-timezone="organizationTimezone"
           :locations="activeLocations"
         />
-        <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'"
+        <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'" />
 
         <template v-if="!loading && !error && view === 'month'">
           <div class="weekday-row">
