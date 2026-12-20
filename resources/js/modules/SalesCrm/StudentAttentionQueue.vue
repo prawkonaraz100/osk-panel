@@ -14,6 +14,9 @@ type AttentionItem = {
   training_stage: string
   started_at: string
   no_credited_training_minutes: boolean
+  upcoming_practical_count: number
+  no_upcoming_practical_lesson: boolean
+  unfinished_past_practical_count: number
   document_issues: DocumentIssue[]
   documents_check_unavailable: boolean
 }
@@ -32,7 +35,7 @@ type Result = { data: AttentionItem[]; meta: Meta }
 const items = ref<AttentionItem[]>([])
 const meta = ref<Meta | null>(null)
 const page = ref(1)
-const filter = ref<'all' | 'no_progress' | 'documents'>('all')
+const filter = ref<'all' | 'no_progress' | 'documents' | 'needs_schedule' | 'unfinished_sessions'>('all')
 const loading = ref(false)
 const denied = ref(false)
 const error = ref('')
@@ -96,7 +99,7 @@ watch([page, filter], refresh)
           Sprawy kursantów wymagające działania
         </h2>
         <p>
-          Aktywne kursy bez zaliczonych godzin oraz dokumenty brakujące lub wymagające odświeżenia.
+          Braki w szkoleniu praktycznym, zaliczonych godzinach i dokumentach — dla aktywnych kursów.
         </p>
       </div>
       <button
@@ -133,6 +136,20 @@ watch([page, filter], refresh)
         @click="changeFilter('documents')"
       >
         Dokumenty do przygotowania
+      </button>
+      <button
+        type="button"
+        :aria-pressed="filter === 'needs_schedule'"
+        @click="changeFilter('needs_schedule')"
+      >
+        Brak następnej jazdy
+      </button>
+      <button
+        type="button"
+        :aria-pressed="filter === 'unfinished_sessions'"
+        @click="changeFilter('unfinished_sessions')"
+      >
+        Niezakończone jazdy
       </button>
     </div>
     <p
@@ -172,6 +189,18 @@ watch([page, filter], refresh)
             class="attention-reason"
           >
             Brak zaliczonych godzin szkolenia
+          </span>
+          <span
+            v-if="item.no_upcoming_practical_lesson"
+            class="attention-reason"
+          >
+            Brak zaplanowanej kolejnej jazdy praktycznej
+          </span>
+          <span
+            v-if="item.unfinished_past_practical_count > 0"
+            class="attention-reason"
+          >
+            Niezakończone jazdy z przeszłości: {{ item.unfinished_past_practical_count }}
           </span>
           <span
             v-for="issue in item.document_issues"
