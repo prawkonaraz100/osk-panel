@@ -5786,6 +5786,7 @@ test('calendar resource utilization compares instructor and vehicle recorded-slo
 
   await page.getByTestId('calendar-resource-utilization-view-button').click()
   const panel = page.getByTestId('calendar-resource-utilization')
+  await expect(panel.getByTestId('resource-utilization-summary')).toBeVisible()
   await panel.getByLabel('Od').fill('2026-09-15')
   await panel.getByLabel('Do').fill('2026-09-15')
   const reportResponse = responseFor(page, '/api/v1/calendar/resource-utilization')
