@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Modules\CalendarTraining\CalendarWorktimeService;
+use App\Modules\CalendarTraining\WorkTimeEntryService;
 use App\Modules\CalendarTraining\CalendarWorktimeSettingsService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Database\QueryException;
@@ -23,7 +23,7 @@ final class CalendarWorktimeCoreTest extends TestCase
     public function test_weekly_worktime_is_tenant_scoped_and_summarizes_elapsed_break_and_net_minutes(): void
     {
         $actor = $this->worktimeActor();
-        $service = app(CalendarWorktimeService::class);
+        $service = app(WorkTimeEntryService::class);
         $start = now()->subHours(4);
         $end = now()->subHours(2);
         $entry = $service->create($actor['session_id'], [
@@ -38,10 +38,10 @@ final class CalendarWorktimeCoreTest extends TestCase
         $this->assertSame(100, $entry['net_minutes']);
 
         $range = ['from' => now()->subDays(2)->toIso8601String(), 'to' => now()->addDay()->toIso8601String()];
-        $result = $service->list($actor['session_id'], $range);
+        $result = $service->index($actor['session_id'], date('Y-m-d', strtotime('-2 days')), date('Y-m-d', strtotime('+1 day')));
         $this->assertSame(100, $result['summary']['net_minutes']);
-        $this->assertSame(1, $result['summary']['recorded_count']);
-        $this->assertSame($actor['staff_id'], $result['entries'][0]['staff_profile_id']);
+        $this->assertSame(1, count(array_filter($result['data'], static fn (array $row): bool => $row['status'] === 'recorded')));
+        $this->assertSame($actor['staff_id'], $result['data'][0]['staff_profile_id']);
     }
 
     public function test_correction_requires_expected_version_and_void_is_terminal_with_append_only_audit_history(): void
@@ -55,19 +55,19 @@ final class CalendarWorktimeCoreTest extends TestCase
             'break_minutes' => 10,
         ], (string) Str::uuid7());
 
-        $corrected = $service->correct($actor['session_id'], $entry['id'], [
+        $corrected = $service->update($actor['session_id'], $entry['id'], 1, [
             'starts_at' => now()->subHours(4)->toIso8601String(),
             'ends_at' => now()->subHours(2)->toIso8601String(),
             'break_minutes' => 15,
-        ], 1, (string) Str::uuid7(), 'source_document');
+        ], (string) Str::uuid7(), 'source_document');
         $this->assertSame(2, $corrected['version']);
 
         try {
-            $service->correct($actor['session_id'], $entry['id'], [
+            $service->update($actor['session_id'], $entry['id'], 1, [
                 'starts_at' => now()->subHours(4)->toIso8601String(),
                 'ends_at' => now()->subHours(2)->toIso8601String(),
                 'break_minutes' => 15,
-            ], 1, (string) Str::uuid7(), 'operator_error');
+            ], (string) Str::uuid7(), 'operator_error');
             $this->fail('Stale versions must conflict.');
         } catch (ResourceDomainException $exception) {
             $this->assertSame(409, $exception->httpStatus);
@@ -80,11 +80,11 @@ final class CalendarWorktimeCoreTest extends TestCase
         $this->assertSame(['worktime.entry.created', 'worktime.entry.updated', 'worktime.entry.voided'], array_column($history['history'], 'action'));
 
         $this->expectException(ResourceDomainException::class);
-        $service->correct($actor['session_id'], $entry['id'], [
+        $service->update($actor['session_id'], $entry['id'], 3, [
             'starts_at' => now()->subHours(4)->toIso8601String(),
             'ends_at' => now()->subHours(2)->toIso8601String(),
             'break_minutes' => 15,
-        ], 3, (string) Str::uuid7(), 'operator_error');
+        ], (string) Str::uuid7(), 'operator_error');
     }
 
     public function test_database_rejects_overlapping_recorded_intervals_for_the_same_staff_profile(): void
