@@ -883,6 +883,24 @@ paths:
         '200': { description: Calendar event completed; domain-specific training effects remain in training use case }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/resource-utilization/access:
+    get:
+      tags: [Calendar]
+      operationId: calendarResourceUtilizationAccess
+      x-requirement-id: calendar.resource_utilization.access
+      x-permission: calendar.resource_utilization.view
+      responses:
+        '200':
+          description: Explicit capability check; false when the dedicated default-deny grant or calendar visibility is absent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [can_view]
+                properties:
+                  can_view: { type: boolean }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /calendar/resource-utilization:
     get:
       tags: [Calendar]
