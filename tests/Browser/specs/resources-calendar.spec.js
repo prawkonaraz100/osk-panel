@@ -6189,7 +6189,7 @@ test('office previews and copies a vehicle week with an explicit skip for a conf
   const copied = targetWeek.filter(item => item.name === 'Tydzień pojazdu — czwartek')
   expect(copied).toHaveLength(1)
   expect(copied[0].course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
-  expect(copied[0].instructor_id).toBe(fixture.vehicle.id)
+  expect(copied[0].instructor_id).toBe(fixture.instructor.id)
   expect(copied[0].vehicle_id).toBe(fixture.vehicle.id)
   expect(copied[0].status).toBe('planned')
   expect(copied[0].version).toBe(1)
