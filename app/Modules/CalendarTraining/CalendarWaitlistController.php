@@ -724,7 +724,6 @@ final class CalendarWaitlistController
         });
     }
 
-
     /** Persist lazy expiry whenever the office reads the queue or cancelled-lesson candidates. */
     private function expireCancelledLessonOffers(array $membership, Request $request): void
     {
