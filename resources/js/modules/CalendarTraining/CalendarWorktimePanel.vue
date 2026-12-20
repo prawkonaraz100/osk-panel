@@ -191,7 +191,7 @@ onMounted(load)
     </form>
 
     <div v-if="loading" role="status">Ładowanie ewidencji…</div>
-    <table v-else-if="result?.entries.length">
+    <table v-else-if="result?.data.length">
       <thead><tr><th>Pracownik</th><th>Od</th><th>Do</th><th>Przerwy</th><th>Netto</th><th>Status</th><th>Historia / akcje</th></tr></thead>
       <tbody>
         <tr v-for="entry in result.data" :key="entry.id">
@@ -200,7 +200,7 @@ onMounted(load)
           <td class="worktime-actions">
             <button type="button" class="button" @click="showHistory(entry)">Historia</button>
             <button v-if="canManage && entry.status === 'recorded'" type="button" class="button" @click="beginCorrection(entry)">Koryguj</button>
-            <button v-if="result?.can_manage && entry.status === 'recorded'" type="button" class="button" @click="voidEntry(entry)">Unieważnij</button>
+            <button v-if="canManage && entry.status === 'recorded'" type="button" class="button" @click="voidEntry(entry)">Unieważnij</button>
           </td>
         </tr>
       </tbody>
