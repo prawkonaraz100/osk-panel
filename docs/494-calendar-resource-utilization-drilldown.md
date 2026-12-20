@@ -35,7 +35,7 @@ Etykieta metryki: **„Obłożenie zapisanych okien dostępności”**. To nie j
 
 - Odczyt używa istniejącego `AvailabilitySlotService::list` i `AvailabilityScopeAuthorizer`.
 - Wymagane są jednocześnie `calendar.resource_utilization.view` oraz istniejące `calendar.view`; drugi grant nadal ogranicza dane do zakresu organization / own / assigned-student / assigned-location.
-- `calendar.resource_utilization.view` jest osobnym uprawnieniem `organization_only`, default-deny. Nie należy do grupy `calendar` ani żadnego szablonu roli. Jest wykluczone z rejestracji właściciela; dostęp wymaga jawnego, audytowanego nadania przez istniejący ekran zarządzania uprawnieniami.
+- `calendar.resource_utilization.view` jest osobnym uprawnieniem `organization_only`, default-deny, w oddzielnej grupie `calendar_reporting`. Nie jest częścią grupy `calendar` ani jawnych zestawów OfficeAdmin/Instructor/Lecturer/HR/Accounting; Owner registration wyklucza je wprost. Każde późniejsze nadanie lub ponowne zastosowanie szablonu pozostaje jawną, audytowaną czynnością administratora.
 - Endpoint `/calendar/resource-utilization/access` zwraca `can_view`; UI nie pokazuje nowego widoku bez obu wymaganych uprawnień.
 - Nazwy instruktorów i pojazdów pochodzą z aktywnej organizacji i są pobierane wyłącznie dla zasobów widocznych w autoryzowanej projekcji slotów.
 - Odpowiedź nie zawiera identyfikatorów kursantów, nazwisk kursantów, identyfikatorów slotów, kursów, danych rezerwacji ani historii.
