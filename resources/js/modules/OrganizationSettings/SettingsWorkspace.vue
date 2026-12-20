@@ -495,6 +495,9 @@ onMounted(loadNotificationPreferences)
               >
               Zmiany terminów, przypisań i odwołań jazd (tylko w aplikacji)
             </label>
+            <p class="settings-help">
+              Preferencja jest domyślnie wyłączona; powiadomienia wymagają też włączenia globalnego przełącznika systemowego.
+            </p>
           </fieldset>
           <p
             v-if="preferenceError"
