@@ -3833,6 +3833,11 @@ test('A40 lesson editor opens with keyboard focus, traps Tab, closes on Escape a
   await expect(editor).toBeVisible()
   const startsAt = editor.getByLabel('Rozpoczęcie')
   await expect(startsAt).toBeFocused()
+  // The preflight request enables the final submit control asynchronously.
+  // Wait for the tab order to settle before asserting the focus-trap boundary.
+  const preflight = editor.getByTestId('reschedule-preflight')
+  await expect(preflight).toContainText('Brak wykrytych konfliktów dla wybranego terminu.')
+  await expect(editor.getByRole('button', { name: 'Zapisz zmianę' })).toBeEnabled()
 
   await page.keyboard.press('Shift+Tab')
   const close = editor.getByLabel('Zamknij')
