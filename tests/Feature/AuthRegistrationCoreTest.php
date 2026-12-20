@@ -114,7 +114,7 @@ final class AuthRegistrationCoreTest extends TestCase
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', $excludedGroupPermissions)->count());
         $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', $excludedGroupPermissions)->count());
         $this->assertSame(0, DB::table('membership_permissions')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view', 'calendar.resource_utilization.view'])->count());
-        $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view'])->count());
+        $this->assertSame(0, DB::table('membership_permission_scopes')->where('membership_id', $membershipId)->whereIn('permission_code', ['student_finance.view', 'organization_expenses.view', 'owner_cockpit.capacity.view', 'owner_cockpit.training_outcomes.view', 'owner_cockpit.receivables.view', 'calendar.resource_utilization.view'])->count());
         $permissionCount = count($expectedPermissions);
         $this->assertSame($permissionCount, DB::table('membership_permissions')->where('membership_id', $membershipId)->count());
         $this->assertSame($permissionCount, DB::table('membership_permissions')->where('membership_id', $membershipId)->where('granted', true)->count());
