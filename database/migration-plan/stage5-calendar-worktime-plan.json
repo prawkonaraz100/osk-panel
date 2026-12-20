@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "extension_id": "calendar_worktime_v1",
+  "source": {
+    "authority_path": "specs/database/calendar-worktime.yml",
+    "authority_git_blob": "cb9bb60e6662aaacd3df9a58d22748f999efafc0"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CAL-WORKTIME-ENTRIES",
+      "type": "tenant_tables",
+      "object_name": "work_time_entries",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}

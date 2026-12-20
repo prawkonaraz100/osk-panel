@@ -139,6 +139,8 @@ const version = ref(0)
 const email = ref('')
 const acceptedTerms = ref<AcceptedTerm[]>([])
 const learnerBooking = ref<LearnerBookingSettings>({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, mode: 'office_approval', max_upcoming_bookings: 4, minimum_booking_notice_hours: 12, cancellation_cutoff_hours: 24, reschedule_cutoff_hours: 24 })
+const worktimeSetting = ref({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, version: 0 })
+const worktimeSettingError = ref('')
 const form = ref<SettingsForm>(emptyForm())
 const loadedForm = ref<SettingsForm>(emptyForm())
 
@@ -206,10 +208,39 @@ async function loadSettings(): Promise<void> {
     const response = await api<SettingsProjection>('/api/v1/organization/settings')
     applyProjection(response.data)
     await loadFinanceReminders()
+    await loadWorktimeSetting()
   } catch (cause) {
     error.value = describeError(cause)
   } finally {
     loading.value = false
+  }
+}
+
+async function loadWorktimeSetting(): Promise<void> {
+  worktimeSettingError.value = ''
+  try {
+    worktimeSetting.value = (await api<typeof worktimeSetting.value>('/api/v1/organization/settings/calendar-worktime')).data
+  } catch (cause) {
+    worktimeSettingError.value = describeError(cause)
+  }
+}
+
+async function updateWorktimeSetting(): Promise<void> {
+  saving.value = true
+  worktimeSettingError.value = ''
+  try {
+    const nextEnabled = !worktimeSetting.value.enabled
+    worktimeSetting.value = (await api<typeof worktimeSetting.value>('/api/v1/organization/settings/calendar-worktime', {
+      method: 'PUT',
+      headers: { 'If-Match': `"v${worktimeSetting.value.version}"` },
+      body: JSON.stringify({ enabled: nextEnabled }),
+    })).data
+    notice.value = nextEnabled ? 'Ewidencja czasu pracy została włączona dla tej szkoły.' : 'Ewidencja czasu pracy została wyłączona dla tej szkoły.'
+  } catch (cause) {
+    worktimeSettingError.value = describeError(cause)
+    await loadWorktimeSetting()
+  } finally {
+    saving.value = false
   }
 }
 
@@ -668,6 +699,48 @@ onMounted(loadNotificationPreferences)
               Zapisz reguły rezerwacji
             </button>
           </div>
+        </section>
+
+        <section class="settings-card settings-booking-card">
+          <header class="settings-card-head">
+            <div>
+              <span>Personel</span>
+              <h2>Ewidencja czasu pracy</h2>
+            </div>
+            <span
+              class="status-pill"
+              :class="worktimeSetting.effective_enabled ? 'success' : 'muted'"
+            >
+              {{ worktimeSetting.effective_enabled ? 'Włączona' : 'Wyłączona' }}
+            </span>
+          </header>
+          <p class="settings-explanation">
+            Operacyjny rejestr zakończonych przedziałów pracy, przerw, tygodniowych sum i korekt z historią audytową.
+            Nie jest modułem płacowym ani deklaracją zgodności ustawowej.
+          </p>
+          <p
+            v-if="!worktimeSetting.global_enabled"
+            class="muted-copy"
+            role="status"
+          >
+            Globalny wyłącznik jest wyłączony. Włączenie funkcji dla szkoły nie aktywuje jej bez globalnej zgody.
+          </p>
+          <p
+            v-if="worktimeSettingError"
+            class="muted-copy"
+            role="alert"
+          >
+            {{ worktimeSettingError }}
+          </p>
+          <button
+            class="button"
+            :class="worktimeSetting.enabled ? 'ghost' : 'primary'"
+            type="button"
+            :disabled="saving || !worktimeSetting.can_manage"
+            @click="updateWorktimeSetting"
+          >
+            {{ saving ? 'Zapisywanie…' : (worktimeSetting.enabled ? 'Wyłącz ewidencję czasu pracy' : 'Włącz ewidencję czasu pracy') }}
+          </button>
         </section>
 
         <section class="settings-card">

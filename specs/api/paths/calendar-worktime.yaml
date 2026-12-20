@@ -1,0 +1,151 @@
+paths:
+  /calendar/worktime/access:
+    get:
+      tags: [Calendar]
+      operationId: calendarWorktimeAccess
+      x-requirement-id: calendar.worktime.access
+      x-permission: worktime.view.organization
+      x-permission-alternatives: [worktime.view.own]
+      responses:
+        '200': { description: Effective feature and own/organization work-time visibility }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/worktime:
+    get:
+      tags: [Calendar]
+      operationId: calendarWorktimeList
+      x-requirement-id: calendar.worktime.list
+      x-permission: worktime.view.organization
+      x-permission-alternatives: [worktime.view.own]
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: staff_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, recorded, voided], default: all }
+      responses:
+        '200': { description: Tenant-scoped work-time entries and elapsed, break and net summaries }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [Calendar]
+      operationId: calendarWorktimeCreate
+      x-requirement-id: calendar.worktime.create
+      x-permission: worktime.manage
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [staff_profile_id, starts_at, ends_at, break_minutes]
+              properties:
+                staff_profile_id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                break_minutes: { type: integer, minimum: 0 }
+      responses:
+        '201': { description: Completed work-time interval recorded and audited }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/worktime/{entryId}:
+    patch:
+      tags: [Calendar]
+      operationId: calendarWorktimeCorrect
+      x-requirement-id: calendar.worktime.correct
+      x-permission: worktime.manage
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [starts_at, ends_at, break_minutes, reason_code]
+              properties:
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                break_minutes: { type: integer, minimum: 0 }
+                reason_code: { type: string, enum: [operator_error, source_document, supervisor_review] }
+      responses:
+        '200': { description: Corrected interval with incremented version and audit history }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/worktime/{entryId}/void:
+    post:
+      tags: [Calendar]
+      operationId: calendarWorktimeVoid
+      x-requirement-id: calendar.worktime.void
+      x-permission: worktime.manage
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason_code]
+              properties:
+                reason_code: { type: string, enum: [duplicate, entered_in_error, source_invalid, supervisor_review] }
+      responses:
+        '200': { description: Terminally voided interval retained in history }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/worktime/{entryId}/history:
+    get:
+      tags: [Calendar]
+      operationId: calendarWorktimeHistory
+      x-requirement-id: calendar.worktime.history
+      x-permission: worktime.view.own or worktime.view.organization
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Immutable audit history for the work-time entry }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /organization/settings/calendar-worktime:
+    get:
+      tags: [Organization]
+      operationId: organizationCalendarWorktimeSettingsGet
+      x-requirement-id: organization.calendar_worktime.settings.get
+      x-permission: organization.view
+      responses:
+        '200': { description: Global and per-OSK feature activation state }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    put:
+      tags: [Organization]
+      operationId: organizationCalendarWorktimeSettingsUpdate
+      x-requirement-id: organization.calendar_worktime.settings.update
+      x-permission: organization.settings.manage
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200': { description: Updated per-OSK opt-in; global kill switch remains authoritative }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

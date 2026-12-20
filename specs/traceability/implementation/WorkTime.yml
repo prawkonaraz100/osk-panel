@@ -1,12 +1,12 @@
-module: WorkTime
+module: CalendarTraining
 core_traceability_modules:
   - employee_work_time
 changed_scope:
-  - evidence: docs/operational-work-time-tracking.md + specs/screens/work-time-tracking.yml + app/Modules/WorkTime/WorkTimeService.php + app/Modules/WorkTime/WorkTimeController.php + database/migrations/2026_12_20_000001_create_work_time_tracking.php + tests/Feature/WorkTimeTrackingCoreTest.php
-    requirement: employees record work intervals and breaks; HR/office reviews weekly net time, makes reasoned corrections and can inspect immutable correction history
-    domain_data: work_time_entries + work_time_breaks + work_time_correction_events
-    api_use_case: workTimeEntryStart/breakStart/breakEnd/EntryStop/WeeklySummary/EntryCorrect/EntryHistory
-    permission: worktime.view.own limited to active staff membership link; worktime.view.organization and worktime.manage require explicit organization scope
-    ui: /czas-pracy employee time clock and weekly summary; dashboard navigation entry point
-    acceptance_test: WorkTimeTrackingCoreTest verifies schema, immutable history trigger and default-deny own access without a staff link
+  - evidence: docs/operational-work-time-tracking.md + specs/screens/calendar-worktime.yml + app/Modules/CalendarTraining/WorkTimeEntryService.php + app/Modules/CalendarTraining/CalendarWorktimeController.php + database/migrations/stage5/calendar-worktime + tests/Feature/CalendarWorktimeCoreTest.php + tests/Feature/CalendarWorktimeSchemaTest.php
+    requirement: employees and authorized office manually record completed work intervals; HR/office reviews weekly gross, break and net minutes, makes reasoned corrections and can inspect immutable audit history
+    domain_data: work_time_entries
+    api_use_case: completed-entry list/create/update/void/history and weekly summaries
+    permission: existing worktime.view.own, worktime.view.organization and worktime.manage only; tenant scope and explicit grants; no automatic grants
+    ui: calendar worktime panel with own and organization views and staff/date filters
+    acceptance_test: CalendarWorktimeCoreTest and CalendarWorktimeSchemaTest verify feature gates, tenant scope, overlap constraints, versioned correction, void and audit behavior
     status: IMPLEMENTED

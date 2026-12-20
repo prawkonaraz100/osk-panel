@@ -12,6 +12,7 @@ import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
 import CalendarVehicleDayCopyPanel from './CalendarVehicleDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
+import CalendarWorktimePanel from './CalendarWorktimePanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
@@ -20,7 +21,7 @@ import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
@@ -121,6 +122,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
+const worktimeVisible = ref(false)
 const mobileInstructorId = ref('')
 const mobileVehicleId = ref('')
 const mobileDispatchResourceFocus = ref<'instructors' | 'vehicles'>('instructors')
@@ -817,8 +819,14 @@ async function loadCalendarContext(): Promise<boolean> {
 
 onMounted(async () => {
   if (!await loadCalendarContext()) return
+  try {
+    worktimeVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/worktime/access')).data.can_view
+  } catch {
+    worktimeVisible.value = false
+  }
   await loadReferences()
   applyInitialSelections()
+  if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
 
   if (query.get('action') === 'create') {
     openCreate()
@@ -849,7 +857,7 @@ async function loadReferences(): Promise<void> {
   referencesLoading.value = false
 }
 
-const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned']
+const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
 const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date']
 const initialCalendarStateApplied = ref(false)
@@ -2259,6 +2267,16 @@ function handleError(caught: unknown): void {
               Do przydzielenia ({{ unassignedLessonCount }})
             </button>
             <button
+              v-if="worktimeVisible"
+              type="button"
+              data-testid="calendar-worktime-view-button"
+              :class="{ active: view === 'worktime' }"
+              :aria-pressed="view === 'worktime'"
+              @click="switchView('worktime')"
+            >
+              Czas pracy
+            </button>
+            <button
               type="button"
               data-testid="calendar-student-view-button"
               :class="{ active: view === 'student' }"
@@ -2279,7 +2297,7 @@ function handleError(caught: unknown): void {
           Ładowanie kalendarza…
         </div>
         <div
-          v-if="!loading && eventsLoaded && !error && filteredEvents.length === 0"
+          v-if="!loading && view !== 'worktime' && eventsLoaded && !error && filteredEvents.length === 0"
           class="calendar-state calendar-empty"
           role="status"
           data-testid="calendar-empty-state"
@@ -2294,6 +2312,8 @@ function handleError(caught: unknown): void {
             Dodaj wydarzenie
           </button>
         </div>
+
+        <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'" />
 
         <template v-if="!loading && !error && view === 'month'">
           <div class="weekday-row">

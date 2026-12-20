@@ -49,6 +49,7 @@ final class ResourceReferenceCatalogSeeder extends Seeder
         'course.external_training.recognized', 'course.external_training.revoked',
         'training.session.created', 'training.session.updated', 'training.session.attendance_recorded',
         'training.session.completed', 'training.session.cancelled', 'training.hours.corrected',
+        'worktime.entry.created', 'worktime.entry.updated', 'worktime.entry.voided',
         'calendar.event.created', 'calendar.event.updated', 'calendar.event.completed', 'calendar.event.cancelled',
         'availability.slot.created', 'availability.slot.updated', 'availability.slot.booked', 'availability.slot.formalized', 'availability.slot.cancelled',
         'availability.learner_publication.published', 'availability.learner_publication.withdrawn',

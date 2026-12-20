@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "cd34356eead594e95ac7c04ce95f0888fb48a7fb",
+  "helper_git_blob": "5bcb9e92e5b82d66b8d889dd5682f8a61576718e",
+  "stage5_root": "database/migrations/stage5/calendar-worktime",
+  "implemented_steps": [
+    {
+      "node_id": "S5CAL-WORKTIME-ENTRIES",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/calendar-worktime/preflight/S5CAL-WORKTIME-ENTRIES/2026_12_20_000010_preflight_calendar_worktime.php",
+      "migration_name": "2026_12_20_000010_preflight_calendar_worktime",
+      "file_git_blob": "d548557665e88d25e464e9a5a097dd4d12b7b236",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CAL-WORKTIME-ENTRIES",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/calendar-worktime/expand/S5CAL-WORKTIME-ENTRIES/2026_12_20_000020_expand_calendar_worktime.php",
+      "migration_name": "2026_12_20_000020_expand_calendar_worktime",
+      "file_git_blob": "9c5d9d117269e9cbd5568fb72a984c03e5a66185",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CAL-WORKTIME-ENTRIES",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/calendar-worktime/validate/S5CAL-WORKTIME-ENTRIES/2026_12_20_000030_validate_calendar_worktime.php",
+      "migration_name": "2026_12_20_000030_validate_calendar_worktime",
+      "file_git_blob": "2cb20dfd29b3dea5fc441db2bcbaff042c663e6a",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}
