@@ -122,6 +122,7 @@ const saving = ref(false)
 const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
+const worktimeVisible = ref(false)
 const mobileInstructorId = ref('')
 const mobileVehicleId = ref('')
 const mobileDispatchResourceFocus = ref<'instructors' | 'vehicles'>('instructors')
@@ -818,6 +819,12 @@ async function loadCalendarContext(): Promise<boolean> {
 
 onMounted(async () => {
   if (!await loadCalendarContext()) return
+  try {
+    worktimeVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/worktime/access')).data.can_view
+  } catch {
+    worktimeVisible.value = false
+  }
+  if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
   await loadReferences()
   applyInitialSelections()
 
@@ -2260,6 +2267,7 @@ function handleError(caught: unknown): void {
               Do przydzielenia ({{ unassignedLessonCount }})
             </button>
             <button
+              v-if="worktimeVisible"
               type="button"
               data-testid="calendar-worktime-view-button"
               :class="{ active: view === 'worktime' }"
@@ -2305,7 +2313,7 @@ function handleError(caught: unknown): void {
           </button>
         </div>
 
-        <CalendarWorktimePanel v-if="!loading && !error && view === 'worktime'" />
+        <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'" />
 
         <template v-if="!loading && !error && view === 'month'">
           <div class="weekday-row">
