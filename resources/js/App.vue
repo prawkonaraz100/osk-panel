@@ -18,6 +18,7 @@ import ResourceWorkspace from './modules/ResourcesCore/ResourceWorkspace.vue'
 import StudentCourseWorkspace from './modules/StudentsCourses/StudentCourseWorkspace.vue'
 
 import SalesCrmWorkspace from './modules/SalesCrm/SalesCrmWorkspace.vue'
+import WorkTimeWorkspace from './modules/WorkTime/WorkTimeWorkspace.vue'
 
 const isSalesRoute = window.location.pathname === '/sprzedaz'
 const isAuthRoute = ['/login', '/forgot-password', '/reset-password'].includes(window.location.pathname)
@@ -36,6 +37,7 @@ const isLearningAccessRoute = window.location.pathname === '/licencje/panel'
 const isInternalExamPurchaseRoute = window.location.pathname === '/egzamin-wewnetrzny/wykup'
 const isInternalExamRoute = window.location.pathname === '/egzamin-wewnetrzny/panel'
 const isSettingsRoute = window.location.pathname === '/ustawienia'
+const isWorkTimeRoute = window.location.pathname === '/czas-pracy'
 </script>
 
 <template>
@@ -71,6 +73,7 @@ const isSettingsRoute = window.location.pathname === '/ustawienia'
   <LicensePurchaseWorkspace v-else-if="isLicensePurchaseRoute" />
   <LearningAccessWorkspace v-else-if="isLearningAccessRoute" />
   <SettingsWorkspace v-else-if="isSettingsRoute" />
+  <WorkTimeWorkspace v-else-if="isWorkTimeRoute" />
   <StudentCourseWorkspace v-else-if="isStudentCourseRoute" />
   <ResourceWorkspace v-else />
 </template>
