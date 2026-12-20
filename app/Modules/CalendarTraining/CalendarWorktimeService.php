@@ -133,6 +133,25 @@ final class CalendarWorktimeService
         });
     }
 
+    /** @return array{enabled:bool,can_view:bool,can_manage:bool} */
+    public function access(string $sessionId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        if (! $this->featureAccess->isEnabledForOrganization($organizationId)) {
+            return ['enabled' => false, 'can_view' => false, 'can_manage' => false];
+        }
+        $organizationScopes = $this->authorizer->grantedScopes($membership['id'], 'worktime.view.organization');
+        $ownScopes = $this->authorizer->grantedScopes($membership['id'], 'worktime.view.own');
+        $canViewOrganization = in_array('organization', $organizationScopes, true);
+        $canViewOwn = in_array('own', $ownScopes, true)
+            && DB::table('staff_membership_links')->where('organization_id', $organizationId)
+                ->where('organization_membership_id', $membership['id'])->whereNull('unlinked_at')->exists();
+        $manageScopes = $this->authorizer->grantedScopes($membership['id'], 'worktime.manage');
+        $canManage = in_array('organization', $manageScopes, true);
+        return ['enabled' => true, 'can_view' => $canViewOrganization || $canViewOwn, 'can_manage' => $canManage];
+    }
+
     /** @param array{from:string,to:string,staff_id?:?string} $filters
      *  @return array<string,mixed>
      */
