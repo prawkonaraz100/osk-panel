@@ -105,7 +105,11 @@ final class WorkTimeService
         $start = \Carbon\CarbonImmutable::parse($weekStart)->startOfWeek();
         $end = $start->addWeek();
         $query = DB::table('work_time_entries')->where('organization_id', $organizationId)
-            ->where('starts_at', '>=', $start)->where('starts_at', '<', $end)->orderBy('starts_at');
+            ->where(function ($builder) use ($start, $end): void {
+                $builder->where(function ($range) use ($start, $end): void {
+                    $range->where('starts_at', '>=', $start)->where('starts_at', '<', $end);
+                })->orWhere('status', 'open');
+            })->orderBy('starts_at');
         if ($staffId !== null) {
             $query->where('staff_profile_id', $staffId);
         }
