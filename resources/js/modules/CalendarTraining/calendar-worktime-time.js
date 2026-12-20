@@ -49,3 +49,47 @@ export function zonedInstant(value, timezone) {
     return null
   }
 }
+
+/** Return an instant's civil date in the organization's IANA timezone. */
+export function organizationLocalDate(value, timezone) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value))
+  const part = (type) => parts.find(item => item.type === type)?.value ?? ''
+  return part('year') + '-' + part('month') + '-' + part('day')
+}
+
+/** Return Monday for an ISO civil date without browser-timezone arithmetic. */
+export function mondayOfWeek(date) {
+  const value = new Date(date + 'T12:00:00Z')
+  value.setUTCDate(value.getUTCDate() - ((value.getUTCDay() + 6) % 7))
+  return value.toISOString().slice(0, 10)
+}
+
+/** Add civil calendar days without elapsed-hour/DST arithmetic. */
+export function addCalendarDays(date, days) {
+  const value = new Date(date + 'T12:00:00Z')
+  value.setUTCDate(value.getUTCDate() + days)
+  return value.toISOString().slice(0, 10)
+}
+
+/**
+ * Group entries by OSK-local start date. Intervals crossing midnight remain whole
+ * and attributed to their start date; no artificial break allocation is made.
+ */
+export function groupEntriesByLocalDate(entries, timezone) {
+  const groups = new Map()
+  for (const entry of entries) {
+    const date = organizationLocalDate(entry.starts_at, timezone)
+    if (!groups.has(date)) groups.set(date, { date, entries: [], elapsed_minutes: 0, break_minutes: 0, net_minutes: 0, recorded_count: 0, voided_count: 0 })
+    const group = groups.get(date)
+    group.entries.push(entry)
+    if (entry.status === 'recorded') {
+      group.elapsed_minutes += entry.elapsed_minutes
+      group.break_minutes += entry.break_minutes
+      group.net_minutes += entry.net_minutes
+      group.recorded_count += 1
+    } else if (entry.status === 'voided') {
+      group.voided_count += 1
+    }
+  }
+  return [...groups.values()].sort((left, right) => left.date.localeCompare(right.date))
+}

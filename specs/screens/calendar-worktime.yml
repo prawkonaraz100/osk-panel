@@ -18,11 +18,12 @@ timezone:
   display: all entry timestamps and datetime-local fields use the OSK IANA timezone, never the browser timezone
   ambiguous_or_nonexistent_local_minutes: reject_without_write
 layout:
-  - week_navigation
-  - date_range_filter
-  - optional_staff_filter
-  - summary_elapsed_break_and_net_minutes
-  - worktime_entry_list_grouped_by_local_work_date
+  - week_navigation_previous_current_next_sets_monday_to_sunday_in_organization_timezone
+  - date_range_filter_remains_available_for_custom_periods
+  - optional_staff_filter_is_preserved_when_navigating_weeks
+  - organization_week_summary_elapsed_break_and_net_minutes
+  - worktime_entry_list_grouped_by_organization_local_start_date_with_daily_totals
+  - intervals_crossing_midnight_are_not_split_and_remain_attributed_to_their_local_start_date
 row_fields:
   - staff
   - starts_at

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
-import { localMinute, zonedInstant } from './calendar-worktime-time.js'
+import { addCalendarDays, groupEntriesByLocalDate, localMinute, mondayOfWeek, organizationLocalDate, zonedInstant } from './calendar-worktime-time.js'
 
 type Entry = {
   id: string
@@ -41,22 +41,21 @@ const history = ref<Array<{ action: string; before: unknown; after: unknown; rea
 const historyEntry = ref<string | null>(null)
 const hours = (minutes: number) => `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 
-function dateInTimezone(value: Date, zone: string): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(value)
-  const part = (type: string) => parts.find(item => item.type === type)?.value ?? ''
-  return `${part('year')}-${part('month')}-${part('day')}`
+const dayGroups = computed(() => groupEntriesByLocalDate(result.value?.data ?? [], timezone.value))
+function formatDay(value: string): string {
+  const [year, month, day] = value.split('-')
+  return day + '.' + month + '.' + year
 }
-function monday(date: string): string {
-  const d = new Date(`${date}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
-  return d.toISOString().slice(0, 10)
+function navigateWeek(offset: number): void {
+  const anchor = mondayOfWeek(from.value || organizationLocalDate(new Date(), timezone.value))
+  from.value = addCalendarDays(anchor, offset * 7)
+  to.value = addCalendarDays(from.value, 6)
+  void load()
 }
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
+function currentWeek(): void {
+  from.value = mondayOfWeek(organizationLocalDate(new Date(), timezone.value))
+  to.value = addCalendarDays(from.value, 6)
+  void load()
 }
 function localInput(value: string): string {
   return localMinute(value, timezone.value)
@@ -82,8 +81,8 @@ async function load(): Promise<void> {
     canManage.value = access.data.can_manage
     timezone.value = access.data.timezone
     if (!from.value || !to.value) {
-      from.value = monday(dateInTimezone(new Date(), timezone.value))
-      to.value = addDays(from.value, 6)
+      from.value = mondayOfWeek(organizationLocalDate(new Date(), timezone.value))
+      to.value = addCalendarDays(from.value, 6)
     }
     const query = new URLSearchParams({ from: from.value, to: to.value })
     if (staffId.value.trim()) query.set('staff_id', staffId.value.trim())
@@ -195,6 +194,36 @@ onMounted(load)
           Operacyjne zestawienie zakończonych przedziałów pracy. Wszystkie daty i godziny są w strefie OSK: <strong>{{ timezone }}</strong>.
         </p>
       </div>
+      <nav
+        class="worktime-week-navigation"
+        aria-label="Nawigacja tygodnia czasu pracy"
+      >
+        <button
+          type="button"
+          class="button"
+          :disabled="loading"
+          @click="navigateWeek(-1)"
+        >
+          Poprzedni tydzień
+        </button>
+        <strong>{{ from }} – {{ to }}</strong>
+        <button
+          type="button"
+          class="button"
+          :disabled="loading"
+          @click="navigateWeek(1)"
+        >
+          Następny tydzień
+        </button>
+        <button
+          type="button"
+          class="button"
+          :disabled="loading"
+          @click="currentWeek"
+        >
+          Bieżący tydzień
+        </button>
+      </nav>
       <div class="worktime-range">
         <label>
           Od
@@ -357,7 +386,10 @@ onMounted(load)
     >
       Ładowanie ewidencji…
     </div>
-    <table v-else-if="result?.data.length">
+    <table
+      v-else-if="result?.data.length"
+      class="worktime-ledger-table"
+    >
       <thead>
         <tr>
           <th>Pracownik</th>
@@ -369,9 +401,28 @@ onMounted(load)
           <th>Historia / akcje</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody
+        v-for="group in dayGroups"
+        :key="group.date"
+        data-testid="worktime-day-group"
+        :data-work-date="group.date"
+      >
+        <tr class="worktime-day-heading">
+          <th
+            colspan="7"
+            scope="rowgroup"
+          >
+            <time :datetime="group.date">{{ formatDay(group.date) }}</time>
+            <span>
+              {{ hours(group.elapsed_minutes) }} całkowitego ·
+              {{ hours(group.break_minutes) }} przerw ·
+              {{ hours(group.net_minutes) }} netto ·
+              {{ group.recorded_count }} aktywne · {{ group.voided_count }} unieważnione
+            </span>
+          </th>
+        </tr>
         <tr
-          v-for="entry in result.data"
+          v-for="entry in group.entries"
           :key="entry.id"
         >
           <td>{{ entry.staff_name }}</td>
@@ -446,7 +497,12 @@ onMounted(load)
 
 <style scoped>
 .worktime-panel { display:grid; gap:1rem; padding:1rem; }
-.worktime-header,.worktime-range,.worktime-summary,.worktime-actions { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+.worktime-header,.worktime-range,.worktime-week-navigation,.worktime-summary,.worktime-actions { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; }
+.worktime-week-navigation { justify-content:flex-start; }
+.worktime-week-navigation strong { min-width:190px; text-align:center; font-variant-numeric:tabular-nums; }
+.worktime-ledger-table { width:100%; border-collapse:collapse; }
+.worktime-day-heading th { padding:.85rem .65rem; background:#f8fafc; text-align:left; border-top:1px solid #dfe4ea; }
+.worktime-day-heading span { display:block; margin-top:.25rem; color:#64748b; font-size:.85rem; font-weight:400; }
 .worktime-header { justify-content:space-between; }
 .worktime-range label,.worktime-entry-form label { display:grid; gap:.25rem; }
 .worktime-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
