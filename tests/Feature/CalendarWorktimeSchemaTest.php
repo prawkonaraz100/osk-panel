@@ -18,6 +18,7 @@ final class CalendarWorktimeSchemaTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+        FoundationSchema::ensureCalendarWorktimeMigrated();
     }
 
     public function test_stage5_worktime_plan_runs_registered_phases_and_enforces_tenant_interval_constraints(): void
