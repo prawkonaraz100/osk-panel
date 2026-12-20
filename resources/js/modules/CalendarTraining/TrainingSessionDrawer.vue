@@ -84,6 +84,25 @@ async function loadWaitlistCandidates(): Promise<void> {
   }
 }
 
+
+async function offerWaitlistCandidate(candidate: typeof waitlistCandidates.value[number]): Promise<void> {
+  if (busy.value || !session.value || session.value.status !== 'cancelled') return
+  busy.value = true
+  waitlistError.value = ''
+  try {
+    const result = await api<{ offer: { id: string; expires_at: string } }>(
+      '/api/v1/calendar/waitlist/cancelled-lessons/' + encodeURIComponent(props.sessionId) + '/offers',
+      { method: 'POST', idempotent: true, body: JSON.stringify({ waitlist_entry_id: candidate.waitlist_entry_id }) },
+    )
+    notice.value = 'Oferta została zapisana i wygasa ' + dateTime(result.data.offer.expires_at) + '. Akceptacja wymaga osobnego potwierdzenia biura.'
+    waitlistCandidates.value = waitlistCandidates.value.filter(item => item.waitlist_entry_id !== candidate.waitlist_entry_id)
+  } catch (caught) {
+    waitlistError.value = caught instanceof ApiError ? caught.message : 'Nie udało się utworzyć oferty zwolnionej jazdy.'
+  } finally {
+    busy.value = false
+  }
+}
+
 function chooseWaitlistCandidate(candidate: typeof waitlistCandidates.value[number]): void {
   if (!session.value || session.value.status !== 'cancelled') return
   emit('fill-waitlist', {
@@ -261,7 +280,7 @@ onMounted(async () => { await refresh(); await loadWaitlistCandidates() })
       >
         <h3>Kandydaci z kolejki oczekujących</h3>
         <p>
-          Wybór otworzy istniejący edytor jazdy. Nic nie zostanie zapisane przed ręcznym potwierdzeniem biura.
+          Możesz utworzyć 30-minutową ofertę albo otworzyć edytor. Akceptacja oferty tworzy jazdę dopiero po osobnym potwierdzeniu biura.
         </p>
         <p
           v-if="waitlistLoading"
@@ -281,6 +300,14 @@ onMounted(async () => { await refresh(); await loadWaitlistCandidates() })
             :key="candidate.waitlist_entry_id"
           >
             <span>{{ candidate.position }}. {{ candidate.first_name }} {{ candidate.last_name }}</span>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="busy"
+              @click="offerWaitlistCandidate(candidate)"
+            >
+              Przedstaw ofertę na 30 minut
+            </button>
             <button
               type="button"
               class="secondary"
