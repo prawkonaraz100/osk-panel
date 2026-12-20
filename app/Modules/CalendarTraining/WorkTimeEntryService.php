@@ -53,6 +53,7 @@ final class WorkTimeEntryService
         $rows = DB::table('audit_logs')->where('organization_id', $context['organization_id'])
             ->where('entity_type', 'work_time_entry')->where('entity_id', $entryId)
             ->orderBy('created_at')->orderBy('id')->get();
+
         return ['history' => $rows->map(static fn (object $row): array => [
             'action' => (string) $row->action,
             'before' => $row->before_payload === null ? null : json_decode((string) $row->before_payload, true),
