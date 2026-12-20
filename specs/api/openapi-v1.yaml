@@ -184,6 +184,12 @@ paths:
   /availability-slots/{slotId}/learner-publication/preview: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1preview' }
   /availability-slots/{slotId}/learner-publication/{publicationId}/withdraw: { $ref: './paths/learner-booking.yaml#/paths/~1availability-slots~1{slotId}~1learner-publication~1{publicationId}~1withdraw' }
 
+  /calendar/worktime/access: { $ref: './paths/calendar-worktime.yaml#/paths/~1calendar~1worktime~1access' }
+  /calendar/worktime: { $ref: './paths/calendar-worktime.yaml#/paths/~1calendar~1worktime' }
+  /calendar/worktime/{entryId}: { $ref: './paths/calendar-worktime.yaml#/paths/~1calendar~1worktime~1{entryId}' }
+  /calendar/worktime/{entryId}/void: { $ref: './paths/calendar-worktime.yaml#/paths/~1calendar~1worktime~1{entryId}~1void' }
+  /calendar/worktime/{entryId}/history: { $ref: './paths/calendar-worktime.yaml#/paths/~1calendar~1worktime~1{entryId}~1history' }
+  /organization/settings/calendar-worktime: { $ref: './paths/calendar-worktime.yaml#/paths/~1organization~1settings~1calendar-worktime' }
   /calendar/waitlist: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist' }
   /calendar/waitlist/{entryId}: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}' }
   /calendar/waitlist/{entryId}/suggestions: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1suggestions' }
