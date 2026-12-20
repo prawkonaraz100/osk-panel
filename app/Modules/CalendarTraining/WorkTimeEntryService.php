@@ -20,6 +20,48 @@ final class WorkTimeEntryService
         private readonly AtomicAuditOutbox $auditOutbox,
     ) {}
 
+    /** @return array{enabled:bool,can_view:bool,can_manage:bool} */
+    public function access(string $sessionId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        if (! $this->featureAccess->isEnabledForOrganization($organizationId)) {
+            return ['enabled' => false, 'can_view' => false, 'can_manage' => false];
+        }
+        try {
+            $this->viewContext($sessionId);
+            $canView = true;
+        } catch (AuthorizationException) {
+            $canView = false;
+        }
+        $canManage = in_array('organization', $this->authorizer->grantedScopes($membership['id'], 'worktime.manage'), true);
+        return ['enabled' => true, 'can_view' => $canView, 'can_manage' => $canManage];
+    }
+
+    /** @return array{history:list<array<string,mixed>>} */
+    public function history(string $sessionId, string $entryId): array
+    {
+        $context = $this->viewContext($sessionId);
+        $entry = DB::table('work_time_entries')->where('organization_id', $context['organization_id'])
+            ->where('id', $entryId)->first();
+        if ($entry === null) {
+            throw ResourceDomainException::notFound('Work-time entry not found.');
+        }
+        if ($context['scope'] === 'own' && ! in_array((string) $entry->staff_profile_id, $context['staff_profile_ids'], true)) {
+            throw ResourceDomainException::notFound('Work-time entry not found.');
+        }
+        $rows = DB::table('audit_logs')->where('organization_id', $context['organization_id'])
+            ->where('entity_type', 'work_time_entry')->where('entity_id', $entryId)
+            ->orderBy('created_at')->orderBy('id')->get();
+        return ['history' => $rows->map(static fn (object $row): array => [
+            'action' => (string) $row->action,
+            'before' => $row->before_payload === null ? null : json_decode((string) $row->before_payload, true),
+            'after' => $row->after_payload === null ? null : json_decode((string) $row->after_payload, true),
+            'reason_code' => $row->reason === null ? null : (string) $row->reason,
+            'created_at' => CarbonImmutable::parse((string) $row->created_at)->utc()->toIso8601String(),
+        ])->all()];
+    }
+
     /**
      * @return array{
      *   timezone:string,
