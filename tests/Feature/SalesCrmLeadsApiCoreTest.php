@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
@@ -213,7 +214,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ->assertOk()->assertJsonPath('meta.total', 0);
 
         $futureStart = now()->addDays(3)->startOfHour();
-        app(\App\Modules\CalendarTraining\TrainingSessionService::class)->create($session, $course['id'], [
+        app(TrainingSessionService::class)->create($session, $course['id'], [
             'session_type' => 'practical',
             'starts_at' => $futureStart->toIso8601String(),
             'ends_at' => $futureStart->copy()->addHour()->toIso8601String(),
