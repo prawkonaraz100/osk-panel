@@ -391,7 +391,7 @@ final class SalesLeadPrivacyService
                 'event_type' => (string) $event->event_type,
                 'reason_code' => (string) $event->reason_code,
                 'occurred_at' => CarbonImmutable::parse($event->occurred_at)->toIso8601String(),
-            ])->values()->all();
+            ])->all();
 
         return [
             'active' => $active === null ? null : [
@@ -400,7 +400,7 @@ final class SalesLeadPrivacyService
                 'reason' => (string) $active->reason,
                 'created_at' => CarbonImmutable::parse($active->created_at)->toIso8601String(),
             ],
-            'history' => $history,
+            'history' => array_values($history),
         ];
     }
 
