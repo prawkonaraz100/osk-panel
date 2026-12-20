@@ -551,4 +551,99 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->assertSame('2026-09-11T17:00:00+00:00', Carbon::parse($updated->json('preferred_from'))->utc()->toIso8601String());
         $this->assertSame('2026-09-11T20:00:00+00:00', Carbon::parse($updated->json('preferred_until'))->utc()->toIso8601String());
     }
+
+    public function test_cancelled_lesson_offer_is_persisted_and_acceptance_creates_a_new_session_atomically(): void
+    {
+        $fixture = $this->fixture();
+        $training = app(TrainingSessionService::class);
+        $lesson = $training->create($fixture['actor']['session_id'], $fixture['course']['id'], [
+            'session_type' => 'practical', 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => null, 'location_id' => null,
+        ], (string) Str::uuid7());
+        $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true);
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])->assertCreated()->json();
+        $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
+            'waitlist_entry_id' => $entry['id'],
+        ])->assertCreated()->assertJsonPath('booking_created', false)->json('offer');
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', [
+            'id' => $offer['id'], 'status' => 'offered', 'training_session_id' => $lesson['id'],
+            'waitlist_entry_id' => $entry['id'], 'source_session_version' => $lesson['version'] + 1,
+        ]);
+        $this->assertGreaterThan(now()->addMinutes(29)->timestamp, strtotime($offer['expires_at']));
+        $accepted = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')
+            ->assertCreated()->assertJsonPath('offer.status', 'accepted')
+            ->assertJsonPath('entry.status', 'fulfilled')->assertJsonPath('training_session.status', 'planned');
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'accepted']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'fulfilled']);
+        $this->assertDatabaseHas('training_sessions', [
+            'id' => $accepted->json('training_session.id'), 'organization_id' => $fixture['actor']['organization_id'],
+            'course_enrollment_id' => $fixture['course']['id'], 'status' => 'planned',
+        ]);
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')
+            ->assertStatus(409);
+    }
+
+    public function test_cancelled_lesson_offer_rejects_stale_expired_and_unavailable_candidates_and_can_be_rejected(): void
+    {
+        $fixture = $this->fixture();
+        $training = app(TrainingSessionService::class);
+        $lesson = $training->create($fixture['actor']['session_id'], $fixture['course']['id'], [
+            'session_type' => 'practical', 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => null, 'location_id' => null,
+        ], (string) Str::uuid7());
+        $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true);
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])->assertCreated()->json();
+        $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
+            'waitlist_entry_id' => $entry['id'],
+        ])->assertCreated()->json('offer');
+        DB::table('training_sessions')->where('id', $lesson['id'])->update(['status' => 'planned', 'version' => DB::raw('version + 1')]);
+        $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertStatus(409);
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
+        DB::table('training_sessions')->where('id', $lesson['id'])->update(['status' => 'cancelled']);
+        DB::table('calendar_cancelled_lesson_offers')->where('id', $offer['id'])->update(['expires_at' => now()->subMinute()]);
+        $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertStatus(409);
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'expired']);
+        $offer2 = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
+            'waitlist_entry_id' => $entry['id'],
+        ])->assertCreated()->json('offer');
+        DB::table('course_enrollments')->where('id', $fixture['course']['id'])->update(['cancelled_at' => now()]);
+        $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer2['id'].'/accept')->assertStatus(409);
+        DB::table('course_enrollments')->where('id', $fixture['course']['id'])->update(['cancelled_at' => null]);
+        $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer2['id'].'/reject')
+            ->assertOk()->assertJsonPath('status', 'rejected');
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer2['id'], 'status' => 'rejected']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'cancelled']);
+    }
+
+    public function test_cancelled_lesson_offer_is_tenant_scoped_and_acceptance_is_default_deny(): void
+    {
+        $fixture = $this->fixture();
+        $training = app(TrainingSessionService::class);
+        $lesson = $training->create($fixture['actor']['session_id'], $fixture['course']['id'], [
+            'session_type' => 'practical', 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => null, 'location_id' => null,
+        ], (string) Str::uuid7());
+        $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true);
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])->assertCreated()->json();
+        $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
+            'waitlist_entry_id' => $entry['id'],
+        ])->assertCreated()->json('offer');
+        $foreign = FoundationSchema::actor();
+        FoundationSchema::grant($foreign['membership_id'], 'calendar.manage.organization', ['organization']);
+        FoundationSchema::grant($foreign['membership_id'], 'students.view', ['organization']);
+        $this->office($foreign['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertNotFound();
+        $this->office($foreign['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/reject')->assertNotFound();
+        $denied = FoundationSchema::actor();
+        FoundationSchema::grant($denied['membership_id'], 'calendar.manage.organization', ['organization']);
+        FoundationSchema::grant($denied['membership_id'], 'students.view', ['organization']);
+        FoundationSchema::grant($denied['membership_id'], 'training_sessions.create', ['organization']);
+        $this->office($denied['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertForbidden();
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
+    }
+
 }
