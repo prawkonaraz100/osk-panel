@@ -3681,7 +3681,7 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   await expect(editor.locator('form')).toBeVisible()
   await expect(editor.getByLabel('Instruktor', { exact: true })).toHaveValue(fixture.instructor.id)
   await expect(editor.getByLabel('Pojazd', { exact: true })).toHaveValue('')
-  await editor.getByRole('button', { name: 'Zamknij' }).click()
+  await editor.locator('footer').getByRole('button', { name: 'Zamknij', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({ version: before.version, vehicle_id: null })
   expect(providerCalls).toEqual([])
