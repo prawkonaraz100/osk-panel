@@ -160,7 +160,7 @@ async function propose(): Promise<void> {
 }
 
 async function accept(entry: Entry): Promise<void> {
-  if (saving.value || !window.confirm('Potwierdzić propozycję i utworzyć rezerwację dla kursanta?')) return
+  if (saving.value || !window.confirm('Potwierdzić ofertę i utworzyć jazdę dla kursanta?')) return
   saving.value = true
   error.value = ''
   try {
@@ -185,11 +185,13 @@ async function rejectCancelledOffer(entry: Entry): Promise<void> {
   saving.value = true
   error.value = ''
   try {
-    await api(`/api/v1/calendar/waitlist/cancelled-lesson-offers/${entry.cancelled_lesson_offer_id}/reject`, {
+    const result = await api<{ status: 'rejected' | 'expired' }>(`/api/v1/calendar/waitlist/cancelled-lesson-offers/${entry.cancelled_lesson_offer_id}/reject`, {
       method: 'POST',
       idempotent: true,
     })
-    notice.value = 'Oferta została odrzucona, a zgłoszenie zamknięte.'
+    notice.value = result.data.status === 'expired'
+      ? 'Oferta wygasła. Zgłoszenie wróciło do kolejki.'
+      : 'Oferta została odrzucona, a zgłoszenie zamknięte.'
     await loadEntries()
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Nie udało się odrzucić oferty.'
