@@ -3639,6 +3639,52 @@ test('calendar dispatch board assigns individual resources to selected lessons a
   expect(providerCalls).toEqual([])
 })
 
+test('weekly dispatch workbench shows seven OSK days, both resource perspectives and unassigned queue without implicit writes', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'weekly-dispatch-workbench')
+  const complete = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Kompletnie przydzielona jazda tygodnia',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const unassigned = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda tygodnia bez pojazdu',
+    starts_at: '2026-09-17T10:00:00Z',
+    ends_at: '2026-09-17T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await loaded).status()).toBe(200)
+  const before = await getJson(page, '/api/v1/calendar/driving-lessons/' + unassigned.id)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  await expect(board).toBeVisible()
+  await expect(board.locator('.weekly-dispatch-day')).toHaveCount(14)
+  await expect(board.getByText('Wymaga przydziału — cały tydzień')).toBeVisible()
+  await expect(board.locator('[data-testid="weekly-dispatch-unassigned"]').filter({ hasText: 'Jazda tygodnia bez pojazdu' })).toBeVisible()
+  await expect(board.getByRole('heading', { name: 'Instruktorzy' })).toBeVisible()
+  await expect(board.getByRole('heading', { name: 'Pojazdy' })).toBeVisible()
+  await expect(board.locator('.weekly-dispatch-lesson').filter({ hasText: 'Kompletnie przydzielona jazda tygodnia' })).toHaveCount(2)
+
+  const editorResponse = responseFor(page, '/api/v1/calendar/driving-lessons/' + unassigned.id)
+  await board.locator('[data-testid="weekly-dispatch-unassigned"]').filter({ hasText: 'Jazda tygodnia bez pojazdu' }).getByRole('button', { name: 'Edytuj / przypisz' }).click()
+  expect((await editorResponse).status()).toBe(200)
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Pojazd (opcjonalnie)')).toHaveValue('')
+  await editor.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({ version: before.version, vehicle_id: null })
+  expect(providerCalls).toEqual([])
+})
+
 test('daily dispatch board drag and drop prepares resource assignment and saves only after confirmation', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'dispatch-drag-drop')
