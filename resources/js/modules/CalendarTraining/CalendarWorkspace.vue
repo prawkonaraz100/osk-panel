@@ -3064,7 +3064,10 @@ function handleError(caught: unknown): void {
               </h3>
               <span>{{ weeklyDispatchUnassigned.length }} jazd</span>
             </header>
-            <p v-if="weeklyDispatchUnassigned.length === 0" role="status">
+            <p
+              v-if="weeklyDispatchUnassigned.length === 0"
+              role="status"
+            >
               Brak jazd wymagających przydziału w tym tygodniu.
             </p>
             <article
@@ -3164,7 +3167,10 @@ function handleError(caught: unknown): void {
                   </section>
                 </div>
               </article>
-              <p v-if="weeklyDispatchInstructorRows.length === 0" role="status">
+              <p
+                v-if="weeklyDispatchInstructorRows.length === 0"
+                role="status"
+              >
                 Brak instruktorów w aktywnym filtrze.
               </p>
             </section>
@@ -3224,7 +3230,10 @@ function handleError(caught: unknown): void {
                   </section>
                 </div>
               </article>
-              <p v-if="weeklyDispatchVehicleRows.length === 0" role="status">
+              <p
+                v-if="weeklyDispatchVehicleRows.length === 0"
+                role="status"
+              >
                 Brak pojazdów w aktywnym filtrze.
               </p>
             </section>
