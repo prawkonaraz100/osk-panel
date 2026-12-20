@@ -888,7 +888,6 @@ paths:
       tags: [Calendar]
       operationId: calendarResourceUtilizationAccess
       x-requirement-id: calendar.resource_utilization.access
-      x-permission: calendar.resource_utilization.view
       responses:
         '200':
           description: Explicit capability check; false when the dedicated default-deny grant or calendar visibility is absent.
