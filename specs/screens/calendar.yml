@@ -1266,7 +1266,7 @@ instructor_week_copy:
     timezone: active_organization_iana
     invalid_or_ambiguous_local_times: block_preview
   preview:
-    endpoint: POST /api/v1/calendar/driving-lessons/preflight_per_lesson
+    endpoint: existing POST /api/v1/calendar/driving-lessons/preflight called once per copied lesson
     checks: [student, instructor, vehicle, location, instructor_absence, required_documents]
     show: [student, vehicle, target_local_start, target_local_end, conflict_labels, warnings]
     read_only: true
