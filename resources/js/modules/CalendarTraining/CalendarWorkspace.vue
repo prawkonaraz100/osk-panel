@@ -1244,6 +1244,30 @@ function chooseQuickNextLesson(value: { studentId: string; courseId: string; ins
   drawerOpen.value = true
 }
 
+function fillCancelledSlotFromWaitlist(value: { studentId: string; courseId: string; instructorId: string; vehicleId: string; locationId: string; startsAt: string; endsAt: string }): void {
+  const start = new Date(value.startsAt)
+  const end = new Date(value.endsAt)
+  const localTime = (date: Date): string => new Intl.DateTimeFormat('en-GB', { timeZone: organizationTimezone.value, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)
+  const minutes = Math.round((end.getTime() - start.getTime()) / 60000)
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKeyInTimeZone(start, organizationTimezone.value),
+    start_time: localTime(start),
+    duration: String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0'),
+    student_id: value.studentId,
+    course_enrollment_id: value.courseId,
+    instructor_id: value.instructorId,
+    vehicle_id: value.vehicleId,
+    location_id: value.locationId,
+  }
+  selectedLesson.value = null
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  notice.value = 'Sprawdź dane i konflikty w edytorze. Zapis nastąpi dopiero po ręcznym potwierdzeniu.'
+  drawerOpen.value = true
+}
+
 function openLesson(item: CalendarItem): void {
   if (isFormalLesson(item) || isIndividualTheorySession(item)) selectedLesson.value = item
 }
@@ -4158,6 +4182,7 @@ function handleError(caught: unknown): void {
       @close="selectedLesson = null"
       @edit="openLessonEditor(selectedLesson)"
       @schedule-next="openQuickNextLesson(selectedLesson.student_id)"
+      @fill-waitlist="fillCancelledSlotFromWaitlist"
       @changed="loadEvents"
     />
 
