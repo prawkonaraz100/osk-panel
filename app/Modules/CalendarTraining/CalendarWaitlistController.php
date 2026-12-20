@@ -495,8 +495,15 @@ final class CalendarWaitlistController
                 ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$offer->starts_at, $offer->ends_at])->exists();
             $resourceConflict = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])->where('status', 'planned')
                 ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$offer->starts_at, $offer->ends_at])
-                ->where(static function ($q) use ($offer): void { $q->where('instructor_id', $offer->instructor_id); if ($offer->vehicle_id !== null) $q->orWhere('vehicle_id', $offer->vehicle_id); })->exists();
-            if ($studentConflict || $resourceConflict) throw ResourceDomainException::conflict('Termin został zajęty przez inną jazdę.');
+                ->where(static function ($q) use ($offer): void {
+                    $q->where('instructor_id', $offer->instructor_id);
+                    if ($offer->vehicle_id !== null) {
+                        $q->orWhere('vehicle_id', $offer->vehicle_id);
+                    }
+                })->exists();
+            if ($studentConflict || $resourceConflict) {
+                throw ResourceDomainException::conflict('Termin został zajęty przez inną jazdę.');
+            }
 
             $created = $this->training->create($sessionId, (string) $course->id, [
                 'session_type' => 'practical', 'starts_at' => (string) $offer->starts_at, 'ends_at' => (string) $offer->ends_at,
@@ -515,7 +522,10 @@ final class CalendarWaitlistController
 
             return ['expired' => false, 'offer' => ['id' => $offerId, 'status' => 'accepted'], 'entry' => $after, 'training_session' => $created];
         });
-        if ($result['expired']) return response()->json(['message' => 'Oferta wygasła i nie może zostać zaakceptowana.'], 409);
+        if ($result['expired']) {
+            return response()->json(['message' => 'Oferta wygasła i nie może zostać zaakceptowana.'], 409);
+        }
+
         return response()->json($result, 201);
     }
 
@@ -526,8 +536,12 @@ final class CalendarWaitlistController
         return DB::transaction(function () use ($membership, $offerId, $request): JsonResponse {
             $offer = DB::table('calendar_cancelled_lesson_offers')->where('organization_id', $membership['organization_id'])
                 ->where('id', $offerId)->lockForUpdate()->first();
-            if ($offer === null) throw ResourceDomainException::notFound();
-            if ($offer->status !== 'offered') throw ResourceDomainException::conflict('Oferta nie jest już aktywna.');
+            if ($offer === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($offer->status !== 'offered') {
+                throw ResourceDomainException::conflict('Oferta nie jest już aktywna.');
+            }
             $now = now();
             $expired = $offer->expires_at <= $now;
             DB::table('calendar_cancelled_lesson_offers')->where('id', $offerId)->update([

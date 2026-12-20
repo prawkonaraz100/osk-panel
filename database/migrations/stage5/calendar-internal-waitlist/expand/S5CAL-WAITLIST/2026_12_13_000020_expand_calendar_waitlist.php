@@ -161,7 +161,6 @@ BEFORE INSERT ON calendar_waitlist_events
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_tenant_guard()
 SQL);
 
-
         DB::statement(<<<'SQL'
 CREATE TABLE calendar_cancelled_lesson_offers (
     id uuid NOT NULL PRIMARY KEY,
