@@ -87,8 +87,8 @@ final class CalendarResourceUtilizationService
             }
         }
 
-        $instructors = $this->finishRows($instructors);
-        $vehicles = $this->finishRows($vehicles);
+        $instructors = $this->finishRows($instructors, $startLocal, $endLocal);
+        $vehicles = $this->finishRows($vehicles, $startLocal, $endLocal);
 
         return [
             'timezone' => $timezone,
@@ -209,7 +209,7 @@ final class CalendarResourceUtilizationService
     /** @param array<string,array<string,mixed>> $rows
      * @return list<array<string,mixed>>
      */
-    private function finishRows(array $rows): array
+    private function finishRows(array $rows, CarbonImmutable $startLocal, CarbonImmutable $endLocal): array
     {
         $result = [];
         foreach ($rows as $row) {
@@ -218,14 +218,28 @@ final class CalendarResourceUtilizationService
             $row['occupancy_percent'] = $row['eligible_minutes'] === 0
                 ? null
                 : round(100 * $row['booked_minutes'] / $row['eligible_minutes'], 2);
-            foreach ($row['days'] as &$day) {
+            $cursor = $startLocal;
+            while ($cursor->lessThanOrEqualTo($endLocal)) {
+                $key = $cursor->toDateString();
+                if (! isset($row['days'][$key])) {
+                    $row['days'][$key] = [
+                        'date' => $key,
+                        'booked_slots' => 0,
+                        'available_slots' => 0,
+                        'booked_minutes' => 0,
+                        'available_minutes' => 0,
+                    ];
+                }
+                $day = &$row['days'][$key];
                 $day['eligible_minutes'] = $day['booked_minutes'] + $day['available_minutes'];
                 $day['free_minutes'] = $day['available_minutes'];
                 $day['occupancy_percent'] = $day['eligible_minutes'] === 0
                     ? null
                     : round(100 * $day['booked_minutes'] / $day['eligible_minutes'], 2);
+                $day['state'] = $day['eligible_minutes'] === 0 ? 'no_comparison_basis' : 'available';
+                unset($day);
+                $cursor = $cursor->addDay();
             }
-            unset($day);
             ksort($row['days']);
             $row['days'] = array_values($row['days']);
             $result[] = $row;
