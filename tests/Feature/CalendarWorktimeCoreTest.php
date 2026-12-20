@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\CalendarTraining\CalendarWorktimeSettingsService;
 use App\Modules\CalendarTraining\WorkTimeEntryFeatureAccess;
 use App\Modules\CalendarTraining\WorkTimeEntryService;
+use App\Modules\ResourcesCore\StaffService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -133,33 +134,21 @@ final class CalendarWorktimeCoreTest extends TestCase
         foreach (['worktime.manage', 'worktime.view.organization', 'organization.view'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
-        $staffId = (string) Str::uuid7();
-        $now = now();
-        DB::table('staff_profiles')->insert([
-            'id' => $staffId,
-            'organization_id' => $actor['organization_id'],
-            'first_name' => 'Instruktor',
-            'last_name' => 'Testowy',
-            'email_normalized' => 'worktime-'.$staffId.'@example.test',
-            'phone' => null,
-            'pesel_ciphertext' => null,
-            'pesel_lookup_hash' => null,
-            'authorization_number' => null,
-            'photo_asset_id' => null,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-        DB::table('staff_membership_links')->insert([
-            'id' => (string) Str::uuid7(),
-            'organization_id' => $actor['organization_id'],
-            'staff_profile_id' => $staffId,
-            'organization_membership_id' => $actor['membership_id'],
-            'linked_at' => $now,
-            'linked_by_user_id' => $actor['user_id'],
-        ]);
+        $staff = app(StaffService::class)->create(
+            $actor['session_id'],
+            [
+                'email' => 'worktime.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+                'first_name' => 'Instruktor',
+                'last_name' => 'Testowy',
+                'staff_type_codes' => ['Instructor'],
+                'category_ids' => [],
+                'location_ids' => [],
+            ],
+            (string) Str::uuid7(),
+        );
         DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
             ->update(['preferences' => json_encode(['calendar_worktime' => ['enabled' => true]], JSON_THROW_ON_ERROR)]);
 
-        return [...$actor, 'staff_id' => $staffId];
+        return [...$actor, 'staff_id' => $staff['id']];
     }
 }
