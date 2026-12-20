@@ -42,7 +42,6 @@ final class OrganizationSettingsService
      * @return array{
      *   version:int,
      *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int},
-     *   calendar_worktime:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -71,7 +70,6 @@ final class OrganizationSettingsService
      * @return array{
      *   version:int,
      *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int},
-     *   calendar_worktime:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -155,66 +153,6 @@ final class OrganizationSettingsService
                 'learner_booking' => $this->learnerBookingSettingsProjection(
                     $organizationId, $actor['id'], $enabled,
                 ),
-            ];
-        });
-    }
-
-    /**
-     * Change the per-OSK work-time ledger switch. The global environment flag
-     * remains an emergency kill switch and can never be overridden here.
-     *
-     * @return array{version:int,calendar_worktime:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool}}
-     */
-    public function updateCalendarWorktime(string $sessionId, int $expectedVersion, bool $enabled, string $requestId): array
-    {
-        return DB::transaction(function () use ($sessionId, $expectedVersion, $enabled, $requestId): array {
-            $snapshot = $this->authorizer->activeMembershipForSession($sessionId);
-            $organizationId = $snapshot['organization_id'];
-
-            if (DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->first() === null) {
-                throw ResourceDomainException::notFound('Organization not found.');
-            }
-            if (DB::table('organization_memberships')->where('id', $snapshot['id'])
-                ->where('organization_id', $organizationId)->lockForUpdate()->first() === null) {
-                throw ResourceDomainException::conflict('Actor membership disappeared during work-time settings mutation.');
-            }
-
-            $actor = $this->authorizer->requireOrganizationPermission(
-                $sessionId, $organizationId, 'organization.settings.manage',
-            );
-            $settings = DB::table('organization_settings')
-                ->where('organization_id', $organizationId)->lockForUpdate()->first();
-            if ($settings === null) {
-                throw ResourceDomainException::conflict('Organization settings aggregate missing.');
-            }
-            $this->assertVersion((int) $settings->version, $expectedVersion);
-
-            $preferences = json_decode((string) ($settings->preferences ?? '{}'), true);
-            if (! is_array($preferences)) {
-                $preferences = [];
-            }
-            $calendarWorktime = is_array($preferences['calendar_worktime'] ?? null)
-                ? $preferences['calendar_worktime'] : [];
-            $beforeEnabled = ($calendarWorktime['enabled'] ?? false) === true;
-            if ($beforeEnabled !== $enabled) {
-                $preferences['calendar_worktime'] = ['enabled' => $enabled];
-                $newVersion = (int) $settings->version + 1;
-                DB::table('organization_settings')->where('organization_id', $organizationId)->update([
-                    'preferences' => json_encode($preferences, JSON_THROW_ON_ERROR),
-                    'version' => $newVersion,
-                    'updated_at' => now(),
-                ]);
-                $this->auditOutbox->recordOrganizationEvent(
-                    $organizationId, $actor['id'], $actor['user_id'],
-                    'organization.settings.updated', 'organization', $organizationId, $requestId,
-                    ['fields' => ['calendar_worktime_enabled'], 'version' => (int) $settings->version],
-                    ['fields' => ['calendar_worktime_enabled'], 'version' => $newVersion],
-                );
-            }
-
-            return [
-                'version' => (int) ($beforeEnabled === $enabled ? $settings->version : $settings->version + 1),
-                'calendar_worktime' => $this->calendarWorktimeSettingsProjection($organizationId, $actor['id'], $enabled),
             ];
         });
     }
@@ -624,7 +562,6 @@ final class OrganizationSettingsService
      * @return array{
      *   version:int,
      *   learner_booking:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,mode:string,max_upcoming_bookings:int,minimum_booking_notice_hours:int,cancellation_cutoff_hours:int,reschedule_cutoff_hours:int},
-     *   calendar_worktime:array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool},
      *   basic_data:array{first_name:string,last_name:string,email:string},
      *   company_data:array{company_name:string,street:?string,house_number:?string,unit_number:?string,city:?string,postal_code:?string,phone:?string},
      *   accepted_terms:list<array{version:string,accepted_at:string,accepted_by_user_id:string,document_url:?string}>
@@ -655,10 +592,6 @@ final class OrganizationSettingsService
         return [
             'version' => (int) $settings->version,
             'learner_booking' => $this->learnerBookingSettingsProjection($organizationId, (string) DB::table('organization_memberships')->where('organization_id', $organizationId)->where('user_id', $userId)->where('status', 'active')->value('id')),
-            'calendar_worktime' => $this->calendarWorktimeSettingsProjection(
-                $organizationId,
-                (string) DB::table('organization_memberships')->where('organization_id', $organizationId)->where('user_id', $userId)->where('status', 'active')->value('id'),
-            ),
             'basic_data' => [
                 'first_name' => (string) $user->first_name,
                 'last_name' => (string) $user->last_name,
@@ -674,44 +607,6 @@ final class OrganizationSettingsService
                 'phone' => $organization->phone === null ? null : (string) $organization->phone,
             ],
             'accepted_terms' => $this->acceptedTermsForOrganization($organizationId),
-        ];
-    }
-
-    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool} */
-    private function calendarWorktimeSettingsProjection(string $organizationId, string $membershipId, ?bool $knownEnabled = null): array
-    {
-        if ($knownEnabled === null) {
-            $preferences = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
-            $decoded = json_decode((string) ($preferences ?? '{}'), true);
-            $knownEnabled = is_array($decoded)
-                && (($decoded['calendar_worktime']['enabled'] ?? false) === true);
-        }
-        $globalEnabled = config('calendar_worktime.enabled', false) === true;
-        $membership = DB::table('organization_memberships')->where('id', $membershipId)->first(['is_owner']);
-        $canManage = $membership !== null && (bool) $membership->is_owner;
-        if (! $canManage) {
-            $canManage = DB::table('membership_permissions as p')
-                ->join('membership_permission_scopes as s', function ($join): void {
-                    $join->on('s.membership_id', '=', 'p.membership_id')
-                        ->on('s.permission_code', '=', 'p.permission_code');
-                })
-                ->join('permission_scope_options as o', function ($join): void {
-                    $join->on('o.permission_code', '=', 's.permission_code')
-                        ->on('o.scope_code', '=', 's.scope_code');
-                })
-                ->where('p.membership_id', $membershipId)
-                ->where('p.permission_code', 'organization.settings.manage')
-                ->where('p.granted', true)
-                ->where('s.scope_code', 'organization')
-                ->where('o.resolver_code', 'tenant_resource')
-                ->exists();
-        }
-
-        return [
-            'enabled' => $knownEnabled,
-            'effective_enabled' => $knownEnabled && $globalEnabled,
-            'global_enabled' => $globalEnabled,
-            'can_manage' => $canManage,
         ];
     }
 
