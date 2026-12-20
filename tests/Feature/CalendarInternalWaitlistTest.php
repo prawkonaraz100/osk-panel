@@ -610,6 +610,34 @@ final class CalendarInternalWaitlistTest extends TestCase
         $offer2 = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
             'waitlist_entry_id' => $entry['id'],
         ])->assertCreated()->json('offer');
+
+        $otherStudent = app(StudentService::class)->create(
+            $fixture['actor']['session_id'],
+            ['first_name' => 'Piotr', 'last_name' => 'Zajęty', 'pesel' => '03070812344', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        $otherCourse = app(CourseEnrollmentService::class)->create(
+            $fixture['actor']['session_id'],
+            $otherStudent['id'],
+            [
+                'training_type' => 'basic', 'driving_category_code' => 'B',
+                'pkk_number' => 'WAITLIST-CONFLICT-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-10T08:00:00+02:00', 'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0, 'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0, 'lead_instructor_id' => $fixture['instructor']['id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+        $training->create($fixture['actor']['session_id'], $otherCourse['id'], [
+            'session_type' => 'practical', 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => null, 'location_id' => null,
+        ], (string) Str::uuid7());
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer2['id'].'/accept')
+            ->assertStatus(409);
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer2['id'], 'status' => 'offered']);
         DB::table('course_enrollments')->where('id', $fixture['course']['id'])->update(['cancelled_at' => now()]);
         $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer2['id'].'/accept')->assertStatus(409);
         DB::table('course_enrollments')->where('id', $fixture['course']['id'])->update(['cancelled_at' => null]);

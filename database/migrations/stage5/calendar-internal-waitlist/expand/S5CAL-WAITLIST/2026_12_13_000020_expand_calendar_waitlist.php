@@ -254,7 +254,7 @@ BEFORE UPDATE OR DELETE ON calendar_cancelled_lesson_offers
 FOR EACH ROW EXECUTE FUNCTION calendar_cancelled_lesson_offers_transition_guard()
 SQL);
 
-        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events')) {
+        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events') || ! Schema::hasTable('calendar_cancelled_lesson_offers')) {
             throw new LogicException('Calendar waitlist expand postcondition failed.');
         }
     }
