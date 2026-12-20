@@ -12,7 +12,6 @@ final class CalendarWorktimeSettingsService
     public function __construct(
         private readonly TenantAuthorizer $authorizer,
         private readonly AtomicAuditOutbox $auditOutbox,
-        private readonly CalendarWorktimeFeatureAccess $featureAccess,
     ) {}
 
     /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,version:int} */
