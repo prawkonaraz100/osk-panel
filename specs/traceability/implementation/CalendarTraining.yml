@@ -691,3 +691,14 @@ changed_scope:
     ui: mobile-only 44px touch targets switch the visible resource group with aria-pressed and aria-controls; assignment summary, unassigned queue and bulk completion remain available; desktop two-column board is unchanged
     acceptance_test: resources-calendar.spec.js mobile daily dispatch board switches between instructor and vehicle resource lanes without losing assignment queue + existing daily dispatch board reconciles instructor and vehicle lanes
     status: IMPLEMENTED
+
+  - evidence: docs/calendar-instructor-schedule-change-notifications.md + app/Modules/CalendarTraining/CalendarScheduleNotificationProjector.php + app/Modules/CalendarTraining/TrainingSessionService.php + tests/Feature/CalendarScheduleNotificationCoreTest.php + tests/Feature/DashboardNotificationCoreTest.php
+    requirement: office-managed changes to planned practical lessons notify the affected active instructors in-app, including reschedule, reassignment, unassignment and cancellation; learner-booking notifications remain separate
+    domain_data: existing training_sessions + organization-scoped training.session.updated/training.session.cancelled domain events + notifications projection; no new persistence
+    api_use_case: existing versioned TrainingSession update/cancel and bulk assignment/reschedule commands; existing GET /api/v1/notifications and GET/PUT /api/v1/notifications/preferences
+    permission: existing training_sessions.edit/cancel target scope and active staff-membership link; no new permissions or grants
+    activation: CALENDAR_SCHEDULE_NOTIFICATIONS_ENABLED defaults false and instructor_notifications.schedule_changed defaults false; explicit membership opt-in required
+    payload: [message, training_session_id, starts_at, ends_at, change_kind]; excludes student/course identifiers, notes and cancellation reason
+    delivery: in_app_only; no SMS, email, push, paid provider or external dispatch
+    acceptance_test: CalendarScheduleNotificationCoreTest covers transactional source event, opted-in recipients, reassignment old/new recipients, cancellation, global kill switch, membership opt-in, idempotency, tenant isolation and safe payload; DashboardNotificationCoreTest covers preference defaults/API compatibility and inbox kill-switch visibility
+    status: IMPLEMENTED
