@@ -22,7 +22,7 @@ final class CalendarResourceUtilizationTest extends TestCase
     public function test_resource_utilization_clips_osk_local_dst_day_and_keeps_instructor_and_vehicle_denominators_separate(): void
     {
         $actor = FoundationSchema::actor();
-        foreach (['calendar.view', 'calendar.resource_utilization.view', 'calendar.publish_student_slots', 'calendar.book_for_student', 'students.view', 'students.create'] as $permission) {
+        foreach (['calendar.view', 'calendar.manage.organization', 'calendar.resource_utilization.view', 'calendar.publish_student_slots', 'calendar.book_for_student', 'students.view', 'students.create', 'courses.view', 'courses.create', 'training_sessions.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
@@ -46,6 +46,18 @@ final class CalendarResourceUtilizationTest extends TestCase
             'last_name' => 'Testowa',
             'pesel' => '02070803628',
             'no_pesel' => false,
+        ], (string) Str::uuid7());
+        app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-03-01T08:00:00-08:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $instructor['id'],
+            'location_id' => null,
         ], (string) Str::uuid7());
         $slots = app(AvailabilitySlotService::class);
 
