@@ -1,5 +1,5 @@
 screen: calendar_worktime
-status: DRAFT_FOR_IMPLEMENTATION
+status: IMPLEMENTED
 route: /kalendarz?view=worktime
 feature_gate:
   global: CALENDAR_WORKTIME_ENABLED=false
