@@ -2603,7 +2603,7 @@ function handleError(caught: unknown): void {
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
                 @dragover.prevent="allowLessonDrop"
-                @drop="dropWeekTimelineAtPosition($event, day.key)"
+                @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
@@ -2622,7 +2622,6 @@ function handleError(caught: unknown): void {
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.prevent="allowLessonDrop"
-                    @drop.stop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">

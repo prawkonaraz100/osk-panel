@@ -450,8 +450,6 @@ final class CalendarWaitlistController
         if (! is_string($sessionId) || ! Str::isUuid($sessionId)) {
             throw new AuthenticationException('Authenticated application session required.');
         }
-        $this->tenants->requireOrganizationPermission($sessionId, $membership['organization_id'], 'calendar.book_for_student');
-        $this->tenants->requireOrganizationPermission($sessionId, $membership['organization_id'], 'training_sessions.create');
         $requestId = (string) ($request->attributes->get('request_id') ?? Str::uuid7());
 
         $result = DB::transaction(function () use ($membership, $sessionId, $offerId, $requestId, $request): array {
@@ -460,6 +458,10 @@ final class CalendarWaitlistController
             if ($offer === null) {
                 throw ResourceDomainException::notFound();
             }
+            // Resolve the tenant-scoped resource before checking action permissions so
+            // identifiers belonging to another OSK remain indistinguishable from missing IDs.
+            $this->tenants->requireOrganizationPermission($sessionId, $membership['organization_id'], 'calendar.book_for_student');
+            $this->tenants->requireOrganizationPermission($sessionId, $membership['organization_id'], 'training_sessions.create');
             if ($offer->status !== 'offered') {
                 throw ResourceDomainException::conflict('Oferta nie jest już aktywna.');
             }
@@ -724,7 +726,11 @@ final class CalendarWaitlistController
         });
     }
 
-    /** Persist lazy expiry whenever the office reads the queue or cancelled-lesson candidates. */
+    /**
+     * Persist lazy expiry whenever the office reads the queue or cancelled-lesson candidates.
+     *
+     * @param array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} $membership
+     */
     private function expireCancelledLessonOffers(array $membership, Request $request): void
     {
         DB::transaction(function () use ($membership, $request): void {
