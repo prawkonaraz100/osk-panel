@@ -3492,6 +3492,7 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   await source.dragTo(target, { steps: 8 })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T13:00')
 
