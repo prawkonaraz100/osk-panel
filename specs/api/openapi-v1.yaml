@@ -306,6 +306,7 @@ x-contract-files:
     - ./paths/group-training-attendance.yaml
     - ./paths/pkk-calendar.yaml
     - ./paths/learner-booking.yaml
+    - ./paths/calendar-worktime.yaml
     - ./paths/calendar-internal-waitlist.yaml
     - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
