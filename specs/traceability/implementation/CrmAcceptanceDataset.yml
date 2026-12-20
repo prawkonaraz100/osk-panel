@@ -14,3 +14,12 @@ changed_scope:
     ui: NOT_APPLICABLE_TEST_FIXTURE_ONLY
     acceptance_test: Tests\\Feature\\CrmAcceptanceDatasetTest::test_two_osk_acceptance_pack_is_tenant_isolated_and_recreatable_after_cleanup
     status: IMPLEMENTED
+  - evidence: docs/499-crm-a42-operator-acceptance-runbook.md + docs/runbooks/crm-operations.md + docs/crm-release-acceptance.md
+    requirement: A42 documents a repeatable independent operator and observer walkthrough across lead conversion, course assignment, calendar dispatch, training ledger, internal exams, formal documents, student finance, default-deny tenant isolation, incident stop conditions and isolated recovery/rollback; it separates repository evidence from human and owner evidence
+    domain_data: existing CRM, calendar, training, exam, formal-document, finance, audit and outbox sources; no runtime or persistence changes
+    api_use_case: operational procedure only; no HTTP endpoint or mutation is introduced
+    permission: existing explicitly granted synthetic memberships only; no auto-grants or real organization changes
+    ui: NOT_APPLICABLE_RUNBOOK_ONLY
+    acceptance_test: independent operator and observer execution recorded in the A42 evidence card; automated coverage is referenced but is not claimed as a substitute
+    status: IMPLEMENTED
+    external_acceptance: REQUIRED_NOT_EXECUTED
