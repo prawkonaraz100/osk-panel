@@ -18,6 +18,7 @@ import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
+import { buildWeeklyDispatchDays } from './calendar-weekly-dispatch.js'
 import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
@@ -555,24 +556,12 @@ const weekDays = computed(() => {
 
 const dayEvents = computed(() => eventsByDate.value.get(dateKey(cursor.value)) ?? [])
 
-const weeklyDispatchDays = computed(() => {
-  const startKey = dateKey(startOfWeek(cursor.value))
-  return Array.from({ length: 7 }, (_, index) => {
-    const key = addCalendarDays(startKey, index)
-    const items = (eventsByDate.value.get(key) ?? []).filter(isFormalLesson)
-    const planned = items.filter(item => item.status === 'planned')
-    return {
-      key,
-      label: new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-        .format(new Date(key + 'T12:00:00Z')),
-      items,
-      total: items.length,
-      assigned: planned.filter(item => item.instructor_id && item.vehicle_id).length,
-      missingInstructor: planned.filter(item => !item.instructor_id).length,
-      missingVehicle: planned.filter(item => !item.vehicle_id).length,
-    }
-  })
-})
+const weeklyDispatchDays = computed(() => buildWeeklyDispatchDays(
+  filteredEvents.value,
+  dateKey(startOfWeek(cursor.value)),
+  organizationTimezone.value,
+))
+
 const weeklyDispatchLessons = computed(() => weeklyDispatchDays.value.flatMap(day => day.items))
 const weeklyDispatchUnassigned = computed(() => weeklyDispatchDays.value
   .flatMap(day => day.items.filter(item => item.status === 'planned' && (!item.instructor_id || !item.vehicle_id))
