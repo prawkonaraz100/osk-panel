@@ -736,3 +736,14 @@ changed_scope:
     metric: booked eligible availability-slot minutes / all eligible available-or-booked slot minutes; instructor and vehicle denominators remain separate; cancelled slots excluded; each slot is counted once per resource class
     acceptance_test: CalendarResourceUtilizationTest covers explicit default-deny grant, owner-registration exclusion, tenant and scope isolation, period clipping, OSK-local DST day boundaries, cancelled exclusion, independent instructor/vehicle denominators, location filtering and empty denominator; resources-calendar.spec.js grants permission explicitly in isolated fixture and covers report filters, per-resource and daily metrics, and absence of student identifiers
     status: IMPLEMENTED
+
+  - evidence: docs/calendar-internal-waitlist.md + app/Modules/CalendarTraining/CalendarWaitlistController.php + resources/js/modules/CalendarTraining/TrainingSessionDrawer.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue
+    requirement: authorized office users can identify FIFO waitlist candidates for a future cancelled practical lesson's released instructor/vehicle interval, using same-category active courses and overlapping learner preferences; selection opens the existing lesson creation form with the cancelled interval and resources prefilled, without creating an offer, booking, claim or lesson before explicit office save
+    domain_data: existing training_sessions + calendar_waitlist_entries + students + course_enrollments + calendar_resource_claims; read-only candidate projection, no new persistence
+    api_use_case: GET /api/v1/calendar/waitlist/cancelled-lessons/{sessionId}/candidates + existing POST /api/v1/calendar/driving-lessons and driving lesson preflight
+    permission: existing calendar.manage.organization + students.view for candidate projection and existing training_sessions.create/course/instructor scope for final creation; no new permissions, grants or scope widening
+    ui: cancelled practical lesson drawer displays matching FIFO candidates; selecting a candidate opens existing calendar lesson creation form prefilled with student, active course, released time, instructor, vehicle and location; final create remains manually confirmed
+    conflict_policy: candidate projection checks planned training sessions and shared calendar_resource_claims for instructor/vehicle overlap; existing create preflight and transactional resource claims revalidate at save time
+    delivery: in_app_only; no SMS, email, push or paid provider
+    acceptance_test: CalendarInternalWaitlistTest covers no-candidate and matching-candidate projections without auto-booking; resources-calendar.spec.js covers cancelled lesson candidate selection and prefilled existing editor without saving
+    status: IMPLEMENTED
