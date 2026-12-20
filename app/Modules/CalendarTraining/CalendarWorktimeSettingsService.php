@@ -66,7 +66,7 @@ final class CalendarWorktimeSettingsService
                     $actor['organization_id'], $actor['id'], $actor['user_id'],
                     'organization.settings.updated', 'organization_settings', $actor['organization_id'], $requestId,
                     ['fields' => ['calendar_worktime_enabled'], 'version' => (int) $settings->version],
-                    ['fields' => ['calendar_worktime.enabled'], 'version' => $version],
+                    ['fields' => ['calendar_worktime_enabled'], 'version' => $version],
                 );
             }
 
