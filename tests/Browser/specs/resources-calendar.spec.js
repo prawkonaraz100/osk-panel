@@ -5743,3 +5743,72 @@ test('calendar availability comparison can restart after criteria change while o
   await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
   await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('0 wolnych terminów')
 })
+
+
+test('calendar resource utilization compares instructor and vehicle recorded-slot occupancy with OSK-local daily detail', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-resource-utilization')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const createSlot = async (start, end) => {
+    const response = await page.request.post('/api/v1/availability-slots', {
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+      data: {
+        instructor_id: fixture.instructor.id,
+        vehicle_id: fixture.vehicle.id,
+        location_id: fixture.location.id,
+        starts_at: start,
+        ends_at: end,
+      },
+    })
+    expect(response.status()).toBe(201)
+    return response.json()
+  }
+
+  await createSlot('2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00')
+  const booked = await createSlot('2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00')
+  const booking = await page.request.post('/api/v1/availability-slots/' + booked.id + '/book', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'Idempotency-Key': randomUUID(),
+      'If-Match': '"v1"',
+    },
+    data: { student_id: fixture.studentId },
+  })
+  expect(booking.status()).toBe(200)
+
+  await page.getByTestId('calendar-resource-utilization-view-button').click()
+  const panel = page.getByTestId('calendar-resource-utilization')
+  await panel.getByLabel('Od').fill('2026-09-15')
+  await panel.getByLabel('Do').fill('2026-09-15')
+  const reportResponse = responseFor(page, '/api/v1/calendar/resource-utilization')
+  await panel.getByTestId('resource-utilization-apply').click()
+  const response = await reportResponse
+  expect(response.status()).toBe(200)
+  const report = await response.json()
+  expect(report).toMatchObject({
+    timezone: 'Europe/Warsaw',
+    period: { from: '2026-09-15', to: '2026-09-15', inclusive_days: 1 },
+    totals: {
+      instructors: { booked_minutes: 60, available_minutes: 60, occupancy_percent: 50 },
+      vehicles: { booked_minutes: 60, available_minutes: 60, occupancy_percent: 50 },
+    },
+  })
+  expect(JSON.stringify(report)).not.toContain(fixture.studentId)
+  await expect(panel.getByTestId('instructor-utilization-summary')).toContainText('50.00%')
+  await expect(panel.getByTestId('vehicle-utilization-summary')).toContainText('50.00%')
+  await expect(panel.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('1 h')
+  await expect(panel.locator('[data-resource-id="' + fixture.vehicle.id + '"]')).toContainText('Toyota Yaris')
+
+  await panel.locator('details').first().locator('summary').click()
+  await expect(panel.locator('details').first()).toContainText('2026-09-15')
+
+  await panel.getByLabel('Zasób').selectOption('vehicle')
+  await panel.getByLabel('Lokalizacja').selectOption(fixture.location.id)
+  const filteredResponse = responseFor(page, '/api/v1/calendar/resource-utilization')
+  await panel.getByTestId('resource-utilization-apply').click()
+  expect((await filteredResponse).status()).toBe(200)
+  await expect(panel.getByRole('heading', { name: 'Obłożenie pojazdów' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Obłożenie instruktorów' })).toHaveCount(0)
+  await expect(panel.locator('[data-resource-id="' + fixture.vehicle.id + '"]')).toBeVisible()
+  await expect(panel).not.toContainText(fixture.studentId)
+})
