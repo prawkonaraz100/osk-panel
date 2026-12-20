@@ -34,6 +34,10 @@ final class DashboardUiContractTest extends TestCase
         $this->assertStringContainsString('Dostępne egzaminy', $dashboard);
         $this->assertStringContainsString('Powiadomienia', $dashboard);
         $this->assertStringContainsString("api<NotificationList>('/api/v1/notifications?per_page=20')", $dashboard);
+        $settings = file_get_contents(resource_path('js/modules/OrganizationSettings/SettingsWorkspace.vue'));
+        $this->assertIsString($settings);
+        $this->assertStringContainsString('notificationPreferences.schedule_changed', $settings);
+        $this->assertStringContainsString('calendar-schedule-notification-preference', $settings);
         $this->assertStringContainsString("'/api/v1/notifications/' + encodeURIComponent(item.id) + '/read'", $dashboard);
         $this->assertStringContainsString('markNotificationRead(item)', $dashboard);
         $this->assertStringContainsString('Oznacz jako przeczytane', $dashboard);
