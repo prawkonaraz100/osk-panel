@@ -883,6 +883,49 @@ paths:
         '200': { description: Calendar event completed; domain-specific training effects remain in training use case }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/resource-utilization:
+    get:
+      tags: [Calendar]
+      operationId: calendarResourceUtilization
+      x-requirement-id: calendar.resource_utilization
+      x-permission: calendar.view
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Inclusive OSK-local civil start date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          description: Inclusive OSK-local civil end date; the range is limited to 31 local dates.
+          schema: { type: string, format: date }
+        - name: resource_type
+          in: query
+          required: false
+          schema: { type: string, enum: [all, instructor, vehicle], default: all }
+        - name: location_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Per-resource and per-local-day occupancy of recorded availability slots; no student identity or booking detail is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [timezone, period, source, metric_label, limitation, totals, resources]
+                properties:
+                  timezone: { type: string }
+                  period: { type: object }
+                  source: { type: string, enum: [availability_slots] }
+                  metric_label: { type: string }
+                  limitation: { type: string }
+                  totals: { type: object }
+                  resources: { type: object }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /availability-slots:
     get:
       tags: [Calendar]
