@@ -2627,7 +2627,7 @@ test('availability panel filters published slots against live resource claims fo
       data: {
         instructor_id: fixture.instructor.id,
         vehicle_id: fixture.vehicle.id,
-        location_id: fixture.location.id,
+        location_id: locationId,
         starts_at: start,
         ends_at: end,
       },
@@ -5748,7 +5748,7 @@ test('calendar availability comparison can restart after criteria change while o
 test('calendar resource utilization compares instructor and vehicle recorded-slot occupancy with OSK-local daily detail', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-resource-utilization')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
-  const createSlot = async (start, end) => {
+  const createSlot = async (start, end, locationId = fixture.location.id) => {
     const response = await page.request.post('/api/v1/availability-slots', {
       headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
       data: {
@@ -5764,7 +5764,7 @@ test('calendar resource utilization compares instructor and vehicle recorded-slo
   }
 
   await createSlot('2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00')
-  const booked = await createSlot('2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00')
+  const booked = await createSlot('2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00', null)
   const booking = await page.request.post('/api/v1/availability-slots/' + booked.id + '/book', {
     headers: {
       Accept: 'application/json',
@@ -5810,5 +5810,6 @@ test('calendar resource utilization compares instructor and vehicle recorded-slo
   await expect(panel.getByRole('heading', { name: 'Obłożenie pojazdów' })).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Obłożenie instruktorów' })).toHaveCount(0)
   await expect(panel.locator('[data-resource-id="' + fixture.vehicle.id + '"]')).toBeVisible()
+  await expect(panel.getByTestId('vehicle-utilization-summary')).toContainText('0.00%')
   await expect(panel).not.toContainText(fixture.studentId)
 })
