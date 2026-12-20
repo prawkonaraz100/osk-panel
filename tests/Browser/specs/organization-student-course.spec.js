@@ -167,7 +167,7 @@ test('organization settings persist, reject stale version and keep PKK provider 
   expect(saved.request().headers()['idempotency-key']).toBeTruthy()
   expect(saved.request().postDataJSON()).toEqual({ company_data: { company_name: 'OSK settings updated' } })
   expect(await saved.json()).toMatchObject({ version: 2, company_data: { company_name: 'OSK settings updated' } })
-  await expect(page.getByRole('status')).toContainText('Ustawienia zostały zapisane')
+  await expect(page.getByRole('status').filter({ hasText: 'Ustawienia zostały zapisane' })).toBeVisible()
 
   await stale.getByLabel('Nazwa firmy').fill('Stale value must not persist')
   const conflict = responseFor(stale, '/api/v1/organization/settings', 'PATCH')
