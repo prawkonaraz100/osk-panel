@@ -13,8 +13,12 @@ export function buildWeeklyDispatchDays(events, mondayKey, timezone) {
     return date.toISOString().slice(0, 10)
   })
   const groups = new Map(dayKeys.map(key => [key, []]))
+  const seenProjectionRows = new Set()
   for (const event of events) {
     if (event.event_type !== 'driving_lesson' || event.source_kind !== 'training_session' || event.status === 'cancelled') continue
+    const sourceKey = `${event.source_kind}:${event.source_id ?? event.id}`
+    if (seenProjectionRows.has(sourceKey)) continue
+    seenProjectionRows.add(sourceKey)
     const instant = new Date(event.starts_at)
     if (!Number.isFinite(instant.getTime())) continue
     const parts = formatter.formatToParts(instant)
