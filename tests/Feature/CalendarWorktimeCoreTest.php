@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Modules\CalendarTraining\WorkTimeEntryService;
 use App\Modules\CalendarTraining\CalendarWorktimeSettingsService;
 use App\Modules\ResourcesCore\ResourceDomainException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -90,8 +89,8 @@ final class CalendarWorktimeCoreTest extends TestCase
     {
         $actor = $this->worktimeActor();
         $service = app(WorkTimeEntryService::class);
-        $start = now()->subHours(4);
-        $end = now()->subHours(2);
+        $start = now()->subHours(4)->startOfMinute();
+        $end = now()->subHours(2)->startOfMinute();
         $service->create($actor['session_id'], [
             'staff_profile_id' => $actor['staff_id'],
             'starts_at' => $start->toIso8601String(),
