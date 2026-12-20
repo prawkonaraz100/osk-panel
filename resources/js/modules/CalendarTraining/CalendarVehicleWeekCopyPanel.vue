@@ -80,7 +80,7 @@ function vehicleLabel(id: string | null): string {
 }
 function conflictLabels(plan: Plan): string[] {
   const labels: Record<string, string> = {
-    student: 'Kursant', instructor: 'Pojazd', vehicle: 'Pojazd',
+    student: 'Kursant', instructor: 'Instruktor', vehicle: 'Pojazd',
     location: 'Miejsce', instructor_absence: 'Nieobecność pojazda',
     published_availability: 'Dostępność',
   }
@@ -281,7 +281,7 @@ async function copyWeek(): Promise<void> {
       <button
         class="button ghost"
         type="button"
-        :disabled="loading || checking || saving || !sourceMonday || !instructorId"
+        :disabled="loading || checking || saving || !sourceMonday || !vehicleId"
         @click="loadWeek"
       >
         {{ loading ? 'Pobieranie…' : 'Pobierz tydzień' }}
@@ -344,8 +344,7 @@ async function copyWeek(): Promise<void> {
           </span>
           <span>
             {{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }}–{{ localMinute(plan.ends_at, organizationTimezone).slice(11, 16) }}
-            · Pojazd: {{ activeVehicles.find(item => item.id === instructorId)?.first_name }}
-            {{ activeVehicles.find(item => item.id === instructorId)?.last_name }}
+            · Instruktor: {{ props.instructors.find(item => item.id === plan.source.instructor_id)?.first_name }} {{ props.instructors.find(item => item.id === plan.source.instructor_id)?.last_name }}
           </span>
           <span
             v-if="!plan.available || plan.conflicts.length || plan.blocked"
