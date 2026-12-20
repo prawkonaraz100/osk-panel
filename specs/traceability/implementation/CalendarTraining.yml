@@ -697,6 +697,7 @@ changed_scope:
     domain_data: existing training_sessions + organization-scoped training.session.updated/training.session.cancelled domain events + notifications projection; no new persistence
     api_use_case: existing versioned TrainingSession update/cancel and bulk assignment/reschedule commands; existing GET /api/v1/notifications and GET/PUT /api/v1/notifications/preferences
     permission: existing training_sessions.edit/cancel target scope and active staff-membership link; no new permissions or grants
+    ui: instructor notification preference is exposed in OrganizationSettings/SettingsWorkspace.vue; default-off state and global kill-switch dependency are explained; notification center shows this type only when the global switch is enabled
     activation: CALENDAR_SCHEDULE_NOTIFICATIONS_ENABLED defaults false and instructor_notifications.schedule_changed defaults false; explicit membership opt-in required
     payload: [message, training_session_id, starts_at, ends_at, change_kind]
     payload_excludes: [student_id, course_enrollment_id, notes, cancellation_reason]
