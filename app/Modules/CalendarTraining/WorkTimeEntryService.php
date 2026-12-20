@@ -290,8 +290,8 @@ final class WorkTimeEntryService
                 'work_time_entry',
                 $entryId,
                 $requestId,
-                ['fields' => $changed, 'state' => 'recorded', 'version' => (int) $row->version],
-                ['fields' => $changed, 'state' => 'recorded', 'version' => $newVersion],
+                ['fields' => $changed, 'state' => 'recorded'],
+                ['fields' => $changed, 'state' => 'recorded'],
                 $reasonCode,
             );
 
@@ -345,8 +345,8 @@ final class WorkTimeEntryService
                 'work_time_entry',
                 $entryId,
                 $requestId,
-                ['fields' => ['status'], 'state' => 'recorded', 'version' => (int) $row->version],
-                ['fields' => ['status', 'voided_at'], 'state' => 'voided', 'version' => $newVersion],
+                ['fields' => ['status'], 'state' => 'recorded'],
+                ['fields' => ['status', 'voided_at'], 'state' => 'voided'],
                 $reasonCode,
             );
 
