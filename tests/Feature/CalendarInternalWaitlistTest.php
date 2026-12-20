@@ -604,7 +604,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertStatus(409);
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
         DB::table('training_sessions')->where('id', $lesson['id'])->update(['status' => 'cancelled']);
-        DB::table('calendar_cancelled_lesson_offers')->where('id', $offer['id'])->update(['expires_at' => now()->subMinute()]);
+        Carbon::setTestNow(now()->addMinutes(31));
         $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertStatus(409);
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'expired']);
         $offer2 = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
