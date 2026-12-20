@@ -1161,7 +1161,6 @@ resource_utilization:
     location_id: optional_existing_location
   metrics:
     - booked_minutes
-    - free_minutes
     - eligible_minutes
     - booked_slots
     - available_slots
