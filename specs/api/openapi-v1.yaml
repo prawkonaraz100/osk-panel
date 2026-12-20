@@ -314,3 +314,4 @@ x-contract-files:
     - ./paths/licenses.yaml
     - ./paths/internal-exams.yaml
     - ./paths/commerce-dashboard.yaml
+    - ./paths/work-time.yaml
