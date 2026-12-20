@@ -356,6 +356,54 @@ final class SalesLeadPrivacyService
         });
     }
 
+    /** @return array{active:array<string,mixed>|null,history:list<array<string,mixed>>} */
+    public function privacyHolds(string $sessionId, string $leadId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.privacy.manage');
+
+        $exists = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $leadId)->exists();
+        if (! $exists) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $holds = DB::table('sales_lead_privacy_holds')
+            ->where('organization_id', $organizationId)
+            ->where('sales_lead_id', $leadId)
+            ->orderByDesc('created_at')
+            ->orderBy('id')
+            ->get(['id', 'hold_code', 'reason', 'created_at', 'released_at']);
+
+        $active = $holds->first(fn (object $hold): bool => $hold->released_at === null);
+        $history = DB::table('sales_lead_privacy_hold_events as event')
+            ->join('sales_lead_privacy_holds as hold', 'hold.id', '=', 'event.hold_id')
+            ->where('event.organization_id', $organizationId)
+            ->where('hold.sales_lead_id', $leadId)
+            ->orderBy('event.occurred_at')
+            ->orderBy('event.id')
+            ->get(['event.id', 'event.hold_id', 'hold.hold_code', 'event.event_type', 'event.reason_code', 'event.occurred_at'])
+            ->map(fn (object $event): array => [
+                'id' => (string) $event->id,
+                'hold_id' => (string) $event->hold_id,
+                'hold_code' => (string) $event->hold_code,
+                'event_type' => (string) $event->event_type,
+                'reason_code' => (string) $event->reason_code,
+                'occurred_at' => CarbonImmutable::parse($event->occurred_at)->toIso8601String(),
+            ])->all();
+
+        return [
+            'active' => $active === null ? null : [
+                'id' => (string) $active->id,
+                'hold_code' => (string) $active->hold_code,
+                'reason' => (string) $active->reason,
+                'created_at' => CarbonImmutable::parse($active->created_at)->toIso8601String(),
+            ],
+            'history' => array_values($history),
+        ];
+    }
+
     /** @return array{data:list<array<string,mixed>>,total:int} */
     public function archivedLeads(string $sessionId): array
     {

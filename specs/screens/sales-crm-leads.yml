@@ -430,6 +430,14 @@ privacy:
   consent_is_purpose_and_channel_specific: true
   no_mass_messaging_in_this_slice: true
   retention_period_requires_approved_policy: true
+  privacy_hold_management:
+    visible_when: selected_lead_and_sales_leads.privacy.manage
+    active_hold_prevents_retention_eligibility: true
+    create_requires: [hold_code, reason, explicit_operator_submit]
+    release_requires: explicit_operator_action
+    history: append_only_and_read_only
+    actor_identifiers_exposed: false
+    no_message_delivery: true
 permissions: [sales_leads.view, sales_leads.create, sales_leads.edit, sales_leads.assign, sales_leads.transition, sales_leads.convert, sales_leads.archive, sales_lead_tasks.view, sales_lead_tasks.manage]
 acceptance: [tenant_isolation_and_permission_denial, idempotent_create_and_conversion, concurrent_conversion_exactly_once, safe_duplicate_candidate_projection, immutable_audit_outbox, explicit_withdrawal_and_loss_reasons, task_scope_and_overdue_projection, conversion_without_duplicate_learning_or_financial_records, browser_e2e_enquiry_to_student_conversion]
 

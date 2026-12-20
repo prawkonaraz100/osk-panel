@@ -77,6 +77,44 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         DB::table('sales_lead_contact_consents')->where('id', $grant['id'])->update(['status' => 'revoked']);
     }
 
+    public function test_privacy_hold_projection_is_tenant_scoped_and_exposes_audited_release_history(): void
+    {
+        $actor = FoundationSchema::actor();
+        $other = FoundationSchema::actor();
+        foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.privacy.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        FoundationSchema::grant($other['membership_id'], 'sales_leads.view', ['organization']);
+        FoundationSchema::grant($other['membership_id'], 'sales_leads.privacy.manage', ['organization']);
+
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Maria', 'last_name' => 'Wstrzymanie', 'phone' => '500222111',
+        ], (string) Str::uuid7());
+        $privacy = app(SalesLeadPrivacyService::class);
+
+        $this->assertSame(['active' => null, 'history' => []], $privacy->privacyHolds($actor['session_id'], $lead['id']));
+
+        $hold = $privacy->addHold($actor['session_id'], $lead['id'], 'investigation', 'Weryfikacja dokumentów źródłowych', (string) Str::uuid7());
+        $active = $privacy->privacyHolds($actor['session_id'], $lead['id']);
+        $this->assertSame($hold['id'], $active['active']['id']);
+        $this->assertSame('investigation', $active['active']['hold_code']);
+        $this->assertSame('Weryfikacja dokumentów źródłowych', $active['active']['reason']);
+        $this->assertSame(['created'], array_column($active['history'], 'event_type'));
+        $this->assertArrayNotHasKey('actor_membership_id', $active['history'][0]);
+
+        $privacy->releaseHold($actor['session_id'], $lead['id'], $hold['id'], (string) Str::uuid7());
+        $released = $privacy->privacyHolds($actor['session_id'], $lead['id']);
+        $this->assertNull($released['active']);
+        $this->assertSame(['created', 'released'], array_column($released['history'], 'event_type'));
+
+        try {
+            $privacy->privacyHolds($other['session_id'], $lead['id']);
+            $this->fail('A different organization must not read another tenant privacy hold history.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(404, $exception->httpStatus);
+        }
+    }
+
     public function test_archive_restore_and_retention_anonymization_preserve_evidence_and_never_touch_student_documents(): void
     {
         $actor = FoundationSchema::actor();
