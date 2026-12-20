@@ -85,7 +85,8 @@ paths:
       operationId: calendarWaitlistCancelledLessonCandidates
       x-requirement-id: calendar.waitlist.cancelled_lesson_candidates
       x-permission: calendar.manage.organization
-      description: Requires students.view. Returns FIFO waiting entries with an active course in the cancelled lesson category whose preference window overlaps the exact released future interval. Confirms the instructor and vehicle interval is still free. Read-only: no offer, booking, claim or lesson is created. Selecting a candidate opens the existing lesson creation form; normal create preflight and transactional resource checks remain authoritative.
+      description: >-
+        Requires students.view. Returns FIFO waiting entries with an active course in the cancelled lesson category whose preference window overlaps the exact released future interval. Confirms the instructor and vehicle interval is still free. Read-only: no offer, booking, claim or lesson is created. Selecting a candidate opens the existing lesson creation form; normal create preflight and transactional resource checks remain authoritative.
       parameters:
         - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
