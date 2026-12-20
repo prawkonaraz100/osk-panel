@@ -2,6 +2,8 @@
 
 **Status: NIE WYDAWAĆ.** Runbook nie jest instrukcją wdrożenia produkcyjnego ani uruchomienia demo. Wszystkie kroki wykonuj wyłącznie na izolowanym środowisku testowym z danymi syntetycznymi.
 
+> Pełna procedura A42 dla operatora, obserwatora i DBA znajduje się w [runbooku odbioru i odzyskiwania](../499-crm-a42-operator-acceptance-runbook.md). Niniejszy dokument zachowuje krótką checklistę operacyjną oraz kartę A21; nie zastępuje niezależnej próby człowieka.
+
 ## 1. Przed rozpoczęciem próby
 
 - Zapisz repozytorium, branch, finalny SHA, numer PR, Implementation CI i API Contract Gate.
