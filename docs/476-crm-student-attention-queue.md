@@ -20,7 +20,9 @@ The queue uses existing course, student, ledger and document evidence. It does n
 
 ## Operator behavior
 
-The CRM contact queue workspace now includes three server-filtered views: all student attention items, courses with no credited hours, and documents requiring preparation. Each row shows the student, course category/stage and exact reason, with one action to open that course. Refresh and pagination do not mutate student or document state.
+The CRM contact queue workspace includes server-filtered views for student attention items, courses with no credited hours, documents requiring preparation and scheduling gaps. Each row shows the student, course category/stage and exact reason. The scheduling action opens the calendar's existing quick next-lesson planner with the exact student and course preselected; it does not merely navigate to the student profile. Refresh and pagination do not mutate student, course or document state.
+
+The scheduling handoff is specified in `docs/506-crm-attention-queue-next-lesson-handoff.md`.
 
 ## Boundaries
 
