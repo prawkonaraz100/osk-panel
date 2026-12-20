@@ -2,7 +2,9 @@
 
 namespace App\Modules\CalendarTraining;
 
+use App\Modules\IdentityTenant\TenantAuthorizer;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -11,6 +13,7 @@ final class CalendarResourceUtilizationService
     public function __construct(
         private readonly AvailabilityScopeAuthorizer $scopeAuthorizer,
         private readonly AvailabilitySlotService $slots,
+        private readonly TenantAuthorizer $tenantAuthorizer,
     ) {}
 
     /**
@@ -28,6 +31,7 @@ final class CalendarResourceUtilizationService
     ): array {
         $membership = $this->scopeAuthorizer->membership($sessionId);
         $organizationId = $membership['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'calendar.resource_utilization.view');
         $timezone = CalendarOrganizationTimezone::forOrganization($organizationId);
         $startLocal = CarbonImmutable::createFromFormat('!Y-m-d', $from, $timezone);
         $endLocal = CarbonImmutable::createFromFormat('!Y-m-d', $to, $timezone);
@@ -105,6 +109,23 @@ final class CalendarResourceUtilizationService
                 'vehicles' => $resourceType === 'instructor' ? [] : $vehicles,
             ],
         ];
+    }
+
+    public function canView(string $sessionId): bool
+    {
+        try {
+            $membership = $this->scopeAuthorizer->membership($sessionId);
+            $this->tenantAuthorizer->requireOrganizationPermission(
+                $sessionId,
+                $membership['organization_id'],
+                'calendar.resource_utilization.view',
+            );
+            $this->scopeAuthorizer->visibility($sessionId);
+
+            return true;
+        } catch (AuthorizationException) {
+            return false;
+        }
     }
 
     /** @param list<string> $ids
