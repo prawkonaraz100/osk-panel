@@ -973,6 +973,29 @@ accessibility:
     read_only_projection: true
     no_page_level_horizontal_overflow: true
 
+  weekly_dispatch_workbench:
+    period: organization_local_monday_to_sunday
+    source: existing_authorized_calendar_event_projection
+    resource_perspectives: [instructors, vehicles]
+    empty_resource_day:
+      instructor:
+        action: quick_create_practical_lesson
+        prefill: [event_type, organization_local_date, first_local_60_minute_without_known_instructor_overlap, selected_instructor]
+      vehicle:
+        action: quick_create_practical_lesson
+        prefill: [event_type, organization_local_date, first_local_60_minute_without_known_vehicle_overlap, selected_vehicle]
+      candidate_window: "08:00-19:00"
+      no_candidate: explicit_no_suggested_time_state
+      save: existing_create_form_requires_explicit_operator_confirmation
+      preview_is_authoritative: false
+      write_on_open: false
+      server_preflight_and_transactional_claim_validation: required_at_save
+    authority:
+      existing_calendar_view_and_training_sessions_create_scope: true
+      new_endpoint: false
+      new_permissions_or_grants: false
+      new_persistence: false
+
   dispatch_board:
     summary:
       role: group

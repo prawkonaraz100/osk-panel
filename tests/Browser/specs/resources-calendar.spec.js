@@ -3690,6 +3690,45 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   expect(providerCalls).toEqual([])
 })
 
+test('weekly dispatch empty resource cells open a prefilled explicit lesson form without saving', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-quick-create')
+  await createLesson(page, fixture, 'Zajęty termin tygodnia', '10:00')
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons') writes.push(request)
+  })
+
+  const instructorCell = board.locator('[data-testid="weekly-dispatch-instructor-quick-create"][data-resource-id="' + fixture.instructor.id + '"][data-date="2026-09-14"]')
+  await expect(instructorCell).toBeVisible()
+  await instructorCell.click()
+  const instructorDialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(instructorDialog).toBeVisible()
+  await expect(instructorDialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
+  await expect(instructorDialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-14')
+  await expect(instructorDialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(instructorDialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue('')
+  await instructorDialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(instructorDialog).toHaveCount(0)
+
+  const vehicleCell = board.locator('[data-testid="weekly-dispatch-vehicle-quick-create"][data-resource-id="' + fixture.vehicle.id + '"][data-date="2026-09-14"]')
+  await expect(vehicleCell).toBeVisible()
+  await vehicleCell.click()
+  const vehicleDialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(vehicleDialog).toBeVisible()
+  await expect(vehicleDialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
+  await expect(vehicleDialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-14')
+  await expect(vehicleDialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue('')
+  await expect(vehicleDialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await vehicleDialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(vehicleDialog).toHaveCount(0)
+  expect(writes).toEqual([])
+})
+
 test('daily dispatch board drag and drop prepares resource assignment and saves only after confirmation', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'dispatch-drag-drop')
