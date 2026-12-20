@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final class CalendarResourceUtilizationService
