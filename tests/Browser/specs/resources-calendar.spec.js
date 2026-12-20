@@ -3489,6 +3489,9 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   const target = day.getByRole('button', { name: 'Dodaj wpis od 12:00' })
 
   await expect(source).toHaveAttribute('draggable', 'true')
+  // Scroll the destination before mouse-down. Scrolling a nested timeline
+  // after the native drag starts can move the source and cancel Chromium DnD.
+  await target.scrollIntoViewIfNeeded()
   await source.dragTo(target, { steps: 8 })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
