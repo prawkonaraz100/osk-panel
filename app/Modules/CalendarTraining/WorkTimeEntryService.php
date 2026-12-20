@@ -212,7 +212,7 @@ final class WorkTimeEntryService
     }
 
     /**
-     * @param array{staff_profile_id?:string,starts_at?:string,ends_at?:string,break_minutes?:int} $input
+     * @param  array{staff_profile_id?:string,starts_at?:string,ends_at?:string,break_minutes?:int}  $input
      * @return array{id:string,staff_profile_id:string,staff_name:string,starts_at:string,ends_at:string,break_minutes:int,elapsed_minutes:int,net_minutes:int,status:string,version:int,created_at:string,updated_at:string,voided_at:?string}
      */
     public function update(
