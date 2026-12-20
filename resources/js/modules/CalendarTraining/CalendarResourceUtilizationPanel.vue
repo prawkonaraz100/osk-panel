@@ -142,11 +142,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="resource-utilization" data-testid="calendar-resource-utilization" aria-labelledby="resource-utilization-heading">
+  <section class="resource-utilization" data-testid="calendar-resource-utilization" aria-labelledby="calendar-results-heading">
     <header class="utilization-header">
       <div>
         <p class="eyebrow">Kalendarz · Raport operacyjny</p>
-        <h2 id="resource-utilization-heading">Obłożenie zasobów</h2>
+        <h2 id="calendar-results-heading">Obłożenie zasobów</h2>
         <p>Porównaj zapisane okna dostępności instruktorów i pojazdów w wybranym okresie.</p>
       </div>
       <form class="utilization-filters" @submit.prevent="submit">
