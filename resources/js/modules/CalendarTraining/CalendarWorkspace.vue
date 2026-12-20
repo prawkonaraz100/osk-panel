@@ -12,6 +12,7 @@ import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
 import CalendarVehicleDayCopyPanel from './CalendarVehicleDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
+import QuickNextLessonPanel from './QuickNextLessonPanel.vue'
 import CalendarWorktimePanel from './CalendarWorktimePanel.vue'
 import CalendarResourceUtilizationPanel from './CalendarResourceUtilizationPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
@@ -152,6 +153,7 @@ const exportFrom = ref('')
 const exportTo = ref('')
 const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
+const quickNextStudentId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
@@ -1212,6 +1214,34 @@ function isFormalLesson(item: CalendarItem): item is FormalLessonCalendarItem {
 
 function isIndividualTheorySession(item: CalendarItem): boolean {
   return item.event_type === 'individual_theory_session' && item.source_kind === 'training_session'
+}
+
+function openQuickNextLesson(studentId: string | null): void {
+  if (!studentId) return
+  selectedLesson.value = null
+  quickNextStudentId.value = studentId
+}
+
+function chooseQuickNextLesson(value: { studentId: string; courseId: string; instructorId: string; vehicleId: string; startsAt: string; endsAt: string }): void {
+  const start = new Date(value.startsAt)
+  const end = new Date(value.endsAt)
+  const localTime = (date: Date): string => new Intl.DateTimeFormat('en-GB', { timeZone: organizationTimezone.value, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)
+  const minutes = Math.round((end.getTime() - start.getTime()) / 60000)
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKeyInTimeZone(start, organizationTimezone.value),
+    start_time: localTime(start),
+    duration: String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0'),
+    student_id: value.studentId,
+    course_enrollment_id: value.courseId,
+    instructor_id: value.instructorId,
+    vehicle_id: value.vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  quickNextStudentId.value = null
+  error.value = ''
+  drawerOpen.value = true
 }
 
 function openLesson(item: CalendarItem): void {
@@ -4106,6 +4136,17 @@ function handleError(caught: unknown): void {
       @saved="loadEvents"
     />
 
+    <QuickNextLessonPanel
+      v-if="quickNextStudentId"
+      :student-id="quickNextStudentId"
+      :students="students"
+      :instructors="staff"
+      :vehicles="vehicles"
+      :organization-timezone="organizationTimezone"
+      @close="quickNextStudentId = null"
+      @choose="chooseQuickNextLesson"
+    />
+
     <TrainingSessionDrawer
       v-if="selectedLesson"
       :key="selectedLesson.source_id"
@@ -4116,6 +4157,7 @@ function handleError(caught: unknown): void {
       :editable="selectedLesson.status === 'planned'"
       @close="selectedLesson = null"
       @edit="openLessonEditor(selectedLesson)"
+      @schedule-next="openQuickNextLesson(selectedLesson.student_id)"
       @changed="loadEvents"
     />
 
