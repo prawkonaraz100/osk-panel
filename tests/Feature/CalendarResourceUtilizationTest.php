@@ -114,6 +114,17 @@ final class CalendarResourceUtilizationTest extends TestCase
         $this->assertStringNotContainsString($springForward['id'], $payload);
         $this->assertStringNotContainsString($crossMidnight['id'], $payload);
         $this->assertStringNotContainsString($cancelled['id'], $payload);
+
+        $otherTenant = FoundationSchema::actor();
+        FoundationSchema::grant($otherTenant['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($otherTenant['membership_id'], 'calendar.resource_utilization.view', ['organization']);
+        $this->withSession(['auth_session_id' => $otherTenant['session_id']])
+            ->getJson('/api/v1/calendar/resource-utilization?from=2026-03-08&to=2026-03-08')
+            ->assertOk()
+            ->assertJsonPath('totals.instructors.state', 'no_comparison_basis')
+            ->assertJsonPath('totals.vehicles.state', 'no_comparison_basis')
+            ->assertJsonCount(0, 'resources.instructors')
+            ->assertJsonCount(0, 'resources.vehicles');
     }
 
     public function test_resource_utilization_is_tenant_scoped_and_requires_existing_calendar_visibility(): void
