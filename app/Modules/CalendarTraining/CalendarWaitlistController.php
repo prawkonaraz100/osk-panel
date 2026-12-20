@@ -41,6 +41,7 @@ final class CalendarWaitlistController
     public function index(Request $request): JsonResponse
     {
         $membership = $this->membership($request);
+        $this->expireCancelledLessonOffers($membership, $request);
         $query = DB::table('calendar_waitlist_entries as w')
             ->join('students as s', static function ($join): void {
                 $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
@@ -240,6 +241,7 @@ final class CalendarWaitlistController
     public function cancelledLessonCandidates(Request $request, string $sessionId): JsonResponse
     {
         $membership = $this->membership($request);
+        $this->expireCancelledLessonOffers($membership, $request);
         $cancelled = DB::table('training_sessions')
             ->where('organization_id', $membership['organization_id'])
             ->where('id', $sessionId)
@@ -654,6 +656,29 @@ final class CalendarWaitlistController
             $this->event($membership, $entryId, 'cancelled', $before, $after, $request);
 
             return response()->json($after);
+        });
+    }
+
+
+    /** Persist lazy expiry whenever the office reads the queue or cancelled-lesson candidates. */
+    private function expireCancelledLessonOffers(array $membership, Request $request): void
+    {
+        DB::transaction(function () use ($membership, $request): void {
+            $offers = DB::table('calendar_cancelled_lesson_offers')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('status', 'offered')
+                ->where('expires_at', '<=', now())
+                ->lockForUpdate()
+                ->get();
+            foreach ($offers as $offer) {
+                DB::table('calendar_cancelled_lesson_offers')->where('id', $offer->id)->update([
+                    'status' => 'expired',
+                    'responded_by_membership_id' => $membership['id'],
+                    'responded_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_expired', (array) $offer, ['status' => 'expired'], $request);
+            }
         });
     }
 
