@@ -28,6 +28,9 @@ paths:
         - name: staff_id
           in: query
           schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [all, recorded, voided], default: all }
       responses:
         '200': { description: Tenant-scoped work-time entries and elapsed, break and net summaries }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
