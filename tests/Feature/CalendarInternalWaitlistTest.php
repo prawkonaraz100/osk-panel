@@ -675,5 +675,4 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->office($denied['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertForbidden();
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
     }
-
 }
