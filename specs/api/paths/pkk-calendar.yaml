@@ -927,7 +927,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Per-resource and per-local-day occupancy of recorded availability slots; no student identity or booking detail is returned.
+          description: Per-resource and per-local-day booked versus available status minutes for recorded availability slots; no student identity or booking detail is returned.
           content:
             application/json:
               schema:
@@ -958,7 +958,7 @@ paths:
                           available_slots: { type: integer, minimum: 0 }
                           booked_minutes: { type: integer, minimum: 0 }
                           available_minutes: { type: integer, minimum: 0 }
-                                                    eligible_minutes: { type: integer, minimum: 0 }
+                          eligible_minutes: { type: integer, minimum: 0 }
                           occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                           state: { type: string, enum: [available, no_comparison_basis] }
                       vehicles:
@@ -970,7 +970,7 @@ paths:
                           available_slots: { type: integer, minimum: 0 }
                           booked_minutes: { type: integer, minimum: 0 }
                           available_minutes: { type: integer, minimum: 0 }
-                                                    eligible_minutes: { type: integer, minimum: 0 }
+                          eligible_minutes: { type: integer, minimum: 0 }
                           occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                           state: { type: string, enum: [available, no_comparison_basis] }
                   resources:
@@ -989,7 +989,7 @@ paths:
                             available_slots: { type: integer, minimum: 0 }
                             booked_minutes: { type: integer, minimum: 0 }
                             available_minutes: { type: integer, minimum: 0 }
-                                                        eligible_minutes: { type: integer, minimum: 0 }
+                            eligible_minutes: { type: integer, minimum: 0 }
                             occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                             days:
                               type: array
@@ -1002,7 +1002,7 @@ paths:
                                   available_slots: { type: integer, minimum: 0 }
                                   booked_minutes: { type: integer, minimum: 0 }
                                   available_minutes: { type: integer, minimum: 0 }
-                                                                    eligible_minutes: { type: integer, minimum: 0 }
+                                  eligible_minutes: { type: integer, minimum: 0 }
                                   occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                                   state: { type: string, enum: [available, no_comparison_basis] }
                       vehicles:
@@ -1017,7 +1017,7 @@ paths:
                             available_slots: { type: integer, minimum: 0 }
                             booked_minutes: { type: integer, minimum: 0 }
                             available_minutes: { type: integer, minimum: 0 }
-                                                        eligible_minutes: { type: integer, minimum: 0 }
+                            eligible_minutes: { type: integer, minimum: 0 }
                             occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                             days:
                               type: array
@@ -1030,7 +1030,7 @@ paths:
                                   available_slots: { type: integer, minimum: 0 }
                                   booked_minutes: { type: integer, minimum: 0 }
                                   available_minutes: { type: integer, minimum: 0 }
-                                                                    eligible_minutes: { type: integer, minimum: 0 }
+                                  eligible_minutes: { type: integer, minimum: 0 }
                                   occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                                   state: { type: string, enum: [available, no_comparison_basis] }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
