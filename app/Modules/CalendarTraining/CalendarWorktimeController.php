@@ -41,6 +41,7 @@ final class CalendarWorktimeController
             'break_minutes' => ['required', 'integer', 'min:0'],
         ]);
         $body = $this->worktime->create($this->sessionId($request), $input, $this->requestId($request));
+
         return response()->json($body, 201)->header('ETag', $this->etag($body));
     }
 
@@ -57,6 +58,7 @@ final class CalendarWorktimeController
             $this->sessionId($request), $entryId, $this->expectedVersion($request),
             array_diff_key($input, ['reason_code' => true]), $this->requestId($request), $input['reason_code'],
         );
+
         return response()->json($body)->header('ETag', $this->etag($body));
     }
 
@@ -68,6 +70,7 @@ final class CalendarWorktimeController
         $body = $this->worktime->void(
             $this->sessionId($request), $entryId, $this->expectedVersion($request), $this->requestId($request), $input['reason_code'],
         );
+
         return response()->json($body)->header('ETag', $this->etag($body));
     }
 
@@ -83,12 +86,14 @@ final class CalendarWorktimeController
         if (! is_string($sessionId) || $sessionId === '') {
             throw new AuthenticationException('Authenticated application session required.');
         }
+
         return $sessionId;
     }
 
     private function requestId(Request $request): string
     {
         $requestId = $request->attributes->get('request_id');
+
         return is_string($requestId) && Str::isUuid($requestId) ? $requestId : (string) Str::uuid7();
     }
 
@@ -98,12 +103,13 @@ final class CalendarWorktimeController
         if (! preg_match('/^"v([1-9][0-9]*)"$/', $header, $matches)) {
             throw ValidationException::withMessages(['If-Match' => ['A current work-time ETag is required.']]);
         }
+
         return (int) $matches[1];
     }
 
     /** @param array<string,mixed> $input
-     *  @param array<string,list<string>> $rules
-     *  @return array<string,mixed>
+     * @param  array<string,list<string>>  $rules
+     * @return array<string,mixed>
      */
     private function validated(array $input, array $rules): array
     {
