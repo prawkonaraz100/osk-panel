@@ -3683,12 +3683,15 @@ test('daily dispatch board drag and drop prepares resource assignment and saves 
   })
 
   const vehicleAssignment = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  const calendarRefresh = responseFor(page, '/api/v1/calendar/events')
   await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
   const vehicleSaved = await vehicleAssignment
   expect(vehicleSaved.status()).toBe(200)
   expect(vehicleSaved.request().headers()['if-match']).toBe('"v1"')
   expect(await vehicleSaved.json()).toMatchObject({ id: lesson.id, vehicle_id: fixture.vehicle.id, version: 2 })
   await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
+  expect((await calendarRefresh).status()).toBe(200)
+  await expect(sourceCard).toBeVisible()
   await editor.getByLabel('Zamknij').click()
 
   const sourceLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + fixture.instructor.id + '"]')
