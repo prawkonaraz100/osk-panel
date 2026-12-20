@@ -200,12 +200,7 @@ final class WorkTimeEntryService
                 $id,
                 $requestId,
                 ['state' => 'absent'],
-                ['fields' => [
-                    'staff_profile_id' => $input['staff_profile_id'],
-                    'starts_at' => $interval['starts_at'],
-                    'ends_at' => $interval['ends_at'],
-                    'break_minutes' => $interval['break_minutes'],
-                ], 'state' => 'recorded', 'version' => 1],
+                ['fields' => ['staff_profile_id', 'starts_at', 'ends_at', 'break_minutes'], 'state' => 'recorded'],
             );
 
             return $this->presentById($organizationId, $id);
@@ -296,18 +291,8 @@ final class WorkTimeEntryService
                 'work_time_entry',
                 $entryId,
                 $requestId,
-                ['fields' => [
-                    'staff_profile_id' => (string) $row->staff_profile_id,
-                    'starts_at' => CarbonImmutable::parse((string) $row->starts_at)->utc()->toIso8601String(),
-                    'ends_at' => CarbonImmutable::parse((string) $row->ends_at)->utc()->toIso8601String(),
-                    'break_minutes' => (int) $row->break_minutes,
-                ], 'state' => 'recorded', 'version' => (int) $row->version],
-                ['fields' => [
-                    'staff_profile_id' => $staffProfileId,
-                    'starts_at' => $interval['starts_at'],
-                    'ends_at' => $interval['ends_at'],
-                    'break_minutes' => $interval['break_minutes'],
-                ], 'state' => 'recorded', 'version' => $newVersion],
+                ['fields' => $changed, 'state' => 'recorded'],
+                ['fields' => $changed, 'state' => 'recorded'],
                 $reasonCode,
             );
 
@@ -361,8 +346,8 @@ final class WorkTimeEntryService
                 'work_time_entry',
                 $entryId,
                 $requestId,
-                ['fields' => ['status' => 'recorded'], 'state' => 'recorded', 'version' => (int) $row->version],
-                ['fields' => ['status' => 'voided', 'voided_at' => $voidedAt->toIso8601String()], 'state' => 'voided', 'version' => $newVersion],
+                ['fields' => ['status'], 'state' => 'recorded'],
+                ['fields' => ['status', 'voided_at'], 'state' => 'voided'],
                 $reasonCode,
             );
 
