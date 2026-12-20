@@ -19,7 +19,8 @@ export function localMinute(value, timezone) {
  * @returns {string | null}
  */
 export function zonedInstant(value, timezone) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
+  try {
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value)
   if (!match) return null
   const [year, month, day, hour, minute] = match.slice(1).map(Number)
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null
@@ -43,5 +44,8 @@ export function zonedInstant(value, timezone) {
       return part('year') === match[1] && part('month') === match[2] && part('day') === match[3]
         && part('hour') === match[4] && part('minute') === match[5]
     })
-  return candidates.length === 1 ? new Date(candidates[0]).toISOString() : null
+    return candidates.length === 1 ? new Date(candidates[0]).toISOString() : null
+  } catch {
+    return null
+  }
 }
