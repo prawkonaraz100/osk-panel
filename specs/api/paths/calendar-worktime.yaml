@@ -20,11 +20,11 @@ paths:
         - name: from
           in: query
           required: true
-          schema: { type: string, format: date-time }
+          schema: { type: string, format: date }
         - name: to
           in: query
           required: true
-          schema: { type: string, format: date-time }
+          schema: { type: string, format: date }
         - name: staff_id
           in: query
           schema: { type: string, format: uuid }
