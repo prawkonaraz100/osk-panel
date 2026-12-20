@@ -133,7 +133,7 @@ final class WorkTimeService
             $startsAt = \Carbon\CarbonImmutable::parse($input['starts_at']);
             $endsAt = \Carbon\CarbonImmutable::parse($input['ends_at']);
             if ($endsAt->lessThanOrEqualTo($startsAt)) {
-                throw ResourceDomainException::validation('End time must be after start time.');
+                throw ResourceDomainException::rule('End time must be after start time.');
             }
             DB::table('work_time_entries')->where('id', $entryId)->update([
                 'starts_at' => $startsAt, 'ends_at' => $endsAt, 'status' => 'approved',
@@ -181,7 +181,8 @@ final class WorkTimeService
     private function ownMembership(string $sessionId): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
-        if (! $this->hasOrganizationPermission($membership['id'], 'worktime.view.own')) {
+        if (! DB::table('membership_permissions')->where('membership_id', $membership['id'])->where('permission_code', 'worktime.view.own')->where('granted', true)->exists()
+            || ! DB::table('membership_permission_scopes')->where('membership_id', $membership['id'])->where('permission_code', 'worktime.view.own')->where('scope_code', 'own')->exists()) {
             throw new \Illuminate\Auth\Access\AuthorizationException('Permission denied.');
         }
         return $membership;
@@ -198,7 +199,7 @@ final class WorkTimeService
     private function staffId(string $org, string $membershipId): string
     {
         $id = DB::table('staff_membership_links')->where('organization_id', $org)
-            ->where('organization_membership_id', $membershipId)->whereNull('revoked_at')->value('staff_profile_id');
+            ->where('organization_membership_id', $membershipId)->whereNull('unlinked_at')->value('staff_profile_id');
         if (! is_string($id)) {
             throw new \Illuminate\Auth\Access\AuthorizationException('An active staff profile link is required.');
         }
