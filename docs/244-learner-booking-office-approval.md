@@ -52,3 +52,13 @@ Use an isolated, reviewed controlled migration plan consistent with the reposito
 Panel biura udostępnia filtr po istniejących statusach wniosków (pending, approved, rejected, withdrawn, conflict, all) oraz liczniki statusów dla aktywnej organizacji. Każda pozycja prezentuje chronologiczną, append-only historię przejść wraz z wersją, rodzajem aktora, powodem i czasem. Projekcja historii jest ograniczona do aktora z istniejącym learner_booking_requests.review; nie ujawnia identyfikatorów aktorów ani danych osobowych kursanta. Nie powstaje nowy endpoint ani grant. Decyzja zatwierdzenia wymaga jawnego potwierdzenia; zatwierdzenie nadal rewaliduje slot i zasoby atomowo po stronie serwera.
 
 Test Chromium obejmuje licznik i filtr statusów, odczyt historii utworzenia, zatwierdzenie przez UI oraz ponowny odczyt historii z zapisem aktora biura. API contract opisuje agregaty statusów i pola historii. CRM pozostaje **NIE WYDAWAĆ**; A21 pozostaje BLOCKED_EXTERNAL_EVIDENCE.
+
+
+## Browser acceptance follow-up — withdrawal and rejection
+
+The real-browser suite now exercises both remaining terminal paths in the same isolated OSK/course workflow:
+
+- the learner submits a pending request, explicitly withdraws it, sees the `withdrawn` state, and can still see the unchanged published offer;
+- the learner submits a new request for that still-published slot; the authorized office reviewer rejects it through the real queue after supplying the required reason; the queue shows the rejected state, reason and immutable two-event history; the learner sees the same decision.
+
+The browser test verifies the exact withdraw/reject POST routes and successful responses. It adds no booking, claim, training session, permission, grant, activation, notification or provider behavior. The backend feature suite remains responsible for idempotent replay, immutable terminal state and resource/transaction invariants.
