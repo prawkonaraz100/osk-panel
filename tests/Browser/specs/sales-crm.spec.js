@@ -2089,7 +2089,11 @@ test('office records contact, completes a task and opens the converted student p
   const nextLessonDialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
   await nextLessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await nextLessonDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda po kolejce CRM')
-  await nextLessonDialog.getByLabel('Data rozpoczęcia *').fill('2026-09-16')
+  // The attention-queue projection is explicitly about upcoming lessons.
+  // Keep this browser fixture in the future instead of relying on a historical
+  // hard-coded date that eventually becomes an unfinished/past planned session.
+  const plannedLessonDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  await nextLessonDialog.getByLabel('Data rozpoczęcia *').fill(plannedLessonDate)
   await nextLessonDialog.getByLabel('Godzina *').fill('10:00')
   await nextLessonDialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
   await nextLessonDialog.getByLabel('Kursant (opcjonalnie)').selectOption(studentId)
