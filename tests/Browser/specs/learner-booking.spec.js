@@ -299,3 +299,94 @@ test('learner instantly books a published slot under the OSK policy', async ({ p
   await expect(page.getByTestId('learner-booking-receipt')).toContainText('Jazda zarezerwowana')
   await expect(page.getByTestId('learner-booking-history-item')).toHaveCount(1)
 })
+
+test('learner withdraws a pending request and office rejects another with a required reason', async ({ page }) => {
+  const owner = await registerOwner(page)
+  await page.goto('/ustawienia')
+  page.once('dialog', dialog => dialog.accept())
+  const enabled = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
+  expect((await enabled).status()).toBe(200)
+
+  const fixture = createLearnerFixture(owner.email)
+  await page.goto('/login?return_url=%2Fmoje-jazdy')
+  await page.getByLabel('Login lub e-mail').fill(fixture.login)
+  await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const learnerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await learnerLogin).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Moje jazdy' })).toBeVisible()
+
+  const offer = page.getByTestId('learner-offer')
+  await expect(offer).toHaveCount(1)
+  const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
+  page.once('dialog', dialog => dialog.accept())
+  const firstSubmission = responseFor(page, requestPath, 'POST')
+  await offer.getByRole('button', { name: 'Wyślij wniosek do OSK' }).click()
+  const firstRequest = await firstSubmission
+  expect(firstRequest.status()).toBe(201)
+  const withdrawnRequest = await firstRequest.json()
+
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Oczekuje na decyzję biura')
+  page.once('dialog', dialog => dialog.accept())
+  const withdrawalPath = '/api/v1/learner/courses/' + fixture.course_id + '/booking-requests/' + withdrawnRequest.id + '/withdraw'
+  const withdrawal = responseFor(page, withdrawalPath, 'POST')
+  await page.getByTestId('learner-booking-request').getByRole('button', { name: 'Wycofaj wniosek' }).click()
+  expect((await withdrawal).status()).toBe(200)
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Wycofany')
+  await expect(page.getByTestId('learner-offer')).toHaveCount(1)
+
+  // Withdrawal leaves the published slot available; the learner may make a new explicit request.
+  page.once('dialog', dialog => dialog.accept())
+  const secondSubmission = responseFor(page, requestPath, 'POST')
+  await page.getByTestId('learner-offer').getByRole('button', { name: 'Wyślij wniosek do OSK' }).click()
+  const secondRequest = await secondSubmission
+  expect(secondRequest.status()).toBe(201)
+  const rejectionTarget = await secondRequest.json()
+  expect(rejectionTarget.id).not.toBe(withdrawnRequest.id)
+
+  await page.goto('/login')
+  await page.getByLabel('Login lub e-mail').fill(owner.email)
+  await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
+  const ownerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await ownerLogin).status()).toBe(200)
+
+  await page.goto('/kalendarz')
+  const officePanel = page.getByTestId('office-booking-request-panel')
+  await expect(officePanel).toBeVisible()
+  const pendingCard = officePanel.getByTestId('office-booking-request-' + rejectionTarget.id)
+  await expect(pendingCard).toBeVisible()
+  page.once('dialog', async dialog => {
+    expect(dialog.type()).toBe('prompt')
+    expect(dialog.message()).toContain('Powód odrzucenia')
+    await dialog.accept('Brak możliwości obsługi w wybranym terminie.')
+  })
+  const rejectionPath = '/api/v1/calendar/learner-booking-requests/' + rejectionTarget.id + '/reject'
+  const rejection = responseFor(page, rejectionPath, 'POST')
+  await pendingCard.getByRole('button', { name: 'Odrzuć' }).click()
+  expect((await rejection).status()).toBe(200)
+  await expect(pendingCard).toHaveCount(0)
+
+  await officePanel.getByLabel('Status wniosków').selectOption('rejected')
+  const rejectedCard = officePanel.getByTestId('office-booking-request-' + rejectionTarget.id)
+  await expect(rejectedCard).toBeVisible()
+  await expect(rejectedCard).toContainText('Brak możliwości obsługi w wybranym terminie.')
+  await expect(rejectedCard.getByText('Historia wniosku (2)')).toBeVisible()
+  const rejectedQueue = await page.request.get('/api/v1/calendar/learner-booking-requests?status=rejected')
+  expect(rejectedQueue.status()).toBe(200)
+  expect(await rejectedQueue.json()).toMatchObject({
+    counts: { pending: 0, rejected: 1, total: 2 },
+    items: [{ id: rejectionTarget.id, status: 'rejected', version: 2, decision_reason: 'Brak możliwości obsługi w wybranym terminie.' }],
+  })
+
+  await page.goto('/login?return_url=%2Fmoje-jazdy')
+  await page.getByLabel('Login lub e-mail').fill(fixture.login)
+  await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const learnerAgain = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await learnerAgain).status()).toBe(200)
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Wycofany')
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Odrzucony')
+  await expect(page.getByTestId('learner-booking-request')).toContainText('Brak możliwości obsługi w wybranym terminie.')
+})
