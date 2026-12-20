@@ -140,74 +140,198 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="resource-utilization" data-testid="calendar-resource-utilization" aria-labelledby="calendar-results-heading">
+  <section
+    class="resource-utilization"
+    data-testid="calendar-resource-utilization"
+    aria-labelledby="calendar-results-heading"
+  >
     <header class="utilization-header">
       <div>
-        <p class="eyebrow">Kalendarz · Raport operacyjny</p>
-        <h2 id="calendar-results-heading">Obłożenie zasobów</h2>
-        <p>Porównaj zapisane okna dostępności instruktorów i pojazdów w wybranym okresie.</p>
+        <p class="eyebrow">
+          Kalendarz · Raport operacyjny
+        </p>
+        <h2 id="calendar-results-heading">
+          Obłożenie zasobów
+        </h2>
+        <p>
+          Porównaj zapisane okna dostępności instruktorów i pojazdów w wybranym okresie.
+        </p>
       </div>
-      <form class="utilization-filters" @submit.prevent="submit">
+      <form
+        class="utilization-filters"
+        @submit.prevent="submit"
+      >
         <label>
           Od
-          <input v-model="from" type="date" required>
+          <input
+            v-model="from"
+            type="date"
+            required
+          >
         </label>
         <label>
           Do
-          <input v-model="to" type="date" required>
+          <input
+            v-model="to"
+            type="date"
+            required
+          >
         </label>
         <label>
           Zasób
           <select v-model="resourceType">
-            <option value="all">Instruktorzy i pojazdy</option>
-            <option value="instructor">Instruktorzy</option>
-            <option value="vehicle">Pojazdy</option>
+            <option value="all">
+              Instruktorzy i pojazdy
+            </option>
+            <option value="instructor">
+              Instruktorzy
+            </option>
+            <option value="vehicle">
+              Pojazdy
+            </option>
           </select>
         </label>
         <label>
           Lokalizacja
           <select v-model="locationId">
-            <option value="">Wszystkie lokalizacje</option>
-            <option v-for="location in props.locations" :key="location.id" :value="location.id">{{ location.name }}</option>
+            <option value="">
+              Wszystkie lokalizacje
+            </option>
+            <option
+              v-for="location in props.locations"
+              :key="location.id"
+              :value="location.id"
+            >
+              {{ location.name }}
+            </option>
           </select>
         </label>
-        <button class="button primary" type="submit" :disabled="loading" data-testid="resource-utilization-apply">Pokaż obłożenie</button>
+        <button
+          class="button primary"
+          type="submit"
+          :disabled="loading"
+          data-testid="resource-utilization-apply"
+        >
+          Pokaż obłożenie
+        </button>
       </form>
     </header>
 
-    <p class="utilization-timezone">Zakres dat i granice dni: <strong>{{ props.organizationTimezone }}</strong>. Maksymalnie 31 dni w jednym raporcie.</p>
-    <p v-if="error" class="utilization-error" role="alert">
-      {{ error }}
-      <button class="button ghost" type="button" :disabled="loading" @click="load">Ponów odczyt</button>
+    <p class="utilization-timezone">
+      Zakres dat i granice dni:
+      <strong>{{ props.organizationTimezone }}</strong>.
+      Maksymalnie 31 dni w jednym raporcie.
     </p>
-    <p v-if="loading" class="utilization-state" role="status">Obliczanie obłożenia zapisanych okien…</p>
+    <p
+      v-if="error"
+      class="utilization-error"
+      role="alert"
+    >
+      {{ error }}
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading"
+        @click="load"
+      >
+        Ponów odczyt
+      </button>
+    </p>
+    <p
+      v-if="loading"
+      class="utilization-state"
+      role="status"
+    >
+      Obliczanie obłożenia zapisanych okien…
+    </p>
 
     <template v-if="report && !loading">
-      <p class="utilization-limitation">{{ report.limitation }}</p>
-      <div class="utilization-summary-grid" data-testid="resource-utilization-summary">
-        <article v-if="resourceType !== 'vehicle'" class="utilization-summary" data-testid="instructor-utilization-summary">
-          <h3>Instruktorzy</h3>
+      <p class="utilization-limitation">
+        {{ report.limitation }}
+      </p>
+      <div
+        class="utilization-summary-grid"
+        data-testid="resource-utilization-summary"
+      >
+        <article
+          v-if="resourceType !== 'vehicle'"
+          class="utilization-summary"
+          data-testid="instructor-utilization-summary"
+        >
+          <h3>
+            Instruktorzy
+          </h3>
           <strong>{{ percent(report.totals.instructors.occupancy_percent) }}</strong>
-          <span>{{ report.totals.instructors.resources_with_slots }} zasobów · {{ report.totals.instructors.booked_slots }} zajętych, {{ report.totals.instructors.available_slots }} dostępnych okien</span>
-          <span>{{ formatMinutes(report.totals.instructors.booked_minutes) }} zajęte · {{ formatMinutes(report.totals.instructors.available_minutes) }} dostępne</span>
+          <span>
+            {{ report.totals.instructors.resources_with_slots }} zasobów ·
+            {{ report.totals.instructors.booked_slots }} zajętych,
+            {{ report.totals.instructors.available_slots }} dostępnych okien
+          </span>
+          <span>
+            {{ formatMinutes(report.totals.instructors.booked_minutes) }} zajęte ·
+            {{ formatMinutes(report.totals.instructors.available_minutes) }} dostępne
+          </span>
         </article>
-        <article v-if="resourceType !== 'instructor'" class="utilization-summary" data-testid="vehicle-utilization-summary">
-          <h3>Pojazdy</h3>
+        <article
+          v-if="resourceType !== 'instructor'"
+          class="utilization-summary"
+          data-testid="vehicle-utilization-summary"
+        >
+          <h3>
+            Pojazdy
+          </h3>
           <strong>{{ percent(report.totals.vehicles.occupancy_percent) }}</strong>
-          <span>{{ report.totals.vehicles.resources_with_slots }} zasobów · {{ report.totals.vehicles.booked_slots }} zajętych, {{ report.totals.vehicles.available_slots }} dostępnych okien</span>
-          <span>{{ formatMinutes(report.totals.vehicles.booked_minutes) }} zajęte · {{ formatMinutes(report.totals.vehicles.available_minutes) }} dostępne</span>
+          <span>
+            {{ report.totals.vehicles.resources_with_slots }} zasobów ·
+            {{ report.totals.vehicles.booked_slots }} zajętych,
+            {{ report.totals.vehicles.available_slots }} dostępnych okien
+          </span>
+          <span>
+            {{ formatMinutes(report.totals.vehicles.booked_minutes) }} zajęte ·
+            {{ formatMinutes(report.totals.vehicles.available_minutes) }} dostępne
+          </span>
         </article>
       </div>
 
-      <section v-if="resourceType !== 'vehicle'" class="utilization-resource-group" aria-labelledby="utilization-instructors-heading">
-        <h3 id="utilization-instructors-heading">Obłożenie instruktorów</h3>
-        <p v-if="!report.resources.instructors.length" class="utilization-state" role="status">Brak zapisanych okien dostępności instruktorów w tym okresie.</p>
-        <div v-else class="utilization-table-wrap">
+      <section
+        v-if="resourceType !== 'vehicle'"
+        class="utilization-resource-group"
+        aria-labelledby="utilization-instructors-heading"
+      >
+        <h3 id="utilization-instructors-heading">
+          Obłożenie instruktorów
+        </h3>
+        <p
+          v-if="!report.resources.instructors.length"
+          class="utilization-state"
+          role="status"
+        >
+          Brak zapisanych okien dostępności instruktorów w tym okresie.
+        </p>
+        <div
+          v-else
+          class="utilization-table-wrap"
+        >
           <table>
-            <thead><tr><th>Instruktor</th><th>Zajęte okna</th><th>Dostępne okna</th><th>Czas zajęty</th><th>Czas dostępny</th><th>Obłożenie</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Instruktor</th>
+                <th>Zajęte okna</th>
+                <th>Dostępne okna</th>
+                <th>Czas zajęty</th>
+                <th>Czas dostępny</th>
+                <th>Obłożenie</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr v-for="resource in report.resources.instructors" :key="resource.id" :data-resource-id="resource.id">
-                <th scope="row">{{ resource.label }}</th>
+              <tr
+                v-for="resource in report.resources.instructors"
+                :key="resource.id"
+                :data-resource-id="resource.id"
+              >
+                <th scope="row">
+                  {{ resource.label }}
+                </th>
                 <td>{{ resource.booked_slots }}</td>
                 <td>{{ resource.available_slots }}</td>
                 <td>{{ formatMinutes(resource.booked_minutes) }}</td>
@@ -216,13 +340,34 @@ onMounted(() => {
               </tr>
             </tbody>
           </table>
-          <details v-for="resource in report.resources.instructors" :key="resource.id + '-days'" class="utilization-days">
-            <summary>{{ resource.label }} — rozbicie dzienne</summary>
+          <details
+            v-for="resource in report.resources.instructors"
+            :key="resource.id + '-days'"
+            class="utilization-days"
+          >
+            <summary>
+              {{ resource.label }} — rozbicie dzienne
+            </summary>
             <table>
-              <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Dostępne</th><th>Obłożenie</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Dzień OSK</th>
+                  <th>Zajęte</th>
+                  <th>Dostępne</th>
+                  <th>Obłożenie</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr v-for="day in resource.days" :key="day.date">
-                  <th scope="row">{{ day.date }}</th><td>{{ formatMinutes(day.booked_minutes) }}</td><td>{{ formatMinutes(day.available_minutes) }}</td><td>{{ percent(day.occupancy_percent) }}</td>
+                <tr
+                  v-for="day in resource.days"
+                  :key="day.date"
+                >
+                  <th scope="row">
+                    {{ day.date }}
+                  </th>
+                  <td>{{ formatMinutes(day.booked_minutes) }}</td>
+                  <td>{{ formatMinutes(day.available_minutes) }}</td>
+                  <td>{{ percent(day.occupancy_percent) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -230,15 +375,45 @@ onMounted(() => {
         </div>
       </section>
 
-      <section v-if="resourceType !== 'instructor'" class="utilization-resource-group" aria-labelledby="utilization-vehicles-heading">
-        <h3 id="utilization-vehicles-heading">Obłożenie pojazdów</h3>
-        <p v-if="!report.resources.vehicles.length" class="utilization-state" role="status">Brak zapisanych okien dostępności pojazdów w tym okresie.</p>
-        <div v-else class="utilization-table-wrap">
+      <section
+        v-if="resourceType !== 'instructor'"
+        class="utilization-resource-group"
+        aria-labelledby="utilization-vehicles-heading"
+      >
+        <h3 id="utilization-vehicles-heading">
+          Obłożenie pojazdów
+        </h3>
+        <p
+          v-if="!report.resources.vehicles.length"
+          class="utilization-state"
+          role="status"
+        >
+          Brak zapisanych okien dostępności pojazdów w tym okresie.
+        </p>
+        <div
+          v-else
+          class="utilization-table-wrap"
+        >
           <table>
-            <thead><tr><th>Pojazd</th><th>Zajęte okna</th><th>Dostępne okna</th><th>Czas zajęty</th><th>Czas dostępny</th><th>Obłożenie</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Pojazd</th>
+                <th>Zajęte okna</th>
+                <th>Dostępne okna</th>
+                <th>Czas zajęty</th>
+                <th>Czas dostępny</th>
+                <th>Obłożenie</th>
+              </tr>
+            </thead>
             <tbody>
-              <tr v-for="resource in report.resources.vehicles" :key="resource.id" :data-resource-id="resource.id">
-                <th scope="row">{{ resource.label }}</th>
+              <tr
+                v-for="resource in report.resources.vehicles"
+                :key="resource.id"
+                :data-resource-id="resource.id"
+              >
+                <th scope="row">
+                  {{ resource.label }}
+                </th>
                 <td>{{ resource.booked_slots }}</td>
                 <td>{{ resource.available_slots }}</td>
                 <td>{{ formatMinutes(resource.booked_minutes) }}</td>
@@ -247,21 +422,46 @@ onMounted(() => {
               </tr>
             </tbody>
           </table>
-          <details v-for="resource in report.resources.vehicles" :key="resource.id + '-days'" class="utilization-days">
-            <summary>{{ resource.label }} — rozbicie dzienne</summary>
+          <details
+            v-for="resource in report.resources.vehicles"
+            :key="resource.id + '-days'"
+            class="utilization-days"
+          >
+            <summary>
+              {{ resource.label }} — rozbicie dzienne
+            </summary>
             <table>
-              <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Dostępne</th><th>Obłożenie</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Dzień OSK</th>
+                  <th>Zajęte</th>
+                  <th>Dostępne</th>
+                  <th>Obłożenie</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr v-for="day in resource.days" :key="day.date">
-                  <th scope="row">{{ day.date }}</th><td>{{ formatMinutes(day.booked_minutes) }}</td><td>{{ formatMinutes(day.available_minutes) }}</td><td>{{ percent(day.occupancy_percent) }}</td>
+                <tr
+                  v-for="day in resource.days"
+                  :key="day.date"
+                >
+                  <th scope="row">
+                    {{ day.date }}
+                  </th>
+                  <td>{{ formatMinutes(day.booked_minutes) }}</td>
+                  <td>{{ formatMinutes(day.available_minutes) }}</td>
+                  <td>{{ percent(day.occupancy_percent) }}</td>
                 </tr>
               </tbody>
             </table>
           </details>
         </div>
       </section>
-      <p class="utilization-period">Okres {{ report.period.from }}–{{ report.period.to }} ({{ report.period.inclusive_days }} dni OSK).</p>
+      <p class="utilization-period">
+        Okres {{ report.period.from }}–{{ report.period.to }} ({{ report.period.inclusive_days }} dni OSK).
+      </p>
     </template>
+  </section>
+</template>
   </section>
 </template>
 
