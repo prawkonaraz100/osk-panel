@@ -80,7 +80,10 @@ final class CalendarScheduleNotificationProjector
 
             if ($beforeInstructorId !== $afterInstructorId) {
                 if ($beforeInstructorId !== null) {
-                    $targets[$beforeInstructorId] = ['kind' => 'reassigned_from', 'snapshot' => $before];
+                    $targets[$beforeInstructorId] = [
+                        'kind' => $afterInstructorId === null ? 'unassigned' : 'reassigned_from',
+                        'snapshot' => $before,
+                    ];
                 }
                 if ($afterInstructorId !== null) {
                     $targets[$afterInstructorId] = [
@@ -163,6 +166,7 @@ final class CalendarScheduleNotificationProjector
         return match ($kind) {
             'assigned', 'reassigned_to' => 'Przypisano Ci jazdę w grafiku.',
             'reassigned_from' => 'Jazda została przeniesiona do innego instruktora.',
+            'unassigned' => 'Jazda została zdjęta z Twojego grafiku.',
             'cancelled' => 'Jazda została odwołana z Twojego grafiku.',
             'updated' => 'Zmieniono termin lub zasoby jazdy w Twoim grafiku.',
             default => throw new LogicException('Unsupported calendar schedule notification kind.'),
