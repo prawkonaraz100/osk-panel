@@ -28,7 +28,7 @@ final class CalendarWorktimeSchemaTest extends TestCase
         $this->assertSame(1, $plan->nodeCount());
         $this->assertSame(1, $plan->implementedNodeCount());
         $this->assertSame(3, $plan->implementedStepCount());
-        $this->assertTrue(Artisan::has('migration:stage5:calendar-worktime:controlled'));
+        $this->assertArrayHasKey('migration:stage5:calendar-worktime:controlled', Artisan::all());
 
         foreach (['preflight', 'expand', 'validate'] as $phase) {
             $exit = Artisan::call('migration:stage5:calendar-worktime:controlled', [
