@@ -10,7 +10,7 @@ type Candidate = { id: string; starts_at: string; ends_at: string; available: bo
 type Preview = { proposal_token: string; candidates: Candidate[] }
 type PairResult = { instructor: Instructor; vehicle: Vehicle; preview: Preview | null; error: string }
 
-const props = defineProps<{ studentId: string; students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; organizationTimezone: string }>()
+const props = defineProps<{ studentId: string; initialCourseId?: string; students: Student[]; instructors: Instructor[]; vehicles: Vehicle[]; organizationTimezone: string }>()
 const emit = defineEmits<{ close: []; choose: [value: { studentId:string; courseId:string; instructorId:string; vehicleId:string; startsAt:string; endsAt:string }] }>()
 const courses = ref<Course[]>([])
 const courseId = ref('')
@@ -39,7 +39,8 @@ onMounted(async()=>{
   try {
     const {data}=await api<Course[]>('/api/v1/students/'+encodeURIComponent(props.studentId)+'/course-enrollments')
     courses.value=data.filter(item=>!item.completed_at&&!item.interrupted_at&&!item.cancelled_at)
-    if(courses.value.length===1) courseId.value=courses.value[0].id
+    if (props.initialCourseId && courses.value.some(item => item.id === props.initialCourseId)) courseId.value = props.initialCourseId
+    else if(courses.value.length===1) courseId.value=courses.value[0].id
   } catch(cause) { error.value=cause instanceof ApiError?cause.message:'Nie udało się pobrać aktywnego kursu.' }
 })
 async function search():Promise<void> {
