@@ -268,7 +268,18 @@ final class CalendarWaitlistController
             })
             ->exists();
 
-        if ($resourceConflict) {
+        $claimConflict = DB::table('calendar_resource_claims as claims')
+            ->where('claims.organization_id', $membership['organization_id'])
+            ->whereRaw("tstzrange(claims.starts_at, claims.ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at])
+            ->where(static function ($resources) use ($cancelled): void {
+                $resources->where('claims.instructor_id', $cancelled->instructor_id);
+                if ($cancelled->vehicle_id !== null) {
+                    $resources->orWhere('claims.vehicle_id', $cancelled->vehicle_id);
+                }
+            })
+            ->exists();
+
+        if ($resourceConflict || $claimConflict) {
             throw ResourceDomainException::conflict('Zwolniony termin ma już konflikt zasobu. Odśwież kalendarz.');
         }
 
