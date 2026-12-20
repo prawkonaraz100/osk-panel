@@ -12,7 +12,7 @@ Nowy widok **Kalendarz → Obłożenie zasobów** udostępnia:
 - wybór instruktorów, pojazdów lub obu klas zasobów;
 - opcjonalny filtr lokalizacji;
 - oddzielne sumy dla instruktorów i pojazdów;
-- per-resource liczbę okien zajętych i wolnych, zajęte i dostępne minuty oraz procent obłożenia;
+- per-resource liczbę okien zajętych i dostępnych, zajęte i dostępne minuty oraz procent obłożenia;
 - rozwijane dzienne rozbicie w strefie OSK;
 - sortowanie zasobów od największej liczby zajętych minut, następnie po nazwie;
 - jawny stan braku podstawy porównania, gdy nie ma kwalifikujących się okien.
