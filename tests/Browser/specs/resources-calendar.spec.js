@@ -163,6 +163,12 @@ function grantGroupAttendance(email) {
   expect(result.trim()).toBe('BROWSER_GROUP_ATTENDANCE_GRANTS=PASS')
 }
 
+function grantWorktime(email) {
+  const fixture = resolve(browserTestRoot, 'worktime-fixture.php')
+  const result = execFileSync('php', [fixture, email], { cwd: browserTestRoot, encoding: 'utf8' })
+  expect(result.trim()).toBe('BROWSER_WORKTIME_FIXTURE=PASS')
+}
+
 async function calendarFixture(page, name, secondStudent = false) {
   const email = await registerOwner(page, name)
   const location = await createLocation(page)
@@ -5623,5 +5629,54 @@ test.describe('A17 instructor and vehicle day-copy workflows use OSK civil dates
     expect(copied.every(item => item.instructor_id === fixture.instructor.id)).toBe(true)
     expect(copied.every(item => item.vehicle_id === targetVehicle.id)).toBe(true)
     expect(copied.every(item => item.status === 'planned' && item.version === 1)).toBe(true)
+  })
+})
+
+
+test.describe('calendar work-time OSK timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('worktime dates, displayed intervals and form writes use the OSK timezone', async ({ page }) => {
+    const suffix = randomBytes(6).toString('hex')
+    const email = await registerOwner(page, 'worktime-' + suffix)
+    grantWorktime(email)
+
+    const location = await createLocation(page)
+    await createInstructor(page, location, 'worktime-' + suffix)
+    await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
+
+    const accessResponse = responseFor(page, '/api/v1/calendar/worktime/access')
+    await page.goto('/kalendarz?view=worktime')
+    const access = await accessResponse
+    expect(access.status()).toBe(200)
+    expect(await access.json()).toMatchObject({ enabled: true, can_view: true, can_manage: true, timezone: 'Europe/Warsaw' })
+
+    const panel = page.locator('.worktime-panel')
+    await expect(panel).toContainText('Europe/Warsaw')
+    const from = panel.locator('.worktime-range input[type="date"]').nth(0)
+    const to = panel.locator('.worktime-range input[type="date"]').nth(1)
+    await expect(from).toHaveValue('2026-12-14')
+    await expect(to).toHaveValue('2026-12-20')
+
+    const form = panel.locator('.worktime-entry-form')
+    await form.locator('select').selectOption({ label: 'Jan Instruktor' })
+    const times = form.locator('input[type="datetime-local"]')
+    await times.nth(0).fill('2026-12-19T09:00')
+    await times.nth(1).fill('2026-12-19T10:00')
+    await form.getByLabel('Przerwy (min)').fill('10')
+
+    const pending = responseFor(page, '/api/v1/calendar/worktime', 'POST')
+    await form.getByRole('button', { name: 'Dodaj wpis' }).click()
+    const response = await pending
+    expect(response.status()).toBe(201)
+    const request = response.request().postDataJSON()
+    expect(request).toMatchObject({
+      starts_at: '2026-12-19T08:00:00.000Z',
+      ends_at: '2026-12-19T09:00:00.000Z',
+      break_minutes: 10,
+    })
+    await expect(panel.locator('tbody')).toContainText('09:00')
+    await expect(panel.locator('tbody')).toContainText('10:00')
+    await expect(panel.locator('tbody')).toContainText('19.12.')
   })
 })
