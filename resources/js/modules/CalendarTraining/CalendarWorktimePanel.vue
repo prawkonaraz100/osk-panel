@@ -274,7 +274,9 @@ onMounted(load)
       <h3>
         {{ editing ? 'Korekta wpisu' : 'Dodaj zakończony przedział pracy' }}
       </h3>
-      <p class="worktime-timezone-note">Godziny wpisuj według czasu OSK ({{ timezone }}), niezależnie od strefy urządzenia. Godziny nieistniejące lub powtórzone podczas zmiany czasu wymagają wyboru innej, jednoznacznej godziny.</p>
+      <p class="worktime-timezone-note">
+        Godziny wpisuj według czasu OSK ({{ timezone }}), niezależnie od strefy urządzenia. Godziny nieistniejące lub powtórzone podczas zmiany czasu wymagają wyboru innej, jednoznacznej godziny.
+      </p>
       <label>
         Pracownik
         <select
