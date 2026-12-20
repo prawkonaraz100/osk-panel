@@ -1275,15 +1275,6 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
   const canvas = event.currentTarget
   if (!(canvas instanceof HTMLElement)) return
 
-  const droppedSlot = event.target instanceof HTMLElement
-    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
-    : null
-  if (droppedSlot) {
-    const time = droppedSlot.dataset.time
-    if (!droppedSlot.disabled && time) dropWeekTimelineLesson(event, date, time)
-    return
-  }
-
   const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
   const targetRow = rows.reduce<HTMLElement | null>((nearest, row) => {
     const distance = Math.abs(row.getBoundingClientRect().top + 15 - event.clientY)
