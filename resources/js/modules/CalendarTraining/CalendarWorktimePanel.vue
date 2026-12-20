@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../ResourcesCore/api'
-import { localMinute, zonedInstant } from './warsawTime'
+import { localMinute, zonedInstant } from './calendar-worktime-time.js'
 
 type Entry = {
   id: string
