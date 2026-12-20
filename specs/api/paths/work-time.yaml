@@ -1,0 +1,113 @@
+paths:
+  /work-time/entries:
+    post:
+      tags: [WorkTime]
+      operationId: workTimeEntryStart
+      x-requirement-id: worktime.entry.start
+      x-permission: worktime.view.own
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '201': { description: Started work-time interval }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /work-time/entries/{entryId}/breaks:
+    post:
+      tags: [WorkTime]
+      operationId: workTimeBreakStart
+      x-requirement-id: worktime.break.start
+      x-permission: worktime.view.own
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Started a break }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /work-time/entries/{entryId}/breaks/end:
+    post:
+      tags: [WorkTime]
+      operationId: workTimeBreakEnd
+      x-requirement-id: worktime.break.end
+      x-permission: worktime.view.own
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Ended a break }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /work-time/entries/{entryId}/stop:
+    post:
+      tags: [WorkTime]
+      operationId: workTimeEntryStop
+      x-requirement-id: worktime.entry.stop
+      x-permission: worktime.view.own
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Submitted work-time interval }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /work-time/weekly:
+    get:
+      tags: [WorkTime]
+      operationId: workTimeWeeklySummary
+      x-requirement-id: worktime.weekly.summary
+      x-permission: worktime.view.own
+      parameters:
+        - name: week_start
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: staff_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Weekly net minutes and work intervals }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /work-time/entries/{entryId}/correction:
+    patch:
+      tags: [WorkTime]
+      operationId: workTimeEntryCorrect
+      x-requirement-id: worktime.entry.correct
+      x-permission: worktime.manage
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [starts_at, ends_at, reason]
+              properties:
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                reason: { type: string, minLength: 5, maxLength: 500 }
+      responses:
+        '200': { description: Corrected and approved interval; correction event appended }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /work-time/entries/{entryId}/history:
+    get:
+      tags: [WorkTime]
+      operationId: workTimeEntryHistory
+      x-requirement-id: worktime.entry.history
+      x-permission: worktime.view.own
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Append-only correction event history }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
