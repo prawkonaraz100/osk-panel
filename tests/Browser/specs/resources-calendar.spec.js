@@ -175,7 +175,7 @@ function grantResourceUtilization(email) {
   expect(result.trim()).toBe('BROWSER_RESOURCE_UTILIZATION_FIXTURE=PASS')
 }
 
-async function calendarFixture(page, name, secondStudent = false) {
+async function calendarFixture(page, name, secondStudent = false, fixedTime = '2026-09-15T08:00:00+02:00') {
   const email = await registerOwner(page, name)
   const location = await createLocation(page)
   const instructor = await createInstructor(page, location, name)
@@ -183,11 +183,11 @@ async function calendarFixture(page, name, secondStudent = false) {
   const student = await createStudentCourse(page, instructor, 'Kalendarzowa')
   const other = secondStudent ? await createStudentCourse(page, instructor, 'Kolizyjna') : null
   // Fix only the browser clock, so the calendar month/date and DST assertions are reproducible.
-  await page.clock.setFixedTime(new Date('2026-09-15T08:00:00+02:00'))
+  await page.clock.setFixedTime(new Date(fixedTime))
   const pending = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz')
   expect((await pending).status()).toBe(200)
-  return { location, instructor, vehicle, ...student, other, email }
+  return { location, instructor, vehicle, ...student, other, email, day: fixedTime.slice(0, 10) }
 }
 
 async function fillLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
@@ -5933,20 +5933,18 @@ test('completed lesson offers a conflict-checked next slot and opens the existin
 
 
 test('cancelled future lesson offers FIFO waitlist candidates and opens the existing editor without saving', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'calendar-cancelled-slot-waitlist')
-  // Browser fixtures use a stable September calendar, but the server clock is
-  // real. Keep this cancelled lesson genuinely future-dated for the API query.
-  fixture.day = '2027-09-15'
-  await page.clock.setFixedTime(new Date('2027-09-15T08:00:00+02:00'))
-  await page.reload()
+  // Keep the calendar's initial visible month aligned with the real server date,
+  // while scheduling the cancelled lesson one day ahead of the server clock.
+  const fixture = await calendarFixture(page, 'calendar-cancelled-slot-waitlist', false, '2026-12-20T08:00:00+01:00')
+  fixture.day = '2026-12-21'
   const lesson = await createLesson(page, fixture, 'Jazda zwolniona dla kolejki', '10:00')
   await dashboardMutation(page, '/api/v1/training-sessions/' + lesson.source_id + '/cancel', {
     reason: 'Kursant odwołał jazdę',
   })
   const entry = await dashboardMutation(page, '/api/v1/calendar/waitlist', {
     student_id: fixture.studentId,
-    preferred_from: '2027-09-15T09:00:00+02:00',
-    preferred_until: '2027-09-15T12:00:00+02:00',
+    preferred_from: '2026-12-21T09:00:00+01:00',
+    preferred_until: '2026-12-21T12:00:00+01:00',
   })
   await page.reload()
   const chip = page.locator('.calendar-chip').filter({ hasText: 'Jazda zwolniona dla kolejki' })
@@ -5964,7 +5962,7 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
   await expect(editor.getByLabel('Kursant (opcjonalnie)')).toHaveValue(fixture.studentId)
   await expect(editor.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
   await expect(editor.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
-  await expect(editor.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(editor.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-12-21')
   await expect(editor.getByLabel('Godzina *')).toHaveValue('10:00')
   await expect(editor.getByText('Sprawdź dane i konflikty w edytorze. Zapis nastąpi dopiero po ręcznym potwierdzeniu.')).toBeVisible()
   await expect(editor.getByRole('button', { name: 'Zapisz', exact: true })).toBeVisible()
