@@ -436,8 +436,10 @@ final class CalendarWaitlistController
             ];
             DB::table('calendar_cancelled_lesson_offers')->insert($row);
             $this->event($membership, (string) $entry->id, 'lesson_offer_created', [], $row, $request);
+
             return $row;
         });
+
         return response()->json(['offer' => $offer, 'booking_created' => false], 201);
     }
 
@@ -466,6 +468,7 @@ final class CalendarWaitlistController
                     'status' => 'expired', 'responded_by_membership_id' => $membership['id'], 'responded_at' => now(), 'updated_at' => now(),
                 ]);
                 $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_expired', (array) $offer, ['status' => 'expired'], $request);
+
                 return ['expired' => true];
             }
             $lesson = DB::table('training_sessions')->where('organization_id', $membership['organization_id'])
@@ -509,6 +512,7 @@ final class CalendarWaitlistController
             DB::table('calendar_waitlist_entries')->where('id', $entry->id)->update(['status' => 'fulfilled', 'closed_at' => $now, 'updated_at' => $now]);
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entry->id)->first();
             $this->event($membership, (string) $entry->id, 'lesson_offer_accepted', $before, [...$after, 'offer_id' => $offerId, 'training_session_id' => $created['id']], $request);
+
             return ['expired' => false, 'offer' => ['id' => $offerId, 'status' => 'accepted'], 'entry' => $after, 'training_session' => $created];
         });
         if ($result['expired']) return response()->json(['message' => 'Oferta wygasła i nie może zostać zaakceptowana.'], 409);
@@ -518,6 +522,7 @@ final class CalendarWaitlistController
     public function rejectCancelledLessonOffer(Request $request, string $offerId): JsonResponse
     {
         $membership = $this->membership($request);
+
         return DB::transaction(function () use ($membership, $offerId, $request): JsonResponse {
             $offer = DB::table('calendar_cancelled_lesson_offers')->where('organization_id', $membership['organization_id'])
                 ->where('id', $offerId)->lockForUpdate()->first();
@@ -541,6 +546,7 @@ final class CalendarWaitlistController
             } else {
                 $this->event($membership, (string) $offer->waitlist_entry_id, 'lesson_offer_expired', (array) $offer, ['status' => 'expired'], $request);
             }
+
             return response()->json(['id' => $offerId, 'status' => $expired ? 'expired' : 'rejected']);
         });
     }
