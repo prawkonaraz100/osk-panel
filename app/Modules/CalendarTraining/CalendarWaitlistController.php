@@ -365,6 +365,10 @@ final class CalendarWaitlistController
             $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
                 ->where('id', $input['waitlist_entry_id'])->lockForUpdate()->first();
             if ($entry === null || $entry->status !== 'waiting') throw ResourceDomainException::conflict('Kandydat nie oczekuje już w kolejce.');
+            if (($entry->preferred_from !== null && $entry->preferred_from > $lesson->starts_at)
+                || ($entry->preferred_until !== null && $entry->preferred_until < $lesson->ends_at)) {
+                throw ResourceDomainException::conflict('Zwolniony termin nie mieści się już w preferowanym oknie kandydata.');
+            }
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
             $earlier = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
                 ->where('status', 'waiting')->where('id', '!=', $entry->id)
@@ -450,6 +454,8 @@ final class CalendarWaitlistController
                 ->where('id', $offer->course_enrollment_id)->where('student_id', $offer->student_id)
                 ->whereNull('completed_at')->whereNull('interrupted_at')->whereNull('cancelled_at')->lockForUpdate()->first();
             if ($entry === null || $entry->status !== 'waiting' || $course === null || $entry->student_id !== $offer->student_id
+                || ($entry->preferred_from !== null && $entry->preferred_from > $offer->starts_at)
+                || ($entry->preferred_until !== null && $entry->preferred_until < $offer->ends_at)
                 || $entry->driving_category_id !== $course->driving_category_id
                 || $this->activeCourseCategory($membership['organization_id'], (string) $offer->student_id) !== (string) $entry->driving_category_id) {
                 throw ResourceDomainException::conflict('Kandydat nie spełnia już warunków oferty.');
