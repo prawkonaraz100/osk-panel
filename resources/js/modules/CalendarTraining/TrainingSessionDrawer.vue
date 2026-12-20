@@ -11,6 +11,9 @@ type Session = {
   duration_minutes: number
   status: string
   version: number
+  instructor_id?: string | null
+  vehicle_id?: string | null
+  location_id?: string | null
 }
 type Attendance = { status: 'present' | 'absent'; session_version: number }
 type TrainingMinutes = { practical_minutes: number; theory_minutes: number }
@@ -86,9 +89,9 @@ function chooseWaitlistCandidate(candidate: typeof waitlistCandidates.value[numb
   emit('fill-waitlist', {
     studentId: candidate.student_id,
     courseId: candidate.course_enrollment_id,
-    instructorId: (session.value as Session & { instructor_id?: string }).instructor_id ?? '',
-    vehicleId: (session.value as Session & { vehicle_id?: string | null }).vehicle_id ?? '',
-    locationId: (session.value as Session & { location_id?: string | null }).location_id ?? '',
+    instructorId: session.value.instructor_id ?? '',
+    vehicleId: session.value.vehicle_id ?? '',
+    locationId: session.value.location_id ?? '',
     startsAt: session.value.starts_at,
     endsAt: session.value.ends_at,
   })
