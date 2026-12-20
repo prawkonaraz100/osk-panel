@@ -17,7 +17,7 @@ final class CalendarWorktimeUiContractTest extends TestCase
         self::assertIsString($settings);
         self::assertStringContainsString("switchView('worktime')", $calendar);
         self::assertStringContainsString('worktimeVisible', $calendar);
-        self::assertStringContainsString('calendar.worktime', $panel);
+        self::assertStringContainsString('/api/v1/calendar/worktime', $panel);
         self::assertStringContainsString('Czas pracy', $panel);
         self::assertStringContainsString('Unieważnij', $panel);
         self::assertStringContainsString('Włącz ewidencję czasu pracy', $settings);
