@@ -60,10 +60,7 @@ if ($withStudentAttention) {
     $argumentOffset = 3;
 }
 if (($argv[2] ?? '') === 'change-authorization-version') {
-    // Re-running a timestamp-only fixture must not revoke the already-authenticated browser session.
-    if ($existingGrants !== count($permissions)) {
-        DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
-    }
+    DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
 
     exit(0);
 }
@@ -108,7 +105,10 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
     if ($granted !== count($permissions)) {
         throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
     }
-    DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
+    // Re-running a timestamp-only fixture must not revoke an authenticated browser session.
+    if ($existingGrants !== count($permissions)) {
+        DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
+    }
     DB::table('locations')->insert([
         'id' => (string) Str::uuid7(),
         'organization_id' => (string) $membership->organization_id,
