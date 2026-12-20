@@ -39,8 +39,11 @@ onMounted(async()=>{
   try {
     const {data}=await api<Course[]>('/api/v1/students/'+encodeURIComponent(props.studentId)+'/course-enrollments')
     courses.value=data.filter(item=>!item.completed_at&&!item.interrupted_at&&!item.cancelled_at)
-    if (props.initialCourseId && courses.value.some(item => item.id === props.initialCourseId)) courseId.value = props.initialCourseId
-    else if(courses.value.length===1) courseId.value=courses.value[0].id
+    if (props.initialCourseId) {
+      const requestedCourse = courses.value.find(item => item.id === props.initialCourseId)
+      if (requestedCourse) courseId.value = requestedCourse.id
+      else error.value = 'Wybrany kurs nie jest już aktywny. Odśwież kolejkę spraw kursantów przed planowaniem.'
+    } else if (courses.value.length === 1) courseId.value = courses.value[0].id
   } catch(cause) { error.value=cause instanceof ApiError?cause.message:'Nie udało się pobrać aktywnego kursu.' }
 })
 async function search():Promise<void> {
