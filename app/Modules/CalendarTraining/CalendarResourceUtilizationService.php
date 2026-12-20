@@ -102,7 +102,7 @@ final class CalendarResourceUtilizationService
             'period' => ['from' => $from, 'to' => $to, 'inclusive_days' => $dateSpanDays + 1],
             'source' => 'availability_slots',
             'metric_label' => 'Obłożenie zapisanych okien dostępności',
-            'limitation' => 'Wynik obejmuje wyłącznie zapisane okna dostępności w statusie dostępne lub zarezerwowane. Nie mierzy całego czasu pracy personelu ani pełnej pojemności floty.',
+            'limitation' => 'Wynik obejmuje wyłącznie zapisane okna dostępności w statusie dostępne lub zarezerwowane. Status dostępne nie gwarantuje braku konfliktu dla każdego kursanta. Raport nie mierzy całego czasu pracy personelu ani pełnej pojemności floty.',
             'totals' => [
                 'instructors' => $this->summarize($instructors),
                 'vehicles' => $this->summarize($vehicles),
