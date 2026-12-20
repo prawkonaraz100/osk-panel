@@ -1240,6 +1240,23 @@ function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): v
   openLessonEditor(item, { date, time })
 }
 
+function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
+  const canvas = event.currentTarget
+  if (!(canvas instanceof HTMLElement)) return
+
+  const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
+  const targetRow = rows.reduce<HTMLElement | null>((nearest, row) => {
+    const distance = Math.abs(row.getBoundingClientRect().top + 15 - event.clientY)
+    if (!nearest) return row
+    return distance < Math.abs(nearest.getBoundingClientRect().top + 15 - event.clientY) ? row : nearest
+  }, null)
+  const targetSlot = targetRow?.querySelector<HTMLButtonElement>('.day-timeline-slot')
+  const time = targetSlot?.dataset.time
+
+  if (!targetSlot || targetSlot.disabled || !time) return
+  dropWeekTimelineLesson(event, date, time)
+}
+
 function finishLessonDrag(event: DragEvent): void {
   if (event.dataTransfer?.dropEffect === 'none') draggedLessonSourceId.value = null
 }
@@ -2485,6 +2502,8 @@ function handleError(caught: unknown): void {
               <div
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
+                @dragover.prevent="allowLessonDrop"
+                @drop="dropWeekTimelineAtPosition($event, day.key)"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
@@ -2496,12 +2515,11 @@ function handleError(caught: unknown): void {
                   <button
                     class="day-timeline-slot"
                     type="button"
+                    :data-time="tick.time"
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
-                    @dragover.prevent="allowLessonDrop"
-                    @drop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">
