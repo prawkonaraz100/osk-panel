@@ -6,6 +6,8 @@ use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\CalendarWaitlistController;
+use App\Modules\CalendarTraining\CalendarWorktimeController;
+use App\Modules\CalendarTraining\CalendarWorktimeSettingsController;
 use App\Modules\CalendarTraining\DrivingScheduleProposalController;
 use App\Modules\CalendarTraining\GroupTrainingSessionController;
 use App\Modules\CalendarTraining\LearnerBookingController;
@@ -277,6 +279,14 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::put('/calendar/instructors/{instructorId}/subscription', [CalendarEventController::class, 'changeSubscription'])->whereUuid('instructorId');
     Route::get('/calendar/day-plan.pdf', [CalendarEventController::class, 'exportDailyPlanPdf']);
     Route::get('/calendar/export.ics', [CalendarEventController::class, 'exportIcs']);
+    Route::get('/organization/settings/calendar-worktime', [CalendarWorktimeSettingsController::class, 'show']);
+    Route::put('/organization/settings/calendar-worktime', [CalendarWorktimeSettingsController::class, 'update']);
+    Route::get('/calendar/worktime', [CalendarWorktimeController::class, 'index']);
+    Route::post('/calendar/worktime', [CalendarWorktimeController::class, 'store']);
+    Route::patch('/calendar/worktime/{entryId}', [CalendarWorktimeController::class, 'update'])->whereUuid('entryId');
+    Route::post('/calendar/worktime/{entryId}/void', [CalendarWorktimeController::class, 'void'])->whereUuid('entryId');
+    Route::get('/calendar/worktime/{entryId}/history', [CalendarWorktimeController::class, 'history'])->whereUuid('entryId');
+
     Route::get('/calendar/context', [CalendarEventController::class, 'context']);
     Route::get('/calendar/events', [CalendarEventController::class, 'list']);
     Route::post('/calendar/events', [CalendarEventController::class, 'create']);
