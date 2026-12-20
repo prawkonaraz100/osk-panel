@@ -137,6 +137,15 @@ final class CalendarResourceUtilizationTest extends TestCase
             ->assertJsonPath('can_view', false);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/calendar/resource-utilization?from=2026-02-15&to=2026-03-17')
+            ->assertOk()
+            ->assertJsonPath('period.inclusive_days', 31);
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/calendar/resource-utilization?from=2026-02-31&to=2026-03-01')
+            ->assertUnprocessable();
+
+        $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization?from=2026-09-14&to=2026-10-15')
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['to']);
