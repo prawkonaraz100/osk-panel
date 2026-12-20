@@ -586,7 +586,7 @@ function archiveSelectedLead(): void {
   })
 }
 function openStudentAttention(item: { studentId: string; courseId: string }): void {
-  window.location.assign('/kursanci/' + encodeURIComponent(item.studentId) + '?progress_course=' + encodeURIComponent(item.courseId))
+  window.location.assign('/kalendarz?schedule_student=' + encodeURIComponent(item.studentId) + '&schedule_course=' + encodeURIComponent(item.courseId))
 }
 
 function openQueuedLead(lead: LeadSelection): void {
