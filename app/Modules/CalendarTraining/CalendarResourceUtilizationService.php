@@ -256,7 +256,6 @@ final class CalendarResourceUtilizationService
                 }
                 $day = &$row['days'][$key];
                 $day['eligible_minutes'] = $day['booked_minutes'] + $day['available_minutes'];
-                $day['free_minutes'] = $day['available_minutes'];
                 $day['occupancy_percent'] = $day['eligible_minutes'] === 0
                     ? null
                     : round(100 * $day['booked_minutes'] / $day['eligible_minutes'], 2);
@@ -292,7 +291,6 @@ final class CalendarResourceUtilizationService
             'available_slots' => array_sum(array_column($rows, 'available_slots')),
             'booked_minutes' => $booked,
             'available_minutes' => $available,
-            'free_minutes' => $available,
             'eligible_minutes' => $eligible,
             'occupancy_percent' => $eligible === 0 ? null : round(100 * $booked / $eligible, 2),
             'state' => $eligible === 0 ? 'no_comparison_basis' : 'available',
