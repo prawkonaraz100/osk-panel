@@ -337,9 +337,13 @@ onMounted(refresh)
             </option>
           </select>
         </label>
-        <label>
+        <label for="lesson-editor-vehicle">
           Pojazd
-          <select v-model="vehicleId">
+          <select
+            id="lesson-editor-vehicle"
+            v-model="vehicleId"
+            aria-label="Pojazd"
+          >
             <option value="">
               Bez pojazdu
             </option>
