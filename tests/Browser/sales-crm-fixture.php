@@ -60,7 +60,10 @@ if ($withStudentAttention) {
     $argumentOffset = 3;
 }
 if (($argv[2] ?? '') === 'change-authorization-version') {
-    DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
+    // Re-running a timestamp-only fixture must not revoke the already-authenticated browser session.
+    if ($existingGrants !== count($permissions)) {
+        DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
+    }
 
     exit(0);
 }
@@ -77,6 +80,17 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
     }
+    $existingGrants = DB::table('membership_permissions as p')
+        ->join('membership_permission_scopes as s', static function ($join): void {
+            $join->on('s.membership_id', '=', 'p.membership_id')
+                ->on('s.permission_code', '=', 'p.permission_code');
+        })
+        ->where('p.membership_id', (string) $membership->id)
+        ->where('p.granted', true)
+        ->where('s.scope_code', 'organization')
+        ->whereIn('p.permission_code', $permissions)
+        ->distinct('p.permission_code')
+        ->count('p.permission_code');
     foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
