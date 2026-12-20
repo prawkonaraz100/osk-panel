@@ -13,6 +13,17 @@ final class CalendarResourceUtilizationController
 {
     public function __construct(private readonly CalendarResourceUtilizationService $utilization) {}
 
+    public function access(Request $request): JsonResponse
+    {
+        $sessionId = $request->session()->get('auth_session_id');
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException('Authenticated application session required.');
+        }
+
+        return response()->json(['can_view' => $this->utilization->canView($sessionId)])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $input = Validator::make($request->query(), [
