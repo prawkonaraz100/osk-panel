@@ -2,6 +2,7 @@
 
 namespace App\Modules\StudentsCourses;
 
+use App\Modules\CalendarTraining\CalendarOrganizationTimezone;
 use App\Modules\CalendarTraining\TrainingSessionScopeAuthorizer;
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use App\Modules\InternalExams\InternalExamScopeAuthorizer;
@@ -351,6 +352,7 @@ final class StudentCaseTimeline
         usort($events, static fn (array $a, array $b): int => [$b['at'], $b['id']] <=> [$a['at'], $a['id']]);
 
         return [
+            'organization_timezone' => CalendarOrganizationTimezone::forOrganization($organization),
             'course_id' => $courseId,
             'stage' => $stage,
             'state' => $state,

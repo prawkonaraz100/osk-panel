@@ -33,6 +33,7 @@ type Entry = {
   reason: string | null
 }
 type Timeline = {
+  organization_timezone: string
   course_id: string | null
   instructor_id: string | null
   stage: string | null
@@ -79,7 +80,11 @@ const steps: Record<string, string> = {
   theory_exam: 'Sprawdź podejścia i zaplanuj egzamin teoretyczny',
   practical_exam: 'Sprawdź podejścia i zaplanuj egzamin praktyczny',
 }
-const date = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Warsaw' })
+function formatEventDate(value: string): string {
+  const timezone = timeline.value?.organization_timezone
+  if (!timezone) return 'Czas niedostępny'
+  return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(value))
+}
 function person(value?: string | null): string {
   if (!value) return 'Bez przypisania'
   return value === 'restricted' ? 'Dane niedostępne' : value
@@ -107,6 +112,10 @@ async function load(): Promise<void> {
     if (data.id !== props.studentId || data.case_timeline.course_id !== (props.courseId ?? null)) {
       throw new Error('Niezgodny profil sprawy')
     }
+    if (typeof data.case_timeline.organization_timezone !== 'string' || !data.case_timeline.organization_timezone.trim()) {
+      throw new Error('Brak strefy czasowej organizacji')
+    }
+    new Intl.DateTimeFormat('pl-PL', { timeZone: data.case_timeline.organization_timezone })
     timeline.value = data.case_timeline
   } catch (caught: unknown) {
     error.value = caught instanceof ApiError && caught.status === 403
@@ -172,12 +181,12 @@ async function load(): Promise<void> {
           v-for="event in timeline.events"
           :key="event.id"
         >
-          <time :datetime="event.at">{{ date.format(new Date(event.at)) }}</time>
+          <time :datetime="event.at">{{ formatEventDate(event.at) }}</time>
           <strong>{{ departments[event.department] }} · {{ label(event.type) }}</strong>
           <div v-if="event.contact_channel && event.contact_direction && event.contact_outcome">
             {{ channels[event.contact_channel] }} · {{ directions[event.contact_direction] }} · {{ outcomes[event.contact_outcome] }}
             <div v-if="event.contact_follow_up">
-              Dalszy termin: {{ date.format(new Date(event.contact_follow_up)) }}
+              Dalszy termin: {{ formatEventDate(event.contact_follow_up) }}
             </div>
           </div>
           <div v-if="event.session_type">
