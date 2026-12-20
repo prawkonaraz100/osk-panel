@@ -5680,3 +5680,66 @@ test.describe('calendar work-time OSK timezone', () => {
     await expect(panel.locator('tbody')).toContainText('19.12.')
   })
 })
+
+
+test('calendar availability comparison can restart after criteria change while old reads are pending', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-availability-compare-stale')
+  const secondInstructor = await createInstructor(page, fixture.location, 'calendar-availability-compare-stale-second')
+  await page.goto('/kalendarz')
+
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  for (const [instructorId, start, end] of [
+    [fixture.instructor.id, '2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00'],
+    [secondInstructor.id, '2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00'],
+  ]) {
+    const response = await page.request.post('/api/v1/availability-slots', {
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+      data: { instructor_id: instructorId, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id, starts_at: start, ends_at: end },
+    })
+    expect(response.status()).toBe(201)
+  }
+
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const compare = page.getByTestId('availability-compare')
+  await compare.getByLabel('Kursant do porównania').selectOption(fixture.studentId)
+  await compare.getByLabel('Początek zakresu porównania').fill('2026-09-15')
+  await compare.getByLabel('Koniec zakresu porównania').fill('2026-09-15')
+  await compare.locator('[data-instructor-option-id="' + fixture.instructor.id + '"] input[type="checkbox"]').check()
+  await compare.locator('[data-instructor-option-id="' + secondInstructor.id + '"] input[type="checkbox"]').check()
+
+  let delayedReads = 0
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('student_id') === fixture.studentId && delayedReads < 2) {
+      delayedReads += 1
+      await new Promise(resolve => setTimeout(resolve, 1200))
+    }
+    await route.continue()
+  })
+
+  const requests = []
+  const responses = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId) requests.push(request)
+  })
+  page.on('response', response => {
+    const url = new URL(response.url())
+    if (url.pathname === '/api/v1/availability-slots' && url.searchParams.get('student_id') === fixture.studentId) responses.push(response)
+  })
+
+  await compare.getByTestId('compare-resources').click()
+  await expect.poll(() => requests.length).toBe(2)
+
+  await compare.getByLabel('Długość porównywanego terminu').selectOption('30')
+  await expect(compare.getByTestId('compare-resources')).toBeEnabled()
+  await compare.getByTestId('compare-resources').click()
+
+  await expect.poll(() => responses.length).toBe(2)
+  await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('0 wolnych terminów')
+
+  await expect.poll(() => responses.length).toBe(4)
+  await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
+  await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('0 wolnych terminów')
+})
