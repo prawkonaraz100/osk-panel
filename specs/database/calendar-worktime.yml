@@ -1,7 +1,7 @@
 meta:
   project: osk-panel
   scope: calendar_worktime_v1
-  status: DRAFT_FOR_IMPLEMENTATION
+  status: IMPLEMENTED
   decided_at: 2026-12-20
   authority: docs/calendar-worktime-ledger-design.md
 
