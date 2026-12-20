@@ -129,10 +129,20 @@ final class WorkTimeEntriesSchema
                 throw new LogicException("Controlled work-time schema is missing constraint {$constraint}.");
             }
         }
+
+        foreach (['work_time_entries_org_staff_starts_idx', 'work_time_entries_org_starts_idx'] as $index) {
+            if (DB::selectOne('SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = ?', [$index]) === null) {
+                throw new LogicException("Controlled work-time schema is missing index {$index}.");
+            }
+        }
     }
 
     private static function assertContext(string $phase): void
     {
         ControlledMigrationContext::assertActive($phase, self::NODE);
+        if (DB::connection()->getDriverName() !== 'pgsql' || DB::transactionLevel() < 1
+            || ! Schema::hasTable('organizations') || ! Schema::hasTable('organization_memberships')) {
+            throw new LogicException('Calendar worktime migration requires PostgreSQL transaction and tenant identity tables.');
+        }
     }
 }
