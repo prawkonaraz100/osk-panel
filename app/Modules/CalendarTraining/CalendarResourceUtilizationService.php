@@ -163,7 +163,7 @@ final class CalendarResourceUtilizationService
     }
 
     /**
-     * @param array<string,array<string,mixed>> $rows
+     * @param  array<string,array<string,mixed>>  $rows
      */
     private function addSlot(
         array &$rows,
@@ -266,8 +266,7 @@ final class CalendarResourceUtilizationService
             $result[] = $row;
         }
 
-        usort($result, static fn (array $left, array $right): int =>
-            ($right['booked_minutes'] <=> $left['booked_minutes'])
+        usort($result, static fn (array $left, array $right): int => ($right['booked_minutes'] <=> $left['booked_minutes'])
             ?: strcasecmp((string) $left['label'], (string) $right['label'])
         );
 
