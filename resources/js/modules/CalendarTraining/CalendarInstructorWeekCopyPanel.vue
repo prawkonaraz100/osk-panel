@@ -226,55 +226,171 @@ async function copyWeek(): Promise<void> {
 </script>
 
 <template>
-  <section class="calendar-card instructor-week-copy" aria-labelledby="instructor-week-copy-title" data-testid="calendar-instructor-week-copy">
+  <section
+    class="calendar-card instructor-week-copy"
+    aria-labelledby="instructor-week-copy-title"
+    data-testid="calendar-instructor-week-copy"
+  >
     <header>
       <div>
-        <h2 id="instructor-week-copy-title">Kopiowanie tygodnia instruktora</h2>
-        <p>Skopiuj zaplanowane jazdy na następny tydzień. Kursanci, pojazdy i godziny OSK pozostają przypisane; nic nie zapisuje się bez potwierdzenia.</p>
+        <h2 id="instructor-week-copy-title">
+          Kopiowanie tygodnia instruktora
+        </h2>
+        <p>
+          Skopiuj zaplanowane jazdy na następny tydzień. Kursanci, pojazdy i godziny OSK pozostają przypisane;
+          nic nie zapisuje się bez potwierdzenia.
+        </p>
       </div>
-      <button class="button ghost" type="button" :disabled="loading || checking || saving" @click="emit('close')">Zamknij</button>
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading || checking || saving"
+        @click="emit('close')"
+      >
+        Zamknij
+      </button>
     </header>
     <div class="instructor-week-copy-fields">
-      <label>Poniedziałek tygodnia źródłowego
-        <input v-model="sourceMonday" type="date" :disabled="loading || checking || saving" @change="clearPreview">
+      <label>
+        Poniedziałek tygodnia źródłowego
+        <input
+          v-model="sourceMonday"
+          type="date"
+          :disabled="loading || checking || saving"
+          @change="clearPreview"
+        >
       </label>
-      <label>Instruktor
-        <select v-model="instructorId" :disabled="loading || checking || saving" @change="clearPreview">
-          <option value="">Wybierz instruktora</option>
-          <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+      <label>
+        Instruktor
+        <select
+          v-model="instructorId"
+          :disabled="loading || checking || saving"
+          @change="clearPreview"
+        >
+          <option value="">
+            Wybierz instruktora
+          </option>
+          <option
+            v-for="item in activeInstructors"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.first_name }} {{ item.last_name }}
+          </option>
         </select>
       </label>
-      <button class="button ghost" type="button" :disabled="loading || checking || saving || !sourceMonday || !instructorId" @click="loadWeek">
+      <button
+        class="button ghost"
+        type="button"
+        :disabled="loading || checking || saving || !sourceMonday || !instructorId"
+        @click="loadWeek"
+      >
         {{ loading ? 'Pobieranie…' : 'Pobierz tydzień' }}
       </button>
-      <p>Cel: {{ targetMonday }} – {{ addDays(targetMonday, 6) }} · {{ organizationTimezone }}</p>
+      <p>
+        Cel: {{ targetMonday }} – {{ addDays(targetMonday, 6) }} · {{ organizationTimezone }}
+      </p>
     </div>
-    <p v-if="lessons.length" class="instructor-week-copy-count">Znaleziono {{ lessons.length }} zaplanowanych jazd do skopiowania.</p>
-    <button v-if="lessons.length && !prepared" class="button primary" type="button" :disabled="checking || saving" @click="preview">
+    <p
+      v-if="lessons.length"
+      class="instructor-week-copy-count"
+    >
+      Znaleziono {{ lessons.length }} zaplanowanych jazd do skopiowania.
+    </p>
+    <button
+      v-if="lessons.length && !prepared"
+      class="button primary"
+      type="button"
+      :disabled="checking || saving"
+      @click="preview"
+    >
       {{ checking ? 'Sprawdzanie konfliktów…' : 'Sprawdź cały tydzień' }}
     </button>
-    <p v-if="notice" role="status" class="instructor-week-copy-notice">{{ notice }}</p>
-    <p v-if="error" role="alert" class="instructor-week-copy-error">{{ error }}</p>
-    <div v-if="prepared" class="instructor-week-copy-preview" aria-live="polite">
-      <h3>Podgląd tygodnia przed zapisem</h3>
-      <p>Pozycje konfliktowe można pominąć wyłącznie po zaznaczeniu decyzji operatora. Pozostałe zostaną zapisane razem w jednej transakcji.</p>
+    <p
+      v-if="notice"
+      role="status"
+      class="instructor-week-copy-notice"
+    >
+      {{ notice }}
+    </p>
+    <p
+      v-if="error"
+      role="alert"
+      class="instructor-week-copy-error"
+    >
+      {{ error }}
+    </p>
+    <div
+      v-if="prepared"
+      class="instructor-week-copy-preview"
+      aria-live="polite"
+    >
+      <h3>
+        Podgląd tygodnia przed zapisem
+      </h3>
+      <p>
+        Pozycje konfliktowe można pominąć wyłącznie po zaznaczeniu decyzji operatora.
+        Pozostałe zostaną zapisane razem w jednej transakcji.
+      </p>
       <ul>
-        <li v-for="(plan, index) in plans" :key="plan.source.source_id">
-          <strong>{{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}</strong>
-          <span>Kursant: {{ studentLabel(plan.source.student_id) }} · Pojazd: {{ vehicleLabel(plan.source.vehicle_id) }}</span>
-          <span>{{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }}–{{ localMinute(plan.ends_at, organizationTimezone).slice(11, 16) }} · Instruktor: {{ instructorId ? activeInstructors.find(item => item.id === instructorId)?.first_name + ' ' + activeInstructors.find(item => item.id === instructorId)?.last_name : '' }}</span>
-          <span v-if="!plan.available || plan.conflicts.length || plan.blocked" class="conflict">Konflikt/blokada: {{ conflictLabels(plan).join(', ') || 'Termin niedostępny' }}</span>
-          <span v-else>Bez konfliktu w chwili kontroli</span>
-          <span v-if="plan.warnings.length">Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}</span>
-          <label v-if="plan.conflicts.length || plan.blocked" class="skip-decision">
-            <input v-model="plan.skip" type="checkbox" :disabled="saving">
+        <li
+          v-for="(plan, index) in plans"
+          :key="plan.source.source_id"
+        >
+          <strong>
+            {{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}
+          </strong>
+          <span>
+            Kursant: {{ studentLabel(plan.source.student_id) }} · Pojazd: {{ vehicleLabel(plan.source.vehicle_id) }}
+          </span>
+          <span>
+            {{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }}–{{ localMinute(plan.ends_at, organizationTimezone).slice(11, 16) }}
+            · Instruktor: {{ activeInstructors.find(item => item.id === instructorId)?.first_name }}
+            {{ activeInstructors.find(item => item.id === instructorId)?.last_name }}
+          </span>
+          <span
+            v-if="!plan.available || plan.conflicts.length || plan.blocked"
+            class="conflict"
+          >
+            Konflikt/blokada: {{ conflictLabels(plan).join(', ') || 'Termin niedostępny' }}
+          </span>
+          <span v-else>
+            Bez konfliktu w chwili kontroli
+          </span>
+          <span v-if="plan.warnings.length">
+            Ostrzeżenia: {{ plan.warnings.map(item => item.message).join('; ') }}
+          </span>
+          <label
+            v-if="!plan.available || plan.conflicts.length || plan.blocked"
+            class="skip-decision"
+          >
+            <input
+              v-model="plan.skip"
+              type="checkbox"
+              :disabled="saving"
+            >
             Pomiń tę konfliktową jazdę
           </label>
         </li>
       </ul>
-      <p v-if="conflictPlans.length && skippedCount < conflictPlans.length" class="conflict">Aby kontynuować, jawnie zdecyduj o pominięciu każdej konfliktowej pozycji.</p>
-      <p v-if="readyCount === 0" class="conflict">Brak bezkonfliktowych jazd do zapisania.</p>
-      <button class="button primary" type="button" :disabled="!canSave" @click="copyWeek">
+      <p
+        v-if="conflictPlans.length && skippedCount < conflictPlans.length"
+        class="conflict"
+      >
+        Aby kontynuować, jawnie zdecyduj o pominięciu każdej konfliktowej pozycji.
+      </p>
+      <p
+        v-if="readyCount === 0"
+        class="conflict"
+      >
+        Brak bezkonfliktowych jazd do zapisania.
+      </p>
+      <button
+        class="button primary"
+        type="button"
+        :disabled="!canSave"
+        @click="copyWeek"
+      >
         {{ saving ? 'Zapisywanie…' : 'Zapisz ' + readyCount + ' jazd do następnego tygodnia' }}
       </button>
     </div>
