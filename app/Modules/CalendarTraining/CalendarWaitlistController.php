@@ -241,6 +241,7 @@ final class CalendarWaitlistController
             ->where('id', $sessionId)
             ->where('session_type', 'practical')
             ->where('status', 'cancelled')
+            ->where('starts_at', '>', now())
             ->first();
         if ($cancelled === null) {
             throw ResourceDomainException::notFound();
@@ -253,19 +254,6 @@ final class CalendarWaitlistController
         if ($course === null || $course->driving_category_id === null) {
             throw ResourceDomainException::conflict('Odwołana jazda nie ma aktywnej kategorii kursu.');
         }
-
-        $hasResourceConflict = static function ($query) use ($cancelled): void {
-            $query->where('training_sessions.organization_id', $cancelled->organization_id)
-                ->where('training_sessions.status', 'planned')
-                ->where('training_sessions.id', '!=', $cancelled->id)
-                ->whereRaw("tstzrange(training_sessions.starts_at, training_sessions.ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at])
-                ->where(static function ($resources) use ($cancelled): void {
-                    $resources->where('training_sessions.instructor_id', $cancelled->instructor_id);
-                    if ($cancelled->vehicle_id !== null) {
-                        $resources->orWhere('training_sessions.vehicle_id', $cancelled->vehicle_id);
-                    }
-                });
-        };
 
         $resourceConflict = DB::table('training_sessions')
             ->where('organization_id', $membership['organization_id'])
