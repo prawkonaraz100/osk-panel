@@ -9,7 +9,7 @@
       "phase": "preflight",
       "migration_file": "database/migrations/stage5/sales-crm-access/preflight/S5CRM-ACCESS/2026_12_20_000010_preflight_sales_crm_access.php",
       "migration_name": "2026_12_20_000010_preflight_sales_crm_access",
-      "file_git_blob": "b1ccb03d6ac970cc80ee64b0b579230323874c2d",
+      "file_git_blob": "c196d5d3cfb84663217f6d9d5360700d78043504",
       "restart_classification": "manual_review",
       "safe_down": false
     },
@@ -27,7 +27,7 @@
       "phase": "validate",
       "migration_file": "database/migrations/stage5/sales-crm-access/validate/S5CRM-ACCESS/2026_12_20_000030_validate_sales_crm_access.php",
       "migration_name": "2026_12_20_000030_validate_sales_crm_access",
-      "file_git_blob": "f649656230b3d5e6a1d3e4867d0e244e63141b45",
+      "file_git_blob": "973e2944ec15cacd82b729d6b8fc92920e7de505",
       "restart_classification": "manual_review",
       "safe_down": false
     }

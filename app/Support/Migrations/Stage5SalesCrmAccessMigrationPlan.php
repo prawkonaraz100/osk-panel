@@ -22,7 +22,7 @@ final class Stage5SalesCrmAccessMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-sales-crm-access-implementations.json';
 
-    private const REGISTRY_BLOB = '7306999d562b72d02a8d08c3124a0663674a6bd1';
+    private const REGISTRY_BLOB = 'c17253bee6b94aa10d7e40f14e3bb7f89a29bd81';
 
     private const AUTHORITY_FILE = 'specs/database/sales-crm-organization-access.yml';
 
