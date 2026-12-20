@@ -2118,14 +2118,20 @@ test('office records contact, completes a task and opens the converted student p
     expect.objectContaining({ id: plannedLesson.source_id, session_type: 'practical', status: 'planned' }),
   ]))
 
-  // Returning to a CRM page restored from the browser back/forward cache must
-  // re-fetch the queue; otherwise the stale "needs schedule" row survives.
+  // Returning from the calendar can restore the CRM document from BFCache
+  // or load a fresh document. In the first case pageshow refreshes the mounted
+  // queue; in the second, opening the initially collapsed queue performs its
+  // normal mount refresh. Both paths must show the persisted server projection.
   const restoredQueueResponse = responseFor(page, '/api/v1/sales/student-attention-queue')
   await page.goBack()
+  await expect(page).toHaveURL(/\/sprzedaz(?:\?.*)?$/)
+  const restoredQueue = page.getByTestId('student-attention-queue')
+  if (!(await restoredQueue.isVisible())) {
+    await page.getByRole('button', { name: 'Kolejka kontaktów', exact: true }).click()
+  }
   const restoredResponse = await restoredQueueResponse
   expect(restoredResponse.status()).toBe(200)
-  await expect(page.getByTestId('student-attention-queue')).toBeVisible()
-  const restoredQueue = page.getByTestId('student-attention-queue')
+  await expect(restoredQueue).toBeVisible()
   const needsScheduleFilter = restoredQueue.getByRole('button', { name: 'Brak następnej jazdy' })
   if (await needsScheduleFilter.getAttribute('aria-pressed') !== 'true') {
     const filteredQueueResponse = responseFor(page, '/api/v1/sales/student-attention-queue')
