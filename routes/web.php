@@ -281,6 +281,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/calendar/export.ics', [CalendarEventController::class, 'exportIcs']);
     Route::get('/organization/settings/calendar-worktime', [CalendarWorktimeSettingsController::class, 'show']);
     Route::put('/organization/settings/calendar-worktime', [CalendarWorktimeSettingsController::class, 'update']);
+    Route::get('/calendar/worktime/access', [CalendarWorktimeController::class, 'access']);
     Route::get('/calendar/worktime', [CalendarWorktimeController::class, 'index']);
     Route::post('/calendar/worktime', [CalendarWorktimeController::class, 'store']);
     Route::patch('/calendar/worktime/{entryId}', [CalendarWorktimeController::class, 'update'])->whereUuid('entryId');
