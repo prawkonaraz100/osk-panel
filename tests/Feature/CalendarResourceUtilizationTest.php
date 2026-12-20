@@ -22,7 +22,7 @@ final class CalendarResourceUtilizationTest extends TestCase
     public function test_resource_utilization_clips_osk_local_dst_day_and_keeps_instructor_and_vehicle_denominators_separate(): void
     {
         $actor = FoundationSchema::actor();
-        foreach (['calendar.view', 'calendar.publish_student_slots', 'calendar.book_for_student', 'students.view', 'students.create'] as $permission) {
+        foreach (['calendar.view', 'calendar.resource_utilization.view', 'calendar.publish_student_slots', 'calendar.book_for_student', 'students.view', 'students.create'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
         DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'America/Los_Angeles']);
@@ -108,16 +108,33 @@ final class CalendarResourceUtilizationTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.resource_utilization.view', ['organization']);
+        $this->withSession(['auth_session_id' => $actor['session_id']])
+            ->getJson('/api/v1/calendar/resource-utilization/access')
+            ->assertOk()
+            ->assertJsonPath('can_view', true);
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization?from=2026-09-14&to=2026-09-20')
             ->assertOk()
             ->assertJsonPath('totals.instructors.state', 'no_comparison_basis')
             ->assertJsonPath('totals.vehicles.state', 'no_comparison_basis');
 
-        $withoutAccess = FoundationSchema::actor();
-        $this->withSession(['auth_session_id' => $withoutAccess['session_id']])
+        $withoutGrant = FoundationSchema::actor();
+        FoundationSchema::grant($withoutGrant['membership_id'], 'calendar.view', ['organization']);
+        $this->withSession(['auth_session_id' => $withoutGrant['session_id']])
+            ->getJson('/api/v1/calendar/resource-utilization/access')
+            ->assertOk()
+            ->assertJsonPath('can_view', false);
+        $this->withSession(['auth_session_id' => $withoutGrant['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization?from=2026-09-14&to=2026-09-20')
             ->assertForbidden();
+
+        $withoutCalendar = FoundationSchema::actor();
+        FoundationSchema::grant($withoutCalendar['membership_id'], 'calendar.resource_utilization.view', ['organization']);
+        $this->withSession(['auth_session_id' => $withoutCalendar['session_id']])
+            ->getJson('/api/v1/calendar/resource-utilization/access')
+            ->assertOk()
+            ->assertJsonPath('can_view', false);
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization?from=2026-09-14&to=2026-10-15')
@@ -134,6 +151,7 @@ final class CalendarResourceUtilizationTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         FoundationSchema::grant($actor['membership_id'], 'calendar.view', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'calendar.resource_utilization.view', ['organization']);
         $response = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization?from=2026-09-14&to=2026-09-20&resource_type=vehicle&location_id='.Str::uuid());
         $response->assertOk()
