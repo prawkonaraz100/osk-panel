@@ -27,7 +27,7 @@
       "phase": "validate",
       "migration_file": "database/migrations/stage5/sales-crm-access/validate/S5CRM-ACCESS/2026_12_20_000030_validate_sales_crm_access.php",
       "migration_name": "2026_12_20_000030_validate_sales_crm_access",
-      "file_git_blob": "9d1cd319e1d0f34710308a38e8a86ef073754899",
+      "file_git_blob": "02d4e2b8444f41b39e9aa4467561313a223680ee",
       "restart_classification": "manual_review",
       "safe_down": false
     }

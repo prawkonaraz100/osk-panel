@@ -16,7 +16,7 @@ return new class extends Migration
             'created_at',
             'updated_at',
         ])) {
-            throw new \LogicException('Organization feature access table is missing required columns.');
+            throw new LogicException('Organization feature access table is missing required columns.');
         }
 
         $nonNullableTimestamps = DB::table('information_schema.columns')
@@ -26,7 +26,7 @@ return new class extends Migration
             ->where('is_nullable', 'NO')
             ->count();
         if ($nonNullableTimestamps !== 2) {
-            throw new \LogicException('Organization feature access timestamps must be non-null.');
+            throw new LogicException('Organization feature access timestamps must be non-null.');
         }
 
         $constraints = DB::select(<<<'SQL'
@@ -58,10 +58,10 @@ SQL);
         }
 
         if (! $hasPrimaryKey || ! $hasTenantForeignKey || ! $hasFeatureCodeCheck || ! $hasVersionCheck) {
-            throw new \LogicException('Organization feature access is missing a primary key, tenant foreign key, or feature/version check constraint.');
+            throw new LogicException('Organization feature access is missing a primary key, tenant foreign key, or feature/version check constraint.');
         }
         if (DB::table('organization_feature_access')->where('feature_code', '<>', 'sales_crm')->exists()) {
-            throw new \LogicException('Unexpected organization feature code exists in the CRM access table.');
+            throw new LogicException('Unexpected organization feature code exists in the CRM access table.');
         }
     }
 };
