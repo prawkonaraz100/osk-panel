@@ -188,13 +188,13 @@ onMounted(() => {
         <article v-if="resourceType !== 'vehicle'" class="utilization-summary" data-testid="instructor-utilization-summary">
           <h3>Instruktorzy</h3>
           <strong>{{ percent(report.totals.instructors.occupancy_percent) }}</strong>
-          <span>{{ report.totals.instructors.resources_with_slots }} zasobów · {{ report.totals.instructors.booked_slots }} zajętych, {{ report.totals.instructors.available_slots }} wolnych okien</span>
+          <span>{{ report.totals.instructors.resources_with_slots }} zasobów · {{ report.totals.instructors.booked_slots }} zajętych, {{ report.totals.instructors.available_slots }} dostępnych okien</span>
           <span>{{ formatMinutes(report.totals.instructors.booked_minutes) }} zajęte · {{ formatMinutes(report.totals.instructors.available_minutes) }} dostępne</span>
         </article>
         <article v-if="resourceType !== 'instructor'" class="utilization-summary" data-testid="vehicle-utilization-summary">
           <h3>Pojazdy</h3>
           <strong>{{ percent(report.totals.vehicles.occupancy_percent) }}</strong>
-          <span>{{ report.totals.vehicles.resources_with_slots }} zasobów · {{ report.totals.vehicles.booked_slots }} zajętych, {{ report.totals.vehicles.available_slots }} wolnych okien</span>
+          <span>{{ report.totals.vehicles.resources_with_slots }} zasobów · {{ report.totals.vehicles.booked_slots }} zajętych, {{ report.totals.vehicles.available_slots }} dostępnych okien</span>
           <span>{{ formatMinutes(report.totals.vehicles.booked_minutes) }} zajęte · {{ formatMinutes(report.totals.vehicles.available_minutes) }} dostępne</span>
         </article>
       </div>
@@ -219,7 +219,7 @@ onMounted(() => {
           <details v-for="resource in report.resources.instructors" :key="resource.id + '-days'" class="utilization-days">
             <summary>{{ resource.label }} — rozbicie dzienne</summary>
             <table>
-              <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Wolne</th><th>Obłożenie</th></tr></thead>
+              <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Dostępne</th><th>Obłożenie</th></tr></thead>
               <tbody>
                 <tr v-for="day in resource.days" :key="day.date">
                   <th scope="row">{{ day.date }}</th><td>{{ formatMinutes(day.booked_minutes) }}</td><td>{{ formatMinutes(day.available_minutes) }}</td><td>{{ percent(day.occupancy_percent) }}</td>
@@ -250,7 +250,7 @@ onMounted(() => {
           <details v-for="resource in report.resources.vehicles" :key="resource.id + '-days'" class="utilization-days">
             <summary>{{ resource.label }} — rozbicie dzienne</summary>
             <table>
-              <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Wolne</th><th>Obłożenie</th></tr></thead>
+              <thead><tr><th>Dzień OSK</th><th>Zajęte</th><th>Dostępne</th><th>Obłożenie</th></tr></thead>
               <tbody>
                 <tr v-for="day in resource.days" :key="day.date">
                   <th scope="row">{{ day.date }}</th><td>{{ formatMinutes(day.booked_minutes) }}</td><td>{{ formatMinutes(day.available_minutes) }}</td><td>{{ percent(day.occupancy_percent) }}</td>
