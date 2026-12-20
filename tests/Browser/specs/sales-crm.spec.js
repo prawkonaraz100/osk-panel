@@ -2063,9 +2063,22 @@ test('office records contact, completes a task and opens the converted student p
   await expect(studentAttention).toContainText('brak dokumentu')
   await studentAttention.getByRole('button', { name: 'Brak zaliczonych godzin' }).click()
   await expect(studentAttention).toContainText('Brak zaliczonych godzin szkolenia')
-  const openNoProgressCourse = studentAttention.getByRole('button', { name: 'Otwórz kurs' }).first()
-  await openNoProgressCourse.click()
-  await expect(page).toHaveURL(new RegExp('/kursanci/' + studentId + '\\?progress_course=' + secondCourse.id))
+  const scheduleNoProgressCourse = studentAttention.getByRole('button', { name: 'Zaplanuj kolejną jazdę' }).first()
+  const queueScheduleWrites = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (request.method() === 'POST' && (
+      path === '/api/v1/calendar/driving-schedule-proposals/preview'
+      || path === '/api/v1/calendar/driving-schedule-proposals/accept'
+      || path === '/api/v1/calendar/driving-lessons'
+    )) queueScheduleWrites.push(path)
+  })
+  await scheduleNoProgressCourse.click()
+  await expect(page).toHaveURL(new RegExp('/kalendarz\\?schedule_student=' + studentId + '&schedule_course=' + secondCourse.id))
+  const quickPlanner = page.getByRole('dialog', { name: 'Umów kolejną jazdę' })
+  await expect(quickPlanner).toBeVisible()
+  await expect(quickPlanner.getByLabel('Aktywny kurs')).toHaveValue(secondCourse.id)
+  expect(queueScheduleWrites).toEqual([])
   await page.goto('/sprzedaz')
   await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const contactQueue = page.getByRole('region', { name: 'Kolejka kontaktów' })
