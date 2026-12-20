@@ -321,8 +321,8 @@ onMounted(refresh)
           Instruktor
           <select
             id="lesson-editor-instructor"
-            aria-label="Instruktor"
             v-model="instructorId"
+            aria-label="Instruktor"
             required
           >
             <option value="">
