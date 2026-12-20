@@ -775,3 +775,13 @@ changed_scope:
     ui: weekly dispatch empty instructor/vehicle day cells expose a keyboard-accessible quick-create action when a local 60-minute candidate exists; existing form is prefilled and backend preflight/transactional claim validation remain authoritative
     acceptance_test: resources-calendar.spec.js verifies instructor and vehicle prefill, OSK date, and no POST when both forms are cancelled
     status: IMPLEMENTED
+
+  - evidence: docs/507-calendar-weekly-dispatch-instructor-availability.md + resources/js/modules/CalendarTraining/InstructorAvailabilityOverlay.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: weekly dispatch instructor resource rows show saved weekly working intervals and OSK-local absences alongside the seven-day lesson grid, with links to the existing weekly-template and absence editors
+    domain_data: existing tenant-scoped instructor weekly templates, instructor absences and organizations.timezone; no new persistence
+    api_use_case: existing GET /api/v1/instructors/{id}/weekly-template and GET /api/v1/instructors/{id}/absences
+    permission: existing instructor schedule and absence visibility; no new permissions, grants or scope widening
+    ui: reuse InstructorAvailabilityOverlay in each weekly-dispatch instructor row; existing loading/error/empty states and stale-request sequence guard remain authoritative; editor actions open existing AvailabilityPanel with exact instructor and section
+    boundary: read-only projection; no booking, reservation, resource claim, save blocking or inferred availability guarantee; backend preflight remains authoritative
+    acceptance_test: resources-calendar.spec.js verifies OSK-local working interval and absence rendering in weekly dispatch and opens the existing editor with the exact instructor selected
+    status: IMPLEMENTED

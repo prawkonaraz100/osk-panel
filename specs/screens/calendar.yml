@@ -990,6 +990,17 @@ accessibility:
       preview_is_authoritative: false
       write_on_open: false
       server_preflight_and_transactional_claim_validation: required_at_save
+    instructor_availability_overlay:
+      display: saved_weekly_working_intervals_and_osklocal_absences_per_instructor
+      source:
+        weekly_template: GET /api/v1/instructors/{id}/weekly-template
+        absences: GET /api/v1/instructors/{id}/absences
+      timezone: active_organization_iana
+      loading_error_and_empty_states: explicit
+      stale_request_guard: instructor_and_timezone_changes_invalidate_older_reads
+      editor_actions: existing_weekly_template_and_absence_editors
+      read_only: true
+      does_not_claim_resource_or_block_lesson_creation: true
     authority:
       existing_calendar_view_and_training_sessions_create_scope: true
       new_endpoint: false

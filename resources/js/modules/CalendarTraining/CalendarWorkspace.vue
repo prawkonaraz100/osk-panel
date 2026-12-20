@@ -3195,6 +3195,13 @@ function handleError(caught: unknown): void {
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
                   <span>{{ person.workload.total }} jazd · {{ formatResourceWorkloadMinutes(person.workload.minutes) }}</span>
                 </header>
+                <InstructorAvailabilityOverlay
+                  :instructor-id="person.id"
+                  :days="weekDays"
+                  :organization-timezone="organizationTimezone"
+                  @edit-weekly="openInstructorAvailability(person.id, 'weekly')"
+                  @edit-absences="openInstructorAvailability(person.id, 'absence')"
+                />
                 <div class="weekly-dispatch-days">
                   <section
                     v-for="day in weeklyDispatchDays"
