@@ -715,3 +715,13 @@ changed_scope:
     audit: worktime.entry.created/updated/voided via AtomicAuditOutbox in the same transaction; payloads exclude staff names, notes, student/course identifiers and free text
     acceptance_test: CalendarWorktimeCoreTest covers weekly totals, optimistic correction conflict, terminal void and audit history, overlap conflict and per-OSK default-off switch; CalendarWorktimeSchemaTest covers Stage-5 phases, tenant composite keys and PostgreSQL overlap/interval constraints; CalendarWorktimeUiContractTest covers calendar view and activation controls
     status: IMPLEMENTED
+
+
+  - evidence: docs/493-calendar-availability-comparison-stale-request.md + resources/js/modules/CalendarTraining/ResourceAvailabilityComparePanel.vue
+    requirement: changing comparison criteria invalidates in-flight resource reads, immediately permits a new comparison, and prevents stale responses from replacing results for the latest criteria
+    domain_data: existing availability_slots + calendar_resource_claims + active organization timezone; no new persistence
+    api_use_case: existing read-only GET /api/v1/availability-slots per selected resource
+    permission: existing calendar.view and own/assigned student/resource scopes; no permission grants or scope widening
+    ui: ResourceAvailabilityComparePanel.vue clears stale results and releases the loading state when criteria change; sequence guard ignores responses from superseded comparisons
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar availability comparison can restart after criteria change while old reads are pending
+    status: IMPLEMENTED
