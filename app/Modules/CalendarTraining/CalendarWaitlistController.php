@@ -233,6 +233,106 @@ final class CalendarWaitlistController
         });
     }
 
+    public function cancelledLessonCandidates(Request $request, string $sessionId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $cancelled = DB::table('training_sessions')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $sessionId)
+            ->where('session_type', 'practical')
+            ->where('status', 'cancelled')
+            ->first();
+        if ($cancelled === null) {
+            throw ResourceDomainException::notFound();
+        }
+
+        $course = DB::table('course_enrollments')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('id', $cancelled->course_enrollment_id)
+            ->first();
+        if ($course === null || $course->driving_category_id === null) {
+            throw ResourceDomainException::conflict('Odwołana jazda nie ma aktywnej kategorii kursu.');
+        }
+
+        $hasResourceConflict = static function ($query) use ($cancelled): void {
+            $query->where('training_sessions.organization_id', $cancelled->organization_id)
+                ->where('training_sessions.status', 'planned')
+                ->where('training_sessions.id', '!=', $cancelled->id)
+                ->whereRaw("tstzrange(training_sessions.starts_at, training_sessions.ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at])
+                ->where(static function ($resources) use ($cancelled): void {
+                    $resources->where('training_sessions.instructor_id', $cancelled->instructor_id);
+                    if ($cancelled->vehicle_id !== null) {
+                        $resources->orWhere('training_sessions.vehicle_id', $cancelled->vehicle_id);
+                    }
+                });
+        };
+
+        $resourceConflict = DB::table('training_sessions')
+            ->where('organization_id', $membership['organization_id'])
+            ->where('status', 'planned')
+            ->where('id', '!=', $cancelled->id)
+            ->whereRaw("tstzrange(starts_at, ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at])
+            ->where(static function ($resources) use ($cancelled): void {
+                $resources->where('instructor_id', $cancelled->instructor_id);
+                if ($cancelled->vehicle_id !== null) {
+                    $resources->orWhere('vehicle_id', $cancelled->vehicle_id);
+                }
+            })
+            ->exists();
+
+        if ($resourceConflict) {
+            throw ResourceDomainException::conflict('Zwolniony termin ma już konflikt zasobu. Odśwież kalendarz.');
+        }
+
+        $entries = DB::table('calendar_waitlist_entries as w')
+            ->join('students as s', static function ($join): void {
+                $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
+            })
+            ->join('course_enrollments as c', static function ($join): void {
+                $join->on('c.student_id', '=', 'w.student_id')->on('c.organization_id', '=', 'w.organization_id');
+            })
+            ->where('w.organization_id', $membership['organization_id'])
+            ->where('w.status', 'waiting')
+            ->whereNull('s.archived_at')
+            ->whereNull('c.completed_at')
+            ->whereNull('c.interrupted_at')
+            ->whereNull('c.cancelled_at')
+            ->where('c.driving_category_id', $course->driving_category_id)
+            ->where('w.driving_category_id', $course->driving_category_id)
+            ->where(static function ($preferences) use ($cancelled): void {
+                $preferences->whereNull('w.preferred_from')->orWhere('w.preferred_from', '<=', $cancelled->ends_at);
+            })
+            ->where(static function ($preferences) use ($cancelled): void {
+                $preferences->whereNull('w.preferred_until')->orWhere('w.preferred_until', '>=', $cancelled->starts_at);
+            })
+            ->whereNotExists(static function ($duplicates) use ($cancelled): void {
+                $duplicates->selectRaw('1')->from('training_sessions as existing')
+                    ->whereColumn('existing.organization_id', 'w.organization_id')
+                    ->whereColumn('existing.course_enrollment_id', 'c.id')
+                    ->where('existing.status', 'planned')
+                    ->whereRaw("tstzrange(existing.starts_at, existing.ends_at, '[)') && tstzrange(?::timestamptz, ?::timestamptz, '[)')", [$cancelled->starts_at, $cancelled->ends_at]);
+            })
+            ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
+            ->limit(100)
+            ->get(['w.id as waitlist_entry_id', 'w.position', 'w.preferred_from', 'w.preferred_until', 'w.note',
+                's.id as student_id', 's.first_name', 's.last_name', 'c.id as course_enrollment_id']);
+
+        return response()->json([
+            'cancelled_lesson' => [
+                'id' => $cancelled->id,
+                'course_enrollment_id' => $cancelled->course_enrollment_id,
+                'starts_at' => $cancelled->starts_at,
+                'ends_at' => $cancelled->ends_at,
+                'instructor_id' => $cancelled->instructor_id,
+                'vehicle_id' => $cancelled->vehicle_id,
+                'location_id' => $cancelled->location_id,
+                'version' => (int) $cancelled->version,
+            ],
+            'data' => $entries,
+            'meta' => ['limit' => 100, 'booking_created' => false],
+        ]);
+    }
+
     public function suggestions(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
