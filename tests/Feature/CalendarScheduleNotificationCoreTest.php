@@ -94,12 +94,6 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         $this->assertSame(3, $reassigned['version']);
         $this->assertSame(3, $this->scheduleNoticeCount($fixture['actor']['organization_id']));
 
-        $notices = DB::table('notifications')
-            ->where('organization_id', $fixture['actor']['organization_id'])
-            ->where('type', CalendarScheduleNotificationProjector::TYPE)
-            ->orderBy('created_at')
-            ->orderBy('id')
-            ->get();
         $reassignmentEvent = DB::table('domain_events')->where('request_id', $reassignmentRequestId)->firstOrFail();
         $reassignmentNotices = DB::table('notifications')
             ->where('organization_id', $fixture['actor']['organization_id'])
@@ -109,10 +103,9 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         $reassignmentKinds = $reassignmentNotices->mapWithKeys(fn ($row): array => [
             (string) $row->organization_membership_id => (string) json_decode((string) $row->payload, true, 512, JSON_THROW_ON_ERROR)['change_kind'],
         ])->all();
-        $this->assertSame([
-            $firstMembership => 'reassigned_from',
-            $secondMembership => 'reassigned_to',
-        ], $reassignmentKinds);
+        $this->assertCount(2, $reassignmentKinds);
+        $this->assertSame('reassigned_from', $reassignmentKinds[$firstMembership]);
+        $this->assertSame('reassigned_to', $reassignmentKinds[$secondMembership]);
 
         $cancelRequestId = (string) Str::uuid7();
         $this->training()->cancel(
