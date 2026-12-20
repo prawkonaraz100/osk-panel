@@ -133,8 +133,7 @@ final class CalendarResourceUtilizationTest extends TestCase
         FoundationSchema::grant($withoutCalendar['membership_id'], 'calendar.resource_utilization.view', ['organization']);
         $this->withSession(['auth_session_id' => $withoutCalendar['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization/access')
-            ->assertOk()
-            ->assertJsonPath('can_view', false);
+            ->assertForbidden();
 
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson('/api/v1/calendar/resource-utilization?from=2026-02-15&to=2026-03-17')
