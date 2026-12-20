@@ -317,9 +317,10 @@ onMounted(refresh)
             required
           >
         </label>
-        <label>
+        <label for="lesson-editor-instructor">
           Instruktor
           <select
+            id="lesson-editor-instructor"
             v-model="instructorId"
             required
           >
