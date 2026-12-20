@@ -4,7 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
 type Student = { id: string; first_name: string; last_name: string }
-type Vehicle = { id: string; registration_number: string; make: string; model: string }
+type Vehicle = { id: string; registration_number: string; make: string; model: string; archived_at: string | null }
 type Lesson = {
   source_id: string
   source_kind: string
@@ -47,7 +47,7 @@ const prepared = ref(false)
 const copiedCount = ref(0)
 const activeVehicles = computed(() => props.vehicles.filter(item => !item.archived_at))
 const conflictPlans = computed(() => plans.value.filter(item => !item.available || item.conflicts.length > 0 || item.blocked))
-const selectedPlans = computed(() => plans.value.filter(item => item.conflicts.length === 0 && !item.blocked))
+const selectedPlans = computed(() => plans.value.filter(item => item.available && item.conflicts.length === 0 && !item.blocked))
 const skippedCount = computed(() => conflictPlans.value.filter(item => item.skip).length)
 const readyCount = computed(() => selectedPlans.value.length)
 const canSave = computed(() => prepared.value && !saving.value && readyCount.value > 0 && skippedCount.value === conflictPlans.value.length)
@@ -81,7 +81,7 @@ function vehicleLabel(id: string | null): string {
 function conflictLabels(plan: Plan): string[] {
   const labels: Record<string, string> = {
     student: 'Kursant', instructor: 'Instruktor', vehicle: 'Pojazd',
-    location: 'Miejsce', instructor_absence: 'Nieobecność pojazda',
+    location: 'Miejsce', instructor_absence: 'Nieobecność instruktora',
     published_availability: 'Dostępność',
   }
   const values = plan.conflicts.map(item => labels[item.resource] ?? item.resource)
