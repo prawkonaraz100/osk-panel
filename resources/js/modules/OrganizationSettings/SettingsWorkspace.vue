@@ -808,7 +808,11 @@ onMounted(loadNotificationPreferences)
             CRM jest domyślnie wyłączony dla każdej szkoły. Jawne dopuszczenie tej organizacji nie nadaje żadnych uprawnień użytkownikom.
             Właściciel lub administrator nadal nadaje i odbiera każdą zgodę osobno w ustawieniach konta pracownika.
           </p>
-          <p v-if="salesCrmAccessError" class="muted-copy" role="alert">
+          <p
+            v-if="salesCrmAccessError"
+            class="muted-copy"
+            role="alert"
+          >
             {{ salesCrmAccessError }}
           </p>
           <button
