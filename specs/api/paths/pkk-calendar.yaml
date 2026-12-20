@@ -951,28 +951,26 @@ paths:
                     properties:
                       instructors:
                         type: object
-                        required: [resources_with_slots, booked_slots, available_slots, booked_minutes, available_minutes, free_minutes, eligible_minutes, occupancy_percent, state]
+                        required: [resources_with_slots, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
                         properties:
                           resources_with_slots: { type: integer, minimum: 0 }
                           booked_slots: { type: integer, minimum: 0 }
                           available_slots: { type: integer, minimum: 0 }
                           booked_minutes: { type: integer, minimum: 0 }
                           available_minutes: { type: integer, minimum: 0 }
-                          free_minutes: { type: integer, minimum: 0 }
-                          eligible_minutes: { type: integer, minimum: 0 }
+                                                    eligible_minutes: { type: integer, minimum: 0 }
                           occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                           state: { type: string, enum: [available, no_comparison_basis] }
                       vehicles:
                         type: object
-                        required: [resources_with_slots, booked_slots, available_slots, booked_minutes, available_minutes, free_minutes, eligible_minutes, occupancy_percent, state]
+                        required: [resources_with_slots, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
                         properties:
                           resources_with_slots: { type: integer, minimum: 0 }
                           booked_slots: { type: integer, minimum: 0 }
                           available_slots: { type: integer, minimum: 0 }
                           booked_minutes: { type: integer, minimum: 0 }
                           available_minutes: { type: integer, minimum: 0 }
-                          free_minutes: { type: integer, minimum: 0 }
-                          eligible_minutes: { type: integer, minimum: 0 }
+                                                    eligible_minutes: { type: integer, minimum: 0 }
                           occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                           state: { type: string, enum: [available, no_comparison_basis] }
                   resources:
@@ -983,7 +981,7 @@ paths:
                         type: array
                         items:
                           type: object
-                          required: [id, label, booked_slots, available_slots, booked_minutes, available_minutes, free_minutes, eligible_minutes, occupancy_percent, days]
+                          required: [id, label, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, days]
                           properties:
                             id: { type: string, format: uuid }
                             label: { type: string }
@@ -991,29 +989,27 @@ paths:
                             available_slots: { type: integer, minimum: 0 }
                             booked_minutes: { type: integer, minimum: 0 }
                             available_minutes: { type: integer, minimum: 0 }
-                            free_minutes: { type: integer, minimum: 0 }
-                            eligible_minutes: { type: integer, minimum: 0 }
+                                                        eligible_minutes: { type: integer, minimum: 0 }
                             occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                             days:
                               type: array
                               items:
                                 type: object
-                                required: [date, booked_slots, available_slots, booked_minutes, available_minutes, free_minutes, eligible_minutes, occupancy_percent, state]
+                                required: [date, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
                                 properties:
                                   date: { type: string, format: date }
                                   booked_slots: { type: integer, minimum: 0 }
                                   available_slots: { type: integer, minimum: 0 }
                                   booked_minutes: { type: integer, minimum: 0 }
                                   available_minutes: { type: integer, minimum: 0 }
-                                  free_minutes: { type: integer, minimum: 0 }
-                                  eligible_minutes: { type: integer, minimum: 0 }
+                                                                    eligible_minutes: { type: integer, minimum: 0 }
                                   occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                                   state: { type: string, enum: [available, no_comparison_basis] }
                       vehicles:
                         type: array
                         items:
                           type: object
-                          required: [id, label, booked_slots, available_slots, booked_minutes, available_minutes, free_minutes, eligible_minutes, occupancy_percent, days]
+                          required: [id, label, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, days]
                           properties:
                             id: { type: string, format: uuid }
                             label: { type: string }
@@ -1021,22 +1017,20 @@ paths:
                             available_slots: { type: integer, minimum: 0 }
                             booked_minutes: { type: integer, minimum: 0 }
                             available_minutes: { type: integer, minimum: 0 }
-                            free_minutes: { type: integer, minimum: 0 }
-                            eligible_minutes: { type: integer, minimum: 0 }
+                                                        eligible_minutes: { type: integer, minimum: 0 }
                             occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                             days:
                               type: array
                               items:
                                 type: object
-                                required: [date, booked_slots, available_slots, booked_minutes, available_minutes, free_minutes, eligible_minutes, occupancy_percent, state]
+                                required: [date, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
                                 properties:
                                   date: { type: string, format: date }
                                   booked_slots: { type: integer, minimum: 0 }
                                   available_slots: { type: integer, minimum: 0 }
                                   booked_minutes: { type: integer, minimum: 0 }
                                   available_minutes: { type: integer, minimum: 0 }
-                                  free_minutes: { type: integer, minimum: 0 }
-                                  eligible_minutes: { type: integer, minimum: 0 }
+                                                                    eligible_minutes: { type: integer, minimum: 0 }
                                   occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
                                   state: { type: string, enum: [available, no_comparison_basis] }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
