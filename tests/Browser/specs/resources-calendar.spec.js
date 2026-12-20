@@ -5968,4 +5968,14 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
   await expect(editor.getByRole('button', { name: 'Zapisz', exact: true })).toBeVisible()
   expect((await page.request.get('/api/v1/calendar/waitlist')).ok()).toBe(true)
   expect(entry.id).toBeTruthy()
+  const persistedOffer = await dashboardMutation(page, '/api/v1/calendar/waitlist/cancelled-lessons/' + lesson.source_id + '/offers', {
+    waitlist_entry_id: entry.id,
+  })
+  expect(persistedOffer.status).toBe('offered')
+  expect(persistedOffer.training_session_id).toBe(lesson.source_id)
+  expect(new Date(persistedOffer.expires_at).getTime()).toBeGreaterThan(Date.now())
+  const accepted = await dashboardMutation(page, '/api/v1/calendar/waitlist/cancelled-lesson-offers/' + persistedOffer.id + '/accept', {})
+  expect(accepted.offer.status).toBe('accepted')
+  expect(accepted.training_session.status).toBe('planned')
+  expect(accepted.training_session.course_enrollment_id).toBe(fixture.courseId)
 })
