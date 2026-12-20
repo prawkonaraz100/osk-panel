@@ -19,6 +19,7 @@ type Result = {
   from: string
   to: string
   entries: Entry[]
+  can_manage: boolean
   summary: { elapsed_minutes: number; break_minutes: number; net_minutes: number; recorded_count: number; voided_count: number }
 }
 const loading = ref(false)
@@ -29,6 +30,7 @@ const from = ref(monday(new Date()))
 const to = ref(addDays(from.value, 7))
 const staffId = ref('')
 const result = ref<Result | null>(null)
+const staffOptions = ref<Array<{ id: string; first_name: string; last_name: string }>>([])
 const form = ref({ staff_profile_id: '', starts_at: '', ends_at: '', break_minutes: 0 })
 const editing = ref<Entry | null>(null)
 const correctionReason = ref('operator_error')
@@ -61,6 +63,10 @@ async function load(): Promise<void> {
     const query = new URLSearchParams({ from: `${from.value}T00:00:00`, to: `${to.value}T00:00:00` })
     if (staffId.value.trim()) query.set('staff_id', staffId.value.trim())
     result.value = (await api<Result>(`/api/v1/calendar/worktime?${query}`)).data
+    if (result.value.can_manage && staffOptions.value.length === 0) {
+      const staff = await api<{ data: Array<{ id: string; first_name: string; last_name: string }> }>('/api/v1/staff?per_page=100')
+      staffOptions.value = staff.data.data
+    }
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Nie udało się pobrać ewidencji czasu pracy.'
   } finally {
@@ -166,9 +172,9 @@ onMounted(load)
       <div><span>Wpisy</span><strong>{{ summary.recorded_count }} aktywne · {{ summary.voided_count }} unieważnione</strong></div>
     </div>
 
-    <form class="worktime-entry-form" @submit.prevent="editing ? saveCorrection() : create()">
+    <form v-if="result?.can_manage" class="worktime-entry-form" @submit.prevent="editing ? saveCorrection() : create()">
       <h3>{{ editing ? 'Korekta wpisu' : 'Dodaj zakończony przedział pracy' }}</h3>
-      <label>Identyfikator profilu pracownika <input v-model="form.staff_profile_id" required :disabled="!!editing" autocomplete="off"></label>
+      <label>Pracownik <select v-model="form.staff_profile_id" required :disabled="!!editing"><option value="" disabled>Wybierz pracownika</option><option v-for="person in staffOptions" :key="person.id" :value="person.id">{{ person.first_name }} {{ person.last_name }}</option></select></label>
       <label>Od <input v-model="form.starts_at" type="datetime-local" required></label>
       <label>Do <input v-model="form.ends_at" type="datetime-local" required></label>
       <label>Przerwy (min) <input v-model.number="form.break_minutes" type="number" min="0" required></label>
@@ -190,8 +196,8 @@ onMounted(load)
           <td>{{ hours(entry.break_minutes) }}</td><td>{{ hours(entry.net_minutes) }}</td><td>{{ entry.status }}</td>
           <td class="worktime-actions">
             <button type="button" class="button" @click="showHistory(entry)">Historia</button>
-            <button v-if="entry.status === 'recorded'" type="button" class="button" @click="beginCorrection(entry)">Koryguj</button>
-            <button v-if="entry.status === 'recorded'" type="button" class="button" @click="voidEntry(entry)">Unieważnij</button>
+            <button v-if="result?.can_manage && entry.status === 'recorded'" type="button" class="button" @click="beginCorrection(entry)">Koryguj</button>
+            <button v-if="result?.can_manage && entry.status === 'recorded'" type="button" class="button" @click="voidEntry(entry)">Unieważnij</button>
           </td>
         </tr>
       </tbody>
