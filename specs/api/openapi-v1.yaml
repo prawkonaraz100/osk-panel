@@ -162,6 +162,7 @@ paths:
   /calendar/driving-schedule-proposals/accept: { $ref: './paths/calendar-driving-schedule-proposals.yaml#/paths/~1calendar~1driving-schedule-proposals~1accept' }
   /calendar/driving-lessons/{sessionId}: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1{sessionId}' }
   /calendar/day-plan.pdf: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1day-plan.pdf' }
+  /calendar/resource-utilization/access: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1resource-utilization~1access' }
   /calendar/resource-utilization: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1resource-utilization' }
   /calendar/context: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1context' }
   /calendar/events: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1events' }
