@@ -141,9 +141,13 @@ function targetInterval(lesson: Lesson): { starts_at: string; ends_at: string } 
   const targetDate = addDays(sourceDate, 7)
   const start = zonedInstant(targetDate + 'T' + localStart.slice(11, 16), props.organizationTimezone)
   if (!start) throw new Error('Docelowa godzina nie istnieje lub jest niejednoznaczna w strefie czasowej OSK.')
-  const duration = new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime()
-  if (duration <= 0) throw new Error('Jazda źródłowa ma nieprawidłowy czas trwania.')
-  return { starts_at: start, ends_at: new Date(new Date(start).getTime() + duration).toISOString() }
+  const sourceLocalEnd = localMinute(lesson.ends_at, props.organizationTimezone)
+  const targetEndDate = addDays(sourceLocalEnd.slice(0, 10), 7)
+  const end = zonedInstant(targetEndDate + 'T' + sourceLocalEnd.slice(11, 16), props.organizationTimezone)
+  if (!end || new Date(end).getTime() <= new Date(start).getTime()) {
+    throw new Error('Docelowa godzina zakończenia nie istnieje lub jest nieprawidłowa w strefie czasowej OSK.')
+  }
+  return { starts_at: start, ends_at: end }
 }
 async function preview(): Promise<void> {
   if (checking.value || !lessons.value.length) return
