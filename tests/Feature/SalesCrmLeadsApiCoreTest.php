@@ -204,6 +204,23 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             ->assertJsonPath('data.0.no_credited_training_minutes', true)
             ->json();
         $this->assertIsArray($attention['data'][0]['document_issues']);
+        $this->assertSame(0, $attention['data'][0]['upcoming_practical_count']);
+        $this->assertTrue($attention['data'][0]['no_upcoming_practical_lesson']);
+        $this->assertSame(0, $attention['data'][0]['unfinished_past_practical_count']);
+        $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue?kind=needs_schedule')
+            ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.no_upcoming_practical_lesson', true);
+        $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue?kind=unfinished_sessions')
+            ->assertOk()->assertJsonPath('meta.total', 0);
+
+        $futureStart = now()->addDays(3)->startOfHour();
+        app(\\App\\Modules\\CalendarTraining\\TrainingSessionService::class)->create($session, $course['id'], [
+            'session_type' => 'practical',
+            'starts_at' => $futureStart->toIso8601String(),
+            'ends_at' => $futureStart->copy()->addHour()->toIso8601String(),
+            'instructor_id' => $staff['id'],
+        ], (string) Str::uuid7());
+        $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue?kind=needs_schedule')
+            ->assertOk()->assertJsonPath('meta.total', 0);
         FoundationSchema::grant($id, 'formal_documents.view', []);
         $this->withSession($auth)->getJson('/api/v1/sales/student-attention-queue')->assertForbidden();
         FoundationSchema::grant($id, 'formal_documents.view', ['organization']);

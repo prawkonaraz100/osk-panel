@@ -2844,3 +2844,34 @@ test('Sales CRM requires explicit OSK opt-in independently from named staff gran
   expect((await disabled).status()).toBe(200)
   expect((await page.request.get('/api/v1/sales/leads')).status()).toBe(403)
 })
+
+
+test('student attention queue filters missing next practical lesson and unfinished past sessions', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  const requests = []
+  await page.route('**/api/v1/sales/student-attention-queue*', async route => {
+    const url = new URL(route.request().url())
+    requests.push(url.searchParams.get('kind') || 'all')
+    const kind = url.searchParams.get('kind') || 'all'
+    const base = {
+      course_id: '00000000-0000-4000-8000-000000000101', student_id: '00000000-0000-4000-8000-000000000102',
+      student_name: 'Jan Testowy', category_code: 'B', training_stage: 'practical', started_at: '2026-01-01T10:00:00Z',
+      no_credited_training_minutes: false, upcoming_practical_count: 0, no_upcoming_practical_lesson: true,
+      unfinished_past_practical_count: 2, document_issues: [], documents_check_unavailable: false,
+    }
+    const item = kind === 'needs_schedule' || kind === 'unfinished_sessions' ? base : null
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      data: item ? [base] : [], meta: { page: 1, per_page: 50, total: item ? 1 : 0, last_page: 1, documents_check_unavailable: 0, timezone: 'Europe/Warsaw', as_of: '2026-12-20T12:00:00+00:00' },
+    }) })
+  })
+  await page.goto('/sprzedaz')
+  const queue = page.getByTestId('student-attention-queue')
+  await expect(queue).toBeVisible()
+  await queue.getByRole('button', { name: 'Brak następnej jazdy' }).click()
+  await expect(queue).toContainText('Brak zaplanowanej kolejnej jazdy praktycznej')
+  await queue.getByRole('button', { name: 'Niezakończone jazdy' }).click()
+  await expect(queue).toContainText('Niezakończone jazdy z przeszłości: 2')
+  expect(requests).toContain('needs_schedule')
+  expect(requests).toContain('unfinished_sessions')
+})

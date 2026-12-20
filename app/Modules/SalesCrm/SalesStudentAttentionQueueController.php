@@ -16,7 +16,7 @@ final class SalesStudentAttentionQueueController
         $input = Validator::make($request->query(), [
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
-            'kind' => ['sometimes', 'string', 'in:all,no_progress,documents'],
+            'kind' => ['sometimes', 'string', 'in:all,no_progress,documents,needs_schedule,unfinished_sessions'],
         ])->validate();
 
         return response()->json($this->queue->list(

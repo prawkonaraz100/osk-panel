@@ -46,6 +46,7 @@ final class SalesStudentAttentionQueueService
 
         $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
         $asOf = CarbonImmutable::now('UTC')->setTimezone($timezone);
+        $asOfUtc = $asOf->utc()->toIso8601String();
         if ($visibleStudentIds === []) {
             return $this->emptyResult($perPage, $timezone, $asOf);
         }
@@ -57,6 +58,24 @@ final class SalesStudentAttentionQueueService
             ->groupBy('organization_id', 'course_enrollment_id')
             ->havingRaw('SUM(minutes) > 0');
 
+        $upcomingPractical = DB::table('training_sessions')
+            ->select('organization_id', 'course_enrollment_id')
+            ->selectRaw('COUNT(*) AS practical_count')
+            ->where('organization_id', $organizationId)
+            ->where('session_type', 'practical')
+            ->where('status', 'planned')
+            ->where('starts_at', '>=', $asOfUtc)
+            ->groupBy('organization_id', 'course_enrollment_id');
+
+        $unfinishedPastPractical = DB::table('training_sessions')
+            ->select('organization_id', 'course_enrollment_id')
+            ->selectRaw('COUNT(*) AS practical_count')
+            ->where('organization_id', $organizationId)
+            ->where('session_type', 'practical')
+            ->where('status', 'planned')
+            ->where('ends_at', '<=', $asOfUtc)
+            ->groupBy('organization_id', 'course_enrollment_id');
+
         $courses = DB::table('course_enrollments as c')
             ->join('students as s', function ($join): void {
                 $join->on('s.id', '=', 'c.student_id')
@@ -66,6 +85,14 @@ final class SalesStudentAttentionQueueService
             ->leftJoinSub($credited, 'credit', function ($join): void {
                 $join->on('credit.organization_id', '=', 'c.organization_id')
                     ->on('credit.course_enrollment_id', '=', 'c.id');
+            })
+            ->leftJoinSub($upcomingPractical, 'upcoming', function ($join): void {
+                $join->on('upcoming.organization_id', '=', 'c.organization_id')
+                    ->on('upcoming.course_enrollment_id', '=', 'c.id');
+            })
+            ->leftJoinSub($unfinishedPastPractical, 'past', function ($join): void {
+                $join->on('past.organization_id', '=', 'c.organization_id')
+                    ->on('past.course_enrollment_id', '=', 'c.id');
             })
             ->where('c.organization_id', $organizationId)
             ->whereNull('s.archived_at')
@@ -79,6 +106,8 @@ final class SalesStudentAttentionQueueService
                 's.last_name',
                 'd.code as category_code',
                 'credit.credited_minutes',
+                'upcoming.practical_count as upcoming_practical_count',
+                'past.practical_count as unfinished_past_practical_count',
             ])
             ->orderBy('s.last_name')
             ->orderBy('s.first_name')
@@ -110,9 +139,16 @@ final class SalesStudentAttentionQueueService
             if ($hasUnavailableDocument) {
                 $documentsUnavailable++;
             }
+            $upcomingPracticalCount = (int) ($course->upcoming_practical_count ?? 0);
+            $unfinishedPastPracticalCount = (int) ($course->unfinished_past_practical_count ?? 0);
+            $noUpcomingPractical = $upcomingPracticalCount === 0;
+            $hasUnfinishedPastPractical = $unfinishedPastPracticalCount > 0;
+
             if (($kind === 'no_progress' && ! $noProgress)
                 || ($kind === 'documents' && $documentIssues === [])
-                || ($kind === 'all' && ! $noProgress && $documentIssues === [])) {
+                || ($kind === 'needs_schedule' && ! $noUpcomingPractical)
+                || ($kind === 'unfinished_sessions' && ! $hasUnfinishedPastPractical)
+                || ($kind === 'all' && ! $noProgress && $documentIssues === [] && ! $noUpcomingPractical && ! $hasUnfinishedPastPractical)) {
                 continue;
             }
 
@@ -124,6 +160,9 @@ final class SalesStudentAttentionQueueService
                 'training_stage' => (string) $course->training_stage,
                 'started_at' => (string) $course->started_at,
                 'no_credited_training_minutes' => $noProgress,
+                'upcoming_practical_count' => $upcomingPracticalCount,
+                'no_upcoming_practical_lesson' => $noUpcomingPractical,
+                'unfinished_past_practical_count' => $unfinishedPastPracticalCount,
                 'document_issues' => $documentIssues,
                 'documents_check_unavailable' => $hasUnavailableDocument,
             ];

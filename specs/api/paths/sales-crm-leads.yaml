@@ -52,7 +52,7 @@ paths:
       x-requirement-id: sales.student_attention_queue.list
       x-permission: [sales_leads.view, students.view, courses.view, training_sessions.view, formal_documents.view]
       x-runtime-status: implemented
-      description: Read-only office queue of active courses with no net credited training minutes and/or formal documents missing or requiring regeneration. Intersects every existing student/course/training/document visibility scope. Document freshness unavailable is surfaced as unavailable, never classified as overdue. The data model has no student formal-document due-date field; no synthetic deadline is invented.
+      description: Read-only office queue of active courses with no net credited training minutes, no upcoming planned practical lesson, unfinished past planned practical lessons, and/or formal documents missing or requiring regeneration. Scheduling counts use one captured UTC as_of instant and only planned practical sessions. Intersects every existing student/course/training/document visibility scope. Document freshness unavailable is surfaced as unavailable, never classified as overdue. The data model has no student formal-document due-date field; no synthetic deadline is invented.
       parameters:
         - name: page
           in: query
@@ -60,6 +60,9 @@ paths:
         - name: per_page
           in: query
           schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+        - name: kind
+          in: query
+          schema: { type: string, enum: [all, no_progress, documents, needs_schedule, unfinished_sessions], default: all }
       responses:
         '200':
           description: Tenant- and resource-scoped current student attention items
@@ -73,7 +76,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [course_id, student_id, student_name, category_code, training_stage, started_at, no_credited_training_minutes, document_issues, documents_check_unavailable]
+                      required: [course_id, student_id, student_name, category_code, training_stage, started_at, no_credited_training_minutes, upcoming_practical_count, no_upcoming_practical_lesson, unfinished_past_practical_count, document_issues, documents_check_unavailable]
                       properties:
                         course_id: { type: string, format: uuid }
                         student_id: { type: string, format: uuid }
@@ -82,6 +85,9 @@ paths:
                         training_stage: { type: string }
                         started_at: { type: string, format: date-time }
                         no_credited_training_minutes: { type: boolean }
+                        upcoming_practical_count: { type: integer, minimum: 0 }
+                        no_upcoming_practical_lesson: { type: boolean }
+                        unfinished_past_practical_count: { type: integer, minimum: 0 }
                         document_issues:
                           type: array
                           items:

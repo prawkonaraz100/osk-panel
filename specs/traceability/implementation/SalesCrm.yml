@@ -819,3 +819,12 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/ContactHistory.vue receives the authoritative organization timezone from SalesCrmWorkspace.vue
     acceptance_test: tests/js/sales-crm-time.test.mjs; Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_contacts_are_versioned_idempotent_append_only_and_scoped; Chromium A17 contact-history scenario with America/Los_Angeles browser and Europe/Warsaw OSK
     status: IMPLEMENTED
+
+  - evidence: specs/api/paths/sales-crm-leads.yaml#/sales/student-attention-queue + docs/505-crm-course-scheduling-attention-queue.md
+    requirement: office queue identifies active courses with no upcoming planned practical lesson and unfinished past planned practical lessons using one captured UTC as_of instant; operators can filter each scheduling gap and open the canonical course profile
+    domain_data: existing course_enrollments + training_sessions; no new persistence or scheduling mutation
+    api_use_case: existing GET /sales/student-attention-queue?kind=needs_schedule|unfinished_sessions
+    permission: existing sales_leads.view + students.view + courses.view + training_sessions.view + formal_documents.view with active membership and intersected assigned-student scope; default-deny unchanged
+    ui: StudentAttentionQueue.vue adds explicit filters and factual reasons; no automatic scheduling or notifications
+    acceptance_test: SalesCrmLeadsApiCoreTest::test_office_search_and_follow_up_segments_after_conversion verifies no-upcoming projection, filter and live removal after a future practical lesson is created; sales-crm.spec.js verifies both queue filters and reasons
+    status: IMPLEMENTED
