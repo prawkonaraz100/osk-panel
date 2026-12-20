@@ -2848,7 +2848,7 @@ test('Sales CRM requires explicit OSK opt-in independently from named staff gran
 
 test('student attention queue filters missing next practical lesson and unfinished past sessions', async ({ page }) => {
   const owner = await registerOwner(page)
-  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-student-attention'], { cwd: root, env: process.env })
   const requests = []
   await page.route('**/api/v1/sales/student-attention-queue*', async route => {
     const url = new URL(route.request().url())
@@ -2866,6 +2866,7 @@ test('student attention queue filters missing next practical lesson and unfinish
     }) })
   })
   await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
   const queue = page.getByTestId('student-attention-queue')
   await expect(queue).toBeVisible()
   await queue.getByRole('button', { name: 'Brak następnej jazdy' }).click()

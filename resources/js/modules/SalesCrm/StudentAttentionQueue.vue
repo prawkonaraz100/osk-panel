@@ -190,10 +190,16 @@ watch([page, filter], refresh)
           >
             Brak zaliczonych godzin szkolenia
           </span>
-          <span v-if="item.no_upcoming_practical_lesson" class="attention-reason">
+          <span
+            v-if="item.no_upcoming_practical_lesson"
+            class="attention-reason"
+          >
             Brak zaplanowanej kolejnej jazdy praktycznej
           </span>
-          <span v-if="item.unfinished_past_practical_count > 0" class="attention-reason">
+          <span
+            v-if="item.unfinished_past_practical_count > 0"
+            class="attention-reason"
+          >
             Niezakończone jazdy z przeszłości: {{ item.unfinished_past_practical_count }}
           </span>
           <span
