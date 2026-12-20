@@ -54,7 +54,7 @@ changed_scope:
     permission: current_active_membership_and_parent_domain_permission
     ui: SHARED_UPLOAD_TRANSPORT_NO_STANDALONE_UI_REQUIRED
     acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_reservation_cannot_be_completed_from_another_organization + Tests\\Feature\\UploadAssetRuntimeTest::test_expired_upload_reservation_is_rejected_and_its_temporary_object_is_removed + Tests\\Feature\\UploadAssetRuntimeTest::test_upload_completion_revalidates_archived_parent_resource_scope
-    status: IN_PROGRESS
+    status: IMPLEMENTED
 
   - evidence: docs/238-crm-file-library-security-closure.md + app/Modules/UploadsAssets/UploadAssetService.php + tests/Feature/UploadAssetRuntimeTest.php
     requirement: serialize upload finalization under the tenant-owned file_assets row lock; revalidate the active membership and parent scope before materialization; a concurrent or replayed completion observes an already-ready asset before it can write the immutable final object
@@ -109,4 +109,13 @@ changed_scope:
     permission: existing active_membership_and_parent_domain_permission; scheduled expiry uses system maintenance actor without new OSK permission
     ui: NO_UI_CHANGE_EXISTING_PURPOSE_BOUND_UPLOAD_TRANSPORT
     acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_upload_lifecycle_transitions_write_atomic_redacted_audit_and_outbox_records + existing upload reservation, completion and cleanup retry tests
+    status: IMPLEMENTED
+
+  - evidence: docs/238-crm-file-library-security-closure.md + routes/web.php + tests/Feature/UploadAssetRuntimeTest.php
+    requirement: the UploadsAssets HTTP namespace exposes only the two purpose-bound write operations; no generic listing, browsing, preview, recovery or arbitrary asset download surface is exposed
+    domain_data: route surface only; no new persisted data
+    api_use_case: uploads.presign + uploads.complete
+    permission: existing active_membership_and_parent_domain_permission enforced by the existing upload flow
+    ui: NO_STANDALONE_FILE_LIBRARY_UI_OR_API_AUTHORIZED
+    acceptance_test: Tests\\Feature\\UploadAssetRuntimeTest::test_uploads_namespace_exposes_only_purpose_bound_write_endpoints
     status: IMPLEMENTED
