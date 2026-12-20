@@ -5934,14 +5934,19 @@ test('completed lesson offers a conflict-checked next slot and opens the existin
 
 test('cancelled future lesson offers FIFO waitlist candidates and opens the existing editor without saving', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-cancelled-slot-waitlist')
+  // Browser fixtures use a stable September calendar, but the server clock is
+  // real. Keep this cancelled lesson genuinely future-dated for the API query.
+  fixture.day = '2027-09-15'
+  await page.clock.setFixedTime(new Date('2027-09-15T08:00:00+02:00'))
+  await page.reload()
   const lesson = await createLesson(page, fixture, 'Jazda zwolniona dla kolejki', '10:00')
   await dashboardMutation(page, '/api/v1/training-sessions/' + lesson.source_id + '/cancel', {
     reason: 'Kursant odwołał jazdę',
   })
   const entry = await dashboardMutation(page, '/api/v1/calendar/waitlist', {
     student_id: fixture.studentId,
-    preferred_from: '2026-09-15T09:00:00+02:00',
-    preferred_until: '2026-09-15T12:00:00+02:00',
+    preferred_from: '2027-09-15T09:00:00+02:00',
+    preferred_until: '2027-09-15T12:00:00+02:00',
   })
   await page.reload()
   const chip = page.locator('.calendar-chip').filter({ hasText: 'Jazda zwolniona dla kolejki' })

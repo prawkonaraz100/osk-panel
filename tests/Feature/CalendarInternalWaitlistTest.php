@@ -31,7 +31,7 @@ final class CalendarInternalWaitlistTest extends TestCase
     public function test_cancelled_future_lesson_projects_matching_waitlist_candidates_without_creating_a_booking(): void
     {
         $fixture = $this->fixture();
-        $service = app(\App\Modules\CalendarTraining\TrainingSessionService::class);
+        $service = app(TrainingSessionService::class);
         $session = $service->create(
             $fixture['actor']['session_id'],
             $fixture['course']['id'],
