@@ -13,7 +13,7 @@ test('weekly dispatch returns seven Monday-to-Sunday OSK days and stable summari
     lesson('b', '2026-12-14T09:00:00+01:00'),
     lesson('a', '2026-12-14T08:00:00+01:00', null, 'v1'),
     lesson('c', '2026-12-20T10:00:00+01:00', 'i1', null),
-    lesson('cancelled', '2026-12-15T10:00:00+01:00', status = 'cancelled'),
+    lesson('cancelled', '2026-12-15T10:00:00+01:00', 'i1', 'v1', 'cancelled'),
     { ...lesson('other', '2026-12-16T10:00:00+01:00'), event_type: 'general_event' },
   ], '2026-12-14', 'Europe/Warsaw')
 
