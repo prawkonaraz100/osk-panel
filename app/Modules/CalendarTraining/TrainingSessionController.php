@@ -65,6 +65,7 @@ final class TrainingSessionController
             $this->validated($request, $this->sessionRules(false)),
             $this->requestId($request),
             $request->header('If-Match'),
+            true,
         );
 
         return response()->json($body)->header('ETag', $this->training->etag($body));
@@ -228,6 +229,7 @@ final class TrainingSessionController
                 $sessionId,
                 (string) $input['reason'],
                 $this->requestId($request),
+                true,
             ),
         );
     }
