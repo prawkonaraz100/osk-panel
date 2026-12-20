@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Modules\FormalDocuments\FormalTrainingDocumentService;
-use App\Modules\InternalExams\InternalExamService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\StudentFinance\StudentFinanceService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
