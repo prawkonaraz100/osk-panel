@@ -3227,11 +3227,22 @@ function handleError(caught: unknown): void {
                         Edytuj / przypisz
                       </button>
                     </template>
-                    <p
-                      v-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
-                    >
-                      Brak jazd
-                    </p>
+                    <template v-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
+                      <button
+                        v-if="instructorStartTime(dateFromCalendarKey(day.key), person.id)"
+                        type="button"
+                        class="weekly-dispatch-quick-create"
+                        data-testid="weekly-dispatch-instructor-quick-create"
+                        :data-date="day.key"
+                        :data-resource-id="person.id"
+                        @click="openInstructorLesson(dateFromCalendarKey(day.key), person.id)"
+                      >
+                        + Dodaj jazdę
+                      </button>
+                      <p v-else>
+                        Brak jazd · brak wolnego czasu 08:00–19:00
+                      </p>
+                    </template>
                   </section>
                 </div>
               </article>
@@ -3290,11 +3301,22 @@ function handleError(caught: unknown): void {
                         Edytuj / przypisz
                       </button>
                     </template>
-                    <p
-                      v-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
-                    >
-                      Brak jazd
-                    </p>
+                    <template v-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
+                      <button
+                        v-if="vehicleStartTime(dateFromCalendarKey(day.key), vehicle.id)"
+                        type="button"
+                        class="weekly-dispatch-quick-create"
+                        data-testid="weekly-dispatch-vehicle-quick-create"
+                        :data-date="day.key"
+                        :data-resource-id="vehicle.id"
+                        @click="openVehicleLesson(dateFromCalendarKey(day.key), vehicle.id)"
+                      >
+                        + Dodaj jazdę
+                      </button>
+                      <p v-else>
+                        Brak jazd · brak wolnego czasu 08:00–19:00
+                      </p>
+                    </template>
                   </section>
                 </div>
               </article>
@@ -5225,6 +5247,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-day p { margin:8px 0; color:#64748b; font-size:11px; }
 .weekly-dispatch-lesson { display:grid; gap:3px; width:100%; margin:4px 0; padding:7px; border:1px solid #cbd5e1; border-radius:7px; background:#fff; text-align:left; font:inherit; font-size:11px; cursor:pointer; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
+.weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
+.weekly-dispatch-quick-create:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 .weekly-dispatch-mobile-switch { display:none; gap:8px; }
 .weekly-dispatch-mobile-switch button { min-height:44px; flex:1; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font:inherit; }
 .weekly-dispatch-mobile-switch button[aria-pressed="true"] { background:#fff8df; border-color:#9a7a18; }
