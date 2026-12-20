@@ -5775,9 +5775,10 @@ test.describe('calendar work-time OSK timezone', () => {
     await expect(to).toHaveValue('2026-12-20')
     await expect(staffFilter).toHaveValue(instructor.id)
     await expect(dayGroups).toHaveCount(2)
-    await expect(dayGroups).toContainText('09:00')
-    await expect(dayGroups).toContainText('10:00')
-    await expect(dayGroups.nth(1)).toContainText('19.12.')
+    await expect(dayGroups.nth(0)).toContainText('18.12.2026, 09:00')
+    await expect(dayGroups.nth(0)).toContainText('18.12.2026, 10:00')
+    await expect(dayGroups.nth(1)).toContainText('19.12.2026, 09:00')
+    await expect(dayGroups.nth(1)).toContainText('19.12.2026, 10:00')
   })
 })
 
