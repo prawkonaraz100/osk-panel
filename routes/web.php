@@ -34,6 +34,7 @@ use App\Modules\SalesCrm\SalesLeadPrivacyController;
 use App\Modules\SalesCrm\SalesStudentAttentionQueueController;
 use App\Modules\StudentFinance\StudentFinanceController;
 use App\Modules\StudentProgress\StudentProgressController;
+use App\Modules\WorkTime\WorkTimeController;
 use App\Modules\StudentsCourses\PrivateViewController;
 use App\Modules\StudentsCourses\StudentCourseController;
 use App\Modules\UploadsAssets\UploadAssetController;
@@ -122,6 +123,14 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/staff/{staffId}/permissions', [ResourceController::class, 'staffPermissionsGet']);
     Route::put('/staff/{staffId}/permissions', [ResourceController::class, 'staffPermissionsReplace']);
     Route::get('/staff-types', [ResourceController::class, 'staffTypes']);
+
+    Route::post('/work-time/entries', [WorkTimeController::class, 'start']);
+    Route::post('/work-time/entries/{entryId}/breaks', [WorkTimeController::class, 'breakStart'])->whereUuid('entryId');
+    Route::post('/work-time/entries/{entryId}/breaks/end', [WorkTimeController::class, 'breakEnd'])->whereUuid('entryId');
+    Route::post('/work-time/entries/{entryId}/stop', [WorkTimeController::class, 'stop'])->whereUuid('entryId');
+    Route::get('/work-time/weekly', [WorkTimeController::class, 'weekly']);
+    Route::patch('/work-time/entries/{entryId}/correction', [WorkTimeController::class, 'correct'])->whereUuid('entryId');
+    Route::get('/work-time/entries/{entryId}/history', [WorkTimeController::class, 'history'])->whereUuid('entryId');
 
     Route::get('/vehicles', [ResourceController::class, 'vehiclesList']);
     Route::post('/vehicles', [ResourceController::class, 'vehiclesCreate']);
