@@ -883,6 +883,159 @@ paths:
         '200': { description: Calendar event completed; domain-specific training effects remain in training use case }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /calendar/resource-utilization/access:
+    get:
+      tags: [Calendar]
+      operationId: calendarResourceUtilizationAccess
+      x-requirement-id: calendar.resource_utilization.access
+      x-permission: calendar.view
+      responses:
+        '200':
+          description: Explicit capability check; false when the dedicated default-deny grant or calendar visibility is absent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [can_view]
+                properties:
+                  can_view: { type: boolean }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /calendar/resource-utilization:
+    get:
+      tags: [Calendar]
+      operationId: calendarResourceUtilization
+      x-requirement-id: calendar.resource_utilization
+      x-permission: calendar.resource_utilization.view
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Inclusive OSK-local civil start date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          description: Inclusive OSK-local civil end date; the range is limited to 31 local dates.
+          schema: { type: string, format: date }
+        - name: resource_type
+          in: query
+          required: false
+          schema: { type: string, enum: [all, instructor, vehicle], default: all }
+        - name: location_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Per-resource and per-local-day booked versus available status minutes for recorded availability slots; no student identity or booking detail is returned.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [timezone, period, source, metric_label, limitation, totals, resources]
+                properties:
+                  timezone: { type: string }
+                  period:
+                    type: object
+                    required: [from, to, inclusive_days]
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date }
+                      inclusive_days: { type: integer, minimum: 1, maximum: 31 }
+                  source: { type: string, enum: [availability_slots] }
+                  metric_label: { type: string }
+                  limitation: { type: string }
+                  totals:
+                    type: object
+                    required: [instructors, vehicles]
+                    properties:
+                      instructors:
+                        type: object
+                        required: [resources_with_slots, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
+                        properties:
+                          resources_with_slots: { type: integer, minimum: 0 }
+                          booked_slots: { type: integer, minimum: 0 }
+                          available_slots: { type: integer, minimum: 0 }
+                          booked_minutes: { type: integer, minimum: 0 }
+                          available_minutes: { type: integer, minimum: 0 }
+                          eligible_minutes: { type: integer, minimum: 0 }
+                          occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
+                          state: { type: string, enum: [available, no_comparison_basis] }
+                      vehicles:
+                        type: object
+                        required: [resources_with_slots, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
+                        properties:
+                          resources_with_slots: { type: integer, minimum: 0 }
+                          booked_slots: { type: integer, minimum: 0 }
+                          available_slots: { type: integer, minimum: 0 }
+                          booked_minutes: { type: integer, minimum: 0 }
+                          available_minutes: { type: integer, minimum: 0 }
+                          eligible_minutes: { type: integer, minimum: 0 }
+                          occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
+                          state: { type: string, enum: [available, no_comparison_basis] }
+                  resources:
+                    type: object
+                    required: [instructors, vehicles]
+                    properties:
+                      instructors:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, label, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, days]
+                          properties:
+                            id: { type: string, format: uuid }
+                            label: { type: string }
+                            booked_slots: { type: integer, minimum: 0 }
+                            available_slots: { type: integer, minimum: 0 }
+                            booked_minutes: { type: integer, minimum: 0 }
+                            available_minutes: { type: integer, minimum: 0 }
+                            eligible_minutes: { type: integer, minimum: 0 }
+                            occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
+                            days:
+                              type: array
+                              items:
+                                type: object
+                                required: [date, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
+                                properties:
+                                  date: { type: string, format: date }
+                                  booked_slots: { type: integer, minimum: 0 }
+                                  available_slots: { type: integer, minimum: 0 }
+                                  booked_minutes: { type: integer, minimum: 0 }
+                                  available_minutes: { type: integer, minimum: 0 }
+                                  eligible_minutes: { type: integer, minimum: 0 }
+                                  occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
+                                  state: { type: string, enum: [available, no_comparison_basis] }
+                      vehicles:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, label, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, days]
+                          properties:
+                            id: { type: string, format: uuid }
+                            label: { type: string }
+                            booked_slots: { type: integer, minimum: 0 }
+                            available_slots: { type: integer, minimum: 0 }
+                            booked_minutes: { type: integer, minimum: 0 }
+                            available_minutes: { type: integer, minimum: 0 }
+                            eligible_minutes: { type: integer, minimum: 0 }
+                            occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
+                            days:
+                              type: array
+                              items:
+                                type: object
+                                required: [date, booked_slots, available_slots, booked_minutes, available_minutes, eligible_minutes, occupancy_percent, state]
+                                properties:
+                                  date: { type: string, format: date }
+                                  booked_slots: { type: integer, minimum: 0 }
+                                  available_slots: { type: integer, minimum: 0 }
+                                  booked_minutes: { type: integer, minimum: 0 }
+                                  available_minutes: { type: integer, minimum: 0 }
+                                  eligible_minutes: { type: integer, minimum: 0 }
+                                  occupancy_percent: { type: number, nullable: true, minimum: 0, maximum: 100 }
+                                  state: { type: string, enum: [available, no_comparison_basis] }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /availability-slots:
     get:
       tags: [Calendar]

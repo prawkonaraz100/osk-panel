@@ -4,6 +4,7 @@ use App\Modules\AuditNotification\ActivityNotificationController;
 use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
+use App\Modules\CalendarTraining\CalendarResourceUtilizationController;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\CalendarWaitlistController;
 use App\Modules\CalendarTraining\CalendarWorktimeController;
@@ -288,6 +289,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/worktime/{entryId}/void', [CalendarWorktimeController::class, 'void'])->whereUuid('entryId');
     Route::get('/calendar/worktime/{entryId}/history', [CalendarWorktimeController::class, 'history'])->whereUuid('entryId');
 
+    Route::get('/calendar/resource-utilization/access', [CalendarResourceUtilizationController::class, 'access']);
+    Route::get('/calendar/resource-utilization', [CalendarResourceUtilizationController::class, 'index']);
     Route::get('/calendar/context', [CalendarEventController::class, 'context']);
     Route::get('/calendar/events', [CalendarEventController::class, 'list']);
     Route::post('/calendar/events', [CalendarEventController::class, 'create']);

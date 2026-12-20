@@ -1145,3 +1145,39 @@ instructor_schedule_change_notifications_own_product:
   external_channels: { sms: false, email: false, push: false, paid_providers: false }
   learner_booking_notifications: existing_flow_unchanged
   acceptance: CalendarScheduleNotificationCoreTest_and_DashboardNotificationCoreTest
+
+
+resource_utilization:
+  route: /kalendarz?view=utilization
+  entrypoint: calendar_view_switch
+  label: Obłożenie zasobów
+  source: existing availability_slots only
+  period:
+    timezone: active_organization_iana_timezone
+    inclusive_local_dates: true
+    max_inclusive_days: 31
+  filters:
+    resource_type: [all, instructor, vehicle]
+    location_id: optional_existing_location
+  metrics:
+    - booked_minutes
+    - eligible_minutes
+    - booked_slots
+    - available_slots
+    - occupancy_percent
+  aggregation:
+    instructor_and_vehicle_denominators_are_separate: true
+    daily_breakdown_uses_osk_local_day_boundaries: true
+    clip_slots_to_selected_period_and_each_local_day: true
+    exclude_statuses: [cancelled]
+  privacy:
+    no_student_ids_or_names: true
+    no_booking_details: true
+  limitation: recorded_availability_slots_only_not_total_staff_hours_or_full_fleet_capacity
+  capability_check: GET /api/v1/calendar/resource-utilization/access
+  visibility: render_view_switch_only_when_can_view_true
+  permission: [calendar.resource_utilization.view_default_deny_organization_only, calendar.view_existing_scoped_visibility]
+  writes: false
+  new_persistence: false
+  external_providers: false
+  acceptance: CalendarResourceUtilizationTest_and_Chromium_resource_utilization_report

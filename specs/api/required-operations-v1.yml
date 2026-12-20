@@ -67,6 +67,10 @@ operations:
       type: projection_capability
       requirement: activity_feed_uses_allowlisted_safe_projection_not_raw_audit_before_after_payloads
 
+  calendar_resource_utilization:
+    - { id: calendar.resource_utilization.access, method: GET, path: /calendar/resource-utilization/access }
+    - { id: calendar.resource_utilization, method: GET, path: /calendar/resource-utilization }
+
   calendar_worktime:
     - { id: calendar.worktime.access, method: GET, path: /calendar/worktime/access }
     - { id: calendar.worktime.list, method: GET, path: /calendar/worktime }
@@ -490,10 +494,10 @@ coverage_status:
   frozen_at: 2026-12-19
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 274
-  unique_openapi_path_method_operations_required: 260
+  http_requirement_rows: 276
+  unique_openapi_path_method_operations_required: 262
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 262
+  direct_and_shared_http_requirements_with_operationId_mapping: 264
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true

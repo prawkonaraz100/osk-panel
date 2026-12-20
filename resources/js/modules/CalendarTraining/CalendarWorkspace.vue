@@ -13,6 +13,7 @@ import CalendarVehicleDayCopyPanel from './CalendarVehicleDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import CalendarWorktimePanel from './CalendarWorktimePanel.vue'
+import CalendarResourceUtilizationPanel from './CalendarResourceUtilizationPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
@@ -21,7 +22,7 @@ import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
@@ -123,6 +124,7 @@ const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
 const worktimeVisible = ref(false)
+const resourceUtilizationVisible = ref(false)
 const mobileInstructorId = ref('')
 const mobileVehicleId = ref('')
 const mobileDispatchResourceFocus = ref<'instructors' | 'vehicles'>('instructors')
@@ -824,9 +826,15 @@ onMounted(async () => {
   } catch {
     worktimeVisible.value = false
   }
+  try {
+    resourceUtilizationVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/resource-utilization/access')).data.can_view
+  } catch {
+    resourceUtilizationVisible.value = false
+  }
   await loadReferences()
   applyInitialSelections()
   if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
+  if (!resourceUtilizationVisible.value && view.value === 'utilization') view.value = 'month'
 
   if (query.get('action') === 'create') {
     openCreate()
@@ -857,7 +865,7 @@ async function loadReferences(): Promise<void> {
   referencesLoading.value = false
 }
 
-const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime']
+const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime', 'utilization']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
 const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date']
 const initialCalendarStateApplied = ref(false)
@@ -1123,7 +1131,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
-  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'dispatch' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned') {
+  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'dispatch' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned' || view.value === 'utilization') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -1230,6 +1238,23 @@ function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): v
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned' || !buildDateTime(date, time)) return
   openLessonEditor(item, { date, time })
+}
+
+function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
+  const canvas = event.currentTarget
+  if (!(canvas instanceof HTMLElement)) return
+
+  const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
+  const targetRow = rows.reduce<HTMLElement | null>((nearest, row) => {
+    const distance = Math.abs(row.getBoundingClientRect().top + 15 - event.clientY)
+    if (!nearest) return row
+    return distance < Math.abs(nearest.getBoundingClientRect().top + 15 - event.clientY) ? row : nearest
+  }, null)
+  const targetSlot = targetRow?.querySelector<HTMLButtonElement>('.day-timeline-slot')
+  const time = targetSlot?.dataset.time
+
+  if (!targetSlot || targetSlot.disabled || !time) return
+  dropWeekTimelineLesson(event, date, time)
 }
 
 function finishLessonDrag(event: DragEvent): void {
@@ -1639,7 +1664,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
   if (mode === 'month') {
     startDay = monthGridStart(value)
     endDay = addDays(startDay, 42)
-  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'dispatch' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned') {
+  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'dispatch' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned' || mode === 'utilization') {
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
@@ -1900,8 +1925,12 @@ function handleError(caught: unknown): void {
       @close="availabilityOpen = false"
     />
 
-    <div class="calendar-layout">
+    <div
+      class="calendar-layout"
+      :class="{ 'calendar-layout--single': view === 'utilization' }"
+    >
       <aside
+        v-if="view !== 'utilization'"
         class="calendar-sidebar"
         aria-label="Filtry kalendarza"
       >
@@ -2129,7 +2158,11 @@ function handleError(caught: unknown): void {
         data-testid="calendar-card"
       >
         <div class="calendar-toolbar">
-          <label class="calendar-student-filter">Kursant
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-student-filter"
+          >
+            Kursant
             <select
               v-model="studentFilter"
               data-testid="calendar-student-filter"
@@ -2144,7 +2177,11 @@ function handleError(caught: unknown): void {
               </option>
             </select>
           </label>
-          <label class="calendar-search">Szukaj kursanta / zasobu
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-search"
+          >
+            Szukaj kursanta / zasobu
             <input
               v-model="eventSearch"
               type="search"
@@ -2152,7 +2189,11 @@ function handleError(caught: unknown): void {
               data-testid="calendar-search"
             >
           </label>
-          <label class="calendar-status-filter">Status
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-status-filter"
+          >
+            Status
             <select
               v-model="statusFilter"
               data-testid="calendar-status-filter"
@@ -2160,7 +2201,10 @@ function handleError(caught: unknown): void {
               <option value="all">Wszystkie</option><option value="planned">Zaplanowane</option><option value="completed">Zakończone</option><option value="cancelled">Anulowane</option>
             </select>
           </label>
-          <div class="period-nav">
+          <div
+            v-if="view !== 'utilization'"
+            class="period-nav"
+          >
             <button
               type="button"
               aria-label="Poprzedni okres"
@@ -2184,6 +2228,7 @@ function handleError(caught: unknown): void {
           </div>
 
           <h2
+            v-if="view !== 'utilization'"
             id="calendar-results-heading"
             class="period-label"
             tabindex="-1"
@@ -2267,6 +2312,15 @@ function handleError(caught: unknown): void {
               Do przydzielenia ({{ unassignedLessonCount }})
             </button>
             <button
+              v-if="resourceUtilizationVisible"
+              data-testid="calendar-resource-utilization-view-button"
+              :class="{ active: view === 'utilization' }"
+              :aria-pressed="view === 'utilization'"
+              @click="switchView('utilization')"
+            >
+              Obłożenie zasobów
+            </button>
+            <button
               v-if="worktimeVisible"
               type="button"
               data-testid="calendar-worktime-view-button"
@@ -2297,7 +2351,7 @@ function handleError(caught: unknown): void {
           Ładowanie kalendarza…
         </div>
         <div
-          v-if="!loading && view !== 'worktime' && eventsLoaded && !error && filteredEvents.length === 0"
+          v-if="!loading && view !== 'worktime' && view !== 'utilization' && eventsLoaded && !error && filteredEvents.length === 0"
           class="calendar-state calendar-empty"
           role="status"
           data-testid="calendar-empty-state"
@@ -2313,6 +2367,11 @@ function handleError(caught: unknown): void {
           </button>
         </div>
 
+        <CalendarResourceUtilizationPanel
+          v-if="!loading && !error && view === 'utilization'"
+          :organization-timezone="organizationTimezone"
+          :locations="activeLocations"
+        />
         <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'" />
 
         <template v-if="!loading && !error && view === 'month'">
@@ -2443,6 +2502,8 @@ function handleError(caught: unknown): void {
               <div
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
+                @dragover.prevent="allowLessonDrop"
+                @drop="dropWeekTimelineAtPosition($event, day.key)"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
@@ -2454,12 +2515,14 @@ function handleError(caught: unknown): void {
                   <button
                     class="day-timeline-slot"
                     type="button"
+                    :data-time="tick.time"
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
+                    @dragenter.prevent="allowLessonDrop"
                     @dragover.prevent="allowLessonDrop"
-                    @drop="dropWeekTimelineLesson($event, day.key, tick.time)"
+                    @drop.stop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">
@@ -2788,16 +2851,16 @@ function handleError(caught: unknown): void {
                     v-for="item in person.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
+                    :draggable="isFormalLesson(item) && item.status === 'planned'"
                     data-testid="dispatch-lesson-card"
                     :data-lesson-id="item.source_id"
+                    @dragstart="startLessonDrag($event, item)"
+                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
                       class="dispatch-lesson-open"
-                      :draggable="isFormalLesson(item) && item.status === 'planned'"
                       :aria-label="eventAccessibleLabel(item)"
-                      @dragstart="startLessonDrag($event, item)"
-                      @dragend="finishLessonDrag"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
@@ -2863,16 +2926,16 @@ function handleError(caught: unknown): void {
                     v-for="item in vehicle.items"
                     :key="`${item.source_kind}-${item.source_id}`"
                     class="dispatch-lesson"
+                    :draggable="isFormalLesson(item) && item.status === 'planned'"
                     data-testid="dispatch-lesson-card"
                     :data-lesson-id="item.source_id"
+                    @dragstart="startLessonDrag($event, item)"
+                    @dragend="finishLessonDrag"
                   >
                     <button
                       type="button"
                       class="dispatch-lesson-open"
-                      :draggable="isFormalLesson(item) && item.status === 'planned'"
                       :aria-label="eventAccessibleLabel(item)"
-                      @dragstart="startLessonDrag($event, item)"
-                      @dragend="finishLessonDrag"
                       @click="openLesson(item)"
                     >
                       <span>{{ eventMeta(item) }}</span>
@@ -4184,6 +4247,8 @@ function handleError(caught: unknown): void {
   text-transform: uppercase;
 }
 
+.calendar-layout--single { grid-template-columns: minmax(0, 1fr); }
+
 .calendar-layout {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
@@ -5114,9 +5179,9 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .day-timeline-all-day .calendar-chip { margin:0; }
 .day-timeline-scroll { max-height:72vh; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; overscroll-behavior:contain; }
 .day-timeline-canvas { position:relative; min-width:540px; background:#fff; }
-.day-timeline-row { position:absolute; left:0; right:0; height:0; z-index:1; border-top:1px solid #e5e7eb; }
+.day-timeline-row { position:absolute; left:0; right:0; height:0; z-index:1; border-top:1px solid #e5e7eb; pointer-events:none; }
 .day-timeline-time { position:absolute; top:-10px; left:8px; width:58px; color:#6b7280; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; }
+.day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; pointer-events:auto; }
 .day-timeline-slot:hover:not(:disabled) { background:#fff9e8; }
 .day-timeline-slot:disabled { cursor:not-allowed; background:repeating-linear-gradient(135deg,transparent,transparent 5px,#f3f4f6 5px,#f3f4f6 9px); }
 .day-timeline-events { position:absolute; top:0; bottom:0; left:72px; right:8px; z-index:2; pointer-events:none; }

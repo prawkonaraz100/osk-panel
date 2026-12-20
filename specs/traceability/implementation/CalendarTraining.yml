@@ -725,3 +725,14 @@ changed_scope:
     ui: ResourceAvailabilityComparePanel.vue clears stale results and releases the loading state when criteria change; sequence guard ignores responses from superseded comparisons
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar availability comparison can restart after criteria change while old reads are pending
     status: IMPLEMENTED
+
+
+  - evidence: docs/494-calendar-resource-utilization-drilldown.md + app/Modules/CalendarTraining/CalendarResourceUtilizationService.php + app/Modules/CalendarTraining/AvailabilitySlotService.php
+    requirement: authorized office users can compare instructor and vehicle occupancy of explicitly recorded availability slots across an inclusive OSK-local date range of up to 31 days, with per-resource and per-local-day booked/available minutes, slot counts, occupancy rates and optional location filtering; cancelled slots are excluded and student identity is never projected
+    domain_data: existing availability_slots + staff_profiles + vehicles + organizations.timezone; no new persistence
+    api_use_case: GET /api/v1/calendar/resource-utilization/access + GET /api/v1/calendar/resource-utilization?from=YYYY-MM-DD&to=YYYY-MM-DD&resource_type=all|instructor|vehicle&location_id=optional
+    permission: explicit default-deny calendar.resource_utilization.view organization-only grant plus existing calendar.view; AvailabilityScopeAuthorizer own/assigned/organization visibility; permission excluded from owner registration and not included in OfficeAdmin/Instructor/Lecturer/HR/Accounting grants; no auto-grants; any later explicit permission grant or template reapplication is audited
+    ui: CalendarWorkspace > Obłożenie zasobów; separate instructor and vehicle tables with daily breakdown, booked/available minutes, recorded-slot occupancy and location filter; explicit limitation that this is not total employee time or whole-fleet capacity
+    metric: booked eligible availability-slot minutes / all eligible available-or-booked slot minutes; instructor and vehicle denominators remain separate; cancelled slots excluded; each slot is counted once per resource class
+    acceptance_test: CalendarResourceUtilizationTest covers explicit default-deny grant, owner-registration exclusion, tenant and scope isolation, period clipping, OSK-local DST day boundaries, cancelled exclusion, independent instructor/vehicle denominators, location filtering and empty denominator; resources-calendar.spec.js grants permission explicitly in isolated fixture and covers report filters, per-resource and daily metrics, and absence of student identifiers
+    status: IMPLEMENTED

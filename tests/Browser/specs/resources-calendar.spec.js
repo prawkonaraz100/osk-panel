@@ -169,6 +169,12 @@ function grantWorktime(email) {
   expect(result.trim()).toBe('BROWSER_WORKTIME_FIXTURE=PASS')
 }
 
+function grantResourceUtilization(email) {
+  const fixture = resolve(browserTestRoot, 'resource-utilization-fixture.php')
+  const result = execFileSync('php', [fixture, email], { cwd: browserTestRoot, encoding: 'utf8' })
+  expect(result.trim()).toBe('BROWSER_RESOURCE_UTILIZATION_FIXTURE=PASS')
+}
+
 async function calendarFixture(page, name, secondStudent = false) {
   const email = await registerOwner(page, name)
   const location = await createLocation(page)
@@ -3486,6 +3492,7 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   await source.dragTo(target, { steps: 8 })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T13:00')
 
@@ -3676,16 +3683,18 @@ test('daily dispatch board drag and drop prepares resource assignment and saves 
   })
 
   const vehicleAssignment = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  const calendarRefresh = responseFor(page, '/api/v1/calendar/events')
   await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
   const vehicleSaved = await vehicleAssignment
   expect(vehicleSaved.status()).toBe(200)
   expect(vehicleSaved.request().headers()['if-match']).toBe('"v1"')
   expect(await vehicleSaved.json()).toMatchObject({ id: lesson.id, vehicle_id: fixture.vehicle.id, version: 2 })
   await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
-  await editor.getByLabel('Zamknij').click()
-
+  expect((await calendarRefresh).status()).toBe(200)
   const sourceLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + fixture.instructor.id + '"]')
   const sourceCard = sourceLane.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + lesson.id + '"]')
+  await expect(sourceCard).toBeVisible()
+  await editor.getByLabel('Zamknij').click()
   const targetInstructorLane = board.locator('[data-resource-kind="instructor"][data-resource-id="' + secondInstructor.id + '"]')
   await expect(sourceCard).toBeVisible()
   await expect(targetInstructorLane).toBeVisible()
@@ -5742,4 +5751,77 @@ test('calendar availability comparison can restart after criteria change while o
   await expect.poll(() => responses.length).toBe(4)
   await expect(compare.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('0 wolnych terminów')
   await expect(compare.locator('[data-resource-id="' + secondInstructor.id + '"]')).toContainText('0 wolnych terminów')
+})
+
+
+test('calendar resource utilization compares instructor and vehicle recorded-slot occupancy with OSK-local daily detail', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-resource-utilization')
+  grantResourceUtilization(fixture.email)
+  await page.reload()
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const createSlot = async (start, end, locationId = fixture.location.id) => {
+    const response = await page.request.post('/api/v1/availability-slots', {
+      headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+      data: {
+        instructor_id: fixture.instructor.id,
+        vehicle_id: fixture.vehicle.id,
+        location_id: locationId,
+        starts_at: start,
+        ends_at: end,
+      },
+    })
+    expect(response.status()).toBe(201)
+    return response.json()
+  }
+
+  await createSlot('2026-09-15T10:00:00+02:00', '2026-09-15T11:00:00+02:00')
+  const booked = await createSlot('2026-09-15T12:00:00+02:00', '2026-09-15T13:00:00+02:00', null)
+  const booking = await page.request.post('/api/v1/availability-slots/' + booked.id + '/book', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'Idempotency-Key': randomUUID(),
+      'If-Match': '"v1"',
+    },
+    data: { student_id: fixture.studentId },
+  })
+  expect(booking.status()).toBe(200)
+
+  await page.getByTestId('calendar-resource-utilization-view-button').click()
+  const panel = page.getByTestId('calendar-resource-utilization')
+  await expect(panel.getByTestId('resource-utilization-summary')).toBeVisible()
+  await panel.getByLabel('Od').fill('2026-09-15')
+  await panel.getByLabel('Do').fill('2026-09-15')
+  const reportResponse = responseFor(page, '/api/v1/calendar/resource-utilization')
+  await panel.getByTestId('resource-utilization-apply').click()
+  const response = await reportResponse
+  expect(response.status()).toBe(200)
+  const report = await response.json()
+  expect(report).toMatchObject({
+    timezone: 'Europe/Warsaw',
+    period: { from: '2026-09-15', to: '2026-09-15', inclusive_days: 1 },
+    totals: {
+      instructors: { booked_minutes: 60, available_minutes: 60, occupancy_percent: 50 },
+      vehicles: { booked_minutes: 60, available_minutes: 60, occupancy_percent: 50 },
+    },
+  })
+  expect(JSON.stringify(report)).not.toContain(fixture.studentId)
+  await expect(panel.getByTestId('instructor-utilization-summary')).toContainText('50.00%')
+  await expect(panel.getByTestId('vehicle-utilization-summary')).toContainText('50.00%')
+  await expect(panel.locator('[data-resource-id="' + fixture.instructor.id + '"]')).toContainText('1 h')
+  await expect(panel.locator('[data-resource-id="' + fixture.vehicle.id + '"]')).toContainText('Toyota Yaris')
+
+  await panel.locator('details').first().locator('summary').click()
+  await expect(panel.locator('details').first()).toContainText('2026-09-15')
+
+  await panel.getByLabel('Zasób').selectOption('vehicle')
+  await panel.getByLabel('Lokalizacja').selectOption(fixture.location.id)
+  const filteredResponse = responseFor(page, '/api/v1/calendar/resource-utilization')
+  await panel.getByTestId('resource-utilization-apply').click()
+  expect((await filteredResponse).status()).toBe(200)
+  await expect(panel.getByRole('heading', { name: 'Obłożenie pojazdów' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Obłożenie instruktorów' })).toHaveCount(0)
+  await expect(panel.locator('[data-resource-id="' + fixture.vehicle.id + '"]')).toBeVisible()
+  await expect(panel.getByTestId('vehicle-utilization-summary')).toContainText('0.00%')
+  await expect(panel).not.toContainText(fixture.studentId)
 })
