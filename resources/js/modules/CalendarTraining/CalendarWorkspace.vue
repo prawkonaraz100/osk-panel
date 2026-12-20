@@ -124,6 +124,7 @@ const error = ref('')
 const notice = ref('')
 const view = ref<CalendarView>('month')
 const worktimeVisible = ref(false)
+const resourceUtilizationVisible = ref(false)
 const mobileInstructorId = ref('')
 const mobileVehicleId = ref('')
 const mobileDispatchResourceFocus = ref<'instructors' | 'vehicles'>('instructors')
@@ -825,9 +826,15 @@ onMounted(async () => {
   } catch {
     worktimeVisible.value = false
   }
+  try {
+    resourceUtilizationVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/resource-utilization/access')).data.can_view
+  } catch {
+    resourceUtilizationVisible.value = false
+  }
   await loadReferences()
   applyInitialSelections()
   if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
+  if (!resourceUtilizationVisible.value && view.value === 'utilization') view.value = 'month'
 
   if (query.get('action') === 'create') {
     openCreate()
@@ -2270,6 +2277,7 @@ function handleError(caught: unknown): void {
               Do przydzielenia ({{ unassignedLessonCount }})
             </button>
             <button
+              v-if="resourceUtilizationVisible"
               data-testid="calendar-resource-utilization-view-button"
               :class="{ active: view === 'utilization' }"
               :aria-pressed="view === 'utilization'"
