@@ -90,7 +90,7 @@ final class CalendarResourceUtilizationService
             }
             if (($resourceType === 'all' || $resourceType === 'vehicle') && is_string($slot['vehicle_id']) && $slot['vehicle_id'] !== '') {
                 $id = $slot['vehicle_id'];
-                $this->addSlot($vehicles, $id, $vehicleLabels[$id] ?? 'Nieznany pojazd', $slotStart, $slotEnd, $startUtc, $endExclusiveUtc, $startLocal, $endLocal, $timezone, $booked);
+                $this->addSlot($vehicles, $id, $vehicleLabels[$id] ?? 'Nieznany pojazd', $slotStart, $slotEnd, $startUtc, $endExclusiveUtc, $startLocal, $endLocal, $booked);
             }
         }
 
