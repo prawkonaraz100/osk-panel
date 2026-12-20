@@ -2569,11 +2569,7 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
     body: JSON.stringify({ message: 'Read denied by A18 fixture.' }),
   })
 
-  await page.route(url => url.pathname === '/api/v1/driving-categories', denied, { times: 1 })
   await page.goto('/sprzedaz')
-  const lookup = page.getByTestId('sales-lookup-error').filter({ hasText: 'Kategorie prawa jazdy' })
-  await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
-  await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
 
   async function createLead(lastName, email) {
     await page.getByRole('button', { name: 'Dodaj lead' }).click()
@@ -2592,6 +2588,16 @@ test('sales CRM treats permission-denied reads as non-retryable across every ope
   // installed before selecting the first record again, so every read below
   // is guaranteed to exercise the intended request path.
   await createLead('Kontrolna', 'a18-control@example.test')
+
+  // Create the fixture leads while the category dictionary is available; then
+  // deny its next read independently so the form's required lookup cannot
+  // block the setup writes being exercised by this permission-boundary test.
+  await page.route(url => url.pathname === '/api/v1/driving-categories', denied, { times: 1 })
+  await page.reload()
+  const lookup = page.getByTestId('sales-lookup-error').filter({ hasText: 'Kategorie prawa jazdy' })
+  await expect(lookup.getByRole('alert')).toContainText('Nie masz uprawnień do odczytu')
+  await expect(lookup.getByRole('button', { name: /Ponów pobieranie/ })).toHaveCount(0)
+
   const base = '/api/v1/sales/leads/' + lead.id
   await page.route(url => url.pathname === base + '/tasks', denied, { times: 1 })
   await page.route(url => url.pathname === base + '/marketing-consents', denied, { times: 1 })
