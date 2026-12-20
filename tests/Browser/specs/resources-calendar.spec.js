@@ -169,6 +169,12 @@ function grantWorktime(email) {
   expect(result.trim()).toBe('BROWSER_WORKTIME_FIXTURE=PASS')
 }
 
+function grantResourceUtilization(email) {
+  const fixture = resolve(browserTestRoot, 'resource-utilization-fixture.php')
+  const result = execFileSync('php', [fixture, email], { cwd: browserTestRoot, encoding: 'utf8' })
+  expect(result.trim()).toBe('BROWSER_RESOURCE_UTILIZATION_FIXTURE=PASS')
+}
+
 async function calendarFixture(page, name, secondStudent = false) {
   const email = await registerOwner(page, name)
   const location = await createLocation(page)
@@ -5747,6 +5753,7 @@ test('calendar availability comparison can restart after criteria change while o
 
 test('calendar resource utilization compares instructor and vehicle recorded-slot occupancy with OSK-local daily detail', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-resource-utilization')
+  grantResourceUtilization(fixture.email)
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const createSlot = async (start, end, locationId = fixture.location.id) => {
     const response = await page.request.post('/api/v1/availability-slots', {
