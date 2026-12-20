@@ -691,6 +691,49 @@ final class CalendarDrivingLessonCoreTest extends TestCase
         $this->assertSame(1, DB::table('training_sessions')->where('status', 'planned')->count());
     }
 
+    public function test_instructor_week_copy_persists_only_the_operator_selected_batch_atomically(): void
+    {
+        $fixture = $this->fixture();
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-copy', [
+                'lessons' => [
+                    [
+                        'course_enrollment_id' => $fixture['course']['id'],
+                        'starts_at' => '2026-09-22T10:00:00+02:00',
+                        'ends_at' => '2026-09-22T11:00:00+02:00',
+                        'instructor_id' => $fixture['instructor']['id'],
+                    ],
+                    [
+                        'course_enrollment_id' => $fixture['course']['id'],
+                        'starts_at' => '2026-09-24T12:00:00+02:00',
+                        'ends_at' => '2026-09-24T13:00:00+02:00',
+                        'instructor_id' => $fixture['instructor']['id'],
+                    ],
+                ],
+            ]);
+
+        $response->assertCreated()->assertJsonPath('count', 2);
+        $created = $response->json('created');
+        $this->assertCount(2, $created);
+        $this->assertSame(
+            ['2026-09-22T08:00:00.000000Z', '2026-09-24T10:00:00.000000Z'],
+            array_map(static fn (array $lesson): string => CarbonImmutable::parse($lesson['starts_at'])->utc()->format('Y-m-d\\TH:i:s.u\\Z'), $created),
+        );
+        foreach ($created as $lesson) {
+            $this->assertSame($fixture['course']['id'], $lesson['course_enrollment_id']);
+            $this->assertSame($fixture['instructor']['id'], $lesson['instructor_id']);
+            $this->assertSame('planned', $lesson['status']);
+            $this->assertSame(1, (int) $lesson['version']);
+            $this->assertSame(1, DB::table('calendar_resource_claims')
+                ->where('claim_owner_kind', 'training_session')
+                ->where('claim_owner_id', $lesson['id'])
+                ->where('instructor_id', $fixture['instructor']['id'])
+                ->count());
+        }
+        $this->assertSame(2, DB::table('training_sessions')->count());
+    }
+
     public function test_bulk_day_copy_requires_explicit_training_session_create_permission(): void
     {
         $fixture = $this->fixture();

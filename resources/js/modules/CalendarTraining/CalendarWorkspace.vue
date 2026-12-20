@@ -9,6 +9,7 @@ import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
 import CalendarWaitlistPanel from './CalendarWaitlistPanel.vue'
 import CalendarDayCopyPanel from './CalendarDayCopyPanel.vue'
+import CalendarInstructorWeekCopyPanel from './CalendarInstructorWeekCopyPanel.vue'
 import CalendarVehicleDayCopyPanel from './CalendarVehicleDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
@@ -140,6 +141,7 @@ const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const bulkRescheduleOpen = ref(false)
 const dayCopyOpen = ref(false)
+const instructorWeekCopyOpen = ref(false)
 const vehicleDayCopyOpen = ref(false)
 const bulkCompletionSelection = ref<string[]>([])
 const bulkCompletionAttendance = ref<Record<string, 'present' | 'absent' | ''>>({})
@@ -1880,6 +1882,15 @@ function handleError(caught: unknown): void {
         <button
           class="button ghost"
           type="button"
+          :disabled="instructorWeekCopyOpen || !referencesLoaded || loading"
+          data-testid="open-calendar-instructor-week-copy"
+          @click="instructorWeekCopyOpen = true"
+        >
+          Kopiuj tydzień instruktora
+        </button>
+        <button
+          class="button ghost"
+          type="button"
           :disabled="vehicleDayCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-day-copy"
           @click="vehicleDayCopyOpen = true"
@@ -1943,6 +1954,15 @@ function handleError(caught: unknown): void {
       :instructors="staff"
       :students="students"
       @close="dayCopyOpen = false"
+      @saved="loadEvents"
+    />
+    <CalendarInstructorWeekCopyPanel
+      v-if="instructorWeekCopyOpen"
+      :organization-timezone="organizationTimezone"
+      :instructors="staff"
+      :students="students"
+      :vehicles="vehicles"
+      @close="instructorWeekCopyOpen = false"
       @saved="loadEvents"
     />
     <CalendarVehicleDayCopyPanel
