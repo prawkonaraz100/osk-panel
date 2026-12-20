@@ -17,7 +17,7 @@ if (PHP_SAPI !== 'cli'
     || config('database.default') !== 'pgsql'
     || config('database.connections.pgsql.host') !== '127.0.0.1'
     || config('database.connections.pgsql.database') !== 'osk_panel'
-    || config('calendar_worktime.enabled') !== true) {
+    || getenv('OSK_BROWSER_E2E') !== '1') {
     throw new RuntimeException('Worktime fixture requires the isolated local browser runtime and explicit global test kill switch.');
 }
 
