@@ -13,6 +13,7 @@ import CalendarVehicleDayCopyPanel from './CalendarVehicleDayCopyPanel.vue'
 import LearnerBookingRequestPanel from './LearnerBookingRequestPanel.vue'
 import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import CalendarWorktimePanel from './CalendarWorktimePanel.vue'
+import CalendarResourceUtilizationPanel from './CalendarResourceUtilizationPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
@@ -21,7 +22,7 @@ import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
@@ -857,7 +858,7 @@ async function loadReferences(): Promise<void> {
   referencesLoading.value = false
 }
 
-const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime']
+const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime', 'utilization']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
 const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date']
 const initialCalendarStateApplied = ref(false)
@@ -1123,7 +1124,7 @@ function switchView(next: CalendarView): void {
 function navigate(direction: -1 | 1): void {
   if (view.value === 'month') {
     cursor.value = dateFromCalendarKey(`${cursor.value.getUTCFullYear()}-${String(cursor.value.getUTCMonth() + direction + 1).padStart(2, '0')}-01`)
-  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'dispatch' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned') {
+  } else if (view.value === 'week' || view.value === 'week-timeline' || view.value === 'dispatch' || view.value === 'instructors' || view.value === 'vehicles' || view.value === 'student' || view.value === 'unassigned' || view.value === 'utilization') {
     cursor.value = addDays(cursor.value, direction * 7)
   } else {
     cursor.value = addDays(cursor.value, direction)
@@ -1639,7 +1640,7 @@ function periodRange(value: Date, mode: CalendarView): { start: Date; end: Date 
   if (mode === 'month') {
     startDay = monthGridStart(value)
     endDay = addDays(startDay, 42)
-  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'dispatch' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned') {
+  } else if (mode === 'week' || mode === 'week-timeline' || mode === 'dispatch' || mode === 'instructors' || mode === 'vehicles' || mode === 'student' || mode === 'unassigned' || mode === 'utilization') {
     startDay = startOfWeek(value)
     endDay = addDays(startDay, 7)
   } else {
@@ -2267,6 +2268,14 @@ function handleError(caught: unknown): void {
               Do przydzielenia ({{ unassignedLessonCount }})
             </button>
             <button
+              data-testid="calendar-resource-utilization-view-button"
+              :class="{ active: view === 'utilization' }"
+              :aria-pressed="view === 'utilization'"
+              @click="switchView('utilization')"
+            >
+              Obłożenie zasobów
+            </button>
+            <button
               v-if="worktimeVisible"
               type="button"
               data-testid="calendar-worktime-view-button"
@@ -2297,7 +2306,7 @@ function handleError(caught: unknown): void {
           Ładowanie kalendarza…
         </div>
         <div
-          v-if="!loading && view !== 'worktime' && eventsLoaded && !error && filteredEvents.length === 0"
+          v-if="!loading && view !== 'worktime' && view !== 'utilization' && eventsLoaded && !error && filteredEvents.length === 0"
           class="calendar-state calendar-empty"
           role="status"
           data-testid="calendar-empty-state"
@@ -2313,7 +2322,12 @@ function handleError(caught: unknown): void {
           </button>
         </div>
 
-        <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'" />
+        <CalendarResourceUtilizationPanel
+          v-if="!loading && !error && view === 'utilization'"
+          :organization-timezone="organizationTimezone"
+          :locations="activeLocations"
+        />
+        <CalendarWorktimePanel v-if="!loading && !error && worktimeVisible && view === 'worktime'"
 
         <template v-if="!loading && !error && view === 'month'">
           <div class="weekday-row">
