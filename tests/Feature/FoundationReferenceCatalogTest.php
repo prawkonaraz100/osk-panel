@@ -74,7 +74,8 @@ final class FoundationReferenceCatalogTest extends TestCase
             ->where('permission_code', 'students.view')
             ->where('scope_code', 'assigned_students')
             ->exists());
-        $this->assertSame(114, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(115, DB::table('audit_action_policy_currents')->count());
+        $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'organization.sales_crm_access_updated')->exists());
         foreach ([
             'sales_lead.privacy_policy_updated',
             'sales_lead.archived',
