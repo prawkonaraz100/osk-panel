@@ -3678,6 +3678,7 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   expect((await editorResponse).status()).toBe(200)
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
+  await expect(editor.locator('form')).toBeVisible()
   await expect(editor.getByLabel('Instruktor', { exact: true })).toHaveValue(fixture.instructor.id)
   await expect(editor.getByLabel('Pojazd', { exact: true })).toHaveValue('')
   await editor.getByRole('button', { name: 'Anuluj' }).click()
