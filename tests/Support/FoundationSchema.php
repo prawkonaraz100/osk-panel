@@ -529,7 +529,13 @@ final class FoundationSchema
     /** @return array{organization_id:string,user_id:string,membership_id:string,session_id:string} */
     public static function actorWithSalesCrm(bool $owner = true): array
     {
-        self::ensureMigrated();
+        if (! Schema::hasTable('organization_feature_access')) {
+            if (! Schema::hasTable('organizations')) {
+                self::ensureMigrated();
+            } else {
+                self::ensureSalesCrmAccessMigrated();
+            }
+        }
         $actor = self::actor($owner);
         DB::table('organization_feature_access')->updateOrInsert(
             ['organization_id' => $actor['organization_id'], 'feature_code' => 'sales_crm'],
