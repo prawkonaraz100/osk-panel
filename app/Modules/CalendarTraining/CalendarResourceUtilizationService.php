@@ -36,7 +36,7 @@ final class CalendarResourceUtilizationService
             throw new InvalidArgumentException('Resource utilization date range must be ordered valid OSK-local dates.');
         }
 
-        $dateSpanDays = CarbonImmutable::parse($from, 'UTC')->diffInDays(CarbonImmutable::parse($to, 'UTC'));
+        $dateSpanDays = (int) CarbonImmutable::parse($from, 'UTC')->diffInDays(CarbonImmutable::parse($to, 'UTC'));
         if ($dateSpanDays > 30) {
             throw new InvalidArgumentException('Resource utilization date range cannot exceed 31 inclusive local dates.');
         }
