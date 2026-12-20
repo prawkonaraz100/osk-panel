@@ -1889,7 +1889,7 @@ function handleError(caught: unknown): void {
       </button>
     </div>
     <p
-      v-if="notice"
+      v-if="notice && !drawerOpen"
       class="flash success"
       role="status"
     >
@@ -4219,6 +4219,14 @@ function handleError(caught: unknown): void {
           class="event-form"
           @submit.prevent="saveEvent"
         >
+          <p
+            v-if="notice"
+            class="form-note full"
+            role="status"
+            data-testid="calendar-form-notice"
+          >
+            {{ notice }}
+          </p>
           <p
             v-if="error"
             class="form-note full calendar-form-error"
