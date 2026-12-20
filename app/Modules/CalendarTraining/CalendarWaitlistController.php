@@ -729,7 +729,7 @@ final class CalendarWaitlistController
     /**
      * Persist lazy expiry whenever the office reads the queue or cancelled-lesson candidates.
      *
-     * @param array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} $membership
+     * @param  array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int}  $membership
      */
     private function expireCancelledLessonOffers(array $membership, Request $request): void
     {

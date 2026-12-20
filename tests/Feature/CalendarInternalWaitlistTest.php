@@ -668,11 +668,22 @@ final class CalendarInternalWaitlistTest extends TestCase
         FoundationSchema::grant($foreign['membership_id'], 'students.view', ['organization']);
         $this->office($foreign['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertNotFound();
         $this->office($foreign['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/reject')->assertNotFound();
-        $denied = FoundationSchema::actor();
-        FoundationSchema::grant($denied['membership_id'], 'calendar.manage.organization', ['organization']);
-        FoundationSchema::grant($denied['membership_id'], 'students.view', ['organization']);
-        FoundationSchema::grant($denied['membership_id'], 'training_sessions.create', ['organization']);
-        $this->office($denied['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertForbidden();
+        // Default-deny must be exercised by a member of the offer's tenant.
+        // A separately-created actor belongs to another OSK and correctly receives 404.
+        $deniedMembershipId = FoundationSchema::member($fixture['actor']['organization_id']);
+        $deniedUserId = (string) DB::table('organization_memberships')->where('id', $deniedMembershipId)->value('user_id');
+        $deniedSessionId = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $deniedSessionId,
+            'user_id' => $deniedUserId,
+            'organization_membership_id' => $deniedMembershipId,
+            'token_or_framework_session_hash' => hash('sha256', $deniedSessionId),
+            'created_at' => now(),
+        ]);
+        FoundationSchema::grant($deniedMembershipId, 'calendar.manage.organization', ['organization']);
+        FoundationSchema::grant($deniedMembershipId, 'students.view', ['organization']);
+        FoundationSchema::grant($deniedMembershipId, 'training_sessions.create', ['organization']);
+        $this->office($deniedSessionId)->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertForbidden();
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
     }
 }

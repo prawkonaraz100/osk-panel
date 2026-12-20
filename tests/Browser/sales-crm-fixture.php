@@ -26,7 +26,13 @@ $email = $argv[1] ?? '';
 if (preg_match('/\Abrowser-sales-crm-[a-f0-9]{12}@example\.test\z/', $email) !== 1) {
     throw new RuntimeException('Synthetic owner required.');
 }
-FoundationSchema::ensurePrivacyMigrated();
+// Browser runtime migrations are prepared once before Playwright workers start.
+// Do not run controlled migrations from parallel fixture processes: they contend
+// for the shared PostgreSQL migration lock and can leave the CRM grants unapplied.
+if (! DB::getSchemaBuilder()->hasTable('sales_leads')
+    || ! DB::getSchemaBuilder()->hasTable('sales_lead_contact_consents')) {
+    throw new RuntimeException('Sales CRM schema must be prepared by the browser runtime.');
+}
 $membership = DB::table('organization_memberships as m')
     ->join('auth_login_identifiers as i', 'i.user_id', '=', 'm.user_id')
     ->where('i.identifier_normalized', $email)
@@ -60,6 +66,21 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
     foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
+    $granted = DB::table('membership_permissions as p')
+        ->join('membership_permission_scopes as s', static function ($join): void {
+            $join->on('s.membership_id', '=', 'p.membership_id')
+                ->on('s.permission_code', '=', 'p.permission_code');
+        })
+        ->where('p.membership_id', (string) $membership->id)
+        ->where('p.granted', true)
+        ->where('s.scope_code', 'organization')
+        ->whereIn('p.permission_code', $permissions)
+        ->distinct('p.permission_code')
+        ->count('p.permission_code');
+    if ($granted !== count($permissions)) {
+        throw new RuntimeException('Sales CRM fixture did not persist every requested organization grant.');
+    }
+    DB::table('organization_memberships')->where('id', $membership->id)->increment('authorization_version');
     DB::table('locations')->insert([
         'id' => (string) Str::uuid7(),
         'organization_id' => (string) $membership->organization_id,
