@@ -725,3 +725,14 @@ changed_scope:
     ui: ResourceAvailabilityComparePanel.vue clears stale results and releases the loading state when criteria change; sequence guard ignores responses from superseded comparisons
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar availability comparison can restart after criteria change while old reads are pending
     status: IMPLEMENTED
+
+
+  - evidence: docs/494-calendar-resource-utilization-drilldown.md + app/Modules/CalendarTraining/CalendarResourceUtilizationService.php + app/Modules/CalendarTraining/AvailabilitySlotService.php
+    requirement: authorized office users can compare instructor and vehicle occupancy of explicitly recorded availability slots across an inclusive OSK-local date range of up to 31 days, with per-resource and per-local-day booked/free minutes, slot counts, occupancy rates and optional location filtering; cancelled slots are excluded and student identity is never projected
+    domain_data: existing availability_slots + staff_profiles + vehicles + organizations.timezone; no new persistence
+    api_use_case: GET /api/v1/calendar/resource-utilization?from=YYYY-MM-DD&to=YYYY-MM-DD&resource_type=all|instructor|vehicle&location_id=optional
+    permission: existing calendar.view and AvailabilityScopeAuthorizer own/assigned/organization visibility; no new permissions, grants or scope widening
+    ui: CalendarWorkspace > Obłożenie zasobów; separate instructor and vehicle tables with daily breakdown, booked/free minutes, recorded-slot occupancy and location filter; explicit limitation that this is not total employee time or whole-fleet capacity
+    metric: booked eligible availability-slot minutes / all eligible available-or-booked slot minutes; instructor and vehicle denominators remain separate; cancelled slots excluded; each slot is counted once per resource class
+    acceptance_test: CalendarResourceUtilizationTest covers tenant and scope isolation, period clipping, OSK-local DST day boundaries, cancelled exclusion, independent instructor/vehicle denominators, location filtering and empty denominator; resources-calendar.spec.js covers report filters, per-resource and daily metrics, and absence of student identifiers
+    status: IMPLEMENTED
