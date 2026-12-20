@@ -27,6 +27,58 @@ final class CalendarInternalWaitlistTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_cancelled_future_lesson_projects_matching_waitlist_candidates_without_creating_a_booking(): void
+    {
+        $fixture = $this->fixture();
+        $service = app(\App\Modules\CalendarTraining\TrainingSessionService::class);
+        $session = $service->create(
+            $fixture['actor']['session_id'],
+            $fixture['course']['id'],
+            [
+                'session_type' => 'practical',
+                'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00',
+                'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+        $service->cancel(
+            $fixture['actor']['session_id'],
+            $session['id'],
+            'Kursant odwołał jazdę',
+            (string) Str::uuid7(),
+        );
+
+        $path = '/api/v1/calendar/waitlist/cancelled-lessons/'.$session['id'].'/candidates';
+        $this->office($fixture['actor']['session_id'])
+            ->getJson($path)
+            ->assertOk()
+            ->assertJsonCount(0, 'data')
+            ->assertJsonPath('meta.booking_created', false);
+
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', [
+                'student_id' => $fixture['student']['id'],
+                'preferred_from' => '2026-09-11T09:00:00+02:00',
+                'preferred_until' => '2026-09-11T12:00:00+02:00',
+            ])->assertCreated();
+
+        $this->office($fixture['actor']['session_id'])
+            ->getJson($path)
+            ->assertOk()
+            ->assertJsonPath('cancelled_lesson.id', $session['id'])
+            ->assertJsonPath('data.0.waitlist_entry_id', $entry->json('id'))
+            ->assertJsonPath('data.0.student_id', $fixture['student']['id'])
+            ->assertJsonPath('data.0.course_enrollment_id', $fixture['course']['id'])
+            ->assertJsonPath('meta.booking_created', false);
+
+        $this->assertDatabaseHas('training_sessions', ['id' => $session['id'], 'status' => 'cancelled']);
+        $this->assertSame(1, DB::table('training_sessions')->where('organization_id', $fixture['actor']['organization_id'])->count());
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry->json('id'), 'status' => 'waiting']);
+    }
+
     public function test_waitlist_category_validity_uses_the_organizations_local_slot_date(): void
     {
         $fixture = $this->fixture();
@@ -384,6 +436,8 @@ final class CalendarInternalWaitlistTest extends TestCase
             'students.create',
             'courses.view',
             'courses.create',
+            'training_sessions.create',
+            'training_sessions.cancel',
         ] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
