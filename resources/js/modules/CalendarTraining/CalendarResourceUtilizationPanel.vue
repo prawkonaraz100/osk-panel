@@ -462,8 +462,6 @@ onMounted(() => {
     </template>
   </section>
 </template>
-  </section>
-</template>
 
 <style scoped>
 .resource-utilization { display: grid; gap: 16px; min-width: 0; padding: 18px; }
