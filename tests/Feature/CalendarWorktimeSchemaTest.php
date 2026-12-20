@@ -56,7 +56,6 @@ final class CalendarWorktimeSchemaTest extends TestCase
 
         $this->insertEntry($actor, $staff['id'], '2026-12-19T08:00:00+01:00', '2026-12-19T16:00:00+01:00', 30);
 
-        $this->expectException(QueryException::class);
         try {
             $this->insertEntry($actor, $staff['id'], '2026-12-19T09:00:00+01:00', '2026-12-19T17:00:00+01:00', 15);
         } catch (QueryException $exception) {
@@ -68,17 +67,20 @@ final class CalendarWorktimeSchemaTest extends TestCase
         $this->insertEntry($actor, $otherStaff['id'], '2026-12-19T08:00:00+01:00', '2026-12-19T16:00:00+01:00', 30);
 
         // A voided record is retained but no longer blocks a corrected replacement.
-        $this->insertEntry(
-            $actor,
-            $staff['id'],
-            '2026-12-19T08:00:00+01:00',
-            '2026-12-19T16:00:00+01:00',
-            30,
-            'voided',
-        );
+        DB::table('work_time_entries')
+            ->where('organization_id', $actor['organization_id'])
+            ->where('staff_profile_id', $staff['id'])
+            ->where('status', 'recorded')
+            ->update([
+                'status' => 'voided',
+                'voided_at' => now(),
+                'voided_by_membership_id' => $actor['membership_id'],
+                'updated_at' => now(),
+            ]);
+        $this->insertEntry($actor, $staff['id'], '2026-12-19T08:00:00+01:00', '2026-12-19T16:00:00+01:00', 30);
 
         try {
-            $this->insertEntry($actor, $staff['id'], '2026-12-19T08:00:00+01:00', '2026-12-19T08:10:00+01:00', 11);
+            $this->insertEntry($actor, $staff['id'], '2026-12-19T17:00:00+01:00', '2026-12-19T17:10:00+01:00', 11);
             $this->fail('Break minutes greater than elapsed minutes must be rejected.');
         } catch (QueryException $exception) {
             $this->assertSame('23514', $exception->errorInfo[0] ?? null);
