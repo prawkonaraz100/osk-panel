@@ -6060,3 +6060,31 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
   expect(accepted.training_session.status).toBe('planned')
   expect(accepted.training_session.course_enrollment_id).toBe(fixture.courseId)
 })
+
+test('weekly dispatch shows instructor working hours and absences with links to their existing editors', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-instructor-availability')
+  await page.route('**/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ intervals: [{ day: 2, start: '09:00', end: '12:00' }] }),
+  }))
+  await page.route('**/api/v1/instructors/' + fixture.instructor.id + '/absences', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ intervals: [{ starts_at: '2026-09-15T08:00:00Z', ends_at: '2026-09-15T09:00:00Z' }] }),
+  }))
+
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const resource = page.locator('.weekly-dispatch-resource').filter({ hasText: 'Jan Instruktor' }).first()
+  const overlay = resource.getByTestId('instructor-availability-overlay')
+  await expect(overlay).toBeVisible()
+  const tuesday = overlay.locator('[data-overlay-day="2026-09-15"]')
+  await expect(tuesday).toContainText('09:00–12:00')
+  await expect(tuesday).toContainText('Nieobecny 10:00–11:00')
+  await expect(overlay).toContainText('Europe/Warsaw')
+
+  await overlay.getByRole('button', { name: 'Edytuj grafik' }).click()
+  const editor = page.getByTestId('weekly-template-editor')
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Instruktor grafiku')).toHaveValue(fixture.instructor.id)
+})
