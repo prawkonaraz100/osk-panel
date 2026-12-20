@@ -97,6 +97,8 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await refreshedLogin).status()).toBe(200)
   await page.goto('/sprzedaz')
+  const salesPermissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
+  expect(salesPermissions).toEqual(expect.arrayContaining(['sales_leads.view', 'sales_leads.create']))
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
   const categoryResponse = await page.request.get('/api/v1/driving-categories')
   expect(categoryResponse.status()).toBe(200)
