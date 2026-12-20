@@ -238,7 +238,6 @@ final class CalendarResourceUtilizationService
         $result = [];
         foreach ($rows as $row) {
             $row['eligible_minutes'] = $row['booked_minutes'] + $row['available_minutes'];
-            $row['free_minutes'] = $row['available_minutes'];
             $row['occupancy_percent'] = $row['eligible_minutes'] === 0
                 ? null
                 : round(100 * $row['booked_minutes'] / $row['eligible_minutes'], 2);
