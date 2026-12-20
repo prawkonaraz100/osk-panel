@@ -122,6 +122,7 @@ final class CalendarScheduleNotificationProjector
                 'user_id' => $recipient->user_id,
                 'audience_kind' => 'direct_membership',
                 'type' => self::TYPE,
+                'read_at' => null,
                 'payload' => json_encode([
                     'message' => $this->message($kind),
                     'training_session_id' => $trainingSessionId,
