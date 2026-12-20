@@ -5754,7 +5754,7 @@ test('calendar resource utilization compares instructor and vehicle recorded-slo
       data: {
         instructor_id: fixture.instructor.id,
         vehicle_id: fixture.vehicle.id,
-        location_id: fixture.location.id,
+        location_id: locationId,
         starts_at: start,
         ends_at: end,
       },
