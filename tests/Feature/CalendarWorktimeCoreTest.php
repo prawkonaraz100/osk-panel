@@ -16,6 +16,7 @@ final class CalendarWorktimeCoreTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+        FoundationSchema::ensureCalendarWorktimeMigrated();
         config(['calendar_worktime.enabled' => true]);
     }
 
