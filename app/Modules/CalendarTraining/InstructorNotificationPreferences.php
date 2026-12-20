@@ -14,7 +14,7 @@ final class InstructorNotificationPreferences
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
-    /** @return array{booked:bool,cancelled:bool,reminder:bool} */
+    /** @return array{booked:bool,cancelled:bool,reminder:bool,schedule_changed:bool} */
     public function current(string $sessionId): array
     {
         $actor = $this->authorizer->activeMembershipForSession($sessionId);
@@ -23,8 +23,8 @@ final class InstructorNotificationPreferences
     }
 
     /**
-     * @param  array{booked:bool,cancelled:bool,reminder:bool}  $values
-     * @return array{booked:bool,cancelled:bool,reminder:bool}
+     * @param  array{booked:bool,cancelled:bool,reminder:bool,schedule_changed:bool}  $values
+     * @return array{booked:bool,cancelled:bool,reminder:bool,schedule_changed:bool}
      */
     public function update(string $sessionId, array $values, string $requestId): array
     {
@@ -63,7 +63,7 @@ final class InstructorNotificationPreferences
         });
     }
 
-    /** @return array{booked:bool,cancelled:bool,reminder:bool} */
+    /** @return array{booked:bool,cancelled:bool,reminder:bool,schedule_changed:bool} */
     public function forMembership(string $organizationId, string $membershipId): array
     {
         $raw = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
@@ -74,6 +74,7 @@ final class InstructorNotificationPreferences
             'booked' => ($stored['booked'] ?? true) === true,
             'cancelled' => ($stored['cancelled'] ?? true) === true,
             'reminder' => ($stored['reminder'] ?? true) === true,
+            'schedule_changed' => ($stored['schedule_changed'] ?? false) === true,
         ];
     }
 
@@ -83,6 +84,7 @@ final class InstructorNotificationPreferences
             'learner_booking.booked' => 'booked',
             'learner_booking.cancelled' => 'cancelled',
             'learner_booking.reminder' => 'reminder',
+            CalendarScheduleNotificationProjector::TYPE => 'schedule_changed',
             default => null,
         };
 

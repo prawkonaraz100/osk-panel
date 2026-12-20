@@ -2,6 +2,8 @@
 
 namespace App\Modules\AuditNotification;
 
+use App\Modules\CalendarTraining\CalendarScheduleNotificationFeatureAccess;
+use App\Modules\CalendarTraining\CalendarScheduleNotificationProjector;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
 use App\Modules\CalendarTraining\LearnerBookingNotificationProjector;
 use App\Modules\IdentityTenant\TenantAuthorizer;
@@ -16,6 +18,7 @@ final class ActivityNotificationService
     public function __construct(
         private readonly TenantAuthorizer $tenantAuthorizer,
         private readonly LearnerBookingFeatureAccess $bookingAccess,
+        private readonly CalendarScheduleNotificationFeatureAccess $calendarScheduleNotifications,
     ) {}
 
     /**
@@ -189,6 +192,10 @@ final class ActivityNotificationService
 
         if (! $this->bookingAccess->isEnabledForOrganization($membership['organization_id'])) {
             $query->whereNotIn('type', LearnerBookingNotificationProjector::TYPES);
+        }
+
+        if (! $this->calendarScheduleNotifications->isEnabledForOrganization($membership['organization_id'])) {
+            $query->where('type', '!=', CalendarScheduleNotificationProjector::TYPE);
         }
 
         if (! $this->canReadFinanceReminders($sessionId, $membership['organization_id'])) {

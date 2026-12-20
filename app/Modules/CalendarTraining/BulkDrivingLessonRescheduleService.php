@@ -35,6 +35,7 @@ final class BulkDrivingLessonRescheduleService
                     ],
                     $requestId,
                     '"v'.$update['version'].'"',
+                    true,
                 );
                 $updated['starts_at'] = CarbonImmutable::parse((string) $updated['starts_at'])->utc()->toIso8601String();
                 $updated['ends_at'] = CarbonImmutable::parse((string) $updated['ends_at'])->utc()->toIso8601String();

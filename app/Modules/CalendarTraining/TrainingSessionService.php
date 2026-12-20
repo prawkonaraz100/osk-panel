@@ -14,6 +14,7 @@ final class TrainingSessionService
         private readonly TrainingSessionScopeAuthorizer $scopeAuthorizer,
         private readonly ScheduleClaimService $claims,
         private readonly AtomicAuditOutbox $auditOutbox,
+        private readonly CalendarScheduleNotificationProjector $scheduleNotifications,
     ) {}
 
     /** @return list<array<string,mixed>> */
@@ -371,6 +372,7 @@ final class TrainingSessionService
         array $input,
         string $requestId,
         ?string $expectedTag,
+        bool $notifyScheduleChange = false,
     ): array {
         $snapshot = $this->scopeAuthorizer->membership($sessionId);
         $locator = DB::table('training_sessions')
@@ -381,7 +383,7 @@ final class TrainingSessionService
             throw ResourceDomainException::notFound();
         }
 
-        return DB::transaction(function () use ($sessionId, $snapshot, $locator, $trainingSessionId, $input, $requestId, $expectedTag): array {
+        return DB::transaction(function () use ($sessionId, $snapshot, $locator, $trainingSessionId, $input, $requestId, $expectedTag, $notifyScheduleChange): array {
             $course = $this->lockedCourse($snapshot['organization_id'], (string) $locator->course_enrollment_id);
             $row = $this->lockedSession($snapshot['organization_id'], $trainingSessionId);
             $actor = $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.edit', $trainingSessionId);
@@ -474,7 +476,7 @@ final class TrainingSessionService
                 $customMeetingPlace,
             );
 
-            $this->auditOutbox->recordOrganizationEvent(
+            $event = $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'],
                 $actor['id'],
                 $actor['user_id'],
@@ -486,7 +488,20 @@ final class TrainingSessionService
                 ['fields' => $changed, 'state' => 'planned'],
             );
 
-            return $this->present(DB::table('training_sessions')->where('id', $trainingSessionId)->firstOrFail());
+            $updatedRow = DB::table('training_sessions')->where('id', $trainingSessionId)->firstOrFail();
+            if ($notifyScheduleChange) {
+                $this->scheduleNotifications->project(
+                    $actor['organization_id'],
+                    $event['domain_event_id'],
+                    $requestId,
+                    $trainingSessionId,
+                    $row,
+                    $updatedRow,
+                    $changed,
+                );
+            }
+
+            return $this->present($updatedRow);
         });
     }
 
@@ -771,8 +786,13 @@ final class TrainingSessionService
     }
 
     /** @return array<string,mixed> */
-    public function cancel(string $sessionId, string $trainingSessionId, string $reason, string $requestId): array
-    {
+    public function cancel(
+        string $sessionId,
+        string $trainingSessionId,
+        string $reason,
+        string $requestId,
+        bool $notifyScheduleChange = false,
+    ): array {
         $reason = trim($reason);
         if ($reason === '') {
             throw ResourceDomainException::rule('Cancellation reason is required.');
@@ -787,7 +807,7 @@ final class TrainingSessionService
             throw ResourceDomainException::notFound();
         }
 
-        return DB::transaction(function () use ($sessionId, $snapshot, $locator, $trainingSessionId, $reason, $requestId): array {
+        return DB::transaction(function () use ($sessionId, $snapshot, $locator, $trainingSessionId, $reason, $requestId, $notifyScheduleChange): array {
             $this->lockedCourse($snapshot['organization_id'], (string) $locator->course_enrollment_id);
             $row = $this->lockedSession($snapshot['organization_id'], $trainingSessionId);
             $actor = $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.cancel', $trainingSessionId);
@@ -815,7 +835,7 @@ final class TrainingSessionService
                 'updated_at' => $now,
             ]);
 
-            $this->auditOutbox->recordOrganizationEvent(
+            $event = $this->auditOutbox->recordOrganizationEvent(
                 $actor['organization_id'],
                 $actor['id'],
                 $actor['user_id'],
@@ -828,7 +848,20 @@ final class TrainingSessionService
                 $reason,
             );
 
-            return $this->present(DB::table('training_sessions')->where('id', $trainingSessionId)->firstOrFail());
+            $updatedRow = DB::table('training_sessions')->where('id', $trainingSessionId)->firstOrFail();
+            if ($notifyScheduleChange) {
+                $this->scheduleNotifications->project(
+                    $actor['organization_id'],
+                    $event['domain_event_id'],
+                    $requestId,
+                    $trainingSessionId,
+                    $row,
+                    $updatedRow,
+                    ['status'],
+                );
+            }
+
+            return $this->present($updatedRow);
         });
     }
 

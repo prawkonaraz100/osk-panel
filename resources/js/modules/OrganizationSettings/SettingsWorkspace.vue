@@ -53,7 +53,7 @@ type SettingsForm = {
   phone: string
 }
 
-type NotificationPreferences = { booked: boolean; cancelled: boolean; reminder: boolean }
+type NotificationPreferences = { booked: boolean; cancelled: boolean; reminder: boolean; schedule_changed: boolean }
 const notificationPreferences = ref<NotificationPreferences | null>(null)
 const preferenceError = ref('')
 const preferenceSaving = ref(false)
@@ -487,6 +487,17 @@ onMounted(loadNotificationPreferences)
               v-model="notificationPreferences.reminder"
               type="checkbox"
             > Przypomnienia</label>
+            <label>
+              <input
+                v-model="notificationPreferences.schedule_changed"
+                type="checkbox"
+                data-testid="calendar-schedule-notification-preference"
+              >
+              Zmiany terminów, przypisań i odwołań jazd (tylko w aplikacji)
+            </label>
+            <p class="settings-help">
+              Preferencja jest domyślnie wyłączona; powiadomienia wymagają też włączenia globalnego przełącznika systemowego.
+            </p>
           </fieldset>
           <p
             v-if="preferenceError"

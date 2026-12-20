@@ -200,11 +200,13 @@ final class DashboardNotificationCoreTest extends TestCase
     {
         $actor = FoundationSchema::actor();
         $notice = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.booking'), null, 'learner_booking.booked');
+        $scheduleNotice = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.schedule'), null, 'calendar.schedule_changed');
         $ordinary = $this->notification($actor, $this->sourceEvent($actor['organization_id'], 'notice.ordinary'), null);
         $this->withSession(['auth_session_id' => $actor['session_id']]);
 
         foreach ([false, true] as $globalEnabled) {
             config(['learner_booking.enabled' => $globalEnabled]);
+            config(['calendar_schedule_notifications.enabled' => false]);
             DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
                 ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => $globalEnabled === false]], JSON_THROW_ON_ERROR)]);
             $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 1)
@@ -217,11 +219,17 @@ final class DashboardNotificationCoreTest extends TestCase
         DB::table('organization_settings')->where('organization_id', $actor['organization_id'])
             ->update(['preferences' => json_encode(['learner_booking' => ['enabled' => true]], JSON_THROW_ON_ERROR)]);
         $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 2);
+        config(['calendar_schedule_notifications.enabled' => true]);
+        $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 3)
+            ->assertJsonFragment(['id' => $scheduleNotice]);
         $this->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson("/api/v1/notifications/{$notice}/read")->assertOk();
         $this->assertNotNull(DB::table('notifications')->where('id', $notice)->value('read_at'));
         config(['learner_booking.enabled' => false]);
         $this->postJson("/api/v1/notifications/{$notice}/read")->assertNotFound()->assertJsonMissingPath('payload');
+        config(['calendar_schedule_notifications.enabled' => false]);
+        $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->postJson("/api/v1/notifications/{$scheduleNotice}/read")->assertNotFound();
     }
 
     public function test_instructor_preferences_are_independent_per_membership_and_notice_type(): void
@@ -231,11 +239,12 @@ final class DashboardNotificationCoreTest extends TestCase
         $foreign = FoundationSchema::actor();
         $preferences = app(InstructorNotificationPreferences::class);
         $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
+        $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'calendar.schedule_changed'));
 
         DB::table('organization_settings')->where('organization_id', $actor['organization_id'])->update([
             'preferences' => json_encode([
                 'instructor_notifications' => [
-                    $actor['membership_id'] => ['booked' => false, 'reminder' => false],
+                    $actor['membership_id'] => ['booked' => false, 'reminder' => false, 'schedule_changed' => true],
                 ],
             ], JSON_THROW_ON_ERROR),
         ]);
@@ -243,6 +252,9 @@ final class DashboardNotificationCoreTest extends TestCase
         $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.booked'));
         $this->assertFalse($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.reminder'));
         $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'learner_booking.cancelled'));
+        $this->assertTrue($preferences->allows($actor['organization_id'], $actor['membership_id'], 'calendar.schedule_changed'));
+        $this->assertFalse($preferences->allows($actor['organization_id'], $other, 'calendar.schedule_changed'));
+        $this->assertFalse($preferences->allows($foreign['organization_id'], $foreign['membership_id'], 'calendar.schedule_changed'));
         $this->assertTrue($preferences->allows($actor['organization_id'], $other, 'learner_booking.booked'));
         $this->assertTrue($preferences->allows($foreign['organization_id'], $foreign['membership_id'], 'learner_booking.booked'));
     }
@@ -253,14 +265,16 @@ final class DashboardNotificationCoreTest extends TestCase
         $other = FoundationSchema::actor();
         $this->withSession(['auth_session_id' => $actor['session_id']]);
         $this->getJson('/api/v1/notifications/preferences')->assertOk()
-            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
-        $values = ['booked' => false, 'cancelled' => true, 'reminder' => false];
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true, 'schedule_changed' => false]);
+        $values = ['booked' => false, 'cancelled' => true, 'reminder' => false, 'schedule_changed' => true];
         $this->putJson('/api/v1/notifications/preferences', [...$values, 'membership_id' => $other['membership_id']])->assertUnprocessable();
         $this->putJson('/api/v1/notifications/preferences', $values)->assertOk()->assertExactJson($values);
         $this->getJson('/api/v1/notifications/preferences')->assertOk()->assertExactJson($values);
+        $this->putJson('/api/v1/notifications/preferences', ['booked' => true, 'cancelled' => true, 'reminder' => true])
+            ->assertOk()->assertJsonPath('schedule_changed', true);
         $this->withSession(['auth_session_id' => $other['session_id']])
             ->getJson('/api/v1/notifications/preferences')->assertOk()
-            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true]);
+            ->assertExactJson(['booked' => true, 'cancelled' => true, 'reminder' => true, 'schedule_changed' => false]);
     }
 
     private function sourceEvent(string $organizationId, string $eventType): string

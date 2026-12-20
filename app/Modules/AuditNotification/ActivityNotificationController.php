@@ -24,6 +24,8 @@ final class ActivityNotificationController
 
     public function preferencesUpdate(Request $request, InstructorNotificationPreferences $preferences): JsonResponse
     {
+        $sessionId = $this->sessionId($request);
+        $current = $preferences->current($sessionId);
         $values = [];
         foreach (['booked', 'cancelled', 'reminder'] as $key) {
             $value = $request->input($key);
@@ -32,11 +34,18 @@ final class ActivityNotificationController
             }
             $values[$key] = $value;
         }
+
+        $scheduleChanged = $request->input('schedule_changed', $current['schedule_changed']);
+        if (! is_bool($scheduleChanged)) {
+            throw ValidationException::withMessages(['schedule_changed' => ['A boolean value is required.']]);
+        }
+        $values['schedule_changed'] = $scheduleChanged;
+
         if (array_diff(array_keys($request->all()), array_keys($values)) !== []) {
             throw ValidationException::withMessages(['preferences' => ['Unknown preference field.']]);
         }
 
-        return response()->json($preferences->update($this->sessionId($request), $values, (string) Str::uuid7()));
+        return response()->json($preferences->update($sessionId, $values, (string) Str::uuid7()));
     }
 
     public function activityList(Request $request): JsonResponse

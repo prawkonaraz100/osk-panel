@@ -799,7 +799,8 @@ instructor_absence_resolution_plan:
     moved_lessons: existing_training_sessions_edit_target_scope
     new_permissions_or_grants: false
   automatic_rescheduling: false
-  notifications: false
+  notifications: in_app_instructor_schedule_change_opt_in_only
+  external_notifications: false
   acceptance: chromium_instructor_absence_resolution_plan_and_postgresql_atomic_rollback
   a17_timezone_regression:
     browser_timezone: Pacific/Auckland
@@ -914,7 +915,8 @@ bulk_driving_lesson_reschedule:
     idempotency_key: required
     maximum_batch: 20
   conflict_behavior: rollback_entire_batch_and_prompt_operator_to_refresh
-  automatic_notifications: false
+  in_app_instructor_schedule_change_notifications: global_and_membership_opt_in
+  external_notifications: false
   automatic_cancellation: false
   a17_timezone_regression:
     browser_timezone: Pacific/Auckland
@@ -1125,3 +1127,21 @@ mobile_dispatch_resource_focus:
     visible_focus: true
     active_state_not_color_only: true
   no_provider_or_activation_side_effects: true
+
+instructor_schedule_change_notifications_own_product:
+  confidence: OWN_PRODUCT_DECISION
+  source: existing_office_managed_training_session_update_and_cancel_commands
+  scope: planned_practical_lessons_only
+  notify_on: [start_or_end_change, duration_change, instructor_assignment_or_reassignment, instructor_unassignment, vehicle_change, location_change, cancellation]
+  do_not_notify_on: [lesson_creation, theory_sessions, attendance, completion, display_name_only_change, custom_meeting_place_only_change, learner_booking_formalization]
+  recipients: active_linked_instructor_memberships_for_old_and_new_instructors
+  delivery: in_app_only
+  global_kill_switch: { env: CALENDAR_SCHEDULE_NOTIFICATIONS_ENABLED, default: false }
+  membership_opt_in: { preference: instructor_notifications.schedule_changed, default: false }
+  payload: [message, training_session_id, starts_at, ends_at, change_kind]
+  excluded_payload: [student_id, course_enrollment_id, cancellation_reason, notes]
+  transaction: same_business_transaction_as_training_session_and_audit_event
+  idempotency: unique_source_event_and_recipient
+  external_channels: { sms: false, email: false, push: false, paid_providers: false }
+  learner_booking_notifications: existing_flow_unchanged
+  acceptance: CalendarScheduleNotificationCoreTest_and_DashboardNotificationCoreTest
