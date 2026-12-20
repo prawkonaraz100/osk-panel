@@ -86,17 +86,10 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await page.request.get('/api/v1/sales/privacy-policy')).status()).toBe(403)
   expect((await page.request.get('/api/v1/sales/archived-leads')).status()).toBe(403)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
-  // The fixture changes organization grants outside the authenticated HTTP request.
-  // Start a fresh authenticated session so the browser cannot retain the pre-grant
-  // authorization snapshot from the deliberate default-deny checks above.
-  await page.context().clearCookies()
-  await page.goto('/login')
-  await page.getByLabel('Login lub e-mail').fill(owner.email)
-  await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
-  const refreshedLogin = responseFor(page, '/api/v1/auth/login', 'POST')
-  await page.getByRole('button', { name: 'Zaloguj się' }).click()
-  expect((await refreshedLogin).status()).toBe(200)
-  await page.goto('/sprzedaz')
+  // The fixture changes grants in the isolated database. Reload the existing
+  // authenticated page so the server-rendered permission snapshot is recomputed
+  // from the same durable session and the newly granted organization scopes.
+  await page.reload()
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
   const categoryResponse = await page.request.get('/api/v1/driving-categories')
   expect(categoryResponse.status()).toBe(200)
