@@ -116,14 +116,13 @@ final class CalendarResourceUtilizationService
 
     public function canView(string $sessionId): bool
     {
+        $visibility = $this->scopeAuthorizer->visibility($sessionId);
         try {
-            $membership = $this->scopeAuthorizer->membership($sessionId);
             $this->tenantAuthorizer->requireOrganizationPermission(
                 $sessionId,
-                $membership['organization_id'],
+                $visibility['membership']['organization_id'],
                 'calendar.resource_utilization.view',
             );
-            $this->scopeAuthorizer->visibility($sessionId);
 
             return true;
         } catch (AuthorizationException) {
