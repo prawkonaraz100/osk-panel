@@ -350,6 +350,7 @@ Route::view('/kursanci/{studentId}', 'app');
 Route::view('/lokalizacje', 'app');
 Route::view('/pracownicy', 'app');
 Route::view('/pracownicy/{staffId}', 'app');
+Route::view('/czas-pracy', 'app');
 Route::view('/pojazdy', 'app');
 Route::view('/pojazdy/{vehicleId}', 'app');
 Route::view('/kalendarz', 'app');
