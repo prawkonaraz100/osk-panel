@@ -158,14 +158,17 @@ final class ResourceReferenceCatalogSeeder extends Seeder
             ]);
 
             foreach (self::AUDIT_ACTIONS as $action) {
+                $validatorCode = str_starts_with($action, 'worktime.entry.')
+                    ? 'worktime.lifecycle.v1'
+                    : 'resources.lifecycle.v1';
                 DB::table('audit_action_policy_revisions')->insertOrIgnore([
                     'action' => $action,
                     'policy_version' => 1,
-                    'payload_validator_code' => 'resources.lifecycle.v1',
+                    'payload_validator_code' => $validatorCode,
                     'before_payload_requirement' => 'required',
                     'after_payload_requirement' => 'required',
                     'reason_requirement' => 'optional',
-                    'policy_hash' => hash('sha256', $action.'|1|resources.lifecycle.v1'),
+                    'policy_hash' => hash('sha256', $action.'|1|'.$validatorCode),
                     'created_at' => now(),
                 ]);
                 DB::table('audit_action_policy_currents')->updateOrInsert(
