@@ -36,7 +36,8 @@ final class CalendarResourceUtilizationService
             throw new InvalidArgumentException('Resource utilization date range must be ordered valid OSK-local dates.');
         }
 
-        if ($startLocal->diffInDays($endLocal) > 30) {
+        $dateSpanDays = CarbonImmutable::parse($from, 'UTC')->diffInDays(CarbonImmutable::parse($to, 'UTC'));
+        if ($dateSpanDays > 30) {
             throw new InvalidArgumentException('Resource utilization date range cannot exceed 31 inclusive local dates.');
         }
 
@@ -78,7 +79,7 @@ final class CalendarResourceUtilizationService
 
             if (($resourceType === 'all' || $resourceType === 'instructor') && is_string($slot['instructor_id']) && $slot['instructor_id'] !== '') {
                 $id = $slot['instructor_id'];
-                $this->addSlot($instructors, $id, $instructorLabels[$id] ?? 'Nieznany instruktor', $slotStart, $slotEnd, $startUtc, $endExclusiveUtc, $startLocal, $endLocal, $timezone, $booked);
+                $this->addSlot($instructors, $id, $instructorLabels[$id] ?? 'Nieznany instruktor', $slotStart, $slotEnd, $startUtc, $endExclusiveUtc, $startLocal, $endLocal, $booked);
             }
             if (($resourceType === 'all' || $resourceType === 'vehicle') && is_string($slot['vehicle_id']) && $slot['vehicle_id'] !== '') {
                 $id = $slot['vehicle_id'];
@@ -91,7 +92,7 @@ final class CalendarResourceUtilizationService
 
         return [
             'timezone' => $timezone,
-            'period' => ['from' => $from, 'to' => $to, 'inclusive_days' => $startLocal->diffInDays($endLocal) + 1],
+            'period' => ['from' => $from, 'to' => $to, 'inclusive_days' => $dateSpanDays + 1],
             'source' => 'availability_slots',
             'metric_label' => 'Obłożenie zapisanych okien dostępności',
             'limitation' => 'Wynik obejmuje wyłącznie zapisane okna dostępności w statusie dostępne lub zarezerwowane. Nie mierzy całego czasu pracy personelu ani pełnej pojemności floty.',
@@ -151,7 +152,6 @@ final class CalendarResourceUtilizationService
         CarbonImmutable $rangeEnd,
         CarbonImmutable $startLocal,
         CarbonImmutable $endLocal,
-        string $timezone,
         bool $booked,
     ): void {
         $clippedStart = $slotStart->greaterThan($rangeStart) ? $slotStart : $rangeStart;
