@@ -24,8 +24,8 @@ final class CalendarWorktimeCoreTest extends TestCase
     {
         $actor = $this->worktimeActor();
         $service = app(WorkTimeEntryService::class);
-        $start = now()->subHours(4);
-        $end = now()->subHours(2);
+        $start = now()->subHours(4)->startOfMinute();
+        $end = now()->subHours(2)->startOfMinute();
         $entry = $service->create($actor['session_id'], [
             'staff_profile_id' => $actor['staff_id'],
             'starts_at' => $start->toIso8601String(),
@@ -37,7 +37,6 @@ final class CalendarWorktimeCoreTest extends TestCase
         $this->assertSame(20, $entry['break_minutes']);
         $this->assertSame(100, $entry['net_minutes']);
 
-        $range = ['from' => now()->subDays(2)->toIso8601String(), 'to' => now()->addDay()->toIso8601String()];
         $result = $service->index($actor['session_id'], date('Y-m-d', strtotime('-2 days')), date('Y-m-d', strtotime('+1 day')));
         $this->assertSame(100, $result['summary']['net_minutes']);
         $this->assertSame(1, count(array_filter($result['data'], static fn (array $row): bool => $row['status'] === 'recorded')));
@@ -47,17 +46,17 @@ final class CalendarWorktimeCoreTest extends TestCase
     public function test_correction_requires_expected_version_and_void_is_terminal_with_append_only_audit_history(): void
     {
         $actor = $this->worktimeActor();
-        $service = app(CalendarWorktimeService::class);
+        $service = app(WorkTimeEntryService::class);
         $entry = $service->create($actor['session_id'], [
             'staff_profile_id' => $actor['staff_id'],
-            'starts_at' => now()->subHours(3)->toIso8601String(),
-            'ends_at' => now()->subHours(1)->toIso8601String(),
+            'starts_at' => now()->subHours(3)->startOfMinute()->toIso8601String(),
+            'ends_at' => now()->subHours(1)->startOfMinute()->toIso8601String(),
             'break_minutes' => 10,
         ], (string) Str::uuid7());
 
         $corrected = $service->update($actor['session_id'], $entry['id'], 1, [
-            'starts_at' => now()->subHours(4)->toIso8601String(),
-            'ends_at' => now()->subHours(2)->toIso8601String(),
+            'starts_at' => now()->subHours(4)->startOfMinute()->toIso8601String(),
+            'ends_at' => now()->subHours(2)->startOfMinute()->toIso8601String(),
             'break_minutes' => 15,
         ], (string) Str::uuid7(), 'source_document');
         $this->assertSame(2, $corrected['version']);
@@ -112,7 +111,7 @@ final class CalendarWorktimeCoreTest extends TestCase
     public function test_per_organization_switch_is_default_off_and_requires_explicit_settings_permission(): void
     {
         $actor = FoundationSchema::actor();
-        $this->assertFalse(app(\App\Modules\CalendarTraining\CalendarWorktimeFeatureAccess::class)
+        $this->assertFalse(app(\App\Modules\CalendarTraining\WorkTimeEntryFeatureAccess::class)
             ->isEnabledForOrganization($actor['organization_id']));
         FoundationSchema::grant($actor['membership_id'], 'organization.settings.manage', ['organization']);
         $settings = app(CalendarWorktimeSettingsService::class);
