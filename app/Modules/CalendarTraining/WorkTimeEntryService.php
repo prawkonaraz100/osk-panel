@@ -53,12 +53,14 @@ final class WorkTimeEntryService
         }
         $rows = DB::table('audit_logs')->where('organization_id', $context['organization_id'])
             ->where('entity_type', 'work_time_entry')->where('entity_id', $entryId)
-            ->orderBy('created_at')->orderBy('id')->get();
+            ->orderBy('created_at')->orderBy('id')->get([
+                'action', 'before_redacted_json', 'after_redacted_json', 'reason', 'created_at',
+            ]);
 
         return ['history' => $rows->map(static fn (object $row): array => [
             'action' => (string) $row->action,
-            'before' => $row->before_payload === null ? null : json_decode((string) $row->before_payload, true),
-            'after' => $row->after_payload === null ? null : json_decode((string) $row->after_payload, true),
+            'before' => $row->before_redacted_json === null ? null : json_decode((string) $row->before_redacted_json, true),
+            'after' => $row->after_redacted_json === null ? null : json_decode((string) $row->after_redacted_json, true),
             'reason_code' => $row->reason === null ? null : (string) $row->reason,
             'created_at' => CarbonImmutable::parse((string) $row->created_at)->utc()->toIso8601String(),
         ])->all()];
@@ -388,6 +390,7 @@ final class WorkTimeEntryService
             ->orderBy('l.staff_profile_id')
             ->pluck('l.staff_profile_id')
             ->map(static fn ($id): string => (string) $id)
+            ->values()
             ->all();
 
         return ['organization_id' => $organizationId, 'scope' => 'own', 'staff_profile_ids' => $staffIds];
@@ -444,6 +447,7 @@ final class WorkTimeEntryService
         ];
     }
 
+    /** @return array{id:string,staff_profile_id:string,staff_name:string,starts_at:string,ends_at:string,break_minutes:int,elapsed_minutes:int,net_minutes:int,status:string,version:int,created_at:string,updated_at:string,voided_at:?string} */
     private function presentById(string $organizationId, string $entryId): array
     {
         $row = DB::table('work_time_entries as e')
