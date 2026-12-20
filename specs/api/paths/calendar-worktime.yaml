@@ -4,7 +4,8 @@ paths:
       tags: [Calendar]
       operationId: calendarWorktimeAccess
       x-requirement-id: calendar.worktime.access
-      x-permission: authenticated_membership
+      x-permission: worktime.view.organization
+      x-permission-alternatives: [worktime.view.own]
       responses:
         '200': { description: Effective feature and own/organization work-time visibility }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
@@ -13,7 +14,8 @@ paths:
       tags: [Calendar]
       operationId: calendarWorktimeList
       x-requirement-id: calendar.worktime.list
-      x-permission: worktime.view.own or worktime.view.organization
+      x-permission: worktime.view.organization
+      x-permission-alternatives: [worktime.view.own]
       parameters:
         - name: from
           in: query
