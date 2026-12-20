@@ -9,6 +9,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -55,6 +56,33 @@ final class UploadAssetRuntimeTest extends TestCase
         }
 
         parent::tearDown();
+    }
+
+    public function test_uploads_namespace_exposes_only_purpose_bound_write_endpoints(): void
+    {
+        $routes = collect(Route::getRoutes()->getRoutes())
+            ->filter(static fn ($route): bool => str_starts_with($route->uri(), 'api/v1/uploads'))
+            ->map(static fn ($route): array => [
+                'uri' => $route->uri(),
+                'methods' => $route->methods(),
+                'action' => $route->getActionName(),
+            ])
+            ->sortBy('uri')
+            ->values()
+            ->all();
+
+        $this->assertSame([
+            [
+                'uri' => 'api/v1/uploads/{uploadId}/complete',
+                'methods' => ['POST'],
+                'action' => \\App\\Modules\\UploadsAssets\\UploadAssetController::class.'@complete',
+            ],
+            [
+                'uri' => 'api/v1/uploads/presign',
+                'methods' => ['POST'],
+                'action' => \\App\\Modules\\UploadsAssets\\UploadAssetController::class.'@presign',
+            ],
+        ], $routes);
     }
 
     public function test_staff_photo_upload_is_purpose_bound_hash_verified_and_immutable_after_completion(): void
