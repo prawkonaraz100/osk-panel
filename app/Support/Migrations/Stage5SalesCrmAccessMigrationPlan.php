@@ -77,7 +77,7 @@ final class Stage5SalesCrmAccessMigrationPlan
         $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path(self::ROOT)));
         foreach ($iterator as $item) {
             if ($item->isFile() && $item->getExtension() === 'php') {
-                $actual[] = str_replace('\\\\', '/', substr($item->getPathname(), strlen(base_path()) + 1));
+                $actual[] = str_replace('\\', '/', substr($item->getPathname(), strlen(base_path()) + 1));
             }
         }
         sort($registered, SORT_STRING);
