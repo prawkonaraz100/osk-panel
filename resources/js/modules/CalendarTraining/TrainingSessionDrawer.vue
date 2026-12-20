@@ -95,7 +95,6 @@ async function offerWaitlistCandidate(candidate: typeof waitlistCandidates.value
       { method: 'POST', idempotent: true, body: JSON.stringify({ waitlist_entry_id: candidate.waitlist_entry_id }) },
     )
     notice.value = 'Oferta została zapisana i wygasa ' + dateTime(result.data.offer.expires_at) + '. Akceptacja wymaga osobnego potwierdzenia biura.'
-    waitlistCandidates.value = waitlistCandidates.value.filter(item => item.waitlist_entry_id !== candidate.waitlist_entry_id)
   } catch (caught) {
     waitlistError.value = caught instanceof ApiError ? caught.message : 'Nie udało się utworzyć oferty zwolnionej jazdy.'
   } finally {
