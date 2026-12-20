@@ -340,7 +340,7 @@ async function copyWeek(): Promise<void> {
             {{ index + 1 }}. {{ plan.source.name || 'Jazda praktyczna' }}
           </strong>
           <span>
-            Kursant: {{ studentLabel(plan.source.student_id) }} · Instruktor ID: {{ plan.source.instructor_id }} · Pojazd: {{ vehicleLabel(plan.source.vehicle_id) }}
+            Kursant: {{ studentLabel(plan.source.student_id) }} · Pojazd: {{ vehicleLabel(plan.source.vehicle_id) }}
           </span>
           <span>
             {{ localMinute(plan.starts_at, organizationTimezone).replace('T', ' ') }}–{{ localMinute(plan.ends_at, organizationTimezone).slice(11, 16) }}
