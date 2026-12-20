@@ -27,6 +27,7 @@ final class CalendarWorktimeController
             'staff_id' => ['sometimes', 'nullable', 'uuid'],
             'status' => ['sometimes', 'in:all,recorded,voided'],
         ]);
+
         return response()->json($this->worktime->index(
             $this->sessionId($request), $input['from'], $input['to'], $input['staff_id'] ?? null, $input['status'] ?? 'all',
         ))->header('Cache-Control', 'private, no-store');
@@ -118,6 +119,7 @@ final class CalendarWorktimeController
         if ($unknown !== []) {
             throw ValidationException::withMessages(['request' => ['Unknown fields: '.implode(', ', $unknown)]]);
         }
+
         return Validator::make($input, $rules)->validate();
     }
 
