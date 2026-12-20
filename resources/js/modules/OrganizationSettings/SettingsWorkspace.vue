@@ -800,7 +800,10 @@ onMounted(loadNotificationPreferences)
               <span>Sprzedaż</span>
               <h2>Dostęp do Sales CRM</h2>
             </div>
-            <span class="status-pill" :class="salesCrmAccess.enabled ? 'success' : 'muted'">
+            <span
+              class="status-pill"
+              :class="salesCrmAccess.enabled ? 'success' : 'muted'"
+            >
               {{ salesCrmAccess.enabled ? 'Dopuszczony' : 'Wyłączony' }}
             </span>
           </header>
