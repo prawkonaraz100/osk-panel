@@ -1908,7 +1908,10 @@ function handleError(caught: unknown): void {
       @close="availabilityOpen = false"
     />
 
-    <div class="calendar-layout" :class="{ 'calendar-layout--single': view === 'utilization' }">
+    <div
+      class="calendar-layout"
+      :class="{ 'calendar-layout--single': view === 'utilization' }"
+    >
       <aside
         v-if="view !== 'utilization'"
         class="calendar-sidebar"
@@ -2138,7 +2141,11 @@ function handleError(caught: unknown): void {
         data-testid="calendar-card"
       >
         <div class="calendar-toolbar">
-          <label v-if="view !== 'utilization'" class="calendar-student-filter">Kursant
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-student-filter"
+          >
+            Kursant
             <select
               v-model="studentFilter"
               data-testid="calendar-student-filter"
@@ -2153,7 +2160,11 @@ function handleError(caught: unknown): void {
               </option>
             </select>
           </label>
-          <label v-if="view !== 'utilization'" class="calendar-search">Szukaj kursanta / zasobu
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-search"
+          >
+            Szukaj kursanta / zasobu
             <input
               v-model="eventSearch"
               type="search"
@@ -2161,7 +2172,11 @@ function handleError(caught: unknown): void {
               data-testid="calendar-search"
             >
           </label>
-          <label v-if="view !== 'utilization'" class="calendar-status-filter">Status
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-status-filter"
+          >
+            Status
             <select
               v-model="statusFilter"
               data-testid="calendar-status-filter"
@@ -2169,7 +2184,10 @@ function handleError(caught: unknown): void {
               <option value="all">Wszystkie</option><option value="planned">Zaplanowane</option><option value="completed">Zakończone</option><option value="cancelled">Anulowane</option>
             </select>
           </label>
-          <div v-if="view !== 'utilization'" class="period-nav">
+          <div
+            v-if="view !== 'utilization'"
+            class="period-nav"
+          >
             <button
               type="button"
               aria-label="Poprzedni okres"
