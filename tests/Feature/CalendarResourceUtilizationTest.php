@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\ResourcesCore\VehicleService;
 use App\Modules\StudentsCourses\StudentService;
