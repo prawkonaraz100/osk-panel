@@ -1272,6 +1272,15 @@ function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): v
 }
 
 function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
+  const droppedSlot = event.target instanceof HTMLElement
+    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  if (droppedSlot) {
+    const time = droppedSlot.dataset.time
+    if (!droppedSlot.disabled && time) dropWeekTimelineLesson(event, date, time)
+    return
+  }
+
   const canvas = event.currentTarget
   if (!(canvas instanceof HTMLElement)) return
 
