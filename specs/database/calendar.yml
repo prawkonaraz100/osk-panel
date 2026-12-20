@@ -2495,7 +2495,7 @@ nonblockers_and_deferred_decisions:
   resource_filter_selection_persistence: UI_preference
   competitor_important_date_exact_rendering: UNOBSERVABLE_NONBLOCKING
   main_calendar_warning_indicator_exact_semantics: UNOBSERVABLE_NONBLOCKING
-  employee_work_time_tracking_UI: separate_later_capability
+  employee_work_time_tracking: implemented_operational_scope_docs_operational_work_time_tracking
   exact_HTTP_If_Match_required_marker_and_error_codes: Stage5_acceptance_contract_sync
 
 migration_design_status:
