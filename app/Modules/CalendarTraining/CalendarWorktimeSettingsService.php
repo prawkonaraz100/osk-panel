@@ -20,6 +20,9 @@ final class CalendarWorktimeSettingsService
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $this->authorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'organization.view');
         $settings = DB::table('organization_settings')->where('organization_id', $membership['organization_id'])->first();
+        if ($settings === null) {
+            throw ResourceDomainException::conflict('Organization settings are unavailable.');
+        }
         $preferences = json_decode((string) ($settings->preferences ?? '{}'), true);
         $enabled = is_array($preferences) && ($preferences['calendar_worktime']['enabled'] ?? false) === true;
         $global = config('calendar_worktime.enabled', false) === true;
@@ -32,7 +35,7 @@ final class CalendarWorktimeSettingsService
         ];
     }
 
-    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,version:int} */
+    /** @return array{enabled:bool,effective_enabled:bool,global_enabled:bool,can_manage:bool,version:int} */
     public function update(string $sessionId, bool $enabled, int $expectedVersion, string $requestId): array
     {
         return DB::transaction(function () use ($sessionId, $enabled, $expectedVersion, $requestId): array {
