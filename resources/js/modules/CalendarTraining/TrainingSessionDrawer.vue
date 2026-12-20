@@ -254,15 +254,41 @@ onMounted(async () => { await refresh(); await loadWaitlistCandidates() })
           ×
         </button>
       </header>
-      <section v-if="!isTheory && session?.status === 'cancelled'" class="waitlist-vacancy" data-testid="cancelled-slot-waitlist">
+      <section
+        v-if="!isTheory && session?.status === 'cancelled'"
+        class="waitlist-vacancy"
+        data-testid="cancelled-slot-waitlist"
+      >
         <h3>Kandydaci z kolejki oczekujących</h3>
-        <p>Wybór otworzy istniejący edytor jazdy. Nic nie zostanie zapisane przed ręcznym potwierdzeniem biura.</p>
-        <p v-if="waitlistLoading" role="status">Sprawdzanie zgodności kursów i terminu…</p>
-        <p v-if="waitlistError" role="status">{{ waitlistError }}</p>
+        <p>
+          Wybór otworzy istniejący edytor jazdy. Nic nie zostanie zapisane przed ręcznym potwierdzeniem biura.
+        </p>
+        <p
+          v-if="waitlistLoading"
+          role="status"
+        >
+          Sprawdzanie zgodności kursów i terminu…
+        </p>
+        <p
+          v-if="waitlistError"
+          role="status"
+        >
+          {{ waitlistError }}
+        </p>
         <ul v-if="waitlistCandidates.length">
-          <li v-for="candidate in waitlistCandidates" :key="candidate.waitlist_entry_id">
+          <li
+            v-for="candidate in waitlistCandidates"
+            :key="candidate.waitlist_entry_id"
+          >
             <span>{{ candidate.position }}. {{ candidate.first_name }} {{ candidate.last_name }}</span>
-            <button type="button" class="secondary" :disabled="busy" @click="chooseWaitlistCandidate(candidate)">Wybierz i otwórz edytor</button>
+            <button
+              type="button"
+              class="secondary"
+              :disabled="busy"
+              @click="chooseWaitlistCandidate(candidate)"
+            >
+              Wybierz i otwórz edytor
+            </button>
           </li>
         </ul>
       </section>
