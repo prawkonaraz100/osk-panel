@@ -2633,7 +2633,7 @@ test('availability panel filters published slots against live resource claims fo
       data: {
         instructor_id: fixture.instructor.id,
         vehicle_id: fixture.vehicle.id,
-        location_id: locationId,
+        location_id: fixture.location.id,
         starts_at: start,
         ends_at: end,
       },
