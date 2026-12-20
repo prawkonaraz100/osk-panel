@@ -59,9 +59,9 @@ final class CalendarWorktimeSchemaTest extends TestCase
 
         try {
             $this->insertEntry($actor, $staff['id'], '2026-12-19T09:00:00+01:00', '2026-12-19T17:00:00+01:00', 15);
+            $this->fail('Overlapping active work-time intervals for the same staff member must be rejected.');
         } catch (QueryException $exception) {
             $this->assertSame('23P01', $exception->errorInfo[0] ?? null);
-            throw $exception;
         }
 
         // A different staff profile may have the same working interval.
