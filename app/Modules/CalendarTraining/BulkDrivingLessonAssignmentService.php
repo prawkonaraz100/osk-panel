@@ -61,6 +61,7 @@ final class BulkDrivingLessonAssignmentService
                     ],
                     $requestId,
                     '"v'.$assignment['version'].'"',
+                    true,
                 );
             }
 
