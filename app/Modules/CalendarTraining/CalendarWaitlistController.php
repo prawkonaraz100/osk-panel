@@ -46,10 +46,14 @@ final class CalendarWaitlistController
             ->join('students as s', static function ($join): void {
                 $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
             })
+            ->leftJoin('calendar_cancelled_lesson_offers as clo', static function ($join): void {
+                $join->on('clo.organization_id', '=', 'w.organization_id')->on('clo.waitlist_entry_id', '=', 'w.id')
+                    ->where('clo.status', '=', 'offered')->where('clo.expires_at', '>', now());
+            })
             ->where('w.organization_id', $membership['organization_id'])
             ->orderByRaw("CASE WHEN w.status = 'waiting' THEN 0 WHEN w.status = 'offered' THEN 1 ELSE 2 END")
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
-            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at']);
+            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
         $rows = $query->limit(250)->get();
 
         return response()->json(['data' => $rows, 'meta' => ['limit' => 250]]);

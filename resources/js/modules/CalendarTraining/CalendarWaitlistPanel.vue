@@ -15,6 +15,8 @@ type Entry = {
   position: number
   note: string | null
   assigned_slot_id: string | null
+  cancelled_lesson_offer_id: string | null
+  cancelled_lesson_offer_expires_at: string | null
 }
 type Slot = { id: string; starts_at: string; ends_at: string; version: number; instructor_id: string | null }
 
@@ -162,14 +164,35 @@ async function accept(entry: Entry): Promise<void> {
   saving.value = true
   error.value = ''
   try {
-    await api(`/api/v1/calendar/waitlist/${entry.id}/accept`, {
+    await api(entry.cancelled_lesson_offer_id
+      ? `/api/v1/calendar/waitlist/cancelled-lesson-offers/${entry.cancelled_lesson_offer_id}/accept`
+      : `/api/v1/calendar/waitlist/${entry.id}/accept`, {
       method: 'POST',
       idempotent: true,
     })
-    notice.value = 'Propozycja została zaakceptowana, a rezerwacja utworzona.'
+    notice.value = 'Propozycja została zaakceptowana, a jazda zaplanowana.'
     await loadEntries()
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.message : 'Nie udało się zaakceptować propozycji. Sprawdź dostępność i uprawnienia.'
+  } finally {
+    saving.value = false
+  }
+}
+
+
+async function rejectCancelledOffer(entry: Entry): Promise<void> {
+  if (!entry.cancelled_lesson_offer_id || saving.value || !window.confirm('Odrzucić ofertę zwolnionej jazdy?')) return
+  saving.value = true
+  error.value = ''
+  try {
+    await api(`/api/v1/calendar/waitlist/cancelled-lesson-offers/${entry.cancelled_lesson_offer_id}/reject`, {
+      method: 'POST',
+      idempotent: true,
+    })
+    notice.value = 'Oferta została odrzucona, a zgłoszenie zamknięte.'
+    await loadEntries()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się odrzucić oferty.'
   } finally {
     saving.value = false
   }
@@ -348,10 +371,13 @@ function statusLabel(status: Entry['status']): string {
             class="waitlist-status"
             :class="'status-' + entry.status"
           >
-            {{ statusLabel(entry.status) }}
+            {{ entry.cancelled_lesson_offer_id ? 'Oferta zwolnionej jazdy' : statusLabel(entry.status) }}
           </span>
           <small>
             {{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}
+          </small>
+          <small v-if="entry.cancelled_lesson_offer_expires_at">
+            Oferta wygasa: {{ formatDate(entry.cancelled_lesson_offer_expires_at) }}
           </small>
           <small v-if="entry.note">
             {{ entry.note }}
@@ -359,7 +385,7 @@ function statusLabel(status: Entry['status']): string {
         </div>
         <div class="waitlist-entry-actions">
           <button
-            v-if="entry.status === 'waiting'"
+            v-if="entry.status === 'waiting' && !entry.cancelled_lesson_offer_id"
             class="waitlist-button"
             type="button"
             :disabled="saving"
@@ -377,6 +403,24 @@ function statusLabel(status: Entry['status']): string {
             Znajdź termin
           </button>
           <button
+            v-if="entry.cancelled_lesson_offer_id"
+            class="waitlist-button primary"
+            type="button"
+            :disabled="saving"
+            @click="accept(entry)"
+          >
+            Akceptuj zwolnioną jazdę
+          </button>
+          <button
+            v-if="entry.cancelled_lesson_offer_id"
+            class="waitlist-button danger"
+            type="button"
+            :disabled="saving"
+            @click="rejectCancelledOffer(entry)"
+          >
+            Odrzuć ofertę
+          </button>
+          <button
             v-if="entry.status === 'offered'"
             class="waitlist-button primary"
             type="button"
@@ -386,7 +430,7 @@ function statusLabel(status: Entry['status']): string {
             Akceptuj i zarezerwuj
           </button>
           <button
-            v-if="['waiting', 'offered'].includes(entry.status)"
+            v-if="['waiting', 'offered'].includes(entry.status) && !entry.cancelled_lesson_offer_id"
             class="waitlist-button danger"
             type="button"
             :disabled="saving"
