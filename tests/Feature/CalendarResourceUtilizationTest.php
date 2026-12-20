@@ -1,15 +1,15 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Modules\\CalendarTraining\\AvailabilitySlotService;
-use App\\Modules\\ResourcesCore\\StaffService;
-use App\\Modules\\ResourcesCore\\VehicleService;
-use App\\Modules\\StudentsCourses\\StudentService;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
-use Tests\\Support\\FoundationSchema;
-use Tests\\TestCase;
+use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\ResourcesCore\StaffService;
+use App\Modules\ResourcesCore\VehicleService;
+use App\Modules\StudentsCourses\StudentService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\FoundationSchema;
+use Tests\TestCase;
 
 final class CalendarResourceUtilizationTest extends TestCase
 {
