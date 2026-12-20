@@ -7,6 +7,8 @@ return new class extends Migration
 {
     public function up(): void
     {
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS staff_profiles_org_id_worktime_uidx ON staff_profiles (organization_id, id)');
+        DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS organization_memberships_org_id_worktime_uidx ON organization_memberships (organization_id, id)');
         DB::statement(<<<'SQL'
             CREATE TABLE work_time_entries (
                 id uuid PRIMARY KEY,
