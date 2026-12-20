@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Modules\CalendarTraining\WorkTimeEntryService;
 use App\Modules\CalendarTraining\CalendarWorktimeSettingsService;
+use App\Modules\CalendarTraining\WorkTimeEntryFeatureAccess;
+use App\Modules\CalendarTraining\WorkTimeEntryService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -101,10 +102,10 @@ final class CalendarWorktimeCoreTest extends TestCase
 
         try {
             $service->create($actor['session_id'], [
-            'staff_profile_id' => $actor['staff_id'],
-            'starts_at' => $start->addHour()->toIso8601String(),
-            'ends_at' => $end->addHour()->toIso8601String(),
-            'break_minutes' => 0,
+                'staff_profile_id' => $actor['staff_id'],
+                'starts_at' => $start->addHour()->toIso8601String(),
+                'ends_at' => $end->addHour()->toIso8601String(),
+                'break_minutes' => 0,
             ], (string) Str::uuid7());
             $this->fail('Overlapping work-time intervals must conflict.');
         } catch (ResourceDomainException $exception) {
@@ -115,7 +116,7 @@ final class CalendarWorktimeCoreTest extends TestCase
     public function test_per_organization_switch_is_default_off_and_requires_explicit_settings_permission(): void
     {
         $actor = FoundationSchema::actor();
-        $this->assertFalse(app(\App\Modules\CalendarTraining\WorkTimeEntryFeatureAccess::class)
+        $this->assertFalse(app(WorkTimeEntryFeatureAccess::class)
             ->isEnabledForOrganization($actor['organization_id']));
         FoundationSchema::grant($actor['membership_id'], 'organization.settings.manage', ['organization']);
         $settings = app(CalendarWorktimeSettingsService::class);
