@@ -4,6 +4,7 @@ use App\Modules\AuditNotification\ActivityNotificationController;
 use App\Modules\CalendarTraining\AvailabilitySlotController;
 use App\Modules\CalendarTraining\CalendarDrivingLessonController;
 use App\Modules\CalendarTraining\CalendarEventController;
+use App\Modules\CalendarTraining\CalendarResourceUtilizationController;
 use App\Modules\CalendarTraining\CalendarSubscriptionFeedController;
 use App\Modules\CalendarTraining\CalendarWaitlistController;
 use App\Modules\CalendarTraining\CalendarWorktimeController;
