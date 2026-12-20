@@ -11,7 +11,7 @@ Kalendarz obsługuje kopiowanie pojedynczego dnia pojazdu, ale nie całego tygod
 3. Dla każdej jazdy wyznacza odpowiadający termin następnego tygodnia, zachowując lokalne godziny OSK i czas trwania.
 4. Serwerowy preflight sprawdza kursanta, instruktora, pojazd, lokalizację, nieobecności instruktora i wymagane dokumenty.
 5. Konflikty nie są automatycznie pomijane. Operator musi jawnie zaznaczyć pominięcie każdej konfliktowej jazdy; zapis wymaga co najmniej jednej bezkonfliktowej pozycji.
-6. Jedno jawne potwierdzenie zapisuje wyłącznie wybrane pozycje przez istniejący idempotentny bulk-copy. Finalna transakcja ponownie sprawdza uprawnienia, tenant, kurs i claims; audyt powstaje w kanonicznym przepływie TrainingSession.
+6. Jedno jawne potwierdzenie zapisuje wyłącznie wybrane pozycje przez istniejący idempotentny bulk-copy. Finalna transakcja ponownie sprawdza uprawnienia, tenant, kurs, dokumenty i claims; audyt powstaje w kanonicznym przepływie TrainingSession. Nieprawidłowe lub niejednoznaczne godziny lokalne blokują podgląd.
 
 ## Granice
 
