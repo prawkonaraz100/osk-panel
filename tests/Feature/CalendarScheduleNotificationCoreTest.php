@@ -29,6 +29,10 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         $secondMembership = $this->linkInstructor($fixture['actor'], $secondInstructor['id']);
         $this->setSchedulePreference($fixture['actor']['organization_id'], $firstMembership, true);
         $this->setSchedulePreference($fixture['actor']['organization_id'], $secondMembership, true);
+        $foreign = FoundationSchema::actor();
+        $foreignInstructor = $this->createInstructor($foreign, 'Obcy', 'Instruktor');
+        $foreignMembership = $this->linkInstructor($foreign, $foreignInstructor['id']);
+        $this->setSchedulePreference($foreign['organization_id'], $foreignMembership, true);
 
         $session = $this->training()->create(
             $fixture['actor']['session_id'],
@@ -41,11 +45,12 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         // for office changes to an existing planned practical lesson.
         $this->assertSame(0, $this->scheduleNoticeCount($fixture['actor']['organization_id']));
 
+        $firstRequestId = (string) Str::uuid7();
         $rescheduled = $this->training()->update(
             $fixture['actor']['session_id'],
             $session['id'],
             ['starts_at' => '2026-09-11T11:00:00+02:00', 'ends_at' => '2026-09-11T12:00:00+02:00'],
-            (string) Str::uuid7(),
+            $firstRequestId,
             '"v1"',
             true,
         );
@@ -63,6 +68,19 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         $this->assertSame(['message', 'training_session_id', 'starts_at', 'ends_at', 'change_kind'], array_keys($firstPayload));
         $this->assertArrayNotHasKey('student_id', $firstPayload);
         $this->assertArrayNotHasKey('course_enrollment_id', $firstPayload);
+        $sourceEvent = DB::table('domain_events')->where('request_id', $firstRequestId)->firstOrFail();
+        $currentSession = DB::table('training_sessions')->where('id', $session['id'])->firstOrFail();
+        DB::transaction(fn () => app(CalendarScheduleNotificationProjector::class)->project(
+            $fixture['actor']['organization_id'],
+            (string) $sourceEvent->id,
+            $firstRequestId,
+            $session['id'],
+            $currentSession,
+            $currentSession,
+            ['starts_at'],
+        ));
+        $this->assertSame(1, $this->scheduleNoticeCount($fixture['actor']['organization_id']));
+        $this->assertSame(0, DB::table('notifications')->where('organization_membership_id', $foreignMembership)->count());
 
         $reassigned = $this->training()->update(
             $fixture['actor']['session_id'],
@@ -154,7 +172,7 @@ final class CalendarScheduleNotificationCoreTest extends TestCase
         $this->assertSame(0, $this->scheduleNoticeCount($fixture['actor']['organization_id']));
     }
 
-    public function test_theory_and_non_schedule_edits_do_not_create_schedule_notices(): void
+    public function test_theory_sessions_do_not_create_schedule_notices(): void
     {
         $fixture = $this->fixture();
         $membership = $this->linkInstructor($fixture['actor'], $fixture['instructor']['id']);
