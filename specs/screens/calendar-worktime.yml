@@ -1,0 +1,45 @@
+screen: calendar_worktime
+status: DRAFT_FOR_IMPLEMENTATION
+route: /kalendarz?view=worktime
+feature_gate:
+  global: CALENDAR_WORKTIME_ENABLED=false
+  organization: calendar_worktime.enabled=false
+  both_required: true
+permissions:
+  own_view: worktime.view.own
+  organization_view: worktime.view.organization
+  mutations: worktime.manage
+visibility:
+  - users_without_feature_or_view_permission_do_not_see_the_view
+  - own_only_members_see_only_the_staff_profile_linked_to_their_membership
+  - organization_viewers_can_filter_by_staff_and_date_range
+layout:
+  - week_navigation
+  - date_range_filter
+  - optional_staff_filter
+  - summary_elapsed_break_and_net_minutes
+  - worktime_entry_list_grouped_by_local_work_date
+row_fields:
+  - staff
+  - starts_at
+  - ends_at
+  - break_minutes
+  - net_minutes
+  - status
+actions:
+  create: worktime.manage
+  correct: worktime.manage
+  void: worktime.manage
+  reopen: false
+  delete: false
+interaction:
+  - completed_intervals_only
+  - maximum_interval_24_hours
+  - no_overlap_for_same_staff
+  - corrections_use_if_match_version
+  - voided_entries_remain_in_history
+copy:
+  - operational_totals_only_not_payroll
+  - no_wage_overtime_or_statutory_compliance_claims
+  - no_student_or_course_data
+  - no_sms_email_push_or_external_provider
