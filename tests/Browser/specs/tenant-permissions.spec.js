@@ -84,6 +84,27 @@ async function loginAs(page, credentials, returnUrl) {
   await expect(page).toHaveURL(returnUrl)
 }
 
+async function enableSalesCrmForOrganization(page) {
+  const current = await page.request.get('/api/v1/organization/settings/sales-crm-access', {
+    headers: { Accept: 'application/json' },
+  })
+  expect(current.status()).toBe(200)
+  expect(await current.json()).toMatchObject({ enabled: false, version: 0, can_manage: true })
+
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const response = await page.request.put('/api/v1/organization/settings/sales-crm-access', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'If-Match': '"v0"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { enabled: true },
+  })
+  expect(response.status()).toBe(200)
+  expect(await response.json()).toMatchObject({ enabled: true, version: 1, can_manage: true })
+}
+
 async function createStudent(page, surname) {
   await page.goto('/kursanci')
   await page.getByRole('button', { name: 'Dodaj ręcznie' }).click()
@@ -209,6 +230,7 @@ test('same browser changes OSK login without data leakage and read-only staff ca
     const other = await setup.newPage()
     const otherProviderCalls = watchProviderCalls(other)
     ownerB = await registerOwner(other, 'isolation-b')
+    await enableSalesCrmForOrganization(other)
     studentB = await createStudent(other, 'SyntetycznyOSKB')
     await other.goto('/lokalizacje')
     locationB = (await submitLocation(other, 'Filia Syntetyczna OSK B')).location
