@@ -172,6 +172,20 @@ try {
         }
     }
 
+    // The work-time ledger is an explicit Stage-5 extension. It is installed
+    // only in this isolated browser database under its registered plan.
+    $worktimePlan = app(Stage5CalendarWorktimeMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:calendar-worktime:controlled', [
+            '--plan' => $worktimePlan->identity(),
+            '--execution' => $worktimePlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser work-time schema migration failed: '.Artisan::output());
+        }
+    }
+
     // Fail at bootstrap rather than letting the learner UI collapse a missing
     // schema into a generic HTTP 503 several steps later in Chromium.
     foreach ([
