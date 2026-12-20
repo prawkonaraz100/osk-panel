@@ -5707,7 +5707,7 @@ test.describe('calendar work-time OSK timezone', () => {
     grantWorktime(email)
 
     const location = await createLocation(page)
-    await createInstructor(page, location, 'worktime-' + suffix)
+    const instructor = await createInstructor(page, location, 'worktime-' + suffix)
     await page.clock.setFixedTime(new Date('2026-12-20T12:00:00Z'))
 
     const accessResponse = responseFor(page, '/api/v1/calendar/worktime/access')
@@ -5724,25 +5724,61 @@ test.describe('calendar work-time OSK timezone', () => {
     await expect(to).toHaveValue('2026-12-20')
 
     const form = panel.locator('.worktime-entry-form')
-    await form.locator('select').selectOption({ label: 'Jan Instruktor' })
     const times = form.locator('input[type="datetime-local"]')
+    await form.locator('select').selectOption({ label: 'Jan Instruktor' })
+    await times.nth(0).fill('2026-12-18T09:00')
+    await times.nth(1).fill('2026-12-18T10:00')
+    await form.getByLabel('Przerwy (min)').fill('10')
+
+    const firstPending = responseFor(page, '/api/v1/calendar/worktime', 'POST')
+    await form.getByRole('button', { name: 'Dodaj wpis' }).click()
+    const firstResponse = await firstPending
+    expect(firstResponse.status()).toBe(201)
+    expect(firstResponse.request().postDataJSON()).toMatchObject({
+      starts_at: '2026-12-18T08:00:00.000Z',
+      ends_at: '2026-12-18T09:00:00.000Z',
+      break_minutes: 10,
+    })
+
+    await form.locator('select').selectOption({ label: 'Jan Instruktor' })
     await times.nth(0).fill('2026-12-19T09:00')
     await times.nth(1).fill('2026-12-19T10:00')
     await form.getByLabel('Przerwy (min)').fill('10')
-
     const pending = responseFor(page, '/api/v1/calendar/worktime', 'POST')
     await form.getByRole('button', { name: 'Dodaj wpis' }).click()
     const response = await pending
     expect(response.status()).toBe(201)
-    const request = response.request().postDataJSON()
-    expect(request).toMatchObject({
+    expect(response.request().postDataJSON()).toMatchObject({
       starts_at: '2026-12-19T08:00:00.000Z',
       ends_at: '2026-12-19T09:00:00.000Z',
       break_minutes: 10,
     })
-    await expect(panel.locator('tbody')).toContainText('09:00')
-    await expect(panel.locator('tbody')).toContainText('10:00')
-    await expect(panel.locator('tbody')).toContainText('19.12.')
+
+    const dayGroups = panel.getByTestId('worktime-day-group')
+    await expect(dayGroups).toHaveCount(2)
+    await expect(dayGroups.nth(0)).toHaveAttribute('data-work-date', '2026-12-18')
+    await expect(dayGroups.nth(1)).toHaveAttribute('data-work-date', '2026-12-19')
+    await expect(dayGroups.nth(0)).toContainText('0 h 50 min netto')
+    await expect(dayGroups.nth(1)).toContainText('0 h 50 min netto')
+
+    const staffFilter = panel.locator('.worktime-range input[type="text"]')
+    await staffFilter.fill(instructor.id)
+    await panel.getByRole('button', { name: 'Filtruj' }).click()
+    await expect(dayGroups).toHaveCount(2)
+
+    await panel.getByRole('button', { name: 'Poprzedni tydzień' }).click()
+    await expect(from).toHaveValue('2026-12-07')
+    await expect(to).toHaveValue('2026-12-13')
+    await expect(panel.getByText('Brak wpisów w wybranym okresie.')).toBeVisible()
+    await panel.getByRole('button', { name: 'Następny tydzień' }).click()
+    await expect(from).toHaveValue('2026-12-14')
+    await expect(to).toHaveValue('2026-12-20')
+    await expect(staffFilter).toHaveValue(instructor.id)
+    await expect(dayGroups).toHaveCount(2)
+    await expect(dayGroups.nth(0)).toContainText('18.12.2026, 09:00')
+    await expect(dayGroups.nth(0)).toContainText('18.12.2026, 10:00')
+    await expect(dayGroups.nth(1)).toContainText('19.12.2026, 09:00')
+    await expect(dayGroups.nth(1)).toContainText('19.12.2026, 10:00')
   })
 })
 

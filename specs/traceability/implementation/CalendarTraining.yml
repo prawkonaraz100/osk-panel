@@ -747,3 +747,12 @@ changed_scope:
     delivery: in_app_only; no SMS, email, push or paid provider
     acceptance_test: CalendarInternalWaitlistTest covers no-candidate and matching-candidate projections without auto-booking; resources-calendar.spec.js covers cancelled lesson candidate selection and prefilled existing editor without saving
     status: IMPLEMENTED
+
+  - evidence: docs/500-calendar-worktime-weekly-operator-view.md + CalendarWorktimePanel.vue + calendar-worktime-time.js
+    requirement: OSK staff navigate previous/current/next Monday-to-Sunday weeks, retain custom date-range and staff filters, and review entries grouped by organization-local start date with per-day elapsed/break/net totals; intervals crossing midnight remain whole and attributed to their local start date
+    domain_data: existing tenant-scoped work_time_entries and organizations.timezone; no new persistence or API
+    api_use_case: existing GET /api/v1/calendar/worktime/access and GET /api/v1/calendar/worktime?from&to&staff_id; date bounds remain civil OSK dates
+    permission: existing worktime.view.own/worktime.view.organization for read and worktime.manage for existing mutations; no new grants or role-template changes
+    ui: CalendarWorktimePanel week navigation and grouped daily ledger; week calculations use UTC civil-date arithmetic and display grouping uses the authoritative organization IANA timezone
+    acceptance_test: calendar-worktime-time.test.mjs covers cross-zone date conversion, Monday boundaries, DST date arithmetic and daily totals; resources-calendar.spec.js creates two distinct local-day entries from an America/Los_Angeles browser for a Europe/Warsaw OSK and verifies grouping and previous/next week navigation
+    status: IMPLEMENTED
