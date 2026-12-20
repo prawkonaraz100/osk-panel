@@ -467,7 +467,6 @@ final class FoundationSchema
     {
         self::ensureMigrated();
         self::ensurePrivacyMigrated();
-        self::ensureCalendarWorktimeMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
