@@ -41,6 +41,7 @@ final class CalendarWorktimeController
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'break_minutes' => ['required', 'integer', 'min:0'],
         ]);
+        /** @var array{staff_profile_id:string,starts_at:string,ends_at:string,break_minutes:int} $input */
         $body = $this->worktime->create($this->sessionId($request), $input, $this->requestId($request));
 
         return response()->json($body, 201)->header('ETag', $this->etag($body));
