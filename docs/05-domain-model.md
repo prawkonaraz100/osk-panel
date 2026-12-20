@@ -232,7 +232,7 @@ Canonical encje:
 - `event_participants`
 - `event_resources`
 - `event_change_logs`
-- `work_time_entries`
+- `work_time_entries` — operacyjne przedziały pracy pracowników, powiązane przerwy i append-only historia korekt (`work_time_breaks`, `work_time_correction_events`).
 
 Zasoby powiązane:
 - `staff_profiles`,
