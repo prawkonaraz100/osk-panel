@@ -139,7 +139,7 @@ const version = ref(0)
 const email = ref('')
 const acceptedTerms = ref<AcceptedTerm[]>([])
 const learnerBooking = ref<LearnerBookingSettings>({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, mode: 'office_approval', max_upcoming_bookings: 4, minimum_booking_notice_hours: 12, cancellation_cutoff_hours: 24, reschedule_cutoff_hours: 24 })
-const worktimeSetting = ref({ enabled: false, effective_enabled: false, global_enabled: false, version: 0 })
+const worktimeSetting = ref({ enabled: false, effective_enabled: false, global_enabled: false, can_manage: false, version: 0 })
 const worktimeSettingError = ref('')
 const form = ref<SettingsForm>(emptyForm())
 const loadedForm = ref<SettingsForm>(emptyForm())
@@ -736,7 +736,7 @@ onMounted(loadNotificationPreferences)
             class="button"
             :class="worktimeSetting.enabled ? 'ghost' : 'primary'"
             type="button"
-            :disabled="saving"
+            :disabled="saving || !worktimeSetting.can_manage"
             @click="updateWorktimeSetting"
           >
             {{ saving ? 'Zapisywanie…' : (worktimeSetting.enabled ? 'Wyłącz ewidencję czasu pracy' : 'Włącz ewidencję czasu pracy') }}
