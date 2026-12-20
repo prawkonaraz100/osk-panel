@@ -39,6 +39,7 @@ watch(
   [selectedStudent, compareBy, selectedInstructors, selectedVehicles, selectedInstructorFilter, selectedVehicle, selectedLocation, fromDate, toDate, duration],
   () => {
     ++requestSequence
+    loading.value = false
     comparisons.value = []
     error.value = ''
   },
