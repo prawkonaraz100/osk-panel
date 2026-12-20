@@ -824,9 +824,9 @@ onMounted(async () => {
   } catch {
     worktimeVisible.value = false
   }
-  if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
   await loadReferences()
   applyInitialSelections()
+  if (!worktimeVisible.value && view.value === 'worktime') view.value = 'month'
 
   if (query.get('action') === 'create') {
     openCreate()
