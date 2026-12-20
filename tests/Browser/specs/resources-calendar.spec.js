@@ -3703,8 +3703,6 @@ test('weekly dispatch empty resource cells open a prefilled explicit lesson form
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons') writes.push(request)
   })
 
-  const instructorQuickCreate = board.getByTestId('weekly-dispatch-instructor-quick-create')
-    .filter({ has: page.locator('[data-resource-id="' + fixture.instructor.id + '"]') })
   const instructorCell = board.locator('[data-testid="weekly-dispatch-instructor-quick-create"][data-resource-id="' + fixture.instructor.id + '"][data-date="2026-09-14"]')
   await expect(instructorCell).toBeVisible()
   await instructorCell.click()
