@@ -4133,8 +4133,17 @@ test('A40 calendar creation dialog manages keyboard focus and restores its trigg
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toBeFocused()
 
+  const closeButton = dialog.getByRole('button', { name: 'Zamknij', exact: true })
+  const saveButton = dialog.getByRole('button', { name: 'Zapisz', exact: true })
+  // The close action precedes the form fields in DOM order. Shift+Tab from
+  // the first field therefore reaches the close action; only Shift+Tab from
+  // that first tabbable control should wrap to the final form action.
   await page.keyboard.press('Shift+Tab')
-  await expect(dialog.getByRole('button', { name: 'Zapisz', exact: true })).toBeFocused()
+  await expect(closeButton).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(saveButton).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(closeButton).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
