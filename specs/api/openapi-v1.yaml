@@ -62,6 +62,7 @@ paths:
   /auth/social/{provider}/redirect: { $ref: './paths/auth-organization.yaml#/paths/~1auth~1social~1{provider}~1redirect' }
   /auth/social/{provider}/callback: { $ref: './paths/auth-organization.yaml#/paths/~1auth~1social~1{provider}~1callback' }
 
+  /office-context: { $ref: './paths/auth-organization.yaml#/paths/~1office-context' }
   /organization: { $ref: './paths/auth-organization.yaml#/paths/~1organization' }
   /organization/settings: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings' }
   /organization/settings/sales-crm-access: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings~1sales-crm-access' }
