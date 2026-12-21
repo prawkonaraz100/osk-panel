@@ -98,46 +98,174 @@ onMounted(() => { void loadNotes(); void loadAttachments() })
 </script>
 
 <template>
-  <section class="crm-record-files" aria-labelledby="crm-record-files-title">
-    <h3 id="crm-record-files-title">Notatki i załączniki</h3>
-    <section v-if="canReadNotes" class="crm-record-files__section" aria-label="Notatki">
-      <h4>Notatki</h4>
-      <p v-if="noteLoading" role="status">Ładowanie notatek…</p>
-      <p v-else-if="!notes.length && !noteError" class="muted">Brak notatek.</p>
-      <p v-if="noteError" role="alert">{{ noteError }} <button type="button" @click="loadNotes">Ponów</button></p>
+  <section
+    class="crm-record-files"
+    aria-labelledby="crm-record-files-title"
+  >
+    <h3 id="crm-record-files-title">
+      Notatki i załączniki
+    </h3>
+    <section
+      v-if="canReadNotes"
+      class="crm-record-files__section"
+      aria-label="Notatki"
+    >
+      <h4>
+        Notatki
+      </h4>
+      <p
+        v-if="noteLoading"
+        role="status"
+      >
+        Ładowanie notatek…
+      </p>
+      <p
+        v-else-if="!notes.length && !noteError"
+        class="muted"
+      >
+        Brak notatek.
+      </p>
+      <p
+        v-if="noteError"
+        role="alert"
+      >
+        {{ noteError }}
+        <button
+          type="button"
+          @click="loadNotes"
+        >
+          Ponów
+        </button>
+      </p>
       <ul v-if="notes.length">
-        <li v-for="note in notes" :key="note.id">
-          <p>{{ note.body }}</p>
-          <small>Dodano: {{ new Date(note.created_at).toLocaleString('pl-PL') }} · użytkownik {{ note.created_by_membership_id }}</small>
-          <small v-if="note.redacted_at">Zanonimizowano: {{ new Date(note.redacted_at).toLocaleString('pl-PL') }} · użytkownik {{ note.redacted_by_membership_id }}</small>
-          <button v-if="canWriteNotes && !note.redacted" type="button" :disabled="redacting === note.id" @click="redactNote(note)">Anonimizuj notatkę</button>
+        <li
+          v-for="note in notes"
+          :key="note.id"
+        >
+          <p>
+            {{ note.body }}
+          </p>
+          <small>
+            Dodano: {{ new Date(note.created_at).toLocaleString('pl-PL') }} · użytkownik {{ note.created_by_membership_id }}
+          </small>
+          <small v-if="note.redacted_at">
+            Zanonimizowano: {{ new Date(note.redacted_at).toLocaleString('pl-PL') }} · użytkownik {{ note.redacted_by_membership_id }}
+          </small>
+          <button
+            v-if="canWriteNotes && !note.redacted"
+            type="button"
+            :disabled="redacting === note.id"
+            @click="redactNote(note)"
+          >
+            Anonimizuj notatkę
+          </button>
         </li>
       </ul>
-      <form v-if="canWriteNotes" @submit.prevent="addNote">
-        <label for="crm-note-body">Dodaj notatkę</label>
-        <textarea id="crm-note-body" v-model="noteBody" maxlength="5000" rows="3" required></textarea>
-        <button type="submit" :disabled="noteBusy || !noteBody.trim()">Dodaj notatkę</button>
+      <form
+        v-if="canWriteNotes"
+        @submit.prevent="addNote"
+      >
+        <label for="crm-note-body">
+          Dodaj notatkę
+        </label>
+        <textarea
+          id="crm-note-body"
+          v-model="noteBody"
+          maxlength="5000"
+          rows="3"
+          required
+        />
+        <button
+          type="submit"
+          :disabled="noteBusy || !noteBody.trim()"
+        >
+          Dodaj notatkę
+        </button>
       </form>
     </section>
-    <section v-if="canReadFiles" class="crm-record-files__section" aria-label="Załączniki">
-      <h4>Załączniki</h4>
-      <p v-if="fileLoading" role="status">Ładowanie załączników…</p>
-      <p v-else-if="!attachments.length && !fileError" class="muted">Brak załączników.</p>
-      <p v-if="fileError" role="alert">{{ fileError }} <button type="button" @click="loadAttachments">Ponów</button></p>
+    <section
+      v-if="canReadFiles"
+      class="crm-record-files__section"
+      aria-label="Załączniki"
+    >
+      <h4>
+        Załączniki
+      </h4>
+      <p
+        v-if="fileLoading"
+        role="status"
+      >
+        Ładowanie załączników…
+      </p>
+      <p
+        v-else-if="!attachments.length && !fileError"
+        class="muted"
+      >
+        Brak załączników.
+      </p>
+      <p
+        v-if="fileError"
+        role="alert"
+      >
+        {{ fileError }}
+        <button
+          type="button"
+          @click="loadAttachments"
+        >
+          Ponów
+        </button>
+      </p>
       <ul v-if="attachments.length">
-        <li v-for="file in attachments" :key="file.id">
-          <span>{{ file.filename }} · {{ readableSize(file.size_bytes) }}</span>
-          <button type="button" @click="downloadFile(file)">Pobierz</button>
-          <button v-if="canWriteFiles" type="button" @click="deleteFile(file)">Usuń</button>
+        <li
+          v-for="file in attachments"
+          :key="file.id"
+        >
+          <span>
+            {{ file.filename }} · {{ readableSize(file.size_bytes) }}
+          </span>
+          <button
+            type="button"
+            @click="downloadFile(file)"
+          >
+            Pobierz
+          </button>
+          <button
+            v-if="canWriteFiles"
+            type="button"
+            @click="deleteFile(file)"
+          >
+            Usuń
+          </button>
         </li>
       </ul>
-      <label v-if="canWriteFiles">Dodaj plik (PDF, JPEG, PNG, WebP; do 15 MB)
-        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" :disabled="uploadBusy" @change="uploadFile">
+      <label v-if="canWriteFiles">
+        Dodaj plik (PDF, JPEG, PNG, WebP; do 15 MB)
+        <input
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          :disabled="uploadBusy"
+          @change="uploadFile"
+        />
       </label>
-      <p v-if="uploadBusy" role="status">Przesyłanie i weryfikacja pliku…</p>
-      <p v-if="uploadMessage" role="status">{{ uploadMessage }}</p>
+      <p
+        v-if="uploadBusy"
+        role="status"
+      >
+        Przesyłanie i weryfikacja pliku…
+      </p>
+      <p
+        v-if="uploadMessage"
+        role="status"
+      >
+        {{ uploadMessage }}
+      </p>
     </section>
-    <p v-if="!canReadNotes && !canReadFiles" class="muted">Notatki i załączniki są niedostępne — wymagają jawnie nadanych uprawnień.</p>
+    <p
+      v-if="!canReadNotes && !canReadFiles"
+      class="muted"
+    >
+      Notatki i załączniki są niedostępne — wymagają jawnie nadanych uprawnień.
+    </p>
   </section>
 </template>
 
