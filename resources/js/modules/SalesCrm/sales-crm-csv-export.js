@@ -14,7 +14,7 @@ const COLUMNS = [
 
 function csvCell(value) {
   let text = value === null || value === undefined ? '' : String(value)
-  if (/^[\\t\\r ]*[=+\\-@]/.test(text)) text = "'" + text
+  if (/^[\t\r ]*[=+\-@]/.test(text)) text = "'" + text
   return '"' + text.replace(/"/g, '""') + '"'
 }
 
@@ -23,5 +23,5 @@ export function serializeSalesLeadCsv(rows) {
     COLUMNS.map(([, label]) => csvCell(label)).join(','),
     ...rows.map(row => COLUMNS.map(([key]) => csvCell(row[key])).join(',')),
   ]
-  return '\uFEFF' + lines.join('\\r\\n') + '\\r\\n'
+  return '\uFEFF' + lines.join('\r\n') + '\r\n'
 }
