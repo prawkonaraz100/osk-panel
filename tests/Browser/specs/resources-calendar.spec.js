@@ -6925,6 +6925,8 @@ test('calendar bulk resource and copy panels close on Escape and restore their t
     await trigger.focus()
     await trigger.click()
     await expect(panel).toBeVisible()
+    const firstField = panel.locator('input:not([disabled]), select:not([disabled]), textarea:not([disabled])').first()
+    await expect(firstField).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     await expect(trigger).toBeFocused()
