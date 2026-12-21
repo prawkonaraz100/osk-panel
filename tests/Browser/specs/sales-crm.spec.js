@@ -375,6 +375,10 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
   test('filters the lead list consistently across ownership, source, status, category and contact channel', async ({ page }) => {
     const { owner, categoryB, categoryC, updatedLeadBody } = scenario
     await loginCrmOwner(page, owner)
+    const leadList = page.getByRole('region', { name: 'Lista leadów' })
+    const secondLead = leadList.getByRole('button', { name: 'Maria Ponowne zapytanie' })
+    await expect(secondLead).toBeVisible()
+    await secondLead.click()
     const rowAssignees = page.getByTestId('lead-list-assignee')
     const secondRowTime = page.getByRole('listitem').filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-created-at').locator('time')
     await expect(page.getByRole('heading', { name: 'Maria Ponowne zapytanie' })).toBeVisible()
