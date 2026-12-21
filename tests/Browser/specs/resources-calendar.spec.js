@@ -3973,7 +3973,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(firstResponse.headers()['etag']).toBe('"v2"')
   expect(await firstResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
   page.off('request', observeWrites)
-  await expect(editor.getByRole('button', { name: 'Cofnij zmianę' })).toBeEnabled()
+  await expect(editor.getByRole('button', { name: 'Cofnij ostatnią zmianę' })).toBeEnabled()
   await editor.getByRole('button', { name: 'Zamknij' }).click()
   await expect(editor).toHaveCount(0)
 
