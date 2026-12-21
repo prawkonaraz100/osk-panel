@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
-use App\Support\Migrations\Stage5CrmCommunicationTemplatesMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
@@ -70,18 +69,7 @@ try {
     // This executes leads -> contacts -> privacy -> A28 notes/attachments in declared controlled-plan order.
     FoundationSchema::ensureCrmRecordNotesMigrated();
 
-    $communicationTemplatesPlan = app(Stage5CrmCommunicationTemplatesMigrationPlan::class);
-    $communicationTemplatesPlan->validate();
-    foreach (['preflight', 'expand', 'validate'] as $phase) {
-        if (Artisan::call('migration:stage5:crm-communication-templates:controlled', [
-            '--plan' => $communicationTemplatesPlan->identity(),
-            '--execution' => $communicationTemplatesPlan->executionIdentity(),
-            '--phase' => $phase,
-            '--force' => true,
-        ]) !== 0) {
-            throw new RuntimeException('Browser CRM communication templates schema migration failed: '.Artisan::output());
-        }
-    }
+    FoundationSchema::ensureCrmCommunicationTemplatesMigrated();
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
     // must precede FoundationSchema's explicit training candidate-key write;

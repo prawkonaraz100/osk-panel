@@ -157,7 +157,7 @@ final class CrmCommunicationTemplatesService
     }
 
     /** @param array<string,mixed> $input
-     *  @return array{subject:?string,body:string}
+     * @return array{subject:?string,body:string}
      */
     public function preview(string $sessionId, array $input): array
     {
