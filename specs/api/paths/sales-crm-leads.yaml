@@ -699,8 +699,9 @@ components:
             duplicate_candidates: { type: array, items: { type: object } }
 
 
-  /api/v1/crm/records/{entityType}/{recordId}/notes:
+  /crm/records/{entityType}/{recordId}/notes:
     get:
+      operationId: crm.record_notes.list
       summary: Read CRM notes for a lead, student or course
       security: [sessionAuth: []]
       parameters:
@@ -717,6 +718,7 @@ components:
         '403': { description: Missing crm_notes.view permission or scope }
         '404': { description: Parent not found in active tenant }
     post:
+      operationId: crm.record_notes.create
       summary: Append a CRM note
       security: [sessionAuth: []]
       requestBody:
@@ -735,6 +737,7 @@ components:
 
   /api/v1/crm/records/{entityType}/{recordId}/attachments:
     get:
+      operationId: crm.record_attachments.list
       summary: List CRM attachments without exposing storage identifiers
       security: [sessionAuth: []]
       responses:
@@ -743,6 +746,7 @@ components:
 
   /api/v1/crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download:
     get:
+      operationId: crm.record_attachments.download
       summary: Stream a tenant-bound attachment through the application
       security: [sessionAuth: []]
       responses:
@@ -752,6 +756,7 @@ components:
 
   /api/v1/crm/records/{entityType}/{recordId}/notes/{noteId}/redact:
     post:
+      operationId: crm.record_notes.redact
       summary: Redact a note while retaining actor and audit evidence
       security: [sessionAuth: []]
       requestBody:
@@ -770,6 +775,7 @@ components:
 
   /api/v1/crm/records/{entityType}/{recordId}/attachments/{attachmentId}:
     delete:
+      operationId: crm.record_attachments.delete
       summary: Physically remove an attachment object and retain deletion audit metadata
       security: [sessionAuth: []]
       responses:
