@@ -3848,8 +3848,10 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   await expect(board.locator('.weekly-dispatch-day').first()).toHaveAttribute('role', 'group')
   await expect(board.locator('.weekly-dispatch-day').first()).toHaveAttribute('aria-label', /jazd.*kompletnie przydzielonych.*bez instruktora.*bez pojazdu/)
   await expect(board.locator('[data-testid="weekly-dispatch-unassigned"]').getByRole('button', { name: /Edytuj \/ przypisz jazdę:.*Jazda tygodnia bez pojazdu/ })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
   await expect(board.getByRole('button', { name: 'Instruktorzy', exact: true })).toHaveAttribute('aria-controls', 'weekly-instructors-group')
   await expect(board.getByRole('button', { name: 'Pojazdy', exact: true })).toHaveAttribute('aria-controls', 'weekly-vehicles-group')
+  await page.setViewportSize({ width: 1440, height: 1000 })
   await expect(board.locator('.weekly-dispatch-lesson').filter({ hasText: 'Kompletnie przydzielona jazda tygodnia' })).toHaveCount(2)
 
   const editorResponse = responseFor(page, '/api/v1/calendar/driving-lessons/' + unassigned.id)
