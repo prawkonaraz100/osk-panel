@@ -294,8 +294,26 @@ final class CalendarBulkRescheduleTest extends TestCase
         $clear = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
         $conflicted = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
         $clearSecond = $this->createLesson($fixture, '2027-01-15T14:00:00+01:00', '2027-01-15T15:00:00+01:00');
+        $blockerStudent = app(StudentService::class)->create($fixture['actor']['session_id'], [
+            'first_name' => 'Inny',
+            'last_name' => 'Kursant',
+            'pesel' => '03012112347',
+            'no_pesel' => false,
+        ], (string) Str::uuid7());
+        $blockerCourse = app(CourseEnrollmentService::class)->create($fixture['actor']['session_id'], $blockerStudent['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $fixture['instructor']['id'],
+            'location_id' => null,
+        ], (string) Str::uuid7());
         app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
-            'course_enrollment_id' => $fixture['course']['id'],
+            'course_enrollment_id' => $blockerCourse['id'],
             'starts_at' => '2027-01-15T12:00:00+01:00',
             'ends_at' => '2027-01-15T13:00:00+01:00',
             'instructor_id' => $replacement['id'],
