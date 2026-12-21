@@ -1407,3 +1407,23 @@ vehicle_month_copy:
   write: { endpoint: existing_idempotent_bulk_copy, operator_confirmation: explicit, server_rechecks_claims_and_course_scope: true, audit: canonical_training_session_created_events }
   states: [loading, empty, error, preview, saving, saved]
   side_effects: { auto_booking: false, sms: false, email: false, push: false, paid_providers: false, production_or_demo_deployment: false }
+
+weekly_dispatch_quick_create:
+  instructor_and_vehicle_rows:
+    action_available_when: a_60_minute_osklocal_slot_exists_between_08_00_and_19_00
+    occupied_day_behavior: keep_quick_create_available_even_when_the_resource_has_other_lessons_that_day
+    suggested_time: earliest_half_hour_boundary_without_overlapping_current_resource_claims
+    action: opens_existing_explicit_driving_lesson_form_with_resource_and_osklocal_date_and_time_prefilled
+    write: none_until_operator_saves_existing_form_after_server_preflight
+    no_free_slot: show_no_free_time_message_only_when_day_has_no_lessons
+  authorization:
+    existing_calendar_view_and_training_sessions_create: required
+    default_deny_and_tenant_scope: unchanged
+    no_new_grants: true
+  side_effects:
+    auto_reservation: false
+    sms: false
+    email: false
+    push: false
+    paid_providers: false
+    production_or_demo_deployment: false
