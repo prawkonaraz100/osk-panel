@@ -890,3 +890,13 @@ changed_scope:
     authority: first-free-time suggestion is a form default only; existing server preflight and transactional resource claims remain authoritative; no reservation or write occurs on opening/cancelling
     acceptance_test: resources-calendar.spec.js verifies both resource types on a partially occupied OSK-local day, 09:00 suggestion after an 08:00–09:00 lesson, exact resource/date/time prefill and zero writes when forms are cancelled
     status: IMPLEMENTED
+
+  - evidence: docs/520-calendar-recurring-series-preflight-preview.md + resources/js/modules/CalendarTraining/RecurringDrivingLessonSeriesEditor.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#recurring_series_preflight
+    requirement: operator can inspect every weekly recurring lesson date for live resource conflicts, instructor absence and required document blockers before saving the series
+    domain_data: existing course enrollment, instructor, vehicle, location, calendar resource claims and resource documents; no new persistence
+    api_use_case: existing POST /api/v1/calendar/driving-lessons/preflight once per occurrence and existing idempotent POST /api/v1/calendar/driving-lessons/series
+    permission: existing training_sessions.create, tenant scope and course visibility; no new grants
+    ui: recurring series editor shows date-by-date availability, conflict details and document warnings; save is disabled until every occurrence has a current available preview
+    authority: preview is advisory and read-only; final series command revalidates every occurrence in one transaction and rolls back all on any conflict
+    acceptance_test: resources-calendar.spec.js recurring series test verifies three preflight requests, all dates visible and explicit series save only after 3/3 available
+    status: IMPLEMENTED
