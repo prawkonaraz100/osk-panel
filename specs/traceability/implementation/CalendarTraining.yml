@@ -958,3 +958,12 @@ changed_scope:
     ui: native mobile perspective buttons include filtered resource counts, stable test ids and visible focus; aria-pressed and aria-controls remain synchronized; desktop keeps both perspectives visible
     acceptance_test: Chromium at 390px checks counts, initial instructor state, keyboard focus, vehicle/instructor switching, unassigned queue visibility and desktop dual-perspective behavior
     status: IMPLEMENTED
+
+  - evidence: docs/530-calendar-modal-focus-containment.md + docs/393-crm-a40-office-accessibility-contract.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#accessibility.workspace_modal_focus_containment
+    requirement: every visible calendar modal keeps keyboard focus within its dialog, includes the close action in the Tab sequence, wraps Tab/Shift+Tab at both boundaries, and reclaims focus when it is moved outside the dialog
+    domain_data: existing calendar modal DOM and current active dialog only; no new data source
+    api_use_case: none; keyboard-only client behavior
+    permission: existing dialog-specific permissions and tenant scope remain unchanged; no new grants
+    ui: document-capture Tab handler enforces the active dialog boundary for lesson editor, drawers, print view and workspace panels; existing Escape lifecycle and trigger restoration remain unchanged
+    acceptance_test: resources-calendar.spec.js checks both focus-loop boundaries across all nine bulk/copy panels, close-button presence in the focus order, and recovery from focus moved outside the calendar workspace
+    status: IMPLEMENTED
