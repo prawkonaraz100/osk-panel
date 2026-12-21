@@ -2,7 +2,6 @@
 
 namespace App\Modules\OrganizationFinancialReports;
 
-use DateTimeImmutable;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +17,7 @@ final class OrganizationFinancialReportController
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
-        if ((new \\DateTimeImmutable($input['to']))->diff(new \\DateTimeImmutable($input['from']))->days > 730) {
+        if ((new \DateTimeImmutable($input['to']))->diff(new \DateTimeImmutable($input['from']))->days > 730) {
             throw ValidationException::withMessages(['to' => ['Report period cannot exceed 731 calendar days.']]);
         }
         $sessionId = $request->session()->get('auth_session_id');
