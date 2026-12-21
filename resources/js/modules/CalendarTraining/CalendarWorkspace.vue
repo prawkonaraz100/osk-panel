@@ -955,6 +955,7 @@ onMounted(async () => {
   }
 
   await loadEvents()
+  await Promise.all([loadVehicleAvailability(), loadInstructorAvailability()])
 })
 
 async function loadReferences(): Promise<void> {
