@@ -73,6 +73,11 @@ const taskError = ref<SalesCrmReadFailure | null>(null), candidateError = ref<Sa
 const projectionRefreshFailed = ref(false), projectionLeadId = ref('')
 const failedSelection = ref<LeadSelection | null>(null)
 const failedSelectionFailure = ref<SalesCrmReadFailure | null>(null)
+type CsvImportRow = { line: number; payload: { first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null }; duplicateNames: string[]; create: boolean; state: 'ready' | 'duplicate' | 'invalid' | 'imported' | 'failed'; error: string; idempotencyKey: string }
+const importOpen = ref(false), importRows = ref<CsvImportRow[]>([])
+const importFileName = ref(''), importLoading = ref(false), importCommitting = ref(false)
+const importError = ref(''), importSummary = ref(''), importPreflightFailed = ref(false)
+const importReadyCount = computed(() => importPreflightFailed.value ? 0 : importRows.value.filter(row => row.create && ['ready', 'duplicate', 'failed'].includes(row.state)).length)
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
@@ -713,6 +718,88 @@ function compareDraft(): void {
     notice.value = 'Pobrano aktualne dane. Sprawdź formularz przed zapisaniem.'
   })
 }
+function parseCsv(source: string): string[][] {
+  const rows: string[][] = []; let row: string[] = []; let cell = ''; let quoted = false
+  for (let index = 0; index < source.length; index++) {
+    const char = source[index]
+    if (quoted) {
+      if (char === '"' && source[index + 1] === '"') { cell += '"'; index++ }
+      else if (char === '"') quoted = false
+      else cell += char
+    } else if (char === '"' && cell.length === 0) quoted = true
+    else if (char === ',') { row.push(cell); cell = '' }
+    else if (char === '\n' || char === '\r') {
+      if (char === '\r' && source[index + 1] === '\n') index++
+      row.push(cell); cell = ''; if (row.some(value => value.trim())) rows.push(row); row = []
+    } else cell += char
+  }
+  if (quoted) throw new Error('Plik CSV zawiera niedomknięte pole w cudzysłowie.')
+  row.push(cell); if (row.some(value => value.trim())) rows.push(row)
+  return rows
+}
+function normalizedPhone(value: string | null): string { return (value ?? '').replace(/[^0-9+]/g, '').replace(/(?!^)\+/g, '') }
+function openCsvImport(): void { importRows.value = []; importFileName.value = ''; importError.value = ''; importSummary.value = ''; importPreflightFailed.value = false; importOpen.value = true }
+async function readCsvImport(event: Event): Promise<void> {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  importLoading.value = true; importRows.value = []; importError.value = ''; importSummary.value = ''; importPreflightFailed.value = false; importFileName.value = file.name
+  try {
+    const parsed = parseCsv(await file.text())
+    if (parsed.length < 2) throw new Error('Plik musi zawierać nagłówek i co najmniej jeden rekord.')
+    const headers = parsed[0].map(value => value.trim().toLowerCase())
+    if (!headers.includes('first_name') || !headers.includes('last_name') || (!headers.includes('phone') && !headers.includes('email'))) throw new Error('Wymagane kolumny: first_name, last_name oraz co najmniej jedna z: phone, email.')
+    const get = (cells: string[], key: string) => { const i = headers.indexOf(key); return i < 0 ? '' : (cells[i] ?? '').trim() }
+    const sourceRows = parsed.slice(1)
+    if (sourceRows.length > 50) throw new Error('Jednorazowy import jest ograniczony do 50 rekordów.')
+    const seenPhones = new Set<string>(), seenEmails = new Set<string>()
+    importRows.value = sourceRows.map((cells, offset) => {
+      const first_name = get(cells, 'first_name'), last_name = get(cells, 'last_name')
+      const phone = get(cells, 'phone') || null, email = get(cells, 'email').toLowerCase() || null
+      const channel = get(cells, 'preferred_contact_channel').toLowerCase() || null, source_code = get(cells, 'source_code') || null
+      let error = ''
+      if (!first_name || !last_name) error = 'Brak imienia lub nazwiska.'
+      else if (!phone && !email) error = 'Brak telefonu i e-maila.'
+      else if (phone && !/^\+?[0-9]{6,15}$/.test(normalizedPhone(phone))) error = 'Nieprawidłowy telefon.'
+      else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) error = 'Nieprawidłowy e-mail.'
+      else if (channel && !['phone', 'email', 'sms'].includes(channel)) error = 'Nieznany preferred_contact_channel.'
+      else if (source_code && source_code.length > 40) error = 'source_code może mieć maksymalnie 40 znaków.'
+      const normalized = normalizedPhone(phone)
+      const repeated = Boolean((normalized && seenPhones.has(normalized)) || (email && seenEmails.has(email)))
+      if (normalized) seenPhones.add(normalized)
+      if (email) seenEmails.add(email)
+      return { line: offset + 2, payload: { first_name, last_name, phone, email, preferred_contact_channel: channel, source_code }, duplicateNames: repeated ? ['Powtórzony rekord w tym pliku'] : [], create: !error && !repeated, state: error ? 'invalid' : repeated ? 'duplicate' : 'ready', error: error || (repeated ? 'Ten kontakt występuje już w pliku.' : ''), idempotencyKey: crypto.randomUUID() }
+    })
+    for (const row of importRows.value) {
+      if (row.state === 'invalid' || row.duplicateNames.length) continue
+      const matches = new Map<string, Lead>()
+      for (const contact of [row.payload.email, row.payload.phone].filter((item): item is string => Boolean(item))) {
+        const params = new URLSearchParams({ q: contact, page: '1', per_page: '100' })
+        const result = await api<{ data: Lead[] }>(base + '?' + params)
+        for (const lead of result.data.data) {
+          if ((row.payload.email && lead.email?.toLowerCase() === row.payload.email) || (row.payload.phone && normalizedPhone(lead.phone) === normalizedPhone(row.payload.phone))) matches.set(lead.id, lead)
+        }
+      }
+      if (matches.size) { row.duplicateNames = [...matches.values()].map(lead => lead.first_name + ' ' + lead.last_name); row.state = 'duplicate'; row.error = 'Znaleziono podobny kontakt. Domyślnie pominięty; zaznacz, aby mimo to utworzyć osobny lead.'; row.create = false }
+    }
+    importSummary.value = 'Preflight serwera zakończony. Sprawdź duplikaty i wybierz rekordy do importu.'
+  } catch (caught: unknown) { importPreflightFailed.value = true; importError.value = caught instanceof Error ? caught.message : fail(caught) }
+  finally { importLoading.value = false }
+}
+async function commitCsvImport(): Promise<void> {
+  if (importCommitting.value || importLoading.value || importPreflightFailed.value) return
+  importCommitting.value = true; importError.value = ''; let succeeded = 0; let failed = 0
+  try {
+    for (const row of importRows.value) {
+      if (!row.create || !['ready', 'duplicate', 'failed'].includes(row.state)) continue
+      try {
+        await api<Lead>(base, { method: 'POST', headers: { 'Idempotency-Key': row.idempotencyKey }, body: JSON.stringify(row.payload) })
+        row.state = 'imported'; row.error = ''; succeeded++
+      } catch (caught: unknown) { row.state = 'failed'; row.error = fail(caught); failed++ }
+    }
+    importSummary.value = 'Utworzono: ' + succeeded + '. Błędy: ' + failed + '.'
+    if (succeeded) await load()
+  } finally { importCommitting.value = false }
+}
 function openForm(edit: boolean): void {
   failedSelection.value = null
   editing.value = edit
@@ -1048,7 +1135,123 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         >
           Dodaj lead
         </button>
+        <button
+          v-if="can('sales_leads.view') && can('sales_leads.create')"
+          type="button"
+          class="button secondary"
+          :disabled="busy"
+          @click="openCsvImport"
+        >
+          Importuj CSV
+        </button>
       </header>
+      <section
+        v-if="importOpen"
+        class="sales-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Import leadów z CSV"
+      >
+        <h2>
+          Import leadów z CSV
+        </h2>
+        <p>
+          Plik UTF-8, maksymalnie 50 rekordów. Kolumny: first_name, last_name, phone, email,
+          preferred_contact_channel, source_code.
+        </p>
+        <label>
+          Plik CSV
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            :disabled="importLoading || importCommitting"
+            @change="readCsvImport"
+          >
+        </label>
+        <p v-if="importFileName">
+          Plik: {{ importFileName }}
+        </p>
+        <p
+          v-if="importLoading"
+          role="status"
+        >
+          Sprawdzanie rekordów po stronie serwera…
+        </p>
+        <p
+          v-if="importSummary"
+          role="status"
+        >
+          {{ importSummary }}
+        </p>
+        <p
+          v-if="importError"
+          role="alert"
+        >
+          {{ importError }}
+        </p>
+        <table v-if="importRows.length">
+          <thead>
+            <tr>
+              <th>Wiersz</th>
+              <th>Kontakt</th>
+              <th>Preflight</th>
+              <th>Import</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in importRows"
+              :key="row.line"
+            >
+              <td>
+                {{ row.line }}
+              </td>
+              <td>
+                {{ row.payload.first_name }} {{ row.payload.last_name }}
+                <br>
+                {{ row.payload.phone || row.payload.email }}
+              </td>
+              <td>
+                {{ row.state === 'duplicate' ? 'Duplikat / podobny kontakt' : row.state === 'invalid' ? 'Błędne dane' : row.state === 'imported' ? 'Zaimportowano' : row.state === 'failed' ? 'Błąd zapisu' : 'Gotowy' }}
+                <small v-if="row.duplicateNames.length">
+                  — {{ row.duplicateNames.join(', ') }}
+                </small>
+                <small v-if="row.error">
+                  {{ row.error }}
+                </small>
+              </td>
+              <td>
+                <label>
+                  <input
+                    v-model="row.create"
+                    type="checkbox"
+                    :disabled="row.state === 'invalid' || row.state === 'imported' || importCommitting"
+                  >
+                  Utwórz
+                </label>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sales-actions">
+          <button
+            type="button"
+            class="button primary"
+            :disabled="importLoading || importCommitting || importReadyCount === 0"
+            @click="commitCsvImport"
+          >
+            {{ importCommitting ? 'Importowanie…' : 'Importuj wybrane (' + importReadyCount + ')' }}
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="importLoading || importCommitting"
+            @click="importOpen = false"
+          >
+            Zamknij
+          </button>
+        </div>
+      </section>
       <p
         v-if="!can('sales_leads.view')"
         role="alert"
