@@ -10,7 +10,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use LogicException;
 use Throwable;
 
 final class PublicInquiriesMigrationCommand extends Command
@@ -31,11 +30,13 @@ final class PublicInquiriesMigrationCommand extends Command
         if (! is_string($phase) || $phase === '' || $this->option('plan') !== $plan->identity()
             || $this->option('execution') !== $plan->executionIdentity()) {
             $this->error('An exact public inquiries plan, execution identity and explicit phase are required.');
+
             return self::FAILURE;
         }
         $steps = $plan->phaseSteps($phase);
         if ($steps === [] || ! $lock->acquire()) {
             $this->error('No registered steps or another migration executor holds the shared PostgreSQL lock.');
+
             return self::FAILURE;
         }
         $execution = $plan->executionIdentity();
@@ -54,7 +55,9 @@ final class PublicInquiriesMigrationCommand extends Command
             $journal->append(['event' => 'migration_run_started', 'plan_scope' => 'stage5_public_inquiries',
                 'plan_identity' => $plan->identity(), 'execution_identity' => $execution, 'phase' => $phase]);
             foreach ($steps as $step) {
-                if (in_array($step['migration_name'], $applied(), true)) continue;
+                if (in_array($step['migration_name'], $applied(), true)) {
+                    continue;
+                }
                 $node = $step['node_id'];
                 if ($journal->requiresReviewedResume($execution, $node) && ! in_array($node, $reviewed, true)) {
                     $this->error("Manual review is required before resuming {$node}.");
@@ -72,6 +75,7 @@ final class PublicInquiriesMigrationCommand extends Command
                 if ($exit !== self::SUCCESS || ! in_array($step['migration_name'], $applied(), true)) {
                     $journal->append(['event' => 'migration_node_failed', 'plan_scope' => 'stage5_public_inquiries',
                         'plan_identity' => $plan->identity(), 'execution_identity' => $execution, 'phase' => $phase, 'node_id' => $node]);
+
                     return $exit === self::SUCCESS ? self::FAILURE : $exit;
                 }
                 $journal->append(['event' => 'migration_node_succeeded', 'plan_scope' => 'stage5_public_inquiries',
@@ -79,6 +83,7 @@ final class PublicInquiriesMigrationCommand extends Command
             }
             $journal->append(['event' => 'migration_run_succeeded', 'plan_scope' => 'stage5_public_inquiries',
                 'plan_identity' => $plan->identity(), 'execution_identity' => $execution, 'phase' => $phase]);
+
             return self::SUCCESS;
         } catch (Throwable $exception) {
             $journal->append(['event' => 'migration_run_failed', 'plan_scope' => 'stage5_public_inquiries',

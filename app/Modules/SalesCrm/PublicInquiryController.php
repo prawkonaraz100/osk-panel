@@ -6,6 +6,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class PublicInquiryController
@@ -49,6 +50,7 @@ final class PublicInquiryController
             'enabled' => ['required', 'boolean'],
             'rotate_token' => ['sometimes', 'boolean'],
         ])->validate();
+
         return response()->json($this->inquiries->updateSettings(
             $this->sessionId($request), (bool) $input['enabled'], (bool) ($input['rotate_token'] ?? false),
         ))->header('Cache-Control', 'private, no-store');
@@ -60,6 +62,7 @@ final class PublicInquiryController
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
         ])->validate();
+
         return response()->json($this->inquiries->index(
             $this->sessionId($request), (int) ($input['page'] ?? 1), (int) ($input['per_page'] ?? 20),
         ))->header('Cache-Control', 'private, no-store');
@@ -77,6 +80,7 @@ final class PublicInquiryController
         $input = Validator::make($request->all(), [
             'reason' => ['required', 'string', 'min:1', 'max:200', 'not_regex:/^\\s*$/u'],
         ])->validate();
+
         return response()->json($this->inquiries->reject(
             $this->sessionId($request), $inquiryId, $input['reason'], $this->requestId($request),
         ))->header('Cache-Control', 'private, no-store');
@@ -85,13 +89,18 @@ final class PublicInquiryController
     private function sessionId(Request $request): string
     {
         $sessionId = $request->session()->get('auth_session_id');
-        if (! is_string($sessionId) || $sessionId === '') throw new AuthenticationException();
+        if (! is_string($sessionId) || $sessionId === '') {
+            throw new AuthenticationException;
+        }
+
+
         return $sessionId;
     }
 
     private function requestId(Request $request): string
     {
         $requestId = $request->attributes->get('request_id');
-        return is_string($requestId) && $requestId !== '' ? $requestId : (string) \Illuminate\Support\Str::uuid7();
+
+        return is_string($requestId) && $requestId !== '' ? $requestId : (string) Str::uuid7();
     }
 }

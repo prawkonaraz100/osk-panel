@@ -15,7 +15,7 @@ final class PublicInquiryService
     ) {}
 
     /** @param array<string,mixed> $input
-     *  @return array{id:string,status:string}
+     * @return array{id:string,status:string}
      */
     public function submit(string $publicToken, array $input, string $idempotencyKey, string $requestId): array
     {
@@ -35,7 +35,9 @@ final class PublicInquiryService
         return DB::transaction(function () use ($tokenHash, $payload, $payloadHash, $idempotencyKey, $requestId, $input): array {
             $access = DB::table('public_inquiry_access')->where('token_hash', $tokenHash)
                 ->where('enabled', true)->lockForUpdate()->first();
-            if ($access === null) throw ResourceDomainException::notFound();
+            if ($access === null) {
+                throw ResourceDomainException::notFound();
+            }
 
             $existing = DB::table('public_inquiries')
                 ->where('organization_id', $access->organization_id)
@@ -45,6 +47,7 @@ final class PublicInquiryService
                 if (! hash_equals((string) $existing->payload_hash, $payloadHash)) {
                     throw new ResourceDomainException('IDEMPOTENCY_CONFLICT', 409, 'Idempotency key was already used with a different enquiry.');
                 }
+
                 return ['id' => (string) $existing->id, 'status' => (string) $existing->status];
             }
 
@@ -67,6 +70,7 @@ final class PublicInquiryService
                 'received_at' => $now,
             ]);
             $this->recordEvent((string) $access->organization_id, $id, 'submitted', null, $requestId, $now);
+
             return ['id' => $id, 'status' => 'pending'];
         });
     }
@@ -90,7 +94,9 @@ final class PublicInquiryService
             DB::table('organizations')->where('id', $actor['organization_id'])->lockForUpdate()->firstOrFail();
             $row = DB::table('public_inquiry_access')->where('organization_id', $actor['organization_id'])->lockForUpdate()->first();
             $token = null;
-            if ($row === null || $rotateToken || $row->token_hash === null) $token = Str::random(48);
+            if ($row === null || $rotateToken || $row->token_hash === null) {
+                $token = Str::random(48);
+            }
             $values = [
                 'token_hash' => $token === null ? ($row->token_hash ?? null) : hash('sha256', $token),
                 'enabled' => $enabled,
@@ -102,6 +108,7 @@ final class PublicInquiryService
                 ['organization_id' => $actor['organization_id']],
                 $values,
             );
+
             return ['enabled' => $enabled, 'token_configured' => true, 'public_token' => $token];
         });
     }
@@ -138,9 +145,15 @@ final class PublicInquiryService
         return DB::transaction(function () use ($sessionId, $inquiryId, $requestId, $actor): array {
             $row = DB::table('public_inquiries')->where('organization_id', $actor['organization_id'])
                 ->where('id', $inquiryId)->lockForUpdate()->first();
-            if ($row === null) throw ResourceDomainException::notFound();
-            if ($row->status === 'accepted') return ['id' => (string) $row->id, 'status' => 'accepted', 'lead_id' => (string) $row->converted_lead_id];
-            if ($row->status !== 'pending') throw new ResourceDomainException('PUBLIC_INQUIRY_STATE_CONFLICT', 409, 'Rejected enquiries cannot be accepted.');
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($row->status === 'accepted') {
+                return ['id' => (string) $row->id, 'status' => 'accepted', 'lead_id' => (string) $row->converted_lead_id];
+            }
+            if ($row->status !== 'pending') {
+                throw new ResourceDomainException('PUBLIC_INQUIRY_STATE_CONFLICT', 409, 'Rejected enquiries cannot be accepted.');
+            }
 
             $lead = $this->leads->create($sessionId, [
                 'first_name' => (string) $row->first_name,
@@ -156,6 +169,7 @@ final class PublicInquiryService
                 'converted_lead_id' => $lead['id'],
             ]);
             $this->recordEvent($actor['organization_id'], $inquiryId, 'accepted', $actor['id'], $requestId, $now);
+
             return ['id' => $inquiryId, 'status' => 'accepted', 'lead_id' => $lead['id']];
         });
     }
@@ -178,6 +192,7 @@ final class PublicInquiryService
                 'rejection_reason' => trim($reason),
             ]);
             $this->recordEvent($actor['organization_id'], $inquiryId, 'rejected', $actor['id'], $requestId, $now);
+
             return ['id' => $inquiryId, 'status' => 'rejected'];
         });
     }

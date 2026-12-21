@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Support\Migrations\Stage5PublicInquiriesMigrationPlan;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -130,7 +131,7 @@ final class PublicInquiryIntakeApiTest extends TestCase
 
     public function test_public_inquiry_migration_plan_is_separate_and_has_three_controlled_phases(): void
     {
-        $plan = app(\App\Support\Migrations\Stage5PublicInquiriesMigrationPlan::class);
+        $plan = app(Stage5PublicInquiriesMigrationPlan::class);
         $plan->validate();
         $this->assertSame(1, $plan->nodeCount());
         $this->assertSame(1, $plan->implementedNodeCount());
@@ -142,7 +143,7 @@ final class PublicInquiryIntakeApiTest extends TestCase
     }
 
     /** @param array<string,mixed> $overrides
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     private function payload(array $overrides = []): array
     {

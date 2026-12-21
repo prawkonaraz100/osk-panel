@@ -17,10 +17,14 @@ final class PublicInquiriesSchema
             throw new LogicException('Public inquiries migration requires a PostgreSQL transaction.');
         }
         foreach (['organizations', 'organization_memberships', 'sales_leads'] as $table) {
-            if (! Schema::hasTable($table)) throw new LogicException("Public inquiries prerequisite {$table} is missing.");
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Public inquiries prerequisite {$table} is missing.");
+            }
         }
         foreach (['public_inquiry_access', 'public_inquiries', 'public_inquiry_events'] as $table) {
-            if (Schema::hasTable($table)) throw new LogicException("Public inquiries table {$table} already exists before controlled expansion.");
+            if (Schema::hasTable($table)) {
+                throw new LogicException("Public inquiries table {$table} already exists before controlled expansion.");
+            }
         }
     }
 
@@ -120,15 +124,23 @@ SQL);
     {
         ControlledMigrationContext::assertActive('validate', self::NODE);
         foreach (['public_inquiry_access', 'public_inquiries', 'public_inquiry_events'] as $table) {
-            if (! Schema::hasTable($table)) throw new LogicException("Public inquiries table {$table} is missing.");
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("Public inquiries table {$table} is missing.");
+            }
         }
-        foreach (['token_hash','enabled','created_by_membership_id'] as $column) {
-            if (! Schema::hasColumn('public_inquiry_access', $column)) throw new LogicException("Public inquiry access column {$column} is missing.");
+        foreach (['token_hash', 'enabled', 'created_by_membership_id'] as $column) {
+            if (! Schema::hasColumn('public_inquiry_access', $column)) {
+                throw new LogicException("Public inquiry access column {$column} is missing.");
+            }
         }
-        foreach (['first_name','last_name','consent_at','payload_hash','idempotency_key','status','reviewed_by_membership_id','converted_lead_id'] as $column) {
-            if (! Schema::hasColumn('public_inquiries', $column)) throw new LogicException("Public inquiry column {$column} is missing.");
+        foreach (['first_name', 'last_name', 'consent_at', 'payload_hash', 'idempotency_key', 'status', 'reviewed_by_membership_id', 'converted_lead_id'] as $column) {
+            if (! Schema::hasColumn('public_inquiries', $column)) {
+                throw new LogicException("Public inquiry column {$column} is missing.");
+            }
         }
         $trigger = DB::table('pg_trigger')->where('tgname', 'public_inquiry_events_immutable_trigger')->exists();
-        if (! $trigger) throw new LogicException('Public inquiry append-only event trigger is missing.');
+        if (! $trigger) {
+            throw new LogicException('Public inquiry append-only event trigger is missing.');
+        }
     }
 }
