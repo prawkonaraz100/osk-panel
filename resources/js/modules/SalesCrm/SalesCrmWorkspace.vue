@@ -1135,20 +1135,122 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         >
           Dodaj lead
         </button>
-        <button v-if="can('sales_leads.view') && can('sales_leads.create')" type="button" class="button secondary" :disabled="busy" @click="openCsvImport">Importuj CSV</button>
+        <button
+          v-if="can('sales_leads.view') && can('sales_leads.create')"
+          type="button"
+          class="button secondary"
+          :disabled="busy"
+          @click="openCsvImport"
+        >
+          Importuj CSV
+        </button>
       </header>
-      <section v-if="importOpen" class="sales-card" role="dialog" aria-modal="true" aria-label="Import leadów z CSV">
-        <h2>Import leadów z CSV</h2>
-        <p>Plik UTF-8, maksymalnie 50 rekordów. Kolumny: first_name, last_name, phone, email, preferred_contact_channel, source_code.</p>
-        <label>Plik CSV <input type="file" accept=".csv,text/csv" :disabled="importLoading || importCommitting" @change="readCsvImport"></label>
-        <p v-if="importFileName">Plik: {{ importFileName }}</p>
-        <p v-if="importLoading" role="status">Sprawdzanie rekordów po stronie serwera…</p>
-        <p v-if="importSummary" role="status">{{ importSummary }}</p>
-        <p v-if="importError" role="alert">{{ importError }}</p>
-        <table v-if="importRows.length"><thead><tr><th>Wiersz</th><th>Kontakt</th><th>Preflight</th><th>Import</th></tr></thead><tbody>
-          <tr v-for="row in importRows" :key="row.line"><td>{{ row.line }}</td><td>{{ row.payload.first_name }} {{ row.payload.last_name }}<br>{{ row.payload.phone || row.payload.email }}</td><td>{{ row.state === 'duplicate' ? 'Duplikat / podobny kontakt' : row.state === 'invalid' ? 'Błędne dane' : row.state === 'imported' ? 'Zaimportowano' : row.state === 'failed' ? 'Błąd zapisu' : 'Gotowy' }}<small v-if="row.duplicateNames.length"> — {{ row.duplicateNames.join(', ') }}</small><small v-if="row.error">{{ row.error }}</small></td><td><label><input v-model="row.create" type="checkbox" :disabled="row.state === 'invalid' || row.state === 'imported' || importCommitting"> Utwórz</label></td></tr>
-        </tbody></table>
-        <div class="sales-actions"><button type="button" class="button primary" :disabled="importLoading || importCommitting || importReadyCount === 0" @click="commitCsvImport">{{ importCommitting ? 'Importowanie…' : 'Importuj wybrane (' + importReadyCount + ')' }}</button><button type="button" class="button secondary" :disabled="importLoading || importCommitting" @click="importOpen = false">Zamknij</button></div>
+      <section
+        v-if="importOpen"
+        class="sales-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Import leadów z CSV"
+      >
+        <h2>
+          Import leadów z CSV
+        </h2>
+        <p>
+          Plik UTF-8, maksymalnie 50 rekordów. Kolumny: first_name, last_name, phone, email,
+          preferred_contact_channel, source_code.
+        </p>
+        <label>
+          Plik CSV
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            :disabled="importLoading || importCommitting"
+            @change="readCsvImport"
+          >
+        </label>
+        <p v-if="importFileName">
+          Plik: {{ importFileName }}
+        </p>
+        <p
+          v-if="importLoading"
+          role="status"
+        >
+          Sprawdzanie rekordów po stronie serwera…
+        </p>
+        <p
+          v-if="importSummary"
+          role="status"
+        >
+          {{ importSummary }}
+        </p>
+        <p
+          v-if="importError"
+          role="alert"
+        >
+          {{ importError }}
+        </p>
+        <table v-if="importRows.length">
+          <thead>
+            <tr>
+              <th>Wiersz</th>
+              <th>Kontakt</th>
+              <th>Preflight</th>
+              <th>Import</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in importRows"
+              :key="row.line"
+            >
+              <td>
+                {{ row.line }}
+              </td>
+              <td>
+                {{ row.payload.first_name }} {{ row.payload.last_name }}
+                <br>
+                {{ row.payload.phone || row.payload.email }}
+              </td>
+              <td>
+                {{ row.state === 'duplicate' ? 'Duplikat / podobny kontakt' : row.state === 'invalid' ? 'Błędne dane' : row.state === 'imported' ? 'Zaimportowano' : row.state === 'failed' ? 'Błąd zapisu' : 'Gotowy' }}
+                <small v-if="row.duplicateNames.length">
+                  — {{ row.duplicateNames.join(', ') }}
+                </small>
+                <small v-if="row.error">
+                  {{ row.error }}
+                </small>
+              </td>
+              <td>
+                <label>
+                  <input
+                    v-model="row.create"
+                    type="checkbox"
+                    :disabled="row.state === 'invalid' || row.state === 'imported' || importCommitting"
+                  >
+                  Utwórz
+                </label>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sales-actions">
+          <button
+            type="button"
+            class="button primary"
+            :disabled="importLoading || importCommitting || importReadyCount === 0"
+            @click="commitCsvImport"
+          >
+            {{ importCommitting ? 'Importowanie…' : 'Importuj wybrane (' + importReadyCount + ')' }}
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            :disabled="importLoading || importCommitting"
+            @click="importOpen = false"
+          >
+            Zamknij
+          </button>
+        </div>
       </section>
       <p
         v-if="!can('sales_leads.view')"
