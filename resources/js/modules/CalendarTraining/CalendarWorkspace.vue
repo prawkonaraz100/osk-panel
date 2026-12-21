@@ -3470,22 +3470,20 @@ function handleError(caught: unknown): void {
                         Edytuj / przypisz
                       </button>
                     </template>
-                    <template v-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
-                      <button
-                        v-if="instructorStartTime(dateFromCalendarKey(day.key), person.id)"
-                        type="button"
-                        class="weekly-dispatch-quick-create"
-                        data-testid="weekly-dispatch-instructor-quick-create"
-                        :data-date="day.key"
-                        :data-resource-id="person.id"
-                        @click="openInstructorLesson(dateFromCalendarKey(day.key), person.id)"
-                      >
-                        + Dodaj jazdę
-                      </button>
-                      <p v-else>
-                        Brak jazd · brak wolnego czasu 08:00–19:00
-                      </p>
-                    </template>
+                    <button
+                      v-if="instructorStartTime(dateFromCalendarKey(day.key), person.id)"
+                      type="button"
+                      class="weekly-dispatch-quick-create"
+                      data-testid="weekly-dispatch-instructor-quick-create"
+                      :data-date="day.key"
+                      :data-resource-id="person.id"
+                      @click="openInstructorLesson(dateFromCalendarKey(day.key), person.id)"
+                    >
+                      + Dodaj jazdę {{ instructorStartTime(dateFromCalendarKey(day.key), person.id) }}
+                    </button>
+                    <p v-else-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
+                      Brak jazd · brak wolnego czasu 08:00–19:00
+                    </p>
                   </section>
                 </div>
               </article>
@@ -3544,22 +3542,20 @@ function handleError(caught: unknown): void {
                         Edytuj / przypisz
                       </button>
                     </template>
-                    <template v-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
-                      <button
-                        v-if="vehicleStartTime(dateFromCalendarKey(day.key), vehicle.id)"
-                        type="button"
-                        class="weekly-dispatch-quick-create"
-                        data-testid="weekly-dispatch-vehicle-quick-create"
-                        :data-date="day.key"
-                        :data-resource-id="vehicle.id"
-                        @click="openVehicleLesson(dateFromCalendarKey(day.key), vehicle.id)"
-                      >
-                        + Dodaj jazdę
-                      </button>
-                      <p v-else>
-                        Brak jazd · brak wolnego czasu 08:00–19:00
-                      </p>
-                    </template>
+                    <button
+                      v-if="vehicleStartTime(dateFromCalendarKey(day.key), vehicle.id)"
+                      type="button"
+                      class="weekly-dispatch-quick-create"
+                      data-testid="weekly-dispatch-vehicle-quick-create"
+                      :data-date="day.key"
+                      :data-resource-id="vehicle.id"
+                      @click="openVehicleLesson(dateFromCalendarKey(day.key), vehicle.id)"
+                    >
+                      + Dodaj jazdę {{ vehicleStartTime(dateFromCalendarKey(day.key), vehicle.id) }}
+                    </button>
+                    <p v-else-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
+                      Brak jazd · brak wolnego czasu 08:00–19:00
+                    </p>
                   </section>
                 </div>
               </article>
