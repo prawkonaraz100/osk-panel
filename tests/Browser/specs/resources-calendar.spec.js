@@ -228,18 +228,21 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 }
 
 async function dragLessonToDay(source, targetDay) {
-  // Bring the drop target into the viewport before pressing the source.
-  // Scrolling it after mouse-down can move the source out from under the pointer
-  // and cancel Chromium's native drag sequence.
-  await targetDay.scrollIntoViewIfNeeded()
+  // Put the source and drop target in a stable viewport position before the
+  // native drag starts. Minimal scrollIntoViewIfNeeded can leave the target
+  // within a few pixels of the viewport edge; Playwright then re-scrolls it
+  // during drag and Chromium cancels the drop.
+  await source.scrollIntoViewIfNeeded()
+  await targetDay.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
+  expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
-  // The day header contains an interactive quick-add button. Drop in the
-  // lower, empty part of the day instead of its center, with intermediate
-  // pointer moves so Chromium performs the native HTML drag sequence.
+  // Drop below the day header's quick-add button, but away from the viewport
+  // edge so the target remains stable throughout Chromium's native drag.
   await source.dragTo(targetDay, {
     sourcePosition: { x: 12, y: 12 },
-    targetPosition: { x: targetBounds.width / 2, y: targetBounds.height - 12 },
+    targetPosition: { x: targetBounds.width / 2, y: Math.max(20, targetBounds.height * 0.65) },
     steps: 8,
   })
 }
@@ -2217,6 +2220,34 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
   })
   expect(secondLesson).toMatchObject({ name: 'Mobilna jazda Jana', instructor_id: secondInstructor.id, status: 'planned' })
 
+  await page.getByRole('button', { name: 'Dostępność i rezerwacje' }).click()
+  const availabilityPanel = page.getByTestId('availability-panel')
+  await availabilityPanel.getByRole('button', { name: 'Grafiki tygodniowe instruktorów' }).click()
+  const weeklyEditor = page.getByTestId('weekly-template-editor')
+  await weeklyEditor.getByLabel('Instruktor grafiku').selectOption(fixture.instructor.id)
+  await weeklyEditor.getByRole('button', { name: 'Dodaj przedział' }).click()
+  const weeklyRow = weeklyEditor.getByTestId('weekly-interval')
+  await weeklyRow.getByLabel('Dzień tygodnia').selectOption('2')
+  await weeklyRow.getByLabel('Od', { exact: true }).fill('09:00')
+  await weeklyRow.getByLabel('Do', { exact: true }).fill('16:00')
+  const weeklyPath = '/api/v1/instructors/' + fixture.instructor.id + '/weekly-template'
+  const weeklySave = responseFor(page, weeklyPath, 'PUT')
+  await weeklyEditor.getByRole('button', { name: 'Zapisz grafik' }).click()
+  expect((await weeklySave).status()).toBe(200)
+
+  await availabilityPanel.getByRole('button', { name: 'Urlopy i nieobecności instruktorów' }).click()
+  const absenceEditor = page.getByTestId('instructor-absence-editor')
+  await absenceEditor.getByLabel('Instruktor nieobecności').selectOption(fixture.instructor.id)
+  await absenceEditor.getByRole('button', { name: 'Dodaj nieobecność' }).click()
+  const absenceRow = absenceEditor.getByTestId('absence-interval')
+  await absenceRow.getByLabel('Początek nieobecności').fill('2026-09-15T14:00')
+  await absenceRow.getByLabel('Koniec nieobecności').fill('2026-09-15T15:00')
+  page.once('dialog', dialog => dialog.accept())
+  const absencePath = '/api/v1/instructors/' + fixture.instructor.id + '/absences'
+  const absenceSave = responseFor(page, absencePath, 'PUT')
+  await absenceEditor.getByRole('button', { name: 'Zapisz nieobecności' }).click()
+  expect((await absenceSave).status()).toBe(200)
+
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/kalendarz?view=instructors')
   const mobile = page.getByTestId('instructor-mobile-day')
@@ -2226,8 +2257,14 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
   await expect(mobile).toContainText('Mobilna jazda Anny')
   await expect(mobile).not.toContainText('Mobilna jazda Jana')
   await expect(mobile.getByText('1', { exact: true }).first()).toBeVisible()
+  const availability = mobile.getByTestId('instructor-availability-overlay')
+  await expect(availability).toContainText('09:00–16:00')
+  await expect(availability).toContainText('Nieobecny 14:00–15:00')
+  await expect(availability.locator('[data-overlay-day="2026-09-15"]')).toContainText('Wt')
+  await expect(availability.getByRole('button', { name: 'Edytuj grafik' })).toBeVisible()
 
   await instructor.selectOption(secondInstructor.id)
+  await expect(availability).toContainText('Poza grafikiem')
   await expect(mobile).toContainText('Mobilna jazda Jana')
   await expect(mobile).not.toContainText('Mobilna jazda Anny')
 
@@ -2372,6 +2409,8 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await expect(workload).toContainText('1 h')
   const source = sourceColumn.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do innego pojazdu' })
   await expect(source).toHaveAttribute('draggable', 'true')
+  await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
+  await expect(board.getByRole('note')).toContainText('Pokazywane są wyłącznie opublikowane okna ze statusem')
   const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
   const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
   await dragLessonToDay(source, targetDay)

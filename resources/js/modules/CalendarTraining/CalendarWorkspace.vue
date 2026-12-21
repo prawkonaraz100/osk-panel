@@ -125,6 +125,9 @@ type EventForm = {
 }
 
 const organizationTimezone = ref('UTC')
+const mobileInstructorViewport = ref(typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches)
+const mobileInstructorViewportQuery = typeof window !== 'undefined' ? window.matchMedia('(max-width: 760px)') : null
+const updateMobileInstructorViewport = (event: MediaQueryListEvent) => { mobileInstructorViewport.value = event.matches }
 const WEEKDAY_LABELS = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz']
 
 const loading = ref(false)
@@ -272,6 +275,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  mobileInstructorViewportQuery?.removeEventListener('change', updateMobileInstructorViewport)
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
   resourcePreflightSequence += 1
@@ -763,6 +767,10 @@ const mobileInstructorOptions = computed(() => instructorWeekColumns.value)
 const mobileInstructorDayItems = computed(() => dayEvents.value
   .filter((item) => item.instructor_id === mobileInstructorId.value)
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const mobileInstructorAvailabilityDays = computed(() => {
+  const key = dateKey(cursor.value)
+  return [{ key, date: dateFromCalendarKey(key) }]
+})
 const mobileInstructorDayWorkload = computed(() => summarizeResourceWeek(mobileInstructorDayItems.value))
 const mobileVehicleOptions = computed(() => vehicleWeekColumns.value)
 const mobileVehicleDayItems = computed(() => dayEvents.value
@@ -894,6 +902,7 @@ async function loadCalendarContext(): Promise<boolean> {
 }
 
 onMounted(async () => {
+  mobileInstructorViewportQuery?.addEventListener('change', updateMobileInstructorViewport)
   if (!await loadCalendarContext()) return
   try {
     worktimeVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/worktime/access')).data.can_view
@@ -4000,6 +4009,15 @@ function handleError(caught: unknown): void {
                 <span>Czas pracy</span>
               </div>
             </div>
+            <InstructorAvailabilityOverlay
+              v-if="mobileInstructorViewport && mobileInstructorId"
+              :instructor-id="mobileInstructorId"
+              :days="mobileInstructorAvailabilityDays"
+              :organization-timezone="organizationTimezone"
+              single-day
+              @edit-weekly="openInstructorAvailability(mobileInstructorId, 'weekly')"
+              @edit-absences="openInstructorAvailability(mobileInstructorId, 'absence')"
+            />
             <div
               v-if="!mobileInstructorId"
               class="calendar-state"

@@ -11,6 +11,7 @@ const props = defineProps<{
   instructorId: string
   days: Day[]
   organizationTimezone: string
+  singleDay?: boolean
 }>()
 const emit = defineEmits<{ editWeekly: []; editAbsences: [] }>()
 
@@ -98,14 +99,15 @@ watch(
     <div
       v-if="!loading && !failed"
       class="overlay-days"
+      :class="{ 'overlay-days-single': props.singleDay }"
     >
       <div
-        v-for="(day, index) in dayRows"
+        v-for="day in dayRows"
         :key="day.key"
         class="overlay-day"
         :data-overlay-day="day.key"
       >
-        <strong>{{ ['Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob', 'Niedz'][index] }}</strong>
+        <strong>{{ ['Niedz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'][day.date.getUTCDay()] }}</strong>
         <span
           v-for="(interval, itemIndex) in day.working"
           :key="'w' + itemIndex"
@@ -142,4 +144,6 @@ watch(
 .overlay-absence { padding: 2px 3px; border-left: 3px solid #b45309; background: #fff2df; color: #854d0e; overflow-wrap: anywhere; }
 .overlay-empty { color: #9ca3af; }
 @media (max-width: 640px) { .overlay-days { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.overlay-days-single { grid-template-columns: minmax(0, 1fr); }
+.overlay-days-single .overlay-day { min-height: auto; }
 </style>
