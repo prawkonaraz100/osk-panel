@@ -81,6 +81,23 @@ CREATE TABLE crm_record_attachment_events (
  CONSTRAINT crm_record_attachment_events_actor_fk FOREIGN KEY (organization_id,actor_membership_id) REFERENCES organization_memberships(organization_id,id)
 )
 SQL);
+        DB::statement(<<<'SQL'
+CREATE FUNCTION crm_record_notes_redaction_only() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+ IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'CRM record notes cannot be deleted'; END IF;
+ IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+   OR NEW.body <> '[Treść zanonimizowana]'
+   OR NEW.redacted_by_membership_id IS NULL OR NEW.redaction_reason IS NULL
+   OR NEW.id <> OLD.id OR NEW.organization_id <> OLD.organization_id
+   OR NEW.entity_type <> OLD.entity_type OR NEW.record_id <> OLD.record_id
+   OR NEW.created_by_membership_id <> OLD.created_by_membership_id
+   OR NEW.created_at <> OLD.created_at THEN
+   RAISE EXCEPTION 'CRM record notes are append-only; only one redaction transition is allowed';
+ END IF;
+ RETURN NEW;
+END; $;
+SQL);
+        DB::statement('CREATE TRIGGER crm_record_notes_redaction_only BEFORE UPDATE OR DELETE ON crm_record_notes FOR EACH ROW EXECUTE FUNCTION crm_record_notes_redaction_only()');
         DB::statement("CREATE FUNCTION crm_record_note_events_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'CRM record note events are append-only'; END; $$");
         DB::statement('CREATE TRIGGER crm_record_note_events_append_only BEFORE UPDATE OR DELETE ON crm_record_note_events FOR EACH ROW EXECUTE FUNCTION crm_record_note_events_immutable()');
         DB::statement("CREATE FUNCTION crm_record_attachment_events_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'CRM record attachment events are append-only'; END; $$");
