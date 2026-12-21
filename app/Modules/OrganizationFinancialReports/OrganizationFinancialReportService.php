@@ -23,7 +23,7 @@ final class OrganizationFinancialReportService
             ->where('id', $courseId)
             ->first(['id', 'student_id', 'started_at']);
         if ($course === null) {
-            throw new \\App\\Modules\\ResourcesCore\\ResourceDomainException('RESOURCE_NOT_FOUND', 'Course not found.', 404);
+            throw \\App\\Modules\\ResourcesCore\\ResourceDomainException::notFound('Course not found.');
         }
 
         $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
