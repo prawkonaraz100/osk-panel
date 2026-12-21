@@ -812,7 +812,7 @@ final class TrainingSessionService
                 ->where('organization_id', $organizationId)
                 ->whereIn('id', $ids)
                 ->get()
-                ->keyBy(static fn (\\stdClass $row): string => (string) $row->id);
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
 
             if ($locators->count() !== count($ids)) {
                 throw ResourceDomainException::notFound('One or more selected practical lessons are unavailable in this organization.');
@@ -834,7 +834,7 @@ final class TrainingSessionService
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
-                ->keyBy(static fn (\\stdClass $row): string => (string) $row->id);
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
 
             $orderedUpdates = collect($updates)->sortBy('training_session_id')->values()->all();
             foreach ($orderedUpdates as $update) {
