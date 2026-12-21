@@ -6,13 +6,13 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
+use App\Support\Migrations\Stage5CrmRecordNotesMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmAccessMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
-use App\Support\Migrations\Stage5CrmRecordNotesMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
@@ -510,8 +510,7 @@ final class FoundationSchema
         $plan->validate();
         foreach (['preflight', 'expand', 'validate'] as $phase) {
             $steps = $plan->phaseSteps($phase);
-            $missing = array_filter($steps, static fn (array $step): bool =>
-                ! DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+            $missing = array_filter($steps, static fn (array $step): bool => ! DB::table('migrations')->where('migration', $step['migration_name'])->exists());
             if ($missing === []) {
                 continue;
             }
