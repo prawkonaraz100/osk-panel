@@ -6,6 +6,7 @@ import StudentCaseTimeline from './StudentCaseTimeline.vue'
 import CourseProgressReport from './CourseProgressReport.vue'
 import CourseProgressSummary from './CourseProgressSummary.vue'
 import CourseFormFields from './CourseFormFields.vue'
+import CrmRecordNotesAttachments from '../SalesCrm/CrmRecordNotesAttachments.vue'
 import StudentFinancePanel from './StudentFinancePanel.vue'
 import StudentLearningAccessPanel from '../LearningAccess/StudentLearningAccessPanel.vue'
 import StudentInternalExamPanel from '../InternalExams/StudentInternalExamPanel.vue'
@@ -1897,6 +1898,11 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
               <div><dt>Telefon</dt><dd>{{ previewStudent.phone ?? '—' }}</dd></div>
               <div><dt>Dodano</dt><dd>{{ formatDate(previewStudent.created_at) }}</dd></div>
             </dl>
+            <CrmRecordNotesAttachments
+              :key="'crm-student-files-' + previewStudent.id"
+              entity-type="student"
+              :record-id="previewStudent.id"
+            />
             <div class="preview-courses">
               <strong>Kursy ({{ previewStudent.courses_summary.length }})</strong>
               <div
@@ -1999,6 +2005,11 @@ function restoreView(value: { includeArchived: typeof includeArchived.value; mis
             v-else-if="drawer === 'course-detail' && selectedCourse"
             class="course-detail-stack"
           >
+            <CrmRecordNotesAttachments
+              :key="'crm-course-files-' + selectedCourse.id"
+              entity-type="course_enrollment"
+              :record-id="selectedCourse.id"
+            />
             <section class="drawer-section">
               <div class="drawer-section-heading">
                 <div>
