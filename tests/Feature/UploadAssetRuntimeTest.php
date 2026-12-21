@@ -836,6 +836,28 @@ final class UploadAssetRuntimeTest extends TestCase
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
      * @return array{upload_id:string,reservation_key:string,final_key:string,hash:string}
      */
+    public function test_crm_attachment_policy_rejects_unapproved_mime_and_oversized_files(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.create','sales_leads.edit','crm_attachments.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $lead = app(\App\Modules\SalesCrm\SalesLeadService::class)->create($actor['session_id'], [
+            'first_name'=>'Walidacja','last_name'=>'CRM','phone'=>'500123986',
+        ], (string) Str::uuid7());
+        $this->withSession(['auth_session_id'=>$actor['session_id']])->postJson('/api/v1/uploads/presign', [
+            'purpose'=>'crm_attachment','filename'=>'niebezpieczny.exe','declared_mime'=>'application/octet-stream',
+            'size_bytes'=>12,'sha256'=>hash('sha256','bad'),'parent_type'=>'sales_lead','parent_id'=>$lead['id'],
+        ])->assertUnprocessable();
+        $this->withSession(['auth_session_id'=>$actor['session_id']])->postJson('/api/v1/uploads/presign', [
+            'purpose'=>'crm_attachment','filename'=>'za-duzy.pdf','declared_mime'=>'application/pdf',
+            'size_bytes'=>15 * 1024 * 1024 + 1,'sha256'=>hash('sha256','oversized'),
+            'parent_type'=>'sales_lead','parent_id'=>$lead['id'],
+        ])->assertUnprocessable();
+        $this->assertSame(0, DB::table('file_assets')->where('organization_id',$actor['organization_id'])
+            ->where('purpose','crm_attachment')->count());
+    }
+
     public function test_crm_attachment_upload_is_parent_bound_audited_downloaded_and_physically_deleted(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
