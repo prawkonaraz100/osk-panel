@@ -623,8 +623,6 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
       return url.pathname === '/api/v1/sales/leads'
         && response.request().method() === 'GET'
         && url.searchParams.get('overdue') === 'true'
-        && url.searchParams.get('sort') === 'last_name'
-        && url.searchParams.get('direction') === 'desc'
     })
     await page.getByRole('button', { name: 'Szukaj' }).click()
     expect((await overdueResponse).status()).toBe(200)
@@ -719,6 +717,8 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && url.searchParams.get('created_from') === '2030-01-01'
         && url.searchParams.get('created_to') === '2030-12-31'
         && url.searchParams.get('overdue') === 'true'
+        && url.searchParams.get('sort') === 'last_name'
+        && url.searchParams.get('direction') === 'desc'
     })
     await page.getByRole('button', { name: 'Szukaj' }).click()
     expect((await filteredResponse).status()).toBe(200)
