@@ -3676,6 +3676,7 @@ function handleError(caught: unknown): void {
                     :data-resource-id="person.id"
                     role="group"
                     :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
+                    @dragenter.prevent
                     @dragover="allowLessonDrop"
                     @drop="dropLesson($event, day.key, person.id)"
                   >
@@ -3764,6 +3765,7 @@ function handleError(caught: unknown): void {
                     :data-resource-id="vehicle.id"
                     role="group"
                     :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
+                    @dragenter.prevent
                     @dragover="allowLessonDrop"
                     @drop="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
