@@ -155,6 +155,7 @@ paths:
       operationId: officeContextValidate
       x-requirement-id: office_context.validate
       x-office-context-required: true
+      x-permission: authenticated_active_membership_context
       x-side-effect: none
       description: Lightweight heartbeat. The shared ResourceApiMiddleware validates the request's X-Office-Context against the current active membership and authorization version before returning.
       responses:
