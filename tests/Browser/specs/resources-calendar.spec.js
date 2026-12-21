@@ -6209,7 +6209,7 @@ test('office previews and copies an instructor month with an explicit skip for a
   await expect(panel.getByLabel('Miesiąc źródłowy')).toHaveValue('2026-09')
   await panel.getByLabel('Instruktor').selectOption(fixture.instructor.id)
   const loaded = responseFor(page, '/api/v1/calendar/events')
-  await panel.getByRole('button', { name: 'Pobierz tydzień' }).click()
+  await panel.getByRole('button', { name: 'Pobierz miesiąc' }).click()
   const sourceResponse = await loaded
   expect(sourceResponse.status()).toBe(200)
   const sourceUrl = new URL(sourceResponse.url())
@@ -6223,7 +6223,7 @@ test('office previews and copies an instructor month with an explicit skip for a
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') bulkWrites++
   })
   await panel.getByRole('button', { name: 'Sprawdź cały miesiąc' }).click()
-  await expect(panel).toContainText('Podgląd tygodnia przed zapisem')
+  await expect(panel).toContainText('Podgląd miesiąca przed zapisem')
   await expect(panel).toContainText('Kursant: Maria Kalendarzowa')
   await expect(panel).toContainText('Instruktor:')
   await expect(panel).toContainText('Konflikt/blokada:')
@@ -6239,12 +6239,12 @@ test('office previews and copies an instructor month with an explicit skip for a
   await expect(panel).toContainText('Zapisano 1 jazd. Pominięto jawnie: 1.')
   expect(bulkWrites).toBe(1)
 
-  const targetWeek = await getJson(page, '/api/v1/calendar/events?from=2026-09-30T22:00:00.000Z&to=2026-09-27T22:00:00.000Z&event_type[]=driving_lesson')
+  const targetWeek = await getJson(page, '/api/v1/calendar/events?from=2026-09-30T22:00:00.000Z&to=2026-10-31T23:00:00.000Z&event_type[]=driving_lesson')
   const copied = targetWeek.filter(item => item.name === 'Miesiąc instruktora — czwartek')
   expect(copied).toHaveLength(1)
   expect(copied[0].course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
   expect(copied[0].instructor_id).toBe(fixture.instructor.id)
-  expect(copied[0].vehicle_id).toBe(fixture.instructor.id)
+  expect(copied[0].vehicle_id).toBe(fixture.vehicle.id)
   expect(copied[0].status).toBe('planned')
   expect(copied[0].version).toBe(1)
   expect(targetWeek.filter(item => item.name === 'Miesiąc instruktora — wtorek')).toHaveLength(0)
