@@ -900,3 +900,13 @@ changed_scope:
     authority: preview is advisory and read-only; final series command revalidates every occurrence in one transaction and rolls back all on any conflict
     acceptance_test: resources-calendar.spec.js recurring series test verifies three preflight requests, all dates visible and explicit series save only after 3/3 available
     status: IMPLEMENTED
+
+  - evidence: docs/521-calendar-bulk-completion-osk-local-day.md + app/Modules/CalendarTraining/TrainingSessionService.php + tests/Feature/TrainingSessionCoreTest.php + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#weekly_dispatch_board.bulk_completion
+    requirement: bulk completion accepts only practical lessons whose starts resolve to one identical OSK-local civil day; UTC and browser timezone cannot widen the selected dispatch day
+    domain_data: existing training_sessions, organizations.timezone, attendance, training_hour_ledger_entries, calendar_resource_claims
+    api_use_case: existing POST /api/v1/calendar/driving-lessons/bulk-complete; no new endpoint
+    permission: existing training_sessions.edit and per-session target scope; default-deny unchanged; no grants
+    ui: existing daily dispatch board still requires explicit present/absent per lesson and a second operator confirmation
+    authority: server derives the batch day from organizations.timezone and rejects mixed-day batches before any attendance, credit, status, audit or claim mutation; transaction remains all-or-nothing
+    acceptance_test: PostgreSQL test uses one UTC date spanning two America/Los_Angeles local dates and proves rejection with unchanged attendance, credits, planned status and claims; existing Chromium office workflow verifies successful same-day completion
+    status: IMPLEMENTED
