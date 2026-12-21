@@ -74,8 +74,16 @@ final class FoundationReferenceCatalogTest extends TestCase
             ->where('permission_code', 'students.view')
             ->where('scope_code', 'assigned_students')
             ->exists());
-        $this->assertSame(115, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(118, DB::table('audit_action_policy_currents')->count());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'organization.sales_crm_access_updated')->exists());
+        foreach (['crm.note.created', 'crm.note.redacted', 'crm.attachment.deleted'] as $action) {
+            $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
+            $policy = DB::table('audit_action_policy_revisions')->where('action', $action)->where('policy_version', 1)->firstOrFail();
+            $this->assertSame('resources.lifecycle.v1', $policy->payload_validator_code);
+            $this->assertSame('required', $policy->before_payload_requirement);
+            $this->assertSame('required', $policy->after_payload_requirement);
+            $this->assertSame(hash('sha256', $action.'|1|resources.lifecycle.v1'), $policy->policy_hash);
+        }
         foreach ([
             'sales_lead.privacy_policy_updated',
             'sales_lead.archived',
@@ -196,8 +204,17 @@ final class FoundationReferenceCatalogTest extends TestCase
 
         app(FoundationReferenceCatalogSeeder::class)->run();
 
+        foreach (['crm.note.created', 'crm.note.redacted', 'crm.attachment.deleted'] as $action) {
+            $this->assertSame(1, (int) DB::table('audit_action_policy_currents')->where('action', $action)->value('policy_version'));
+            $policy = DB::table('audit_action_policy_revisions')->where('action', $action)->where('policy_version', 1)->firstOrFail();
+            $this->assertSame('resources.lifecycle.v1', $policy->payload_validator_code);
+            $this->assertSame('required', $policy->before_payload_requirement);
+            $this->assertSame('required', $policy->after_payload_requirement);
+            $this->assertSame(hash('sha256', $action.'|1|resources.lifecycle.v1'), $policy->policy_hash);
+        }
+
         $this->assertSame(4, DB::table('data_scopes')->count());
-        $this->assertSame(115, DB::table('audit_action_policy_currents')->count());
+        $this->assertSame(118, DB::table('audit_action_policy_currents')->count());
         $this->assertTrue(DB::table('audit_action_policy_currents')->where('action', 'organization.sales_crm_access_updated')->exists());
     }
 }

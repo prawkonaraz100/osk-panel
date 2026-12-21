@@ -115,6 +115,7 @@ final class UploadReservationCleanupService
             'staff_photo',
             'vehicle_photo',
             'vehicle_document',
+            'crm_attachment',
         ];
 
         if (count($segments) !== 6

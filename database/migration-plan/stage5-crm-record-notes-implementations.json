@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "dcb0c66d6f5f6b282b8f0ec293238945ba739bb4",
+  "helper_git_blob": "63e94b594921ffd7a620d929c90dbc4e5d057dba",
+  "stage5_root": "database/migrations/stage5/crm-record-notes",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-TBL-RECORD-NOTES",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/crm-record-notes/preflight/S5CRM-TBL-RECORD-NOTES/2026_12_21_000010_preflight_crm_record_notes.php",
+      "migration_name": "2026_12_21_000010_preflight_crm_record_notes",
+      "file_git_blob": "a3472a9a701b111d89aab3239c75afebd41fdd42",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-RECORD-NOTES",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-record-notes/expand/S5CRM-TBL-RECORD-NOTES/2026_12_21_000020_expand_crm_record_notes.php",
+      "migration_name": "2026_12_21_000020_expand_crm_record_notes",
+      "file_git_blob": "0662314d0f78a95a9632a7c9ab888d659a9b13c2",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-RECORD-NOTES",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/crm-record-notes/validate/S5CRM-TBL-RECORD-NOTES/2026_12_21_000030_validate_crm_record_notes.php",
+      "migration_name": "2026_12_21_000030_validate_crm_record_notes",
+      "file_git_blob": "1389aad05b8a1388f2427c53e2fb5d66cde80c41",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

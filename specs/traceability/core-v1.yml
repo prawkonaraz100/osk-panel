@@ -1108,6 +1108,7 @@ modules:
       - vehicle_photo
       - formal_documents
       - generated_PDF_assets
+      - purpose_bound_CRM_attachments
       - provider_signed_XML_when_required
     api_requirements:
       - uploads.presign
@@ -1206,6 +1207,63 @@ modules:
       - audit_access_permission_and_tenant_scope
       - notification_own_scope
 
+
+  crm_record_notes_attachments:
+    documentation_status: IMPLEMENTED_NOT_RELEASED
+    evidence:
+      - docs/531-crm-a28-notes-and-attachments.md
+      - specs/database/crm-record-notes.yml
+      - specs/screens/sales-crm-leads.yml
+    preserved_capabilities:
+      - append_only_notes_for_sales_lead_student_and_course_enrollment
+      - purpose_bound_attachments_for_sales_lead_student_and_course_enrollment
+      - actor_timestamp_request_audit_for_add_redact_delete
+      - application_streamed_verified_download_without_storage_path_disclosure
+      - lead_anonymization_redacts_notes_and_physically_removes_attachments
+    api_requirements:
+      - crm.record_notes.list
+      - crm.record_notes.create
+      - crm.record_notes.redact
+      - crm.record_attachments.list
+      - crm.record_attachments.download
+      - crm.record_attachments.delete
+      - uploads.presign
+      - uploads.complete
+    database:
+      - crm_record_notes
+      - crm_record_note_events
+      - crm_record_attachments
+      - crm_record_attachment_events
+      - file_assets
+      - organization_memberships
+    permissions:
+      - crm_notes.view
+      - crm_notes.manage
+      - crm_attachments.view
+      - crm_attachments.manage
+      - sales_leads.view
+      - sales_leads.edit
+      - students.view
+      - students.edit
+      - courses.view
+      - courses.edit
+    invariants:
+      - all_new_CRM_permissions_are_default_deny_and_never_auto_granted
+      - lead_records_require_sales_crm_feature_activation
+      - student_and_course_records_use_existing_assigned_student_scope_authorizer
+      - note_events_and_attachment_events_are_append_only
+      - note_body_can_only_transition_once_to_redacted_placeholder
+      - attachment_parent_and_file_asset_tenant_are_bound_by_composite_foreign_key
+      - attachment_deletion_is_retry_safe_and_storage_identifiers_never_leave_backend
+      - lead_anonymization_redacts_note_content_and_removes_file_objects
+      - student_and_course_archival_preserves_history_without_inventing_retention_periods
+      - CRM_release_and_OSK_activation_remain_disabled
+    test_obligations:
+      - PostgreSQL_default_deny_tenant_isolation_actor_audit_and_append_only
+      - PostgreSQL_MIME_size_hash_upload_download_delete_and_storage_cleanup
+      - PostgreSQL_lead_anonymization_redacts_notes_and_deletes_file_objects
+      - Chromium_note_add_and_redaction_with_explicit_grants
+      - responsive_keyboard_accessible_loading_empty_and_error_states
 
   sales_leads:
     documentation_status: CONTRACT_READY

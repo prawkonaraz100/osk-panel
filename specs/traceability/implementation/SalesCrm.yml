@@ -858,3 +858,15 @@ changed_scope:
     safety: UTF-8 BOM, CRLF, quote all cells, double embedded quotes, prefix formula-leading text with apostrophe; exclude PESEL, PKK, documents, contact history, student and payment records
     acceptance_test: tests/js/sales-crm-csv-export.test.mjs verifies quoting and formula neutralization; tests/Browser/specs/sales-crm.spec.js verifies browser download and current-page data
     status: IMPLEMENTED
+
+
+  - evidence: docs/531-crm-a28-notes-and-attachments.md + specs/database/crm-record-notes.yml + specs/screens/sales-crm-leads.yml#record_notes_and_attachments + app/Modules/SalesCrm/CrmRecordNotesService.php + app/Modules/UploadsAssets/UploadAssetService.php + tests/Feature/CrmRecordNotesApiTest.php + tests/Feature/UploadAssetRuntimeTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: authorized operators can append and redact notes and securely attach, list, download and delete files for sales leads, students and course enrollments without cross-tenant access or storage path disclosure
+    domain_data: controlled Stage-5 crm_record_notes, append-only note and attachment event ledgers, crm_record_attachments linked to existing file_assets; existing student/course/lead parent records
+    api_use_case: CRM record notes read/create/redact, attachment list/download/delete and purpose-bound POST /uploads/presign + POST /uploads/{uploadId}/complete
+    permission: crm_notes.view/manage and crm_attachments.view/manage are explicit, default-deny grants with student_scoped scope profile; lead operations additionally require sales_leads.view/edit and sales_crm feature activation; student/course operations additionally require existing student/course scope permissions
+    ui: shared accessible responsive notes-and-attachments panel mounted in lead detail, student preview and course detail; explicit loading, empty, retryable error, upload pending and success states
+    retention: lead anonymization redacts note bodies, deletes attachment objects and preserves metadata-only audit evidence; student/course archives are read-only and preserve their existing history; no new retention period is invented
+    safety: allowed PDF/JPEG/PNG/WebP only, 15 MiB maximum, server-side content/hash verification, application-streamed downloads, immutable note/audit event ledgers, tenant-bound storage links, no external integrations or auto-grants
+    acceptance_test: PostgreSQL runtime verifies default-deny, note actor/time audit, append-only redaction, lead retention anonymization, purpose-bound upload, verified download and physical deletion; Chromium verifies note creation/redaction after explicit grants
+    status: IMPLEMENTED

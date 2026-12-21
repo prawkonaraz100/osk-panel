@@ -6,6 +6,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
+use App\Support\Migrations\Stage5CrmRecordNotesMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmAccessMigrationPlan;
@@ -26,6 +27,10 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'crm_record_attachment_events',
+        'crm_record_note_events',
+        'crm_record_attachments',
+        'crm_record_notes',
         'work_time_entries',
         'calendar_waitlist_events',
         'calendar_waitlist_entries',
@@ -498,14 +503,45 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureCrmRecordNotesMigrated(): void
+    {
+        self::ensurePrivacyMigrated();
+        $plan = app(Stage5CrmRecordNotesMigrationPlan::class);
+        $plan->validate();
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $plan->phaseSteps($phase);
+            $missing = array_filter($steps, static fn (array $step): bool => ! DB::table('migrations')->where('migration', $step['migration_name'])->exists());
+            if ($missing === []) {
+                continue;
+            }
+            $exit = Artisan::call('migration:stage5:crm-record-notes:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 CRM record notes migration failed: '.Artisan::output());
+            }
+        }
+    }
+
     public static function reset(): void
     {
         self::ensureMigrated();
-        self::ensurePrivacyMigrated();
+        self::ensureCrmRecordNotesMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
+        $crmEvidenceTables = ['crm_record_attachment_events', 'crm_record_attachments', 'crm_record_note_events', 'crm_record_notes'];
+        if (count(array_filter($crmEvidenceTables, static fn (string $table): bool => Schema::hasTable($table))) === count($crmEvidenceTables)) {
+            DB::statement('TRUNCATE TABLE crm_record_attachment_events, crm_record_attachments, crm_record_note_events, crm_record_notes');
+        }
+
         foreach (self::TABLES as $table) {
+            if (in_array($table, $crmEvidenceTables, true)) {
+                continue;
+            }
             if (! Schema::hasTable($table)) {
                 continue;
             }
@@ -513,7 +549,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'group_training_attendance_events'], true)) {
+            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'group_training_attendance_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
                 DB::table($table)->truncate();
 
                 continue;

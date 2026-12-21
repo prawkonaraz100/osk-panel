@@ -39,6 +39,10 @@ $requiredSalesTables = [
     'sales_crm_privacy_policies',
     'sales_lead_privacy_holds',
     'sales_lead_privacy_hold_events',
+    'crm_record_notes',
+    'crm_record_note_events',
+    'crm_record_attachments',
+    'crm_record_attachment_events',
 ];
 foreach ($requiredSalesTables as $table) {
     if (! DB::getSchemaBuilder()->hasTable($table)) {
@@ -78,7 +82,7 @@ DB::transaction(function () use ($membership, $withStudentAttention): void {
         ['organization_id' => (string) $membership->organization_id, 'feature_code' => 'sales_crm'],
         ['enabled' => true, 'version' => 1, 'created_at' => now(), 'updated_at' => now()],
     );
-    $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'training_sessions.create', 'courses.create'];
+    $permissions = ['sales_leads.view', 'sales_leads.create', 'sales_leads.edit', 'sales_leads.assign', 'sales_leads.transition', 'sales_leads.convert', 'sales_leads.archive', 'sales_leads.privacy.manage', 'sales_leads.consent.manage', 'sales_lead_tasks.view', 'sales_lead_tasks.manage', 'crm_notes.view', 'crm_notes.manage', 'crm_attachments.view', 'crm_attachments.manage', 'training_sessions.create', 'courses.create'];
     if ($withStudentAttention) {
         $permissions = [...$permissions, 'students.view', 'courses.view', 'training_sessions.view', 'formal_documents.view'];
     }

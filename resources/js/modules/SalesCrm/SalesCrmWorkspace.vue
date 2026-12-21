@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ContactHistory from './ContactHistory.vue'
+import CrmRecordNotesAttachments from './CrmRecordNotesAttachments.vue'
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
@@ -2370,6 +2371,11 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Zmień etap
             </button>
           </form>
+          <CrmRecordNotesAttachments
+            :key="'crm-record-files-' + selected.id"
+            entity-type="sales_lead"
+            :record-id="selected.id"
+          />
           <ContactHistory
             :key="selected.id"
             :lead-id="selected.id"

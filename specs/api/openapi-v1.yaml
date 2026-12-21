@@ -51,6 +51,11 @@ tags:
   - { name: Audit }
 
 paths:
+  /crm/records/{entityType}/{recordId}/notes: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1notes' }
+  /crm/records/{entityType}/{recordId}/notes/{noteId}/redact: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1notes~1{noteId}~1redact' }
+  /crm/records/{entityType}/{recordId}/attachments: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1attachments' }
+  /crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1attachments~1{attachmentId}~1download' }
+  /crm/records/{entityType}/{recordId}/attachments/{attachmentId}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1attachments~1{attachmentId}' }
   /auth/register: { $ref: './paths/auth-organization.yaml#/paths/~1auth~1register' }
   /auth/login: { $ref: './paths/auth-organization.yaml#/paths/~1auth~1login' }
   /auth/logout: { $ref: './paths/auth-organization.yaml#/paths/~1auth~1logout' }

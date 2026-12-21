@@ -8,6 +8,7 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 final class SalesLeadPrivacyService
@@ -490,6 +491,52 @@ final class SalesLeadPrivacyService
                 throw ResourceDomainException::conflict('An active privacy hold or open task blocks anonymization.');
             }
             $now = now();
+            $notes = DB::table('crm_record_notes')->where('organization_id', $actor['organization_id'])
+                ->where('entity_type', 'sales_lead')->where('record_id', $leadId)->whereNull('redacted_at')->lockForUpdate()->get();
+            foreach ($notes as $note) {
+                DB::table('crm_record_notes')->where('id', $note->id)->update([
+                    'body' => '[Treść zanonimizowana]', 'redacted_at' => $now,
+                    'redacted_by_membership_id' => $actor['id'], 'redaction_reason' => $reasonCode,
+                ]);
+                DB::table('crm_record_note_events')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $actor['organization_id'],
+                    'note_id' => $note->id, 'event_type' => 'redacted', 'actor_membership_id' => $actor['id'],
+                    'request_id' => $requestId, 'occurred_at' => $now,
+                ]);
+                $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                    'crm.note.redacted', 'crm_record_note', (string) $note->id, $requestId,
+                    ['state' => 'active', 'fields' => ['body']], ['state' => 'redacted', 'fields' => ['body', 'redacted_at', 'redacted_by_membership_id']]);
+            }
+
+            $attachments = DB::table('crm_record_attachments as a')->join('file_assets as f', function ($join): void {
+                $join->on('f.id', '=', 'a.file_asset_id')->on('f.organization_id', '=', 'a.organization_id');
+            })->where('a.organization_id', $actor['organization_id'])->where('a.entity_type', 'sales_lead')
+                ->where('a.record_id', $leadId)->whereNull('a.deleted_at')->get([
+                    'a.id', 'a.file_asset_id', 'f.storage_disk', 'f.storage_key',
+                ]);
+            foreach ($attachments as $attachment) {
+                try {
+                    $disk = Storage::disk((string) $attachment->storage_disk);
+                    if ($disk->exists((string) $attachment->storage_key) && $disk->delete((string) $attachment->storage_key) !== true) {
+                        throw ResourceDomainException::conflict('A CRM attachment could not be removed during lead anonymization.');
+                    }
+                } catch (\Throwable) {
+                    throw ResourceDomainException::conflict('A CRM attachment could not be removed during lead anonymization.');
+                }
+                DB::table('crm_record_attachments')->where('organization_id', $actor['organization_id'])->where('id', $attachment->id)
+                    ->update(['deleted_at' => $now, 'deleted_by_membership_id' => $actor['id']]);
+                DB::table('file_assets')->where('organization_id', $actor['organization_id'])->where('id', $attachment->file_asset_id)
+                    ->update(['deleted_at' => $now, 'status' => 'deleted']);
+                DB::table('crm_record_attachment_events')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $actor['organization_id'],
+                    'attachment_id' => $attachment->id, 'event_type' => 'deleted', 'actor_membership_id' => $actor['id'],
+                    'request_id' => $requestId, 'occurred_at' => $now,
+                ]);
+                $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
+                    'crm.attachment.deleted', 'crm_record_attachment', (string) $attachment->id, $requestId,
+                    ['state' => 'ready'], ['state' => 'deleted', 'fields' => ['deleted_at', 'deleted_by_membership_id']]);
+            }
+
             DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->update([
                 'first_name' => '[Zanonimizowano]',
                 'last_name' => '[Zanonimizowano]',

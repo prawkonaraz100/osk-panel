@@ -32,6 +32,7 @@ use App\Modules\OrganizationSettings\OrganizationSettingsController;
 use App\Modules\OwnerCockpit\OwnerCockpitController;
 use App\Modules\ResourcesCore\ResourceApiMiddleware;
 use App\Modules\ResourcesCore\ResourceController;
+use App\Modules\SalesCrm\CrmRecordNotesController;
 use App\Modules\SalesCrm\SalesCrmAccessController;
 use App\Modules\SalesCrm\SalesCrmOrganizationAccess;
 use App\Modules\SalesCrm\SalesLeadController;
@@ -76,6 +77,13 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
+
+    Route::get('/crm/records/{entityType}/{recordId}/notes', [CrmRecordNotesController::class, 'notes'])->whereUuid('recordId');
+    Route::post('/crm/records/{entityType}/{recordId}/notes', [CrmRecordNotesController::class, 'addNote'])->whereUuid('recordId');
+    Route::post('/crm/records/{entityType}/{recordId}/notes/{noteId}/redact', [CrmRecordNotesController::class, 'redactNote'])->whereUuid('recordId')->whereUuid('noteId');
+    Route::get('/crm/records/{entityType}/{recordId}/attachments', [CrmRecordNotesController::class, 'attachments'])->whereUuid('recordId');
+    Route::get('/crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download', [CrmRecordNotesController::class, 'download'])->whereUuid('recordId')->whereUuid('attachmentId');
+    Route::delete('/crm/records/{entityType}/{recordId}/attachments/{attachmentId}', [CrmRecordNotesController::class, 'deleteAttachment'])->whereUuid('recordId')->whereUuid('attachmentId');
 
     Route::middleware(SalesCrmOrganizationAccess::class)->group(function (): void {
         Route::get('/sales/archived-leads', [SalesLeadPrivacyController::class, 'archivedLeads']);
