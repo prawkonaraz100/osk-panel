@@ -1074,6 +1074,7 @@ async function loadVehicleAvailability(): Promise<void> {
 
   vehicleAvailabilityLoading.value = true
   vehicleAvailabilityError.value = ''
+  vehicleAvailabilitySlots.value = []
   try {
     const params = new URLSearchParams({ from: period.value.start.toISOString(), to: period.value.end.toISOString() })
     const result = await api<AvailabilitySlotResponse[]>(`/api/v1/availability-slots?${params.toString()}`)
