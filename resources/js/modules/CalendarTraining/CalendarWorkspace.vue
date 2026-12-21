@@ -3643,7 +3643,9 @@ function handleError(caught: unknown): void {
                 {{ vehicle.documentWarnings.map(formatVehicleDocumentWarning).join(' · ') }}
               </small>
               <small class="vehicle-availability-summary" :data-testid="'vehicle-availability-summary-' + vehicle.id">
-                Opublikowane dostępne okna: {{ vehicleAvailabilityForVehicle(vehicle.id).length }}
+                {{ vehicleAvailabilityForVehicle(vehicle.id).length > 0
+                  ? 'Opublikowane dostępne okna: ' + vehicleAvailabilityForVehicle(vehicle.id).length
+                  : 'Brak opublikowanych dostępnych okien' }}
               </small>
             </header>
             <section
