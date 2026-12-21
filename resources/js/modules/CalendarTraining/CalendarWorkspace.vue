@@ -25,6 +25,7 @@ import CalendarResourceUtilizationPanel from './CalendarResourceUtilizationPanel
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
+import { parseCalendarDateKey } from './calendar-date-navigation.js'
 import { buildCalendarDayTimeline } from './calendar-day-timeline.js'
 import { buildWeeklyDispatchDays } from './calendar-weekly-dispatch.js'
 import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar-resource-workload.js'
@@ -144,6 +145,7 @@ const mobileInstructorId = ref('')
 const mobileVehicleId = ref('')
 const mobileDispatchResourceFocus = ref<'instructors' | 'vehicles'>('instructors')
 const cursor = ref(new Date())
+const dateJump = ref('')
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
 const availabilityInstructorId = ref<string | null>(null)
@@ -1135,7 +1137,10 @@ watch(
   { deep: true },
 )
 
-watch(() => dateKey(cursor.value), clearBulkCompletionSelection)
+watch(() => dateKey(cursor.value), (value) => {
+  dateJump.value = value
+  clearBulkCompletionSelection()
+}, { immediate: true })
 watch([view, () => dateKey(cursor.value), organizationTimezone], () => {
   if (initialCalendarStateApplied.value) {
     void loadVehicleAvailability()
@@ -1350,6 +1355,17 @@ function navigate(direction: -1 | 1): void {
   } else {
     cursor.value = addDays(cursor.value, direction)
   }
+  void loadEvents()
+}
+
+function jumpToDate(): void {
+  const target = parseCalendarDateKey(dateJump.value)
+  if (!target) {
+    error.value = 'Wybierz prawidłową datę kalendarza.'
+    return
+  }
+  error.value = ''
+  cursor.value = target
   void loadEvents()
 }
 
@@ -2623,6 +2639,28 @@ function handleError(caught: unknown): void {
             @click="clearCalendarFilters"
           >
             Wyczyść wszystkie filtry
+          </button>
+          <label
+            v-if="view !== 'utilization'"
+            class="calendar-date-jump"
+          >
+            Przejdź do daty
+            <input
+              v-model="dateJump"
+              type="date"
+              aria-label="Przejdź do daty"
+              data-testid="calendar-date-jump"
+            >
+          </label>
+          <button
+            v-if="view !== 'utilization'"
+            class="button secondary calendar-date-jump-button"
+            type="button"
+            data-testid="calendar-date-jump-submit"
+            :disabled="!dateJump"
+            @click="jumpToDate"
+          >
+            Przejdź
           </button>
           <div
             v-if="view !== 'utilization'"
@@ -5092,7 +5130,7 @@ function handleError(caught: unknown): void {
 .resource-preflight{display:grid;gap:6px;padding:12px;border:1px solid #d1d5db;border-radius:8px;background:#f9fafb;font-size:13px;line-height:1.45}
 .resource-preflight p{margin:0}.resource-preflight ul{margin:0;padding-left:20px}.resource-preflight-warning{color:#991b1b;font-weight:700}.resource-preflight-notice{padding:10px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#92400e}.resource-preflight small{color:#6b7280}
 
-.calendar-search,.calendar-status-filter{display:grid;gap:4px;font-size:12px;color:#6b7280}.calendar-search input,.calendar-status-filter select{min-height:36px;border:1px solid #d1d5db;border-radius:6px;padding:6px 9px}
+.calendar-search,.calendar-status-filter,.calendar-date-jump{display:grid;gap:4px;font-size:12px;color:#6b7280}.calendar-search input,.calendar-status-filter select,.calendar-date-jump input{min-height:36px;border:1px solid #d1d5db;border-radius:6px;padding:6px 9px}.calendar-date-jump-button{align-self:end;min-height:36px}
 .calendar-workspace {
   max-width: 1560px;
   margin: 0 auto;
