@@ -859,3 +859,13 @@ changed_scope:
     privacy: project only slot id, vehicle id and instants to the display; never render booked_student_id or training_session_id
     acceptance_test: resources-calendar.spec.js A17 vehicle weekly availability projection uses an America/Los_Angeles browser for a Europe/Warsaw OSK, verifies retry after failed read, OSK-local window time in desktop and mobile views, empty state and absence of learner identity
     status: IMPLEMENTED
+
+  - evidence: docs/515-calendar-mobile-instructor-day-availability.md + specs/screens/calendar.yml#instructor_week_view.mobile_day_agenda + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CalendarTraining/InstructorAvailabilityOverlay.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: on a narrow viewport, an operator viewing one instructor's day can inspect the selected OSK-local weekday's recurring work intervals and overlapping absence fragments without leaving the mobile day agenda
+    domain_data: existing instructor weekly template, absences and organization timezone; no new persistence
+    api_use_case: existing GET /api/v1/instructors/{id}/weekly-template and GET /api/v1/instructors/{id}/absences
+    permission: existing calendar availability scope and instructor resource visibility; no new permissions, grants, or scope widening
+    ui: mobile instructor day agenda only at max 760 CSS px; single-day availability overlay follows the selected day and instructor, offers existing edit actions, and remains unmounted on desktop to avoid duplicate reads
+    authority: weekly intervals are recurring local wall-clock values; absence instants are projected into the active organization IANA timezone; overlay is informational and does not guarantee conflict-free scheduling
+    acceptance_test: resources-calendar.spec.js mobile instructor day agenda verifies selected weekday, weekly interval, absence fragment, instructor switching and existing day navigation at 390px
+    status: IMPLEMENTED
