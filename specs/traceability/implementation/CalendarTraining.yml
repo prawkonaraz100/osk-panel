@@ -11,6 +11,14 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue query-state initialization and history.replaceState synchronization
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar student filter survives reload and clear removes query parameter
     status: IMPLEMENTED
+  - evidence: specs/screens/calendar.yml#shareable_operator_view_state
+    requirement: operator can jump directly to a valid calendar day from the toolbar; selected day is reflected in the date control and shareable URL and period navigation remains synchronized
+    domain_data: existing calendar query state; date is interpreted as a timezone-neutral calendar key at UTC noon and never grants data access
+    api_use_case: existing calendar read endpoints only; no new API
+    permission: existing calendar.view and resource/student scopes; URL date values never confer authority
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue date input and direct navigation action
+    acceptance_test: tests/Browser/specs/resources-calendar.spec.js calendar jumps directly to a selected date and keeps it in the shareable URL; tests/js/calendar-date-navigation.test.mjs validates real and impossible dates
+    status: IMPLEMENTED
   - evidence: specs/database/students-courses-training.yml
     requirement: planned TrainingSession mutations preserve optimistic concurrency, verified attendance and atomic terminal completion or cancellation
     domain_data: course_enrollments + training_sessions + training_session_attendance
