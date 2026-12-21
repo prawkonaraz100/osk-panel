@@ -33,7 +33,7 @@ final class CrmRecordNotesService
         $rows = DB::table('crm_record_notes')->where('organization_id', $actor['organization_id'])
             ->where('entity_type', $type)->where('record_id', $recordId)->orderBy('created_at')->orderBy('id')->get();
 
-        return ['data' => $rows->map(static fn ($row): array => [
+        return ['data' => array_values($rows->map(static fn ($row): array => [
             'id' => (string) $row->id,
             'body' => (string) $row->body,
             'created_at' => CarbonImmutable::parse($row->created_at)->utc()->toIso8601String(),
@@ -41,7 +41,7 @@ final class CrmRecordNotesService
             'redacted_at' => $row->redacted_at === null ? null : CarbonImmutable::parse($row->redacted_at)->utc()->toIso8601String(),
             'redacted' => $row->redacted_at !== null,
             'redacted_by_membership_id' => $row->redacted_by_membership_id === null ? null : (string) $row->redacted_by_membership_id,
-        ])->all()];
+        ])->all())];
     }
 
     /** @return array<string,mixed> */
