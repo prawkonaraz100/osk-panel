@@ -6937,6 +6937,28 @@ test('calendar bulk resource and copy panels close on Escape and restore their t
     await expect(panel).toBeVisible()
     const firstField = panel.locator('input:not([disabled]), select:not([disabled]), textarea:not([disabled])').first()
     await expect(firstField).toBeFocused()
+
+    const controls = panel.locator('button:not(:disabled):visible, input:not(:disabled):visible, select:not(:disabled):visible, textarea:not(:disabled):visible, a[href]:visible, [tabindex]:not([tabindex="-1"]):visible')
+    const firstControl = controls.first()
+    const lastControl = controls.last()
+    expect(await controls.count()).toBeGreaterThan(1)
+    // The close button is part of the focus order, not skipped by the trap.
+    await expect(panel.getByRole('button', { name: 'Zamknij' })).toBeVisible()
+    await firstControl.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(lastControl).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(firstControl).toBeFocused()
+
+    // A modal must reclaim focus even if it is programmatically moved outside
+    // the calendar workspace; the document-level capture handler owns this.
+    if (triggerId === 'open-bulk-resource-reassign') {
+      await page.locator('.calendar-workspace').focus()
+      await page.keyboard.press('Tab')
+      await expect(firstControl).toBeFocused()
+    }
+
+    await firstField.focus()
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     await expect(trigger).toBeFocused()
