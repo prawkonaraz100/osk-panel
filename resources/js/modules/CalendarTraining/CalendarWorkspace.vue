@@ -3656,6 +3656,18 @@ function handleError(caught: unknown): void {
                 <span>Czas pracy</span>
               </div>
             </div>
+            <button
+              type="button"
+              class="quick-lesson mobile-day-quick-create"
+              data-testid="mobile-vehicle-quick-create"
+              :disabled="!mobileVehicleId || !vehicleStartTime(cursor, mobileVehicleId)"
+              :aria-label="'Dodaj jazdę pojazdem na ' + mobileInstructorDayLabel"
+              @click="mobileVehicleId && openVehicleLesson(cursor, mobileVehicleId)"
+            >
+              {{ mobileVehicleId && vehicleStartTime(cursor, mobileVehicleId)
+                ? '＋ Dodaj jazdę ' + vehicleStartTime(cursor, mobileVehicleId)
+                : 'Brak wolnego okna' }}
+            </button>
             <div
               v-if="mobileVehicleId && mobileVehicleAvailabilitySlots.length"
               class="vehicle-availability-windows"
@@ -4067,6 +4079,18 @@ function handleError(caught: unknown): void {
                 <span>Czas pracy</span>
               </div>
             </div>
+            <button
+              type="button"
+              class="quick-lesson mobile-day-quick-create"
+              data-testid="mobile-instructor-quick-create"
+              :disabled="!mobileInstructorId || !instructorStartTime(cursor, mobileInstructorId)"
+              :aria-label="'Dodaj jazdę instruktorowi na ' + mobileInstructorDayLabel"
+              @click="mobileInstructorId && openInstructorLesson(cursor, mobileInstructorId)"
+            >
+              {{ mobileInstructorId && instructorStartTime(cursor, mobileInstructorId)
+                ? '＋ Dodaj jazdę ' + instructorStartTime(cursor, mobileInstructorId)
+                : 'Brak wolnego okna' }}
+            </button>
             <InstructorAvailabilityOverlay
               v-if="mobileInstructorViewport && mobileInstructorId"
               :instructor-id="mobileInstructorId"
@@ -6236,6 +6260,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 
 @media (max-width: 760px) {
   .instructor-mobile-day { display: grid; gap: 10px; }
+  .mobile-day-quick-create { min-height: 44px; width: 100%; }
   .instructor-week-board {
     grid-auto-columns: initial;
     grid-auto-flow: row;
