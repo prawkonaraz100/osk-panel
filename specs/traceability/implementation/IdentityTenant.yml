@@ -2,6 +2,14 @@ module: IdentityTenant
 core_traceability_modules:
   - auth_identity
 changed_scope:
+  - evidence: specs/api/paths/auth-organization.yaml#/paths/~1office-context + resources/views/app.blade.php + resources/js/App.vue + resources/js/modules/ResourcesCore/api.ts
+    requirement: an already-open authenticated office workspace periodically validates its server-rendered X-Office-Context against the current active membership and authorization version; a mismatch immediately hides the stale workspace before another write and remains locked until reload
+    domain_data: auth_sessions + organization_memberships.authorization_version
+    api_use_case: office_context.validate through ResourceApiMiddleware
+    permission: authenticated active membership context; heartbeat grants no permission and returns no organization data
+    ui: App.vue heartbeat only when server-rendered office-context metadata is present; api.ts switches the root workspace to the existing stale-context lock state on OFFICE_CONTEXT_CHANGED
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js stale CRM tab stops before writing to a changed office context
+    status: IMPLEMENTED
   - evidence: specs/design/auth-password-recovery.yml + specs/design/auth-recovery-ui.yml + specs/api/common-contract.yml + AuthSessionService::requireOwnSessionPermission
     requirement: missing or revoked durable session is unauthenticated; an existing unrevoked session without active same-user membership remains forbidden; API exception rendering preserves canonical error envelope; reset revocation redirects protected browser navigation to login
     domain_data: auth_sessions + organization_memberships
