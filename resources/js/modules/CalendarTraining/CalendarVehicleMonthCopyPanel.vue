@@ -5,7 +5,6 @@ import { localMinute, zonedInstant } from './warsawTime'
 
 type Vehicle = { id: string; registration_number: string; make: string; model: string; archived_at: string | null }
 type Student = { id: string; first_name: string; last_name: string }
-type Vehicle = { id: string; registration_number: string; make: string; model: string }
 type Lesson = {
   source_id: string
   source_kind: string
