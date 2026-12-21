@@ -99,6 +99,7 @@ watch(
     <div
       v-if="!loading && !failed"
       class="overlay-days"
+      :class="{ 'overlay-days-single': props.singleDay }"
     >
       <div
         v-for="day in dayRows"
