@@ -38,6 +38,7 @@ final class CrmRecordNotesService
             'created_by_membership_id' => (string) $row->created_by_membership_id,
             'redacted_at' => $row->redacted_at === null ? null : CarbonImmutable::parse($row->redacted_at)->utc()->toIso8601String(),
             'redacted' => $row->redacted_at !== null,
+            'redacted_by_membership_id' => $row->redacted_by_membership_id === null ? null : (string) $row->redacted_by_membership_id,
         ])->all()];
     }
 
