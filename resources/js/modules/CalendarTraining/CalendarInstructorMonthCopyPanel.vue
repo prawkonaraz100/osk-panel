@@ -54,7 +54,6 @@ const readyCount = computed(() => selectedPlans.value.length)
 const canSave = computed(() => prepared.value && !saving.value && readyCount.value > 0 && skippedCount.value === conflictPlans.value.length)
 const targetMonth = computed(() => addMonths(sourceMonth.value + '-01', 1))
 
-function firstOfMonth(value: string): string { return value.slice(0, 7) + '-01' }
 function addMonths(value: string, count: number): string {
   const [year, month] = value.slice(0, 7).split('-').map(Number)
   return new Date(Date.UTC(year, month - 1 + count, 1)).toISOString().slice(0, 10)
