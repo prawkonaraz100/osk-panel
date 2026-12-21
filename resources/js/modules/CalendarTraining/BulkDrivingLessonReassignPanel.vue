@@ -10,12 +10,14 @@ type Lesson = {
 }
 type Staff = { id: string; first_name: string; last_name: string; archived_at: string | null }
 type Vehicle = { id: string; registration_number: string; make: string; model: string; archived_at: string | null }
+type Location = { id: string; name: string; street_and_number: string; city_name: string; archived_at: string | null }
 type Preview = { state: 'pending' | 'available' | 'conflict' | 'error'; conflicts: Array<{resource:string;source_kind:string;starts_at:string;ends_at:string}>; blockers: Array<{message:string}>; warnings: Array<{message:string}>; error:string }
-const props = defineProps<{events:Lesson[]; instructors:Staff[]; vehicles:Vehicle[]; organizationTimezone:string}>()
+const props = defineProps<{events:Lesson[]; instructors:Staff[]; vehicles:Vehicle[]; locations:Location[]; organizationTimezone:string}>()
 const emit = defineEmits<{close:[]; saved:[count:number]}>()
 const selected = ref<string[]>([])
 const instructorId = ref('')
 const vehicleId = ref('')
+const locationId = ref('')
 const previews = ref<Record<string,Preview>>({})
 const skipped = ref<string[]>([])
 const busy = ref(false)
@@ -29,12 +31,12 @@ const conflicted = computed(() => chosen.value.filter(x => previews.value[x.sour
 const allReviewed = computed(() => chosen.value.length >= 2 && chosen.value.every(x => ['available','conflict'].includes(previews.value[x.source_id]?.state ?? '')))
 const canSave = computed(() => !busy.value && !loading.value && allReviewed.value && conflicted.value.every(x => skipped.value.includes(x.source_id)) && eligible.value.length >= 2)
 
-watch([selected, instructorId, vehicleId], () => { void refreshPreviews() }, { deep:true })
+watch([selected, instructorId, vehicleId, locationId], () => { void refreshPreviews() }, { deep:true })
 async function refreshPreviews(): Promise<void> {
   const current = ++sequence.value
   previews.value = {}
   skipped.value = []
-  if (chosen.value.length === 0 || (!instructorId.value && !vehicleId.value)) { loading.value = false; return }
+  if (chosen.value.length === 0 || (!instructorId.value && !vehicleId.value && !locationId.value)) { loading.value = false; return }
   loading.value = true
   const snapshot = [...chosen.value]
   previews.value = Object.fromEntries(snapshot.map(lesson => [lesson.source_id, {state:'pending',conflicts:[],blockers:[],warnings:[],error:''}]))
@@ -45,7 +47,7 @@ async function refreshPreviews(): Promise<void> {
         {method:'POST',body:JSON.stringify({
           starts_at:lesson.starts_at, ends_at:lesson.ends_at,
           instructor_id:instructorId.value || lesson.instructor_id,
-          vehicle_id:vehicleId.value || lesson.vehicle_id, location_id:lesson.location_id,
+          vehicle_id:vehicleId.value || lesson.vehicle_id, location_id:locationId.value || lesson.location_id,
         })},
       )
       if (current !== sequence.value) return
@@ -79,7 +81,7 @@ async function save():Promise<void> {
       training_session_id:lesson.source_id,version:lesson.version,
       starts_at:lesson.starts_at,ends_at:lesson.ends_at,
       instructor_id:instructorId.value || lesson.instructor_id,
-      vehicle_id:vehicleId.value || lesson.vehicle_id,location_id:lesson.location_id,
+      vehicle_id:vehicleId.value || lesson.vehicle_id,location_id:locationId.value || lesson.location_id,
     }))
     const result=await api<{count:number}>('/api/v1/calendar/driving-lessons/bulk-reschedule',{
       method:'POST',headers:{'Idempotency-Key':crypto.randomUUID()},body:JSON.stringify({updates}),
@@ -109,7 +111,7 @@ function resourceLabel(key:string):string {
       <header>
         <div>
           <h2 id="bulk-reassign-title">
-            Zbiorcza zmiana instruktora lub pojazdu
+            Zbiorcza zmiana instruktora, pojazdu lub lokalizacji
           </h2>
           <p>
             Podgląd dostępności dla każdej jazdy. Strefa OSK: {{ organizationTimezone }}.
@@ -153,6 +155,15 @@ function resourceLabel(key:string):string {
               :value="x.id"
             >
               {{ x.registration_number }} · {{ x.make }} {{ x.model }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Nowa lokalizacja
+          <select v-model="locationId" :disabled="busy">
+            <option value="">Bez zmiany</option>
+            <option v-for="x in locations.filter(v => !v.archived_at)" :key="x.id" :value="x.id">
+              {{ x.name }} · {{ x.street_and_number }}, {{ x.city_name }}
             </option>
           </select>
         </label>
@@ -272,6 +283,6 @@ function resourceLabel(key:string):string {
 </template>
 <style scoped>
 .bulk-reassign-backdrop{position:fixed;inset:0;z-index:85;display:grid;place-items:center;overflow:auto;padding:16px;background:rgb(17 24 39 / 48%)}
-.bulk-reassign-dialog{width:min(920px,100%);max-height:90vh;overflow:auto;padding:20px;border-radius:14px;background:#fff}
-header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.bulk-reassign-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.bulk-reassign-controls label{display:grid;gap:6px}.bulk-reassign-controls select{min-height:42px;padding:8px}.bulk-reassign-list{display:grid;gap:10px;max-height:45vh;overflow:auto}.bulk-reassign-list article{padding:10px;border:1px solid #dfe2e6;border-radius:8px}.bulk-reassign-list article>label{display:flex;gap:10px}.bulk-reassign-list span{display:grid}.bulk-reassign-list small{color:#64748b}.preview{padding-left:28px}.preview p{margin:6px 0}.preview [role=alert]{color:#b91c1c}footer{justify-content:flex-end;padding-top:16px}@media(max-width:650px){.bulk-reassign-controls{grid-template-columns:1fr}header{align-items:flex-start}}
+.bulk-reassign-dialog{width:min(1040px,100%);max-height:90vh;overflow:auto;padding:20px;border-radius:14px;background:#fff}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.bulk-reassign-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.bulk-reassign-controls label{display:grid;gap:6px}.bulk-reassign-controls select{min-height:42px;padding:8px}.bulk-reassign-list{display:grid;gap:10px;max-height:45vh;overflow:auto}.bulk-reassign-list article{padding:10px;border:1px solid #dfe2e6;border-radius:8px}.bulk-reassign-list article>label{display:flex;gap:10px}.bulk-reassign-list span{display:grid}.bulk-reassign-list small{color:#64748b}.preview{padding-left:28px}.preview p{margin:6px 0}.preview [role=alert]{color:#b91c1c}footer{justify-content:flex-end;padding-top:16px}@media(max-width:650px){.bulk-reassign-controls{grid-template-columns:1fr}header{align-items:flex-start}}
 </style>
