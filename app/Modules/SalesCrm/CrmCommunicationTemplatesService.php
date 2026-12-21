@@ -162,6 +162,19 @@ final class CrmCommunicationTemplatesService
     public function preview(string $sessionId, array $input): array
     {
         $this->authorize($sessionId, 'crm_communication_templates.view');
+        $combined = $input['body'].' '.($input['subject'] ?? '');
+
+        preg_match_all('/\\{\\{\\s*([a-z][a-z0-9_]*)\\s*\\}\\}/', $combined, $matches);
+        $withoutValidTokens = preg_replace('/\\{\\{\\s*[a-z][a-z0-9_]*\\s*\\}\\}/', '', $combined) ?? $combined;
+        if (str_contains($withoutValidTokens, '{{') || str_contains($withoutValidTokens, '}}')) {
+            throw ResourceDomainException::conflict('Template contains an invalid placeholder token.');
+        }
+
+        $placeholders = array_values(array_unique($matches[1] ?? []));
+        if (array_diff($placeholders, self::PLACEHOLDERS) !== []) {
+            throw ResourceDomainException::conflict('Template contains an unsupported placeholder.');
+        }
+
         $values = $input['values'] ?? [];
         $render = static function (?string $text) use ($values): ?string {
             if ($text === null) {

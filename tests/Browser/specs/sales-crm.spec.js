@@ -3113,6 +3113,10 @@ test('CRM communication templates validate placeholders and render a preview wit
   const preview = panel.getByRole('region', { name: 'Podgląd szablonu' })
   await expect(preview).toContainText('Witaj Maria')
   await expect(preview).toContainText('Cześć Maria, zapraszamy do OSK Testowa.')
+  const invalidPreview = await page.request.post('/api/v1/crm/communication-templates/preview', {
+    data: { body: 'Nieznany placeholder {{unsupported_field}}' },
+  })
+  expect(invalidPreview.status()).toBe(409)
 
   const created = responseFor(page, '/api/v1/crm/communication-templates', 'POST')
   await panel.getByRole('button', { name: 'Zapisz szablon' }).click()
