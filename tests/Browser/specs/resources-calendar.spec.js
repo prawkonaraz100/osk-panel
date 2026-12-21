@@ -4438,7 +4438,9 @@ test.describe('A17 vehicle weekly availability projection', () => {
   test('shows published available windows in OSK local time and supports retry without exposing learner identity', async ({ page }) => {
     const fixture = await calendarFixture(page, 'calendar-vehicle-week-availability')
     const emptyVehicle = await createVehicle(page, fixture.location, 'WX 98765')
+    const calendarEvents = responseFor(page, '/api/v1/calendar/events')
     await page.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
     const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
     expect(xsrfCookie).toBeTruthy()
     const created = await page.request.post('/api/v1/availability-slots', {
