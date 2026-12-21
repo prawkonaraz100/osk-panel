@@ -439,7 +439,6 @@ final class UploadAssetService
                     throw ResourceDomainException::notFound();
                 }
 
-
                 return;
             }
             if ($parentType === 'student') {
