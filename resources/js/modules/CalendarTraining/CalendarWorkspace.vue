@@ -168,6 +168,12 @@ const bulkCompletionConfirmOpen = ref(false)
 const bulkCompletionBusy = ref(false)
 const dailyPlanDate = ref('')
 const lastModalTrigger = ref<HTMLElement | null>(null)
+
+function rememberCalendarModalTrigger(event: MouseEvent): void {
+  if (event.currentTarget instanceof HTMLElement) {
+    lastModalTrigger.value = event.currentTarget
+  }
+}
 const exportBusy = ref(false)
 const exportError = ref('')
 const exportFrom = ref('')
@@ -259,9 +265,9 @@ function activeCalendarDialog(): HTMLElement | null {
 }
 
 watch(
-  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || Boolean(editingLesson.value) || Boolean(selectedGeneralEvent.value),
+  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || dayCopyOpen.value || instructorWeekCopyOpen.value || instructorMonthCopyOpen.value || vehicleMonthCopyOpen.value || vehicleDayCopyOpen.value || vehicleWeekCopyOpen.value || Boolean(editingLesson.value) || Boolean(selectedGeneralEvent.value),
   async (isOpen, wasOpen) => {
-    if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
+    if (isOpen && !wasOpen && !lastModalTrigger.value && document.activeElement instanceof HTMLElement) {
       lastModalTrigger.value = document.activeElement
     }
 
@@ -2105,7 +2111,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading || !referencesLoaded"
           data-testid="open-bulk-reschedule"
-          @click="bulkRescheduleOpen = true"
+          @click="rememberCalendarModalTrigger($event); bulkRescheduleOpen = true"
         >
           Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
@@ -2114,7 +2120,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkReassignOpen || loading || !referencesLoaded"
           data-testid="open-bulk-resource-reassign"
-          @click="bulkReassignOpen = true"
+          @click="rememberCalendarModalTrigger($event); bulkReassignOpen = true"
         >
           Zbiorczo zmień instruktora / pojazd / lokalizację
         </button>
@@ -2123,7 +2129,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkCancelOpen || loading || !referencesLoaded"
           data-testid="open-bulk-cancel"
-          @click="bulkCancelOpen = true"
+          @click="rememberCalendarModalTrigger($event); bulkCancelOpen = true"
         >
           Zbiorczo anuluj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
@@ -2132,7 +2138,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="dayCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-day-copy"
-          @click="dayCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); dayCopyOpen = true"
         >
           Kopiuj dzień instruktora
         </button>
@@ -2141,7 +2147,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="instructorMonthCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-instructor-month-copy"
-          @click="instructorMonthCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); instructorMonthCopyOpen = true"
         >
           Kopiuj miesiąc instruktora
         </button>
@@ -2150,7 +2156,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="vehicleMonthCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-month-copy"
-          @click="vehicleMonthCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); vehicleMonthCopyOpen = true"
         >
           Kopiuj miesiąc pojazdu
         </button>
@@ -2159,7 +2165,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="instructorWeekCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-instructor-week-copy"
-          @click="instructorWeekCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); instructorWeekCopyOpen = true"
         >
           Kopiuj tydzień instruktora
         </button>
@@ -2168,7 +2174,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="vehicleWeekCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-week-copy"
-          @click="vehicleWeekCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); vehicleWeekCopyOpen = true"
         >
           Kopiuj tydzień pojazdu
         </button>
@@ -2177,7 +2183,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="vehicleDayCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-day-copy"
-          @click="vehicleDayCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); vehicleDayCopyOpen = true"
         >
           Kopiuj dzień pojazdu
         </button>
