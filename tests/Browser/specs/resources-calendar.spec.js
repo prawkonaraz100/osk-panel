@@ -4471,6 +4471,47 @@ test.describe('A17 calendar resource boards use the organization timezone outsid
   })
 })
 
+test('mobile instructor day agenda shows only its published available windows in OSK time', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'mobile-instructor-published-availability')
+  const otherInstructor = await createInstructor(page, fixture.location, 'mobile-instructor-other')
+  await page.goto('/kalendarz')
+  const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+  expect(xsrfCookie).toBeTruthy()
+  const createSlot = async (instructorId, startsAt, endsAt) => page.request.post('/api/v1/availability-slots', {
+    headers: {
+      'Idempotency-Key': randomUUID(),
+      'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    data: {
+      instructor_id: instructorId,
+      vehicle_id: null,
+      location_id: fixture.location.id,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    },
+  })
+  expect((await createSlot(fixture.instructor.id, '2026-09-15T10:00:00.000Z', '2026-09-15T11:00:00.000Z')).status()).toBe(201)
+  expect((await createSlot(otherInstructor.id, '2026-09-15T12:00:00.000Z', '2026-09-15T13:00:00.000Z')).status()).toBe(201)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const slotsRead = page.waitForResponse(response =>
+    response.url().includes('/api/v1/availability-slots?') && response.request().method() === 'GET')
+  await page.goto('/kalendarz?view=instructors')
+  expect((await slotsRead).status()).toBe(200)
+  const mobile = page.getByTestId('instructor-mobile-day')
+  await expect(mobile).toBeVisible()
+  await expect(mobile.getByLabel('Instruktor dnia')).toHaveValue(fixture.instructor.id)
+  const windows = mobile.getByTestId('mobile-instructor-availability-windows-' + fixture.instructor.id)
+  await expect(windows).toContainText('12:00–13:00')
+  await expect(windows).not.toContainText('14:00–15:00')
+  await expect(windows).toContainText('To podgląd publikacji, nie gwarancja braku konfliktu')
+  await expect(windows).not.toContainText('Kursant')
+  await mobile.getByLabel('Instruktor dnia').selectOption(otherInstructor.id)
+  await expect(mobile.getByTestId('mobile-instructor-availability-windows-' + otherInstructor.id)).toContainText('14:00–15:00')
+  await expect(mobile.getByTestId('mobile-instructor-availability-windows-' + otherInstructor.id)).not.toContainText('12:00–13:00')
+})
+
 test.describe('A17 vehicle weekly availability projection', () => {
   test.use({ timezoneId: 'Pacific/Auckland' })
 
