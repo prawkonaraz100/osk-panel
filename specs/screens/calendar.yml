@@ -1467,3 +1467,13 @@ weekly_dispatch_accessibility:
   unassigned_queue: each_lesson_is_named_with_event_context_and_missing_resource_text
   lesson_actions: edit_assign_name_includes_existing_event_accessible_name
   constraints: { presentation_only: true, api_permissions_tenant_scope_and_claims_unchanged: true, no_new_persistence_or_grants: true }
+
+
+calendar_clear_all_filters:
+  entrypoint: calendar_workspace_toolbar
+  visibility: only_when_any_calendar_filter_differs_from_default
+  action: restore_all_event_types_active_staff_active_vehicles_active_locations_all_statuses_all_students_and_empty_search
+  preserve: [current_calendar_view, current_osklocal_date, current_period]
+  url_state: remove_filter_query_parameters_and_retain_view_and_date
+  side_effects: no_api_requests_no_writes_no_reservations
+  accessibility: native_button_with_explicit_polish_label_and_stable_test_id

@@ -919,3 +919,13 @@ changed_scope:
     ui: weekly dispatch summary is an atomic polite live region; mobile perspective buttons identify controlled groups; resource/day/queue groups and edit actions expose contextual accessible names
     acceptance_test: resources-calendar.spec.js weekly dispatch workbench asserts resource group names, day summary semantics, unassigned edit action context and mobile aria-controls while preserving no-implicit-write assertions
     status: IMPLEMENTED
+
+
+  - evidence: docs/523-calendar-clear-all-filters.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#calendar_clear_all_filters
+    requirement: operator can restore all calendar event, resource, student, status and text-search filters to defaults in one action
+    domain_data: existing active same-tenant staff, vehicles, locations and calendar filter state; no new persistence
+    api_use_case: existing calendar and reference reads only; reset itself performs no API request or write
+    permission: existing calendar view and resource/student scopes; URL filters never grant authority
+    ui: conditional toolbar action restores all event types and active resources, all statuses, no student restriction and empty search while preserving the selected view and OSK-local period
+    acceptance_test: Chromium loads a fully filtered URL, confirms the empty state, clears all filters, verifies the previously hidden lesson returns and confirms only filter query parameters are removed
+    status: IMPLEMENTED

@@ -991,6 +991,31 @@ async function loadReferences(): Promise<void> {
 const calendarViewValues: CalendarView[] = ['month', 'week', 'week-timeline', 'day', 'dispatch', 'weekly-dispatch', 'instructors', 'vehicles', 'student', 'unassigned', 'worktime', 'utilization']
 const calendarStatusValues = ['all', 'planned', 'completed', 'cancelled'] as const
 const calendarEventTypeValues: CalendarEventType[] = ['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date']
+const hasCustomCalendarFilters = computed(() => {
+  const hasPartialSelection = (selected: string[], available: string[]) =>
+    selected.length !== available.length || available.some((id) => !selected.includes(id))
+
+  return selectedTypes.value.length !== calendarEventTypeValues.length
+    || calendarEventTypeValues.some((type) => !selectedTypes.value.includes(type))
+    || hasPartialSelection(selectedStaff.value, activeStaff.value.map((item) => item.id))
+    || hasPartialSelection(selectedVehicles.value, activeVehicles.value.map((item) => item.id))
+    || hasPartialSelection(selectedLocations.value, activeLocations.value.map((item) => item.id))
+    || statusFilter.value !== 'all'
+    || studentFilter.value !== ''
+    || eventSearch.value.trim() !== ''
+})
+
+function clearCalendarFilters(): void {
+  selectedTypes.value = [...calendarEventTypeValues]
+  selectedStaff.value = activeStaff.value.map((item) => item.id)
+  selectedVehicles.value = activeVehicles.value.map((item) => item.id)
+  selectedLocations.value = activeLocations.value.map((item) => item.id)
+  statusFilter.value = 'all'
+  studentFilter.value = ''
+  eventSearch.value = ''
+  mobileInstructorId.value = selectedStaff.value[0] ?? ''
+}
+
 const initialCalendarStateApplied = ref(false)
 
 function queryIds(name: string, legacyValue: string | null): string[] | null {
@@ -2546,6 +2571,15 @@ function handleError(caught: unknown): void {
               <option value="all">Wszystkie</option><option value="planned">Zaplanowane</option><option value="completed">Zakończone</option><option value="cancelled">Anulowane</option>
             </select>
           </label>
+          <button
+            v-if="view !== 'utilization' && hasCustomCalendarFilters"
+            class="button secondary"
+            type="button"
+            data-testid="calendar-clear-filters"
+            @click="clearCalendarFilters"
+          >
+            Wyczyść wszystkie filtry
+          </button>
           <div
             v-if="view !== 'utilization'"
             class="period-nav"

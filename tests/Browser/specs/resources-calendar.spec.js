@@ -717,6 +717,32 @@ test('calendar filters scheduled lessons by the selected student and can clear t
   expect([first.student_id, second.student_id]).toEqual([fixture.studentId, fixture.other.studentId])
 })
 
+test('calendar can restore every filter to defaults without changing its date or view', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-clear-all-filters', true)
+  const lesson = await createLesson(page, fixture, 'Jazda po wyczyszczeniu filtrów', '10:00', fixture.studentId)
+  const date = fixture.day
+  const filteredUrl = '/kalendarz?types=general_event&status=cancelled&student='
+    + encodeURIComponent(fixture.studentId)
+    + '&q=brak-dopasowania&staff=&vehicles=&locations=&view=week&date=' + date
+
+  await page.goto(filteredUrl)
+  await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
+  await expect(page.getByTestId('calendar-clear-filters')).toBeVisible()
+  await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toHaveCount(0)
+
+  await page.getByTestId('calendar-clear-filters').click()
+
+  await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toHaveCount(1)
+  await expect(page.getByTestId('calendar-status-filter')).toHaveValue('all')
+  await expect(page.getByTestId('calendar-search')).toHaveValue('')
+  await expect(page.getByTestId('calendar-student-filter')).toHaveValue('')
+  await expect(page.getByTestId('calendar-clear-filters')).toHaveCount(0)
+  await expect(page).toHaveURL(new RegExp('view=week'))
+  await expect(page).toHaveURL(new RegExp('date=' + date))
+  await expect(page).not.toHaveURL(/(?:types|status|student|q|staff|vehicles|locations)=/)
+  await expect(page.getByRole('checkbox', { name: 'Jazda praktyczna' })).toBeChecked()
+})
+
 test('overlapping instructor booking is rejected and adjacent lesson is allowed', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-conflict', true)
   const original = await createLesson(page, fixture, 'Jazda pierwsza')
