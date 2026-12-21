@@ -9,9 +9,7 @@ use Illuminate\Support\Facades\Validator;
 
 final class CrmCommunicationTemplatesController
 {
-    public function __construct(private readonly CrmCommunicationTemplatesService $templates)
-    {
-    }
+    public function __construct(private readonly CrmCommunicationTemplatesService $templates) {}
 
     public function index(Request $request): JsonResponse
     {

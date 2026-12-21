@@ -21,11 +21,7 @@ final class CrmCommunicationTemplatesService
         'next_follow_up_at',
     ];
 
-    public function __construct(
-        private readonly TenantAuthorizer $tenant,
-        private readonly AtomicAuditOutbox $audit,
-    ) {
-    }
+    public function __construct(private readonly TenantAuthorizer $tenant, private readonly AtomicAuditOutbox $audit) {}
 
     /** @return array{data:list<array<string,mixed>>} */
     public function list(string $sessionId): array
@@ -41,7 +37,7 @@ final class CrmCommunicationTemplatesService
     }
 
     /** @param array<string,mixed> $input
-     *  @return array<string,mixed>
+     * @return array<string,mixed>
      */
     public function save(string $sessionId, ?string $templateId, array $input, string $requestId): array
     {

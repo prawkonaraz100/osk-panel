@@ -1184,7 +1184,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           Importuj CSV
         </button>
       </header>
-      <CommunicationTemplatesPanel v-if="templatesOpen && can('crm_communication_templates.view')" :can-manage="can('crm_communication_templates.manage')" />
+      <CommunicationTemplatesPanel
+        v-if="templatesOpen && can('crm_communication_templates.view')"
+        :can-manage="can('crm_communication_templates.manage')"
+/>
       <section
         v-if="importOpen"
         class="sales-card"

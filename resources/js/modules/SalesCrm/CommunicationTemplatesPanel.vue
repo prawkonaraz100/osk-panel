@@ -36,7 +36,9 @@ onMounted(load)
       <button type="submit" class="button primary" :disabled="busy || !draft.name.trim() || !draft.body.trim()">Zapisz szablon</button>
       <button type="button" class="button ghost" :disabled="busy" @click="draft=null;preview=null">Anuluj</button>
     </form>
-    <section v-if="preview" aria-label="Podgląd szablonu"><h3>Podgląd — bez wysyłki</h3><strong>{{ preview.subject }}</strong><pre>{{ preview.body }}</pre></section>
+    <section v-if="preview" aria-label="Podgląd szablonu"><h3>Podgląd — bez wysyłki</h3><strong>{{ preview.subject }}</strong><pre>
+        {{ preview.body }}
+      </pre></section>
   </section>
 </template>
 <style scoped>
