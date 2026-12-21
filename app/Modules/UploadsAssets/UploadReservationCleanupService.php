@@ -62,12 +62,6 @@ final class UploadReservationCleanupService
                         throw new RuntimeException('Expired upload reservation object could not be deleted.');
                     }
 
-                    if ((string) $row->purpose === 'crm_attachment') {
-                        DB::table('crm_record_attachments')->where('organization_id', (string) $row->organization_id)
-                            ->where('file_asset_id', (string) $row->id)->whereNull('deleted_at')
-                            ->update(['deleted_at' => now(), 'deleted_by_membership_id' => null]);
-                    }
-
                     $updated = DB::table('file_assets')
                         ->where('organization_id', (string) $row->organization_id)
                         ->where('id', (string) $row->id)
