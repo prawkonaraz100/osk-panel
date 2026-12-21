@@ -103,7 +103,8 @@ type LocationResource = {
 
 type FormalLessonCalendarItem = CalendarItem & { event_type: 'driving_lesson'; source_kind: 'training_session' }
 type VehicleAvailabilitySlot = { id: string; vehicle_id: string; location_id: string | null; starts_at: string; ends_at: string }
-type AvailabilitySlotResponse = { id: string; vehicle_id: string | null; location_id: string | null; starts_at: string; ends_at: string; status: string }
+type InstructorAvailabilitySlot = { id: string; instructor_id: string; location_id: string | null; starts_at: string; ends_at: string }
+type AvailabilitySlotResponse = { id: string; instructor_id: string | null; vehicle_id: string | null; location_id: string | null; starts_at: string; ends_at: string; status: string }
 
 type Paginated<T> = {
   data: T[]
@@ -279,6 +280,8 @@ onBeforeUnmount(() => {
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
   resourcePreflightSequence += 1
+  vehicleAvailabilitySequence += 1
+  instructorAvailabilitySequence += 1
   lastModalTrigger.value = null
 })
 
@@ -291,6 +294,10 @@ const vehicleAvailabilitySlots = ref<VehicleAvailabilitySlot[]>([])
 const vehicleAvailabilityLoading = ref(false)
 const vehicleAvailabilityError = ref('')
 let vehicleAvailabilitySequence = 0
+const instructorAvailabilitySlots = ref<InstructorAvailabilitySlot[]>([])
+const instructorAvailabilityLoading = ref(false)
+const instructorAvailabilityError = ref('')
+let instructorAvailabilitySequence = 0
 const bulkRescheduleEligibleCount = computed(() => events.value.filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned').length)
 const unassignedLessonCount = computed(() => events.value.filter((event) => event.source_kind === 'training_session' && event.event_type === 'driving_lesson' && event.status === 'planned' && (!event.instructor_id || !event.vehicle_id)).length)
 
@@ -518,6 +525,23 @@ const locationMap = computed(() => new Map(locations.value.map((item) => [item.i
 const studentMap = computed(() => new Map(students.value.map((item) => [item.id, `${item.first_name} ${item.last_name}`])))
 
 const period = computed(() => periodRange(cursor.value, view.value))
+function instructorAvailabilityForInstructor(instructorId: string): InstructorAvailabilitySlot[] {
+  const totalLocations = activeLocations.value.length
+  return instructorAvailabilitySlots.value.filter(slot => slot.instructor_id === instructorId
+    && (!referencesLoaded.value || totalLocations === 0 || selectedLocations.value.length === totalLocations
+      || (selectedLocations.value.length === 0 ? slot.location_id === null
+        : slot.location_id !== null && selectedLocations.value.includes(slot.location_id))))
+}
+function instructorAvailabilityForDay(instructorId: string, dayKey: string): InstructorAvailabilitySlot[] {
+  return instructorAvailabilityForInstructor(instructorId)
+    .filter(slot => dateKeyInTimeZone(new Date(slot.starts_at), organizationTimezone.value) === dayKey)
+}
+function instructorAvailabilityTimeRange(slot: InstructorAvailabilitySlot): string {
+  const formatter = new Intl.DateTimeFormat('pl-PL', {
+    hour: '2-digit', minute: '2-digit', timeZone: organizationTimezone.value,
+  })
+  return `${formatter.format(new Date(slot.starts_at))}–${formatter.format(new Date(slot.ends_at))}`
+}
 function vehicleAvailabilityForVehicle(vehicleId: string): VehicleAvailabilitySlot[] {
   const totalLocations = activeLocations.value.length
   return vehicleAvailabilitySlots.value.filter(slot => slot.vehicle_id === vehicleId
@@ -771,6 +795,8 @@ const mobileInstructorAvailabilityDays = computed(() => {
   const key = dateKey(cursor.value)
   return [{ key, date: dateFromCalendarKey(key) }]
 })
+const mobileInstructorAvailabilitySlots = computed(() => instructorAvailabilityForDay(mobileInstructorId.value, dateKey(cursor.value)))
+const mobileInstructorAvailabilityLoading = computed(() => instructorAvailabilityLoading.value && mobileInstructorViewport.value)
 const mobileInstructorDayWorkload = computed(() => summarizeResourceWeek(mobileInstructorDayItems.value))
 const mobileVehicleOptions = computed(() => vehicleWeekColumns.value)
 const mobileVehicleDayItems = computed(() => dayEvents.value
@@ -1074,7 +1100,10 @@ watch(
 
 watch(() => dateKey(cursor.value), clearBulkCompletionSelection)
 watch([view, () => dateKey(cursor.value), organizationTimezone], () => {
-  if (initialCalendarStateApplied.value) void loadVehicleAvailability()
+  if (initialCalendarStateApplied.value) {
+    void loadVehicleAvailability()
+    void loadInstructorAvailability()
+  }
 })
 
 async function loadVehicleAvailability(): Promise<void> {
@@ -1102,6 +1131,34 @@ async function loadVehicleAvailability(): Promise<void> {
     vehicleAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności pojazdów.'
   } finally {
     if (sequence === vehicleAvailabilitySequence) vehicleAvailabilityLoading.value = false
+  }
+}
+
+async function loadInstructorAvailability(): Promise<void> {
+  const sequence = ++instructorAvailabilitySequence
+  if (view.value !== 'instructors') {
+    instructorAvailabilitySlots.value = []
+    instructorAvailabilityLoading.value = false
+    instructorAvailabilityError.value = ''
+    return
+  }
+
+  instructorAvailabilityLoading.value = true
+  instructorAvailabilityError.value = ''
+  instructorAvailabilitySlots.value = []
+  try {
+    const params = new URLSearchParams({ from: period.value.start.toISOString(), to: period.value.end.toISOString() })
+    const result = await api<AvailabilitySlotResponse[]>(`/api/v1/availability-slots?${params.toString()}`)
+    if (sequence !== instructorAvailabilitySequence) return
+    instructorAvailabilitySlots.value = result.data
+      .filter((slot): slot is AvailabilitySlotResponse & { instructor_id: string } => slot.status === 'available' && typeof slot.instructor_id === 'string')
+      .map(slot => ({ id: slot.id, instructor_id: slot.instructor_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+  } catch {
+    if (sequence !== instructorAvailabilitySequence) return
+    instructorAvailabilitySlots.value = []
+    instructorAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności instruktorów.'
+  } finally {
+    if (sequence === instructorAvailabilitySequence) instructorAvailabilityLoading.value = false
   }
 }
 
@@ -4018,6 +4075,36 @@ function handleError(caught: unknown): void {
               @edit-weekly="openInstructorAvailability(mobileInstructorId, 'weekly')"
               @edit-absences="openInstructorAvailability(mobileInstructorId, 'absence')"
             />
+            <div
+              v-if="instructorAvailabilityError"
+              class="calendar-state"
+              role="alert"
+            >
+              {{ instructorAvailabilityError }}
+              <button type="button" @click="loadInstructorAvailability">Ponów</button>
+            </div>
+            <div
+              v-else-if="mobileInstructorAvailabilityLoading"
+              class="calendar-state"
+              role="status"
+            >
+              Ładowanie opublikowanych okien dostępności instruktora…
+            </div>
+            <div
+              v-if="mobileInstructorId && mobileInstructorAvailabilitySlots.length"
+              class="vehicle-availability-windows"
+              :data-testid="'mobile-instructor-availability-windows-' + mobileInstructorId"
+            >
+              <strong>Opublikowane dostępne okna</strong>
+              <span
+                v-for="slot in mobileInstructorAvailabilitySlots"
+                :key="slot.id"
+                class="vehicle-availability-window"
+              >
+                {{ instructorAvailabilityTimeRange(slot) }}
+              </span>
+              <small>To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.</small>
+            </div>
             <div
               v-if="!mobileInstructorId"
               class="calendar-state"
