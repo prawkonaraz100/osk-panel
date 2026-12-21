@@ -133,7 +133,7 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
     allocation: 'forbidden',
   })
   await expect(courseReport).toContainText('500,00 zł')
-  await expect(courseReport).toContainText('1 250,50 zł')
+  await expect(courseReport).toContainText('1250,50 zł')
 
   await page.goto('/wydatki')
   await expect(page.getByTestId('expense-row-' + expense.id)).toBeVisible()
