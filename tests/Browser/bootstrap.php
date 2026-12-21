@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
+use App\Support\Migrations\Stage5CrmCommunicationTemplatesMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
 use App\Support\Migrations\Stage5LearnerAuditMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
@@ -68,6 +69,19 @@ try {
     // Prepare the complete CRM schema once, before Playwright starts parallel workers.
     // This executes leads -> contacts -> privacy -> A28 notes/attachments in declared controlled-plan order.
     FoundationSchema::ensureCrmRecordNotesMigrated();
+
+    $communicationTemplatesPlan = app(Stage5CrmCommunicationTemplatesMigrationPlan::class);
+    $communicationTemplatesPlan->validate();
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:crm-communication-templates:controlled', [
+            '--plan' => $communicationTemplatesPlan->identity(),
+            '--execution' => $communicationTemplatesPlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser CRM communication templates schema migration failed: '.Artisan::output());
+        }
+    }
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
     // must precede FoundationSchema's explicit training candidate-key write;
@@ -189,6 +203,8 @@ try {
         'sales_leads' => Schema::hasTable('sales_leads'),
         'crm_record_notes' => Schema::hasTable('crm_record_notes'),
         'crm_record_note_events' => Schema::hasTable('crm_record_note_events'),
+        'crm_communication_templates' => Schema::hasTable('crm_communication_templates'),
+        'crm_communication_template_events' => Schema::hasTable('crm_communication_template_events'),
         'crm_record_attachments' => Schema::hasTable('crm_record_attachments'),
         'crm_record_attachment_events' => Schema::hasTable('crm_record_attachment_events'),
         'sales_lead_tasks' => Schema::hasTable('sales_lead_tasks'),

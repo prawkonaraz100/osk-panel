@@ -85,6 +85,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
   expect((await page.request.get('/api/v1/sales/privacy-policy')).status()).toBe(403)
   expect((await page.request.get('/api/v1/sales/archived-leads')).status()).toBe(403)
+  expect((await page.request.get('/api/v1/crm/communication-templates')).status()).toBe(404)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   // The fixture changes organization grants outside the authenticated HTTP request.
   // Start a fresh authenticated session so the browser cannot retain the pre-grant
@@ -3075,4 +3076,51 @@ test('CRM lead notes are visible only after explicit grants and support audited 
   await panel.getByRole('button', { name: 'Anonimizuj notatkę' }).click()
   await expect(panel).toContainText('[Treść zanonimizowana]')
   await expect(panel).not.toContainText('Oddzwonić po zakończeniu jazd.')
+})
+
+
+test('CRM communication templates validate placeholders and render a preview without delivery', async ({ page }) => {
+  const owner = await registerOwner(page)
+  expect((await page.request.get('/api/v1/crm/communication-templates')).status()).toBe(404)
+
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.context().clearCookies()
+  await page.goto('/login')
+  await page.getByLabel('Login lub e-mail').fill(owner.email)
+  await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
+  const refreshedLogin = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await refreshedLogin).status()).toBe(200)
+  await page.goto('/sprzedaz')
+
+  const permissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
+  expect(permissions).toEqual(expect.arrayContaining([
+    'crm_communication_templates.view',
+    'crm_communication_templates.manage',
+  ]))
+
+  await page.getByRole('button', { name: 'Szablony komunikacji' }).click()
+  const panel = page.getByTestId('crm-communication-templates')
+  await expect(panel).toBeVisible()
+  await panel.getByRole('button', { name: 'Nowy szablon' }).click()
+  await panel.getByLabel('Nazwa').fill('Powitanie kursanta')
+  await panel.getByLabel('Kanał').selectOption('email')
+  await panel.getByLabel('Temat').fill('Witaj {{first_name}}')
+  await panel.getByLabel('Treść').fill('Cześć {{first_name}}, zapraszamy do {{organization_name}}.')
+  await panel.getByLabel('first_name').fill('Maria')
+  await panel.getByLabel('organization_name').fill('OSK Testowa')
+  await panel.getByRole('button', { name: 'Podgląd' }).click()
+  const preview = panel.getByRole('region', { name: 'Podgląd szablonu' })
+  await expect(preview).toContainText('Witaj Maria')
+  await expect(preview).toContainText('Cześć Maria, zapraszamy do OSK Testowa.')
+
+  const created = responseFor(page, '/api/v1/crm/communication-templates', 'POST')
+  await panel.getByRole('button', { name: 'Zapisz szablon' }).click()
+  expect((await created).status()).toBe(201)
+  await expect(panel.getByText('Powitanie kursanta')).toBeVisible()
+  await expect(panel).toContainText('Nie wysyła SMS, e-maili ani powiadomień push')
+
+  page.once('dialog', dialog => dialog.accept())
+  await panel.getByRole('button', { name: 'Archiwizuj' }).click()
+  await expect(panel.getByText('Powitanie kursanta')).toHaveCount(0)
 })
