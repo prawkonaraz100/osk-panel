@@ -428,6 +428,7 @@ final class UploadAssetService
     ): void {
         if ($purpose === 'crm_attachment') {
             if ($parentType === 'sales_lead') {
+                if (! DB::table('organization_feature_access')->where('organization_id', $organizationId)->where('feature_code', 'sales_crm')->where('enabled', true)->exists()) throw ResourceDomainException::notFound();
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'crm_attachments.manage');
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.edit');
                 $exists = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $parentId)
