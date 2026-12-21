@@ -899,6 +899,51 @@ final class UploadAssetRuntimeTest extends TestCase
         $this->assertSame(1,DB::table('audit_logs')->where('action','crm.attachment.deleted')->where('entity_id',$uploadId)->count());
     }
 
+    public function test_lead_retention_anonymization_redacts_notes_and_physically_removes_crm_attachments(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.create','sales_leads.view','sales_leads.edit','sales_leads.archive','sales_leads.privacy.manage',
+            'crm_notes.view','crm_notes.manage','crm_attachments.view','crm_attachments.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $lead = app(\App\Modules\SalesCrm\SalesLeadService::class)->create($actor['session_id'], [
+            'first_name'=>'Retencja','last_name'=>'A28','phone'=>'500123985',
+        ], (string) Str::uuid7());
+        $records = app(\App\Modules\SalesCrm\CrmRecordNotesService::class);
+        $note = $records->addNote($actor['session_id'],'sales_lead',$lead['id'],'Treść do anonimizacji',(string)Str::uuid7());
+        $bytes = $this->pngBytes();
+        $hash = hash('sha256',$bytes);
+        $presign = $this->withSession(['auth_session_id'=>$actor['session_id']])->postJson('/api/v1/uploads/presign',[
+            'purpose'=>'crm_attachment','filename'=>'retencja.png','declared_mime'=>'image/png',
+            'size_bytes'=>strlen($bytes),'sha256'=>$hash,'parent_type'=>'sales_lead','parent_id'=>$lead['id'],
+        ])->assertCreated();
+        $uploadId = (string)$presign->json('upload_id');
+        $asset = DB::table('file_assets')->where('id',$uploadId)->firstOrFail();
+        $storageKey = (string)$asset->storage_key;
+        Storage::disk('s3')->put($storageKey,$bytes);
+        $this->withSession(['auth_session_id'=>$actor['session_id']])->withHeader('Idempotency-Key',(string)Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$uploadId.'/complete',['sha256'=>$hash])->assertOk();
+
+        $privacy = app(\App\Modules\SalesCrm\SalesLeadPrivacyService::class);
+        $archived = $privacy->archive($actor['session_id'],$lead['id'],'retention_test',(string)Str::uuid7(),'"v1"');
+        DB::table('sales_leads')->where('organization_id',$actor['organization_id'])->where('id',$lead['id'])
+            ->update(['archived_at'=>now()->subMonths(3)]);
+        $privacy->updatePolicy($actor['session_id'],[
+            'retention_months'=>1,'policy_reference'=>'OSK-PRIVACY-A28','effective_at'=>'2026-01-01T00:00:00Z',
+        ],0,(string)Str::uuid7());
+        $privacy->anonymize($actor['session_id'],$lead['id'],'retention_elapsed',(int)$archived['version'],(string)Str::uuid7());
+
+        $this->assertFalse(Storage::disk('s3')->exists($storageKey));
+        $this->assertNotNull(DB::table('crm_record_attachments')->where('id',$uploadId)->value('deleted_at'));
+        $this->assertNotNull(DB::table('file_assets')->where('id',$uploadId)->value('deleted_at'));
+        $noteProjection = $records->notes($actor['session_id'],'sales_lead',$lead['id'])['data'];
+        $this->assertSame('[Treść zanonimizowana]',$noteProjection[0]['body']);
+        $this->assertTrue($noteProjection[0]['redacted']);
+        $this->assertSame(2,DB::table('crm_record_note_events')->where('note_id',$note['id'])->count());
+        $this->assertSame(1,DB::table('crm_record_attachment_events')->where('attachment_id',$uploadId)->where('event_type','deleted')->count());
+        $this->assertSame(1,DB::table('audit_logs')->where('action','crm.attachment.deleted')->where('entity_id',$uploadId)->count());
+    }
+
     private function reserveStaffPhoto(array $actor, string $filename, string $bytes): array
     {
         $hash = hash('sha256', $bytes);
