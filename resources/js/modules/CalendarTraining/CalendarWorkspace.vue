@@ -103,7 +103,7 @@ type LocationResource = {
 
 type FormalLessonCalendarItem = CalendarItem & { event_type: 'driving_lesson'; source_kind: 'training_session' }
 type VehicleAvailabilitySlot = { id: string; vehicle_id: string; location_id: string | null; starts_at: string; ends_at: string }
-type AvailabilitySlotResponse = VehicleAvailabilitySlot & { status: string }
+type AvailabilitySlotResponse = { id: string; vehicle_id: string | null; location_id: string | null; starts_at: string; ends_at: string; status: string }
 
 type Paginated<T> = {
   data: T[]
@@ -1084,7 +1084,7 @@ async function loadVehicleAvailability(): Promise<void> {
     const result = await api<AvailabilitySlotResponse[]>(`/api/v1/availability-slots?${params.toString()}`)
     if (sequence !== vehicleAvailabilitySequence) return
     vehicleAvailabilitySlots.value = result.data
-      .filter(slot => slot.status === 'available' && typeof slot.vehicle_id === 'string')
+      .filter((slot): slot is AvailabilitySlotResponse & { vehicle_id: string } => slot.status === 'available' && typeof slot.vehicle_id === 'string')
       .map(slot => ({ id: slot.id, vehicle_id: slot.vehicle_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
   } catch {
     if (sequence !== vehicleAvailabilitySequence) return
