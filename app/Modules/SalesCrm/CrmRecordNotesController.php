@@ -77,6 +77,7 @@ final class CrmRecordNotesController
     public function download(Request $request, string $entityType, string $recordId, string $attachmentId): StreamedResponse
     {
         $file = $this->records->download($this->sessionId($request), $entityType, $recordId, $attachmentId);
+
         return response()->streamDownload(
             static function () use ($file): void {
                 echo $file['bytes'];
