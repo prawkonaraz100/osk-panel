@@ -293,6 +293,7 @@ final class CalendarBulkRescheduleTest extends TestCase
         ], (string) Str::uuid7());
         $clear = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
         $conflicted = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        $clearSecond = $this->createLesson($fixture, '2027-01-15T14:00:00+01:00', '2027-01-15T15:00:00+01:00');
         app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
             'course_enrollment_id' => $fixture['course']['id'],
             'starts_at' => '2027-01-15T12:00:00+01:00',
@@ -323,17 +324,13 @@ final class CalendarBulkRescheduleTest extends TestCase
 
         $saved = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->withHeader('Idempotency-Key', (string) Str::uuid7())
-            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', ['updates' => [[
-                'training_session_id' => $clear['id'],
-                'version' => $clear['version'],
-                'starts_at' => $clear['starts_at'],
-                'ends_at' => $clear['ends_at'],
-                'instructor_id' => $replacement['id'],
-                'vehicle_id' => null,
-                'location_id' => null,
-            ]]]);
-        $saved->assertOk()->assertJsonPath('count', 1);
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', ['updates' => [
+                ['training_session_id' => $clear['id'], 'version' => $clear['version'], 'starts_at' => $clear['starts_at'], 'ends_at' => $clear['ends_at'], 'instructor_id' => $replacement['id'], 'vehicle_id' => null, 'location_id' => null],
+                ['training_session_id' => $clearSecond['id'], 'version' => $clearSecond['version'], 'starts_at' => $clearSecond['starts_at'], 'ends_at' => $clearSecond['ends_at'], 'instructor_id' => $replacement['id'], 'vehicle_id' => null, 'location_id' => null],
+            ]]);
+        $saved->assertOk()->assertJsonPath('count', 2);
         $this->assertSame($replacement['id'], DB::table('training_sessions')->where('id', $clear['id'])->value('instructor_id'));
+        $this->assertSame($replacement['id'], DB::table('training_sessions')->where('id', $clearSecond['id'])->value('instructor_id'));
         $this->assertSame($fixture['instructor']['id'], DB::table('training_sessions')->where('id', $conflicted['id'])->value('instructor_id'));
     }
 
