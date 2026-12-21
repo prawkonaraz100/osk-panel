@@ -71,35 +71,48 @@ function resourceLabel(value: string): string {
 function failure(cause: unknown): void {
   error.value = cause instanceof ApiError ? Object.values(cause.fields).flat()[0] ?? cause.message : 'Nie udało się wykonać operacji.'
 }
+let courseLoadSequence = 0
 async function loadCourses(): Promise<void> {
+  const sequence = ++courseLoadSequence
+  const requestedStudentId = studentId.value
   courseId.value = ''
   courses.value = []
   preview.value = null
   selectedIds.value = []
   error.value = ''
-  if (!studentId.value) return
+  if (!requestedStudentId) {
+    loadingCourses.value = false
+    return
+  }
   loadingCourses.value = true
   try {
-    const { data } = await api<Course[]>('/api/v1/students/' + encodeURIComponent(studentId.value) + '/course-enrollments')
+    const { data } = await api<Course[]>('/api/v1/students/' + encodeURIComponent(requestedStudentId) + '/course-enrollments')
+    if (sequence !== courseLoadSequence || requestedStudentId !== studentId.value) return
     courses.value = data
     if (activeCourses.value.length === 1) courseId.value = activeCourses.value[0].id
   } catch (cause) {
-    failure(cause)
+    if (sequence === courseLoadSequence) failure(cause)
   } finally {
-    loadingCourses.value = false
+    if (sequence === courseLoadSequence) loadingCourses.value = false
   }
 }
-watch(() => props.initialStudentId, (value) => {
-  if (!value) return
-  studentId.value = value
-  void loadCourses().then(() => {
-    if (activeCourses.value.length > 0) {
-      notice.value = 'Kursant został wybrany z profilu CRM. Wybierz instruktora i sprawdź propozycje przed zapisem.'
-    } else if (!error.value) {
-      error.value = 'Wybrany kursant nie ma aktywnego kursu do planowania jazd.'
-    }
-  })
-}, { immediate: true })
+watch(
+  [() => props.initialStudentId, () => props.students],
+  ([value, students]) => {
+    if (!value || !students.some(student => student.id === value)) return
+    if (studentId.value === value) return
+    studentId.value = value
+    void loadCourses().then(() => {
+      if (studentId.value !== value || loadingCourses.value) return
+      if (activeCourses.value.length > 0) {
+        notice.value = 'Kursant został wybrany z profilu CRM. Wybierz instruktora i sprawdź propozycje przed zapisem.'
+      } else if (!error.value) {
+        error.value = 'Wybrany kursant nie ma aktywnego kursu do planowania jazd.'
+      }
+    })
+  },
+  { immediate: true },
+)
 
 function proposalPayload(instructor: Instructor, selectedVehicleId: string | null = vehicleId.value || null) {
   return {

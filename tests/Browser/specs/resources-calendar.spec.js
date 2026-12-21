@@ -84,18 +84,18 @@ async function submitResource(page, path, method = 'POST') {
   return { data, response }
 }
 
-async function createLocation(page) {
+async function createLocation(page, name = 'Filia Browser') {
   await page.goto('/lokalizacje')
   await page.getByRole('button', { name: 'Dodaj lokalizację' }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Rodzaj *').selectOption('branch')
-  await dialog.getByLabel('Nazwa *').fill('Filia Browser')
-  await dialog.getByLabel('Ulica i numer *').fill('Testowa 7')
+  await dialog.getByLabel('Nazwa *').fill(name)
+  await dialog.getByLabel('Ulica i numer *').fill(name === 'Filia Browser' ? 'Testowa 7' : 'Testowa 9')
   await dialog.getByLabel('Kod pocztowy *').fill('00-001')
   await dialog.getByLabel(/^Miasto/).fill('Warszawa')
   const { data } = await submitResource(page, '/api/v1/locations')
-  expect(data).toMatchObject({ name: 'Filia Browser', type_code: 'branch', street_and_number: 'Testowa 7', postal_code: '00-001', city_name: 'Warszawa' })
-  await expect(page.getByRole('row').filter({ hasText: 'Filia Browser' })).toContainText('Testowa 7')
+  expect(data).toMatchObject({ name, type_code: 'branch', street_and_number: name === 'Filia Browser' ? 'Testowa 7' : 'Testowa 9', postal_code: '00-001', city_name: 'Warszawa' })
+  await expect(page.getByRole('row').filter({ hasText: name })).toContainText(name === 'Filia Browser' ? 'Testowa 7' : 'Testowa 9')
   return data
 }
 
@@ -3269,6 +3269,54 @@ test('office bulk resource reassignment previews conflicts and requires an expli
   const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
   expect(events.find(item => item.source_id === clear.source_id).instructor_id).toBe(replacement.id)
   expect(events.find(item => item.source_id === conflicted.source_id).instructor_id).toBe(fixture.instructor.id)
+})
+
+test('office bulk resource reassignment previews location conflicts and requires explicit skip before atomic save', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'bulk-location-reassign-preview', true)
+  const replacementLocation = await createLocation(page, 'Filia Zapasowa')
+  const blockerInstructor = await createInstructor(page, replacementLocation, 'bulk-location-blocker')
+  await page.goto('/kalendarz')
+  const clear = await createLesson(page, fixture, 'Jazda lokalizacja bez konfliktu', '10:00')
+  const conflicted = await createLesson(page, fixture, 'Jazda lokalizacja do pominięcia', '12:00')
+  const clearSecond = await createLesson(page, fixture, 'Druga jazda lokalizacja bez konfliktu', '14:00')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const blocker = await page.request.post('/api/v1/calendar/driving-lessons', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+    data: {
+      course_enrollment_id: fixture.other.courseId,
+      starts_at: '2026-09-15T12:00:00+02:00',
+      ends_at: '2026-09-15T13:00:00+02:00',
+      instructor_id: blockerInstructor.id,
+      location_id: replacementLocation.id,
+    },
+  })
+  expect(blocker.status()).toBe(201)
+
+  await page.getByTestId('open-bulk-resource-reassign').click()
+  const panel = page.getByTestId('bulk-resource-reassign')
+  await panel.getByRole('checkbox').nth(0).check()
+  await panel.getByRole('checkbox').nth(1).check()
+  await panel.getByRole('checkbox').nth(2).check()
+  await panel.getByLabel('Nowa lokalizacja').selectOption(replacementLocation.id)
+  const availableMessages = panel.getByText('Bez konfliktów — można zmienić zasób.', { exact: true })
+  await expect(availableMessages).toHaveCount(2)
+  await expect(panel.getByText('Konflikt — wymagana jawna decyzja pominięcia')).toBeVisible()
+  await expect(panel.getByText(/Lokalizacja:/)).toBeVisible()
+  const skip = panel.getByLabel('Jawnie pomiń tę jazdę')
+  await skip.check()
+
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByRole('button', { name: 'Zmień zasoby dla bezkonfliktowych jazd' }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([clear.source_id, clearSecond.source_id])
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  expect(events.find(item => item.source_id === clear.source_id).location_id).toBe(replacementLocation.id)
+  expect(events.find(item => item.source_id === clearSecond.source_id).location_id).toBe(replacementLocation.id)
+  expect(events.find(item => item.source_id === conflicted.source_id).location_id).toBe(fixture.location.id)
 })
 
 test('office bulk reschedule shifts selected planned lessons by OSK-local days and preserves duration and course', async ({ page }) => {

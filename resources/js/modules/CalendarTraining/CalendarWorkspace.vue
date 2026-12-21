@@ -1891,7 +1891,7 @@ function handleError(caught: unknown): void {
           data-testid="open-bulk-resource-reassign"
           @click="bulkReassignOpen = true"
         >
-          Zbiorczo zmień instruktora / pojazd
+          Zbiorczo zmień instruktora / pojazd / lokalizację
         </button>
         <button
           class="button ghost"
@@ -4282,6 +4282,7 @@ function handleError(caught: unknown): void {
       :events="events"
       :instructors="staff"
       :vehicles="vehicles"
+      :locations="locations"
       :organization-timezone="organizationTimezone"
       @close="bulkReassignOpen = false"
       @saved="onBulkReassignSaved"

@@ -264,7 +264,10 @@ async function fetchList(params: URLSearchParams): Promise<void> {
   queueRevision.value++
   if (firstLoad) {
     initialQuery = undefined
-    await loadLookups()
+    // Lookup projections are independent of lead selection. Keep the list
+    // interactive once its own request has completed; a slow or denied
+    // optional lookup must not hold the global selection lock.
+    void loadLookups()
   }
 }
 async function run(action: () => Promise<void>): Promise<void> {
