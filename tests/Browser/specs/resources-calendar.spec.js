@@ -3228,7 +3228,7 @@ test('vehicle archive is blocked until future calendar claims are resolved', asy
 })
 
 test('office bulk resource reassignment previews conflicts and requires an explicit skip before atomic save', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'bulk-resource-reassign-preview')
+  const fixture = await calendarFixture(page, 'bulk-resource-reassign-preview', true)
   const replacement = await createInstructor(page, fixture.location, 'bulk-resource-reassign-new')
   await page.goto('/kalendarz')
   const clear = await createLesson(page, fixture, 'Jazda do zmiany bez konfliktu', '10:00')
@@ -3238,7 +3238,7 @@ test('office bulk resource reassignment previews conflicts and requires an expli
   const blocker = await page.request.post('/api/v1/calendar/driving-lessons', {
     headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
     data: {
-      course_enrollment_id: fixture.courseId,
+      course_enrollment_id: fixture.other.courseId,
       starts_at: '2026-09-15T12:00:00+02:00',
       ends_at: '2026-09-15T13:00:00+02:00',
       instructor_id: replacement.id,
