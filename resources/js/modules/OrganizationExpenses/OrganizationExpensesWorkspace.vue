@@ -435,19 +435,16 @@ function messageFor(caught: unknown, fallback: string): string {
               </div>
             </label>
             <label>
-              ID kursu (opcjonalnie)
-              <input
-                v-model="form.course_enrollment_id"
-                inputmode="text"
-                autocomplete="off"
-                placeholder="UUID konkretnego kursu; puste = koszt wspólny"
-              >
-            </label>
-            <label>
               Przypisanie do kursu
-              <select v-model="form.course_enrollment_id">
+              <select
+                v-model="form.course_enrollment_id"
+              >
                 <option value="">Koszt wspólny / ogólny — bez przypisania</option>
-                <option v-for="course in courseOptions" :key="course.id" :value="course.id">
+                <option
+                  v-for="course in courseOptions"
+                  :key="course.id"
+                  :value="course.id"
+                >
                   {{ course.label }}
                 </option>
               </select>

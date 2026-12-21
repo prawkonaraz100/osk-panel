@@ -5,12 +5,21 @@ changed_scope:
   - evidence: specs/database/organization-expenses-extension.yml
     requirement: OSK expense entries are organization-scoped, PLN-only, audited and immutable except for one reasoned cancellation
     domain_data: organization_expenses
-    api_use_case: organization-expenses.list/create/cancel
+    api_use_case: organization-expenses.course-options/list/create/cancel and organization financial report course expense read
     permission: organization_expenses.view/manage with organization scope
     ui: /wydatki list, filters, create drawer and reasoned cancellation
     ui_design: specs/design/organization-expenses-ui.yml
     ui_component: resources/js/modules/OrganizationExpenses/OrganizationExpensesWorkspace.vue
     dashboard_entry: resources/js/modules/CommerceDashboard/FinanceSummaryCard.vue
+    acceptance_test: tests/Browser/specs/organization-expenses.spec.js
+    integration_test: Tests\\Feature\\OrganizationExpenseSchemaTest
+    status: IMPLEMENTED
+  - evidence: specs/api/paths/organization-expenses.yaml
+    requirement: expense course attribution and unallocated shared cost projections are exposed through tenant-scoped API
+    domain_data: organization_expenses.course_enrollment_id
+    api_use_case: organization_expenses.course_options and organization_course_expenses.report
+    permission: organization_expenses.view plus courses.view; organization_expenses.manage for create
+    ui: /wydatki course picker and /raporty-finansowe course expense detail
     acceptance_test: tests/Browser/specs/organization-expenses.spec.js
     integration_test: Tests\\Feature\\OrganizationExpenseSchemaTest
     status: IMPLEMENTED

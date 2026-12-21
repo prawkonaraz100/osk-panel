@@ -309,6 +309,13 @@ operations:
       type: invariant
       requirement: student_course_payments_are_not_platform_purchase_history
 
+  organization_expenses:
+    - { id: organization_expenses.course_options, method: GET, path: /organization-expenses/course-options }
+    - { id: organization_expenses.list, method: GET, path: /organization-expenses }
+    - { id: organization_expenses.create, method: POST, path: /organization-expenses }
+    - { id: organization_expenses.cancel, method: POST, path: '/organization-expenses/{expenseId}/cancel' }
+    - { id: organization_course_expenses.report, method: GET, path: '/organization/financial-report/courses/{courseEnrollmentId}/expenses' }
+
   organization_financial_reports:
     - id: organization_financial_report.get
       method: GET

@@ -1,0 +1,95 @@
+paths:
+  /organization-expenses/course-options:
+    get:
+      tags: [StudentFinance]
+      operationId: organizationExpenseCourseOptions
+      x-requirement-id: organization_expenses.course_options
+      x-permission: organization_expenses.view
+      x-additional-permissions: [courses.view]
+      responses:
+        '200':
+          description: Active course options scoped to the current organization.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, label]
+                  properties:
+                    id: { type: string, format: uuid }
+                    label: { type: string }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /organization-expenses:
+    get:
+      tags: [StudentFinance]
+      operationId: organizationExpensesList
+      x-requirement-id: organization_expenses.list
+      x-permission: organization_expenses.view
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: course_enrollment_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Active expenses for the current organization.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '../openapi-components-v1.yaml#/components/schemas/GenericObject' } }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    post:
+      tags: [StudentFinance]
+      operationId: organizationExpensesCreate
+      x-requirement-id: organization_expenses.create
+      x-permission: organization_expenses.manage
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category, description, amount_minor, incurred_on]
+              properties:
+                category: { type: string, enum: [fuel, vehicle_service, payroll, leasing, insurance, rent, marketing, other] }
+                description: { type: string, maxLength: 255 }
+                amount_minor: { type: integer, minimum: 1, maximum: 2147483647 }
+                incurred_on: { type: string, format: date }
+                course_enrollment_id: { type: [string, 'null'], format: uuid }
+      responses:
+        '201':
+          description: Expense created; null course_enrollment_id means shared unallocated cost.
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/GenericObject' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /organization-expenses/{expenseId}/cancel:
+    post:
+      tags: [StudentFinance]
+      operationId: organizationExpensesCancel
+      x-requirement-id: organization_expenses.cancel
+      x-permission: organization_expenses.manage
+      parameters:
+        - name: expenseId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 255 }
+      responses:
+        '200':
+          description: Expense cancelled with immutable audit history.
+          content:
+            application/json:
+              schema: { $ref: '../openapi-components-v1.yaml#/components/schemas/GenericObject' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

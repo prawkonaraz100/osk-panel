@@ -354,7 +354,10 @@ function exportCsv(): void {
           </div>
         </section>
 
-        <section class="report-panel" data-testid="course-expense-report">
+        <section
+          class="report-panel"
+          data-testid="course-expense-report"
+        >
           <header class="report-section-heading">
             <div>
               <span class="section-kicker">Finanse kursu</span>
@@ -364,12 +367,24 @@ function exportCsv(): void {
           </header>
           <label>
             Wybierz kurs
-            <select v-model="selectedCourseId" @change="loadCourseExpenseReport">
+            <select
+              v-model="selectedCourseId"
+              @change="loadCourseExpenseReport"
+            >
               <option value="">Wybierz kurs…</option>
-              <option v-for="course in courseOptions" :key="course.id" :value="course.id">{{ course.label }}</option>
+              <option
+                v-for="course in courseOptions"
+                :key="course.id"
+                :value="course.id"
+              >
+                {{ course.label }}
+              </option>
             </select>
           </label>
-          <div v-if="courseExpenseReport" class="category-list">
+          <div
+            v-if="courseExpenseReport"
+            class="category-list"
+          >
             <div class="category-row">
               <div class="category-label">
                 <strong>Wydatki tego kursu</strong>
@@ -384,9 +399,16 @@ function exportCsv(): void {
                 <b>{{ money(courseExpenseReport.shared_expenses.amount_minor) }}</b>
               </div>
             </div>
-            <p class="report-empty">Koszty wspólne nie są doliczane do sumy kursu ani rozdzielane między kursy.</p>
+            <p class="report-empty">
+              Koszty wspólne nie są doliczane do sumy kursu ani rozdzielane między kursy.
+            </p>
           </div>
-          <p v-else class="report-empty">Wybierz kurs, aby zobaczyć jego bezpośrednie wydatki oraz oddzielne koszty wspólne OSK.</p>
+          <p
+            v-else
+            class="report-empty"
+          >
+            Wybierz kurs, aby zobaczyć jego bezpośrednie wydatki oraz oddzielne koszty wspólne OSK.
+          </p>
         </section>
 
         <section
