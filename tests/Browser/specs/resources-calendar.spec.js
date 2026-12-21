@@ -4492,6 +4492,13 @@ test.describe('A17 vehicle weekly availability projection', () => {
     await expect(availabilityWindow).toContainText('12:00–13:00')
     await expect(availabilityWindow).not.toContainText('Kalendarzowa')
     await expect(board.getByText('To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.')).toBeVisible()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    const mobile = board.getByTestId('vehicle-mobile-day')
+    await expect(mobile).toBeVisible()
+    await mobile.getByLabel('Pojazd dnia').selectOption(fixture.vehicle.id)
+    const mobileWindow = mobile.getByTestId('mobile-vehicle-availability-windows-' + fixture.vehicle.id)
+    await expect(mobileWindow).toContainText('12:00–13:00')
   })
 })
 
