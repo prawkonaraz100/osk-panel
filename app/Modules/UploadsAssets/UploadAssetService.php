@@ -428,12 +428,18 @@ final class UploadAssetService
     ): void {
         if ($purpose === 'crm_attachment') {
             if ($parentType === 'sales_lead') {
-                if (! DB::table('organization_feature_access')->where('organization_id', $organizationId)->where('feature_code', 'sales_crm')->where('enabled', true)->exists()) throw ResourceDomainException::notFound();
+                if (! DB::table('organization_feature_access')->where('organization_id', $organizationId)->where('feature_code', 'sales_crm')->where('enabled', true)->exists()) {
+                    throw ResourceDomainException::notFound();
+                }
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'crm_attachments.manage');
                 $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.edit');
                 $exists = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $parentId)
                     ->whereNull('archived_at')->whereNull('anonymized_at')->exists();
-                if (! $exists) throw ResourceDomainException::notFound();
+                if (! $exists) {
+                    throw ResourceDomainException::notFound();
+                }
+
+
                 return;
             }
             if ($parentType === 'student') {
@@ -442,6 +448,7 @@ final class UploadAssetService
                 if (DB::table('students')->where('organization_id', $organizationId)->where('id', $parentId)->whereNotNull('archived_at')->exists()) {
                     throw ResourceDomainException::conflict('Archived student records are read-only.');
                 }
+
                 return;
             }
             if ($parentType === 'course_enrollment') {
@@ -450,6 +457,7 @@ final class UploadAssetService
                 if (DB::table('course_enrollments')->where('organization_id', $organizationId)->where('id', $parentId)->whereNotNull('cancelled_at')->exists()) {
                     throw ResourceDomainException::conflict('Cancelled course records are read-only.');
                 }
+
                 return;
             }
             throw ResourceDomainException::rule('CRM attachment parent is invalid.');
