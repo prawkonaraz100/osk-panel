@@ -81,6 +81,7 @@ paths:
       responses:
         '200': { description: Rendered preview only }
         '403': { description: Permission denied }
+        '409': { description: Invalid or unsupported placeholder token }
   /crm/communication-templates/{templateId}/archive:
     post:
       tags: [SalesCRM]

@@ -3113,7 +3113,12 @@ test('CRM communication templates validate placeholders and render a preview wit
   const preview = panel.getByRole('region', { name: 'Podgląd szablonu' })
   await expect(preview).toContainText('Witaj Maria')
   await expect(preview).toContainText('Cześć Maria, zapraszamy do OSK Testowa.')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const invalidPreview = await page.request.post('/api/v1/crm/communication-templates/preview', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+    },
     data: { body: 'Nieznany placeholder {{unsupported_field}}' },
   })
   expect(invalidPreview.status()).toBe(409)
