@@ -1749,7 +1749,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   expect((await readFile(await downloaded.path())).subarray(0, 5).toString()).toBe('%PDF-')
 }
 
-test('office records contact, completes a task and opens the converted student profile', async ({ page }) => {
+async function createConvertedOfficeStudent(page) {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email, 'with-student-attention'], { cwd: root, env: process.env })
   const vehicle = await prepareOfficeVehicle(page)
@@ -1858,6 +1858,11 @@ test('office records contact, completes a task and opens the converted student p
   })
   await expect(dialog).toHaveCount(0)
   await expect(page.locator('.course-row')).toHaveCount(2)
+  return { studentId, studentPath, course, secondCourse, instructor, vehicle }
+}
+
+test('office records contact, completes a task, converts the lead and enrolls two courses', async ({ page }) => {
+  const { studentId, studentPath, course, secondCourse, instructor, vehicle } = await createConvertedOfficeStudent(page)
 
   await page.getByRole('button', { name: 'Dodaj należność' }).click()
   await dialog.getByLabel('Tytuł *').fill('Kurs biurowy B')
@@ -2027,6 +2032,11 @@ test('office records contact, completes a task and opens the converted student p
     expect.objectContaining({ id: secondCharge.id, course_enrollment_id: secondCourse.id }),
   ]))
 
+})
+
+test('converted student scheduling handoff keeps the CRM attention queue consistent', async ({ page }) => {
+  const { studentId, course, secondCourse, instructor, vehicle } = await createConvertedOfficeStudent(page)
+
   await page.goto('/sprzedaz')
   const convertedLead = page.getByRole('region', { name: 'Lista leadów' })
     .getByRole('listitem')
@@ -2159,8 +2169,7 @@ test('office records contact, completes a task and opens the converted student p
   await expect(firstLessonLink).toHaveAttribute('href', '/kalendarz?student=' + studentId + '#driving-schedule-proposals')
   await firstLessonLink.click()
   await expect(page).toHaveURL(new RegExp('/kalendarz\\?student=' + studentId + '#driving-schedule-proposals'))
-  await expect(page.getByTestId('driving-schedule-proposals').getByLabel('Kursant')).toHaveValue(studentId)
-})
+  await expect(page.getByTestId('driving-schedule-proposals').getByLabel('Kursant')).toHaveValue(studentId)})
 
 test('task draft and duplicate check belong only to the current enquiry', async ({ page }) => {
   const owner = await registerOwner(page)
