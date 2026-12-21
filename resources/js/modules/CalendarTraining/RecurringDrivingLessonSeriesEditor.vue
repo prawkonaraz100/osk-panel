@@ -26,8 +26,9 @@ const loadingCourses = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
-type SeriesPreflight = { date: string; available: boolean; blocked: boolean; conflicts: Array<{ resource: string; starts_at: string; ends_at: string }>; document_checks: { blocked: boolean; blockers: Array<{ message: string }>; warnings: Array<{ message: string }> } }
-const previewRows = ref<SeriesPreflight[]>([])
+type SeriesPreflightResponse = { available: boolean; blocked: boolean; conflicts: Array<{ resource: string; starts_at: string; ends_at: string }>; document_checks: { blocked: boolean; blockers: Array<{ message: string }>; warnings: Array<{ message: string }> } }
+type SeriesPreflightRow = SeriesPreflightResponse & { date: string }
+const previewRows = ref<SeriesPreflightRow[]>([])
 const previewBusy = ref(false)
 const previewSignature = ref('')
 const activeCourses = computed(() => courses.value.filter(course => !course.cancelled_at))
@@ -115,7 +116,7 @@ async function previewSeries(): Promise<void> {
     return
   }
   previewBusy.value = true
-  const rows: SeriesPreflight[] = []
+  const rows: SeriesPreflightRow[] = []
   try {
     for (let week = 0; week < weeks.value; week++) {
       const [year, month, day] = date.value.split('-').map(Number)
@@ -125,7 +126,7 @@ async function previewSeries(): Promise<void> {
       const startsAt = zonedInstant(occurrenceDate + 'T' + time.value, props.organizationTimezone)
       const endsAt = endCivil ? zonedInstant(endCivil, props.organizationTimezone) : null
       if (!startsAt || !endsAt) throw new Error('Termin wypada w niejednoznacznej lub nieistniejącej godzinie lokalnej. Zaplanuj tę datę osobno.')
-      const result = await api<SeriesPreflight>('/api/v1/calendar/driving-lessons/preflight', {
+      const result = await api<SeriesPreflightResponse>('/api/v1/calendar/driving-lessons/preflight', {
         method: 'POST',
         body: JSON.stringify({
           course_enrollment_id: courseId.value,
