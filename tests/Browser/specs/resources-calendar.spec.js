@@ -3973,6 +3973,9 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(firstResponse.headers()['etag']).toBe('"v2"')
   expect(await firstResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
   page.off('request', observeWrites)
+  await expect(editor.getByRole('button', { name: 'Cofnij zmianę' })).toBeEnabled()
+  await editor.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(editor).toHaveCount(0)
 
   const vehicleSourceDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-16"][data-resource-id="' + fixture.vehicle.id + '"]')
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
