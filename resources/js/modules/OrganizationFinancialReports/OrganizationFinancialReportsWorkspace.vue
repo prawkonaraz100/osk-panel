@@ -350,7 +350,9 @@ function exportCsv(): void {
               <div class="category-label">
                 <strong>Koszty wspólne — bez przypisania</strong>
                 <span>{{ report.unassigned_expenses.entries }} wpisów</span>
-                <b data-testid="unassigned-expenses">{{ money(report.unassigned_expenses.amount_minor) }}</b>
+                <b
+                  data-testid="unassigned-expenses"
+                >{{ money(report.unassigned_expenses.amount_minor) }}</b>
               </div>
             </div>
             <div
@@ -364,7 +366,10 @@ function exportCsv(): void {
                 <b>{{ money(row.amount_minor) }}</b>
               </div>
             </div>
-            <p v-if="report.expenses_by_course.length === 0 && report.unassigned_expenses.entries === 0" class="report-empty">
+            <p
+              v-if="report.expenses_by_course.length === 0 && report.unassigned_expenses.entries === 0"
+              class="report-empty"
+            >
               Brak wydatków w wybranym okresie.
             </p>
           </div>
