@@ -4,6 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
 import BulkDrivingLessonReschedulePanel from './BulkDrivingLessonReschedulePanel.vue'
+import BulkDrivingLessonReassignPanel from './BulkDrivingLessonReassignPanel.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
@@ -143,6 +144,7 @@ const exportOpen = ref(false)
 const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const bulkRescheduleOpen = ref(false)
+const bulkReassignOpen = ref(false)
 const dayCopyOpen = ref(false)
 const instructorWeekCopyOpen = ref(false)
 const instructorMonthCopyOpen = ref(false)
@@ -232,7 +234,7 @@ function activeCalendarDialog(): HTMLElement | null {
 }
 
 watch(
-  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || Boolean(editingLesson.value),
+  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || Boolean(editingLesson.value),
   async (isOpen, wasOpen) => {
     if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
       lastModalTrigger.value = document.activeElement
@@ -1876,6 +1878,7 @@ function handleError(caught: unknown): void {
         >
           Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
+        <button class="button ghost" type="button" :disabled="bulkRescheduleEligibleCount < 2 || bulkReassignOpen || loading || !referencesLoaded" data-testid="open-bulk-resource-reassign" @click="bulkReassignOpen = true">Zbiorczo zmień instruktora / pojazd</button>
         <button
           class="button ghost"
           type="button"
@@ -4258,6 +4261,16 @@ function handleError(caught: unknown): void {
       :locations="locations"
       :initial-student-id="initialStudentId"
       @accepted="loadEvents"
+    />
+
+    <BulkDrivingLessonReassignPanel
+      v-if="bulkReassignOpen"
+      :events="events"
+      :instructors="staff"
+      :vehicles="vehicles"
+      :organization-timezone="organizationTimezone"
+      @close="bulkReassignOpen = false"
+      @saved="(count) => { bulkReassignOpen = false; notice = `Zmieniono zasoby dla ${count} jazd. Grafik został odświeżony.`; loadEvents() }"
     />
 
     <BulkDrivingLessonReschedulePanel
