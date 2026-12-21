@@ -554,6 +554,11 @@ final class TrainingSessionService
                 ->get()
                 ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
 
+            $organizationTimezone = (string) DB::table('organizations')
+                ->where('id', $organizationId)
+                ->value('timezone');
+            $batchLocalDate = null;
+
             $orderedUpdates = collect($updates)->sortBy('training_session_id')->values()->all();
             foreach ($orderedUpdates as $update) {
                 $row = $rows->get($update['training_session_id']);
@@ -566,6 +571,14 @@ final class TrainingSessionService
                 $this->assertPlanned($row);
                 $this->assertSessionVersion($row, '"v'.$update['version'].'"');
                 $this->scopeAuthorizer->requireSessionTarget($sessionId, 'training_sessions.edit', (string) $row->id);
+
+                $localDate = CarbonImmutable::parse((string) $row->starts_at)
+                    ->setTimezone($organizationTimezone)
+                    ->toDateString();
+                if ($batchLocalDate !== null && $localDate !== $batchLocalDate) {
+                    throw ResourceDomainException::rule('Bulk completion must contain lessons from one OSK-local calendar day.');
+                }
+                $batchLocalDate = $localDate;
 
                 $attendanceRows = DB::table('training_session_attendance')
                     ->where('organization_id', $organizationId)

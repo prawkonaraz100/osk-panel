@@ -468,6 +468,37 @@ final class TrainingSessionCoreTest extends TestCase
         $this->assertSame('absent', DB::table('training_session_attendance')->where('training_session_id', $second['id'])->value('status'));
     }
 
+    public function test_bulk_practical_completion_rejects_lessons_from_different_osk_local_days(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])->update([
+            'timezone' => 'America/Los_Angeles',
+        ]);
+
+        // These instants share a UTC date, but fall on different OSK-local dates.
+        $firstPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T06:30:00+00:00', '2026-09-11T07:30:00+00:00');
+        $firstPayload['session_type'] = 'practical';
+        $secondPayload = $this->sessionPayload($fixture['instructor']['id'], '2026-09-11T08:30:00+00:00', '2026-09-11T09:30:00+00:00');
+        $secondPayload['session_type'] = 'practical';
+        $first = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $firstPayload, (string) Str::uuid7());
+        $second = $this->training()->create($fixture['actor']['session_id'], $fixture['course']['id'], $secondPayload, (string) Str::uuid7());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-complete', [
+                'updates' => [
+                    ['training_session_id' => $first['id'], 'version' => 1, 'attendance_status' => 'present'],
+                    ['training_session_id' => $second['id'], 'version' => 1, 'attendance_status' => 'absent'],
+                ],
+            ]);
+
+        $response->assertStatus(422);
+        $this->assertSame(2, DB::table('training_sessions')->where('status', 'planned')->count());
+        $this->assertSame(0, DB::table('training_session_attendance')->count());
+        $this->assertSame(0, DB::table('training_hour_ledger_entries')->where('entry_type', 'credit')->count());
+        $this->assertSame(4, DB::table('calendar_resource_claims')->count());
+    }
+
     public function test_bulk_practical_completion_is_atomic_when_any_selected_version_is_stale(): void
     {
         $fixture = $this->fixture();

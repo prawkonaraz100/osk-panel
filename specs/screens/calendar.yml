@@ -1114,6 +1114,9 @@ accessibility:
       keyboard_equivalent: explicit_edit_or_assign_action
     bulk_completion:
       selection: 2_to_20_planned_practical_lessons_from_the_selected_organization_local_day
+      server_invariant: every_lesson_start_must_resolve_to_the_same_organization_local_civil_date_using_organizations_iana_timezone
+      utc_or_browser_date_must_not_define_batch_day: true
+      mixed_local_days: reject_entire_batch_before_any_write
       attendance: explicit_present_or_absent_choice_required_for_each_lesson
       confirmation: second_explicit_confirmation_before_write
       concurrency: each_lesson_version_must_match
