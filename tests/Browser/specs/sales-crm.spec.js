@@ -623,6 +623,8 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
       return url.pathname === '/api/v1/sales/leads'
         && response.request().method() === 'GET'
         && url.searchParams.get('overdue') === 'true'
+        && url.searchParams.get('sort') === 'last_name'
+        && url.searchParams.get('direction') === 'desc'
     })
     await page.getByRole('button', { name: 'Szukaj' }).click()
     expect((await overdueResponse).status()).toBe(200)
@@ -690,6 +692,10 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
     const activeShortcut = page.getByRole('region', { name: 'Lista leadów' }).getByRole('button', { pressed: true })
     const noMatches = page.getByRole('region', { name: 'Lista leadów' }).getByText('Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.', { exact: true })
     const taskRegion = page.getByRole('region', { name: 'Szczegóły leada' })
+    await page.getByLabel('Sortuj według').selectOption('last_name')
+    await page.getByLabel('Kierunek sortowania').selectOption('desc')
+    await leadRows.filter({ hasText: 'Maria Ponowne zapytanie' }).click()
+    await expect(currentLead).toHaveText(['Maria Ponowne zapytanie'])
     await page.getByLabel('Szukaj leadów').fill('brak-takiego-leada')
     await statusFilter.selectOption('lost')
     await assigneeFilter.selectOption(assigneeId)
@@ -732,7 +738,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !['q', 'status', 'assigned_membership_id', 'source_code', 'requested_category_id', 'preferred_contact_channel', 'created_from', 'created_to', 'overdue'].some(key => url.searchParams.has(key))
         && url.searchParams.get('page') === '1'
-        && url.searchParams.get('sort') === 'created_at'
+        && url.searchParams.get('sort') === 'last_name'
         && url.searchParams.get('direction') === 'desc'
     })
     await page.getByRole('button', { name: 'Wyczyść filtry' }).click()
