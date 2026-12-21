@@ -95,36 +95,178 @@ function resourceLabel(key:string):string {
 </script>
 
 <template>
-  <section class="bulk-reassign-backdrop" role="presentation">
-    <div class="bulk-reassign-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-reassign-title" data-testid="bulk-resource-reassign">
-      <header><div><h2 id="bulk-reassign-title">Zbiorcza zmiana instruktora lub pojazdu</h2><p>Podgląd dostępności dla każdej jazdy. Strefa OSK: {{ organizationTimezone }}.</p></div><button type="button" :disabled="busy" @click="emit('close')">Zamknij</button></header>
+  <section
+    class="bulk-reassign-backdrop"
+    role="presentation"
+  >
+    <div
+      class="bulk-reassign-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bulk-reassign-title"
+      data-testid="bulk-resource-reassign"
+    >
+      <header>
+        <div>
+          <h2 id="bulk-reassign-title">
+            Zbiorcza zmiana instruktora lub pojazdu
+          </h2>
+          <p>
+            Podgląd dostępności dla każdej jazdy. Strefa OSK: {{ organizationTimezone }}.
+          </p>
+        </div>
+        <button
+          type="button"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Zamknij
+        </button>
+      </header>
       <div class="bulk-reassign-controls">
-        <label>Nowy instruktor<select v-model="instructorId" :disabled="busy"><option value="">Bez zmiany</option><option v-for="x in instructors.filter(v=>!v.archived_at)" :key="x.id" :value="x.id">{{ x.first_name }} {{ x.last_name }}</option></select></label>
-        <label>Nowy pojazd<select v-model="vehicleId" :disabled="busy"><option value="">Bez zmiany</option><option v-for="x in vehicles.filter(v=>!v.archived_at)" :key="x.id" :value="x.id">{{ x.registration_number }} · {{ x.make }} {{ x.model }}</option></select></label>
+        <label>
+          Nowy instruktor
+          <select
+            v-model="instructorId"
+            :disabled="busy"
+          >
+            <option value="">Bez zmiany</option>
+            <option
+              v-for="x in instructors.filter(v => !v.archived_at)"
+              :key="x.id"
+              :value="x.id"
+            >
+              {{ x.first_name }} {{ x.last_name }}
+            </option>
+          </select>
+        </label>
+        <label>
+          Nowy pojazd
+          <select
+            v-model="vehicleId"
+            :disabled="busy"
+          >
+            <option value="">Bez zmiany</option>
+            <option
+              v-for="x in vehicles.filter(v => !v.archived_at)"
+              :key="x.id"
+              :value="x.id"
+            >
+              {{ x.registration_number }} · {{ x.make }} {{ x.model }}
+            </option>
+          </select>
+        </label>
       </div>
-      <p>Zaznacz 2–20 zaplanowanych jazd. Wybierz co najmniej jeden zasób do zmiany.</p>
+      <p>
+        Zaznacz 2–20 zaplanowanych jazd. Wybierz co najmniej jeden zasób do zmiany.
+      </p>
       <div class="bulk-reassign-list">
-        <article v-for="lesson in lessons" :key="lesson.source_id">
-          <label><input type="checkbox" :checked="selected.includes(lesson.source_id)" :disabled="busy || (selected.length>=20 && !selected.includes(lesson.source_id))" @change="toggle(lesson.source_id,($event.target as HTMLInputElement).checked)"><span><strong>{{ lesson.name || 'Jazda praktyczna' }}</strong><small>{{ localMinute(lesson.starts_at,organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Brak kursanta' }}</small></span></label>
-          <div v-if="selected.includes(lesson.source_id)" class="preview" :aria-live="'polite'">
-            <p v-if="previews[lesson.source_id]?.state==='pending'">Sprawdzanie konfliktów…</p>
-            <div v-else-if="previews[lesson.source_id]?.state==='available'"><p>Bez konfliktów — można zmienić zasób.</p><p v-for="(w,i) in previews[lesson.source_id].warnings" :key="i">Ostrzeżenie: {{ w.message }}</p></div>
-            <div v-else-if="previews[lesson.source_id]?.state==='conflict'">
-              <strong>Konflikt — wymagana jawna decyzja pominięcia</strong>
-              <p v-for="(c,i) in previews[lesson.source_id].conflicts" :key="i">{{ resourceLabel(c.resource) }}: {{ c.source_kind }} ({{ localMinute(c.starts_at,organizationTimezone) }}–{{ localMinute(c.ends_at,organizationTimezone) }})</p>
-              <p v-for="(b,i) in previews[lesson.source_id].blockers" :key="'b'+i">{{ b.message }}</p>
-              <p v-for="(w,i) in previews[lesson.source_id].warnings" :key="'w'+i">Ostrzeżenie: {{ w.message }}</p>
-              <label><input type="checkbox" :checked="skipped.includes(lesson.source_id)" @change="toggleSkip(lesson.source_id,($event.target as HTMLInputElement).checked)"> Jawnie pomiń tę jazdę</label>
+        <article
+          v-for="lesson in lessons"
+          :key="lesson.source_id"
+        >
+          <label>
+            <input
+              type="checkbox"
+              :checked="selected.includes(lesson.source_id)"
+              :disabled="busy || (selected.length >= 20 && !selected.includes(lesson.source_id))"
+              @change="toggle(lesson.source_id, ($event.target as HTMLInputElement).checked)"
+            >
+            <span>
+              <strong>{{ lesson.name || 'Jazda praktyczna' }}</strong>
+              <small>
+                {{ localMinute(lesson.starts_at, organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Brak kursanta' }}
+              </small>
+            </span>
+          </label>
+          <div
+            v-if="selected.includes(lesson.source_id)"
+            class="preview"
+            :aria-live="'polite'"
+          >
+            <p v-if="previews[lesson.source_id]?.state === 'pending'">
+              Sprawdzanie konfliktów…
+            </p>
+            <div v-else-if="previews[lesson.source_id]?.state === 'available'">
+              <p>
+                Bez konfliktów — można zmienić zasób.
+              </p>
+              <p
+                v-for="(w, i) in previews[lesson.source_id].warnings"
+                :key="i"
+              >
+                Ostrzeżenie: {{ w.message }}
+              </p>
             </div>
-            <p v-else-if="previews[lesson.source_id]?.state==='error'" role="alert">{{ previews[lesson.source_id].error }} Nie można zatwierdzić bez podglądu.</p>
+            <div v-else-if="previews[lesson.source_id]?.state === 'conflict'">
+              <strong>Konflikt — wymagana jawna decyzja pominięcia</strong>
+              <p
+                v-for="(c, i) in previews[lesson.source_id].conflicts"
+                :key="i"
+              >
+                {{ resourceLabel(c.resource) }}: {{ c.source_kind }} ({{ localMinute(c.starts_at, organizationTimezone) }}–{{ localMinute(c.ends_at, organizationTimezone) }})
+              </p>
+              <p
+                v-for="(b, i) in previews[lesson.source_id].blockers"
+                :key="'b' + i"
+              >
+                {{ b.message }}
+              </p>
+              <p
+                v-for="(w, i) in previews[lesson.source_id].warnings"
+                :key="'w' + i"
+              >
+                Ostrzeżenie: {{ w.message }}
+              </p>
+              <label>
+                <input
+                  type="checkbox"
+                  :checked="skipped.includes(lesson.source_id)"
+                  @change="toggleSkip(lesson.source_id, ($event.target as HTMLInputElement).checked)"
+                >
+                Jawnie pomiń tę jazdę
+              </label>
+            </div>
+            <p
+              v-else-if="previews[lesson.source_id]?.state === 'error'"
+              role="alert"
+            >
+              {{ previews[lesson.source_id].error }} Nie można zatwierdzić bez podglądu.
+            </p>
           </div>
         </article>
-        <p v-if="lessons.length===0">Brak zaplanowanych jazd w aktualnie załadowanym okresie.</p>
+        <p v-if="lessons.length === 0">
+          Brak zaplanowanych jazd w aktualnie załadowanym okresie.
+        </p>
       </div>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <p role="status">{{ eligible.length }} do zmiany · {{ conflicted.length }} konfliktowych · {{ skipped.length }} jawnie pominiętych</p>
-      <p v-if="allReviewed && eligible.length < 2">Istniejący zapis zbiorczy wymaga co najmniej dwóch bezkonfliktowych jazd. Zmień wybór lub zasoby.</p>
-      <footer><button type="button" :disabled="busy" @click="emit('close')">Anuluj</button><button type="button" :disabled="!canSave" @click="save">{{ busy?'Zapisywanie…':'Zmień zasoby dla bezkonfliktowych jazd' }}</button></footer>
+      <p
+        v-if="error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <p role="status">
+        {{ eligible.length }} do zmiany · {{ conflicted.length }} konfliktowych · {{ skipped.length }} jawnie pominiętych
+      </p>
+      <p v-if="allReviewed && eligible.length < 2">
+        Istniejący zapis zbiorczy wymaga co najmniej dwóch bezkonfliktowych jazd. Zmień wybór lub zasoby.
+      </p>
+      <footer>
+        <button
+          type="button"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Anuluj
+        </button>
+        <button
+          type="button"
+          :disabled="!canSave"
+          @click="save"
+        >
+          {{ busy ? 'Zapisywanie…' : 'Zmień zasoby dla bezkonfliktowych jazd' }}
+        </button>
+      </footer>
     </div>
   </section>
 </template>
