@@ -1,0 +1,124 @@
+paths:
+  /crm/communication-templates:
+    get:
+      tags: [SalesCRM]
+      operationId: crmCommunicationTemplatesList
+      x-requirement-id: crm.communication_templates.list
+      x-permission: [crm_communication_templates.view]
+      x-runtime-status: implemented
+      responses:
+        '200':
+          description: Active templates for the current organization
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CrmCommunicationTemplate' } }
+        '403': { description: Permission denied }
+    post:
+      tags: [SalesCRM]
+      operationId: crmCommunicationTemplatesCreate
+      x-requirement-id: crm.communication_templates.create
+      x-permission: [crm_communication_templates.manage]
+      x-runtime-status: implemented
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CrmCommunicationTemplateInput' }
+      responses:
+        '201':
+          description: Created template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CrmCommunicationTemplate' }
+        '422': { description: Validation failed }
+        '403': { description: Permission denied }
+  /crm/communication-templates/{templateId}:
+    patch:
+      tags: [SalesCRM]
+      operationId: crmCommunicationTemplatesUpdate
+      x-requirement-id: crm.communication_templates.update
+      x-permission: [crm_communication_templates.manage]
+      x-runtime-status: implemented
+      parameters:
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/CrmCommunicationTemplateInput' }
+                - type: object
+                  required: [version]
+                  properties: { version: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Updated template }
+        '409': { description: Stale template version }
+        '403': { description: Permission denied }
+  /crm/communication-templates/preview:
+    post:
+      tags: [SalesCRM]
+      operationId: crmCommunicationTemplatesPreview
+      x-requirement-id: crm.communication_templates.preview
+      x-permission: [crm_communication_templates.view]
+      x-runtime-status: implemented
+      description: Side-effect-free local rendering. Never sends or queues a message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                subject: { type: [string, 'null'], maxLength: 200 }
+                body: { type: string, maxLength: 10000 }
+                values: { type: object, additionalProperties: { type: [string, 'null'], maxLength: 500 } }
+      responses:
+        '200': { description: Rendered preview only }
+        '403': { description: Permission denied }
+  /crm/communication-templates/{templateId}/archive:
+    post:
+      tags: [SalesCRM]
+      operationId: crmCommunicationTemplatesArchive
+      x-requirement-id: crm.communication_templates.archive
+      x-permission: [crm_communication_templates.manage]
+      x-runtime-status: implemented
+      parameters:
+        - { name: templateId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties: { version: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: Archived template }
+        '409': { description: Stale template version }
+        '403': { description: Permission denied }
+components:
+  schemas:
+    CrmCommunicationTemplateInput:
+      type: object
+      required: [name, channel, body]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        channel: { type: string, enum: [email, sms, phone, other] }
+        subject: { type: [string, 'null'], maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 10000 }
+    CrmCommunicationTemplate:
+      allOf:
+        - { $ref: '#/components/schemas/CrmCommunicationTemplateInput' }
+        - type: object
+          required: [id, placeholders, version, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            placeholders: { type: array, items: { type: string } }
+            version: { type: integer }
+            updated_at: { type: string, format: date-time }

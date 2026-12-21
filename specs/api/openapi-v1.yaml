@@ -51,6 +51,10 @@ tags:
   - { name: Audit }
 
 paths:
+  /crm/communication-templates: { $ref: './paths/crm-communication-templates.yaml#/paths/~1crm~1communication-templates' }
+  /crm/communication-templates/{templateId}: { $ref: './paths/crm-communication-templates.yaml#/paths/~1crm~1communication-templates~1{templateId}' }
+  /crm/communication-templates/preview: { $ref: './paths/crm-communication-templates.yaml#/paths/~1crm~1communication-templates~1preview' }
+  /crm/communication-templates/{templateId}/archive: { $ref: './paths/crm-communication-templates.yaml#/paths/~1crm~1communication-templates~1{templateId}~1archive' }
   /crm/records/{entityType}/{recordId}/notes: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1notes' }
   /crm/records/{entityType}/{recordId}/notes/{noteId}/redact: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1notes~1{noteId}~1redact' }
   /crm/records/{entityType}/{recordId}/attachments: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1records~1{entityType}~1{recordId}~1attachments' }

@@ -219,6 +219,8 @@ permission_groups:
     - crm_notes.manage
     - crm_attachments.view
     - crm_attachments.manage
+    - crm_communication_templates.view
+    - crm_communication_templates.manage
 
   platform_purchases:
     - purchases.view

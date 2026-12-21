@@ -452,6 +452,11 @@ operations:
     - { id: notifications.mark_read, method: POST, path: '/notifications/{notificationId}/read' }
 
   sales_crm:
+    - { id: crm.communication_templates.list, method: GET, path: /crm/communication-templates }
+    - { id: crm.communication_templates.create, method: POST, path: /crm/communication-templates }
+    - { id: crm.communication_templates.update, method: PATCH, path: '/crm/communication-templates/{templateId}' }
+    - { id: crm.communication_templates.preview, method: POST, path: /crm/communication-templates/preview }
+    - { id: crm.communication_templates.archive, method: POST, path: '/crm/communication-templates/{templateId}/archive' }
     - { id: crm.record_notes.list, method: GET, path: '/crm/records/{entityType}/{recordId}/notes' }
     - { id: crm.record_notes.create, method: POST, path: '/crm/records/{entityType}/{recordId}/notes' }
     - { id: crm.record_notes.redact, method: POST, path: '/crm/records/{entityType}/{recordId}/notes/{noteId}/redact' }
