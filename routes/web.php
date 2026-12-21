@@ -68,6 +68,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization', [OrganizationSettingsController::class, 'organizationGet']);
     Route::patch('/organization', [OrganizationSettingsController::class, 'organizationUpdate']);
     Route::get('/organization/financial-report', [OrganizationFinancialReportController::class, 'show']);
+    Route::get('/organization/financial-report/courses/{courseEnrollmentId}/expenses', [OrganizationFinancialReportController::class, 'showCourseExpenses'])->whereUuid('courseEnrollmentId');
     Route::get('/owner-cockpit', [OwnerCockpitController::class, 'show']);
     Route::get('/organization/settings/sales-crm-access', [SalesCrmAccessController::class, 'show']);
     Route::put('/organization/settings/sales-crm-access', [SalesCrmAccessController::class, 'update']);

@@ -77,6 +77,7 @@ paths:
   /organization/settings/sales-crm-access: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings~1sales-crm-access' }
   /owner-cockpit: { $ref: './paths/commerce-dashboard.yaml#/paths/~1owner-cockpit' }
   /organization/financial-report: { $ref: './paths/commerce-dashboard.yaml#/paths/~1organization~1financial-report' }
+  /organization/financial-report/courses/{courseEnrollmentId}/expenses: { $ref: './paths/commerce-dashboard.yaml#/paths/~1organization~1financial-report~1courses~1{courseEnrollmentId}~1expenses' }
   /organization/accepted-terms: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1accepted-terms' }
   /organization/integrations/pkk: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk' }
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }

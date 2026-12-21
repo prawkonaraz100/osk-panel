@@ -11,6 +11,59 @@ final class OrganizationFinancialReportService
     public function __construct(private readonly TenantAuthorizer $authorizer) {}
 
     /** @return array<string,mixed> */
+    public function courseExpenses(string $sessionId, string $courseId, string $from, string $to): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'student_finance.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
+
+        $course = DB::table('course_enrollments')
+            ->where('organization_id', $organizationId)
+            ->where('id', $courseId)
+            ->first(['id', 'student_id', 'started_at']);
+        if ($course === null) {
+            throw new \\App\\Modules\\ResourcesCore\\ResourceDomainException('RESOURCE_NOT_FOUND', 'Course not found.', 404);
+        }
+
+        $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+        $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+        if ($start === false || $end === false || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
+            throw new \\InvalidArgumentException('A valid inclusive report date range is required.');
+        }
+
+        $direct = DB::table('organization_expenses')
+            ->where('organization_id', $organizationId)
+            ->where('course_enrollment_id', $courseId)
+            ->whereNull('cancelled_at')
+            ->whereBetween('incurred_on', [$from, $to]);
+        $shared = DB::table('organization_expenses')
+            ->where('organization_id', $organizationId)
+            ->whereNull('course_enrollment_id')
+            ->whereNull('cancelled_at')
+            ->whereBetween('incurred_on', [$from, $to]);
+
+        return [
+            'course' => ['id' => (string) $course->id, 'started_at' => (string) $course->started_at],
+            'period' => ['from' => $from, 'to' => $to, 'timezone' => 'Europe/Warsaw'],
+            'currency' => 'PLN',
+            'direct_expenses' => [
+                'amount_minor' => (int) (clone $direct)->sum('amount_minor'),
+                'entries' => (int) (clone $direct)->count(),
+            ],
+            'shared_expenses' => [
+                'amount_minor' => (int) (clone $shared)->sum('amount_minor'),
+                'entries' => (int) (clone $shared)->count(),
+            ],
+            'allocation' => 'forbidden',
+            'definitions' => [
+                'direct_expenses' => 'Only active expenses explicitly assigned to this course are included.',
+                'shared_expenses' => 'Unassigned organization expenses are displayed separately and are never allocated to this course.',
+            ],
+        ];
+    }
+
+    /** @return array<string,mixed> */
     public function report(string $sessionId, string $from, string $to): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
