@@ -2876,6 +2876,7 @@ function handleError(caught: unknown): void {
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.prevent="allowLessonDrop"
+                    @drop.prevent.stop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">
