@@ -39,7 +39,7 @@ final class OrganizationExpenseService
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'courses.view');
 
-        return DB::table('course_enrollments as c')
+        return array_values(DB::table('course_enrollments as c')
             ->join('students as s', function ($join): void {
                 $join->on('s.organization_id', '=', 'c.organization_id')
                     ->on('s.id', '=', 'c.student_id');
@@ -55,7 +55,7 @@ final class OrganizationExpenseService
             ->map(static fn (object $row): array => [
                 'id' => (string) $row->id,
                 'label' => trim((string) $row->first_name.' '.(string) $row->last_name).' · '.(string) $row->category_code.' · '.(string) $row->started_at,
-            ])->all();
+            ])->all());
     }
 
     /** @return list<array<string,mixed>> */
