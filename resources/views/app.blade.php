@@ -40,7 +40,7 @@
             $authorizer = app(\App\Modules\IdentityTenant\TenantAuthorizer::class);
             try {
                 $membership = $authorizer->activeMembershipForSession($learnerBookingSessionId);
-                if (request()->is('/', 'raporty-finansowe', 'raporty/wlasciciela', 'sprzedaz', 'kursanci', 'kursanci/*')) {
+                if (request()->is('/', 'raporty-finansowe', 'raporty/wlasciciela', 'sprzedaz', 'zapytania', 'kursanci', 'kursanci/*')) {
                     $officeContext = $authorizer::officeContext($membership);
                 }
                 $salesCrmEnabled = \Illuminate\Support\Facades\DB::table('organization_feature_access')

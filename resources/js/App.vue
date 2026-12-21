@@ -19,8 +19,13 @@ import ResourceWorkspace from './modules/ResourcesCore/ResourceWorkspace.vue'
 import StudentCourseWorkspace from './modules/StudentsCourses/StudentCourseWorkspace.vue'
 
 import SalesCrmWorkspace from './modules/SalesCrm/SalesCrmWorkspace.vue'
+import PublicInquiryForm from './modules/SalesCrm/PublicInquiryForm.vue'
+import PublicInquiryQueueWorkspace from './modules/SalesCrm/PublicInquiryQueueWorkspace.vue'
 
 const isSalesRoute = window.location.pathname === '/sprzedaz'
+const publicInquiryToken = window.location.pathname.match(/^\/zapytanie\/([A-Za-z0-9]{48})$/)?.[1] ?? null
+const isPublicInquiryFormRoute = publicInquiryToken !== null
+const isPublicInquiryQueueRoute = window.location.pathname === '/zapytania'
 const isAuthRoute = ['/login', '/forgot-password', '/reset-password'].includes(window.location.pathname)
 const isRegistrationRoute = window.location.pathname === '/register'
 const isDashboardRoute = window.location.pathname === '/'
@@ -69,7 +74,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <RegistrationWorkspace v-if="isRegistrationRoute" />
+  <PublicInquiryForm v-if="isPublicInquiryFormRoute" :public-token="publicInquiryToken ?? ''" />
+  <RegistrationWorkspace v-else-if="isRegistrationRoute" />
   <AuthWorkspace v-else-if="isAuthRoute" />
   <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
   <main
@@ -89,6 +95,7 @@ onUnmounted(() => {
       </a>
     </section>
   </main>
+  <PublicInquiryQueueWorkspace v-else-if="isPublicInquiryQueueRoute" />
   <DashboardWorkspace v-else-if="isDashboardRoute" />
   <SalesCrmWorkspace v-else-if="isSalesRoute" />
   <PurchaseHistoryWorkspace v-else-if="isPurchaseHistoryRoute" />

@@ -391,6 +391,8 @@ Route::view('/forgot-password', 'app');
 Route::view('/reset-password', 'app');
 Route::view('/', 'app');
 Route::view('/sprzedaz', 'app');
+Route::view('/zapytania', 'app');
+Route::view('/zapytanie/{publicToken}', 'app')->where('publicToken', '[A-Za-z0-9]{48}');
 Route::view('/kursanci', 'app');
 Route::view('/kursanci/{studentId}', 'app');
 Route::view('/lokalizacje', 'app');

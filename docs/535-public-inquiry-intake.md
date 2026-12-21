@@ -13,6 +13,11 @@ The public form creates a row in the independent \`public_inquiries\` queue only
 - Disabling public intake does not change \`organization_feature_access.sales_crm\`.
 - The review queue is independent of the Sales CRM feature gate. Accepting an inquiry additionally passes \`SalesCrmOrganizationAccess\` and \`sales_leads.create\`.
 
+## User interfaces
+
+- `/zapytanie/{token}` is the public form. It collects first name, last name, phone or e-mail, optional message, and explicit contact consent. It confirms that submission is not course enrolment.
+- `/zapytania` is the office workspace for the independent gate, one-time token display/rotation, and pending queue review. It is not gated by Sales CRM; accepting a request remains gated by Sales CRM.
+
 ## Public submission
 
 \`POST /api/v1/public/inquiries/{publicToken}\` is rate-limited to five requests per minute. It requires first name, last name, explicit consent, and at least one of phone/e-mail. A caller-supplied idempotency key is mandatory. Reusing the key with the same payload returns the same inquiry; changing the payload returns 409. The response contains only the opaque inquiry ID and pending state.

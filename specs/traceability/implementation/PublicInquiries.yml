@@ -7,16 +7,16 @@ changed_scope:
     domain_data: public_inquiry_access + public_inquiries + public_inquiry_events
     api_use_case: POST /public/inquiries/{publicToken} + GET/PUT /organization/settings/public-inquiries + GET /public-inquiries
     permission: organization.settings.manage with active organization membership and organization scope; absent grant denies
-    ui: API foundation only; no public form or office UI activation in this slice
-    acceptance_test: Tests\Feature\PublicInquiryIntakeApiTest::test_public_intake_has_an_independent_default_deny_gate_and_submission_never_creates_a_lead
+    ui: PublicInquiryForm.vue at /zapytanie/{token}; PublicInquiryQueueWorkspace.vue at /zapytania; form and queue remain default-disabled/permission-gated
+    acceptance_test: Tests\Feature\PublicInquiryIntakeApiTest::test_public_intake_has_an_independent_default_deny_gate_and_submission_never_creates_a_lead + tests/Browser/specs/public-inquiries.spec.js
     status: IMPLEMENTED
   - evidence: specs/api/paths/public-inquiries.yaml + specs/database/public-inquiries.yml
     requirement: office acceptance creates exactly one tenant-scoped lead transactionally and only with the independent sales_crm feature gate plus sales_leads.create; rejection creates no lead
     domain_data: public_inquiries + public_inquiry_events + sales_leads + sales_lead_lifecycle_events
     api_use_case: POST /public-inquiries/{inquiryId}/approve + POST /public-inquiries/{inquiryId}/reject
     permission: organization.settings.manage and sales_leads.create; sales_crm feature access is an additional independent gate
-    ui: API foundation only; no CRM release or automatic OSK activation
-    acceptance_test: Tests\Feature\PublicInquiryIntakeApiTest::test_staff_acceptance_is_explicit_idempotent_and_requires_the_independent_sales_crm_gate + test_rejection_is_audited_and_never_creates_a_lead_and_queue_is_tenant_scoped
+    ui: PublicInquiryQueueWorkspace.vue explicit accept/reject controls; no CRM release or automatic OSK activation
+    acceptance_test: Tests\Feature\PublicInquiryIntakeApiTest::test_staff_acceptance_is_explicit_idempotent_and_requires_the_independent_sales_crm_gate + test_rejection_is_audited_and_never_creates_a_lead_and_queue_is_tenant_scoped + tests/Browser/specs/public-inquiries.spec.js
     status: IMPLEMENTED
   - evidence: database/migration-plan/stage5-public-inquiries-plan.json + database/migration-plan/stage5-public-inquiries-implementations.json
     requirement: public inquiry schema is expanded only through a dedicated Stage-5 controlled migration plan with preflight, expand and validate phases, advisory lock and manual-review resume
