@@ -837,3 +837,14 @@ changed_scope:
     boundary: read-only preview; atomic selected batch; final server claim/course/document checks and audit; 50 lesson limit; no auto-clamp, notifications, paid providers or activation
     acceptance_test: PostgreSQL selected-batch persistence and claims; Chromium vehicle conflict preview, default no-skip, explicit skip, selected write, unchanged source month and impossible target-day block
     status: IMPLEMENTED
+
+  - evidence: docs/513-calendar-bulk-location-reassignment-preview.md + resources/js/modules/CalendarTraining/BulkDrivingLessonReassignPanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + app/Modules/CalendarTraining/TrainingSessionController.php + app/Modules/CalendarTraining/BulkDrivingLessonRescheduleService.php + tests/Feature/CalendarBulkRescheduleTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: authorized office operators can bulk-change the location of 2–20 already planned practical lessons, optionally together with instructor/vehicle changes, after per-lesson server preflight; each conflict requires an explicit skip and only reviewed clear lessons are saved atomically
+    domain_data: existing training_sessions, locations, calendar_resource_claims and organizations.timezone; no new persistence or permission
+    api_use_case: existing POST /api/v1/calendar/driving-lessons/{id}/reschedule-preflight and idempotent POST /api/v1/calendar/driving-lessons/bulk-reschedule with location_id
+    permission: existing training_sessions.edit and active-organization tenant/resource scope; default-deny, no new grants
+    ui: bulk resource reassignment panel adds active same-organization location selection; preflight and final payload use the selected location; pending/error/empty/conflict/success states and OSK-local timestamps remain explicit
+    conflict_policy: server checks target location and all other claims; conflicts are never silently skipped; failed preflight blocks save; final transactional update revalidates versions, resources and claims and records canonical TrainingSession audit
+    boundary: no automatic booking, no notifications, no paid providers/payments, no OSK autoactivation, no production/demo or PKK/PWPW changes; CRM NOT FOR RELEASE; A17 OPEN; A21 BLOCKED_EXTERNAL_EVIDENCE
+    acceptance_test: CalendarBulkRescheduleTest verifies PostgreSQL location update and location-claim replacement; resources-calendar.spec.js verifies location conflict preview, explicit skip, only clear writes, unchanged skipped lesson and idempotency
+    status: IMPLEMENTED
