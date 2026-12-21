@@ -203,6 +203,9 @@ async function copyDay(): Promise<void> {
   <section
     class="calendar-card day-copy-panel"
     aria-labelledby="day-copy-title"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
     data-testid="calendar-day-copy"
   >
     <header>
