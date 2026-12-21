@@ -229,7 +229,7 @@ async function submit(): Promise<void> {
           </h2>
           <button
             type="button"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
             aria-label="Zamknij"
             @click="open = false"
           >
@@ -250,7 +250,7 @@ async function submit(): Promise<void> {
               v-model="studentId"
               data-testid="recurring-series-student"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
               @change="loadCourses"
             >
               <option value="">
@@ -290,7 +290,7 @@ async function submit(): Promise<void> {
             <select
               v-model="instructorId"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
               <option value="">
                 Wybierz instruktora
@@ -310,7 +310,7 @@ async function submit(): Promise<void> {
               v-model="date"
               type="date"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
@@ -319,7 +319,7 @@ async function submit(): Promise<void> {
               v-model="time"
               type="time"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
@@ -331,7 +331,7 @@ async function submit(): Promise<void> {
               max="240"
               step="15"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
@@ -343,14 +343,14 @@ async function submit(): Promise<void> {
               max="12"
               step="1"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
             Pojazd (opcjonalnie)
             <select
               v-model="vehicleId"
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
               <option value="">
                 Bez przypisanego pojazdu
@@ -368,7 +368,7 @@ async function submit(): Promise<void> {
             Lokalizacja (opcjonalnie)
             <select
               v-model="locationId"
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
               <option value="">
                 Bez przypisanej lokalizacji
@@ -394,19 +394,27 @@ async function submit(): Promise<void> {
           >
             {{ notice }}
           </p>
+          <section v-if="previewRows.length" data-testid="recurring-series-preview" aria-live="polite">
+            <h3>Kontrola terminów ({{ previewRows.filter(row => row.available && !row.blocked && !row.document_checks.blocked).length }}/{{ weeks }} dostępnych)</h3>
+            <ul>
+              <li v-for="row in previewRows" :key="row.date">
+                <strong>{{ row.date }}</strong> —
+                {{ row.available && !row.blocked && !row.document_checks.blocked ? 'Dostępny' : 'Konflikt / blokada' }}
+                <span v-for="(conflict, index) in row.conflicts" :key="index">
+                  {{ conflict.resource }} {{ conflict.starts_at }}–{{ conflict.ends_at }}
+                </span>
+                <span v-for="(blocker, index) in row.document_checks.blockers" :key="'b' + index">{{ blocker.message }}</span>
+                <span v-for="(warning, index) in row.document_checks.warnings" :key="'w' + index">{{ warning.message }}</span>
+              </li>
+            </ul>
+          </section>
           <footer>
-            <button
-              type="button"
-              :disabled="busy"
-              @click="open = false"
-            >
-              Anuluj
+            <button type="button" :disabled="busy || previewBusy" @click="open = false">Anuluj</button>
+            <button type="button" :disabled="busy || previewBusy || loadingCourses || !courseId || !instructorId" @click="previewSeries">
+              {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź terminy' }}
             </button>
-            <button
-              class="button primary"
-              type="submit"
-              :disabled="busy || loadingCourses || !courseId || !instructorId"
-            >
+            <button class="button primary" type="submit"
+              :disabled="busy || previewBusy || loadingCourses || previewSignature !== currentSignature() || previewRows.length !== weeks || !previewRows.every(row => row.available && !row.blocked && !row.document_checks.blocked)">
               {{ busy ? 'Zapisywanie…' : 'Utwórz całą serię' }}
             </button>
           </footer>
@@ -424,6 +432,6 @@ async function submit(): Promise<void> {
 .series-dialog form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .series-dialog label { display: grid; gap: 5px; }
 .series-dialog input, .series-dialog select { min-width: 0; width: 100%; }
-.series-dialog form > p, .series-dialog footer { grid-column: 1 / -1; }
+.series-dialog form > p, .series-dialog form > section, .series-dialog footer { grid-column: 1 / -1; }
 @media (max-width: 560px) { .series-dialog form { grid-template-columns: 1fr; } }
 </style>
