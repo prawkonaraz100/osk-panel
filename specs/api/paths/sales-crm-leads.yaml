@@ -615,6 +615,7 @@ paths:
       summary: Append a CRM note
       parameters:
         - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
         - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
@@ -652,6 +653,7 @@ paths:
       summary: Redact a note while retaining actor and audit evidence
       parameters:
         - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
         - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: noteId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -743,6 +745,7 @@ paths:
       summary: Physically remove an attachment object and retain deletion audit metadata
       parameters:
         - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
         - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
