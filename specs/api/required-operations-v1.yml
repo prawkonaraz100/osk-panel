@@ -196,6 +196,7 @@ operations:
     - { id: calendar.driving_lessons.create_series, method: POST, path: /calendar/driving-lessons/series }
     - { id: calendar.driving_lessons.bulk_reschedule, method: POST, path: /calendar/driving-lessons/bulk-reschedule }
     - { id: calendar.driving_lessons.bulk_assign, method: POST, path: /calendar/driving-lessons/bulk-assign }
+    - { id: calendar.driving_lessons.bulk_cancel, method: POST, path: /calendar/driving-lessons/bulk-cancel }
     - { id: calendar.driving_lessons.bulk_complete, method: POST, path: /calendar/driving-lessons/bulk-complete }
     - { id: calendar.driving_schedule_proposals.preview, method: POST, path: /calendar/driving-schedule-proposals/preview }
     - { id: calendar.driving_schedule_proposals.accept, method: POST, path: /calendar/driving-schedule-proposals/accept }
