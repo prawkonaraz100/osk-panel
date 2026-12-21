@@ -1,8 +1,8 @@
 <?php
 
 use App\Console\Commands\CalendarWorktimeMigrationCommand;
-use App\Console\Commands\CrmRecordNotesMigrationCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationCommand;
+use App\Console\Commands\CrmRecordNotesMigrationCommand;
 use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\GroupTheoryAttendanceMigrationCommand;
 use App\Console\Commands\GroupTheoryAttendanceMigrationPlanValidateCommand;

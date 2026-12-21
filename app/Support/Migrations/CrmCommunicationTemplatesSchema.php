@@ -79,12 +79,12 @@ SQL);
     public static function validate(): void
     {
         ControlledMigrationContext::assertActive('validate', self::NODE);
-        foreach (['crm_communication_templates','crm_communication_template_events'] as $table) {
+        foreach (['crm_communication_templates', 'crm_communication_template_events'] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("CRM communication templates postcondition failed: {$table}.");
             }
         }
-        foreach (['crm_communication_templates_active_name_uidx','crm_communication_templates_org_updated_idx','crm_communication_template_events_history_idx'] as $index) {
+        foreach (['crm_communication_templates_active_name_uidx', 'crm_communication_templates_org_updated_idx', 'crm_communication_template_events_history_idx'] as $index) {
             if (DB::selectOne('SELECT 1 FROM pg_indexes WHERE indexname = ?', [$index]) === null) {
                 throw new LogicException("CRM communication templates index {$index} missing.");
             }
