@@ -882,6 +882,10 @@ final class UploadAssetRuntimeTest extends TestCase
         $listed = $records->attachments($actor['session_id'],'sales_lead',$lead['id'])['data'];
         $this->assertCount(1,$listed);
         $this->assertSame('dowod.png',$listed[0]['filename']);
+        $createdEvent = DB::table('crm_record_attachment_events')->where('attachment_id',$uploadId)->where('event_type','created')->firstOrFail();
+        $this->assertSame($actor['membership_id'],$createdEvent->actor_membership_id);
+        $this->assertNotNull($createdEvent->occurred_at);
+
         $download = $records->download($actor['session_id'],'sales_lead',$lead['id'],$uploadId);
         $this->assertSame($bytes,$download['bytes']);
         $this->assertArrayNotHasKey('storage_key',$listed[0]);
