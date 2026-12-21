@@ -4167,6 +4167,7 @@ function handleError(caught: unknown): void {
             <div
               v-else
               class="instructor-mobile-day-empty"
+              data-testid="instructor-mobile-day-empty"
               role="status"
             >
               <strong>Brak jazd w tym dniu.</strong>
