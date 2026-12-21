@@ -263,6 +263,19 @@ test('calendar exposes an accessible legend for event type colors', async ({ pag
   await expect(legend).toContainText('Kolor określa rodzaj wpisu, nie jego status')
 })
 
+test('calendar jumps directly to a selected date and keeps it in the shareable URL', async ({ page }) => {
+  await calendarFixture(page, 'calendar-direct-date-navigation')
+  const dateInput = page.getByTestId('calendar-date-jump')
+  await dateInput.fill('2027-03-28')
+  await page.getByTestId('calendar-date-jump-submit').click()
+  await expect(dateInput).toHaveValue('2027-03-28')
+  await expect(page.getByTestId('calendar-results-heading')).toContainText('mar')
+  await expect.poll(() => new URL(page.url()).searchParams.get('date')).toBe('2027-03-28')
+  await page.getByRole('button', { name: 'Następny okres' }).click()
+  await expect.poll(() => new URL(page.url()).searchParams.get('date')).not.toBe('2027-03-28')
+  await expect(dateInput).not.toHaveValue('2027-03-28')
+})
+
 test('calendar creates a complete weekly series of practical driving lessons from the real UI', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-recurring-series')
   await page.getByTestId('open-recurring-series').click()
