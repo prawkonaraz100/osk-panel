@@ -880,3 +880,13 @@ changed_scope:
     authority: weekly intervals are recurring local wall-clock values; absence instants are projected into the active organization IANA timezone; overlay is informational and does not guarantee conflict-free scheduling
     acceptance_test: resources-calendar.spec.js mobile instructor day agenda verifies selected weekday, weekly interval, absence fragment, instructor switching and existing day navigation at 390px
     status: IMPLEMENTED
+
+  - evidence: docs/519-calendar-weekly-dispatch-quick-create-partial-days.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#weekly_dispatch_quick_create
+    requirement: weekly dispatch keeps instructor and vehicle quick-create available on partially occupied days whenever a 60-minute organization-local free interval exists; the first free half-hour boundary is shown and prefilled into the existing explicit-save lesson form
+    domain_data: existing authorized calendar event projections, active staff and vehicle reference data, shared resource claims, organizations.timezone; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events and existing explicit POST /api/v1/calendar/driving-lessons; no new endpoint
+    permission: existing calendar.view for projection and training_sessions.create plus tenant/resource scope at explicit save; no new grants or scope widening
+    ui: weekly dispatch instructor and vehicle day rows expose the first-free-time action whether or not other lessons already occupy that day; no-free-time message remains for empty days only
+    authority: first-free-time suggestion is a form default only; existing server preflight and transactional resource claims remain authoritative; no reservation or write occurs on opening/cancelling
+    acceptance_test: resources-calendar.spec.js verifies both resource types on a partially occupied OSK-local day, 09:00 suggestion after an 08:00–09:00 lesson, exact resource/date/time prefill and zero writes when forms are cancelled
+    status: IMPLEMENTED
