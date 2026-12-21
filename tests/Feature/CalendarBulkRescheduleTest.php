@@ -280,6 +280,63 @@ final class CalendarBulkRescheduleTest extends TestCase
         $this->assertSame(1, (int) DB::table('training_sessions')->where('id', $second['id'])->value('version'));
     }
 
+    public function test_bulk_resource_reassignment_preflight_allows_operator_to_skip_conflict_and_save_clear_lesson(): void
+    {
+        $fixture = $this->fixture();
+        $replacement = app(StaffService::class)->create($fixture['actor']['session_id'], [
+            'email' => 'reassign.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Nowy',
+            'last_name' => 'Instruktor',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $clear = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $conflicted = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+        app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => '2027-01-15T12:00:00+01:00',
+            'ends_at' => '2027-01-15T13:00:00+01:00',
+            'instructor_id' => $replacement['id'],
+        ], (string) Str::uuid7());
+
+        $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/'.$clear['id'].'/reschedule-preflight', [
+                'starts_at' => $clear['starts_at'],
+                'ends_at' => $clear['ends_at'],
+                'instructor_id' => $replacement['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+            ]);
+        $preview->assertOk()->assertJsonPath('available', true);
+
+        $conflictPreview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons/'.$conflicted['id'].'/reschedule-preflight', [
+                'starts_at' => $conflicted['starts_at'],
+                'ends_at' => $conflicted['ends_at'],
+                'instructor_id' => $replacement['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+            ]);
+        $conflictPreview->assertOk()->assertJsonPath('available', false)
+            ->assertJsonFragment(['resource' => 'instructor']);
+
+        $saved = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', ['updates' => [[
+                'training_session_id' => $clear['id'],
+                'version' => $clear['version'],
+                'starts_at' => $clear['starts_at'],
+                'ends_at' => $clear['ends_at'],
+                'instructor_id' => $replacement['id'],
+                'vehicle_id' => null,
+                'location_id' => null,
+            ]]]);
+        $saved->assertOk()->assertJsonPath('count', 1);
+        $this->assertSame($replacement['id'], DB::table('training_sessions')->where('id', $clear['id'])->value('instructor_id'));
+        $this->assertSame($fixture['instructor']['id'], DB::table('training_sessions')->where('id', $conflicted['id'])->value('instructor_id'));
+    }
+
     /** @return array<string,mixed> */
     private function fixture(): array
     {
