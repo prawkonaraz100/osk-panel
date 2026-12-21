@@ -102,6 +102,20 @@ resource_filters:
         address: Bielerzewskiej 4B
     add_action: add_location_from_calendar
 
+shareable_operator_view_state:
+  direct_date_navigation:
+    control: native_date_input_and_explicit_submit
+    action: jump_to_selected_calendar_day
+    date_semantics: strict_real_calendar_day_parsed_at_utc_noon_to_avoid_local_midnight_and_dst_drift
+    synchronization:
+      - current_calendar_cursor_updates_date_input
+      - direct_selection_updates_period_and_calendar_data
+      - direct_selection_updates_shareable_url_date_parameter
+      - previous_next_period_navigation_keeps_date_input_and_url_in_sync
+    invalid_date: rejected_without_calendar_navigation
+    permissions: existing_calendar_view_and_resource_scopes_unchanged
+    persistence: URL_query_state_only_no_new_server_record
+
 calendar_navigation:
   group_theory_sessions:
     source: existing_group_training_sessions_and_participants
