@@ -928,13 +928,13 @@ final class UploadAssetRuntimeTest extends TestCase
             ->postJson('/api/v1/uploads/'.$uploadId.'/complete', ['sha256' => $hash])->assertOk();
 
         $privacy = app(SalesLeadPrivacyService::class);
-        $archived = $privacy->archive($actor['session_id'], $lead['id'], 'retention_test', (string)Str::uuid7(), '"v1"');
+        $archived = $privacy->archive($actor['session_id'], $lead['id'], 'retention_test', (string) Str::uuid7(), '"v1"');
         DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $lead['id'])
             ->update(['archived_at' => now()->subMonths(3)]);
         $privacy->updatePolicy($actor['session_id'], [
             'retention_months' => 1, 'policy_reference' => 'OSK-PRIVACY-A28', 'effective_at' => '2026-01-01T00:00:00Z',
-        ], 0, (string)Str::uuid7());
-        $privacy->anonymize($actor['session_id'], $lead['id'], 'retention_elapsed', (int) $archived['version'], (string)Str::uuid7());
+        ], 0, (string) Str::uuid7());
+        $privacy->anonymize($actor['session_id'], $lead['id'], 'retention_elapsed', (int) $archived['version'], (string) Str::uuid7());
 
         $this->assertFalse(Storage::disk('s3')->exists($storageKey));
         $this->assertNotNull(DB::table('crm_record_attachments')->where('id', $uploadId)->value('deleted_at'));
