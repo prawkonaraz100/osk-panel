@@ -740,7 +740,7 @@ test('calendar can restore every filter to defaults without changing its date or
   await expect(page).toHaveURL(new RegExp('view=week'))
   await expect(page).toHaveURL(new RegExp('date=' + date))
   await expect(page).not.toHaveURL(/(?:types|status|student|q|staff|vehicles|locations)=/)
-  await expect(page.getByRole('checkbox', { name: 'Jazda praktyczna' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Jazdy' })).toBeChecked()
 })
 
 test('overlapping instructor booking is rejected and adjacent lesson is allowed', async ({ page }) => {
