@@ -6255,3 +6255,86 @@ test('office previews and copies an instructor month with an explicit skip for a
   expect(targetWeek.filter(item => item.name === 'Zajęty termin docelowy')).toHaveLength(1)
   expect(sourceTuesday.course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
 })
+
+
+test('office previews and copies a vehicle month with an explicit skip for a conflicting lesson', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-copy-vehicle-month')
+  const sourceTuesday = await createLesson(page, { ...fixture, day: '2026-09-15' }, 'Miesiąc pojazdu — wtorek', '10:00')
+  const sourceThursday = await createLesson(page, { ...fixture, day: '2026-09-17' }, 'Miesiąc pojazdu — czwartek', '12:00')
+  const occupiedLesson = await createLesson(page, { ...fixture, day: '2026-10-15' }, 'Zajęty termin docelowy', '10:00', fixture.studentId, false)
+  const occupiedDay = await getJson(page, '/api/v1/calendar/events?from=2026-10-14T22:00:00.000Z&to=2026-10-15T22:00:00.000Z&event_type[]=driving_lesson')
+  expect(occupiedDay.some(item => item.source_id === occupiedLesson.source_id)).toBe(true)
+
+  await page.getByTestId('open-calendar-vehicle-month-copy').click()
+  const panel = page.getByTestId('calendar-vehicle-month-copy')
+  await expect(panel.getByLabel('Miesiąc źródłowy')).toHaveValue('2026-09')
+  await panel.getByLabel('Pojazd').selectOption(fixture.vehicle.id)
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await panel.getByRole('button', { name: 'Pobierz miesiąc' }).click()
+  const sourceResponse = await loaded
+  expect(sourceResponse.status()).toBe(200)
+  const sourceUrl = new URL(sourceResponse.url())
+  expect(sourceUrl.searchParams.get('from')).toBe('2026-08-31T22:00:00.000Z')
+  expect(sourceUrl.searchParams.get('to')).toBe('2026-09-30T22:00:00.000Z')
+  await expect(panel).toContainText('Znaleziono 2 zaplanowanych jazd')
+  await expect(panel).toContainText('Cel: 2026-10-01 – 2026-10-31')
+
+  let bulkWrites = 0
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-copy') bulkWrites++
+  })
+  await panel.getByRole('button', { name: 'Sprawdź cały miesiąc' }).click()
+  await expect(panel).toContainText('Podgląd miesiąca przed zapisem')
+  await expect(panel).toContainText('Kursant: Maria Kalendarzowa')
+  await expect(panel).toContainText('Instruktor:')
+  await expect(panel).toContainText('Konflikt/blokada:')
+  await expect(panel.getByRole('button', { name: /Zapisz 1 jazd/ })).toBeDisabled()
+  expect(bulkWrites).toBe(0)
+
+  const skip = panel.getByLabel('Pomiń tę konfliktową jazdę')
+  await expect(skip).toHaveCount(1)
+  await skip.check()
+  const save = panel.getByRole('button', { name: 'Zapisz 1 jazd do następnego miesiąca' })
+  await expect(save).toBeEnabled()
+  await save.click()
+  await expect(panel).toContainText('Zapisano 1 jazd. Pominięto jawnie: 1.')
+  expect(bulkWrites).toBe(1)
+
+  const targetWeek = await getJson(page, '/api/v1/calendar/events?from=2026-09-30T22:00:00.000Z&to=2026-10-31T23:00:00.000Z&event_type[]=driving_lesson')
+  const copied = targetWeek.filter(item => item.name === 'Miesiąc pojazdu — czwartek')
+  expect(copied).toHaveLength(1)
+  expect(copied[0].course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
+  expect(copied[0].instructor_id).toBe(fixture.instructor.id)
+  expect(copied[0].vehicle_id).toBe(fixture.vehicle.id)
+  expect(copied[0].status).toBe('planned')
+  expect(copied[0].version).toBe(1)
+  expect(targetWeek.filter(item => item.name === 'Miesiąc pojazdu — wtorek')).toHaveLength(0)
+  expect(targetWeek.filter(item => item.name === 'Zajęty termin docelowy')).toHaveLength(1)
+  expect(sourceTuesday.course_enrollment_id).toBe(sourceThursday.course_enrollment_id)
+})
+
+
+
+test('vehicle month copy blocks a source day that does not exist in the target month', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-copy-vehicle-month-invalid-day', false, '2026-03-15T08:00:00+01:00')
+  await createLesson(page, { ...fixture, day: '2026-03-31' }, 'Miesiąc pojazdu — ostatni dzień', '10:00')
+
+  await page.getByTestId('open-calendar-vehicle-month-copy').click()
+  const panel = page.getByTestId('calendar-vehicle-month-copy')
+  await panel.getByLabel('Miesiąc źródłowy').fill('2026-03')
+  await panel.getByLabel('Pojazd').selectOption(fixture.vehicle.id)
+  await panel.getByRole('button', { name: 'Pobierz miesiąc' }).click()
+  await expect(panel).toContainText('Znaleziono 1 zaplanowanych jazd')
+
+  let preflightWrites = 0
+  let bulkWrites = 0
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname
+    if (request.method() === 'POST' && pathname === '/api/v1/calendar/driving-lessons/preflight') preflightWrites++
+    if (request.method() === 'POST' && pathname === '/api/v1/calendar/driving-lessons/bulk-copy') bulkWrites++
+  })
+  await panel.getByRole('button', { name: 'Sprawdź cały miesiąc' }).click()
+  await expect(panel.getByRole('alert')).toContainText('Dzień jazdy nie występuje w miesiącu docelowym')
+  expect(preflightWrites).toBe(0)
+  expect(bulkWrites).toBe(0)
+})
