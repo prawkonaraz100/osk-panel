@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import ContactHistory from './ContactHistory.vue'
 import CrmRecordNotesAttachments from './CrmRecordNotesAttachments.vue'
-import CommunicationTemplatesPanel from './CommunicationTemplatesPanel.vue'
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
 import StudentAttentionQueue from './StudentAttentionQueue.vue'
@@ -30,6 +29,7 @@ type PrivacyHoldEvent = { id: string; hold_id: string; hold_code: string; event_
 type PrivacyHoldProjection = { active: PrivacyHold | null; history: PrivacyHoldEvent[] }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const templatesOpen = ref(false)
+const CommunicationTemplatesPanel = defineAsyncComponent(() => import('./CommunicationTemplatesPanel.vue'))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }

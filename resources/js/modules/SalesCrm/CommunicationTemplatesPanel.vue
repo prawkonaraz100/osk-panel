@@ -226,7 +226,7 @@ onMounted(load)
         >
       </label>
       <label>
-        Kanał
+        Kanał szablonu
         <select v-model="draft.channel">
           <option value="email">E-mail (treść)</option>
           <option value="sms">SMS (treść)</option>
