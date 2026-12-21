@@ -448,6 +448,15 @@ changed_scope:
     acceptance_test: Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_reschedule_moves_selected_lessons_atomically_and_preserves_their_courses + Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_reschedule_rolls_back_every_lesson_when_one_target_conflicts + tests/Browser/specs/resources-calendar.spec.js office bulk reschedule + A17 Pacific/Auckland browser and America/Los_Angeles OSK timezone regression
     status: IMPLEMENTED
 
+  - evidence: docs/512-calendar-bulk-resource-reassignment-preview.md + specs/screens/calendar-bulk-resource-reassign.yml
+    requirement: office operators can select 2-20 already planned practical lessons, choose a replacement instructor and/or vehicle, inspect server preflight for each lesson, explicitly skip each conflict, and atomically reassign only the remaining conflict-free lessons
+    domain_data: existing training_sessions + course_enrollments + calendar_resource_claims + existing lifecycle/audit records; no new schema
+    api_use_case: existing calendar.driving_lessons.reschedule_preflight per selected lesson + existing calendar.driving_lessons.bulk_reschedule for the explicit conflict-free subset
+    permission: existing training_sessions.edit with each lesson's canonical organization/own-scope authorization; no new grant
+    ui: resources/js/modules/CalendarTraining/BulkDrivingLessonReassignPanel.vue integrated into CalendarWorkspace.vue; organization timezone preserved; unavailable previews block save; conflicts require explicit skip
+    acceptance_test: Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_resource_reassignment_preflight_allows_operator_to_skip_conflict_and_save_clear_lesson + tests/Browser/specs/resources-calendar.spec.js office bulk resource reassignment previews conflicts and requires an explicit skip before atomic save
+    status: IMPLEMENTED
+
   - evidence: docs/283-calendar-bulk-resource-assignment.md + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-assign
     requirement: office operators can explicitly assign an independently selected instructor and vehicle to each of 2-20 planned formal practical lessons from the unassigned queue in one all-or-nothing dispatch operation; unchanged resources, course, learner, time, status and training credit remain intact
     domain_data: training_sessions + course_enrollments + calendar_resource_claims + existing training-session lifecycle/audit records
