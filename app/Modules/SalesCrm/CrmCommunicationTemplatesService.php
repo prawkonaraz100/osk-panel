@@ -33,7 +33,7 @@ final class CrmCommunicationTemplatesService
             ->orderBy('name')
             ->get();
 
-        return ['data' => $rows->map(fn ($row) => $this->project($row))->all()];
+        return ['data' => array_values($rows->map(fn ($row) => $this->project($row))->all())];
     }
 
     /** @param array<string,mixed> $input
@@ -54,7 +54,7 @@ final class CrmCommunicationTemplatesService
             throw ResourceDomainException::conflict('Template contains an invalid placeholder token.');
         }
 
-        $placeholders = array_values(array_unique($matches[1] ?? []));
+        $placeholders = array_values(array_unique($matches[1]));
         sort($placeholders);
         if (array_diff($placeholders, self::PLACEHOLDERS) !== []) {
             throw ResourceDomainException::conflict('Template contains an unsupported placeholder.');
@@ -147,12 +147,16 @@ final class CrmCommunicationTemplatesService
                 ['state' => 'active', 'fields' => ['name', 'channel', 'subject', 'body', 'version']],
             );
 
-            return $this->project(
-                DB::table('crm_communication_templates')
-                    ->where('organization_id', $actor['organization_id'])
-                    ->where('id', $id)
-                    ->first(),
-            );
+            $saved = DB::table('crm_communication_templates')
+                ->where('organization_id', $actor['organization_id'])
+                ->where('id', $id)
+                ->first();
+
+            if ($saved === null) {
+                throw ResourceDomainException::notFound();
+            }
+
+            return $this->project($saved);
         });
     }
 
@@ -170,7 +174,7 @@ final class CrmCommunicationTemplatesService
             throw ResourceDomainException::conflict('Template contains an invalid placeholder token.');
         }
 
-        $placeholders = array_values(array_unique($matches[1] ?? []));
+        $placeholders = array_values(array_unique($matches[1]));
         if (array_diff($placeholders, self::PLACEHOLDERS) !== []) {
             throw ResourceDomainException::conflict('Template contains an unsupported placeholder.');
         }
@@ -194,7 +198,7 @@ final class CrmCommunicationTemplatesService
 
         return [
             'subject' => $render($input['subject'] ?? null),
-            'body' => $render($input['body']),
+            'body' => (string) $render($input['body']),
         ];
     }
 
@@ -276,8 +280,7 @@ final class CrmCommunicationTemplatesService
         return $actor;
     }
 
-    /** @return array<string,mixed> */
-    private function project(object $row): array
+    private function project(\stdClass $row): array
     {
         return [
             'id' => (string) $row->id,

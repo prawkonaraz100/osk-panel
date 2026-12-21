@@ -44,7 +44,10 @@ final class CrmCommunicationTemplatesMigrationCommand extends Command
             return self::FAILURE;
         }
 
-        $applied = static fn (): array => Schema::hasTable('migrations') ? DB::table('migrations')->pluck('migration')->all() : [];
+        /** @var callable(): list<string> $applied */
+        $applied = static fn (): array => Schema::hasTable('migrations')
+            ? array_values(array_map('strval', DB::table('migrations')->pluck('migration')->all()))
+            : [];
 
         try {
             $plan->assertPhaseEntry($phase, $applied());
