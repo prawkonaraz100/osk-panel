@@ -1253,7 +1253,17 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   }
 
   if (event.key === 'Escape') {
-    if (drawerOpen.value) closeDrawer()
+    if (bulkCompletionConfirmOpen.value) bulkCompletionConfirmOpen.value = false
+    else if (bulkRescheduleOpen.value) bulkRescheduleOpen.value = false
+    else if (bulkReassignOpen.value) bulkReassignOpen.value = false
+    else if (bulkCancelOpen.value) bulkCancelOpen.value = false
+    else if (vehicleDayCopyOpen.value) vehicleDayCopyOpen.value = false
+    else if (vehicleWeekCopyOpen.value) vehicleWeekCopyOpen.value = false
+    else if (vehicleMonthCopyOpen.value) vehicleMonthCopyOpen.value = false
+    else if (instructorWeekCopyOpen.value) instructorWeekCopyOpen.value = false
+    else if (instructorMonthCopyOpen.value) instructorMonthCopyOpen.value = false
+    else if (dayCopyOpen.value) dayCopyOpen.value = false
+    else if (drawerOpen.value) closeDrawer()
     else if (dailyPlanOpen.value) dailyPlanOpen.value = false
     else if (editingLesson.value) {
       editingLesson.value = null

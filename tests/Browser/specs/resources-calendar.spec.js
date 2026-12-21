@@ -6880,3 +6880,22 @@ test('office can open, edit, complete and cancel a manual calendar event from it
   expect(dialogs).toEqual(['prompt', 'confirm'])
   await expect(cancelDrawer).toContainText('Odwołane')
 })
+
+
+test('calendar bulk reschedule panel closes on Escape and restores its trigger', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-bulk-reschedule-escape')
+  await createLesson(page, fixture, 'Pierwsza jazda do przeplanowania', '10:00')
+  await createLesson(page, fixture, 'Druga jazda do przeplanowania', '12:00')
+  await page.goto('/kalendarz')
+
+  const trigger = page.getByTestId('open-bulk-reschedule')
+  await expect(trigger).toBeEnabled()
+  await trigger.focus()
+  await trigger.click()
+
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})
