@@ -229,6 +229,9 @@ async function copyWeek(): Promise<void> {
   <section
     class="calendar-card instructor-week-copy"
     aria-labelledby="instructor-week-copy-title"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
     data-testid="calendar-instructor-week-copy"
   >
     <header>

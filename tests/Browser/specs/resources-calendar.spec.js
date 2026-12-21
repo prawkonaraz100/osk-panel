@@ -3695,10 +3695,20 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   const target = day.getByRole('button', { name: 'Dodaj wpis od 12:00' })
 
   await expect(source).toHaveAttribute('draggable', 'true')
-  // Scroll the destination before mouse-down. Scrolling a nested timeline
-  // after the native drag starts can move the source and cancel Chromium DnD.
-  await target.scrollIntoViewIfNeeded()
-  await source.dragTo(target, { steps: 8 })
+  // Stabilize both ends of the native drag in the nested timeline. Scrolling
+  // the source after the destination has been positioned can move the slot
+  // during Chromium's drag gesture and cancel the drop.
+  await source.scrollIntoViewIfNeeded()
+  await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const sourceBounds = await source.boundingBox()
+  const targetBounds = await target.boundingBox()
+  expect(sourceBounds).not.toBeNull()
+  expect(targetBounds).not.toBeNull()
+  await source.dragTo(target, {
+    sourcePosition: { x: 12, y: 12 },
+    targetPosition: { x: targetBounds.width / 2, y: Math.max(20, targetBounds.height / 2) },
+    steps: 8,
+  })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
@@ -6879,4 +6889,56 @@ test('office can open, edit, complete and cancel a manual calendar event from it
   expect((await cancelled.json()).status).toBe('cancelled')
   expect(dialogs).toEqual(['prompt', 'confirm'])
   await expect(cancelDrawer).toContainText('Odwołane')
+})
+
+
+test('calendar bulk reschedule panel closes on Escape and restores its trigger', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-bulk-reschedule-escape')
+  await createLesson(page, fixture, 'Pierwsza jazda do przeplanowania', '10:00')
+  await createLesson(page, fixture, 'Druga jazda do przeplanowania', '12:00')
+  await page.goto('/kalendarz')
+
+  const trigger = page.getByTestId('open-bulk-reschedule')
+  await expect(trigger).toBeEnabled()
+  await trigger.focus()
+  await trigger.click()
+
+  const dialog = page.getByTestId('bulk-driving-lesson-reschedule')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('input[type="number"]')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})
+
+test('calendar bulk resource and copy panels close on Escape and restore their triggers', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-workspace-panels-escape-focus')
+  await createLesson(page, fixture, 'Pierwsza jazda do operacji zbiorczych', '10:00')
+  await createLesson(page, fixture, 'Druga jazda do operacji zbiorczych', '12:00')
+  await page.goto('/kalendarz')
+
+  const panels = [
+    ['open-bulk-resource-reassign', 'bulk-resource-reassign'],
+    ['open-bulk-cancel', 'bulk-driving-lesson-cancel'],
+    ['open-calendar-day-copy', 'calendar-day-copy'],
+    ['open-calendar-instructor-month-copy', 'calendar-instructor-month-copy'],
+    ['open-calendar-vehicle-month-copy', 'calendar-vehicle-month-copy'],
+    ['open-calendar-instructor-week-copy', 'calendar-instructor-week-copy'],
+    ['open-calendar-vehicle-week-copy', 'calendar-vehicle-week-copy'],
+    ['open-calendar-vehicle-day-copy', 'calendar-vehicle-day-copy'],
+  ]
+
+  for (const [triggerId, panelId] of panels) {
+    const trigger = page.getByTestId(triggerId)
+    const panel = page.getByTestId(panelId)
+    await expect(trigger).toBeEnabled()
+    await trigger.focus()
+    await trigger.click()
+    await expect(panel).toBeVisible()
+    const firstField = panel.locator('input:not([disabled]), select:not([disabled]), textarea:not([disabled])').first()
+    await expect(firstField).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  }
 })

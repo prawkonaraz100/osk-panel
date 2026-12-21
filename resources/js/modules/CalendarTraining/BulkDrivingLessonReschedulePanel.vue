@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
@@ -36,6 +36,11 @@ const replacementLocation = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+const shiftDaysInput = ref<HTMLInputElement | null>(null)
+
+onMounted(() => {
+  shiftDaysInput.value?.focus()
+})
 
 const lessons = computed(() => props.events
   .filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned')
@@ -144,6 +149,7 @@ async function save(): Promise<void> {
       aria-modal="true"
       aria-labelledby="bulk-reschedule-title"
       data-testid="bulk-driving-lesson-reschedule"
+      @keydown.esc.stop.prevent="!busy && emit('close')"
     >
       <header>
         <div>
@@ -169,6 +175,7 @@ async function save(): Promise<void> {
         <label>
           Przesuń o liczbę dni
           <input
+            ref="shiftDaysInput"
             v-model.number="shiftDays"
             type="number"
             min="1"

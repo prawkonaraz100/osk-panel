@@ -233,6 +233,9 @@ async function copyMonth(): Promise<void> {
   <section
     class="calendar-card instructor-month-copy"
     aria-labelledby="instructor-month-copy-title"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
     data-testid="calendar-instructor-month-copy"
   >
     <header>

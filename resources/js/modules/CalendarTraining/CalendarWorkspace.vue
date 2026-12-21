@@ -168,6 +168,57 @@ const bulkCompletionConfirmOpen = ref(false)
 const bulkCompletionBusy = ref(false)
 const dailyPlanDate = ref('')
 const lastModalTrigger = ref<HTMLElement | null>(null)
+const lastWorkspacePanelTrigger = ref<HTMLElement | null>(null)
+
+function rememberCalendarModalTrigger(event: MouseEvent): void {
+  if (event.currentTarget instanceof HTMLElement) {
+    lastWorkspacePanelTrigger.value = event.currentTarget
+  }
+}
+
+type WorkspacePanel = 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel' | 'day-copy' | 'instructor-week-copy' | 'instructor-month-copy' | 'vehicle-day-copy' | 'vehicle-week-copy' | 'vehicle-month-copy'
+
+function closeWorkspacePanel(panel: WorkspacePanel): void {
+  switch (panel) {
+    case 'bulk-reschedule': bulkRescheduleOpen.value = false; break
+    case 'bulk-reassign': bulkReassignOpen.value = false; break
+    case 'bulk-cancel': bulkCancelOpen.value = false; break
+    case 'day-copy': dayCopyOpen.value = false; break
+    case 'instructor-week-copy': instructorWeekCopyOpen.value = false; break
+    case 'instructor-month-copy': instructorMonthCopyOpen.value = false; break
+    case 'vehicle-day-copy': vehicleDayCopyOpen.value = false; break
+    case 'vehicle-week-copy': vehicleWeekCopyOpen.value = false; break
+    case 'vehicle-month-copy': vehicleMonthCopyOpen.value = false; break
+  }
+
+  const trigger = lastWorkspacePanelTrigger.value
+  lastWorkspacePanelTrigger.value = null
+  void nextTick(() => {
+    if (trigger?.isConnected && !trigger.hasAttribute('disabled')) trigger.focus()
+  })
+}
+
+function closeActiveWorkspacePanel(): boolean {
+  if (bulkRescheduleOpen.value) closeWorkspacePanel('bulk-reschedule')
+  else if (bulkReassignOpen.value) closeWorkspacePanel('bulk-reassign')
+  else if (bulkCancelOpen.value) closeWorkspacePanel('bulk-cancel')
+  else if (dayCopyOpen.value) closeWorkspacePanel('day-copy')
+  else if (instructorWeekCopyOpen.value) closeWorkspacePanel('instructor-week-copy')
+  else if (instructorMonthCopyOpen.value) closeWorkspacePanel('instructor-month-copy')
+  else if (vehicleDayCopyOpen.value) closeWorkspacePanel('vehicle-day-copy')
+  else if (vehicleWeekCopyOpen.value) closeWorkspacePanel('vehicle-week-copy')
+  else if (vehicleMonthCopyOpen.value) closeWorkspacePanel('vehicle-month-copy')
+  else return false
+  return true
+}
+
+function handleWorkspacePanelEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !closeActiveWorkspacePanel()) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+onMounted(() => document.addEventListener('keydown', handleWorkspacePanelEscape, true))
 const exportBusy = ref(false)
 const exportError = ref('')
 const exportFrom = ref('')
@@ -184,19 +235,19 @@ const draggedLessonSourceId = ref<string | null>(null)
 const eventSearch = ref('')
 
 function onBulkRescheduleSaved(count: number): void {
-  bulkRescheduleOpen.value = false
+  closeWorkspacePanel('bulk-reschedule')
   notice.value = `Zbiorczo przeplanowano ${count} jazdy. Grafik został odświeżony.`
   loadEvents()
 }
 
 function onBulkReassignSaved(count: number): void {
-  bulkReassignOpen.value = false
+  closeWorkspacePanel('bulk-reassign')
   notice.value = `Zmieniono zasoby dla ${count} jazd. Grafik został odświeżony.`
   loadEvents()
 }
 
 function onBulkCancelSaved(count: number): void {
-  bulkCancelOpen.value = false
+  closeWorkspacePanel('bulk-cancel')
   notice.value = `Anulowano ${count} jazdy. Zasoby zostały zwolnione, a historia zaktualizowana.`
   loadEvents()
 }
@@ -259,9 +310,32 @@ function activeCalendarDialog(): HTMLElement | null {
 }
 
 watch(
-  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || Boolean(editingLesson.value) || Boolean(selectedGeneralEvent.value),
+  () => bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || dayCopyOpen.value || instructorWeekCopyOpen.value || instructorMonthCopyOpen.value || vehicleDayCopyOpen.value || vehicleWeekCopyOpen.value || vehicleMonthCopyOpen.value,
+  async (isOpen) => {
+    if (!isOpen) return
+    await nextTick()
+    const panelTestId = bulkRescheduleOpen.value ? 'bulk-driving-lesson-reschedule'
+      : bulkReassignOpen.value ? 'bulk-resource-reassign'
+        : bulkCancelOpen.value ? 'bulk-driving-lesson-cancel'
+          : dayCopyOpen.value ? 'calendar-day-copy'
+            : instructorWeekCopyOpen.value ? 'calendar-instructor-week-copy'
+              : instructorMonthCopyOpen.value ? 'calendar-instructor-month-copy'
+                : vehicleDayCopyOpen.value ? 'calendar-vehicle-day-copy'
+                  : vehicleWeekCopyOpen.value ? 'calendar-vehicle-week-copy'
+                    : vehicleMonthCopyOpen.value ? 'calendar-vehicle-month-copy'
+                      : null
+    if (!panelTestId) return
+    const panel = document.querySelector<HTMLElement>(`[data-testid="${panelTestId}"]`)
+    const firstField = panel?.querySelector<HTMLElement>('input:not([disabled]), select:not([disabled]), textarea:not([disabled])')
+    ;(firstField ?? panel)?.focus()
+  },
+  { flush: 'sync' },
+)
+
+watch(
+  () => drawerOpen.value || dailyPlanOpen.value || Boolean(editingLesson.value) || Boolean(selectedGeneralEvent.value),
   async (isOpen, wasOpen) => {
-    if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
+    if (isOpen && !wasOpen && !lastModalTrigger.value && document.activeElement instanceof HTMLElement) {
       lastModalTrigger.value = document.activeElement
     }
 
@@ -289,6 +363,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  document.removeEventListener('keydown', handleWorkspacePanelEscape, true)
   mobileInstructorViewportQuery?.removeEventListener('change', updateMobileInstructorViewport)
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
@@ -296,6 +371,7 @@ onBeforeUnmount(() => {
   vehicleAvailabilitySequence += 1
   instructorAvailabilitySequence += 1
   lastModalTrigger.value = null
+  lastWorkspacePanelTrigger.value = null
 })
 
 const statusFilter = ref<'all' | 'planned' | 'completed' | 'cancelled'>('all')
@@ -1253,7 +1329,17 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
   }
 
   if (event.key === 'Escape') {
-    if (drawerOpen.value) closeDrawer()
+    if (bulkCompletionConfirmOpen.value) bulkCompletionConfirmOpen.value = false
+    else if (bulkRescheduleOpen.value) bulkRescheduleOpen.value = false
+    else if (bulkReassignOpen.value) bulkReassignOpen.value = false
+    else if (bulkCancelOpen.value) bulkCancelOpen.value = false
+    else if (vehicleDayCopyOpen.value) vehicleDayCopyOpen.value = false
+    else if (vehicleWeekCopyOpen.value) vehicleWeekCopyOpen.value = false
+    else if (vehicleMonthCopyOpen.value) vehicleMonthCopyOpen.value = false
+    else if (instructorWeekCopyOpen.value) instructorWeekCopyOpen.value = false
+    else if (instructorMonthCopyOpen.value) instructorMonthCopyOpen.value = false
+    else if (dayCopyOpen.value) dayCopyOpen.value = false
+    else if (drawerOpen.value) closeDrawer()
     else if (dailyPlanOpen.value) dailyPlanOpen.value = false
     else if (editingLesson.value) {
       editingLesson.value = null
@@ -1567,6 +1653,8 @@ function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): v
 }
 
 function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
+  event.preventDefault()
+  event.stopPropagation()
   const canvas = event.currentTarget
   if (!(canvas instanceof HTMLElement)) return
 
@@ -2095,7 +2183,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading || !referencesLoaded"
           data-testid="open-bulk-reschedule"
-          @click="bulkRescheduleOpen = true"
+          @click="rememberCalendarModalTrigger($event); bulkRescheduleOpen = true"
         >
           Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
@@ -2104,7 +2192,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkReassignOpen || loading || !referencesLoaded"
           data-testid="open-bulk-resource-reassign"
-          @click="bulkReassignOpen = true"
+          @click="rememberCalendarModalTrigger($event); bulkReassignOpen = true"
         >
           Zbiorczo zmień instruktora / pojazd / lokalizację
         </button>
@@ -2113,7 +2201,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkCancelOpen || loading || !referencesLoaded"
           data-testid="open-bulk-cancel"
-          @click="bulkCancelOpen = true"
+          @click="rememberCalendarModalTrigger($event); bulkCancelOpen = true"
         >
           Zbiorczo anuluj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
@@ -2122,7 +2210,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="dayCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-day-copy"
-          @click="dayCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); dayCopyOpen = true"
         >
           Kopiuj dzień instruktora
         </button>
@@ -2131,7 +2219,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="instructorMonthCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-instructor-month-copy"
-          @click="instructorMonthCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); instructorMonthCopyOpen = true"
         >
           Kopiuj miesiąc instruktora
         </button>
@@ -2140,7 +2228,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="vehicleMonthCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-month-copy"
-          @click="vehicleMonthCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); vehicleMonthCopyOpen = true"
         >
           Kopiuj miesiąc pojazdu
         </button>
@@ -2149,7 +2237,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="instructorWeekCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-instructor-week-copy"
-          @click="instructorWeekCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); instructorWeekCopyOpen = true"
         >
           Kopiuj tydzień instruktora
         </button>
@@ -2158,7 +2246,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="vehicleWeekCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-week-copy"
-          @click="vehicleWeekCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); vehicleWeekCopyOpen = true"
         >
           Kopiuj tydzień pojazdu
         </button>
@@ -2167,7 +2255,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="vehicleDayCopyOpen || !referencesLoaded || loading"
           data-testid="open-calendar-vehicle-day-copy"
-          @click="vehicleDayCopyOpen = true"
+          @click="rememberCalendarModalTrigger($event); vehicleDayCopyOpen = true"
         >
           Kopiuj dzień pojazdu
         </button>
@@ -2227,7 +2315,7 @@ function handleError(caught: unknown): void {
       :organization-timezone="organizationTimezone"
       :instructors="staff"
       :students="students"
-      @close="dayCopyOpen = false"
+      @close="closeWorkspacePanel('day-copy')"
       @saved="loadEvents"
     />
     <CalendarInstructorMonthCopyPanel
@@ -2236,7 +2324,7 @@ function handleError(caught: unknown): void {
       :instructors="staff"
       :students="students"
       :vehicles="vehicles"
-      @close="instructorMonthCopyOpen = false"
+      @close="closeWorkspacePanel('instructor-month-copy')"
       @saved="loadEvents"
     />
     <CalendarVehicleMonthCopyPanel
@@ -2245,7 +2333,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :students="students"
       :instructors="staff"
-      @close="vehicleMonthCopyOpen = false"
+      @close="closeWorkspacePanel('vehicle-month-copy')"
       @saved="loadEvents"
     />
     <CalendarInstructorWeekCopyPanel
@@ -2254,7 +2342,7 @@ function handleError(caught: unknown): void {
       :instructors="staff"
       :students="students"
       :vehicles="vehicles"
-      @close="instructorWeekCopyOpen = false"
+      @close="closeWorkspacePanel('instructor-week-copy')"
       @saved="loadEvents"
     />
     <CalendarVehicleWeekCopyPanel
@@ -2263,7 +2351,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :students="students"
       :instructors="staff"
-      @close="vehicleWeekCopyOpen = false"
+      @close="closeWorkspacePanel('vehicle-week-copy')"
       @saved="loadEvents"
     />
     <CalendarVehicleDayCopyPanel
@@ -2272,7 +2360,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :instructors="staff"
       :students="students"
-      @close="vehicleDayCopyOpen = false"
+      @close="closeWorkspacePanel('vehicle-day-copy')"
       @saved="loadEvents"
     />
 
@@ -2992,7 +3080,6 @@ function handleError(caught: unknown): void {
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.prevent="allowLessonDrop"
-                    @drop.prevent.stop="dropWeekTimelineLesson($event, day.key, tick.time)"
                   />
                 </div>
                 <div class="day-timeline-events">
@@ -4706,7 +4793,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :locations="locations"
       :organization-timezone="organizationTimezone"
-      @close="bulkReassignOpen = false"
+      @close="closeWorkspacePanel('bulk-reassign')"
       @saved="onBulkReassignSaved"
     />
 
@@ -4714,7 +4801,7 @@ function handleError(caught: unknown): void {
       v-if="bulkCancelOpen"
       :events="events"
       :organization-timezone="organizationTimezone"
-      @close="bulkCancelOpen = false"
+      @close="closeWorkspacePanel('bulk-cancel')"
       @saved="onBulkCancelSaved"
     />
 
@@ -4725,7 +4812,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :locations="locations"
       :organization-timezone="organizationTimezone"
-      @close="bulkRescheduleOpen = false"
+      @close="closeWorkspacePanel('bulk-reschedule')"
       @saved="onBulkRescheduleSaved"
     />
 
