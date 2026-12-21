@@ -400,6 +400,8 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
     await expect(missingSource).toHaveCount(0)
     const rowCategories = page.getByTestId('lead-list-category')
     const rowChannels = page.getByTestId('lead-list-channel')
+    const rowCreatedAt = page.getByTestId('lead-list-created-at')
+    const rowUpdatedAt = page.getByTestId('lead-list-updated-at')
     await expect(leadItems.filter({ hasText: 'Maria CRM Testowa' }).getByTestId('lead-list-category')).toHaveText('Kategoria prawa jazdy: B')
     await expect(leadItems.filter({ hasText: 'Maria Ponowne zapytanie' }).getByTestId('lead-list-category')).toHaveText('Kategoria prawa jazdy: C')
     const listedFollowUp = page.getByTestId('lead-list-follow-up')
