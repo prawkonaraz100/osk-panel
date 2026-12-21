@@ -81,6 +81,7 @@ final class PublicInquiryService
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $this->authorizer->requireOrganizationPermission($sessionId, $membership['organization_id'], 'organization.settings.manage');
         $row = DB::table('public_inquiry_access')->where('organization_id', $membership['organization_id'])->first();
+
         return ['enabled' => (bool) ($row->enabled ?? false), 'token_configured' => is_string($row->token_hash ?? null)];
     }
 
@@ -133,6 +134,7 @@ final class PublicInquiryService
             'consent_at' => (string) $row->consent_at,
             'received_at' => (string) $row->received_at,
         ])->all();
+
         return ['data' => array_values($data), 'meta' => ['page' => $page, 'per_page' => $perPage, 'total' => $total, 'last_page' => $lastPage]];
     }
 
@@ -218,6 +220,7 @@ final class PublicInquiryService
             return null;
         }
         $normalized = preg_replace('/[^0-9+]/', '', trim($value));
+
         return is_string($normalized) && $normalized !== '' ? $normalized : null;
     }
 
@@ -226,6 +229,7 @@ final class PublicInquiryService
         if (! is_string($value) || trim($value) === '') {
             return null;
         }
+
         return mb_strtolower(trim($value));
     }
 
@@ -234,6 +238,7 @@ final class PublicInquiryService
         if (! is_string($value) || trim($value) === '') {
             return null;
         }
+
         return trim($value);
     }
 }

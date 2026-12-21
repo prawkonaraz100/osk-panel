@@ -94,7 +94,6 @@ final class PublicInquiryController
             throw new AuthenticationException;
         }
 
-
         return $sessionId;
     }
 
