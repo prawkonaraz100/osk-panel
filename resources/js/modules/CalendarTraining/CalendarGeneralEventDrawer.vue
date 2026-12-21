@@ -244,11 +244,6 @@ onMounted(() => { void load() })
     </section>
   </div>
 </template>
-        </div>
-      </template>
-    </section>
-  </div>
-</template>
 
 <style scoped>
 .calendar-general-event-backdrop{position:fixed;inset:0;z-index:90;display:flex;justify-content:flex-end;background:#11182766}
