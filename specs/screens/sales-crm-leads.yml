@@ -587,3 +587,24 @@ contact_history_timezone:
     - tests/js/sales-crm-time.test.mjs
     - Tests\\Feature\\SalesCrmLeadsApiCoreTest::test_contacts_are_versioned_idempotent_append_only_and_scoped
     - tests/Browser/specs/sales-crm.spec.js A17 CRM contact history uses the OSK timezone independently of the device
+
+  csv_import:
+    entrypoint: Importuj CSV, visible_when: sales_leads.view_and_create
+    format: UTF-8 CSV with explicit English field headers
+    columns: [first_name, last_name, phone, email, preferred_contact_channel, source_code]
+    maximum_rows: 50
+    server_preflight:
+      source: existing tenant-scoped GET /sales/leads?q=... per contact
+      exact_duplicate_match: normalized_phone_or_case_insensitive_email
+      same_file_duplicate_detection: true
+      duplicate_default: skip
+      duplicate_override: explicit_operator_checkbox
+      failed_preflight: block_import
+    commit:
+      command: existing POST /sales/leads per selected row
+      idempotency: stable_per_row_key_across_retry
+      partial_failure: report_each_row_and_preserve_successes
+      audit: existing_single_lead_create_audit
+      no_automatic_merge_or_student_conversion: true
+      no_marketing_consent: true
+    states: [loading, validation_error, duplicate_review, ready, imported, row_error]

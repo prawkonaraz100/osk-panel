@@ -838,3 +838,13 @@ changed_scope:
     ui: resources/js/modules/SalesCrm/StudentAttentionQueue.vue action routes to /kalendarz?schedule_student={student_id}&schedule_course={course_id}
     acceptance_test: tests/Browser/specs/sales-crm.spec.js verifies exact active course preselection and zero scheduling POSTs during queue navigation
     status: IMPLEMENTED
+
+  - evidence: specs/screens/sales-crm-leads.yml#csv_import + docs/525-sales-crm-csv-import.md + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + tests/Browser/specs/sales-crm.spec.js
+    requirement: authorized office staff can import up to 50 CSV enquiry rows after server-side duplicate preflight and explicit per-row selection, using existing audited and idempotent single-lead creation
+    domain_data: existing sales_leads + sales_lead_lifecycle_events + audit_logs; no new persistence
+    api_use_case: existing tenant-scoped GET /sales/leads?q=... and POST /sales/leads
+    permission: existing sales_leads.view + sales_leads.create; absent grants deny; no new grants
+    ui: UTF-8 CSV preview, validation, exact normalized phone/email duplicate review, explicit duplicate override, row-level partial result and stable idempotency keys
+    authority: server-side list scope and create validation remain authoritative; each record is created only after operator confirmation; no auto-merge, conversion or marketing consent
+    acceptance_test: Chromium imports a new row, detects and skips an existing contact, and verifies persisted lead count and idempotent create headers
+    status: IMPLEMENTED
