@@ -2269,7 +2269,7 @@ test('mobile instructor day agenda filters by instructor and supports touch navi
   await expect(mobile).not.toContainText('Mobilna jazda Anny')
 
   await mobile.getByRole('button', { name: 'Poprzedni dzień' }).click()
-  await expect(mobile.getByRole('status')).toContainText('Brak jazd w tym dniu')
+  await expect(mobile.getByTestId('instructor-mobile-day-empty')).toContainText('Brak jazd w tym dniu')
   await mobile.getByRole('button', { name: 'Następny dzień' }).click()
   await expect(mobile).toContainText('Mobilna jazda Jana')
 
