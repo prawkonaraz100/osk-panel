@@ -6316,7 +6316,7 @@ test('office previews and copies a vehicle month with an explicit skip for a con
 
 
 test('vehicle month copy blocks a source day that does not exist in the target month', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'calendar-copy-vehicle-month-invalid-day')
+  const fixture = await calendarFixture(page, 'calendar-copy-vehicle-month-invalid-day', false, '2026-03-15T08:00:00+01:00')
   await createLesson(page, { ...fixture, day: '2026-03-31' }, 'Miesiąc pojazdu — ostatni dzień', '10:00')
 
   await page.getByTestId('open-calendar-vehicle-month-copy').click()
