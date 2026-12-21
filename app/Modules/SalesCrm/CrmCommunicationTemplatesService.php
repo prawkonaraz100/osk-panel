@@ -280,6 +280,7 @@ final class CrmCommunicationTemplatesService
         return $actor;
     }
 
+    /** @return array<string, mixed> */
     private function project(\stdClass $row): array
     {
         return [
