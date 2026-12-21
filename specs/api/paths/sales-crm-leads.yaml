@@ -721,6 +721,15 @@ components:
       operationId: crm.record_notes.create
       summary: Append a CRM note
       security: [sessionAuth: []]
+      parameters:
+        - in: path
+          name: entityType
+          required: true
+          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
+        - in: path
+          name: recordId
+          required: true
+          schema: { type: string, format: uuid }
       requestBody:
         required: true
         content:
@@ -735,30 +744,65 @@ components:
         '201': { description: Note created with actor and timestamp }
         '403': { description: Missing crm_notes.manage permission or scope }
 
-  /api/v1/crm/records/{entityType}/{recordId}/attachments:
+  /crm/records/{entityType}/{recordId}/attachments:
     get:
       operationId: crm.record_attachments.list
       summary: List CRM attachments without exposing storage identifiers
       security: [sessionAuth: []]
+      parameters:
+        - in: path
+          name: entityType
+          required: true
+          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
+        - in: path
+          name: recordId
+          required: true
+          schema: { type: string, format: uuid }
       responses:
         '200': { description: Ready attachments only }
         '403': { description: Missing crm_attachments.view permission or scope }
 
-  /api/v1/crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download:
+  /crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download:
     get:
       operationId: crm.record_attachments.download
       summary: Stream a tenant-bound attachment through the application
       security: [sessionAuth: []]
+      parameters:
+        - in: path
+          name: entityType
+          required: true
+          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
+        - in: path
+          name: recordId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: attachmentId
+          required: true
+          schema: { type: string, format: uuid }
       responses:
         '200': { description: Verified file bytes with nosniff and no-store headers }
         '404': { description: Attachment unavailable in this tenant or parent }
 
 
-  /api/v1/crm/records/{entityType}/{recordId}/notes/{noteId}/redact:
+  /crm/records/{entityType}/{recordId}/notes/{noteId}/redact:
     post:
       operationId: crm.record_notes.redact
       summary: Redact a note while retaining actor and audit evidence
       security: [sessionAuth: []]
+      parameters:
+        - in: path
+          name: entityType
+          required: true
+          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
+        - in: path
+          name: recordId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: noteId
+          required: true
+          schema: { type: string, format: uuid }
       requestBody:
         required: true
         content:
@@ -773,11 +817,24 @@ components:
         '200': { description: Note body redacted and append-only event recorded }
         '403': { description: Missing crm_notes.manage permission or scope }
 
-  /api/v1/crm/records/{entityType}/{recordId}/attachments/{attachmentId}:
+  /crm/records/{entityType}/{recordId}/attachments/{attachmentId}:
     delete:
       operationId: crm.record_attachments.delete
       summary: Physically remove an attachment object and retain deletion audit metadata
       security: [sessionAuth: []]
+      parameters:
+        - in: path
+          name: entityType
+          required: true
+          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
+        - in: path
+          name: recordId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: attachmentId
+          required: true
+          schema: { type: string, format: uuid }
       responses:
         '200': { description: Attachment deleted }
         '403': { description: Missing crm_attachments.manage permission or scope }
