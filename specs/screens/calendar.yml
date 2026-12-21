@@ -181,6 +181,21 @@ calendar_navigation:
       server_conflict_validation_remains_authoritative: true
       suggestion_is_not_a_resource_reservation: true
     responsive: horizontal_scroll
+  mobile_day_agenda:
+    viewport: max_760_css_px
+    availability_overlay:
+      source: existing_instructor_weekly_template_and_absences
+      period: selected_OSK_local_calendar_day
+      weekly_template: show_intervals_for_selected_day_weekday
+      absences: show_only_fragments_overlapping_selected_OSK_local_day
+      timezone: active_organization_iana
+      actions:
+        - open_weekly_template_editor_for_selected_instructor
+        - open_absence_editor_for_selected_instructor
+      read_only_projection: true
+      existing_server_authorization_and_audit_preserved: true
+      no_new_endpoint_or_permission: true
+      desktop_weekly_planner_unchanged: true
   student_week_view:
     confidence: OWN_PRODUCT_DECISION
     scope: one_selected_authorized_student
