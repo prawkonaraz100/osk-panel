@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute } from './warsawTime'
 
@@ -14,6 +14,12 @@ type Location = { id: string; name: string; street_and_number: string; city_name
 type Preview = { state: 'pending' | 'available' | 'conflict' | 'error'; conflicts: Array<{resource:string;source_kind:string;starts_at:string;ends_at:string}>; blockers: Array<{message:string}>; warnings: Array<{message:string}>; error:string }
 const props = defineProps<{events:Lesson[]; instructors:Staff[]; vehicles:Vehicle[]; locations:Location[]; organizationTimezone:string}>()
 const emit = defineEmits<{close:[]; saved:[count:number]}>()
+const firstInstructorSelect = ref<HTMLSelectElement | null>(null)
+
+onMounted(async () => {
+  await nextTick()
+  firstInstructorSelect.value?.focus()
+})
 const selected = ref<string[]>([])
 const instructorId = ref('')
 const vehicleId = ref('')
@@ -130,6 +136,7 @@ function resourceLabel(key:string):string {
         <label>
           Nowy instruktor
           <select
+            ref="firstInstructorSelect"
             v-model="instructorId"
             :disabled="busy"
           >
