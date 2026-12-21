@@ -602,9 +602,9 @@ paths:
                         body: { type: string }
                         created_at: { type: string, format: date-time }
                         created_by_membership_id: { type: string, format: uuid }
-                        redacted_at: { type: [string, 'null'], format: date-time }
+                        redacted_at: { type: string, format: date-time, nullable: true }
                         redacted: { type: boolean }
-                        redacted_by_membership_id: { type: [string, 'null'], format: uuid }
+                        redacted_by_membership_id: { type: string, format: uuid, nullable: true }
         '403': { description: Missing crm_notes.view permission or scope }
         '404': { description: Parent not found in active tenant }
     post:
