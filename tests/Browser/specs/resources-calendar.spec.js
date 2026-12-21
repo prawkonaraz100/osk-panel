@@ -269,7 +269,7 @@ test('calendar jumps directly to a selected date and keeps it in the shareable U
   await dateInput.fill('2027-03-28')
   await page.getByTestId('calendar-date-jump-submit').click()
   await expect(dateInput).toHaveValue('2027-03-28')
-  await expect(page.getByTestId('calendar-results-heading')).toContainText('mar')
+  await expect(page.locator('#calendar-results-heading')).toHaveText('marzec 2027')
   await expect.poll(() => new URL(page.url()).searchParams.get('date')).toBe('2027-03-28')
   await page.getByRole('button', { name: 'Następny okres' }).click()
   await expect.poll(() => new URL(page.url()).searchParams.get('date')).not.toBe('2027-03-28')
