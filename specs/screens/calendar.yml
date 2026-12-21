@@ -1427,3 +1427,25 @@ weekly_dispatch_quick_create:
     push: false
     paid_providers: false
     production_or_demo_deployment: false
+
+ 
+recurring_series_preflight:
+  entrypoint: existing_recurring_driving_lesson_series_editor
+  preview:
+    action: explicit_operator_check_before_save
+    endpoint: POST /api/v1/calendar/driving-lessons/preflight
+    one_request_per_occurrence: true
+    checks: [active_course, student, instructor, vehicle, location, resource_claim_conflicts, instructor_absence, required_resource_documents]
+    timezone: active_organization_iana
+    writes_or_reservations: false
+    display: every_local_date_with_available_or_conflict_status_and_document_warnings
+  save:
+    enabled_only_when: every_occurrence_has_a_current_available_preview
+    endpoint: existing_POST_calendar_driving_lessons_series
+    revalidate: server_side_atomic_training_session_and_claim_validation
+    all_or_nothing: true
+  stale_preview:
+    invalidate_when: any_series_input_changes
+    final_write_rechecks_all_conflicts: true
+  authorization: existing_training_sessions.create_default_deny_and_tenant_scope
+  side_effects: { auto_booking: false, sms: false, email: false, push: false, paid_providers: false }
