@@ -6,6 +6,7 @@ paths:
       x-requirement-id: public_inquiries.submit
       x-runtime-status: implemented
       security: []
+      x-permission: public_inquiry_token_and_organization_gate
       description: Public OSK intake. The opaque token is SHA-256 hashed at rest; the organization gate defaults disabled. Submission creates only a pending public inquiry, never a sales lead or student. Rate limited and idempotent.
       parameters:
         - name: publicToken
