@@ -24,6 +24,9 @@ final class CrmCommunicationTemplatesService
         $actor=$this->authorize($sessionId,'crm_communication_templates.manage');
         $name=trim($input['name']); $channel=$input['channel']; $subject=isset($input['subject'])?trim($input['subject']):null; $body=trim($input['body']);
         preg_match_all('/\{\{\s*([a-z][a-z0-9_]*)\s*\}\}/',$body.' '.($subject??''),$matches);
+        $combined=$body.' '.($subject??'');
+        $withoutValidTokens=preg_replace('/\\{\\{\\s*[a-z][a-z0-9_]*\\s*\\}\\}/','',$combined)??$combined;
+        if(str_contains($withoutValidTokens,'{{')||str_contains($withoutValidTokens,'}}')) throw ResourceDomainException::conflict('Template contains an invalid placeholder token.');
         $placeholders=array_values(array_unique($matches[1]??[])); sort($placeholders);
         if(array_diff($placeholders,self::PLACEHOLDERS)!==[]) throw ResourceDomainException::conflict('Template contains an unsupported placeholder.');
         if($channel!=='email'&&$subject!==null&&$subject!=='') throw ResourceDomainException::conflict('Only email templates may have a subject.');

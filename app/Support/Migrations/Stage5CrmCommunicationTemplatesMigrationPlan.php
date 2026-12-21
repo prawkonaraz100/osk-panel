@@ -48,6 +48,7 @@ final class Stage5CrmCommunicationTemplatesMigrationPlan
     }
     public function assertPhaseEntry(string $phase,array $applied):void{
         $index=array_search($phase,self::PHASES,true);if($index===false)throw new LogicException('Unknown CRM communication templates phase.');
+        if(!in_array('2026_12_13_000030_validate_sales_crm_contacts',$applied,true))throw new LogicException('Sales CRM contacts must be validated before communication templates.');
         foreach(array_slice(self::PHASES,0,$index) as $prior)foreach($this->phaseSteps($prior) as $step)if(!in_array($step['migration_name'],$applied,true))throw new LogicException('Earlier CRM communication templates phase is incomplete.');
     }
     private function blob(string $path):string{$bytes=(string)file_get_contents(base_path($path));return sha1('blob '.strlen($bytes)."\0".$bytes);}

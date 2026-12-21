@@ -22,9 +22,12 @@ final class CrmCommunicationTemplatesContractTest extends TestCase
         $authority = file_get_contents(base_path('specs/database/crm-communication-templates.yml'));
         $service = file_get_contents(base_path('app/Modules/SalesCrm/CrmCommunicationTemplatesService.php'));
         $ui = file_get_contents(base_path('resources/js/modules/SalesCrm/CommunicationTemplatesPanel.vue'));
+        $view = file_get_contents(base_path('resources/views/app.blade.php'));
 
         $this->assertStringContainsString('crm_communication_templates.view', $permissions);
         $this->assertStringContainsString('crm_communication_templates.manage', $permissions);
+        $this->assertStringContainsString('crm_communication_templates.view', $view);
+        $this->assertStringContainsString('crm_communication_templates.manage', $view);
         $this->assertStringContainsString('default_grant: false', $authority);
         $this->assertStringContainsString('auto_grant: false', $authority);
         $this->assertStringContainsString('side_effect_free: true', $authority);

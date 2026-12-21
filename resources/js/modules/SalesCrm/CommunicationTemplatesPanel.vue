@@ -29,7 +29,7 @@ onMounted(load)
       <label>Nazwa <input v-model="draft.name" maxlength="120" required></label>
       <label>Kanał <select v-model="draft.channel"><option value="email">E-mail (treść)</option><option value="sms">SMS (treść)</option><option value="phone">Telefon (skrypt)</option><option value="other">Inny</option></select></label>
       <label v-if="draft.channel==='email'">Temat <input v-model="draft.subject" maxlength="200"></label>
-      <label>Treść <textarea v-model="draft.body" maxlength="10000" rows="7" required /></label>
+      <label>Treść <textarea v-model="draft.body" maxlength="10000" rows="7" required></textarea></label>
       <p>Dozwolone placeholdery: <code v-for="p in allowlist" :key="p">{{ '{{'+p+'}} ' }}</code></p>
       <div v-for="p in allowlist" :key="p"><label>{{ p }} <input v-model="values[p]" maxlength="500"></label></div>
       <button type="button" class="button ghost" :disabled="busy || !draft.body.trim()" @click="renderPreview">Podgląd</button>
