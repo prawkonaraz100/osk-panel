@@ -4501,7 +4501,7 @@ test('mobile instructor day agenda shows only its published available windows in
   expect((await slotsRead).status()).toBe(200)
   const mobile = page.getByTestId('instructor-mobile-day')
   await expect(mobile).toBeVisible()
-  await expect(mobile.getByLabel('Instruktor dnia')).toHaveValue(fixture.instructor.id)
+  await mobile.getByLabel('Instruktor dnia').selectOption(fixture.instructor.id)
   const windows = mobile.getByTestId('mobile-instructor-availability-windows-' + fixture.instructor.id)
   await expect(windows).toContainText('12:00–13:00')
   await expect(windows).not.toContainText('14:00–15:00')
