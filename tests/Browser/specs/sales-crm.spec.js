@@ -732,7 +732,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !['q', 'status', 'assigned_membership_id', 'source_code', 'requested_category_id', 'preferred_contact_channel', 'created_from', 'created_to', 'overdue'].some(key => url.searchParams.has(key))
         && url.searchParams.get('page') === '1'
-        && url.searchParams.get('sort') === 'last_name'
+        && url.searchParams.get('sort') === 'created_at'
         && url.searchParams.get('direction') === 'desc'
     })
     await page.getByRole('button', { name: 'Wyczyść filtry' }).click()
