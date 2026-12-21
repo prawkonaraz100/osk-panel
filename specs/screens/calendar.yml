@@ -183,6 +183,17 @@ calendar_navigation:
     responsive: horizontal_scroll
   mobile_day_agenda:
     viewport: max_760_css_px
+    quick_create:
+      actions: [create_lesson_for_selected_instructor, create_lesson_for_selected_vehicle]
+      prefilled: [selected_resource_id, selected_OSK_local_date, suggested_start_time]
+      suggested_duration_minutes: 60
+      candidate_step_minutes: 30
+      search_window: ["08:00", "19:00"]
+      suggestion_excludes_resource_commitments: true
+      disabled_when_no_free_hour_window: true
+      touch_target_min_height_px: 44
+      server_resource_preflight_and_write_validation_remain_authoritative: true
+      no_automatic_reservation_or_write: true
     availability_overlay:
       source: existing_instructor_weekly_template_and_absences
       period: selected_OSK_local_calendar_day
