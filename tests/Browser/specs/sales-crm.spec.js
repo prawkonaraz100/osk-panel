@@ -3007,6 +3007,7 @@ test('sales CRM CSV import previews server duplicates and creates only explicitl
   const imported = responseFor(page, '/api/v1/sales/leads', 'POST')
   await dialog.getByRole('button', { name: 'Importuj wybrane (1)' }).click()
   expect((await imported).status()).toBe(201)
+  expect(imported.request().headers()['idempotency-key']).toBeTruthy()
   await expect(dialog).toContainText('Utworzono: 1. Błędy: 0.')
   await expect(rows.nth(1)).toContainText('Zaimportowano')
   await expect(page.getByText('Nowy Importowany')).toBeVisible()

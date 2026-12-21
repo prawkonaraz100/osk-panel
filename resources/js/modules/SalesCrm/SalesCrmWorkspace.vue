@@ -76,8 +76,8 @@ const failedSelectionFailure = ref<SalesCrmReadFailure | null>(null)
 type CsvImportRow = { line: number; payload: { first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null }; duplicateNames: string[]; create: boolean; state: 'ready' | 'duplicate' | 'invalid' | 'imported' | 'failed'; error: string; idempotencyKey: string }
 const importOpen = ref(false), importRows = ref<CsvImportRow[]>([])
 const importFileName = ref(''), importLoading = ref(false), importCommitting = ref(false)
-const importError = ref(''), importSummary = ref('')
-const importReadyCount = computed(() => importRows.value.filter(row => row.create && ['ready', 'duplicate', 'failed'].includes(row.state)).length)
+const importError = ref(''), importSummary = ref(''), importPreflightFailed = ref(false)
+const importReadyCount = computed(() => importPreflightFailed.value ? 0 : importRows.value.filter(row => row.create && ['ready', 'duplicate', 'failed'].includes(row.state)).length)
 const formOpen = ref(false), editing = ref(false)
 const form = ref({ first_name: '', last_name: '', phone: '', email: '', preferred_contact_channel: '', requested_category_id: '', source_code: '', preferred_location_id: '', next_follow_up_at: '' })
 const assignee = ref(''), taskTitle = ref(''), taskDue = ref(''), taskAssignee = ref(''), target = ref(''), reason = ref('')
@@ -738,11 +738,11 @@ function parseCsv(source: string): string[][] {
   return rows
 }
 function normalizedPhone(value: string | null): string { return (value ?? '').replace(/[^0-9+]/g, '').replace(/(?!^)\+/g, '') }
-function openCsvImport(): void { importRows.value = []; importFileName.value = ''; importError.value = ''; importSummary.value = ''; importOpen.value = true }
+function openCsvImport(): void { importRows.value = []; importFileName.value = ''; importError.value = ''; importSummary.value = ''; importPreflightFailed.value = false; importOpen.value = true }
 async function readCsvImport(event: Event): Promise<void> {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
-  importLoading.value = true; importRows.value = []; importError.value = ''; importSummary.value = ''; importFileName.value = file.name
+  importLoading.value = true; importRows.value = []; importError.value = ''; importSummary.value = ''; importPreflightFailed.value = false; importFileName.value = file.name
   try {
     const parsed = parseCsv(await file.text())
     if (parsed.length < 2) throw new Error('Plik musi zawierać nagłówek i co najmniej jeden rekord.')
@@ -751,7 +751,7 @@ async function readCsvImport(event: Event): Promise<void> {
     const get = (cells: string[], key: string) => { const i = headers.indexOf(key); return i < 0 ? '' : (cells[i] ?? '').trim() }
     const sourceRows = parsed.slice(1)
     if (sourceRows.length > 50) throw new Error('Jednorazowy import jest ograniczony do 50 rekordów.')
-    const seen = new Set<string>()
+    const seenPhones = new Set<string>(), seenEmails = new Set<string>()
     importRows.value = sourceRows.map((cells, offset) => {
       const first_name = get(cells, 'first_name'), last_name = get(cells, 'last_name')
       const phone = get(cells, 'phone') || null, email = get(cells, 'email').toLowerCase() || null
@@ -763,8 +763,10 @@ async function readCsvImport(event: Event): Promise<void> {
       else if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) error = 'Nieprawidłowy e-mail.'
       else if (channel && !['phone', 'email', 'sms'].includes(channel)) error = 'Nieznany preferred_contact_channel.'
       else if (source_code && source_code.length > 40) error = 'source_code może mieć maksymalnie 40 znaków.'
-      const key = [normalizedPhone(phone), email ?? ''].filter(Boolean).join('|')
-      const repeated = Boolean(key && seen.has(key)); if (key) seen.add(key)
+      const normalized = normalizedPhone(phone)
+      const repeated = Boolean((normalized && seenPhones.has(normalized)) || (email && seenEmails.has(email)))
+      if (normalized) seenPhones.add(normalized)
+      if (email) seenEmails.add(email)
       return { line: offset + 2, payload: { first_name, last_name, phone, email, preferred_contact_channel: channel, source_code }, duplicateNames: repeated ? ['Powtórzony rekord w tym pliku'] : [], create: !error && !repeated, state: error ? 'invalid' : repeated ? 'duplicate' : 'ready', error: error || (repeated ? 'Ten kontakt występuje już w pliku.' : ''), idempotencyKey: crypto.randomUUID() }
     })
     for (const row of importRows.value) {
@@ -780,11 +782,11 @@ async function readCsvImport(event: Event): Promise<void> {
       if (matches.size) { row.duplicateNames = [...matches.values()].map(lead => lead.first_name + ' ' + lead.last_name); row.state = 'duplicate'; row.error = 'Znaleziono podobny kontakt. Domyślnie pominięty; zaznacz, aby mimo to utworzyć osobny lead.'; row.create = false }
     }
     importSummary.value = 'Preflight serwera zakończony. Sprawdź duplikaty i wybierz rekordy do importu.'
-  } catch (caught: unknown) { importError.value = caught instanceof Error ? caught.message : fail(caught) }
+  } catch (caught: unknown) { importPreflightFailed.value = true; importError.value = caught instanceof Error ? caught.message : fail(caught) }
   finally { importLoading.value = false }
 }
 async function commitCsvImport(): Promise<void> {
-  if (importCommitting.value || importLoading.value) return
+  if (importCommitting.value || importLoading.value || importPreflightFailed.value) return
   importCommitting.value = true; importError.value = ''; let succeeded = 0; let failed = 0
   try {
     for (const row of importRows.value) {
