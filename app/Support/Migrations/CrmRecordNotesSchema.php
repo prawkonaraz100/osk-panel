@@ -114,9 +114,9 @@ BEGIN
 END; $;
 SQL);
         DB::statement('CREATE TRIGGER crm_record_attachments_immutable_parent BEFORE UPDATE OR DELETE ON crm_record_attachments FOR EACH ROW EXECUTE FUNCTION crm_record_attachments_immutable_parent()');
-        DB::statement("CREATE FUNCTION crm_record_note_events_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'CRM record note events are append-only'; END; $$");
+        DB::statement("CREATE FUNCTION crm_record_note_events_immutable() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''CRM record note events are append-only''; END;'");
         DB::statement('CREATE TRIGGER crm_record_note_events_append_only BEFORE UPDATE OR DELETE ON crm_record_note_events FOR EACH ROW EXECUTE FUNCTION crm_record_note_events_immutable()');
-        DB::statement("CREATE FUNCTION crm_record_attachment_events_immutable() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'CRM record attachment events are append-only'; END; $$");
+        DB::statement("CREATE FUNCTION crm_record_attachment_events_immutable() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''CRM record attachment events are append-only''; END;'");
         DB::statement('CREATE TRIGGER crm_record_attachment_events_append_only BEFORE UPDATE OR DELETE ON crm_record_attachment_events FOR EACH ROW EXECUTE FUNCTION crm_record_attachment_events_immutable()');
     }
 
