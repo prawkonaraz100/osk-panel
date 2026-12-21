@@ -102,6 +102,8 @@ type LocationResource = {
 }
 
 type FormalLessonCalendarItem = CalendarItem & { event_type: 'driving_lesson'; source_kind: 'training_session' }
+type VehicleAvailabilitySlot = { id: string; vehicle_id: string; location_id: string | null; starts_at: string; ends_at: string }
+type AvailabilitySlotResponse = { id: string; vehicle_id: string | null; location_id: string | null; starts_at: string; ends_at: string; status: string }
 
 type Paginated<T> = {
   data: T[]
@@ -281,6 +283,10 @@ const studentFilter = ref('')
 const customMeetingPlaceMode = ref(false)
 
 const events = ref<CalendarItem[]>([])
+const vehicleAvailabilitySlots = ref<VehicleAvailabilitySlot[]>([])
+const vehicleAvailabilityLoading = ref(false)
+const vehicleAvailabilityError = ref('')
+let vehicleAvailabilitySequence = 0
 const bulkRescheduleEligibleCount = computed(() => events.value.filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned').length)
 const unassignedLessonCount = computed(() => events.value.filter((event) => event.source_kind === 'training_session' && event.event_type === 'driving_lesson' && event.status === 'planned' && (!event.instructor_id || !event.vehicle_id)).length)
 
@@ -508,6 +514,23 @@ const locationMap = computed(() => new Map(locations.value.map((item) => [item.i
 const studentMap = computed(() => new Map(students.value.map((item) => [item.id, `${item.first_name} ${item.last_name}`])))
 
 const period = computed(() => periodRange(cursor.value, view.value))
+function vehicleAvailabilityForVehicle(vehicleId: string): VehicleAvailabilitySlot[] {
+  const totalLocations = activeLocations.value.length
+  return vehicleAvailabilitySlots.value.filter(slot => slot.vehicle_id === vehicleId
+    && (!referencesLoaded.value || totalLocations === 0 || selectedLocations.value.length === totalLocations
+      || (selectedLocations.value.length === 0 ? slot.location_id === null
+        : slot.location_id !== null && selectedLocations.value.includes(slot.location_id))))
+}
+function vehicleAvailabilityForDay(vehicleId: string, dayKey: string): VehicleAvailabilitySlot[] {
+  return vehicleAvailabilityForVehicle(vehicleId)
+    .filter(slot => dateKeyInTimeZone(new Date(slot.starts_at), organizationTimezone.value) === dayKey)
+}
+function vehicleAvailabilityTimeRange(slot: VehicleAvailabilitySlot): string {
+  const formatter = new Intl.DateTimeFormat('pl-PL', {
+    hour: '2-digit', minute: '2-digit', timeZone: organizationTimezone.value,
+  })
+  return `${formatter.format(new Date(slot.starts_at))}–${formatter.format(new Date(slot.ends_at))}`
+}
 const periodLabel = computed(() => {
   const cursorLabelDate = new Date(`${dateKey(cursor.value)}T12:00:00Z`)
   if (view.value === 'month') {
@@ -745,6 +768,7 @@ const mobileVehicleOptions = computed(() => vehicleWeekColumns.value)
 const mobileVehicleDayItems = computed(() => dayEvents.value
   .filter((item) => item.vehicle_id === mobileVehicleId.value)
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const mobileVehicleAvailabilitySlots = computed(() => vehicleAvailabilityForDay(mobileVehicleId.value, dateKey(cursor.value)))
 const mobileVehicleDayWorkload = computed(() => summarizeResourceWeek(mobileVehicleDayItems.value))
 const mobileInstructorDayLabel = computed(() => new Intl.DateTimeFormat('pl-PL', {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
@@ -1040,6 +1064,37 @@ watch(
 )
 
 watch(() => dateKey(cursor.value), clearBulkCompletionSelection)
+watch([view, () => dateKey(cursor.value), organizationTimezone], () => {
+  if (initialCalendarStateApplied.value) void loadVehicleAvailability()
+})
+
+async function loadVehicleAvailability(): Promise<void> {
+  const sequence = ++vehicleAvailabilitySequence
+  if (view.value !== 'vehicles') {
+    vehicleAvailabilitySlots.value = []
+    vehicleAvailabilityLoading.value = false
+    vehicleAvailabilityError.value = ''
+    return
+  }
+
+  vehicleAvailabilityLoading.value = true
+  vehicleAvailabilityError.value = ''
+  vehicleAvailabilitySlots.value = []
+  try {
+    const params = new URLSearchParams({ from: period.value.start.toISOString(), to: period.value.end.toISOString() })
+    const result = await api<AvailabilitySlotResponse[]>(`/api/v1/availability-slots?${params.toString()}`)
+    if (sequence !== vehicleAvailabilitySequence) return
+    vehicleAvailabilitySlots.value = result.data
+      .filter((slot): slot is AvailabilitySlotResponse & { vehicle_id: string } => slot.status === 'available' && typeof slot.vehicle_id === 'string')
+      .map(slot => ({ id: slot.id, vehicle_id: slot.vehicle_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+  } catch {
+    if (sequence !== vehicleAvailabilitySequence) return
+    vehicleAvailabilitySlots.value = []
+    vehicleAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności pojazdów.'
+  } finally {
+    if (sequence === vehicleAvailabilitySequence) vehicleAvailabilityLoading.value = false
+  }
+}
 
 async function loadEvents(): Promise<void> {
   const requestSequence = ++eventLoadSequence
@@ -3438,6 +3493,34 @@ function handleError(caught: unknown): void {
           class="instructor-week-board vehicle-week-board"
           data-testid="vehicle-week-board"
         >
+          <p
+            v-if="vehicleAvailabilityLoading"
+            class="vehicle-availability-state"
+            role="status"
+          >
+            Ładowanie opublikowanych okien dostępności pojazdów…
+          </p>
+          <p
+            v-else-if="vehicleAvailabilityError"
+            class="vehicle-availability-state calendar-form-error"
+            role="alert"
+          >
+            {{ vehicleAvailabilityError }}
+            <button
+              type="button"
+              class="button ghost"
+              @click="loadVehicleAvailability"
+            >
+              Ponów
+            </button>
+          </p>
+          <p
+            v-else
+            class="vehicle-availability-state"
+            role="note"
+          >
+            Pokazywane są wyłącznie opublikowane okna ze statusem „Dostępny”. To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.
+          </p>
           <section
             class="instructor-mobile-day"
             data-testid="vehicle-mobile-day"
@@ -3506,6 +3589,26 @@ function handleError(caught: unknown): void {
                 <span>Czas pracy</span>
               </div>
             </div>
+            <div
+              v-if="mobileVehicleId && mobileVehicleAvailabilitySlots.length"
+              class="vehicle-availability-windows"
+              :data-testid="'mobile-vehicle-availability-windows-' + mobileVehicleId"
+            >
+              <span
+                v-for="slot in mobileVehicleAvailabilitySlots"
+                :key="slot.id"
+                class="vehicle-availability-window"
+              >
+                Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+              </span>
+            </div>
+            <p
+              v-else-if="mobileVehicleId && !vehicleAvailabilityLoading && !vehicleAvailabilityError"
+              class="instructor-week-empty"
+              role="status"
+            >
+              Brak opublikowanych dostępnych okien dla tego pojazdu w tym dniu.
+            </p>
             <div
               v-if="!mobileVehicleId"
               class="calendar-state"
@@ -3586,6 +3689,14 @@ function handleError(caught: unknown): void {
               >
                 {{ vehicle.documentWarnings.map(formatVehicleDocumentWarning).join(' · ') }}
               </small>
+              <small
+                class="vehicle-availability-summary"
+                :data-testid="'vehicle-availability-summary-' + vehicle.id"
+              >
+                {{ vehicleAvailabilityForVehicle(vehicle.id).length > 0
+                  ? 'Opublikowane dostępne okna: ' + vehicleAvailabilityForVehicle(vehicle.id).length
+                  : 'Brak opublikowanych dostępnych okien' }}
+              </small>
             </header>
             <section
               v-for="day in vehicle.days"
@@ -3607,6 +3718,19 @@ function handleError(caught: unknown): void {
                 >
                   {{ vehicleStartTime(day.date, vehicle.id) ? '＋ Dodaj jazdę ' + vehicleStartTime(day.date, vehicle.id) : 'Brak wolnego okna' }}
                 </button>
+              </div>
+              <div
+                v-if="vehicleAvailabilityForDay(vehicle.id, day.key).length"
+                class="vehicle-availability-windows"
+                :data-testid="'vehicle-availability-windows-' + vehicle.id + '-' + day.key"
+              >
+                <span
+                  v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
+                  :key="slot.id"
+                  class="vehicle-availability-window"
+                >
+                  Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+                </span>
               </div>
               <article
                 v-for="item in day.items"
@@ -5874,6 +5998,37 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .button:disabled {
   cursor: wait;
   opacity: 0.55;
+}
+
+.vehicle-availability-state {
+  margin: 0 0 10px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  color: #475569;
+  font-size: 12px;
+}
+
+.vehicle-availability-summary {
+  color: #536477;
+  font-size: 11px;
+}
+
+.vehicle-availability-windows {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+}
+
+.vehicle-availability-window {
+  display: block;
+  border-left: 3px solid #00a878;
+  border-radius: 4px;
+  background: #eaf7f1;
+  padding: 5px 7px;
+  color: #145a42;
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 @media (max-width: 1000px) {
