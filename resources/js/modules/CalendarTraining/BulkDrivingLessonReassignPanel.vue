@@ -105,6 +105,7 @@ function resourceLabel(key:string):string {
       class="bulk-reassign-dialog"
       role="dialog"
       aria-modal="true"
+      @keydown.esc.stop.prevent="!busy && emit('close')"
       aria-labelledby="bulk-reassign-title"
       data-testid="bulk-resource-reassign"
     >
