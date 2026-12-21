@@ -4082,7 +4082,12 @@ function handleError(caught: unknown): void {
               role="alert"
             >
               {{ instructorAvailabilityError }}
-              <button type="button" @click="loadInstructorAvailability">Ponów</button>
+              <button
+                type="button"
+                @click="loadInstructorAvailability"
+              >
+                Ponów
+              </button>
             </div>
             <div
               v-else-if="mobileInstructorAvailabilityLoading"
