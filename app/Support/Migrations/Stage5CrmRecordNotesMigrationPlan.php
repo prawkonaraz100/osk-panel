@@ -14,7 +14,7 @@ final class Stage5CrmRecordNotesMigrationPlan
     private const PLAN_FILE = 'database/migration-plan/stage5-crm-record-notes-plan.json';
     private const PLAN_BLOB = self::PLAN_IDENTITY;
     private const REGISTRY_FILE = 'database/migration-plan/stage5-crm-record-notes-implementations.json';
-    private const REGISTRY_BLOB = '71740b0bf9caa41bca2361ea6fae3ac0e9da3d46';
+    private const REGISTRY_BLOB = 'd308e147b8bd71a6b4b8eba9af954bf30260d021';
     private const AUTHORITY_FILE = 'specs/database/crm-record-notes.yml';
     private const AUTHORITY_BLOB = '3c05a8b744c18a5baa12fc659bade1623e5a55ee';
     private const ROOT = 'database/migrations/stage5/crm-record-notes';
