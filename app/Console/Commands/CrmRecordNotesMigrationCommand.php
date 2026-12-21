@@ -77,6 +77,7 @@ final class CrmRecordNotesMigrationCommand extends Command
                 if ($exit !== self::SUCCESS || ! in_array($step['migration_name'], $applied(), true)) {
                     $journal->append(['event' => 'migration_node_failed', 'plan_scope' => 'stage5_crm_record_notes',
                         'plan_identity' => $plan->identity(), 'execution_identity' => $execution, 'phase' => $phase, 'node_id' => $node]);
+
                     return $exit === self::SUCCESS ? self::FAILURE : $exit;
                 }
                 $journal->append(['event' => 'migration_node_succeeded', 'plan_scope' => 'stage5_crm_record_notes',
