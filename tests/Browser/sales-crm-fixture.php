@@ -39,6 +39,10 @@ $requiredSalesTables = [
     'sales_crm_privacy_policies',
     'sales_lead_privacy_holds',
     'sales_lead_privacy_hold_events',
+    'crm_record_notes',
+    'crm_record_note_events',
+    'crm_record_attachments',
+    'crm_record_attachment_events',
 ];
 foreach ($requiredSalesTables as $table) {
     if (! DB::getSchemaBuilder()->hasTable($table)) {
