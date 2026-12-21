@@ -1187,7 +1187,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
       <CommunicationTemplatesPanel
         v-if="templatesOpen && can('crm_communication_templates.view')"
         :can-manage="can('crm_communication_templates.manage')"
-/>
+      />
       <section
         v-if="importOpen"
         class="sales-card"
