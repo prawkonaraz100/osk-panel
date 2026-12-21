@@ -27,7 +27,7 @@ const chosen = computed(() => lessons.value.filter(x => selected.value.includes(
 const eligible = computed(() => chosen.value.filter(x => previews.value[x.source_id]?.state === 'available'))
 const conflicted = computed(() => chosen.value.filter(x => previews.value[x.source_id]?.state === 'conflict'))
 const allReviewed = computed(() => chosen.value.length >= 2 && chosen.value.every(x => ['available','conflict'].includes(previews.value[x.source_id]?.state ?? '')))
-const canSave = computed(() => !busy.value && !loading.value && allReviewed.value && conflicted.value.every(x => skipped.value.includes(x.source_id)) && eligible.value.length > 0)
+const canSave = computed(() => !busy.value && !loading.value && allReviewed.value && conflicted.value.every(x => skipped.value.includes(x.source_id)) && eligible.value.length >= 2)
 
 watch([selected, instructorId, vehicleId], () => { void refreshPreviews() }, { deep:true })
 async function refreshPreviews(): Promise<void> {
