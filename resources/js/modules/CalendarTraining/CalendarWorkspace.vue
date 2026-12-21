@@ -4077,7 +4077,7 @@ function handleError(caught: unknown): void {
               @edit-absences="openInstructorAvailability(mobileInstructorId, 'absence')"
             />
             <div
-              v-if="instructorAvailabilityError"
+              v-if="mobileInstructorViewport && instructorAvailabilityError"
               class="calendar-state"
               role="alert"
             >
@@ -4092,7 +4092,7 @@ function handleError(caught: unknown): void {
               Ładowanie opublikowanych okien dostępności instruktora…
             </div>
             <div
-              v-if="mobileInstructorId && mobileInstructorAvailabilitySlots.length"
+              v-if="mobileInstructorViewport && mobileInstructorId && mobileInstructorAvailabilitySlots.length"
               class="vehicle-availability-windows"
               :data-testid="'mobile-instructor-availability-windows-' + mobileInstructorId"
             >
@@ -4105,6 +4105,13 @@ function handleError(caught: unknown): void {
                 {{ instructorAvailabilityTimeRange(slot) }}
               </span>
               <small>To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.</small>
+            </div>
+            <div
+              v-else-if="mobileInstructorViewport && mobileInstructorId && !mobileInstructorAvailabilityLoading && !instructorAvailabilityError"
+              class="instructor-mobile-day-empty"
+              role="status"
+            >
+              Brak opublikowanych dostępnych okien dla tego instruktora w wybranym dniu.
             </div>
             <div
               v-if="!mobileInstructorId"
