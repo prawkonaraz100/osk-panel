@@ -4,11 +4,14 @@ import { ApiError, api } from '../ResourcesCore/api'
 
 type MonthlyRow = { month: string; received_minor: number; expenses_minor: number; net_cash_flow_minor: number }
 type CategoryRow = { category: string; amount_minor: number; entries: number }
+type CourseExpenseRow = { course_enrollment_id: string; amount_minor: number; entries: number }
 type Report = {
   period: { from: string; to: string; timezone: 'Europe/Warsaw' }
   currency: 'PLN'
   received: { amount_minor: number }
   expenses: { amount_minor: number }
+  unassigned_expenses: { amount_minor: number; entries: number }
+  expenses_by_course: CourseExpenseRow[]
   net_cash_flow: { amount_minor: number }
   monthly: MonthlyRow[]
   expenses_by_category: CategoryRow[]
@@ -329,6 +332,36 @@ function exportCsv(): void {
               Wydatki
             </span>
           </div>
+        </section>
+
+        <section class="report-panel" data-testid="expense-attribution">
+          <header class="report-section-heading">
+            <div>
+              <span class="section-kicker">Przypisanie kosztów</span>
+              <h2>Koszty kursowe i wspólne</h2>
+            </div>
+            <span class="report-unit">PLN</span>
+          </header>
+          <div class="category-list">
+            <div class="category-row">
+              <div class="category-label">
+                <strong>Koszty wspólne — bez przypisania</strong>
+                <span>{{ report.unassigned_expenses.entries }} wpisów</span>
+                <b data-testid="unassigned-expenses">{{ money(report.unassigned_expenses.amount_minor) }}</b>
+              </div>
+            </div>
+            <div v-for="row in report.expenses_by_course" :key="row.course_enrollment_id" class="category-row">
+              <div class="category-label">
+                <strong>Kurs {{ row.course_enrollment_id }}</strong>
+                <span>{{ row.entries }} wpisów</span>
+                <b>{{ money(row.amount_minor) }}</b>
+              </div>
+            </div>
+            <p v-if="report.expenses_by_course.length === 0 && report.unassigned_expenses.entries === 0" class="report-empty">
+              Brak wydatków w wybranym okresie.
+            </p>
+          </div>
+          <p class="report-empty">Wydatki kursowe są przypisywane bezpośrednio. Koszty wspólne nie są rozdzielane ani alokowane do kursów.</p>
         </section>
 
         <section class="report-panel">
