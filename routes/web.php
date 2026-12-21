@@ -197,6 +197,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/students/{studentId}/payments', [StudentFinanceController::class, 'paymentsList']);
     Route::post('/students/{studentId}/payments', [StudentFinanceController::class, 'paymentsRecord']);
     Route::post('/students/{studentId}/payments/{paymentId}/reverse', [StudentFinanceController::class, 'paymentsReverse']);
+    Route::get('/organization-expenses/course-options', [OrganizationExpenseController::class, 'courseOptions']);
     Route::get('/organization-expenses', [OrganizationExpenseController::class, 'index']);
     Route::post('/organization-expenses', [OrganizationExpenseController::class, 'store']);
     Route::post('/organization-expenses/{expenseId}/cancel', [OrganizationExpenseController::class, 'cancel']);

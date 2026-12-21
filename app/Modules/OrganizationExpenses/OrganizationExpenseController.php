@@ -18,6 +18,12 @@ final class OrganizationExpenseController
         private readonly TenantAuthorizer $authorizer,
     ) {}
 
+    public function courseOptions(Request $request): JsonResponse
+    {
+        return response()->json($this->expenses->courseOptions($this->sessionId($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $input = $request->validate([

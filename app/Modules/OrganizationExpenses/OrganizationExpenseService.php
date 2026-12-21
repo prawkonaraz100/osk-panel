@@ -32,6 +32,33 @@ final class OrganizationExpenseService
     ) {}
 
     /** @return list<array<string,mixed>> */
+    public function courseOptions(string $sessionId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'courses.view');
+
+        return DB::table('course_enrollments as c')
+            ->join('students as s', function ($join): void {
+                $join->on('s.organization_id', '=', 'c.organization_id')
+                    ->on('s.id', '=', 'c.student_id');
+            })
+            ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
+            ->where('c.organization_id', $organizationId)
+            ->whereNull('c.cancelled_at')
+            ->orderByDesc('c.started_at')
+            ->orderBy('s.last_name')
+            ->orderBy('s.first_name')
+            ->limit(500)
+            ->get(['c.id', 'c.started_at', 'c.training_type', 'd.code as category_code', 's.first_name', 's.last_name'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'label' => trim((string) $row->first_name.' '.(string) $row->last_name).' · '.(string) $row->category_code.' · '.(string) $row->started_at,
+            ])->all();
+    }
+
+    /** @return list<array<string,mixed>> */
     public function list(
         string $sessionId,
         ?string $from = null,
