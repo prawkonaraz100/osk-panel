@@ -45,7 +45,7 @@ async function load() {
   error.value = ''
 
   try {
-    rows.value = (await api<Template[]>('/api/v1/crm/communication-templates')).data
+    rows.value = (await api<{ data: Template[] }>('/api/v1/crm/communication-templates')).data.data
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać szablonów.'
   } finally {
