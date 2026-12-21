@@ -929,3 +929,14 @@ changed_scope:
     ui: conditional toolbar action restores all event types and active resources, all statuses, no student restriction and empty search while preserving the selected view and OSK-local period
     acceptance_test: Chromium loads a fully filtered URL, confirms the empty state, clears all filters, verifies the previously hidden lesson returns and confirms only filter query parameters are removed
     status: IMPLEMENTED
+
+
+  - evidence: docs/524-calendar-general-event-lifecycle-ui.md + docs/50-own-calendar-event-lifecycle.md + specs/screens/calendar.yml#manual_general_event_lifecycle + resources/js/modules/CalendarTraining/CalendarGeneralEventDrawer.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: authorized operators can open manual general-event details from calendar entries, edit scheduled events with optimistic concurrency, and explicitly complete or cancel them while preserving lifecycle history and releasing shared resource claims
+    domain_data: existing calendar_events + calendar_event_lifecycle_events + calendar_resource_claims; no new persistence
+    api_use_case: existing GET/PATCH /api/v1/calendar/events/{eventId} + POST /complete and /cancel
+    permission: existing calendar.view for detail projection and existing calendar.manage.organization or canonical calendar.manage.own for mutations; no new grants or scope widening
+    ui: CalendarGeneralEventDrawer loads fresh detail and ETag, shows OSK-local time and associated resources, reuses the existing create form for versioned edits, and exposes confirmed complete/cancel actions only while scheduled
+    authority: server scope authorization, If-Match, idempotency, audit, immutable lifecycle and claim release remain authoritative; hard delete is not offered
+    acceptance_test: resources-calendar.spec.js opens a manual event from its calendar chip, edits it with If-Match, completes it, cancels a second event with a reason, and checks persisted terminal states and idempotency headers
+    status: IMPLEMENTED

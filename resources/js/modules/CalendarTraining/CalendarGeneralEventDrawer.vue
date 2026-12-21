@@ -4,7 +4,9 @@ import { ApiError, api } from '../ResourcesCore/api'
 
 type GeneralEvent = {
   id: string
+  source_kind: 'calendar_event'
   source_id: string
+  course_enrollment_id: null
   event_type: 'general_event'
   name: string | null
   starts_at: string
