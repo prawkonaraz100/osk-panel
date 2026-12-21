@@ -2996,7 +2996,7 @@ test('sales CRM CSV import previews server duplicates and creates only explicitl
   await page.getByRole('button', { name: 'Zapisz lead' }).click()
   expect((await created).status()).toBe(201)
   await page.getByRole('button', { name: 'Importuj CSV' }).click()
-  await page.locator('input[type="file"]').setInputFiles({ name: 'leady.csv', mimeType: 'text/csv', buffer: Buffer.from('first_name,last_name,phone,email,preferred_contact_channel,source_code\\nDuplikat,ImportTest,500777111,,phone,arkusz\\nNowy,Importowany,500777222,nowy@example.test,email,arkusz\\n') })
+  await page.locator('input[type="file"]').setInputFiles({ name: 'leady.csv', mimeType: 'text/csv', buffer: Buffer.from('first_name,last_name,phone,email,preferred_contact_channel,source_code\nDuplikat,ImportTest,500777111,,phone,arkusz\\nNowy,Importowany,500777222,nowy@example.test,email,arkusz\\n') })
   const dialog = page.getByRole('dialog', { name: 'Import leadów z CSV' })
   await expect(dialog).toContainText('Duplikat / podobny kontakt')
   await expect(dialog).toContainText('Preflight serwera zakończony')
