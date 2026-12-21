@@ -158,6 +158,7 @@ paths:
   /calendar/driving-lessons/series: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1series' }
   /calendar/driving-lessons/bulk-reschedule: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-reschedule' }
   /calendar/driving-lessons/bulk-assign: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-assign' }
+  /calendar/driving-lessons/bulk-cancel: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-cancel' }
   /calendar/driving-lessons/bulk-complete: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-complete' }
   /calendar/driving-schedule-proposals/preview: { $ref: './paths/calendar-driving-schedule-proposals.yaml#/paths/~1calendar~1driving-schedule-proposals~1preview' }
   /calendar/driving-schedule-proposals/accept: { $ref: './paths/calendar-driving-schedule-proposals.yaml#/paths/~1calendar~1driving-schedule-proposals~1accept' }
