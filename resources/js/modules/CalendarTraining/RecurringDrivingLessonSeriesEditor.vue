@@ -26,6 +26,10 @@ const loadingCourses = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+type SeriesPreflight = { date: string; available: boolean; blocked: boolean; conflicts: Array<{ resource: string; starts_at: string; ends_at: string }>; document_checks: { blocked: boolean; blockers: Array<{ message: string }>; warnings: Array<{ message: string }> } }
+const previewRows = ref<SeriesPreflight[]>([])
+const previewBusy = ref(false)
+const previewSignature = ref('')
 const activeCourses = computed(() => courses.value.filter(course => !course.cancelled_at))
 watch(() => props.organizationTimezone, timezone => {
   date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date())
