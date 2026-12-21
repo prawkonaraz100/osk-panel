@@ -6893,8 +6893,9 @@ test('calendar bulk reschedule panel closes on Escape and restores its trigger',
   await trigger.focus()
   await trigger.click()
 
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByTestId('bulk-driving-lesson-reschedule')
   await expect(dialog).toBeVisible()
+  await expect(dialog.locator('input[type="number"]')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
