@@ -53,9 +53,21 @@ async function redactNote(note: Note): Promise<void> {
   } catch (error) { noteError.value = error instanceof Error ? error.message : 'Nie udało się zanonimizować notatki.' }
   finally { redacting.value = null }
 }
-async function uploadFile(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
+function openFilePicker(): void {
+  if (uploadBusy.value) return
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'application/pdf,image/jpeg,image/png,image/webp'
+  input.addEventListener('change', () => {
+    const file = input.files?.[0]
+    input.remove()
+    if (file) void uploadFile(file)
+  }, { once: true })
+  input.addEventListener('cancel', () => input.remove(), { once: true })
+  input.click()
+}
+
+async function uploadFile(file: File): Promise<void> {
   if (!file) return
   uploadBusy.value = true; uploadMessage.value = ''; fileError.value = ''
   try {
@@ -75,7 +87,7 @@ async function uploadFile(event: Event): Promise<void> {
     uploadMessage.value = 'Załącznik został bezpiecznie dodany.'
     await loadAttachments()
   } catch (error) { fileError.value = error instanceof Error ? error.message : 'Nie udało się dodać załącznika.' }
-  finally { uploadBusy.value = false; input.value = '' }
+  finally { uploadBusy.value = false }
 }
 async function downloadFile(file: Attachment): Promise<void> {
   fileError.value = ''
@@ -238,15 +250,14 @@ onMounted(() => { void loadNotes(); void loadAttachments() })
           </button>
         </li>
       </ul>
-      <label v-if="canWriteFiles">
+      <button
+        v-if="canWriteFiles"
+        type="button"
+        :disabled="uploadBusy"
+        @click="openFilePicker"
+      >
         Dodaj plik (PDF, JPEG, PNG, WebP; do 15 MB)
-        <input
-          type="file"
-          accept="application/pdf,image/jpeg,image/png,image/webp"
-          :disabled="uploadBusy"
-          @change="uploadFile"
-        >
-      </label>
+      </button>
       <p
         v-if="uploadBusy"
         role="status"
