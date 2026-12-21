@@ -38,6 +38,7 @@ final class CrmRecordNotesController
             ['entity_type' => $entityType, 'record_id' => $recordId, 'body' => $input['body']],
             function () use ($sessionId, $entityType, $recordId, $input, $request): array {
                 $body = $this->records->addNote($sessionId, $entityType, $recordId, $input['body'], $this->requestId($request));
+
                 return ['status' => 201, 'resource_type' => 'crm_record_note', 'resource_id' => (string) $body['id'], 'body' => $body];
             },
         );
@@ -59,6 +60,7 @@ final class CrmRecordNotesController
             ['entity_type' => $entityType, 'record_id' => $recordId, 'note_id' => $noteId, 'reason' => $input['reason']],
             function () use ($sessionId, $entityType, $recordId, $noteId, $input, $request): array {
                 $body = $this->records->redactNote($sessionId, $entityType, $recordId, $noteId, $input['reason'], $this->requestId($request));
+
                 return ['status' => 200, 'resource_type' => 'crm_record_note', 'resource_id' => $noteId, 'body' => $body];
             },
         );
@@ -76,7 +78,9 @@ final class CrmRecordNotesController
     {
         $file = $this->records->download($this->sessionId($request), $entityType, $recordId, $attachmentId);
         return response()->streamDownload(
-            static function () use ($file): void { echo $file['bytes']; },
+            static function () use ($file): void {
+                echo $file['bytes'];
+            },
             $file['filename'],
             ['Content-Type' => $file['mime'], 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'],
         );
@@ -93,6 +97,7 @@ final class CrmRecordNotesController
             ['entity_type' => $entityType, 'record_id' => $recordId, 'attachment_id' => $attachmentId],
             function () use ($sessionId, $entityType, $recordId, $attachmentId, $request): array {
                 $body = $this->records->deleteAttachment($sessionId, $entityType, $recordId, $attachmentId, $this->requestId($request));
+
                 return ['status' => 200, 'resource_type' => 'crm_record_attachment', 'resource_id' => $attachmentId, 'body' => $body];
             },
         );
@@ -106,6 +111,7 @@ final class CrmRecordNotesController
         if (! is_string($id) || $id === '') {
             throw new AuthenticationException('Authenticated application session required.');
         }
+
         return $id;
     }
 
@@ -115,6 +121,7 @@ final class CrmRecordNotesController
         if ($key === '' || ! Str::isUuid($key)) {
             throw ValidationException::withMessages(['Idempotency-Key' => ['A UUID Idempotency-Key header is required.']]);
         }
+
         return $key;
     }
 
