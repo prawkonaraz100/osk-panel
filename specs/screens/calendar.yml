@@ -138,7 +138,7 @@ calendar_navigation:
     availability_overlay:
       source: existing_tenant_scoped_GET_availability_slots
       query: active_OSK_local_week_from_to
-      projection: status_available_slots_with_vehicle_id_only
+      projection: status_available_slots_with_vehicle_id_and_location_filter
       grouping: vehicle_and_OSK_local_start_date
       display: published_window_local_start_and_end
       privacy: never_render_booked_student_or_training_session_identifiers
