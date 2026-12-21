@@ -94,6 +94,19 @@ final class OrganizationExpenseSchemaTest extends TestCase
             ], (string) Str::uuid7());
             $this->assertSame(24500, $created['amount']['amount_minor']);
             $this->assertCount(1, $service->list($owner['session_id']));
+            $this->assertNull($created['course_enrollment_id']);
+            try {
+                $service->create($owner['session_id'], [
+                    'category' => 'fuel',
+                    'description' => 'Kurs z innej organizacji',
+                    'amount_minor' => 1000,
+                    'incurred_on' => '2026-12-10',
+                    'course_enrollment_id' => (string) Str::uuid7(),
+                ], (string) Str::uuid7());
+                $this->fail('A course outside the active organization must not be attributable.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame('VALIDATION_FAILED', $exception->machineCode);
+            }
 
             $viewer = FoundationSchema::actor();
             FoundationSchema::grant($viewer['membership_id'], 'organization_expenses.view', ['organization']);
@@ -107,6 +120,13 @@ final class OrganizationExpenseSchemaTest extends TestCase
                 $this->fail('Viewing expenses must not grant permission to create them.');
             } catch (AuthorizationException) {
                 $this->assertCount(1, $service->list($owner['session_id']));
+            }
+
+            try {
+                $service->courseOptions($viewer['session_id']);
+                $this->fail('Course options require the independent courses.view permission.');
+            } catch (AuthorizationException) {
+                $this->assertTrue(true);
             }
 
             $foreign = FoundationSchema::actor();

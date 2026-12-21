@@ -333,6 +333,8 @@ function messageFor(caught: unknown, fallback: string): string {
                 {{ expense.description }}
                 <small v-if="expense.course_enrollment_id">Kurs: {{ courseOptions.find(course => course.id === expense.course_enrollment_id)?.label ?? expense.course_enrollment_id }}</small>
                 <small v-else>Koszt wspólny</small>
+                <small v-if="expense.course_enrollment_id">Kurs: {{ courseOptions.find(course => course.id === expense.course_enrollment_id)?.label ?? expense.course_enrollment_id }}</small>
+                <small v-else>Koszt wspólny</small>
               </td>
               <td>
                 <strong>
@@ -440,6 +442,15 @@ function messageFor(caught: unknown, fallback: string): string {
                 autocomplete="off"
                 placeholder="UUID konkretnego kursu; puste = koszt wspólny"
               >
+            </label>
+            <label>
+              Przypisanie do kursu
+              <select v-model="form.course_enrollment_id">
+                <option value="">Koszt wspólny / ogólny — bez przypisania</option>
+                <option v-for="course in courseOptions" :key="course.id" :value="course.id">
+                  {{ course.label }}
+                </option>
+              </select>
             </label>
             <label>
               Data poniesienia wydatku *

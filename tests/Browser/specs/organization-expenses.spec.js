@@ -48,6 +48,8 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   await dialog.getByLabel('Kategoria *').selectOption('fuel')
   await dialog.getByLabel('Opis *').fill('Tankowanie auta szkoleniowego')
   await dialog.getByLabel('Kwota w złotych').fill('1 250,50')
+  await expect(dialog.getByLabel('Przypisanie do kursu')).toHaveValue('')
+  await expect(dialog.getByLabel('Przypisanie do kursu').locator('option').first()).toContainText('Koszt wspólny / ogólny')
   await dialog.getByLabel('Data poniesienia wydatku *').fill('2026-12-10')
   const create = responseFor(page, '/api/v1/organization-expenses', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz wydatek' }).click()
@@ -64,6 +66,7 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   expect(expense).toMatchObject({
     id: expect.any(String),
     category: 'fuel',
+    course_enrollment_id: null,
     description: 'Tankowanie auta szkoleniowego',
     amount: { amount_minor: 125050, currency: 'PLN' },
     incurred_on: '2026-12-10',

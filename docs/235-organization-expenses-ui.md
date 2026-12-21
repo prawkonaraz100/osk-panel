@@ -39,3 +39,6 @@ This increment does not implement editing or hard deletion, attachments/receipts
 - `course_enrollment_id` jest nullable. Brak wartości oznacza koszt wspólny; system nie alokuje go do kursów.
 - Lista kursów i przypisanie są ograniczone do aktywnej organizacji oraz wymagają osobnych uprawnień `organization_expenses.view` i `courses.view`.
 - Przypisanie jest zapisywane jako niezmienny atrybut wydatku i objęte zdarzeniem audytowym utworzenia. Korekta wpisu odbywa się przez audytowane anulowanie, nie przez cichą edycję.
+
+- Test browserowy potwierdza, że koszt wspólny jest domyślną, jawną opcją formularza; brak wybranego kursu zapisuje `course_enrollment_id = null`.
+- Raport kursowy pokazuje tylko wydatki bezpośrednio przypisane do wskazanego kursu. Koszty wspólne są prezentowane obok jako odrębna suma OSK i nie są doliczane do kursu.
