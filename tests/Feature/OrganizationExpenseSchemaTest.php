@@ -253,7 +253,7 @@ final class OrganizationExpenseSchemaTest extends TestCase
                 FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
             }
             $foreignStudent = app(StudentService::class)->create($foreign['session_id'], [
-                'first_name' => 'Piotr', 'last_name' => 'Obcy', 'pesel' => '02070803629', 'no_pesel' => false,
+                'first_name' => 'Piotr', 'last_name' => 'Obcy', 'pesel' => '44051401458', 'no_pesel' => false,
             ], (string) Str::uuid7());
             $foreignInstructor = app(StaffService::class)->create($foreign['session_id'], [
                 'email' => 'foreign-course.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
