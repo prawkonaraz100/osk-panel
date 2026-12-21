@@ -102,7 +102,7 @@ type LocationResource = {
 }
 
 type FormalLessonCalendarItem = CalendarItem & { event_type: 'driving_lesson'; source_kind: 'training_session' }
-type VehicleAvailabilitySlot = { id: string; vehicle_id: string; starts_at: string; ends_at: string }
+type VehicleAvailabilitySlot = { id: string; vehicle_id: string; location_id: string | null; starts_at: string; ends_at: string }
 type AvailabilitySlotResponse = VehicleAvailabilitySlot & { status: string }
 
 type Paginated<T> = {
@@ -515,7 +515,11 @@ const studentMap = computed(() => new Map(students.value.map((item) => [item.id,
 
 const period = computed(() => periodRange(cursor.value, view.value))
 function vehicleAvailabilityForVehicle(vehicleId: string): VehicleAvailabilitySlot[] {
-  return vehicleAvailabilitySlots.value.filter(slot => slot.vehicle_id === vehicleId)
+  const totalLocations = activeLocations.value.length
+  return vehicleAvailabilitySlots.value.filter(slot => slot.vehicle_id === vehicleId
+    && (!referencesLoaded.value || totalLocations === 0 || selectedLocations.value.length === totalLocations
+      || (selectedLocations.value.length === 0 ? slot.location_id === null
+        : slot.location_id !== null && selectedLocations.value.includes(slot.location_id))))
 }
 function vehicleAvailabilityForDay(vehicleId: string, dayKey: string): VehicleAvailabilitySlot[] {
   return vehicleAvailabilitySlots.value.filter(slot => slot.vehicle_id === vehicleId
@@ -1081,7 +1085,7 @@ async function loadVehicleAvailability(): Promise<void> {
     if (sequence !== vehicleAvailabilitySequence) return
     vehicleAvailabilitySlots.value = result.data
       .filter(slot => slot.status === 'available' && typeof slot.vehicle_id === 'string')
-      .map(slot => ({ id: slot.id, vehicle_id: slot.vehicle_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+      .map(slot => ({ id: slot.id, vehicle_id: slot.vehicle_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
   } catch {
     if (sequence !== vehicleAvailabilitySequence) return
     vehicleAvailabilitySlots.value = []
