@@ -505,7 +505,7 @@ final class SalesLeadPrivacyService
                 ]);
                 $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
                     'crm.note.redacted', 'crm_record_note', (string) $note->id, $requestId,
-                    ['state' => 'active', 'body_present' => true], ['state' => 'redacted', 'body_present' => false]);
+                    ['state' => 'active', 'fields' => ['body']], ['state' => 'redacted', 'fields' => ['body', 'redacted_at', 'redacted_by_membership_id']]);
             }
 
             $attachments = DB::table('crm_record_attachments as a')->join('file_assets as f', function ($join): void {
@@ -534,7 +534,7 @@ final class SalesLeadPrivacyService
                 ]);
                 $this->auditOutbox->recordOrganizationEvent($actor['organization_id'], $actor['id'], $actor['user_id'],
                     'crm.attachment.deleted', 'crm_record_attachment', (string) $attachment->id, $requestId,
-                    ['state' => 'ready'], ['state' => 'deleted', 'reason' => 'lead_anonymization']);
+                    ['state' => 'ready'], ['state' => 'deleted', 'fields' => ['deleted_at', 'deleted_by_membership_id']]);
             }
 
             DB::table('sales_leads')->where('organization_id', $actor['organization_id'])->where('id', $leadId)->update([
