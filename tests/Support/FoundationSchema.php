@@ -534,7 +534,15 @@ final class FoundationSchema
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
+        $crmEvidenceTables = ['crm_record_attachment_events', 'crm_record_attachments', 'crm_record_note_events', 'crm_record_notes'];
+        if (count(array_filter($crmEvidenceTables, static fn (string $table): bool => Schema::hasTable($table))) === count($crmEvidenceTables)) {
+            DB::statement('TRUNCATE TABLE crm_record_attachment_events, crm_record_attachments, crm_record_note_events, crm_record_notes');
+        }
+
         foreach (self::TABLES as $table) {
+            if (in_array($table, $crmEvidenceTables, true)) {
+                continue;
+            }
             if (! Schema::hasTable($table)) {
                 continue;
             }
