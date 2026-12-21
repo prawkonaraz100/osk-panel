@@ -228,18 +228,21 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 }
 
 async function dragLessonToDay(source, targetDay) {
-  // Bring the drop target into the viewport before pressing the source.
-  // Scrolling it after mouse-down can move the source out from under the pointer
-  // and cancel Chromium's native drag sequence.
-  await targetDay.scrollIntoViewIfNeeded()
+  // Put the source and drop target in a stable viewport position before the
+  // native drag starts. Minimal scrollIntoViewIfNeeded can leave the target
+  // within a few pixels of the viewport edge; Playwright then re-scrolls it
+  // during drag and Chromium cancels the drop.
+  await source.scrollIntoViewIfNeeded()
+  await targetDay.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
+  expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
-  // The day header contains an interactive quick-add button. Drop in the
-  // lower, empty part of the day instead of its center, with intermediate
-  // pointer moves so Chromium performs the native HTML drag sequence.
+  // Drop below the day header's quick-add button, but away from the viewport
+  // edge so the target remains stable throughout Chromium's native drag.
   await source.dragTo(targetDay, {
     sourcePosition: { x: 12, y: 12 },
-    targetPosition: { x: targetBounds.width / 2, y: targetBounds.height - 12 },
+    targetPosition: { x: targetBounds.width / 2, y: Math.max(20, targetBounds.height * 0.65) },
     steps: 8,
   })
 }
