@@ -466,6 +466,17 @@ changed_scope:
     acceptance_test: CalendarBulkRescheduleTest verifies distinct instructor/vehicle assignments per lesson, idempotency and stale-version rollback; resources-calendar.spec.js assigns per-row resources in Chromium
     status: IMPLEMENTED
 
+  - evidence: docs/518-calendar-bulk-driving-lesson-cancellation.md + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-cancel
+    requirement: office operators can explicitly cancel 2-20 planned formal practical lessons in one all-or-nothing operation with one required reason recorded for every lesson
+    domain_data: existing training_sessions + course_enrollments + calendar_resource_claims + existing lifecycle/audit records; no new schema
+    api_use_case: calendar.driving_lessons.bulk_cancel
+    permission: existing training_sessions.cancel checked independently for every selected lesson; no new grants
+    ui: resources/js/modules/CalendarTraining/BulkDrivingLessonCancelPanel.vue integrated into CalendarWorkspace.vue; operator explicitly selects lessons, enters a shared reason and confirms before the write
+    transaction: sorted course/session locks, optimistic version validation for every lesson before writes, canonical cancellation lifecycle, resource-claim release, idempotency; any stale/invalid/credited lesson rolls back the complete batch
+    notifications: no schedule-notification projection, SMS, e-mail, push or automatic waitlist offer
+    acceptance_test: Tests\\Feature\\CalendarBulkCancelTest atomic success/stale rollback/idempotent replay + tests/Browser/specs/resources-calendar.spec.js office atomically cancels selected planned driving lessons
+    status: IMPLEMENTED
+
   - evidence: docs/285-calendar-mobile-instructor-day-agenda.md
     requirement: on mobile widths, office staff can operate a single instructor's day agenda with touch-sized day navigation, daily workload summary, lesson details and planned-lesson editing while desktop retains the multi-instructor weekly board
     domain_data: existing authorized calendar event projections and existing instructor resource projections; no new persistence
