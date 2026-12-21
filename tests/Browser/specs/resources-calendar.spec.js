@@ -3695,10 +3695,20 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   const target = day.getByRole('button', { name: 'Dodaj wpis od 12:00' })
 
   await expect(source).toHaveAttribute('draggable', 'true')
-  // Scroll the destination before mouse-down. Scrolling a nested timeline
-  // after the native drag starts can move the source and cancel Chromium DnD.
-  await target.scrollIntoViewIfNeeded()
-  await source.dragTo(target, { steps: 8 })
+  // Stabilize both ends of the native drag in the nested timeline. Scrolling
+  // the source after the destination has been positioned can move the slot
+  // during Chromium's drag gesture and cancel the drop.
+  await source.scrollIntoViewIfNeeded()
+  await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const sourceBounds = await source.boundingBox()
+  const targetBounds = await target.boundingBox()
+  expect(sourceBounds).not.toBeNull()
+  expect(targetBounds).not.toBeNull()
+  await source.dragTo(target, {
+    sourcePosition: { x: 12, y: 12 },
+    targetPosition: { x: targetBounds.width / 2, y: Math.max(20, targetBounds.height / 2) },
+    steps: 8,
+  })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
