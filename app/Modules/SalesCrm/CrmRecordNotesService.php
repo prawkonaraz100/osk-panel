@@ -20,6 +20,12 @@ final class CrmRecordNotesService
         private readonly AtomicAuditOutbox $audit,
     ) {}
 
+    /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
+    public function authorizeMutation(string $sessionId, string $type, string $recordId, string $area): array
+    {
+        return $this->authorize($sessionId, $type, $recordId, true, $area);
+    }
+
     /** @return array{data:list<array<string,mixed>>} */
     public function notes(string $sessionId, string $type, string $recordId): array
     {
