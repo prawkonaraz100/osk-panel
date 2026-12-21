@@ -4,7 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 
 type MonthlyRow = { month: string; received_minor: number; expenses_minor: number; net_cash_flow_minor: number }
 type CategoryRow = { category: string; amount_minor: number; entries: number }
-type CourseExpenseRow = { course_enrollment_id: string; amount_minor: number; entries: number }
+type CourseExpenseRow = { course_enrollment_id: string; course_label: string; amount_minor: number; entries: number }
 type CourseOption = { id: string; label: string }
 type CourseExpenseReport = { course: { id: string; started_at: string }; period: { from: string; to: string; timezone: 'Europe/Warsaw' }; currency: 'PLN'; direct_expenses: { amount_minor: number; entries: number }; shared_expenses: { amount_minor: number; entries: number }; allocation: 'forbidden'; definitions: { direct_expenses: string; shared_expenses: string } }
 type Report = {
@@ -438,7 +438,7 @@ function exportCsv(): void {
               class="category-row"
             >
               <div class="category-label">
-                <strong>Kurs {{ row.course_enrollment_id }}</strong>
+                <strong>{{ row.course_label }}</strong>
                 <span>{{ row.entries }} wpisów</span>
                 <b>{{ money(row.amount_minor) }}</b>
               </div>

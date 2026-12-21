@@ -24,7 +24,7 @@ Paliwo, Serwis pojazdów, Wynagrodzenia, Leasing, Ubezpieczenia, Czynsz i media,
 
 ## Deliberate boundaries
 
-This increment does not implement editing or hard deletion, attachments/receipts, supplier/invoice/VAT data, exports, a cancelled-record history view, accounting reports or profit-and-loss calculations. Student receivables/payments and platform purchase history remain separate financial contexts. Reports comparing income and expenses are a later increment and must define their accounting semantics before presentation as profit/loss.
+This increment does not implement editing or hard deletion, attachments/receipts, supplier/invoice/VAT data, exports, a cancelled-record history view, formal accounting statements or profit-and-loss calculations. Student receivables/payments and platform purchase history remain separate financial contexts. Reports comparing income and expenses are a later increment and must define their accounting semantics before presentation as profit/loss.
 
 ## Validation
 

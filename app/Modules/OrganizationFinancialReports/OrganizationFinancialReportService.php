@@ -104,13 +104,24 @@ final class OrganizationFinancialReportService
             'entries' => (int) (clone $unassignedExpenses)->count(),
         ];
         $expensesByCourse = (clone $expenses)
-            ->whereNotNull('course_enrollment_id')
-            ->selectRaw('course_enrollment_id, SUM(amount_minor) AS amount_minor, COUNT(*) AS entries')
-            ->groupBy('course_enrollment_id')
-            ->orderBy('course_enrollment_id')
+            ->whereNotNull('organization_expenses.course_enrollment_id')
+            ->join('course_enrollments as ce', function ($join): void {
+                $join->on('ce.organization_id', '=', 'organization_expenses.organization_id')
+                    ->on('ce.id', '=', 'organization_expenses.course_enrollment_id');
+            })
+            ->join('students as s', function ($join): void {
+                $join->on('s.organization_id', '=', 'ce.organization_id')
+                    ->on('s.id', '=', 'ce.student_id');
+            })
+            ->join('driving_categories as dc', 'dc.id', '=', 'ce.driving_category_id')
+            ->selectRaw('organization_expenses.course_enrollment_id, s.first_name, s.last_name, dc.code AS category_code, SUM(organization_expenses.amount_minor) AS amount_minor, COUNT(*) AS entries')
+            ->groupBy('organization_expenses.course_enrollment_id', 's.first_name', 's.last_name', 'dc.code')
+            ->orderBy('s.last_name')
+            ->orderBy('s.first_name')
             ->get()
             ->map(static fn (object $row): array => [
                 'course_enrollment_id' => (string) $row->course_enrollment_id,
+                'course_label' => trim((string) $row->first_name.' '.(string) $row->last_name).' · '.(string) $row->category_code,
                 'amount_minor' => (int) $row->amount_minor,
                 'entries' => (int) $row->entries,
             ])->all();
