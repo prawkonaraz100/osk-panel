@@ -26,6 +26,7 @@ const lessons = computed(() => props.events
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
 const selected = computed(() => lessons.value.filter(item => selectedIds.value.includes(item.source_id)))
 const validReason = computed(() => reason.value.trim().length > 0 && reason.value.trim().length <= 1000)
+
 function toggle(id: string, checked: boolean): void {
   if (checked && !selectedIds.value.includes(id) && selectedIds.value.length < 20) {
     selectedIds.value = [...selectedIds.value, id]
@@ -33,6 +34,7 @@ function toggle(id: string, checked: boolean): void {
     selectedIds.value = selectedIds.value.filter(value => value !== id)
   }
 }
+
 async function cancelSelected(): Promise<void> {
   if (busy.value || selected.value.length < 2 || selected.value.length > 20 || !validReason.value) return
   const prompt = 'Anulować ' + selected.value.length + ' zaplanowane jazdy? Zasoby zostaną zwolnione, a każda anulacja będzie zapisana w historii. Operacja jest atomowa — konflikt lub nieaktualna wersja przerwie całość.'
@@ -66,24 +68,55 @@ async function cancelSelected(): Promise<void> {
 </script>
 
 <template>
-  <section class="bulk-cancel-backdrop" role="presentation" data-testid="bulk-cancel-backdrop">
-    <div class="bulk-cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="bulk-cancel-title" data-testid="bulk-driving-lesson-cancel">
+  <section
+    class="bulk-cancel-backdrop"
+    role="presentation"
+    data-testid="bulk-cancel-backdrop"
+  >
+    <div
+      class="bulk-cancel-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bulk-cancel-title"
+      data-testid="bulk-driving-lesson-cancel"
+    >
       <header>
         <div>
-          <h2 id="bulk-cancel-title">Zbiorcze anulowanie jazd</h2>
-          <p>Wybierz 2–20 zaplanowanych jazd z aktualnie załadowanego okresu. Strefa OSK: {{ organizationTimezone }}.</p>
+          <h2 id="bulk-cancel-title">
+            Zbiorcze anulowanie jazd
+          </h2>
+          <p>
+            Wybierz 2–20 zaplanowanych jazd z aktualnie załadowanego okresu. Strefa OSK: {{ organizationTimezone }}.
+          </p>
         </div>
-        <button type="button" :disabled="busy" @click="emit('close')">Zamknij</button>
+        <button
+          type="button"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Zamknij
+        </button>
       </header>
       <label class="bulk-cancel-reason">
         Wspólny powód anulowania (zapisany w historii każdej jazdy)
-        <textarea v-model="reason" rows="3" maxlength="1000" required :disabled="busy" data-testid="bulk-cancel-reason" />
+        <textarea
+          v-model="reason"
+          rows="3"
+          maxlength="1000"
+          required
+          :disabled="busy"
+          data-testid="bulk-cancel-reason"
+        />
       </label>
       <p class="bulk-cancel-help">
         Anulowanie wymaga uprawnienia training_sessions.cancel. Każda jazda musi być nadal zaplanowana i mieć aktualną wersję. Operacja zwalnia zajęte zasoby i zapisuje osobny wpis audytowy dla każdej jazdy. Nie wysyła SMS, e-maili ani powiadomień push.
       </p>
       <div class="bulk-cancel-list">
-        <label v-for="lesson in lessons" :key="lesson.source_id" class="bulk-cancel-row">
+        <label
+          v-for="lesson in lessons"
+          :key="lesson.source_id"
+          class="bulk-cancel-row"
+        >
           <input
             type="checkbox"
             :checked="selectedIds.includes(lesson.source_id)"
@@ -92,17 +125,45 @@ async function cancelSelected(): Promise<void> {
           >
           <span>
             <strong>{{ lesson.name || 'Jazda praktyczna' }}</strong>
-            <small>{{ localMinute(lesson.starts_at, organizationTimezone) }}–{{ localMinute(lesson.ends_at, organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Bez kursanta' }}</small>
+            <small>
+              {{ localMinute(lesson.starts_at, organizationTimezone) }}–{{ localMinute(lesson.ends_at, organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Bez kursanta' }}
+            </small>
           </span>
         </label>
-        <p v-if="lessons.length === 0">W aktualnie załadowanym okresie nie ma zaplanowanych jazd do anulowania.</p>
+        <p v-if="lessons.length === 0">
+          W aktualnie załadowanym okresie nie ma zaplanowanych jazd do anulowania.
+        </p>
       </div>
-      <p v-if="error" role="alert" class="bulk-cancel-error">{{ error }}</p>
-      <p v-if="notice" role="status" class="bulk-cancel-notice">{{ notice }}</p>
+      <p
+        v-if="error"
+        role="alert"
+        class="bulk-cancel-error"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="notice"
+        role="status"
+        class="bulk-cancel-notice"
+      >
+        {{ notice }}
+      </p>
       <footer>
         <span>{{ selected.length }} / 20 zaznaczonych</span>
-        <button type="button" :disabled="busy" @click="emit('close')">Anuluj</button>
-        <button class="button danger" type="button" data-testid="confirm-bulk-cancel" :disabled="busy || selected.length < 2 || selected.length > 20 || !validReason" @click="cancelSelected">
+        <button
+          type="button"
+          :disabled="busy"
+          @click="emit('close')"
+        >
+          Anuluj
+        </button>
+        <button
+          class="button danger"
+          type="button"
+          data-testid="confirm-bulk-cancel"
+          :disabled="busy || selected.length < 2 || selected.length > 20 || !validReason"
+          @click="cancelSelected"
+        >
           {{ busy ? 'Anulowanie…' : 'Anuluj zaznaczone jazdy' }}
         </button>
       </footer>
