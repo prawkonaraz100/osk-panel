@@ -396,7 +396,7 @@ test('dashboard demo regression: form events and formal lesson on the third at 1
   expect(calendarResponse.status()).toBe(200)
   expect(projection(await calendarResponse.json())).toEqual(ids)
   await expect(page.locator('.calendar-chip').filter({ hasText: general.name })).toHaveCount(1)
-  await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toHaveCount(1)
+  await expect(page.locator('.agenda-item').filter({ hasText: lesson.name })).toHaveCount(1)
   await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toContainText('16:00–17:00')
   console.log('DASHBOARD_DEMO calendar-reload ' + day + ' ' + JSON.stringify(ids))
 
@@ -728,7 +728,7 @@ test('calendar can restore every filter to defaults without changing its date or
   await page.goto(filteredUrl)
   await expect(page.getByTestId('calendar-empty-state')).toBeVisible()
   await expect(page.getByTestId('calendar-clear-filters')).toBeVisible()
-  await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toHaveCount(0)
+  await expect(page.locator('.agenda-item').filter({ hasText: lesson.name })).toHaveCount(0)
 
   await page.getByTestId('calendar-clear-filters').click()
 
@@ -6400,18 +6400,29 @@ test('completed lesson offers a conflict-checked next slot and opens the existin
 
 
 test('cancelled future lesson offers FIFO waitlist candidates and opens the existing editor without saving', async ({ page }) => {
-  // Keep the calendar's initial visible month aligned with the real server date,
-  // while scheduling the cancelled lesson one day ahead of the server clock.
-  const fixture = await calendarFixture(page, 'calendar-cancelled-slot-waitlist', false, '2026-12-20T08:00:00+01:00')
-  fixture.day = '2026-12-21'
+  // The browser clock is fixed to the current OSK-local day, while the
+  // cancelled lesson is scheduled for tomorrow so it remains future-dated
+  // for the real server clock throughout the test.
+  const oskToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date())
+  const [year, month, day] = oskToday.split('-').map(Number)
+  const tomorrowDate = new Date(Date.UTC(year, month - 1, day + 1, 12))
+  const targetDay = [
+    tomorrowDate.getUTCFullYear(),
+    String(tomorrowDate.getUTCMonth() + 1).padStart(2, '0'),
+    String(tomorrowDate.getUTCDate()).padStart(2, '0'),
+  ].join('-')
+  const fixture = await calendarFixture(page, 'calendar-cancelled-slot-waitlist', false, `${oskToday}T08:00:00Z`)
+  fixture.day = targetDay
   const lesson = await createLesson(page, fixture, 'Jazda zwolniona dla kolejki', '10:00')
   await dashboardMutation(page, '/api/v1/training-sessions/' + lesson.source_id + '/cancel', {
     reason: 'Kursant odwołał jazdę',
   })
   const entry = await dashboardMutation(page, '/api/v1/calendar/waitlist', {
     student_id: fixture.studentId,
-    preferred_from: '2026-12-21T09:00:00+01:00',
-    preferred_until: '2026-12-21T12:00:00+01:00',
+    preferred_from: targetDay + 'T09:00:00+01:00',
+    preferred_until: targetDay + 'T12:00:00+01:00',
   })
   await page.reload()
   const chip = page.locator('.calendar-chip').filter({ hasText: 'Jazda zwolniona dla kolejki' })
@@ -6436,7 +6447,7 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
   await expect(editor.getByLabel('Kursant (opcjonalnie)')).toHaveValue(fixture.studentId)
   await expect(editor.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
   await expect(editor.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
-  await expect(editor.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-12-21')
+  await expect(editor.getByLabel('Data rozpoczęcia *')).toHaveValue(targetDay)
   await expect(editor.getByLabel('Godzina *')).toHaveValue('10:00')
   await expect(editor.getByText('Sprawdź dane i konflikty w edytorze. Zapis nastąpi dopiero po ręcznym potwierdzeniu.')).toBeVisible()
   await expect(editor.getByRole('button', { name: 'Zapisz', exact: true })).toBeVisible()
