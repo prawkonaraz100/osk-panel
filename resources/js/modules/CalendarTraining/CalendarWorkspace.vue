@@ -522,8 +522,8 @@ function vehicleAvailabilityForVehicle(vehicleId: string): VehicleAvailabilitySl
         : slot.location_id !== null && selectedLocations.value.includes(slot.location_id))))
 }
 function vehicleAvailabilityForDay(vehicleId: string, dayKey: string): VehicleAvailabilitySlot[] {
-  return vehicleAvailabilitySlots.value.filter(slot => slot.vehicle_id === vehicleId
-    && dateKeyInTimeZone(new Date(slot.starts_at), organizationTimezone.value) === dayKey)
+  return vehicleAvailabilityForVehicle(vehicleId)
+    .filter(slot => dateKeyInTimeZone(new Date(slot.starts_at), organizationTimezone.value) === dayKey)
 }
 function vehicleAvailabilityTimeRange(slot: VehicleAvailabilitySlot): string {
   const formatter = new Intl.DateTimeFormat('pl-PL', {
