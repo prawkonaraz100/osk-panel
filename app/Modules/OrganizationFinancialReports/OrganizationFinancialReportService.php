@@ -4,6 +4,7 @@ namespace App\Modules\OrganizationFinancialReports;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
 use DateTimeImmutable;
+use InvalidArgumentException;
 use Illuminate\Support\Facades\DB;
 
 final class OrganizationFinancialReportService
