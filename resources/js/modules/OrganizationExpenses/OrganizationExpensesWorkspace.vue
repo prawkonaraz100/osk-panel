@@ -4,7 +4,7 @@ import { ApiError, api } from '../ResourcesCore/api'
 
 type ExpenseCategory = 'fuel' | 'vehicle_service' | 'payroll' | 'leasing' | 'insurance' | 'rent' | 'marketing' | 'other'
 type Expense = { id: string; category: ExpenseCategory; description: string; amount: { amount_minor: number; currency: 'PLN' }; incurred_on: string; created_at: string }
-type ExpenseForm = { category: ExpenseCategory; description: string; amount: string; incurred_on: string }
+type ExpenseForm = { category: ExpenseCategory; description: string; amount: string; incurred_on: string; course_enrollment_id: string }
 const categories: { value: ExpenseCategory; label: string }[] = [
   { value: 'fuel', label: 'Paliwo' }, { value: 'vehicle_service', label: 'Serwis pojazdów' },
   { value: 'payroll', label: 'Wynagrodzenia' }, { value: 'leasing', label: 'Leasing' },
@@ -23,7 +23,7 @@ const filteredExpenses = computed(() => {
 const totalMinor = computed(() => filteredExpenses.value.reduce((sum, item) => sum + item.amount.amount_minor, 0))
 onMounted(() => { void load() })
 function emptyForm(): ExpenseForm {
-  return { category: 'other', description: '', amount: '', incurred_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Warsaw' }) }
+  return { category: 'other', description: '', amount: '', incurred_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Warsaw' }), course_enrollment_id: '' }
 }
 async function load(): Promise<void> {
   loading.value = true; error.value = ''
@@ -60,6 +60,7 @@ async function createExpense(): Promise<void> {
   try {
     await api<Expense>('/api/v1/organization-expenses', { method: 'POST', idempotent: true, body: JSON.stringify({
       category: form.value.category, description, amount_minor: amountMinor, incurred_on: form.value.incurred_on,
+      ...(form.value.course_enrollment_id.trim() ? { course_enrollment_id: form.value.course_enrollment_id.trim() } : {}),
     }) })
     formOpen.value = false; notice.value = 'Wydatek został zapisany.'; await load()
   } catch (caught: unknown) { formError.value = messageFor(caught, 'Nie udało się zapisać wydatku.') }
@@ -143,7 +144,7 @@ function messageFor(caught: unknown, fallback: string): string {
             Wydatki OSK
           </h1>
           <p class="expense-intro">
-            Ewidencja kosztów ponoszonych przez szkołę jazdy. Wpisy są przypisane do tej organizacji i prowadzone w PLN.
+            Ewidencja kosztów ponoszonych przez szkołę jazdy. Możesz przypisać wydatek bezpośrednio do jednego kursu; puste pole oznacza koszt wspólny bez alokacji. Wpisy są prowadzone w PLN.
           </p>
         </div>
         <button
@@ -423,6 +424,15 @@ function messageFor(caught: unknown, fallback: string): string {
                   PLN
                 </span>
               </div>
+            </label>
+            <label>
+              ID kursu (opcjonalnie)
+              <input
+                v-model="form.course_enrollment_id"
+                inputmode="text"
+                autocomplete="off"
+                placeholder="UUID konkretnego kursu; puste = koszt wspólny"
+              >
             </label>
             <label>
               Data poniesienia wydatku *

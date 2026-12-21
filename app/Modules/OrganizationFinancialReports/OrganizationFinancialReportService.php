@@ -45,6 +45,23 @@ final class OrganizationFinancialReportService
 
         $spent = (int) (clone $expenses)->sum('amount_minor');
 
+        $unassignedExpenses = (clone $expenses)->whereNull('course_enrollment_id');
+        $unassignedExpenseSummary = [
+            'amount_minor' => (int) (clone $unassignedExpenses)->sum('amount_minor'),
+            'entries' => (int) (clone $unassignedExpenses)->count(),
+        ];
+        $expensesByCourse = (clone $expenses)
+            ->whereNotNull('course_enrollment_id')
+            ->selectRaw('course_enrollment_id, SUM(amount_minor) AS amount_minor, COUNT(*) AS entries')
+            ->groupBy('course_enrollment_id')
+            ->orderBy('course_enrollment_id')
+            ->get()
+            ->map(static fn (object $row): array => [
+                'course_enrollment_id' => (string) $row->course_enrollment_id,
+                'amount_minor' => (int) $row->amount_minor,
+                'entries' => (int) $row->entries,
+            ])->all();
+
         $receivedByMonth = (clone $payments)
             ->selectRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor")
             ->groupByRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM')")
@@ -87,6 +104,8 @@ final class OrganizationFinancialReportService
             'currency' => 'PLN',
             'received' => ['amount_minor' => $received],
             'expenses' => ['amount_minor' => $spent],
+            'unassigned_expenses' => $unassignedExpenseSummary,
+            'expenses_by_course' => $expensesByCourse,
             'net_cash_flow' => ['amount_minor' => $received - $spent],
             'monthly' => $monthly,
             'expenses_by_category' => $byCategory,
