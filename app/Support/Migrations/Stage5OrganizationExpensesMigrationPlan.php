@@ -22,7 +22,7 @@ final class Stage5OrganizationExpensesMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-organization-expenses-implementations.json';
 
-    private const REGISTRY_BLOB = self::EXECUTION_IDENTITY;
+    private const REGISTRY_BLOB = '5a202ead503daca9150418554161b982258113f7';
 
     private const AUTHORITY_FILE = 'specs/database/organization-expenses-extension.yml';
 
