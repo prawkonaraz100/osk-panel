@@ -45,6 +45,7 @@ final class OrganizationExpenseSchema
             CREATE TABLE organization_expenses (
                 id uuid PRIMARY KEY,
                 organization_id uuid NOT NULL REFERENCES organizations(id),
+                course_enrollment_id uuid REFERENCES course_enrollments(id),
                 category varchar(32) NOT NULL CHECK (category IN ('fuel', 'vehicle_service', 'payroll', 'leasing', 'insurance', 'rent', 'marketing', 'other')),
                 description varchar(255) NOT NULL CHECK (length(trim(description)) > 0),
                 amount_minor bigint NOT NULL CHECK (amount_minor BETWEEN 1 AND 2147483647),
@@ -63,7 +64,8 @@ final class OrganizationExpenseSchema
                 )
             )
             SQL);
-        DB::statement('CREATE INDEX organization_expenses_org_date_idx ON organization_expenses (organization_id, incurred_on, id) WHERE cancelled_at IS NULL');
+        DB::statement('CREATE INDEX organization_expenses_org_date_idx ON organization_expenses (organization_id, incurred_on, id) WHERE cancelled_at IS NULL;
+        DB::statement('CREATE INDEX organization_expenses_course_idx ON organization_expenses (organization_id, course_enrollment_id, incurred_on) WHERE cancelled_at IS NULL AND course_enrollment_id IS NOT NULL');');
         DB::statement(<<<'SQL'
             CREATE FUNCTION organization_expenses_preserve_history() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN

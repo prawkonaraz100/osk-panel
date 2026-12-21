@@ -6,3 +6,9 @@ history: immutable_except_first_cancellation
 phases: [preflight, expand, validate]
 automatic_destructive_down: false
 default_laravel_migrate_discovery: false
+
+course_attribution:
+  nullable_course_enrollment_id: true
+  tenant_validation: organization_id_must_match_active_membership
+  shared_expenses: remain_unassigned
+  allocation: forbidden

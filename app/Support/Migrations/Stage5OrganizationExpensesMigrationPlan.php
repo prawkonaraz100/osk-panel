@@ -26,7 +26,7 @@ final class Stage5OrganizationExpensesMigrationPlan
 
     private const AUTHORITY_FILE = 'specs/database/organization-expenses-extension.yml';
 
-    private const AUTHORITY_BLOB = '5cd502b231e0844097281ef1c24996ef6ff529a8';
+    private const AUTHORITY_BLOB = 'a92b80b73370ae7cdc11bfb131f5ef36f52adc4c';
 
     private const ROOT = 'database/migrations/stage5/organization-expenses';
 
