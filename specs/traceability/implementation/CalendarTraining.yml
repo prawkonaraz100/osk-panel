@@ -795,3 +795,14 @@ changed_scope:
     boundary: preview creates no sessions or claims; selected batch is atomic; backend rechecks course/resource/document/tenant rules; maximum 50; no automatic booking or partial write
     acceptance_test: PostgreSQL feature test validates selected bulk batch persistence and claims; Chromium covers conflict preview, default no-skip, explicit skip, one selected write, unchanged source week
     status: IMPLEMENTED
+
+
+  - evidence: docs/509-calendar-vehicle-week-copy.md + resources/js/modules/CalendarTraining/CalendarVehicleWeekCopyPanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Feature/CalendarDrivingLessonCoreTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator copies planned practical lessons assigned to one vehicle from an OSK-local week to the immediately following week, with per-lesson server preflight and explicit conflict skip decisions
+    domain_data: existing training_sessions, course_enrollments, students, instructors, vehicles, locations, instructor absences and organization timezone; no new persistence
+    api_use_case: existing calendar events GET, driving-lesson preflight POST and idempotent bulk-copy POST
+    permission: existing training_sessions.create, default-deny and active-organization tenant scope; no new grants
+    ui: source Monday and active vehicle, seven-day source range, same vehicle in target week, per-item student/instructor/local-time/conflict preview and explicit skip checkbox for every conflict
+    boundary: read-only preview; atomic selected batch; final server claim/course/document checks and audit; no notifications, paid providers or activation
+    acceptance_test: PostgreSQL selected-batch persistence and claims; Chromium conflict preview, default no-skip, explicit skip, selected write and unchanged source week
+    status: IMPLEMENTED
