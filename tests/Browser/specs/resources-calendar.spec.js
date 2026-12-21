@@ -6918,6 +6918,7 @@ test('calendar bulk resource and copy panels close on Escape and restore their t
   await page.goto('/kalendarz')
 
   const panels = [
+    ['open-bulk-reschedule', 'bulk-driving-lesson-reschedule'],
     ['open-bulk-resource-reassign', 'bulk-resource-reassign'],
     ['open-bulk-cancel', 'bulk-driving-lesson-cancel'],
     ['open-calendar-day-copy', 'calendar-day-copy'],
