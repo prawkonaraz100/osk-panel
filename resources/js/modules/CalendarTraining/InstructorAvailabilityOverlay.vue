@@ -101,7 +101,7 @@ watch(
       class="overlay-days"
     >
       <div
-        v-for="(day, index) in dayRows"
+        v-for="day in dayRows"
         :key="day.key"
         class="overlay-day"
         :data-overlay-day="day.key"
