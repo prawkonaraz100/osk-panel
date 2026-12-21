@@ -256,7 +256,7 @@ async function copyMonth(): Promise<void> {
     </header>
     <div class="instructor-month-copy-fields">
       <label>
-        Poniedziałek miesiąca źródłowego
+        Miesiąc źródłowy
         <input
           v-model="sourceMonth"
           type="month"
