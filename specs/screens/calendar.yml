@@ -1523,3 +1523,21 @@ manual_general_event_lifecycle:
   hard_delete: forbidden
   no_new_endpoint_persistence_permission_or_provider: true
   acceptance: Chromium opens event details from calendar chip, edits with If-Match, completes and cancels with confirmation and idempotency, and verifies persisted terminal state
+
+
+weekly_dispatch_mobile_resource_switch:
+  visibility: viewport_width_at_most_760_css_px
+  instructor_button:
+    label: localized_resource_name_and_filtered_resource_count
+    controls: weekly-instructors-group
+    pressed_state: reflects_visible_mobile_perspective
+  vehicle_button:
+    label: localized_resource_name_and_filtered_resource_count
+    controls: weekly-vehicles-group
+    pressed_state: reflects_visible_mobile_perspective
+  interaction:
+    action: switches_resource_perspective_without_api_requests_or_state_mutation
+    unassigned_queue: remains_visible_and_unchanged
+    desktop: both_resource_perspectives_remain_visible
+  accessibility: [native_buttons, aria-pressed, aria-controls, visible_keyboard_focus, minimum_44px_target]
+  constraints: { presentation_only: true, no_new_endpoint_persistence_permission_or_grant: true }

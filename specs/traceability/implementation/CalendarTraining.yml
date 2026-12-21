@@ -948,3 +948,13 @@ changed_scope:
     authority: server scope authorization, If-Match, idempotency, audit, immutable lifecycle and claim release remain authoritative; hard delete is not offered
     acceptance_test: resources-calendar.spec.js opens a manual event from its calendar chip, edits it with If-Match, completes it, cancels a second event with a reason, and checks persisted terminal states and idempotency headers
     status: IMPLEMENTED
+
+
+  - evidence: docs/528-calendar-weekly-dispatch-mobile-resource-counts.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#weekly_dispatch_mobile_resource_switch
+    requirement: mobile weekly dispatch switch communicates the current filtered instructor and vehicle counts and provides a visible keyboard focus while preserving the unassigned queue
+    domain_data: existing filtered instructor and vehicle projections; no new data source
+    api_use_case: existing GET /api/v1/calendar/events only; switching perspective performs no request or write
+    permission: existing calendar view scope; no new permission or grant
+    ui: native mobile perspective buttons include filtered resource counts, stable test ids and visible focus; aria-pressed and aria-controls remain synchronized; desktop keeps both perspectives visible
+    acceptance_test: Chromium at 390px checks counts, initial instructor state, keyboard focus, vehicle/instructor switching, unassigned queue visibility and desktop dual-perspective behavior
+    status: IMPLEMENTED
