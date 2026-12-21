@@ -388,6 +388,7 @@ paths:
       operationId: organizationCourseExpensesReport
       x-requirement-id: organization_course_expenses.report
       x-permission: organization_expenses.view
+      x-additional-permissions: [student_finance.view]
       parameters:
         - name: courseEnrollmentId
           in: path

@@ -226,11 +226,32 @@ final class OrganizationExpenseSchemaTest extends TestCase
             $this->assertSame('forbidden', $report['allocation']);
 
             $foreign = FoundationSchema::actor();
+            foreach ([
+                'organization_expenses.view', 'organization_expenses.manage', 'student_finance.view',
+                'students.create', 'courses.view', 'courses.create', 'staff.create',
+            ] as $permission) {
+                FoundationSchema::grant($foreign['membership_id'], $permission, ['organization']);
+            }
+            $foreignStudent = app(StudentService::class)->create($foreign['session_id'], [
+                'first_name' => 'Piotr', 'last_name' => 'Obcy', 'pesel' => '02070803629', 'no_pesel' => false,
+            ], (string) Str::uuid7());
+            $foreignInstructor = app(StaffService::class)->create($foreign['session_id'], [
+                'email' => 'foreign-course.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+                'first_name' => 'Adam', 'last_name' => 'Instruktor', 'staff_type_codes' => ['Instructor'],
+                'category_ids' => [], 'location_ids' => [],
+            ], (string) Str::uuid7());
+            $foreignCourse = app(CourseEnrollmentService::class)->create($foreign['session_id'], $foreignStudent['id'], [
+                'training_type' => 'basic', 'driving_category_code' => 'B',
+                'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-11T08:00:00+02:00', 'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0, 'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0, 'lead_instructor_id' => $foreignInstructor['id'], 'location_id' => null,
+            ], (string) Str::uuid7());
             try {
                 $expenses->create($owner['session_id'], [
                     'category' => 'fuel', 'description' => 'Obcy kurs',
                     'amount_minor' => 1000, 'incurred_on' => '2026-12-10',
-                    'course_enrollment_id' => (string) Str::uuid7(),
+                    'course_enrollment_id' => $foreignCourse['id'],
                 ], (string) Str::uuid7());
                 $this->fail('A foreign or unknown course must not be accepted.');
             } catch (ResourceDomainException $exception) {
