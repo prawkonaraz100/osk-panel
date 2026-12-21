@@ -108,7 +108,7 @@ function resourceLabel(key:string):string {
           <label><input type="checkbox" :checked="selected.includes(lesson.source_id)" :disabled="busy || (selected.length>=20 && !selected.includes(lesson.source_id))" @change="toggle(lesson.source_id,($event.target as HTMLInputElement).checked)"><span><strong>{{ lesson.name || 'Jazda praktyczna' }}</strong><small>{{ localMinute(lesson.starts_at,organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Brak kursanta' }}</small></span></label>
           <div v-if="selected.includes(lesson.source_id)" class="preview" :aria-live="'polite'">
             <p v-if="previews[lesson.source_id]?.state==='pending'">Sprawdzanie konfliktów…</p>
-            <p v-else-if="previews[lesson.source_id]?.state==='available'">Bez konfliktów — można zmienić zasób.</p>
+            <div v-else-if="previews[lesson.source_id]?.state==='available'"><p>Bez konfliktów — można zmienić zasób.</p><p v-for="(w,i) in previews[lesson.source_id].warnings" :key="i">Ostrzeżenie: {{ w.message }}</p></div>
             <div v-else-if="previews[lesson.source_id]?.state==='conflict'">
               <strong>Konflikt — wymagana jawna decyzja pominięcia</strong>
               <p v-for="(c,i) in previews[lesson.source_id].conflicts" :key="i">{{ resourceLabel(c.resource) }}: {{ c.source_kind }} ({{ localMinute(c.starts_at,organizationTimezone) }}–{{ localMinute(c.ends_at,organizationTimezone) }})</p>
@@ -123,6 +123,7 @@ function resourceLabel(key:string):string {
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <p role="status">{{ eligible.length }} do zmiany · {{ conflicted.length }} konfliktowych · {{ skipped.length }} jawnie pominiętych</p>
+      <p v-if="allReviewed && eligible.length < 2">Istniejący zapis zbiorczy wymaga co najmniej dwóch bezkonfliktowych jazd. Zmień wybór lub zasoby.</p>
       <footer><button type="button" :disabled="busy" @click="emit('close')">Anuluj</button><button type="button" :disabled="!canSave" @click="save">{{ busy?'Zapisywanie…':'Zmień zasoby dla bezkonfliktowych jazd' }}</button></footer>
     </div>
   </section>
