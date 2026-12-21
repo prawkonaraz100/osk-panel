@@ -3519,22 +3519,25 @@ function handleError(caught: unknown): void {
             class="weekly-dispatch-mobile-switch"
             role="group"
             aria-label="Perspektywa zasobów"
+            data-testid="weekly-dispatch-mobile-switch"
           >
             <button
               type="button"
+              data-testid="weekly-dispatch-instructors-switch"
               :aria-pressed="mobileDispatchResourceFocus === 'instructors'"
               aria-controls="weekly-instructors-group"
               @click="mobileDispatchResourceFocus = 'instructors'"
             >
-              Instruktorzy
+              Instruktorzy ({{ weeklyDispatchInstructorRows.length }})
             </button>
             <button
               type="button"
+              data-testid="weekly-dispatch-vehicles-switch"
               :aria-pressed="mobileDispatchResourceFocus === 'vehicles'"
               aria-controls="weekly-vehicles-group"
               @click="mobileDispatchResourceFocus = 'vehicles'"
             >
-              Pojazdy
+              Pojazdy ({{ weeklyDispatchVehicleRows.length }})
             </button>
           </div>
           <div class="weekly-dispatch-perspectives">
@@ -5808,6 +5811,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-mobile-switch { display:none; gap:8px; }
 .weekly-dispatch-mobile-switch button { min-height:44px; flex:1; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font:inherit; }
 .weekly-dispatch-mobile-switch button[aria-pressed="true"] { background:#fff8df; border-color:#9a7a18; }
+.weekly-dispatch-mobile-switch button:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 @media(max-width:760px) {
  .weekly-dispatch-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .weekly-dispatch-mobile-switch { display:flex; }
