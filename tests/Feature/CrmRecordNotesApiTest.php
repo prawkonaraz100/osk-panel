@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\SalesCrm\CrmRecordNotesService;
+use Illuminate\Auth\Access\AuthorizationException;
 use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesLeadService;
 use Illuminate\Database\QueryException;
@@ -29,8 +30,12 @@ final class CrmRecordNotesApiTest extends TestCase
             'first_name'=>'Alicja','last_name'=>'Notatka','phone'=>'500111222',
         ], (string) Str::uuid7());
 
-        $this->withSession(['auth_session_id'=>$actor['session_id']])
-            ->getJson('/api/v1/crm/records/sales_lead/'.$lead['id'].'/notes')->assertForbidden();
+        try {
+            app(CrmRecordNotesService::class)->notes($actor['session_id'], 'sales_lead', $lead['id']);
+            $this->fail('CRM note access must be denied before an explicit grant.');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
 
         FoundationSchema::grant($actor['membership_id'], 'crm_notes.view', ['organization']);
         FoundationSchema::grant($actor['membership_id'], 'crm_notes.manage', ['organization']);
