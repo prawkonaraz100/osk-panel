@@ -131,5 +131,10 @@ SQL);
                 throw new LogicException("CRM notes index {$index} missing.");
             }
         }
+        foreach (['crm_record_notes_redaction_only', 'crm_record_note_events_append_only', 'crm_record_attachments_immutable_parent', 'crm_record_attachment_events_append_only'] as $trigger) {
+            if (DB::selectOne('SELECT 1 FROM pg_trigger WHERE tgname = ? AND NOT tgisinternal', [$trigger]) === null) {
+                throw new LogicException("CRM notes immutable trigger {$trigger} missing.");
+            }
+        }
     }
 }
