@@ -66,8 +66,8 @@ try {
     FoundationSchema::ensureMigrated();
 
     // Prepare the complete CRM schema once, before Playwright starts parallel workers.
-    // This executes leads -> contacts -> privacy in the declared controlled-plan order.
-    FoundationSchema::ensurePrivacyMigrated();
+    // This executes leads -> contacts -> privacy -> A28 notes/attachments in declared controlled-plan order.
+    FoundationSchema::ensureCrmRecordNotesMigrated();
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
     // must precede FoundationSchema's explicit training candidate-key write;
@@ -187,6 +187,10 @@ try {
         'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
         'organization_expenses' => Schema::hasTable('organization_expenses'),
         'sales_leads' => Schema::hasTable('sales_leads'),
+        'crm_record_notes' => Schema::hasTable('crm_record_notes'),
+        'crm_record_note_events' => Schema::hasTable('crm_record_note_events'),
+        'crm_record_attachments' => Schema::hasTable('crm_record_attachments'),
+        'crm_record_attachment_events' => Schema::hasTable('crm_record_attachment_events'),
         'sales_lead_tasks' => Schema::hasTable('sales_lead_tasks'),
         'sales_lead_lifecycle_events' => Schema::hasTable('sales_lead_lifecycle_events'),
         'sales_lead_contacts' => Schema::hasTable('sales_lead_contacts'),
