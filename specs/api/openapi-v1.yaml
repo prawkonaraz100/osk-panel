@@ -343,3 +343,4 @@ x-contract-files:
     - ./paths/licenses.yaml
     - ./paths/internal-exams.yaml
     - ./paths/commerce-dashboard.yaml
+    - ./paths/organization-expenses.yaml
