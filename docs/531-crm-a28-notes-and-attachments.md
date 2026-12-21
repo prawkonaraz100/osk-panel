@@ -1,6 +1,6 @@
 # A28 — CRM notes and attachments
 
-**Status: implementation contract for this branch; CRM remains NIE WYDAWAĆ.**
+**Status: A28 implementation in progress on the dedicated feature branch; CRM remains NIE WYDAWAĆ.**
 
 ## Repository gap verified on main `1fa81505f38f708ad745709531b43fee2ec68d31`
 
