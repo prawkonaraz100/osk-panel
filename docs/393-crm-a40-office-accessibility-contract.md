@@ -86,3 +86,10 @@ Calendar-specific scrolling remains contained within the existing resource/week 
 The daily dispatch board exposes its changing summary as a named group with polite, atomic announcements. Each instructor and vehicle lane is a named group containing the resource identity and lesson count. Each lesson detail action exposes the existing event accessible name: event type, title, OSK-local date/time, lifecycle status and available resource context. Missing instructor/vehicle assignments remain explicit text, not color-only signals.
 
 Chromium asserts the named resource groups, event action name and summary live-region semantics. Drag-and-drop remains optional; the explicit edit/assign action remains the keyboard path. This is a presentation-only change over the existing tenant-scoped calendar projection: no API, permission, scheduling claim, persistence or domain mutation changed. Manual screen-reader, contrast and real-operator review remain external evidence; A40 is not fully closed. CRM remains **NIE WYDAWAĆ** and A21 remains BLOCKED_EXTERNAL_EVIDENCE.
+
+
+## Implementation follow-up — weekly dispatch semantics
+
+The weekly dispatch workbench now exposes its changing summary as an atomic polite live region. Instructor and vehicle perspectives identify the controlled group, each resource group announces its identity, lesson count and workload, and each local-day group announces the seven-day dispatch totals including missing instructor/vehicle counts. Unassigned lessons retain explicit missing-resource text and expose the existing event context; edit/assign actions use event-specific accessible names rather than repeated generic labels.
+
+Chromium verifies these names and relationships in the existing synthetic weekly-dispatch flow. The change is presentation-only over the existing tenant-scoped event projection: no endpoint, permission, grant, schedule claim, persistence, or write behavior changes. Manual screen-reader, contrast and real-operator review remain external evidence; A40 is not fully closed. CRM remains **NIE WYDAWAĆ** and A21 remains **BLOCKED_EXTERNAL_EVIDENCE**.

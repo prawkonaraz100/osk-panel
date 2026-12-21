@@ -1452,3 +1452,18 @@ recurring_series_preflight:
     final_write_rechecks_all_conflicts: true
   authorization: existing_training_sessions.create_default_deny_and_tenant_scope
   side_effects: { auto_booking: false, sms: false, email: false, push: false, paid_providers: false }
+
+weekly_dispatch_accessibility:
+  summary: { role: group, live_region: polite, atomic: true }
+  mobile_perspective_switch:
+    instructor_button_controls: weekly-instructors-group
+    vehicle_button_controls: weekly-vehicles-group
+  resource_perspectives:
+    instructor_group: named_group_with_resource_identity_lesson_count_and_workload
+    vehicle_group: named_group_with_resource_identity_lesson_count_and_workload
+  day_groups:
+    role: group
+    accessible_name: OSK_local_day_label_and_total_assigned_missing_instructor_missing_vehicle_counts
+  unassigned_queue: each_lesson_is_named_with_event_context_and_missing_resource_text
+  lesson_actions: edit_assign_name_includes_existing_event_accessible_name
+  constraints: { presentation_only: true, api_permissions_tenant_scope_and_claims_unchanged: true, no_new_persistence_or_grants: true }

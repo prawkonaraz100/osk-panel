@@ -3341,6 +3341,7 @@ function handleError(caught: unknown): void {
             role="group"
             aria-label="Podsumowanie tygodnia"
             aria-live="polite"
+            aria-atomic="true"
           >
             <div>
               <strong>{{ weeklyDispatchSummary.total }}</strong>
@@ -3379,6 +3380,8 @@ function handleError(caught: unknown): void {
               v-for="item in weeklyDispatchUnassigned"
               :key="'queue-' + item.source_id"
               class="dispatch-lesson dispatch-lesson-warning"
+              role="group"
+              :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
               data-testid="weekly-dispatch-unassigned"
             >
               <small>{{ item.dispatchDayLabel }} · {{ eventMeta(item) }}</small>
@@ -3389,6 +3392,7 @@ function handleError(caught: unknown): void {
               <button
                 type="button"
                 class="dispatch-edit"
+                :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
                 @click="openLessonEditor(item)"
               >
                 Edytuj / przypisz
@@ -3403,6 +3407,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :aria-pressed="mobileDispatchResourceFocus === 'instructors'"
+              aria-controls="weekly-instructors-group"
               @click="mobileDispatchResourceFocus = 'instructors'"
             >
               Instruktorzy
@@ -3410,6 +3415,7 @@ function handleError(caught: unknown): void {
             <button
               type="button"
               :aria-pressed="mobileDispatchResourceFocus === 'vehicles'"
+              aria-controls="weekly-vehicles-group"
               @click="mobileDispatchResourceFocus = 'vehicles'"
             >
               Pojazdy
@@ -3417,7 +3423,10 @@ function handleError(caught: unknown): void {
           </div>
           <div class="weekly-dispatch-perspectives">
             <section
+              id="weekly-instructors-group"
               :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'instructors' }"
+              role="group"
+              :aria-label="`Perspektywa instruktorów, ${weeklyDispatchInstructorRows.length} zasobów`"
               aria-labelledby="weekly-instructors-title"
             >
               <h3 id="weekly-instructors-title">
@@ -3427,6 +3436,8 @@ function handleError(caught: unknown): void {
                 v-for="person in weeklyDispatchInstructorRows"
                 :key="person.id"
                 class="weekly-dispatch-resource"
+                role="group"
+                :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.workload.total} jazd, ${formatResourceWorkloadMinutes(person.workload.minutes)}`"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -3444,6 +3455,8 @@ function handleError(caught: unknown): void {
                     v-for="day in weeklyDispatchDays"
                     :key="day.key"
                     class="weekly-dispatch-day"
+                    role="group"
+                    :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
                   >
                     <h4>{{ day.label }}</h4>
                     <small class="weekly-dispatch-day-summary">
@@ -3466,6 +3479,7 @@ function handleError(caught: unknown): void {
                         v-if="item.status === 'planned'"
                         type="button"
                         class="dispatch-edit"
+                        :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
                         @click="openLessonEditor(item)"
                       >
                         Edytuj / przypisz
@@ -3496,7 +3510,10 @@ function handleError(caught: unknown): void {
               </p>
             </section>
             <section
+              id="weekly-vehicles-group"
               :class="{ 'weekly-dispatch-hidden': mobileDispatchResourceFocus !== 'vehicles' }"
+              role="group"
+              :aria-label="`Perspektywa pojazdów, ${weeklyDispatchVehicleRows.length} zasobów`"
               aria-labelledby="weekly-vehicles-title"
             >
               <h3 id="weekly-vehicles-title">
@@ -3506,6 +3523,8 @@ function handleError(caught: unknown): void {
                 v-for="vehicle in weeklyDispatchVehicleRows"
                 :key="vehicle.id"
                 class="weekly-dispatch-resource"
+                role="group"
+                :aria-label="`Pojazd ${vehicle.make} ${vehicle.model}, ${vehicle.registration_number}, ${vehicle.workload.total} jazd, ${formatResourceWorkloadMinutes(vehicle.workload.minutes)}`"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
@@ -3516,6 +3535,8 @@ function handleError(caught: unknown): void {
                     v-for="day in weeklyDispatchDays"
                     :key="day.key"
                     class="weekly-dispatch-day"
+                    role="group"
+                    :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
                   >
                     <h4>{{ day.label }}</h4>
                     <small class="weekly-dispatch-day-summary">
@@ -3538,6 +3559,7 @@ function handleError(caught: unknown): void {
                         v-if="item.status === 'planned'"
                         type="button"
                         class="dispatch-edit"
+                        :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
                         @click="openLessonEditor(item)"
                       >
                         Edytuj / przypisz
