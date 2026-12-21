@@ -116,7 +116,7 @@ final class Stage5CrmRecordNotesMigrationPlan
         ));
     }
 
-    /** @param list<string> $appliedMigrations */
+    /** @param array<int, string> $appliedMigrations */
     public function assertPhaseEntry(string $phase, array $appliedMigrations): void
     {
         $this->assert(
