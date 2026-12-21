@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
+import CalendarGeneralEventDrawer from './CalendarGeneralEventDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
 import BulkDrivingLessonReschedulePanel from './BulkDrivingLessonReschedulePanel.vue'
 import BulkDrivingLessonReassignPanel from './BulkDrivingLessonReassignPanel.vue'
@@ -171,6 +172,8 @@ const exportFrom = ref('')
 const exportTo = ref('')
 const exportStaff = ref('')
 const selectedLesson = ref<CalendarItem | null>(null)
+const selectedGeneralEvent = ref<CalendarItem | null>(null)
+const editingGeneralEvent = ref<CalendarItem | null>(null)
 const quickNextStudentId = ref<string | null>(null)
 const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
@@ -254,7 +257,7 @@ function activeCalendarDialog(): HTMLElement | null {
 }
 
 watch(
-  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || Boolean(editingLesson.value),
+  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || Boolean(editingLesson.value) || Boolean(selectedGeneralEvent.value),
   async (isOpen, wasOpen) => {
     if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
       lastModalTrigger.value = document.activeElement
@@ -1250,7 +1253,8 @@ function handleCalendarKeydown(event: KeyboardEvent): void {
     else if (editingLesson.value) {
       editingLesson.value = null
       lessonDropTarget.value = null
-    } else if (exportOpen.value) exportOpen.value = false
+    } else if (selectedGeneralEvent.value) selectedGeneralEvent.value = null
+    else if (exportOpen.value) exportOpen.value = false
     else if (availabilityOpen.value) availabilityOpen.value = false
     else if (subscriptionOpen.value) subscriptionOpen.value = false
     return
@@ -1448,7 +1452,39 @@ function fillCancelledSlotFromWaitlist(value: { studentId: string; courseId: str
 }
 
 function openLesson(item: CalendarItem): void {
+  if (item.event_type === 'general_event' && item.source_kind === 'calendar_event') {
+    selectedGeneralEvent.value = item
+    return
+  }
   if (isFormalLesson(item) || isIndividualTheorySession(item)) selectedLesson.value = item
+}
+
+function editGeneralEvent(item: CalendarItem): void {
+  const start = new Date(item.starts_at)
+  const end = new Date(item.ends_at)
+  const localTime = (date: Date): string => new Intl.DateTimeFormat('en-GB', {
+    timeZone: organizationTimezone.value, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).format(date)
+  const minutes = Math.round((end.getTime() - start.getTime()) / 60_000)
+  selectedGeneralEvent.value = null
+  editingGeneralEvent.value = item
+  form.value = {
+    ...emptyForm(),
+    event_type: 'general_event',
+    name: item.name ?? '',
+    start_date: dateKeyInTimeZone(start, organizationTimezone.value),
+    start_time: localTime(start),
+    duration: String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0'),
+    student_id: item.student_id ?? '',
+    instructor_id: item.instructor_id ?? '',
+    vehicle_id: item.vehicle_id ?? '',
+    location_id: item.location_id ?? '',
+    custom_meeting_place: item.custom_meeting_place ?? '',
+  }
+  customMeetingPlaceMode.value = Boolean(item.custom_meeting_place)
+  error.value = ''
+  notice.value = ''
+  drawerOpen.value = true
 }
 
 function openLessonEditor(item: CalendarItem, target: { date: string; time: string; instructorId?: string; vehicleId?: string } | null = null): void {
@@ -1573,6 +1609,7 @@ function openTimelineSlot(tick: { time: string; ambiguous: boolean }): void {
 }
 
 function openCreate(date?: Date): void {
+  editingGeneralEvent.value = null
   const base = date ?? cursor.value
   form.value = {
     ...emptyForm(),
@@ -1588,6 +1625,7 @@ function closeDrawer(): void {
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
   drawerOpen.value = false
+  editingGeneralEvent.value = null
   customMeetingPlaceMode.value = false
   courseLoadSequence += 1
   studentCourses.value = []
@@ -1649,7 +1687,13 @@ async function saveEvent(): Promise<void> {
         : null,
     }
 
-    if (form.value.event_type === 'general_event') {
+    if (form.value.event_type === 'general_event' && editingGeneralEvent.value) {
+      await api<CalendarItem>('/api/v1/calendar/events/' + encodeURIComponent(editingGeneralEvent.value.source_id), {
+        method: 'PATCH',
+        headers: { 'If-Match': '"v' + editingGeneralEvent.value.version + '"' },
+        body: JSON.stringify({ event_type: 'general_event', ...common }),
+      })
+    } else if (form.value.event_type === 'general_event') {
       await api<CalendarItem>('/api/v1/calendar/events', {
         method: 'POST',
         idempotent: true,
@@ -1665,7 +1709,7 @@ async function saveEvent(): Promise<void> {
 
     notice.value = form.value.event_type === 'driving_lesson'
       ? 'Jazda została zaplanowana.'
-      : 'Wydarzenie zostało dodane.'
+      : editingGeneralEvent.value ? 'Wydarzenie zostało zaktualizowane.' : 'Wydarzenie zostało dodane.'
     closeDrawer()
     await loadEvents()
   } catch (caught: unknown) {
@@ -2793,7 +2837,7 @@ function handleError(caught: unknown): void {
                 type="button"
                 class="mobile-agenda-item"
                 :aria-label="eventAccessibleLabel(item)"
-                @click="isFormalLesson(item) || isIndividualTheorySession(item) ? openLesson(item) : undefined"
+                @click="openLesson(item)"
               >
                 <span>{{ eventMeta(item) }}</span>
                 <strong>{{ eventLabel(item) }}</strong>
@@ -2823,7 +2867,7 @@ function handleError(caught: unknown): void {
                 :key="`${item.source_kind}-${item.source_id}`"
               >
                 <button
-                  v-if="isFormalLesson(item) || isIndividualTheorySession(item)"
+                  v-if="item.event_type === 'general_event' || isFormalLesson(item) || isIndividualTheorySession(item)"
                   class="calendar-chip lesson-trigger"
                   :class="typeClass(item)"
                   :title="eventDetails(item)"
@@ -2934,14 +2978,14 @@ function handleError(caught: unknown): void {
                       :draggable="isFormalLesson(position.event) && position.event.status === 'planned'"
                       @dragstart="startLessonDrag($event, position.event)"
                       @dragend="finishLessonDrag($event)"
-                      @click="isFormalLesson(position.event) || isIndividualTheorySession(position.event) ? openLesson(position.event) : openCreate(day.date)"
+                      @click="position.event.event_type === 'general_event' || isFormalLesson(position.event) || isIndividualTheorySession(position.event) ? openLesson(position.event) : openCreate(day.date)"
                     >
                       <strong>{{ eventLabel(position.event) }}</strong>
                       <span>{{ position.startLabel }}–{{ position.endLabel }}</span>
                       <small>{{ eventDetails(position.event) }}</small>
                     </button>
                     <button
-                      v-if="isFormalLesson(position.event) || isIndividualTheorySession(position.event)"
+                      v-if="position.event.event_type === 'general_event' || isFormalLesson(position.event) || isIndividualTheorySession(position.event)"
                       class="lesson-action"
                       type="button"
                       :aria-label="'Szczegóły jazdy: ' + eventAccessibleLabel(position.event)"
@@ -4679,6 +4723,19 @@ function handleError(caught: unknown): void {
       @choose="chooseQuickNextLesson"
     />
 
+    <CalendarGeneralEventDrawer
+      v-if="selectedGeneralEvent"
+      :event-id="selectedGeneralEvent.source_id"
+      :organization-timezone="organizationTimezone"
+      :students="students"
+      :staff="staff"
+      :vehicles="vehicles"
+      :locations="locations"
+      @close="selectedGeneralEvent = null"
+      @edit="editGeneralEvent"
+      @changed="loadEvents"
+    />
+
     <TrainingSessionDrawer
       v-if="selectedLesson"
       :key="selectedLesson.source_id"
@@ -4710,7 +4767,7 @@ function handleError(caught: unknown): void {
           <div>
             <span class="section-kicker">Kalendarz</span>
             <h2 id="calendar-create-title">
-              Dodaj wydarzenie
+              {{ editingGeneralEvent ? 'Edytuj wydarzenie' : 'Dodaj wydarzenie' }}
             </h2>
           </div>
           <button
@@ -5017,7 +5074,7 @@ function handleError(caught: unknown): void {
               type="submit"
               :disabled="saving || courseLoading || (form.event_type === 'driving_lesson' && (Boolean(form.student_id) && !form.course_enrollment_id || (resourceAvailabilityPreview.blocked || resourceAvailabilityPreview.state === 'loading')))"
             >
-              {{ saving ? 'Zapisywanie…' : 'Zapisz' }}
+              {{ saving ? 'Zapisywanie…' : editingGeneralEvent ? 'Zapisz zmiany' : 'Zapisz' }}
             </button>
           </div>
         </form>
