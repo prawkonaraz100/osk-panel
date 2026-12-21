@@ -27,6 +27,7 @@ final class UploadAssetService
         'staff_photo',
         'vehicle_photo',
         'vehicle_document',
+        'crm_attachment',
     ];
 
     public function __construct(
@@ -68,7 +69,7 @@ final class UploadAssetService
         $disk = $this->storageDisk();
         $uploadUrl = $this->presignedPutUrl($disk, $storageKey, $expiresAt);
 
-        DB::transaction(function () use ($membership, $uploadId, $disk, $storageKey, $filename, $declaredMime, $sizeBytes, $expectedHash, $purpose, $requestId): void {
+        DB::transaction(function () use ($membership, $uploadId, $disk, $storageKey, $filename, $declaredMime, $sizeBytes, $expectedHash, $purpose, $parentType, $parentId, $requestId): void {
             DB::table('file_assets')->insert([
                 'id' => $uploadId,
                 'organization_id' => $membership['organization_id'],
@@ -86,6 +87,20 @@ final class UploadAssetService
                 'ready_at' => null,
                 'deleted_at' => null,
             ]);
+
+            if ($purpose === 'crm_attachment') {
+                DB::table('crm_record_attachments')->insert([
+                    'id' => $uploadId, 'organization_id' => $membership['organization_id'],
+                    'entity_type' => $parentType, 'record_id' => $parentId, 'file_asset_id' => $uploadId,
+                    'created_by_membership_id' => $membership['id'], 'created_at' => CarbonImmutable::now(),
+                    'deleted_at' => null, 'deleted_by_membership_id' => null,
+                ]);
+                DB::table('crm_record_attachment_events')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
+                    'attachment_id' => $uploadId, 'event_type' => 'created',
+                    'actor_membership_id' => $membership['id'], 'request_id' => $requestId, 'occurred_at' => CarbonImmutable::now(),
+                ]);
+            }
 
             $this->auditOutbox->recordOrganizationEvent(
                 $membership['organization_id'],
@@ -411,6 +426,34 @@ final class UploadAssetService
         string $parentType,
         string $parentId,
     ): void {
+        if ($purpose === 'crm_attachment') {
+            if ($parentType === 'sales_lead') {
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'crm_attachments.manage');
+                $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.edit');
+                $exists = DB::table('sales_leads')->where('organization_id', $organizationId)->where('id', $parentId)
+                    ->whereNull('archived_at')->whereNull('anonymized_at')->exists();
+                if (! $exists) throw ResourceDomainException::notFound();
+                return;
+            }
+            if ($parentType === 'student') {
+                $this->courseScope->requireStudentTarget($sessionId, 'crm_attachments.manage', $parentId);
+                $this->courseScope->requireStudentTarget($sessionId, 'students.edit', $parentId);
+                if (DB::table('students')->where('organization_id', $organizationId)->where('id', $parentId)->whereNotNull('archived_at')->exists()) {
+                    throw ResourceDomainException::conflict('Archived student records are read-only.');
+                }
+                return;
+            }
+            if ($parentType === 'course_enrollment') {
+                $this->courseScope->requireCourseTarget($sessionId, 'crm_attachments.manage', $parentId);
+                $this->courseScope->requireCourseTarget($sessionId, 'courses.edit', $parentId);
+                if (DB::table('course_enrollments')->where('organization_id', $organizationId)->where('id', $parentId)->whereNotNull('cancelled_at')->exists()) {
+                    throw ResourceDomainException::conflict('Cancelled course records are read-only.');
+                }
+                return;
+            }
+            throw ResourceDomainException::rule('CRM attachment parent is invalid.');
+        }
+
         if ($purpose === 'formal_training_signed_scan') {
             if ($parentType !== 'formal_training_document') {
                 throw ResourceDomainException::rule('Formal signed scan upload requires a formal training document parent.');
