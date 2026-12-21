@@ -82,7 +82,7 @@ final class CrmRecordNotesService
                 $id,
                 $requestId,
                 ['state' => 'absent'],
-                ['state' => 'active', 'entity_type' => $type, 'record_id' => $recordId],
+                ['state' => 'active', 'fields' => ['entity_type', 'record_id']],
             );
         });
 
@@ -133,8 +133,8 @@ final class CrmRecordNotesService
                 'crm_record_note',
                 $noteId,
                 $requestId,
-                ['state' => 'active', 'body_present' => true],
-                ['state' => 'redacted', 'body_present' => false],
+                ['state' => 'active', 'fields' => ['body']],
+                ['state' => 'redacted', 'fields' => ['body', 'redacted_at', 'redacted_by_membership_id']],
             );
 
             return [
