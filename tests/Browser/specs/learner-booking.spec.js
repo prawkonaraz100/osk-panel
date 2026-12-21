@@ -351,6 +351,7 @@ test('learner withdraws a pending request and office rejects another with a requ
   const ownerLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await ownerLogin).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
 
   await page.goto('/kalendarz')
   const officePanel = page.getByTestId('office-booking-request-panel')

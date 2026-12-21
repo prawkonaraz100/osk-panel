@@ -396,7 +396,7 @@ test('dashboard demo regression: form events and formal lesson on the third at 1
   expect(calendarResponse.status()).toBe(200)
   expect(projection(await calendarResponse.json())).toEqual(ids)
   await expect(page.locator('.calendar-chip').filter({ hasText: general.name })).toHaveCount(1)
-  await expect(page.locator('.agenda-item').filter({ hasText: lesson.name })).toHaveCount(1)
+  await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toHaveCount(1)
   await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toContainText('16:00–17:00')
   console.log('DASHBOARD_DEMO calendar-reload ' + day + ' ' + JSON.stringify(ids))
 
@@ -732,7 +732,7 @@ test('calendar can restore every filter to defaults without changing its date or
 
   await page.getByTestId('calendar-clear-filters').click()
 
-  await expect(page.locator('.calendar-chip').filter({ hasText: lesson.name })).toHaveCount(1)
+  await expect(page.locator('.agenda-item').filter({ hasText: lesson.name })).toHaveCount(1)
   await expect(page.getByTestId('calendar-status-filter')).toHaveValue('all')
   await expect(page.getByTestId('calendar-search')).toHaveValue('')
   await expect(page.getByTestId('calendar-student-filter')).toHaveValue('')
