@@ -972,6 +972,36 @@ bulk_driving_lesson_reschedule:
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A17 bulk reschedule timezone
     verifies: [local_wall_time, actual_duration, course_binding, version_increment, atomic_batch, no_external_provider_calls]
 
+bulk_driving_lesson_cancellation:
+  operator_action: explicit_bulk_cancel_selected_planned_practical_lessons
+  enabled_when: at_least_two_planned_lessons_in_loaded_period
+  selection: { minimum: 2, maximum: 20, source: canonical_training_sessions_only }
+  required_reason: shared_reason_saved_on_each_lesson_and_audit_event
+  endpoint: POST /api/v1/calendar/driving-lessons/bulk-cancel
+  permission: training_sessions.cancel_per_lesson
+  preconditions:
+    - practical_session_type
+    - planned_status
+    - current_optimistic_version
+    - no_credited_training_hour_entry
+    - tenant_scope
+  transaction:
+    atomic: true
+    lock_order: sorted_course_ids_then_sorted_training_session_ids
+    idempotency_key: required
+    resource_claims: release_for_every_cancelled_lesson
+    audit: one_canonical_training_session_cancelled_event_per_lesson
+  conflict_behavior: rollback_entire_batch_and_prompt_operator_to_refresh
+  notification_behavior:
+    internal_schedule_projection: false
+    sms_email_push: false
+    automatic_waitlist_offer: false
+  learner_effect: cancelled_lessons_remain_in_history_and_no_longer_reserve_resources
+  acceptance:
+    feature_test: tests/Feature/CalendarBulkCancelTest.php
+    browser_test: resources-calendar.spec.js office atomically cancels selected planned driving lessons
+    verifies: [reason_persisted, claims_released, stale_version_rolls_back_all, idempotent_replay, explicit_confirmation, no_external_provider_calls]
+
 accessibility:
   lesson_editor_dialog:
     role: dialog

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { officeContextChanged } from './modules/ResourcesCore/api'
+import { onMounted, onUnmounted } from 'vue'
+import { api, officeContextChanged } from './modules/ResourcesCore/api'
 import LearnerBookingWorkspace from './modules/CalendarTraining/LearnerBookingWorkspace.vue'
 import CalendarWorkspace from './modules/CalendarTraining/CalendarWorkspace.vue'
 import DashboardWorkspace from './modules/CommerceDashboard/DashboardWorkspace.vue'
@@ -36,6 +37,35 @@ const isLearningAccessRoute = window.location.pathname === '/licencje/panel'
 const isInternalExamPurchaseRoute = window.location.pathname === '/egzamin-wewnetrzny/wykup'
 const isInternalExamRoute = window.location.pathname === '/egzamin-wewnetrzny/panel'
 const isSettingsRoute = window.location.pathname === '/ustawienia'
+
+let officeContextHeartbeat: number | undefined
+let officeContextCheckInFlight = false
+
+async function checkOfficeContext(): Promise<void> {
+  if (officeContextChanged.value || officeContextCheckInFlight) return
+
+  officeContextCheckInFlight = true
+  try {
+    await api<null>('/api/v1/office-context', { redirectOnUnauthorized: false })
+  } catch {
+    // The API client locks the workspace on OFFICE_CONTEXT_CHANGED; transient failures retry next cycle.
+  } finally {
+    officeContextCheckInFlight = false
+  }
+}
+
+onMounted(() => {
+  if (!document.querySelector<HTMLMetaElement>('meta[name="office-context"]')) return
+
+  void checkOfficeContext()
+  officeContextHeartbeat = window.setInterval(() => {
+    void checkOfficeContext()
+  }, 1000)
+})
+
+onUnmounted(() => {
+  if (officeContextHeartbeat !== undefined) window.clearInterval(officeContextHeartbeat)
+})
 </script>
 
 <template>

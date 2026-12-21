@@ -149,6 +149,21 @@ paths:
         '302': { description: Existing local account authenticated and redirected to the state-bound validated local ReturnUrl, or to a local safe error route }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
+  /office-context:
+    get:
+      tags: [Auth, Organization]
+      operationId: officeContextValidate
+      x-requirement-id: office_context.validate
+      x-office-context-required: true
+      x-permission: authenticated_active_membership_context
+      x-side-effect: none
+      description: Lightweight heartbeat. The shared ResourceApiMiddleware validates the request's X-Office-Context against the current active membership and authorization version before returning.
+      responses:
+        '204': { description: Current office context is still valid }
+        '403': { description: Active membership is no longer available; clients must lock the previous workspace }
+        '409': { description: Office membership or authorization version changed; clients must lock the previous workspace }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
   /organization:
     get:
       tags: [Organization]

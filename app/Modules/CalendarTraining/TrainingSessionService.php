@@ -785,6 +785,99 @@ final class TrainingSessionService
         });
     }
 
+    /**
+     * @param  list<array{training_session_id:string,version:int}>  $updates
+     * @return array{count:int,cancelled:list<array<string,mixed>>}
+     */
+    public function bulkCancel(string $sessionId, array $updates, string $reason, string $requestId): array
+    {
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 1000) {
+            throw ResourceDomainException::rule('A cancellation reason of 1–1000 characters is required.');
+        }
+        if (count($updates) < 2 || count($updates) > 20) {
+            throw ResourceDomainException::rule('Bulk cancellation requires between 2 and 20 practical lessons.');
+        }
+
+        $ids = array_column($updates, 'training_session_id');
+        if (count(array_unique($ids)) !== count($ids)) {
+            throw ResourceDomainException::rule('A TrainingSession may appear only once in bulk cancellation.');
+        }
+
+        $snapshot = $this->scopeAuthorizer->membership($sessionId);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $updates, $ids, $reason, $requestId): array {
+            $organizationId = (string) $snapshot['organization_id'];
+            $locators = DB::table('training_sessions')
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $ids)
+                ->get()
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
+
+            if ($locators->count() !== count($ids)) {
+                throw ResourceDomainException::notFound('One or more selected practical lessons are unavailable in this organization.');
+            }
+
+            $courseIds = $locators->pluck('course_enrollment_id')
+                ->map(static fn ($id): string => (string) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+            foreach ($courseIds as $courseId) {
+                $this->lockedCourse($organizationId, $courseId);
+            }
+
+            $rows = DB::table('training_sessions')
+                ->where('organization_id', $organizationId)
+                ->whereIn('id', $ids)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy(static fn (\stdClass $row): string => (string) $row->id);
+
+            $orderedUpdates = collect($updates)->sortBy('training_session_id')->values()->all();
+            foreach ($orderedUpdates as $update) {
+                $row = $rows->get($update['training_session_id']);
+                if ($row === null) {
+                    throw ResourceDomainException::notFound();
+                }
+                if ((string) $row->session_type !== 'practical') {
+                    throw ResourceDomainException::conflict('Bulk cancellation accepts practical driving lessons only.');
+                }
+                $this->assertPlanned($row);
+                $this->assertSessionVersion($row, '"v'.$update['version'].'"');
+                $actor = $this->scopeAuthorizer->requireSessionTarget(
+                    $sessionId,
+                    'training_sessions.cancel',
+                    (string) $row->id,
+                );
+
+                $creditCount = DB::table('training_hour_ledger_entries')
+                    ->where('organization_id', $actor['organization_id'])
+                    ->where('training_session_id', $row->id)
+                    ->where('entry_type', 'credit')
+                    ->count();
+                if ($creditCount !== 0) {
+                    throw ResourceDomainException::conflict('A credited TrainingSession cannot be cancelled in normal flow.');
+                }
+            }
+
+            $cancelled = [];
+            foreach ($orderedUpdates as $update) {
+                $cancelled[] = $this->cancel(
+                    $sessionId,
+                    $update['training_session_id'],
+                    $reason,
+                    $requestId,
+                    false,
+                );
+            }
+
+            return ['count' => count($cancelled), 'cancelled' => $cancelled];
+        });
+    }
+
     /** @return array<string,mixed> */
     public function cancel(
         string $sessionId,
