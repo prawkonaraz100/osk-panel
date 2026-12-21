@@ -6,6 +6,7 @@ use App\Modules\SalesCrm\CrmRecordNotesService;
 use Illuminate\Auth\Access\AuthorizationException;
 use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesLeadService;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -36,6 +37,12 @@ final class CrmRecordNotesApiTest extends TestCase
         } catch (AuthorizationException) {
             $this->assertTrue(true);
         }
+        try {
+            app(CrmRecordNotesService::class)->attachments($actor['session_id'], 'sales_lead', $lead['id']);
+            $this->fail('CRM attachment access must be denied before an explicit grant.');
+        } catch (AuthorizationException) {
+            $this->assertTrue(true);
+        }
 
         FoundationSchema::grant($actor['membership_id'], 'crm_notes.view', ['organization']);
         FoundationSchema::grant($actor['membership_id'], 'crm_notes.manage', ['organization']);
@@ -48,6 +55,16 @@ final class CrmRecordNotesApiTest extends TestCase
         $this->assertNotSame('', (string) $event->request_id);
         $this->assertNotNull($event->occurred_at);
         $this->assertSame(1, DB::table('audit_logs')->where('action', 'crm.note.created')->where('entity_id', $created['id'])->count());
+        $otherTenant = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($otherTenant['membership_id'], 'crm_notes.view', ['organization']);
+        FoundationSchema::grant($otherTenant['membership_id'], 'sales_leads.view', ['organization']);
+        try {
+            $service->notes($otherTenant['session_id'], 'sales_lead', $lead['id']);
+            $this->fail('A CRM note lookup must not cross organization boundaries.');
+        } catch (ResourceDomainException) {
+            $this->assertTrue(true);
+        }
+
 
         $service->redactNote($actor['session_id'], 'sales_lead', $lead['id'], $created['id'], 'Żądanie usunięcia danych', (string) Str::uuid7());
         $notes = $service->notes($actor['session_id'], 'sales_lead', $lead['id'])['data'];
