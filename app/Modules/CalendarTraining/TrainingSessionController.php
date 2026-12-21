@@ -149,6 +149,45 @@ final class TrainingSessionController
         return response()->json($result['body'], $result['status']);
     }
 
+    public function bulkCancel(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+            'updates' => ['required', 'array', 'min:2', 'max:20'],
+            'updates.*' => ['required', 'array:training_session_id,version'],
+            'updates.*.training_session_id' => ['required', 'uuid', 'distinct'],
+            'updates.*.version' => ['required', 'integer', 'min:1'],
+        ]);
+        /** @var list<array{training_session_id:string,version:int}> $updates */
+        $updates = $input['updates'];
+        $authSessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($authSessionId)['organization_id'];
+
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'training_sessions.bulk_cancel',
+            $this->idempotencyKey($request),
+            $input,
+            function () use ($authSessionId, $updates, $input, $request): array {
+                $body = $this->training->bulkCancel(
+                    $authSessionId,
+                    $updates,
+                    (string) $input['reason'],
+                    $this->requestId($request),
+                );
+
+                return [
+                    'status' => 200,
+                    'resource_type' => 'calendar_bulk_cancellation',
+                    'resource_id' => $this->requestId($request),
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status']);
+    }
+
     public function bulkComplete(Request $request): JsonResponse
     {
         $input = $this->validated($request, [
