@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "e890221cbfbb48457f6ffc26fa993ece16b5d578",
+  "helper_git_blob": "bb9baabf58a37deb0cb72c32ea046f03e41acd11",
+  "schema_git_blob": "2a441a52d16ba693dcae19c156587db57475e621",
+  "stage5_root": "database/migrations/stage5/public-inquiries",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-TBL-PUBLIC-INQUIRIES",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/public-inquiries/preflight/S5CRM-TBL-PUBLIC-INQUIRIES/2026_12_22_000010_preflight_public_inquiries.php",
+      "migration_name": "2026_12_22_000010_preflight_public_inquiries",
+      "file_git_blob": "1cbaf830f73c31479e27e4d0bbac0eb9945370bf",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-PUBLIC-INQUIRIES",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/public-inquiries/expand/S5CRM-TBL-PUBLIC-INQUIRIES/2026_12_22_000020_expand_public_inquiries.php",
+      "migration_name": "2026_12_22_000020_expand_public_inquiries",
+      "file_git_blob": "6810f4ccb1c84e4a439c575fef89c9b4b0f05d00",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-PUBLIC-INQUIRIES",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/public-inquiries/validate/S5CRM-TBL-PUBLIC-INQUIRIES/2026_12_22_000030_validate_public_inquiries.php",
+      "migration_name": "2026_12_22_000030_validate_public_inquiries",
+      "file_git_blob": "358739ea9e786b06f34b7fdd55de262cde5e807e",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

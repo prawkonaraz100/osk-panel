@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "extension_id": "public_inquiries_v1",
+  "source": {
+    "authority_path": "specs/database/public-inquiries.yml",
+    "authority_git_blob": "13f60ef5f3ea17e17056b6e3a6e1498b77a725ad"
+  },
+  "phase_order": ["preflight", "expand", "validate"],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-TBL-PUBLIC-INQUIRIES",
+      "type": "tenant_tables",
+      "object_name": "public_inquiry_access,public_inquiries,public_inquiry_events",
+      "phases": ["preflight", "expand", "validate"],
+      "restart_classification": "manual_review"
+    }
+  ]
+}

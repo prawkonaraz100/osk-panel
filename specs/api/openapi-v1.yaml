@@ -51,6 +51,11 @@ tags:
   - { name: Audit }
 
 paths:
+  /public/inquiries/{publicToken}: { $ref: './paths/public-inquiries.yaml#/paths/~1public~1inquiries~1{publicToken}' }
+  /organization/settings/public-inquiries: { $ref: './paths/public-inquiries.yaml#/paths/~1organization~1settings~1public-inquiries' }
+  /public-inquiries: { $ref: './paths/public-inquiries.yaml#/paths/~1public-inquiries' }
+  /public-inquiries/{inquiryId}/approve: { $ref: './paths/public-inquiries.yaml#/paths/~1public-inquiries~1{inquiryId}~1approve' }
+  /public-inquiries/{inquiryId}/reject: { $ref: './paths/public-inquiries.yaml#/paths/~1public-inquiries~1{inquiryId}~1reject' }
   /crm/communication-templates: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1communication-templates' }
   /crm/communication-templates/{templateId}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1communication-templates~1{templateId}' }
   /crm/communication-templates/preview: { $ref: './paths/sales-crm-leads.yaml#/paths/~1crm~1communication-templates~1preview' }
@@ -338,6 +343,7 @@ x-contract-files:
     - ./paths/calendar-internal-waitlist.yaml
     - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
+    - ./paths/public-inquiries.yaml
     - ./paths/sales-crm-privacy.yaml
     - ./paths/resources.yaml
     - ./paths/licenses.yaml

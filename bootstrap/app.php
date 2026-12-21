@@ -12,6 +12,7 @@ use App\Console\Commands\LearnerBookingOfficeRequestPlanValidateCommand;
 use App\Console\Commands\OperationalAlertSmokeCommand;
 use App\Console\Commands\ProductionOperationsSmokeCommand;
 use App\Console\Commands\ProductionPreflightCommand;
+use App\Console\Commands\PublicInquiriesMigrationCommand;
 use App\Console\Commands\ReconciliationAlertSmokeCommand;
 use App\Console\Commands\RetentionRunCommand;
 use App\Console\Commands\SalesCrmAccessMigrationCommand;
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withCommands([GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class, CrmCommunicationTemplatesMigrationCommand::class, CrmCommunicationTemplatesMigrationPlanValidateCommand::class])
+    ->withCommands([GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class, CrmCommunicationTemplatesMigrationCommand::class, PublicInquiriesMigrationCommand::class, CrmCommunicationTemplatesMigrationPlanValidateCommand::class])
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
