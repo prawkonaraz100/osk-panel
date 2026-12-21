@@ -37,6 +37,7 @@ async function refreshPreviews(): Promise<void> {
   if (chosen.value.length === 0 || (!instructorId.value && !vehicleId.value)) return
   loading.value = true
   const snapshot = [...chosen.value]
+  previews.value = Object.fromEntries(snapshot.map(lesson => [lesson.source_id, {state:'pending',conflicts:[],blockers:[],warnings:[],error:''}]))
   await Promise.all(snapshot.map(async lesson => {
     try {
       const result = await api<{available:boolean;conflicts:Preview['conflicts'];document_checks:{blockers:Preview['blockers'];warnings:Preview['warnings']}}>(
