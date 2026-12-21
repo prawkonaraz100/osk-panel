@@ -74,7 +74,7 @@ final class CalendarBulkCancelTest extends TestCase
             'first_name' => 'Anna', 'last_name' => 'Instruktorka', 'staff_type_codes' => ['Instructor'], 'category_ids' => [], 'location_ids' => [],
         ], (string) Str::uuid7());
         $student = app(StudentService::class)->create($actor['session_id'], [
-            'first_name' => 'Marek', 'last_name' => 'Kursant', 'no_pesel' => true,
+            'first_name' => 'Marek', 'last_name' => 'Kursant', 'birth_date' => '1999-05-17', 'no_pesel' => true,
         ], (string) Str::uuid7());
         $course = app(CourseEnrollmentService::class)->create($actor['session_id'], $student['id'], [
             'training_type' => 'basic', 'driving_category_code' => 'B', 'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
