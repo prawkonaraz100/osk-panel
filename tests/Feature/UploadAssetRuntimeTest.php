@@ -909,7 +909,7 @@ final class UploadAssetRuntimeTest extends TestCase
             'crm_notes.view', 'crm_notes.manage', 'crm_attachments.view', 'crm_attachments.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
-        $lead = app(\App\Modules\SalesCrm\SalesLeadService::class)->create($actor['session_id'], [
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
             'first_name' => 'Retencja', 'last_name' => 'A28', 'phone' => '500123985',
         ], (string) Str::uuid7());
         $records = app(CrmRecordNotesService::class);
@@ -924,7 +924,7 @@ final class UploadAssetRuntimeTest extends TestCase
         $asset = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
         $storageKey = (string) $asset->storage_key;
         Storage::disk('s3')->put($storageKey, $bytes);
-        $this->withSession(['auth_session_id' => $actor['session_id']])->withHeader('Idempotency-Key', (string)Str::uuid7())
+        $this->withSession(['auth_session_id' => $actor['session_id']])->withHeader('Idempotency-Key', (string) Str::uuid7())
             ->postJson('/api/v1/uploads/'.$uploadId.'/complete', ['sha256' => $hash])->assertOk();
 
         $privacy = app(SalesLeadPrivacyService::class);
