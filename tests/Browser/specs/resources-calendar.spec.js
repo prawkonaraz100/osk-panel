@@ -3227,6 +3227,50 @@ test('vehicle archive is blocked until future calendar claims are resolved', asy
   expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ id: event.id, status: 'scheduled' })]))
 })
 
+test('office bulk resource reassignment previews conflicts and requires an explicit skip before atomic save', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'bulk-resource-reassign-preview', true)
+  const replacement = await createInstructor(page, fixture.location, 'bulk-resource-reassign-new')
+  await page.goto('/kalendarz')
+  const clear = await createLesson(page, fixture, 'Jazda do zmiany bez konfliktu', '10:00')
+  const conflicted = await createLesson(page, fixture, 'Jazda do jawnego pominięcia', '12:00')
+  const clearSecond = await createLesson(page, fixture, 'Druga jazda do zmiany', '14:00')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const blocker = await page.request.post('/api/v1/calendar/driving-lessons', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+    data: {
+      course_enrollment_id: fixture.other.courseId,
+      starts_at: '2026-09-15T12:00:00+02:00',
+      ends_at: '2026-09-15T13:00:00+02:00',
+      instructor_id: replacement.id,
+    },
+  })
+  expect(blocker.status()).toBe(201)
+
+  await page.getByTestId('open-bulk-resource-reassign').click()
+  const panel = page.getByTestId('bulk-resource-reassign')
+  await panel.getByRole('checkbox').nth(0).check()
+  await panel.getByRole('checkbox').nth(1).check()
+  await panel.getByRole('checkbox').nth(2).check()
+  await panel.getByLabel('Nowy instruktor').selectOption(replacement.id)
+  const availableMessages = panel.getByText('Bez konfliktów — można zmienić zasób.', { exact: true })
+  await expect(availableMessages).toHaveCount(2)
+  for (const message of await availableMessages.all()) await expect(message).toBeVisible()
+  await expect(panel.getByText('Konflikt — wymagana jawna decyzja pominięcia')).toBeVisible()
+  const skip = panel.getByLabel('Jawnie pomiń tę jazdę')
+  await skip.check()
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByRole('button', { name: 'Zmień zasoby dla bezkonfliktowych jazd' }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([clear.source_id, clearSecond.source_id])
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  expect(events.find(item => item.source_id === clear.source_id).instructor_id).toBe(replacement.id)
+  expect(events.find(item => item.source_id === conflicted.source_id).instructor_id).toBe(fixture.instructor.id)
+})
+
 test('office bulk reschedule shifts selected planned lessons by OSK-local days and preserves duration and course', async ({ page }) => {
   const fixture = await calendarFixture(page, 'bulk-driving-lesson-reschedule')
   const first = await createLesson(page, fixture, 'Jazda zbiorcza pierwsza', '10:00')

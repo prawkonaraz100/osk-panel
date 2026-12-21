@@ -1,0 +1,35 @@
+id: calendar_bulk_resource_reassign
+screen: CalendarWorkspace
+title: Zbiorcza zmiana instruktora lub pojazdu
+entry: Przycisk „Zbiorczo zmień instruktora / pojazd” w kalendarzu
+access:
+  permission: training_sessions.edit
+  scope: existing organization/own scope for every selected training session
+  default: deny
+selection:
+  min: 2
+  max: 20
+  eligible: planned practical driving lessons in the loaded calendar projection
+controls:
+  - new instructor (optional; blank preserves each lesson's instructor)
+  - new vehicle (optional; blank preserves each lesson's vehicle)
+preview:
+  request: existing per-lesson reschedule-preflight endpoint
+  checks: [student, instructor, vehicle, location, instructor absence, required documents]
+  states: [pending, available, conflict, error]
+  error_policy: block confirmation when any preview is unavailable
+  conflict_policy: require explicit operator checkbox to skip each conflicted lesson
+save:
+  request: existing idempotent bulk-reschedule command
+  payload: only selected conflict-free lessons, unchanged local date/time and duration, current version
+  atomicity: all submitted lessons succeed or all roll back
+  final_authority: server-side TrainingSession update, tenant authorization, claims, audit
+states:
+  - loading: per-lesson preview pending
+  - empty: no planned lessons in loaded period
+  - error: show alert and block save
+  - conflict: show conflict resources and explicit skip decision
+  - success: refresh calendar projection
+responsive: two-column resource controls collapse to one column on narrow screens
+accessibility: labelled dialog, labelled controls, per-row status, alert errors, keyboard-operable checkboxes
+out_of_scope: [new endpoint, schema, permission, grant, auto-booking, auto-skip, notifications, payments, external providers, production deployment, demo deployment]
