@@ -910,3 +910,12 @@ changed_scope:
     authority: server derives the batch day from organizations.timezone and rejects mixed-day batches before any attendance, credit, status, audit or claim mutation; transaction remains all-or-nothing
     acceptance_test: PostgreSQL test uses one UTC date spanning two America/Los_Angeles local dates and proves rejection with unchanged attendance, credits, planned status and claims; existing Chromium office workflow verifies successful same-day completion
     status: IMPLEMENTED
+
+  - evidence: docs/522-calendar-weekly-dispatch-accessible-semantics.md + docs/393-crm-a40-office-accessibility-contract.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#weekly_dispatch_accessibility
+    requirement: weekly dispatch exposes named instructor and vehicle perspectives, per-resource workload, OSK-local day summaries, unassigned-lesson context and event-specific edit actions to assistive technology
+    domain_data: existing tenant-scoped calendar event projection and local weekly dispatch projection only
+    api_use_case: existing GET /api/v1/calendar/events; no new endpoint or write path
+    permission: existing calendar and training-session view/edit scopes; no new permissions or grants
+    ui: weekly dispatch summary is an atomic polite live region; mobile perspective buttons identify controlled groups; resource/day/queue groups and edit actions expose contextual accessible names
+    acceptance_test: resources-calendar.spec.js weekly dispatch workbench asserts resource group names, day summary semantics, unassigned edit action context and mobile aria-controls while preserving no-implicit-write assertions
+    status: IMPLEMENTED

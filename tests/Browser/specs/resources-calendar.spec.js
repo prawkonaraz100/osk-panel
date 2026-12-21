@@ -3836,6 +3836,8 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   await page.getByTestId('calendar-weekly-dispatch-view-button').click()
   const board = page.getByTestId('calendar-weekly-dispatch')
   await expect(board).toBeVisible()
+  await expect(board.locator('.weekly-dispatch-summary')).toHaveAttribute('aria-live', 'polite')
+  await expect(board.locator('.weekly-dispatch-summary')).toHaveAttribute('aria-atomic', 'true')
   await expect(board.locator('.weekly-dispatch-day')).toHaveCount(14)
   await expect(board.getByText('Wymaga przydziału — cały tydzień')).toBeVisible()
   await expect(board.locator('[data-testid="weekly-dispatch-unassigned"]').filter({ hasText: 'Jazda tygodnia bez pojazdu' })).toBeVisible()
