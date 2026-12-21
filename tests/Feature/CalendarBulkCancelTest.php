@@ -81,12 +81,14 @@ final class CalendarBulkCancelTest extends TestCase
             'started_at' => '2026-09-11T08:00:00+02:00', 'declared_theory_minutes' => 0, 'declared_practical_minutes' => 0,
             'recognized_external_theory_minutes' => 0, 'recognized_external_practical_minutes' => 0, 'lead_instructor_id' => $instructor['id'], 'location_id' => null,
         ], (string) Str::uuid7());
+
         return compact('actor', 'instructor', 'student', 'course');
     }
 
     private function lesson(array $f, string $start): array
     {
         $end = date('Y-m-d\\TH:i:sP', strtotime($start) + 3600);
+
         return app(CalendarDrivingLessonService::class)->create($f['actor']['session_id'], [
             'course_enrollment_id' => $f['course']['id'], 'starts_at' => $start, 'ends_at' => $end, 'instructor_id' => $f['instructor']['id'],
         ], (string) Str::uuid7());
