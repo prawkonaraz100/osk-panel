@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "extension_id": "crm_record_notes_v1",
+  "source": {
+    "authority_path": "specs/database/crm-record-notes.yml",
+    "authority_git_blob": "3c05a8b744c18a5baa12fc659bade1623e5a55ee"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-TBL-RECORD-NOTES",
+      "type": "tenant_tables",
+      "object_name": "crm_record_notes,crm_record_note_events,crm_record_attachments,crm_record_attachment_events",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
