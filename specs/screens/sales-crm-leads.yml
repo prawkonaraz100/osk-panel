@@ -608,3 +608,26 @@ contact_history_timezone:
       no_automatic_merge_or_student_conversion: true
       no_marketing_consent: true
     states: [loading, validation_error, duplicate_review, ready, imported, row_error]
+
+
+csv_export:
+  entrypoint: Eksportuj widoczną stronę CSV
+  visible_when: sales_leads.view_and_successful_list_result
+  source: only_currently_loaded_successful_page
+  preserve: [applied_filters, sort, direction, page]
+  no_fetch_for_other_pages: true
+  disabled_when: [no_successful_list_result, empty_page, refresh_failure, busy]
+  format:
+    encoding: UTF-8_with_BOM
+    row_separator: CRLF
+    quote_every_cell: true
+    escape_quote: double_quote
+    spreadsheet_formula_neutralization:
+      prefixes: [=, +, -, @]
+      ignore_leading_whitespace: true
+      prefix: apostrophe
+  columns: [first_name, last_name, status, source_code, preferred_contact_channel, requested_category, preferred_location, assignee, next_follow_up_at, created_at, updated_at]
+  excluded: [pesel, pkk, identity_documents, health_data, contact_history, student_records, payment_data]
+  api_or_persistence_changes: none
+  permission_or_grant_changes: none
+  acceptance_test: tests/Browser/specs/sales-crm.spec.js sales CRM exports only the visible lead page as formula-safe UTF-8 CSV
