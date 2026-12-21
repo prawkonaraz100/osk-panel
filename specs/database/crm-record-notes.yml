@@ -1,0 +1,42 @@
+extension: crm_record_notes_v1
+status: controlled_stage5
+tenant_scoped: true
+parent_entities:
+  sales_lead:
+    table: sales_leads
+    view_permission: sales_leads.view
+    manage_permission: sales_leads.edit
+    feature_gate: sales_crm
+  student:
+    table: students
+    view_permission: students.view
+    manage_permission: students.edit
+    scope_resolver: assigned_students
+  course_enrollment:
+    table: course_enrollments
+    view_permission: courses.view
+    manage_permission: courses.edit
+    scope_resolver: assigned_students
+permissions:
+  - crm_notes.view
+  - crm_notes.manage
+  - crm_attachments.view
+  - crm_attachments.manage
+default_grant: false
+auto_grant: false
+notes:
+  max_characters: 5000
+  append_only: true
+  redaction: replace_body_and_append_audit_event
+attachments:
+  purpose: crm_attachment
+  max_size_bytes: 15728640
+  mime_types: [application/pdf, image/jpeg, image/png, image/webp]
+  storage: existing_purpose_bound_upload_transport
+  download: application_stream_only
+  disclose_storage_path: false
+retention:
+  sales_lead: existing_sales_crm_privacy_policy
+  student: existing_student_archive_policy
+  course_enrollment: existing_course_archive_policy
+  invent_retention_period: false
