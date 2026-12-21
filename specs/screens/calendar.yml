@@ -134,7 +134,18 @@ calendar_navigation:
     scope: selected_active_vehicles
     columns: one_per_selected_vehicle
     period: monday_to_sunday
-    content: daily_chronological_calendar_items
+    content: daily_chronological_calendar_items_and_published_available_windows
+    availability_overlay:
+      source: existing_tenant_scoped_GET_availability_slots
+      query: active_OSK_local_week_from_to
+      projection: status_available_slots_with_vehicle_id_only
+      grouping: vehicle_and_OSK_local_start_date
+      display: published_window_local_start_and_end
+      privacy: never_render_booked_student_or_training_session_identifiers
+      loading_error_retry_empty_states: explicit
+      stale_request_guard: vehicle_view_and_week_changes_invalidate_older_reads
+      read_only: true
+      authority: published_slot_status_is_not_a_conflict_free_guarantee; existing_server_preflight_and_transactional_claim_validation_remain_authoritative
     planned_lesson_reschedule:
       pointer_drag: true
       target: vehicle_and_day
