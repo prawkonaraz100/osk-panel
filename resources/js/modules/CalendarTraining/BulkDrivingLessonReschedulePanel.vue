@@ -142,9 +142,9 @@ async function save(): Promise<void> {
       class="bulk-reschedule-dialog"
       role="dialog"
       aria-modal="true"
-      @keydown.esc.stop.prevent="!busy && emit('close')"
       aria-labelledby="bulk-reschedule-title"
       data-testid="bulk-driving-lesson-reschedule"
+      @keydown.esc.stop.prevent="!busy && emit('close')"
     >
       <header>
         <div>

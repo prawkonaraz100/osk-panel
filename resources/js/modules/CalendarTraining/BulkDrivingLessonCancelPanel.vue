@@ -77,9 +77,9 @@ async function cancelSelected(): Promise<void> {
       class="bulk-cancel-dialog"
       role="dialog"
       aria-modal="true"
-      @keydown.esc.stop.prevent="!busy && emit('close')"
       aria-labelledby="bulk-cancel-title"
       data-testid="bulk-driving-lesson-cancel"
+      @keydown.esc.stop.prevent="!busy && emit('close')"
     >
       <header>
         <div>
