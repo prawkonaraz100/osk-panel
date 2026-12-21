@@ -6605,3 +6605,39 @@ test('vehicle month copy blocks a source day that does not exist in the target m
   expect(preflightWrites).toBe(0)
   expect(bulkWrites).toBe(0)
 })
+
+
+test('office atomically cancels selected planned driving lessons with one audited reason', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'bulk-driving-lesson-cancel')
+  const first = await createLesson(page, fixture, 'Jazda do zbiorczego anulowania A', '10:00')
+  const second = await createLesson(page, fixture, 'Jazda do zbiorczego anulowania B', '12:00')
+
+  await page.getByTestId('open-bulk-cancel').click()
+  const panel = page.getByTestId('bulk-driving-lesson-cancel')
+  await panel.getByRole('checkbox').nth(0).check()
+  await panel.getByRole('checkbox').nth(1).check()
+  await panel.getByTestId('bulk-cancel-reason').fill('Zmiana organizacyjna — odwołanie dnia')
+  let confirmation = ''
+  page.once('dialog', async dialog => {
+    confirmation = dialog.message()
+    await dialog.accept()
+  })
+
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-cancel', 'POST')
+  await panel.getByTestId('confirm-bulk-cancel').click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(confirmation).toContain('Anulować 2 zaplanowane jazdy?')
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.cancelled.map(item => item.id)).toEqual([first.source_id, second.source_id])
+
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByText('Anulowano 2 jazdy. Zasoby zostały zwolnione, a historia zaktualizowana.', { exact: true })).toBeVisible()
+  const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
+  for (const id of [first.source_id, second.source_id]) {
+    expect(events.find(item => item.source_id === id).status).toBe('cancelled')
+  }
+  expect(events.filter(item => [first.source_id, second.source_id].includes(item.source_id))).toHaveLength(2)
+})
