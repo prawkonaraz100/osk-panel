@@ -103,8 +103,8 @@ async function loadMonth(): Promise<void> {
     error.value = 'Wybierz miesiąc źródłowy i instruktora.'
     return
   }
-  if (firstOfMonth(sourceMonth.value) !== sourceMonth.value) {
-    error.value = 'Miesiąc źródłowy musi zaczynać się w poniedziałek.'
+  if (!/^\d{4}-\d{2}$/.test(sourceMonth.value)) {
+    error.value = 'Wybierz prawidłowy miesiąc źródłowy.'
     return
   }
   loading.value = true
