@@ -734,7 +734,7 @@ final class CalendarDrivingLessonCoreTest extends TestCase
             $this->assertSame($fixture['instructor']['id'], $lesson['instructor_id']);
             $this->assertSame($vehicle['id'], $lesson['vehicle_id']);
             $this->assertSame('planned', $lesson['status']);
-            $this->assertSame(1, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'training_session')->where('claim_owner_id', $lesson['id'])->count());
+            $this->assertSame(1, DB::table('calendar_resource_claims')->where('claim_owner_kind', 'training_session')->where('claim_owner_id', $lesson['id'])->where('vehicle_id', $vehicle['id'])->count());
         }
         $this->assertSame(2, DB::table('training_sessions')->count());
     }
