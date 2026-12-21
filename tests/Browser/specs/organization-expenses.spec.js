@@ -37,10 +37,11 @@ async function registerOwner(page, name) {
   expect(fixture).toContain('BROWSER_FINANCE_GRANTS=PASS')
   const courseId = fixture.match(/BROWSER_FINANCE_COURSE_ID=([0-9a-f-]+)/)?.[1]
   expect(courseId).toBeTruthy()
+  return courseId
 }
 
 test('organization owner records, filters and reason-cancels OSK expenses', async ({ page }) => {
-  await registerOwner(page, 'expenses')
+  const courseId = await registerOwner(page, 'expenses')
   await page.goto('/wydatki')
   await expect(page.getByRole('heading', { name: 'Wydatki OSK' })).toBeVisible()
   await expect(page.getByRole('table')).toBeVisible()
