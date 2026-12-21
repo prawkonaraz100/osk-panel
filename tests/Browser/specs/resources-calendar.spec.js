@@ -4469,11 +4469,11 @@ test.describe('A17 vehicle weekly availability projection', () => {
       await route.continue()
     })
 
+    const failedRead = page.waitForResponse(response =>
+      response.url().includes('/api/v1/availability-slots?') && response.request().method() === 'GET')
     await page.getByTestId('calendar-vehicle-view-button').click()
     const board = page.getByTestId('vehicle-week-board')
-    const failedRead = await page.waitForResponse(response =>
-      response.url().includes('/api/v1/availability-slots?') && response.request().method() === 'GET')
-    expect(failedRead.status()).toBe(503)
+    expect((await failedRead).status()).toBe(503)
     const alert = board.getByRole('alert')
     await expect(alert).toContainText('Nie udało się pobrać opublikowanych okien dostępności pojazdów.')
     const retry = alert.getByRole('button', { name: 'Ponów' })
