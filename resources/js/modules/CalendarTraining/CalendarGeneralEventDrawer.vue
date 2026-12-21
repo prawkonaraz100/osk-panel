@@ -30,7 +30,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; edit: [event: GeneralEvent]; changed: [] }>()
 const event = ref<GeneralEvent | null>(null)
-const etag = ref('')
+const etag = ref<string | null>(null)
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -97,7 +97,7 @@ async function finish(action: 'complete' | 'cancel'): Promise<void> {
     emit('changed')
   } catch (caught: unknown) {
     error.value = describe(caught)
-    if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) etag.value = ''
+    if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) etag.value = null
   } finally {
     busy.value = false
   }
