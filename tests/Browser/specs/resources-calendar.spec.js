@@ -227,7 +227,8 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
-async function dragLessonToDay(page, source, targetDay) {
+async function dragLessonToDay(source, targetDay) {
+  const page = source.page()
   // Resolve both endpoints before pressing the mouse. locator.dragTo() performs
   // a second target actionability/scroll check after mouse-down; when the
   // weekly board is near a viewport boundary Chromium can scroll the target
@@ -3961,7 +3962,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(source).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
-  await dragLessonToDay(page, source, instructorTargetDay)
+  await dragLessonToDay(source, instructorTargetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
@@ -3985,14 +3986,14 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(await firstResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
   page.off('request', observeWrites)
   await expect(editor.getByRole('button', { name: 'Cofnij ostatnią zmianę' })).toBeEnabled()
-  await editor.getByRole('button', { name: 'Zamknij' }).click()
+  await editor.getByLabel('Zamknij').click()
   await expect(editor).toHaveCount(0)
 
   const vehicleSourceDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-16"][data-resource-id="' + fixture.vehicle.id + '"]')
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(movedSource).toHaveAttribute('draggable', 'true')
   const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
-  await dragLessonToDay(page, movedSource, vehicleTargetDay)
+  await dragLessonToDay(movedSource, vehicleTargetDay)
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
