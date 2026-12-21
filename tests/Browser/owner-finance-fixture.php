@@ -32,10 +32,10 @@ $membership = DB::table('organization_memberships as m')
     ->whereNull('i.revoked_at')
     ->where('m.is_owner', true)
     ->where('m.status', 'active')
-    ->sole(['m.id']);
+    ->sole(['m.id', 'm.organization_id', 'm.user_id']);
 
 DB::transaction(function () use ($membership): void {
-    foreach (['student_finance.view', 'organization_expenses.view', 'courses.view'] as $permission) {
+    foreach (['student_finance.view', 'organization_expenses.view', 'organization_expenses.manage', 'courses.view', 'students.create', 'courses.create', 'staff.create'] as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
 });
