@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "extension_id": "crm_communication_templates_v1",
+  "source": {
+    "authority_path": "specs/database/crm-communication-templates.yml",
+    "authority_git_blob": "1dbeab688ea8041525eaa2db3a83031348002fd1"
+  },
+  "phase_order": [
+    "preflight",
+    "expand",
+    "validate"
+  ],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-TBL-COMMUNICATION-TEMPLATES",
+      "type": "tenant_tables",
+      "object_name": "crm_communication_templates,crm_communication_template_events",
+      "phases": [
+        "preflight",
+        "expand",
+        "validate"
+      ],
+      "restart_classification": "manual_review"
+    }
+  ]
+}

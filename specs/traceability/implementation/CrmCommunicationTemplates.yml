@@ -1,0 +1,20 @@
+module: CrmCommunicationTemplates
+core_traceability_modules:
+  - crm_communication_templates
+changed_scope:
+  - evidence: specs/database/crm-communication-templates.yml + specs/api/paths/crm-communication-templates.yaml
+    requirement: tenant-scoped communication template storage, versioned authoring, allowlisted placeholder validation and side-effect-free preview
+    domain_data: crm_communication_templates + crm_communication_template_events
+    api_use_case: GET/POST /crm/communication-templates + PATCH /crm/communication-templates/{templateId} + POST /crm/communication-templates/preview + POST /crm/communication-templates/{templateId}/archive
+    permission: crm_communication_templates.view/manage, separately catalogued and default-deny
+    ui: resources/js/modules/SalesCrm/CommunicationTemplatesPanel.vue
+    acceptance_test: Tests\Feature\CrmCommunicationTemplatesContractTest
+    status: IMPLEMENTED
+  - evidence: specs/database/crm-communication-templates.yml
+    requirement: no SMS, email or push delivery, no queueing and no paid provider integration
+    domain_data: none
+    api_use_case: preview-only rendering
+    permission: crm_communication_templates.view
+    ui: explicit no-send notice in communication template panel
+    acceptance_test: Tests\Feature\CrmCommunicationTemplatesContractTest
+    status: IMPLEMENTED

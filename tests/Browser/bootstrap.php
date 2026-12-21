@@ -69,6 +69,8 @@ try {
     // This executes leads -> contacts -> privacy -> A28 notes/attachments in declared controlled-plan order.
     FoundationSchema::ensureCrmRecordNotesMigrated();
 
+    FoundationSchema::ensureCrmCommunicationTemplatesMigrated();
+
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
     // must precede FoundationSchema's explicit training candidate-key write;
     // the later Stage-4 write-fence phase accepts that exact idempotent key.
@@ -189,6 +191,8 @@ try {
         'sales_leads' => Schema::hasTable('sales_leads'),
         'crm_record_notes' => Schema::hasTable('crm_record_notes'),
         'crm_record_note_events' => Schema::hasTable('crm_record_note_events'),
+        'crm_communication_templates' => Schema::hasTable('crm_communication_templates'),
+        'crm_communication_template_events' => Schema::hasTable('crm_communication_template_events'),
         'crm_record_attachments' => Schema::hasTable('crm_record_attachments'),
         'crm_record_attachment_events' => Schema::hasTable('crm_record_attachment_events'),
         'sales_lead_tasks' => Schema::hasTable('sales_lead_tasks'),

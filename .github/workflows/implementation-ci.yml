@@ -100,6 +100,7 @@ jobs:
           php artisan migration:stage5:learner-slot-publication:plan:validate --json
           php artisan migration:stage5:organization-expenses:plan:validate --json
           php artisan migration:stage5:group-theory-attendance:plan:validate --json
+          php artisan migration:stage5:crm-communication-templates:plan:validate --json
       - name: Materialize isolated restore drill source schema
         run: php artisan test --fail-on-warning tests/Feature/FoundationReferenceCatalogTest.php
       - name: Run deterministic restore drill harness

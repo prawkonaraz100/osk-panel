@@ -6,6 +6,7 @@ use App\Support\Migrations\ControlledMigrationContext;
 use App\Support\Migrations\MigrationPlan;
 use App\Support\Migrations\Stage5CalendarWorktimeMigrationPlan;
 use App\Support\Migrations\Stage5CommerceOrderSequenceMigrationPlan;
+use App\Support\Migrations\Stage5CrmCommunicationTemplatesMigrationPlan;
 use App\Support\Migrations\Stage5CrmRecordNotesMigrationPlan;
 use App\Support\Migrations\Stage5FormalDocumentsMigrationPlan;
 use App\Support\Migrations\Stage5GroupTheoryAttendanceMigrationPlan;
@@ -526,16 +527,44 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureCrmCommunicationTemplatesMigrated(): void
+    {
+        self::ensureCrmRecordNotesMigrated();
+        $plan = app(Stage5CrmCommunicationTemplatesMigrationPlan::class);
+        $plan->validate();
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $plan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! DB::table('migrations')->where('migration', $step['migration_name'])->exists(),
+            );
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:crm-communication-templates:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 CRM communication templates migration failed: '.Artisan::output());
+            }
+        }
+    }
+
     public static function reset(): void
     {
         self::ensureMigrated();
-        self::ensureCrmRecordNotesMigrated();
+        self::ensureCrmCommunicationTemplatesMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
-        $crmEvidenceTables = ['crm_record_attachment_events', 'crm_record_attachments', 'crm_record_note_events', 'crm_record_notes'];
+        $crmEvidenceTables = ['crm_communication_template_events', 'crm_communication_templates', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_note_events', 'crm_record_notes'];
         if (count(array_filter($crmEvidenceTables, static fn (string $table): bool => Schema::hasTable($table))) === count($crmEvidenceTables)) {
-            DB::statement('TRUNCATE TABLE crm_record_attachment_events, crm_record_attachments, crm_record_note_events, crm_record_notes');
+            DB::statement('TRUNCATE TABLE crm_communication_template_events, crm_communication_templates, crm_record_attachment_events, crm_record_attachments, crm_record_note_events, crm_record_notes');
         }
 
         foreach (self::TABLES as $table) {

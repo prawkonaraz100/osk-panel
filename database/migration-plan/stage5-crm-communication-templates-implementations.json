@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "43a56b264e341d5b6e4f4c7f274dc47444369273",
+  "helper_git_blob": "4dd9d60e4396263930bc98e80298526899090b83",
+  "stage5_root": "database/migrations/stage5/crm-communication-templates",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-TBL-COMMUNICATION-TEMPLATES",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/crm-communication-templates/preflight/S5CRM-TBL-COMMUNICATION-TEMPLATES/2026_12_21_000040_preflight_crm_communication_templates.php",
+      "migration_name": "2026_12_21_000040_preflight_crm_communication_templates",
+      "file_git_blob": "a0a6b572f23d331dfbc7b5319c90c2e138aa30ac",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-COMMUNICATION-TEMPLATES",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/crm-communication-templates/expand/S5CRM-TBL-COMMUNICATION-TEMPLATES/2026_12_21_000050_expand_crm_communication_templates.php",
+      "migration_name": "2026_12_21_000050_expand_crm_communication_templates",
+      "file_git_blob": "098ea27c1d10a20a7033b79a8e1053a75d30c5ff",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-TBL-COMMUNICATION-TEMPLATES",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/crm-communication-templates/validate/S5CRM-TBL-COMMUNICATION-TEMPLATES/2026_12_21_000060_validate_crm_communication_templates.php",
+      "migration_name": "2026_12_21_000060_validate_crm_communication_templates",
+      "file_git_blob": "2448594a2204bdb8c40274ccd3f4ac078114f560",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

@@ -2,7 +2,7 @@
 import ContactHistory from './ContactHistory.vue'
 import CrmRecordNotesAttachments from './CrmRecordNotesAttachments.vue'
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { api, ApiError } from '../ResourcesCore/api'
 import SalesContactQueue from './SalesContactQueue.vue'
 import StudentAttentionQueue from './StudentAttentionQueue.vue'
@@ -28,6 +28,8 @@ type PrivacyHold = { id: string; hold_code: string; reason: string; created_at: 
 type PrivacyHoldEvent = { id: string; hold_id: string; hold_code: string; event_type: 'created' | 'released'; reason_code: string; occurred_at: string }
 type PrivacyHoldProjection = { active: PrivacyHold | null; history: PrivacyHoldEvent[] }
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
+const templatesOpen = ref(false)
+const CommunicationTemplatesPanel = defineAsyncComponent(() => import('./CommunicationTemplatesPanel.vue'))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
@@ -1155,6 +1157,15 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           CRM sprzedaży
         </h1>
         <button
+          v-if="can('crm_communication_templates.view')"
+          type="button"
+          class="button secondary"
+          :disabled="busy"
+          @click="templatesOpen = !templatesOpen"
+        >
+          Szablony komunikacji
+        </button>
+        <button
           v-if="can('sales_leads.view') && can('sales_leads.create')"
           type="button"
           class="button primary"
@@ -1173,6 +1184,10 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           Importuj CSV
         </button>
       </header>
+      <CommunicationTemplatesPanel
+        v-if="templatesOpen && can('crm_communication_templates.view')"
+        :can-manage="can('crm_communication_templates.manage')"
+      />
       <section
         v-if="importOpen"
         class="sales-card"

@@ -1,0 +1,26 @@
+extension: crm_communication_templates_v1
+status: controlled_stage5
+tenant_scoped: true
+storage:
+  tables: [crm_communication_templates, crm_communication_template_events]
+  organization_id_required: true
+  immutable_event_history: true
+permissions:
+  - crm_communication_templates.view
+  - crm_communication_templates.manage
+default_grant: false
+auto_grant: false
+channels: [email, sms, phone, other]
+placeholders:
+  allowlist: [first_name, last_name, phone, email, requested_category, organization_name, lead_status, next_follow_up_at]
+  unknown_placeholder: reject
+preview:
+  side_effect_free: true
+  escape_values: true
+  persist_rendered_content: false
+delivery:
+  enabled: false
+  sms: false
+  email: false
+  push: false
+  providers: []

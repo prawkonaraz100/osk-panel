@@ -32,6 +32,7 @@ use App\Modules\OrganizationSettings\OrganizationSettingsController;
 use App\Modules\OwnerCockpit\OwnerCockpitController;
 use App\Modules\ResourcesCore\ResourceApiMiddleware;
 use App\Modules\ResourcesCore\ResourceController;
+use App\Modules\SalesCrm\CrmCommunicationTemplatesController;
 use App\Modules\SalesCrm\CrmRecordNotesController;
 use App\Modules\SalesCrm\SalesCrmAccessController;
 use App\Modules\SalesCrm\SalesCrmOrganizationAccess;
@@ -77,6 +78,12 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
+
+    Route::get('/crm/communication-templates', [CrmCommunicationTemplatesController::class, 'index']);
+    Route::post('/crm/communication-templates', [CrmCommunicationTemplatesController::class, 'store']);
+    Route::patch('/crm/communication-templates/{templateId}', [CrmCommunicationTemplatesController::class, 'update'])->whereUuid('templateId');
+    Route::post('/crm/communication-templates/preview', [CrmCommunicationTemplatesController::class, 'preview']);
+    Route::post('/crm/communication-templates/{templateId}/archive', [CrmCommunicationTemplatesController::class, 'archive'])->whereUuid('templateId');
 
     Route::get('/crm/records/{entityType}/{recordId}/notes', [CrmRecordNotesController::class, 'notes'])->whereUuid('recordId');
     Route::post('/crm/records/{entityType}/{recordId}/notes', [CrmRecordNotesController::class, 'addNote'])->whereUuid('recordId');
