@@ -27,7 +27,7 @@ final class UploadAssetController
             'declared_mime' => ['required', 'string', 'max:128'],
             'size_bytes' => ['required', 'integer', 'min:1'],
             'sha256' => ['sometimes', 'nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
-            'parent_type' => ['required', 'string', 'in:organization,staff_profile,vehicle,formal_training_document'],
+            'parent_type' => ['required', 'string', 'in:organization,staff_profile,vehicle,formal_training_document,sales_lead,student,course_enrollment'],
             'parent_id' => ['required', 'uuid'],
         ]);
 
