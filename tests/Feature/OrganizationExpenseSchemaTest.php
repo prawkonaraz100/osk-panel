@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Modules\OrganizationExpenses\OrganizationExpenseService;
+use App\Modules\OrganizationFinancialReports\OrganizationFinancialReportService;
+use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -224,6 +228,22 @@ final class OrganizationExpenseSchemaTest extends TestCase
             $this->assertSame(2500, $report['shared_expenses']['amount_minor']);
             $this->assertSame(1, $report['shared_expenses']['entries']);
             $this->assertSame('forbidden', $report['allocation']);
+            $organizationReport = app(OrganizationFinancialReportService::class)->report(
+                $owner['session_id'], '2026-12-01', '2026-12-31',
+            );
+            $this->assertSame(12500, $organizationReport['expenses']['amount_minor']);
+            $this->assertSame(2500, $organizationReport['unassigned_expenses']['amount_minor']);
+            $this->assertSame(10000, array_sum(array_column($organizationReport['expenses_by_course'], 'amount_minor')));
+
+            $this->withSession(['auth_session_id' => $owner['session_id']])
+                ->getJson('/api/v1/organization-expenses/course-options')
+                ->assertOk()
+                ->assertJsonPath('0.id', $course['id']);
+            $this->withSession(['auth_session_id' => $owner['session_id']])
+                ->getJson('/api/v1/organization/financial-report/courses/'.$course['id'].'/expenses?from=2026-12-01&to=2026-12-31')
+                ->assertOk()
+                ->assertJsonPath('direct_expenses.amount_minor', 10000)
+                ->assertJsonPath('shared_expenses.amount_minor', 2500);
 
             $foreign = FoundationSchema::actor();
             foreach ([
