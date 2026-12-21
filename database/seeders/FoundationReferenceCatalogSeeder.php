@@ -52,6 +52,9 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'crm.note.created' => 'resources.lifecycle.v1',
         'crm.note.redacted' => 'resources.lifecycle.v1',
         'crm.attachment.deleted' => 'resources.lifecycle.v1',
+        'crm.communication_template.created' => 'resources.lifecycle.v1',
+        'crm.communication_template.updated' => 'resources.lifecycle.v1',
+        'crm.communication_template.archived' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void

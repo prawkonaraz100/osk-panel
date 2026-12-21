@@ -23,11 +23,14 @@ final class CrmCommunicationTemplatesContractTest extends TestCase
         $service = file_get_contents(base_path('app/Modules/SalesCrm/CrmCommunicationTemplatesService.php'));
         $ui = file_get_contents(base_path('resources/js/modules/SalesCrm/CommunicationTemplatesPanel.vue'));
         $view = file_get_contents(base_path('resources/views/app.blade.php'));
+        $foundation = file_get_contents(base_path('database/seeders/FoundationReferenceCatalogSeeder.php'));
 
         $this->assertStringContainsString('crm_communication_templates.view', $permissions);
         $this->assertStringContainsString('crm_communication_templates.manage', $permissions);
         $this->assertStringContainsString('crm_communication_templates.view', $view);
         $this->assertStringContainsString('crm_communication_templates.manage', $view);
+        $this->assertStringContainsString('crm_communication_templates.view: organization_only', $permissions);
+        $this->assertStringContainsString("'crm.communication_template.created' => 'resources.lifecycle.v1'", $foundation);
         $this->assertStringContainsString('default_grant: false', $authority);
         $this->assertStringContainsString('auto_grant: false', $authority);
         $this->assertStringContainsString('side_effect_free: true', $authority);
