@@ -9,16 +9,25 @@ use RecursiveIteratorIterator;
 final class Stage5CrmRecordNotesMigrationPlan
 {
     public const PLAN_IDENTITY = 'dcb0c66d6f5f6b282b8f0ec293238945ba739bb4';
+
     public const EXECUTION_IDENTITY = 'crm-record-notes-v1-2026-12-21';
 
     private const PLAN_FILE = 'database/migration-plan/stage5-crm-record-notes-plan.json';
+
     private const PLAN_BLOB = self::PLAN_IDENTITY;
+
     private const REGISTRY_FILE = 'database/migration-plan/stage5-crm-record-notes-implementations.json';
+
     private const REGISTRY_BLOB = 'd308e147b8bd71a6b4b8eba9af954bf30260d021';
+
     private const AUTHORITY_FILE = 'specs/database/crm-record-notes.yml';
+
     private const AUTHORITY_BLOB = '3c05a8b744c18a5baa12fc659bade1623e5a55ee';
+
     private const ROOT = 'database/migrations/stage5/crm-record-notes';
+
     private const NODE = 'S5CRM-TBL-RECORD-NOTES';
+
     private const PHASES = ['preflight', 'expand', 'validate'];
 
     /** @var array<string,mixed> */
@@ -31,7 +40,7 @@ final class Stage5CrmRecordNotesMigrationPlan
 
     public function validate(): void
     {
-        (new Stage5SalesCrmContactsMigrationPlan())->validate();
+        (new Stage5SalesCrmContactsMigrationPlan)->validate();
         $this->assert($this->gitBlobSha(self::PLAN_FILE) === self::PLAN_BLOB, 'CRM notes plan blob mismatch.');
         $this->assert($this->gitBlobSha(self::REGISTRY_FILE) === self::REGISTRY_BLOB, 'CRM notes registry blob mismatch.');
         $this->assert($this->gitBlobSha(self::AUTHORITY_FILE) === self::AUTHORITY_BLOB, 'CRM notes authority blob mismatch.');
