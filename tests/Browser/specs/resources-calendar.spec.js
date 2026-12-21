@@ -6317,11 +6317,11 @@ test('office previews and copies a vehicle month with an explicit skip for a con
 
 test('vehicle month copy blocks a source day that does not exist in the target month', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-copy-vehicle-month-invalid-day')
-  await createLesson(page, { ...fixture, day: '2026-01-31' }, 'Miesiąc pojazdu — ostatni dzień', '10:00')
+  await createLesson(page, { ...fixture, day: '2026-03-31' }, 'Miesiąc pojazdu — ostatni dzień', '10:00')
 
   await page.getByTestId('open-calendar-vehicle-month-copy').click()
   const panel = page.getByTestId('calendar-vehicle-month-copy')
-  await panel.getByLabel('Miesiąc źródłowy').fill('2026-01')
+  await panel.getByLabel('Miesiąc źródłowy').fill('2026-03')
   await panel.getByLabel('Pojazd').selectOption(fixture.vehicle.id)
   await panel.getByRole('button', { name: 'Pobierz miesiąc' }).click()
   await expect(panel).toContainText('Znaleziono 1 zaplanowanych jazd')
