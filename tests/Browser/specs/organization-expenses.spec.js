@@ -86,6 +86,7 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   await courseDialog.getByLabel('Kategoria *').selectOption('fuel')
   await courseDialog.getByLabel('Opis *').fill('Paliwo przypisane do kursu')
   await courseDialog.getByLabel('Kwota w złotych').fill('500,00')
+  await expect(courseDialog.getByLabel('Przypisanie do kursu').locator('option')).toHaveCount(2)
   await courseDialog.getByLabel('Przypisanie do kursu').selectOption(courseId)
   await courseDialog.getByLabel('Data poniesienia wydatku *').fill('2026-12-10')
   const courseCreate = responseFor(page, '/api/v1/organization-expenses', 'POST')

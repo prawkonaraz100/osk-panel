@@ -4,10 +4,10 @@ namespace Tests\Feature;
 
 use App\Modules\OrganizationExpenses\OrganizationExpenseService;
 use App\Modules\OrganizationFinancialReports\OrganizationFinancialReportService;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
-use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
