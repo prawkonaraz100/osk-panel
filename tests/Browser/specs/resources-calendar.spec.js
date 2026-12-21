@@ -6900,3 +6900,33 @@ test('calendar bulk reschedule panel closes on Escape and restores its trigger',
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
 })
+
+test('calendar bulk resource and copy panels close on Escape and restore their triggers', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'calendar-workspace-panels-escape-focus')
+  await createLesson(page, fixture, 'Pierwsza jazda do operacji zbiorczych', '10:00')
+  await createLesson(page, fixture, 'Druga jazda do operacji zbiorczych', '12:00')
+  await page.goto('/kalendarz')
+
+  const panels = [
+    ['open-bulk-resource-reassign', 'bulk-resource-reassign'],
+    ['open-bulk-cancel', 'bulk-driving-lesson-cancel'],
+    ['open-calendar-day-copy', 'calendar-day-copy'],
+    ['open-calendar-instructor-month-copy', 'calendar-instructor-month-copy'],
+    ['open-calendar-vehicle-month-copy', 'calendar-vehicle-month-copy'],
+    ['open-calendar-instructor-week-copy', 'calendar-instructor-week-copy'],
+    ['open-calendar-vehicle-week-copy', 'calendar-vehicle-week-copy'],
+    ['open-calendar-vehicle-day-copy', 'calendar-vehicle-day-copy'],
+  ]
+
+  for (const [triggerId, panelId] of panels) {
+    const trigger = page.getByTestId(triggerId)
+    const panel = page.getByTestId(panelId)
+    await expect(trigger).toBeEnabled()
+    await trigger.focus()
+    await trigger.click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  }
+})
