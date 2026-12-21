@@ -836,6 +836,43 @@ final class UploadAssetRuntimeTest extends TestCase
     /** @param array{organization_id:string,user_id:string,membership_id:string,session_id:string} $actor
      * @return array{upload_id:string,reservation_key:string,final_key:string,hash:string}
      */
+    public function test_crm_attachment_upload_is_parent_bound_audited_downloaded_and_physically_deleted(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.create','sales_leads.view','sales_leads.edit','crm_attachments.view','crm_attachments.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $lead = app(\App\Modules\SalesCrm\SalesLeadService::class)->create($actor['session_id'], [
+            'first_name'=>'Załącznik','last_name'=>'CRM','phone'=>'500123987',
+        ], (string) Str::uuid7());
+        $bytes = $this->pngBytes();
+        $hash = hash('sha256', $bytes);
+        $presign = $this->withSession(['auth_session_id'=>$actor['session_id']])->postJson('/api/v1/uploads/presign', [
+            'purpose'=>'crm_attachment','filename'=>'dowod.png','declared_mime'=>'image/png',
+            'size_bytes'=>strlen($bytes),'sha256'=>$hash,'parent_type'=>'sales_lead','parent_id'=>$lead['id'],
+        ])->assertCreated();
+        $uploadId = (string) $presign->json('upload_id');
+        $reservationKey = (string) DB::table('file_assets')->where('id',$uploadId)->value('storage_key');
+        Storage::disk('s3')->put($reservationKey,$bytes);
+        $this->withSession(['auth_session_id'=>$actor['session_id']])->withHeader('Idempotency-Key',(string) Str::uuid7())
+            ->postJson('/api/v1/uploads/'.$uploadId.'/complete',['sha256'=>$hash])->assertOk();
+        $records = app(\App\Modules\SalesCrm\CrmRecordNotesService::class);
+        $listed = $records->attachments($actor['session_id'],'sales_lead',$lead['id'])['data'];
+        $this->assertCount(1,$listed);
+        $this->assertSame('dowod.png',$listed[0]['filename']);
+        $download = $records->download($actor['session_id'],'sales_lead',$lead['id'],$uploadId);
+        $this->assertSame($bytes,$download['bytes']);
+        $this->assertArrayNotHasKey('storage_key',$listed[0]);
+        $this->assertArrayNotHasKey('storage_disk',$listed[0]);
+        $asset = DB::table('file_assets')->where('id',$uploadId)->firstOrFail();
+        $key = (string) $asset->storage_key;
+        $records->deleteAttachment($actor['session_id'],'sales_lead',$lead['id'],$uploadId,(string) Str::uuid7());
+        $this->assertFalse(Storage::disk('s3')->exists($key));
+        $this->assertNotNull(DB::table('file_assets')->where('id',$uploadId)->value('deleted_at'));
+        $this->assertSame(1,DB::table('crm_record_attachment_events')->where('attachment_id',$uploadId)->where('event_type','deleted')->count());
+        $this->assertSame(1,DB::table('audit_logs')->where('action','crm.attachment.deleted')->where('entity_id',$uploadId)->count());
+    }
+
     private function reserveStaffPhoto(array $actor, string $filename, string $bytes): array
     {
         $hash = hash('sha256', $bytes);
