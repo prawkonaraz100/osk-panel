@@ -17,10 +17,14 @@ final class CrmRecordNotesSchema
             throw new LogicException('CRM notes migration requires PostgreSQL transaction.');
         }
         foreach (['sales_leads', 'students', 'course_enrollments', 'file_assets', 'organizations', 'organization_memberships'] as $table) {
-            if (! Schema::hasTable($table)) throw new LogicException("CRM notes prerequisite {$table} is missing.");
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("CRM notes prerequisite {$table} is missing.");
+            }
         }
         foreach (['crm_record_notes', 'crm_record_note_events', 'crm_record_attachments', 'crm_record_attachment_events'] as $table) {
-            if (Schema::hasTable($table)) throw new LogicException("CRM notes table {$table} already exists before controlled expansion.");
+            if (Schema::hasTable($table)) {
+                throw new LogicException("CRM notes table {$table} already exists before controlled expansion.");
+            }
         }
     }
 
@@ -124,7 +128,9 @@ SQL);
     {
         ControlledMigrationContext::assertActive('validate', self::NODE);
         foreach (['crm_record_notes', 'crm_record_note_events', 'crm_record_attachments', 'crm_record_attachment_events'] as $table) {
-            if (! Schema::hasTable($table)) throw new LogicException("CRM notes postcondition failed: {$table}.");
+            if (! Schema::hasTable($table)) {
+                throw new LogicException("CRM notes postcondition failed: {$table}.");
+            }
         }
         foreach (['crm_record_notes_parent_idx', 'crm_record_attachments_parent_idx', 'file_assets_org_id_crm_attach_uidx'] as $index) {
             if (DB::selectOne('SELECT 1 FROM pg_indexes WHERE indexname = ?', [$index]) === null) {
