@@ -87,36 +87,32 @@ CREATE TABLE crm_record_attachment_events (
  CONSTRAINT crm_record_attachment_events_actor_fk FOREIGN KEY (organization_id,actor_membership_id) REFERENCES organization_memberships(organization_id,id)
 )
 SQL);
-        DB::statement(<<<'SQL'
-CREATE FUNCTION crm_record_notes_redaction_only() RETURNS trigger LANGUAGE plpgsql AS $
-BEGIN
- IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'CRM record notes cannot be deleted'; END IF;
+        DB::statement("CREATE FUNCTION crm_record_notes_redaction_only() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN
+ IF TG_OP = ''DELETE'' THEN RAISE EXCEPTION ''CRM record notes cannot be deleted''; END IF;
  IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
-   OR NEW.body <> '[Treść zanonimizowana]'
+   OR NEW.body <> ''[Treść zanonimizowana]''
    OR NEW.redacted_by_membership_id IS NULL OR NEW.redaction_reason IS NULL
    OR NEW.id <> OLD.id OR NEW.organization_id <> OLD.organization_id
    OR NEW.entity_type <> OLD.entity_type OR NEW.record_id <> OLD.record_id
    OR NEW.created_by_membership_id <> OLD.created_by_membership_id
    OR NEW.created_at <> OLD.created_at THEN
-   RAISE EXCEPTION 'CRM record notes are append-only; only one redaction transition is allowed';
+   RAISE EXCEPTION ''CRM record notes are append-only; only one redaction transition is allowed'';
  END IF;
  RETURN NEW;
-END; $;
-SQL);
+END;'");
+
         DB::statement('CREATE TRIGGER crm_record_notes_redaction_only BEFORE UPDATE OR DELETE ON crm_record_notes FOR EACH ROW EXECUTE FUNCTION crm_record_notes_redaction_only()');
-        DB::statement(<<<'SQL'
-CREATE FUNCTION crm_record_attachments_immutable_parent() RETURNS trigger LANGUAGE plpgsql AS $
-BEGIN
- IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'CRM record attachments cannot be deleted from metadata'; END IF;
+        DB::statement("CREATE FUNCTION crm_record_attachments_immutable_parent() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN
+ IF TG_OP = ''DELETE'' THEN RAISE EXCEPTION ''CRM record attachments cannot be deleted from metadata''; END IF;
  IF NEW.id <> OLD.id OR NEW.organization_id <> OLD.organization_id OR NEW.entity_type <> OLD.entity_type
    OR NEW.record_id <> OLD.record_id OR NEW.file_asset_id <> OLD.file_asset_id
    OR NEW.created_by_membership_id <> OLD.created_by_membership_id OR NEW.created_at <> OLD.created_at
    OR OLD.deleted_at IS NOT NULL OR NEW.deleted_at IS NULL OR NEW.deleted_by_membership_id IS NULL THEN
-   RAISE EXCEPTION 'CRM attachment parent metadata is immutable; only one audited delete transition is allowed';
+   RAISE EXCEPTION ''CRM attachment parent metadata is immutable; only one audited delete transition is allowed'';
  END IF;
  RETURN NEW;
-END; $;
-SQL);
+END;'");
+
         DB::statement('CREATE TRIGGER crm_record_attachments_immutable_parent BEFORE UPDATE OR DELETE ON crm_record_attachments FOR EACH ROW EXECUTE FUNCTION crm_record_attachments_immutable_parent()');
         DB::statement("CREATE FUNCTION crm_record_note_events_immutable() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''CRM record note events are append-only''; END;'");
         DB::statement('CREATE TRIGGER crm_record_note_events_append_only BEFORE UPDATE OR DELETE ON crm_record_note_events FOR EACH ROW EXECUTE FUNCTION crm_record_note_events_immutable()');
