@@ -672,6 +672,11 @@ final class UploadAssetService
             if ($updated !== 1) {
                 throw ResourceDomainException::conflict('Upload reservation state changed during rejection.');
             }
+            if ((string) $row->purpose === 'crm_attachment') {
+                DB::table('crm_record_attachments')->where('organization_id', $membership['organization_id'])
+                    ->where('file_asset_id', $uploadId)->whereNull('deleted_at')
+                    ->update(['deleted_at' => CarbonImmutable::now(), 'deleted_by_membership_id' => $membership['id']]);
+            }
         });
     }
 
