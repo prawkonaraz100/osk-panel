@@ -49,6 +49,9 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'uploads.asset.ready' => 'resources.lifecycle.v1',
         'uploads.asset.rejected' => 'resources.lifecycle.v1',
         'uploads.reservation.expired' => 'resources.lifecycle.v1',
+        'crm.note.created' => 'resources.lifecycle.v1',
+        'crm.note.redacted' => 'resources.lifecycle.v1',
+        'crm.attachment.deleted' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void
