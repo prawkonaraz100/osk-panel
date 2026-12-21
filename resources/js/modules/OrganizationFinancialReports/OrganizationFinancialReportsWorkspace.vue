@@ -4,11 +4,16 @@ import { ApiError, api } from '../ResourcesCore/api'
 
 type MonthlyRow = { month: string; received_minor: number; expenses_minor: number; net_cash_flow_minor: number }
 type CategoryRow = { category: string; amount_minor: number; entries: number }
+type CourseExpenseRow = { course_enrollment_id: string; course_label: string; amount_minor: number; entries: number }
+type CourseOption = { id: string; label: string }
+type CourseExpenseReport = { course: { id: string; started_at: string }; period: { from: string; to: string; timezone: 'Europe/Warsaw' }; currency: 'PLN'; direct_expenses: { amount_minor: number; entries: number }; shared_expenses: { amount_minor: number; entries: number }; allocation: 'forbidden'; definitions: { direct_expenses: string; shared_expenses: string } }
 type Report = {
   period: { from: string; to: string; timezone: 'Europe/Warsaw' }
   currency: 'PLN'
   received: { amount_minor: number }
   expenses: { amount_minor: number }
+  unassigned_expenses: { amount_minor: number; entries: number }
+  expenses_by_course: CourseExpenseRow[]
   net_cash_flow: { amount_minor: number }
   monthly: MonthlyRow[]
   expenses_by_category: CategoryRow[]
@@ -26,12 +31,15 @@ const report = ref<Report | null>(null)
 const loading = ref(false)
 const error = ref('')
 const notice = ref('')
+const courseOptions = ref<CourseOption[]>([])
+const selectedCourseId = ref('')
+const courseExpenseReport = ref<CourseExpenseReport | null>(null)
 
 const maxMonthly = computed(() => Math.max(1, ...((report.value?.monthly ?? []).flatMap(row => [row.received_minor, row.expenses_minor]))))
 const maxCategory = computed(() => Math.max(1, ...(report.value?.expenses_by_category ?? []).map(row => row.amount_minor)))
 const netPositive = computed(() => (report.value?.net_cash_flow.amount_minor ?? 0) >= 0)
 
-onMounted(() => { void loadReport() })
+onMounted(() => { void loadReport(); void loadCourseOptions() })
 
 function defaultPeriod(): Period {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -46,6 +54,20 @@ function monthLabel(value: string): string {
 }
 function categoryLabel(value: string): string { return categoryLabels[value] ?? 'Pozostałe' }
 
+async function loadCourseOptions(): Promise<void> {
+  try { courseOptions.value = (await api<CourseOption[]>('/api/v1/organization-expenses/course-options')).data }
+  catch { courseOptions.value = [] }
+}
+async function loadCourseExpenseReport(): Promise<void> {
+  if (!selectedCourseId.value) { courseExpenseReport.value = null; return }
+  const params = new URLSearchParams({ from: period.value.from, to: period.value.to })
+  try {
+    courseExpenseReport.value = (await api<CourseExpenseReport>('/api/v1/organization/financial-report/courses/' + encodeURIComponent(selectedCourseId.value) + '/expenses?' + params.toString())).data
+  } catch (caught: unknown) {
+    courseExpenseReport.value = null
+    error.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać finansów kursu.'
+  }
+}
 async function loadReport(): Promise<void> {
   error.value = ''
   notice.value = ''
@@ -57,6 +79,7 @@ async function loadReport(): Promise<void> {
   try {
     const params = new URLSearchParams({ from: period.value.from, to: period.value.to })
     report.value = (await api<Report>('/api/v1/organization/financial-report?' + params.toString())).data
+    if (selectedCourseId.value) await loadCourseExpenseReport()
   } catch (caught: unknown) {
     report.value = null
     if (caught instanceof ApiError && caught.status === 403) error.value = 'Nie masz uprawnień do wyświetlenia raportów finansowych tej szkoły.'
@@ -329,6 +352,107 @@ function exportCsv(): void {
               Wydatki
             </span>
           </div>
+        </section>
+
+        <section
+          class="report-panel"
+          data-testid="course-expense-report"
+        >
+          <header class="report-section-heading">
+            <div>
+              <span class="section-kicker">Finanse kursu</span>
+              <h2>Wydatki przypisane bezpośrednio</h2>
+            </div>
+            <span class="report-unit">PLN</span>
+          </header>
+          <label>
+            Wybierz kurs
+            <select
+              v-model="selectedCourseId"
+              @change="loadCourseExpenseReport"
+            >
+              <option value="">Wybierz kurs…</option>
+              <option
+                v-for="course in courseOptions"
+                :key="course.id"
+                :value="course.id"
+              >
+                {{ course.label }}
+              </option>
+            </select>
+          </label>
+          <div
+            v-if="courseExpenseReport"
+            class="category-list"
+          >
+            <div class="category-row">
+              <div class="category-label">
+                <strong>Wydatki tego kursu</strong>
+                <span>{{ courseExpenseReport.direct_expenses.entries }} wpisów</span>
+                <b>{{ money(courseExpenseReport.direct_expenses.amount_minor) }}</b>
+              </div>
+            </div>
+            <div class="category-row">
+              <div class="category-label">
+                <strong>Koszty wspólne OSK — osobno</strong>
+                <span>{{ courseExpenseReport.shared_expenses.entries }} wpisów w całym OSK</span>
+                <b>{{ money(courseExpenseReport.shared_expenses.amount_minor) }}</b>
+              </div>
+            </div>
+            <p class="report-empty">
+              Koszty wspólne nie są doliczane do sumy kursu ani rozdzielane między kursy.
+            </p>
+          </div>
+          <p
+            v-else
+            class="report-empty"
+          >
+            Wybierz kurs, aby zobaczyć jego bezpośrednie wydatki oraz oddzielne koszty wspólne OSK.
+          </p>
+        </section>
+
+        <section
+          class="report-panel"
+          data-testid="expense-attribution"
+        >
+          <header class="report-section-heading">
+            <div>
+              <span class="section-kicker">Przypisanie kosztów</span>
+              <h2>Koszty kursowe i wspólne</h2>
+            </div>
+            <span class="report-unit">PLN</span>
+          </header>
+          <div class="category-list">
+            <div class="category-row">
+              <div class="category-label">
+                <strong>Koszty wspólne — bez przypisania</strong>
+                <span>{{ report.unassigned_expenses.entries }} wpisów</span>
+                <b
+                  data-testid="unassigned-expenses"
+                >{{ money(report.unassigned_expenses.amount_minor) }}</b>
+              </div>
+            </div>
+            <div
+              v-for="row in report.expenses_by_course"
+              :key="row.course_enrollment_id"
+              class="category-row"
+            >
+              <div class="category-label">
+                <strong>{{ row.course_label }}</strong>
+                <span>{{ row.entries }} wpisów</span>
+                <b>{{ money(row.amount_minor) }}</b>
+              </div>
+            </div>
+            <p
+              v-if="report.expenses_by_course.length === 0 && report.unassigned_expenses.entries === 0"
+              class="report-empty"
+            >
+              Brak wydatków w wybranym okresie.
+            </p>
+          </div>
+          <p class="report-empty">
+            Wydatki kursowe są przypisywane bezpośrednio. Koszty wspólne nie są rozdzielane ani alokowane do kursów.
+          </p>
         </section>
 
         <section class="report-panel">

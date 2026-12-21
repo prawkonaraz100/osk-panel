@@ -68,6 +68,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization', [OrganizationSettingsController::class, 'organizationGet']);
     Route::patch('/organization', [OrganizationSettingsController::class, 'organizationUpdate']);
     Route::get('/organization/financial-report', [OrganizationFinancialReportController::class, 'show']);
+    Route::get('/organization/financial-report/courses/{courseEnrollmentId}/expenses', [OrganizationFinancialReportController::class, 'showCourseExpenses'])->whereUuid('courseEnrollmentId');
     Route::get('/owner-cockpit', [OwnerCockpitController::class, 'show']);
     Route::get('/organization/settings/sales-crm-access', [SalesCrmAccessController::class, 'show']);
     Route::put('/organization/settings/sales-crm-access', [SalesCrmAccessController::class, 'update']);
@@ -197,6 +198,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/students/{studentId}/payments', [StudentFinanceController::class, 'paymentsList']);
     Route::post('/students/{studentId}/payments', [StudentFinanceController::class, 'paymentsRecord']);
     Route::post('/students/{studentId}/payments/{paymentId}/reverse', [StudentFinanceController::class, 'paymentsReverse']);
+    Route::get('/organization-expenses/course-options', [OrganizationExpenseController::class, 'courseOptions']);
     Route::get('/organization-expenses', [OrganizationExpenseController::class, 'index']);
     Route::post('/organization-expenses', [OrganizationExpenseController::class, 'store']);
     Route::post('/organization-expenses/{expenseId}/cancel', [OrganizationExpenseController::class, 'cancel']);

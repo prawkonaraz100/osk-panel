@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * @phpstan-type ExpenseRow object{id:string,category:string,description:string,amount_minor:int|string,currency:string,incurred_on:string,created_at:string}
+ * @phpstan-type ExpenseRow object{id:string,category:string,course_enrollment_id:?string,description:string,amount_minor:int|string,currency:string,incurred_on:string,created_at:string}
  */
 final class OrganizationExpenseService
 {
@@ -32,11 +32,39 @@ final class OrganizationExpenseService
     ) {}
 
     /** @return list<array<string,mixed>> */
+    public function courseOptions(string $sessionId): array
+    {
+        $membership = $this->authorizer->activeMembershipForSession($sessionId);
+        $organizationId = $membership['organization_id'];
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
+        $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'courses.view');
+
+        return array_values(DB::table('course_enrollments as c')
+            ->join('students as s', function ($join): void {
+                $join->on('s.organization_id', '=', 'c.organization_id')
+                    ->on('s.id', '=', 'c.student_id');
+            })
+            ->join('driving_categories as d', 'd.id', '=', 'c.driving_category_id')
+            ->where('c.organization_id', $organizationId)
+            ->whereNull('c.cancelled_at')
+            ->orderByDesc('c.started_at')
+            ->orderBy('s.last_name')
+            ->orderBy('s.first_name')
+            ->limit(500)
+            ->get(['c.id', 'c.started_at', 'c.training_type', 'd.code as category_code', 's.first_name', 's.last_name'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'label' => trim((string) $row->first_name.' '.(string) $row->last_name).' · '.(string) $row->category_code.' · '.(string) $row->started_at,
+            ])->all());
+    }
+
+    /** @return list<array<string,mixed>> */
     public function list(
         string $sessionId,
         ?string $from = null,
         ?string $to = null,
         ?string $category = null,
+        ?string $courseEnrollmentId = null,
     ): array {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $this->authorizer->requireOrganizationPermission(
@@ -63,6 +91,10 @@ final class OrganizationExpenseService
             $query->where('category', $category);
         }
 
+        if ($courseEnrollmentId !== null) {
+            $query->where('course_enrollment_id', $courseEnrollmentId);
+        }
+
         /** @var Collection<int, ExpenseRow> $rows */
         $rows = $query->limit(500)->get();
 
@@ -86,6 +118,10 @@ final class OrganizationExpenseService
         $description = trim((string) ($input['description'] ?? ''));
         $amount = filter_var($input['amount_minor'] ?? null, FILTER_VALIDATE_INT);
         $date = (string) ($input['incurred_on'] ?? '');
+        $courseEnrollmentId = isset($input['course_enrollment_id']) && $input['course_enrollment_id'] !== '' ? (string) $input['course_enrollment_id'] : null;
+        if ($courseEnrollmentId !== null && ! DB::table('course_enrollments')->where('id', $courseEnrollmentId)->where('organization_id', $actor['organization_id'])->exists()) {
+            throw ResourceDomainException::rule('The selected course does not belong to this organization.');
+        }
         $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
 
         if (
@@ -101,13 +137,14 @@ final class OrganizationExpenseService
             throw ResourceDomainException::rule('Invalid expense category, description, amount or incurred date.');
         }
 
-        return DB::transaction(function () use ($actor, $category, $description, $amount, $date, $requestId): array {
+        return DB::transaction(function () use ($actor, $category, $description, $amount, $date, $courseEnrollmentId, $requestId): array {
             $id = (string) Str::uuid7();
 
             DB::table('organization_expenses')->insert([
                 'id' => $id,
                 'organization_id' => $actor['organization_id'],
                 'category' => $category,
+                'course_enrollment_id' => $courseEnrollmentId,
                 'description' => $description,
                 'amount_minor' => $amount,
                 'currency' => 'PLN',
@@ -125,7 +162,7 @@ final class OrganizationExpenseService
                 $id,
                 $requestId,
                 ['fields' => [], 'state' => 'absent'],
-                ['fields' => ['category', 'amount_minor', 'currency', 'incurred_on'], 'state' => 'active'],
+                ['fields' => ['category', 'course_enrollment_id', 'amount_minor', 'currency', 'incurred_on'], 'state' => 'active'],
             );
 
             /** @var ExpenseRow $row */
@@ -204,6 +241,7 @@ final class OrganizationExpenseService
         return [
             'id' => (string) $row->id,
             'category' => (string) $row->category,
+            'course_enrollment_id' => $row->course_enrollment_id === null ? null : (string) $row->course_enrollment_id,
             'description' => (string) $row->description,
             'amount' => [
                 'amount_minor' => (int) $row->amount_minor,

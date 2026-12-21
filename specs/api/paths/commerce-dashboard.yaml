@@ -381,3 +381,41 @@ paths:
                     type: object
                     additionalProperties: { type: string }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+
+  /organization/financial-report/courses/{courseEnrollmentId}/expenses:
+    get:
+      tags: [StudentFinance]
+      operationId: organizationCourseExpensesReport
+      x-requirement-id: organization_course_expenses.report
+      x-permission: organization_expenses.view
+      x-additional-permissions: [student_finance.view]
+      parameters:
+        - name: courseEnrollmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Direct course expenses and separately reported unassigned organization expenses; shared costs are not allocated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [course, period, currency, direct_expenses, shared_expenses, allocation]
+                properties:
+                  course: { type: object, required: [id], properties: { id: { type: string, format: uuid }, started_at: { type: string } } }
+                  period: { type: object, required: [from, to, timezone], properties: { from: { type: string, format: date }, to: { type: string, format: date }, timezone: { type: string, const: Europe/Warsaw } } }
+                  currency: { type: string, const: PLN }
+                  direct_expenses: { type: object, required: [amount_minor, entries], properties: { amount_minor: { type: integer, minimum: 0 }, entries: { type: integer, minimum: 0 } } }
+                  shared_expenses: { type: object, required: [amount_minor, entries], properties: { amount_minor: { type: integer, minimum: 0 }, entries: { type: integer, minimum: 0 } } }
+                  allocation: { type: string, const: forbidden }
+                  definitions: { type: object }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

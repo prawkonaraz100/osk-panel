@@ -3,8 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type ExpenseCategory = 'fuel' | 'vehicle_service' | 'payroll' | 'leasing' | 'insurance' | 'rent' | 'marketing' | 'other'
-type Expense = { id: string; category: ExpenseCategory; description: string; amount: { amount_minor: number; currency: 'PLN' }; incurred_on: string; created_at: string }
-type ExpenseForm = { category: ExpenseCategory; description: string; amount: string; incurred_on: string }
+type CourseOption = { id: string; label: string }
+type Expense = { id: string; course_enrollment_id: string | null; category: ExpenseCategory; description: string; amount: { amount_minor: number; currency: 'PLN' }; incurred_on: string; created_at: string }
+type ExpenseForm = { category: ExpenseCategory; description: string; amount: string; incurred_on: string; course_enrollment_id: string }
 const categories: { value: ExpenseCategory; label: string }[] = [
   { value: 'fuel', label: 'Paliwo' }, { value: 'vehicle_service', label: 'Serwis pojazdów' },
   { value: 'payroll', label: 'Wynagrodzenia' }, { value: 'leasing', label: 'Leasing' },
@@ -12,7 +13,7 @@ const categories: { value: ExpenseCategory; label: string }[] = [
   { value: 'marketing', label: 'Marketing' }, { value: 'other', label: 'Pozostałe' },
 ]
 const loading = ref(true), saving = ref(false), cancellingId = ref<string | null>(null)
-const error = ref(''), notice = ref(''), expenses = ref<Expense[]>([])
+const error = ref(''), notice = ref(''), expenses = ref<Expense[]>([]), courseOptions = ref<CourseOption[]>([])
 const filterCategory = ref(''), filterFrom = ref(''), filterTo = ref(''), search = ref('')
 const formOpen = ref(false), formError = ref('')
 const form = ref<ExpenseForm>(emptyForm())
@@ -21,9 +22,13 @@ const filteredExpenses = computed(() => {
   return query ? expenses.value.filter(item => (item.description + ' ' + categoryLabel(item.category)).toLocaleLowerCase('pl-PL').includes(query)) : expenses.value
 })
 const totalMinor = computed(() => filteredExpenses.value.reduce((sum, item) => sum + item.amount.amount_minor, 0))
-onMounted(() => { void load() })
+onMounted(() => { void load(); void loadCourseOptions() })
 function emptyForm(): ExpenseForm {
-  return { category: 'other', description: '', amount: '', incurred_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Warsaw' }) }
+  return { category: 'other', description: '', amount: '', incurred_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Warsaw' }), course_enrollment_id: '' }
+}
+async function loadCourseOptions(): Promise<void> {
+  try { courseOptions.value = (await api<CourseOption[]>('/api/v1/organization-expenses/course-options')).data }
+  catch (caught: unknown) { error.value = messageFor(caught, 'Nie udało się pobrać listy kursów.') }
 }
 async function load(): Promise<void> {
   loading.value = true; error.value = ''
@@ -60,6 +65,7 @@ async function createExpense(): Promise<void> {
   try {
     await api<Expense>('/api/v1/organization-expenses', { method: 'POST', idempotent: true, body: JSON.stringify({
       category: form.value.category, description, amount_minor: amountMinor, incurred_on: form.value.incurred_on,
+      ...(form.value.course_enrollment_id.trim() ? { course_enrollment_id: form.value.course_enrollment_id.trim() } : {}),
     }) })
     formOpen.value = false; notice.value = 'Wydatek został zapisany.'; await load()
   } catch (caught: unknown) { formError.value = messageFor(caught, 'Nie udało się zapisać wydatku.') }
@@ -143,7 +149,7 @@ function messageFor(caught: unknown, fallback: string): string {
             Wydatki OSK
           </h1>
           <p class="expense-intro">
-            Ewidencja kosztów ponoszonych przez szkołę jazdy. Wpisy są przypisane do tej organizacji i prowadzone w PLN.
+            Ewidencja kosztów ponoszonych przez szkołę jazdy. Możesz przypisać wydatek bezpośrednio do jednego kursu; puste pole oznacza koszt wspólny bez alokacji. Wpisy są prowadzone w PLN.
           </p>
         </div>
         <button
@@ -325,6 +331,8 @@ function messageFor(caught: unknown, fallback: string): string {
               </td>
               <td>
                 {{ expense.description }}
+                <small v-if="expense.course_enrollment_id">Kurs: {{ courseOptions.find(course => course.id === expense.course_enrollment_id)?.label ?? expense.course_enrollment_id }}</small>
+                <small v-else>Koszt wspólny</small>
               </td>
               <td>
                 <strong>
@@ -423,6 +431,21 @@ function messageFor(caught: unknown, fallback: string): string {
                   PLN
                 </span>
               </div>
+            </label>
+            <label>
+              Przypisanie do kursu
+              <select
+                v-model="form.course_enrollment_id"
+              >
+                <option value="">Koszt wspólny / ogólny — bez przypisania</option>
+                <option
+                  v-for="course in courseOptions"
+                  :key="course.id"
+                  :value="course.id"
+                >
+                  {{ course.label }}
+                </option>
+              </select>
             </label>
             <label>
               Data poniesienia wydatku *

@@ -77,6 +77,10 @@ paths:
   /organization/settings/sales-crm-access: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1settings~1sales-crm-access' }
   /owner-cockpit: { $ref: './paths/commerce-dashboard.yaml#/paths/~1owner-cockpit' }
   /organization/financial-report: { $ref: './paths/commerce-dashboard.yaml#/paths/~1organization~1financial-report' }
+  /organization/financial-report/courses/{courseEnrollmentId}/expenses: { $ref: './paths/commerce-dashboard.yaml#/paths/~1organization~1financial-report~1courses~1{courseEnrollmentId}~1expenses' }
+  /organization-expenses/course-options: { $ref: './paths/organization-expenses.yaml#/paths/~1organization-expenses~1course-options' }
+  /organization-expenses: { $ref: './paths/organization-expenses.yaml#/paths/~1organization-expenses' }
+  /organization-expenses/{expenseId}/cancel: { $ref: './paths/organization-expenses.yaml#/paths/~1organization-expenses~1{expenseId}~1cancel' }
   /organization/accepted-terms: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1accepted-terms' }
   /organization/integrations/pkk: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk' }
   /organization/integrations/pkk/configuration: { $ref: './paths/auth-organization.yaml#/paths/~1organization~1integrations~1pkk~1configuration' }
@@ -339,3 +343,4 @@ x-contract-files:
     - ./paths/licenses.yaml
     - ./paths/internal-exams.yaml
     - ./paths/commerce-dashboard.yaml
+    - ./paths/organization-expenses.yaml

@@ -33,12 +33,19 @@ async function registerOwner(page, name) {
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
-  const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
-  expect(fixture.trim()).toBe('BROWSER_FINANCE_GRANTS=PASS')
+  const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], {
+    cwd: root,
+    env: { ...process.env, BROWSER_FINANCE_INCLUDE_COURSE_ID: '1' },
+    encoding: 'utf8',
+  })
+  expect(fixture).toContain('BROWSER_FINANCE_GRANTS=PASS')
+  const courseId = fixture.match(/BROWSER_FINANCE_COURSE_ID=([0-9a-f-]+)/)?.[1]
+  expect(courseId).toBeTruthy()
+  return courseId
 }
 
 test('organization owner records, filters and reason-cancels OSK expenses', async ({ page }) => {
-  await registerOwner(page, 'expenses')
+  const courseId = await registerOwner(page, 'expenses')
   await page.goto('/wydatki')
   await expect(page.getByRole('heading', { name: 'Wydatki OSK' })).toBeVisible()
   await expect(page.getByRole('table')).toBeVisible()
@@ -48,6 +55,8 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   await dialog.getByLabel('Kategoria *').selectOption('fuel')
   await dialog.getByLabel('Opis *').fill('Tankowanie auta szkoleniowego')
   await dialog.getByLabel('Kwota w złotych').fill('1 250,50')
+  await expect(dialog.getByLabel('Przypisanie do kursu')).toHaveValue('')
+  await expect(dialog.getByLabel('Przypisanie do kursu').locator('option').first()).toContainText('Koszt wspólny / ogólny')
   await dialog.getByLabel('Data poniesienia wydatku *').fill('2026-12-10')
   const create = responseFor(page, '/api/v1/organization-expenses', 'POST')
   await dialog.getByRole('button', { name: 'Zapisz wydatek' }).click()
@@ -64,6 +73,7 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   expect(expense).toMatchObject({
     id: expect.any(String),
     category: 'fuel',
+    course_enrollment_id: null,
     description: 'Tankowanie auta szkoleniowego',
     amount: { amount_minor: 125050, currency: 'PLN' },
     incurred_on: '2026-12-10',
@@ -75,7 +85,28 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   await expect(row).toContainText('1 250,50 zł')
   await expect(page.getByTestId('expense-total')).toContainText('1 250,50 zł')
 
-  const filtered = responseFor(page, '/api/v1/organization-expenses')
+  await page.getByRole('button', { name: 'Dodaj wydatek' }).click()
+  const courseDialog = page.getByRole('dialog')
+  await courseDialog.getByLabel('Kategoria *').selectOption('fuel')
+  await courseDialog.getByLabel('Opis *').fill('Paliwo przypisane do kursu')
+  await courseDialog.getByLabel('Kwota w złotych').fill('500,00')
+  await expect(courseDialog.getByLabel('Przypisanie do kursu').locator('option')).toHaveCount(2)
+  await courseDialog.getByLabel('Przypisanie do kursu').selectOption(courseId)
+  await courseDialog.getByLabel('Data poniesienia wydatku *').fill('2026-12-10')
+  const courseCreate = responseFor(page, '/api/v1/organization-expenses', 'POST')
+  await courseDialog.getByRole('button', { name: 'Zapisz wydatek' }).click()
+  const courseCreated = await courseCreate
+  expect(courseCreated.status()).toBe(201)
+  expect(courseCreated.request().postDataJSON().course_enrollment_id).toBe(courseId)
+  const courseExpense = await courseCreated.json()
+  expect(courseExpense.course_enrollment_id).toBe(courseId)
+
+  const filtered = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/organization-expenses'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('category') === 'rent'
+  })
   await page.getByTestId('expense-category-filter').selectOption('rent')
   await page.getByRole('button', { name: 'Zastosuj filtry' }).click()
   const filterResponse = await filtered
@@ -87,7 +118,25 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   await page.getByRole('button', { name: 'Wyczyść' }).click()
   expect((await reload).status()).toBe(200)
   await expect(page.getByTestId('expense-row-' + expense.id)).toBeVisible()
+  await expect(page.getByTestId('expense-row-' + courseExpense.id)).toBeVisible()
 
+  await page.goto('/raporty-finansowe')
+  await expect(page.getByRole('heading', { name: 'Raporty finansowe' })).toBeVisible()
+  const courseReport = page.getByTestId('course-expense-report')
+  const reportResponse = responseFor(page, '/api/v1/organization/financial-report/courses/' + courseId + '/expenses')
+  await courseReport.getByLabel('Wybierz kurs').selectOption(courseId)
+  const report = await reportResponse
+  expect(report.status()).toBe(200)
+  expect(await report.json()).toMatchObject({
+    direct_expenses: { amount_minor: 50000, entries: 1 },
+    shared_expenses: { amount_minor: 125050, entries: 1 },
+    allocation: 'forbidden',
+  })
+  await expect(courseReport).toContainText('500,00 zł')
+  await expect(courseReport).toContainText('1250,50 zł')
+
+  await page.goto('/wydatki')
+  await expect(page.getByTestId('expense-row-' + expense.id)).toBeVisible()
   page.once('dialog', dialogEvent => dialogEvent.accept('Błędnie wprowadzony koszt'))
   const cancel = responseFor(page, '/api/v1/organization-expenses/' + expense.id + '/cancel', 'POST')
   await page.getByTestId('expense-row-' + expense.id).getByRole('button', { name: 'Anuluj' }).click()

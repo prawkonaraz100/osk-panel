@@ -18,12 +18,19 @@ final class OrganizationExpenseController
         private readonly TenantAuthorizer $authorizer,
     ) {}
 
+    public function courseOptions(Request $request): JsonResponse
+    {
+        return response()->json($this->expenses->courseOptions($this->sessionId($request)))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): JsonResponse
     {
         $input = $request->validate([
             'from' => ['sometimes', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'date_format:Y-m-d', 'after_or_equal:from'],
             'category' => ['sometimes', 'in:fuel,vehicle_service,payroll,leasing,insurance,rent,marketing,other'],
+            'course_enrollment_id' => ['sometimes', 'uuid'],
         ]);
 
         return response()->json($this->expenses->list(
@@ -31,6 +38,7 @@ final class OrganizationExpenseController
             $input['from'] ?? null,
             $input['to'] ?? null,
             $input['category'] ?? null,
+            $input['course_enrollment_id'] ?? null,
         ))->header('Cache-Control', 'private, no-store');
     }
 
@@ -41,6 +49,7 @@ final class OrganizationExpenseController
             'description' => ['required', 'string', 'max:255'],
             'amount_minor' => ['required', 'integer', 'min:1', 'max:2147483647'],
             'incurred_on' => ['required', 'date_format:Y-m-d'],
+            'course_enrollment_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
 
         return $this->command(
