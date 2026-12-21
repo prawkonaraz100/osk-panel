@@ -768,6 +768,7 @@ const mobileVehicleOptions = computed(() => vehicleWeekColumns.value)
 const mobileVehicleDayItems = computed(() => dayEvents.value
   .filter((item) => item.vehicle_id === mobileVehicleId.value)
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const mobileVehicleAvailabilitySlots = computed(() => vehicleAvailabilityForDay(mobileVehicleId.value, dateKey(cursor.value)))
 const mobileVehicleDayWorkload = computed(() => summarizeResourceWeek(mobileVehicleDayItems.value))
 const mobileInstructorDayLabel = computed(() => new Intl.DateTimeFormat('pl-PL', {
   weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
@@ -3588,6 +3589,26 @@ function handleError(caught: unknown): void {
                 <span>Czas pracy</span>
               </div>
             </div>
+            <div
+              v-if="mobileVehicleId && mobileVehicleAvailabilitySlots.length"
+              class="vehicle-availability-windows"
+              :data-testid="'mobile-vehicle-availability-windows-' + mobileVehicleId"
+            >
+              <span
+                v-for="slot in mobileVehicleAvailabilitySlots"
+                :key="slot.id"
+                class="vehicle-availability-window"
+              >
+                Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+              </span>
+            </div>
+            <p
+              v-else-if="mobileVehicleId && !vehicleAvailabilityLoading && !vehicleAvailabilityError"
+              class="instructor-week-empty"
+              role="status"
+            >
+              Brak opublikowanych dostępnych okien dla tego pojazdu w tym dniu.
+            </p>
             <div
               v-if="!mobileVehicleId"
               class="calendar-state"
