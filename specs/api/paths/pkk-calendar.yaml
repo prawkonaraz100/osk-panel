@@ -635,6 +635,49 @@ paths:
                     type: array
                     items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/driving-lessons/bulk-cancel:
+    post:
+      tags: [Calendar, Training]
+      operationId: calendarDrivingLessonsBulkCancel
+      x-requirement-id: calendar.driving_lessons.bulk_cancel
+      x-permission: training_sessions.cancel
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, updates]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 1000 }
+                updates:
+                  type: array
+                  minItems: 2
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [training_session_id, version]
+                    properties:
+                      training_session_id: { type: string, format: uuid }
+                      version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Selected planned practical lessons cancelled atomically after tenant, permission, version, lifecycle and credited-hour checks; all resource claims released and each cancellation audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [count, cancelled]
+                properties:
+                  count: { type: integer, minimum: 2, maximum: 20 }
+                  cancelled:
+                    type: array
+                    items: { $ref: '../openapi-components-v1.yaml#/components/schemas/TrainingSession' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/driving-lessons/bulk-complete:
     post:
       tags: [Calendar, Training]
