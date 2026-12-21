@@ -2406,6 +2406,8 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await expect(workload).toContainText('1 h')
   const source = sourceColumn.locator('.instructor-week-item-trigger').filter({ hasText: 'Jazda do innego pojazdu' })
   await expect(source).toHaveAttribute('draggable', 'true')
+  await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
+  await expect(board.getByRole('note')).toContainText('Pokazywane są wyłącznie opublikowane okna ze statusem')
   const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
   const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
   await dragLessonToDay(source, targetDay)
