@@ -3671,8 +3671,14 @@ function handleError(caught: unknown): void {
                     v-for="day in weeklyDispatchDays"
                     :key="day.key"
                     class="weekly-dispatch-day"
+                    data-testid="weekly-dispatch-instructor-day"
+                    :data-date="day.key"
+                    :data-resource-id="person.id"
                     role="group"
                     :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
+                    @dragenter.prevent
+                    @dragover="allowLessonDrop"
+                    @drop="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <small class="weekly-dispatch-day-summary">
@@ -3686,6 +3692,9 @@ function handleError(caught: unknown): void {
                         type="button"
                         class="weekly-dispatch-lesson"
                         :aria-label="eventAccessibleLabel(item)"
+                        :draggable="isFormalLesson(item) && item.status === 'planned'"
+                        @dragstart="startLessonDrag($event, item)"
+                        @dragend="finishLessonDrag($event)"
                         @click="openLesson(item)"
                       >
                         <strong>{{ eventMeta(item) }}</strong>
@@ -3751,8 +3760,14 @@ function handleError(caught: unknown): void {
                     v-for="day in weeklyDispatchDays"
                     :key="day.key"
                     class="weekly-dispatch-day"
+                    data-testid="weekly-dispatch-vehicle-day"
+                    :data-date="day.key"
+                    :data-resource-id="vehicle.id"
                     role="group"
                     :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
+                    @dragenter.prevent
+                    @dragover="allowLessonDrop"
+                    @drop="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <small class="weekly-dispatch-day-summary">
@@ -3766,6 +3781,9 @@ function handleError(caught: unknown): void {
                         type="button"
                         class="weekly-dispatch-lesson"
                         :aria-label="eventAccessibleLabel(item)"
+                        :draggable="isFormalLesson(item) && item.status === 'planned'"
+                        @dragstart="startLessonDrag($event, item)"
+                        @dragend="finishLessonDrag($event)"
                         @click="openLesson(item)"
                       >
                         <strong>{{ eventMeta(item) }}</strong>

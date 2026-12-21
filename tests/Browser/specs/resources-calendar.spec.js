@@ -228,23 +228,35 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 }
 
 async function dragLessonToDay(source, targetDay) {
-  // Put the source and drop target in a stable viewport position before the
-  // native drag starts. Minimal scrollIntoViewIfNeeded can leave the target
-  // within a few pixels of the viewport edge; Playwright then re-scrolls it
-  // during drag and Chromium cancels the drop.
+  const page = source.page()
+  // Resolve both endpoints before pressing the mouse. locator.dragTo() performs
+  // a second target actionability/scroll check after mouse-down; when the
+  // weekly board is near a viewport boundary Chromium can scroll the target
+  // during the native drag, cancelling the HTML drag session before drop.
   await source.scrollIntoViewIfNeeded()
   await targetDay.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
   const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
-  // Drop below the day header's quick-add button, but away from the viewport
-  // edge so the target remains stable throughout Chromium's native drag.
-  await source.dragTo(targetDay, {
-    sourcePosition: { x: 12, y: 12 },
-    targetPosition: { x: targetBounds.width / 2, y: Math.max(20, targetBounds.height * 0.65) },
-    steps: 8,
-  })
+  if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
+
+  const sourceX = sourceBounds.x + 12
+  const sourceY = sourceBounds.y + 12
+  const targetX = targetBounds.x + targetBounds.width / 2
+  // Drop below the day header's quick-add button, inside the day itself.
+  const targetY = targetBounds.y + Math.max(20, targetBounds.height * 0.65)
+
+  // Keep the native pointer sequence under test control. No locator
+  // auto-scrolling/actionability checks are allowed once the drag has begun.
+  await page.mouse.move(sourceX, sourceY)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(sourceX + 10, sourceY + 10, { steps: 2 })
+    await page.mouse.move(targetX, targetY, { steps: 10 })
+  } finally {
+    await page.mouse.up()
+  }
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
@@ -3941,6 +3953,58 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   expect(providerCalls).toEqual([])
 })
 
+test('weekly dispatch drag-reschedules planned lessons through explicit versioned editor saves', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-drag-reschedule')
+  const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia w dyspozytorni', '10:00')
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const instructorSourceDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"][data-resource-id="' + fixture.instructor.id + '"]')
+  const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
+  await expect(source).toHaveAttribute('draggable', 'true')
+  const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
+  await dragLessonToDay(source, instructorTargetDay)
+
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  const writesBeforeConfirm = []
+  const observeWrites = request => {
+    if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/' + lesson.id)) writesBeforeConfirm.push(request)
+  }
+  page.on('request', observeWrites)
+  await expect(editor.getByRole('button', { name: 'Zapisz zmianę' })).toBeEnabled()
+  expect(writesBeforeConfirm).toHaveLength(0)
+  const firstUpdate = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const firstResponse = await firstUpdate
+  expect(firstResponse.status()).toBe(200)
+  expect(firstResponse.request().headers()['if-match']).toBe('"v1"')
+  expect(firstResponse.headers()['etag']).toBe('"v2"')
+  expect(await firstResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
+  page.off('request', observeWrites)
+  await expect(editor.getByRole('button', { name: 'Cofnij ostatnią zmianę' })).toBeEnabled()
+  await editor.getByLabel('Zamknij').click()
+  await expect(editor).toHaveCount(0)
+
+  const vehicleSourceDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-16"][data-resource-id="' + fixture.vehicle.id + '"]')
+  const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
+  await expect(movedSource).toHaveAttribute('draggable', 'true')
+  const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
+  await dragLessonToDay(movedSource, vehicleTargetDay)
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  const secondUpdate = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const secondResponse = await secondUpdate
+  expect(secondResponse.status()).toBe(200)
+  expect(secondResponse.request().headers()['if-match']).toBe('"v2"')
+  expect(secondResponse.headers()['etag']).toBe('"v3"')
+  expect(await secondResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 3 })
+})
 test('weekly dispatch empty resource cells open a prefilled explicit lesson form without saving', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-quick-create')
   await createLesson(page, fixture, 'Zajęty termin tygodnia', '10:00')
