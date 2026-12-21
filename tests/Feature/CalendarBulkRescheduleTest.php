@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\ResourcesCore\VehicleService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
@@ -256,6 +257,49 @@ final class CalendarBulkRescheduleTest extends TestCase
         $this->assertSame(4, DB::table('calendar_resource_claims')->count());
     }
 
+    public function test_bulk_reschedule_reassigns_location_for_selected_lessons_and_rebuilds_location_claims(): void
+    {
+        $fixture = $this->fixture();
+        $location = app(LocationService::class)->create($fixture['actor']['session_id'], [
+            'type_code' => 'branch',
+            'name' => 'Nowa lokalizacja zbiorcza',
+            'street_and_number' => 'Testowa 10',
+            'postal_code' => '00-001',
+            'city_reference' => 'Warszawa',
+        ], (string) Str::uuid7());
+        $first = $this->createLesson($fixture, '2027-01-15T10:00:00+01:00', '2027-01-15T11:00:00+01:00');
+        $second = $this->createLesson($fixture, '2027-01-15T12:00:00+01:00', '2027-01-15T13:00:00+01:00');
+
+        foreach ([$first, $second] as $lesson) {
+            $preview = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->postJson('/api/v1/calendar/driving-lessons/'.$lesson['id'].'/reschedule-preflight', [
+                    'starts_at' => $lesson['starts_at'],
+                    'ends_at' => $lesson['ends_at'],
+                    'instructor_id' => $lesson['instructor_id'],
+                    'vehicle_id' => null,
+                    'location_id' => $location['id'],
+                ]);
+            $preview->assertOk()->assertJsonPath('available', true);
+        }
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->withHeader('Idempotency-Key', (string) Str::uuid7())
+            ->postJson('/api/v1/calendar/driving-lessons/bulk-reschedule', ['updates' => [
+                ['training_session_id' => $first['id'], 'version' => $first['version'], 'starts_at' => $first['starts_at'], 'ends_at' => $first['ends_at'], 'instructor_id' => $first['instructor_id'], 'vehicle_id' => null, 'location_id' => $location['id']],
+                ['training_session_id' => $second['id'], 'version' => $second['version'], 'starts_at' => $second['starts_at'], 'ends_at' => $second['ends_at'], 'instructor_id' => $second['instructor_id'], 'vehicle_id' => null, 'location_id' => $location['id']],
+            ]]);
+
+        $response->assertOk()->assertJsonPath('count', 2);
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('location_id', $location['id'])->count());
+        $claims = DB::table('calendar_resource_claims')
+            ->whereIn('claim_owner_id', [$first['id'], $second['id']])
+            ->where('claim_owner_kind', 'training_session')
+            ->where('location_id', $location['id'])
+            ->get();
+        $this->assertCount(2, $claims);
+        $this->assertSame(2, DB::table('training_sessions')->whereIn('id', [$first['id'], $second['id']])->where('version', 2)->count());
+    }
+
     public function test_bulk_reschedule_requires_at_least_two_distinct_lessons_and_an_idempotency_key(): void
     {
         $fixture = $this->fixture();
@@ -359,7 +403,7 @@ final class CalendarBulkRescheduleTest extends TestCase
         foreach ([
             'calendar.view', 'calendar.manage.organization',
             'students.view', 'students.create', 'courses.view', 'courses.create',
-            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit', 'vehicles.create',
+            'training_sessions.view', 'training_sessions.create', 'training_sessions.edit', 'vehicles.create', 'locations.create',
         ] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
