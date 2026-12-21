@@ -121,7 +121,7 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   await expect(page.getByTestId('expense-row-' + courseExpense.id)).toBeVisible()
 
   await page.goto('/raporty-finansowe')
-  await expect(page.getByRole('heading', { name: 'Raport finansowy OSK' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Raporty finansowe' })).toBeVisible()
   const courseReport = page.getByTestId('course-expense-report')
   const reportResponse = responseFor(page, '/api/v1/organization/financial-report/courses/' + courseId + '/expenses')
   await courseReport.getByLabel('Wybierz kurs').selectOption(courseId)
