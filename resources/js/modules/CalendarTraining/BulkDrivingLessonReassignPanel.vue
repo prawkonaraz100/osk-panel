@@ -160,9 +160,16 @@ function resourceLabel(key:string):string {
         </label>
         <label>
           Nowa lokalizacja
-          <select v-model="locationId" :disabled="busy">
+          <select
+            v-model="locationId"
+            :disabled="busy"
+          >
             <option value="">Bez zmiany</option>
-            <option v-for="x in locations.filter(v => !v.archived_at)" :key="x.id" :value="x.id">
+            <option
+              v-for="x in locations.filter(v => !v.archived_at)"
+              :key="x.id"
+              :value="x.id"
+            >
               {{ x.name }} · {{ x.street_and_number }}, {{ x.city_name }}
             </option>
           </select>
