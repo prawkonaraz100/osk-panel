@@ -631,3 +631,26 @@ csv_export:
   api_or_persistence_changes: none
   permission_or_grant_changes: none
   acceptance_test: tests/Browser/specs/sales-crm.spec.js sales CRM exports only the visible lead page as formula-safe UTF-8 CSV
+
+
+record_notes_and_attachments:
+  entities: [sales_lead, student, course_enrollment]
+  notes:
+    permission_view: crm_notes.view
+    permission_manage: crm_notes.manage
+    default_deny: true
+    append_only: true
+    max_characters: 5000
+    redaction_requires_reason: true
+  attachments:
+    permission_view: crm_attachments.view
+    permission_manage: crm_attachments.manage
+    default_deny: true
+    purpose: crm_attachment
+    max_size_bytes: 15728640
+    mime_types: [application/pdf, image/jpeg, image/png, image/webp]
+    download: application_stream_only
+    storage_path_disclosure: forbidden
+  states: [loading, empty, error, ready, upload_pending, upload_rejected]
+  responsive: true
+  keyboard_accessible: true
