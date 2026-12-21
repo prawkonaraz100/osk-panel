@@ -183,9 +183,15 @@ final class PublicInquiryService
         return DB::transaction(function () use ($inquiryId, $reason, $requestId, $actor): array {
             $row = DB::table('public_inquiries')->where('organization_id', $actor['organization_id'])
                 ->where('id', $inquiryId)->lockForUpdate()->first();
-            if ($row === null) throw ResourceDomainException::notFound();
-            if ($row->status === 'rejected') return ['id' => (string) $row->id, 'status' => 'rejected'];
-            if ($row->status !== 'pending') throw new ResourceDomainException('PUBLIC_INQUIRY_STATE_CONFLICT', 409, 'Accepted enquiries cannot be rejected.');
+            if ($row === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($row->status === 'rejected') {
+                return ['id' => (string) $row->id, 'status' => 'rejected'];
+            }
+            if ($row->status !== 'pending') {
+                throw new ResourceDomainException('PUBLIC_INQUIRY_STATE_CONFLICT', 409, 'Accepted enquiries cannot be rejected.');
+            }
             $now = now();
             DB::table('public_inquiries')->where('organization_id', $actor['organization_id'])->where('id', $inquiryId)->update([
                 'status' => 'rejected', 'reviewed_at' => $now, 'reviewed_by_membership_id' => $actor['id'],
@@ -208,20 +214,26 @@ final class PublicInquiryService
 
     private function normalizePhone(mixed $value): ?string
     {
-        if (! is_string($value) || trim($value) === '') return null;
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
         $normalized = preg_replace('/[^0-9+]/', '', trim($value));
         return is_string($normalized) && $normalized !== '' ? $normalized : null;
     }
 
     private function normalizeEmail(mixed $value): ?string
     {
-        if (! is_string($value) || trim($value) === '') return null;
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
         return mb_strtolower(trim($value));
     }
 
     private function nullableText(mixed $value): ?string
     {
-        if (! is_string($value) || trim($value) === '') return null;
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
         return trim($value);
     }
 }

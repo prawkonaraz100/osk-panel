@@ -34,6 +34,7 @@ final class PublicInquiryController
             throw ValidationException::withMessages(['Idempotency-Key' => ['Wymagany jest klucz idempotencji o długości 16–128 znaków.']]);
         }
         $result = $this->inquiries->submit($publicToken, $input, $key, $this->requestId($request));
+
         return response()->json(['data' => $result], 202)
             ->header('Cache-Control', 'no-store')
             ->header('X-Request-Id', $this->requestId($request));

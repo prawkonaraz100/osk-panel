@@ -49,6 +49,7 @@ final class PublicInquiriesMigrationCommand extends Command
             foreach ($reviewed as $node) {
                 if (! in_array($node, array_column($steps, 'node_id'), true)) {
                     $this->error('Reviewed-resume node is not registered in this phase.');
+
                     return self::FAILURE;
                 }
             }
@@ -61,6 +62,7 @@ final class PublicInquiriesMigrationCommand extends Command
                 $node = $step['node_id'];
                 if ($journal->requiresReviewedResume($execution, $node) && ! in_array($node, $reviewed, true)) {
                     $this->error("Manual review is required before resuming {$node}.");
+
                     return self::FAILURE;
                 }
                 $journal->append(['event' => 'migration_node_started', 'plan_scope' => 'stage5_public_inquiries',
