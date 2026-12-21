@@ -854,8 +854,8 @@ changed_scope:
     domain_data: existing tenant-scoped availability_slots and organization timezone; no new persistence
     api_use_case: existing GET /api/v1/availability-slots?from&to for the active OSK-local week
     permission: existing AvailabilityScopeAuthorizer and calendar.view scopes; no new permissions, grants, or scope widening
-    ui: vehicle week planner read-only availability overlay; only status=available slots with vehicle_id are projected, selected location filters are preserved, and location_id is not rendered; explicit loading/error/retry/empty states and stale-request sequence guard
+    ui: vehicle week planner and mobile vehicle-day agenda read-only availability overlay; only status=available slots with vehicle_id are projected, selected location filters are preserved, and location_id is not rendered; explicit loading/error/retry/empty states and stale-request sequence guard
     authority: published available status is informational and does not guarantee conflict-free scheduling; existing server preflight and transactional resource claims remain authoritative
     privacy: project only slot id, vehicle id and instants to the display; never render booked_student_id or training_session_id
-    acceptance_test: resources-calendar.spec.js A17 vehicle weekly availability projection uses an America/Los_Angeles browser for a Europe/Warsaw OSK, verifies retry after failed read, OSK-local window time and absence of learner identity
+    acceptance_test: resources-calendar.spec.js A17 vehicle weekly availability projection uses an America/Los_Angeles browser for a Europe/Warsaw OSK, verifies retry after failed read, OSK-local window time in desktop and mobile views, empty state and absence of learner identity
     status: IMPLEMENTED
