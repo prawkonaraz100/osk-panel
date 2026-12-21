@@ -701,35 +701,48 @@ components:
 
   /crm/records/{entityType}/{recordId}/notes:
     get:
-      operationId: crm.record_notes.list
+      tags: [SalesCRM]
+      operationId: crmRecordNotesList
+      x-requirement-id: crm.record_notes.list
+      x-permission: [crm_notes.view]
+      x-runtime-status: implemented
       summary: Read CRM notes for a lead, student or course
-      security: [sessionAuth: []]
       parameters:
-        - in: path
-          name: entityType
-          required: true
-          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
-        - in: path
-          name: recordId
-          required: true
-          schema: { type: string, format: uuid }
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Tenant- and entity-scoped notes }
+        '200':
+          description: Tenant- and entity-scoped notes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, body, created_at, created_by_membership_id, redacted]
+                      properties:
+                        id: { type: string, format: uuid }
+                        body: { type: string }
+                        created_at: { type: string, format: date-time }
+                        created_by_membership_id: { type: string, format: uuid }
+                        redacted_at: { type: [string, 'null'], format: date-time }
+                        redacted: { type: boolean }
         '403': { description: Missing crm_notes.view permission or scope }
         '404': { description: Parent not found in active tenant }
     post:
-      operationId: crm.record_notes.create
+      tags: [SalesCRM]
+      operationId: crmRecordNotesCreate
+      x-requirement-id: crm.record_notes.create
+      x-permission: [crm_notes.manage]
+      x-runtime-status: implemented
       summary: Append a CRM note
-      security: [sessionAuth: []]
       parameters:
-        - in: path
-          name: entityType
-          required: true
-          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
-        - in: path
-          name: recordId
-          required: true
-          schema: { type: string, format: uuid }
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -741,68 +754,33 @@ components:
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
       responses:
-        '201': { description: Note created with actor and timestamp }
+        '201':
+          description: Note created with actor and timestamp
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, body, created_at, created_by_membership_id, redacted]
+                properties:
+                  id: { type: string, format: uuid }
+                  body: { type: string }
+                  created_at: { type: string, format: date-time }
+                  created_by_membership_id: { type: string, format: uuid }
+                  redacted: { type: boolean }
         '403': { description: Missing crm_notes.manage permission or scope }
-
-  /crm/records/{entityType}/{recordId}/attachments:
-    get:
-      operationId: crm.record_attachments.list
-      summary: List CRM attachments without exposing storage identifiers
-      security: [sessionAuth: []]
-      parameters:
-        - in: path
-          name: entityType
-          required: true
-          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
-        - in: path
-          name: recordId
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200': { description: Ready attachments only }
-        '403': { description: Missing crm_attachments.view permission or scope }
-
-  /crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download:
-    get:
-      operationId: crm.record_attachments.download
-      summary: Stream a tenant-bound attachment through the application
-      security: [sessionAuth: []]
-      parameters:
-        - in: path
-          name: entityType
-          required: true
-          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
-        - in: path
-          name: recordId
-          required: true
-          schema: { type: string, format: uuid }
-        - in: path
-          name: attachmentId
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200': { description: Verified file bytes with nosniff and no-store headers }
-        '404': { description: Attachment unavailable in this tenant or parent }
-
 
   /crm/records/{entityType}/{recordId}/notes/{noteId}/redact:
     post:
-      operationId: crm.record_notes.redact
+      tags: [SalesCRM]
+      operationId: crmRecordNotesRedact
+      x-requirement-id: crm.record_notes.redact
+      x-permission: [crm_notes.manage]
+      x-runtime-status: implemented
       summary: Redact a note while retaining actor and audit evidence
-      security: [sessionAuth: []]
       parameters:
-        - in: path
-          name: entityType
-          required: true
-          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
-        - in: path
-          name: recordId
-          required: true
-          schema: { type: string, format: uuid }
-        - in: path
-          name: noteId
-          required: true
-          schema: { type: string, format: uuid }
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: noteId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -814,28 +792,96 @@ components:
               properties:
                 reason: { type: string, minLength: 3, maxLength: 200 }
       responses:
-        '200': { description: Note body redacted and append-only event recorded }
+        '200':
+          description: Note body redacted and append-only event recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, redacted_at, redacted]
+                properties:
+                  id: { type: string, format: uuid }
+                  redacted_at: { type: string, format: date-time }
+                  redacted: { type: boolean }
         '403': { description: Missing crm_notes.manage permission or scope }
+        '404': { description: Note not found in active tenant or parent }
+
+  /crm/records/{entityType}/{recordId}/attachments:
+    get:
+      tags: [SalesCRM]
+      operationId: crmRecordAttachmentsList
+      x-requirement-id: crm.record_attachments.list
+      x-permission: [crm_attachments.view]
+      x-runtime-status: implemented
+      summary: List CRM attachments without exposing storage identifiers
+      parameters:
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Ready attachments only
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, filename, media_type, size_bytes, created_at, created_by_membership_id]
+                      properties:
+                        id: { type: string, format: uuid }
+                        filename: { type: string }
+                        media_type: { type: string, enum: [application/pdf, image/jpeg, image/png, image/webp] }
+                        size_bytes: { type: integer, minimum: 1, maximum: 15728640 }
+                        created_at: { type: string, format: date-time }
+                        created_by_membership_id: { type: string, format: uuid }
+        '403': { description: Missing crm_attachments.view permission or scope }
+
+  /crm/records/{entityType}/{recordId}/attachments/{attachmentId}/download:
+    get:
+      tags: [SalesCRM]
+      operationId: crmRecordAttachmentsDownload
+      x-requirement-id: crm.record_attachments.download
+      x-permission: [crm_attachments.view]
+      x-runtime-status: implemented
+      summary: Stream a tenant-bound attachment through the application
+      parameters:
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Verified file bytes with nosniff and no-store headers
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { description: Attachment unavailable in this tenant or parent }
 
   /crm/records/{entityType}/{recordId}/attachments/{attachmentId}:
     delete:
-      operationId: crm.record_attachments.delete
+      tags: [SalesCRM]
+      operationId: crmRecordAttachmentsDelete
+      x-requirement-id: crm.record_attachments.delete
+      x-permission: [crm_attachments.manage]
+      x-runtime-status: implemented
       summary: Physically remove an attachment object and retain deletion audit metadata
-      security: [sessionAuth: []]
       parameters:
-        - in: path
-          name: entityType
-          required: true
-          schema: { type: string, enum: [sales_lead, student, course_enrollment] }
-        - in: path
-          name: recordId
-          required: true
-          schema: { type: string, format: uuid }
-        - in: path
-          name: attachmentId
-          required: true
-          schema: { type: string, format: uuid }
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [sales_lead, student, course_enrollment] } }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: Attachment deleted }
+        '200':
+          description: Attachment deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted_at]
+                properties:
+                  id: { type: string, format: uuid }
+                  deleted_at: { type: string, format: date-time }
         '403': { description: Missing crm_attachments.manage permission or scope }
         '404': { description: Attachment unavailable in this tenant or parent }
