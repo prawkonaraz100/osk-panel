@@ -394,27 +394,62 @@ async function submit(): Promise<void> {
           >
             {{ notice }}
           </p>
-          <section v-if="previewRows.length" data-testid="recurring-series-preview" aria-live="polite">
-            <h3>Kontrola terminów ({{ previewRows.filter(row => row.available && !row.blocked && !row.document_checks.blocked).length }}/{{ weeks }} dostępnych)</h3>
+          <section
+            v-if="previewRows.length"
+            data-testid="recurring-series-preview"
+            aria-live="polite"
+          >
+            <h3>
+              Kontrola terminów ({{ previewRows.filter(row => row.available && !row.blocked && !row.document_checks.blocked).length }}/{{ weeks }} dostępnych)
+            </h3>
             <ul>
-              <li v-for="row in previewRows" :key="row.date">
+              <li
+                v-for="row in previewRows"
+                :key="row.date"
+              >
                 <strong>{{ row.date }}</strong> —
                 {{ row.available && !row.blocked && !row.document_checks.blocked ? 'Dostępny' : 'Konflikt / blokada' }}
-                <span v-for="(conflict, index) in row.conflicts" :key="index">
+                <span
+                  v-for="(conflict, index) in row.conflicts"
+                  :key="index"
+                >
                   {{ conflict.resource }} {{ conflict.starts_at }}–{{ conflict.ends_at }}
                 </span>
-                <span v-for="(blocker, index) in row.document_checks.blockers" :key="'b' + index">{{ blocker.message }}</span>
-                <span v-for="(warning, index) in row.document_checks.warnings" :key="'w' + index">{{ warning.message }}</span>
+                <span
+                  v-for="(blocker, index) in row.document_checks.blockers"
+                  :key="'b' + index"
+                >
+                  {{ blocker.message }}
+                </span>
+                <span
+                  v-for="(warning, index) in row.document_checks.warnings"
+                  :key="'w' + index"
+                >
+                  {{ warning.message }}
+                </span>
               </li>
             </ul>
           </section>
           <footer>
-            <button type="button" :disabled="busy || previewBusy" @click="open = false">Anuluj</button>
-            <button type="button" :disabled="busy || previewBusy || loadingCourses || !courseId || !instructorId" @click="previewSeries">
+            <button
+              type="button"
+              :disabled="busy || previewBusy"
+              @click="open = false"
+            >
+              Anuluj
+            </button>
+            <button
+              type="button"
+              :disabled="busy || previewBusy || loadingCourses || !courseId || !instructorId"
+              @click="previewSeries"
+            >
               {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź terminy' }}
             </button>
-            <button class="button primary" type="submit"
-              :disabled="busy || previewBusy || loadingCourses || previewSignature !== currentSignature() || previewRows.length !== weeks || !previewRows.every(row => row.available && !row.blocked && !row.document_checks.blocked)">
+            <button
+              class="button primary"
+              type="submit"
+              :disabled="busy || previewBusy || loadingCourses || previewSignature !== currentSignature() || previewRows.length !== weeks || !previewRows.every(row => row.available && !row.blocked && !row.document_checks.blocked)"
+            >
               {{ busy ? 'Zapisywanie…' : 'Utwórz całą serię' }}
             </button>
           </footer>
