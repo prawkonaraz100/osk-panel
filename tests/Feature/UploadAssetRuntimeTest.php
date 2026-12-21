@@ -867,7 +867,7 @@ final class UploadAssetRuntimeTest extends TestCase
         foreach (['sales_leads.create', 'sales_leads.view', 'sales_leads.edit', 'crm_attachments.view', 'crm_attachments.manage'] as $permission) {
             FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
         }
-        $lead = app(\App\Modules\SalesCrm\SalesLeadService::class)->create($actor['session_id'], [
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
             'first_name' => 'Załącznik', 'last_name' => 'CRM', 'phone' => '500123987',
         ], (string) Str::uuid7());
         $bytes = $this->pngBytes();
@@ -912,17 +912,17 @@ final class UploadAssetRuntimeTest extends TestCase
         $lead = app(\App\Modules\SalesCrm\SalesLeadService::class)->create($actor['session_id'], [
             'first_name' => 'Retencja', 'last_name' => 'A28', 'phone' => '500123985',
         ], (string) Str::uuid7());
-        $records = app(\App\Modules\SalesCrm\CrmRecordNotesService::class);
-        $note = $records->addNote($actor['session_id'], 'sales_lead', $lead['id'], 'Treść do anonimizacji', (string)Str::uuid7());
+        $records = app(CrmRecordNotesService::class);
+        $note = $records->addNote($actor['session_id'], 'sales_lead', $lead['id'], 'Treść do anonimizacji', (string) Str::uuid7());
         $bytes = $this->pngBytes();
         $hash = hash('sha256', $bytes);
         $presign = $this->withSession(['auth_session_id' => $actor['session_id']])->postJson('/api/v1/uploads/presign', [
             'purpose' => 'crm_attachment', 'filename' => 'retencja.png', 'declared_mime' => 'image/png',
             'size_bytes' => strlen($bytes), 'sha256' => $hash, 'parent_type' => 'sales_lead', 'parent_id' => $lead['id'],
         ])->assertCreated();
-        $uploadId = (string)$presign->json('upload_id');
+        $uploadId = (string) $presign->json('upload_id');
         $asset = DB::table('file_assets')->where('id', $uploadId)->firstOrFail();
-        $storageKey = (string)$asset->storage_key;
+        $storageKey = (string) $asset->storage_key;
         Storage::disk('s3')->put($storageKey, $bytes);
         $this->withSession(['auth_session_id' => $actor['session_id']])->withHeader('Idempotency-Key', (string)Str::uuid7())
             ->postJson('/api/v1/uploads/'.$uploadId.'/complete', ['sha256' => $hash])->assertOk();
@@ -934,7 +934,7 @@ final class UploadAssetRuntimeTest extends TestCase
         $privacy->updatePolicy($actor['session_id'], [
             'retention_months' => 1, 'policy_reference' => 'OSK-PRIVACY-A28', 'effective_at' => '2026-01-01T00:00:00Z',
         ], 0, (string)Str::uuid7());
-        $privacy->anonymize($actor['session_id'], $lead['id'], 'retention_elapsed', (int)$archived['version'], (string)Str::uuid7());
+        $privacy->anonymize($actor['session_id'], $lead['id'], 'retention_elapsed', (int) $archived['version'], (string)Str::uuid7());
 
         $this->assertFalse(Storage::disk('s3')->exists($storageKey));
         $this->assertNotNull(DB::table('crm_record_attachments')->where('id', $uploadId)->value('deleted_at'));
