@@ -85,8 +85,84 @@ function localEnd(): string | null {
   return [end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, '0'), String(end.getUTCDate()).padStart(2, '0')].join('-')
     + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' + String(end.getUTCMinutes()).padStart(2, '0')
 }
+function currentSignature(): string {
+  return JSON.stringify([studentId.value, courseId.value, date.value, time.value, duration.value, weeks.value, instructorId.value, vehicleId.value, locationId.value])
+}
+watch([studentId, courseId, date, time, duration, weeks, instructorId, vehicleId, locationId], () => {
+  previewRows.value = []
+  previewSignature.value = ''
+})
+
+function localEndForDate(localDate: string): string | null {
+  const [year, month, day] = localDate.split('-').map(Number)
+  const [hour, minute] = time.value.split(':').map(Number)
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null
+  const end = new Date(Date.UTC(year, month - 1, day, hour, minute) + duration.value * 60_000)
+  if (end.getUTCFullYear() !== year || end.getUTCMonth() !== month - 1 || end.getUTCDate() !== day) return null
+  return [end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, '0'), String(end.getUTCDate()).padStart(2, '0')].join('-')
+    + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' + String(end.getUTCMinutes()).padStart(2, '0')
+}
+
+async function previewSeries(): Promise<void> {
+  if (busy.value || previewBusy.value || !courseId.value || !instructorId.value) return
+  error.value = ''
+  notice.value = ''
+  previewRows.value = []
+  previewSignature.value = ''
+  if (!localEndForDate(date.value) || duration.value < 15 || duration.value > 240
+    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)) {
+    error.value = 'Sprawdź datę, godzinę, długość 15–240 minut i liczbę 2–12 tygodni.'
+    return
+  }
+  previewBusy.value = true
+  const rows: SeriesPreflight[] = []
+  try {
+    for (let week = 0; week < weeks.value; week++) {
+      const [year, month, day] = date.value.split('-').map(Number)
+      const occurrence = new Date(Date.UTC(year, month - 1, day + week * 7))
+      const occurrenceDate = [occurrence.getUTCFullYear(), String(occurrence.getUTCMonth() + 1).padStart(2, '0'), String(occurrence.getUTCDate()).padStart(2, '0')].join('-')
+      const endCivil = localEndForDate(occurrenceDate)
+      const startsAt = zonedInstant(occurrenceDate + 'T' + time.value, props.organizationTimezone)
+      const endsAt = endCivil ? zonedInstant(endCivil, props.organizationTimezone) : null
+      if (!startsAt || !endsAt) throw new Error('Termin wypada w niejednoznacznej lub nieistniejącej godzinie lokalnej. Zaplanuj tę datę osobno.')
+      const result = await api<SeriesPreflight>('/api/v1/calendar/driving-lessons/preflight', {
+        method: 'POST',
+        body: JSON.stringify({
+          course_enrollment_id: courseId.value,
+          starts_at: startsAt,
+          ends_at: endsAt,
+          instructor_id: instructorId.value,
+          vehicle_id: vehicleId.value || null,
+          location_id: locationId.value || null,
+        }),
+      })
+      rows.push({ date: occurrenceDate, ...result.data })
+      previewRows.value = [...rows]
+    }
+    previewSignature.value = currentSignature()
+    if (rows.every(row => row.available && !row.blocked && !row.document_checks.blocked)) {
+      notice.value = 'Wszystkie terminy są obecnie dostępne. Zapis ponownie sprawdzi konflikty atomowo.'
+    } else {
+      error.value = 'Co najmniej jeden termin ma konflikt lub blokadę. Cała seria pozostaje niezapisana.'
+    }
+  } catch (cause) {
+    previewRows.value = rows
+    error.value = cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : 'Nie udało się sprawdzić wszystkich terminów.'
+  } finally {
+    previewBusy.value = false
+  }
+}
+
 async function submit(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
+  if (previewSignature.value !== currentSignature() || previewRows.value.length !== weeks.value) {
+    error.value = 'Najpierw sprawdź wszystkie terminy serii.'
+    return
+  }
+  if (!previewRows.value.every(row => row.available && !row.blocked && !row.document_checks.blocked)) {
+    error.value = 'Nie można zapisać serii: podgląd zawiera konflikt lub blokadę.'
+    return
+  }
   error.value = ''
   notice.value = ''
   const startsAt = zonedInstant(date.value + 'T' + time.value, props.organizationTimezone)
