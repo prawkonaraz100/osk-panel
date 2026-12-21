@@ -218,7 +218,10 @@ function handleWorkspacePanelEscape(event: KeyboardEvent): void {
   event.stopPropagation()
 }
 
-onMounted(() => document.addEventListener('keydown', handleWorkspacePanelEscape, true))
+onMounted(() => {
+  document.addEventListener('keydown', handleWorkspacePanelEscape, true)
+  document.addEventListener('keydown', handleCalendarDialogTab, true)
+})
 const exportBusy = ref(false)
 const exportError = ref('')
 const exportFrom = ref('')
@@ -364,6 +367,7 @@ watch(
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleWorkspacePanelEscape, true)
+  document.removeEventListener('keydown', handleCalendarDialogTab, true)
   mobileInstructorViewportQuery?.removeEventListener('change', updateMobileInstructorViewport)
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
@@ -1304,30 +1308,36 @@ async function loadEvents(): Promise<void> {
   }
 }
 
-function handleCalendarKeydown(event: KeyboardEvent): void {
+function handleCalendarDialogTab(event: KeyboardEvent): void {
+  if (event.key !== 'Tab') return
+
   const dialog = activeCalendarDialog()
-  if (dialog && event.key === 'Tab') {
-    const controlSelector = dialog.classList.contains('lesson-editor')
-      ? 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-      : 'button:not([disabled]):not([aria-label="Zamknij"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
-    const controls = Array.from(dialog.querySelectorAll<HTMLElement>(controlSelector))
-      .filter(control => control.getAttribute('aria-hidden') !== 'true' && control.getClientRects().length > 0)
-    const first = controls[0]
-    const last = controls[controls.length - 1]
+  if (!dialog) return
 
-    if (controls.length === 0) {
-      event.preventDefault()
-      dialog.focus()
-    } else if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
-      event.preventDefault()
-      last?.focus()
-    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
-      event.preventDefault()
-      first?.focus()
-    }
-    return
+  // Keep the entire modal keyboard boundary active even if focus is moved
+  // outside the calendar workspace (for example by browser/assistive tooling).
+  // Include every enabled control, including the close button, in DOM order.
+  const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+  )).filter(control => control.getClientRects().length > 0
+    && getComputedStyle(control).visibility !== 'hidden'
+    && !control.closest('[aria-hidden="true"]'))
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+
+  if (controls.length === 0) {
+    event.preventDefault()
+    dialog.focus()
+  } else if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+    event.preventDefault()
+    last?.focus()
+  } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+    event.preventDefault()
+    first?.focus()
   }
+}
 
+function handleCalendarKeydown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (bulkCompletionConfirmOpen.value) bulkCompletionConfirmOpen.value = false
     else if (bulkRescheduleOpen.value) bulkRescheduleOpen.value = false
