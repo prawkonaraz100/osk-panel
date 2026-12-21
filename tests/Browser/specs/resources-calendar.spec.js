@@ -3233,6 +3233,7 @@ test('office bulk resource reassignment previews conflicts and requires an expli
   await page.goto('/kalendarz')
   const clear = await createLesson(page, fixture, 'Jazda do zmiany bez konfliktu', '10:00')
   const conflicted = await createLesson(page, fixture, 'Jazda do jawnego pominięcia', '12:00')
+  const clearSecond = await createLesson(page, fixture, 'Druga jazda do zmiany', '14:00')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const blocker = await page.request.post('/api/v1/calendar/driving-lessons', {
     headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
@@ -3249,6 +3250,7 @@ test('office bulk resource reassignment previews conflicts and requires an expli
   const panel = page.getByTestId('bulk-resource-reassign')
   await panel.getByRole('checkbox').nth(0).check()
   await panel.getByRole('checkbox').nth(1).check()
+  await panel.getByRole('checkbox').nth(2).check()
   await panel.getByLabel('Nowy instruktor').selectOption(replacement.id)
   await expect(panel.getByText('Bez konfliktów — można zmienić zasób.')).toBeVisible()
   await expect(panel.getByText('Konflikt — wymagana jawna decyzja pominięcia')).toBeVisible()
@@ -3260,8 +3262,8 @@ test('office bulk resource reassignment previews conflicts and requires an expli
   expect(response.status()).toBe(200)
   expect(response.request().headers()['idempotency-key']).toBeTruthy()
   const body = await response.json()
-  expect(body.count).toBe(1)
-  expect(body.updated.map(item => item.id)).toEqual([clear.source_id])
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([clear.source_id, clearSecond.source_id])
   const events = await getJson(page, '/api/v1/calendar/events?event_type[]=driving_lesson')
   expect(events.find(item => item.source_id === clear.source_id).instructor_id).toBe(replacement.id)
   expect(events.find(item => item.source_id === conflicted.source_id).instructor_id).toBe(fixture.instructor.id)
