@@ -16,10 +16,10 @@ test('CSV export quotes every cell, preserves UTF-8 BOM and CRLF rows', () => {
     created_at: '2026-12-21T10:00:00Z',
     updated_at: '2026-12-21T10:00:00Z',
   }])
-  assert.ok(csv.startsWith('\\uFEFF'))
+  assert.ok(csv.startsWith('\uFEFF'))
   assert.match(csv, /"Łukasz","Test ""CRM""","Nowy","web,formularz"/)
-  assert.ok(csv.endsWith('\\r\\n'))
-  assert.equal(csv.split('\\r\\n').length, 3)
+  assert.ok(csv.endsWith('\r\n'))
+  assert.equal(csv.split('\r\n').length, 3)
 })
 
 test('CSV export neutralizes spreadsheet formulas in untrusted text fields', () => {
@@ -36,7 +36,7 @@ test('CSV export neutralizes spreadsheet formulas in untrusted text fields', () 
     created_at: '2026-12-21T10:00:00Z',
     updated_at: '2026-12-21T10:00:00Z',
   }])
-  assert.match(csv, /"'=HYPERLINK(""https:\/\/example\.test"")"/)
+  assert.match(csv, /"'=HYPERLINK\(""https:\/\/example\.test""\)"/)
   assert.match(csv, /"'+SUM\(1,1\)"/)
   assert.match(csv, /"'-2\+3"/)
   assert.match(csv, /"'@command"/)
