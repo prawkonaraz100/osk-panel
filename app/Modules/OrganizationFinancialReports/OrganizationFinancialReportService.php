@@ -76,7 +76,7 @@ final class OrganizationFinancialReportService
         $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
         $end = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
         if ($start === false || $end === false || $start->format('Y-m-d') !== $from || $end->format('Y-m-d') !== $to || $end < $start) {
-            throw new \InvalidArgumentException('A valid inclusive report date range is required.');
+            throw new InvalidArgumentException('A valid inclusive report date range is required.');
         }
 
         $payments = DB::table('student_payments as p')
