@@ -3,9 +3,10 @@
 namespace App\Modules\OrganizationFinancialReports;
 
 use App\Modules\IdentityTenant\TenantAuthorizer;
+use App\Modules\ResourcesCore\ResourceDomainException;
 use DateTimeImmutable;
-use InvalidArgumentException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 final class OrganizationFinancialReportService
 {
@@ -24,7 +25,7 @@ final class OrganizationFinancialReportService
             ->where('id', $courseId)
             ->first(['id', 'student_id', 'started_at']);
         if ($course === null) {
-            throw \App\Modules\ResourcesCore\ResourceDomainException::notFound('Course not found.');
+            throw ResourceDomainException::notFound('Course not found.');
         }
 
         $start = DateTimeImmutable::createFromFormat('!Y-m-d', $from);

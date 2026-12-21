@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Modules\ResourcesCore\StaffService;
+use App\Modules\StudentsCourses\CourseEnrollmentService;
+use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 
 require __DIR__.'/../../vendor/autoload.php';
@@ -44,20 +48,20 @@ $sessionId = DB::table('auth_sessions')->where('user_id', $membership->user_id)-
 if (! is_string($sessionId) || $sessionId === '') {
     throw new RuntimeException('Authenticated browser owner session required.');
 }
-$student = app(\App\Modules\StudentsCourses\StudentService::class)->create($sessionId, [
+$student = app(StudentService::class)->create($sessionId, [
     'first_name' => 'Anna', 'last_name' => 'Browserowa', 'pesel' => '02070803628', 'no_pesel' => false,
-], (string) \Illuminate\Support\Str::uuid7());
-$instructor = app(\App\Modules\ResourcesCore\StaffService::class)->create($sessionId, [
-    'email' => 'browser-instructor.'.str_replace('-', '', (string) \Illuminate\Support\Str::uuid7()).'@example.test',
+], (string) Str::uuid7());
+$instructor = app(StaffService::class)->create($sessionId, [
+    'email' => 'browser-instructor.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
     'first_name' => 'Jan', 'last_name' => 'Instruktor', 'staff_type_codes' => ['Instructor'],
     'category_ids' => [], 'location_ids' => [],
-], (string) \Illuminate\Support\Str::uuid7());
-$course = app(\App\Modules\StudentsCourses\CourseEnrollmentService::class)->create($sessionId, $student['id'], [
+], (string) Str::uuid7());
+$course = app(CourseEnrollmentService::class)->create($sessionId, $student['id'], [
     'training_type' => 'basic', 'driving_category_code' => 'B',
-    'pkk_number' => 'PKK-'.str_replace('-', '', (string) \Illuminate\Support\Str::uuid7()),
+    'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
     'started_at' => '2026-09-11T08:00:00+02:00', 'declared_theory_minutes' => 0,
     'declared_practical_minutes' => 0, 'recognized_external_theory_minutes' => 0,
     'recognized_external_practical_minutes' => 0, 'lead_instructor_id' => $instructor['id'], 'location_id' => null,
-], (string) \Illuminate\Support\Str::uuid7());
+], (string) Str::uuid7());
 echo "BROWSER_FINANCE_GRANTS=PASS\n";
-echo "BROWSER_FINANCE_COURSE_ID=".$course['id']."\n";
+echo 'BROWSER_FINANCE_COURSE_ID='.$course['id']."\n";

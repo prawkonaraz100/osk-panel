@@ -151,7 +151,6 @@ final class OrganizationExpenseSchemaTest extends TestCase
         }
     }
 
-
     public function test_direct_course_expenses_and_shared_costs_are_separate_tenant_scoped_and_audited(): void
     {
         FoundationSchema::reset();
