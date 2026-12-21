@@ -1307,3 +1307,14 @@ vehicle_week_copy:
   write: { endpoint: existing_idempotent_bulk_copy, operator_confirmation: explicit, server_rechecks_claims_and_course_scope: true, audit: canonical_training_session_created_events }
   states: [loading, empty, error, preview, saving, saved]
   side_effects: { auto_booking: false, sms: false, email: false, push: false, paid_providers: false, production_or_demo_deployment: false }
+
+
+instructor_month_copy:
+  source: { month: required, instructor: active_instructor_in_active_organization, lessons: planned_practical_training_sessions_only, range: full_osk_local_calendar_month, maximum_lessons: 50 }
+  destination: { range: immediately_following_osk_local_month, preserve: [same_day_of_month, instructor, student, course_enrollment, vehicle, location, meeting_place, local_wall_clock, elapsed_duration], timezone: active_organization_iana, missing_target_day: block_preview_without_automatic_clamping }
+  preview: { endpoint: existing_driving_lesson_preflight_per_lesson, checks: [student, instructor, vehicle, location, instructor_absence, required_documents], read_only: true, creates_no_sessions_or_claims: true }
+  conflict_decisions: { conflicting_lesson_default: do_not_skip, explicit_operator_skip_required_for_each_conflict: true, save_requires_all_conflicts_decided_and_one_clear_lesson: true, selected_clear_lessons_saved_atomically: true }
+  authorization: { existing_training_sessions_create: required, default_deny: true, tenant_scope: active_organization, no_new_grants: true }
+  write: { endpoint: existing_idempotent_bulk_copy, operator_confirmation: explicit, server_rechecks_claims_and_course_scope: true, audit: canonical_training_session_created_events }
+  states: [loading, empty, error, preview, saving, saved]
+  side_effects: { auto_booking: false, sms: false, email: false, push: false, paid_providers: false, production_or_demo_deployment: false }
