@@ -1635,7 +1635,7 @@ async function verifyOfficeTraining(page, studentId, courseId, instructor, vehic
   await dialog.getByRole('button', { name: 'Zamknij', exact: true }).click()
   await page.clock.setFixedTime(new Date('2026-09-15T08:00:00+02:00'))
   await page.goto('/kalendarz')
-  await page.locator('.calendar-workspace > header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const lessonDialog = page.getByRole('dialog')
   await lessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await lessonDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda biurowa')
@@ -2096,7 +2096,9 @@ test('converted student scheduling handoff keeps the CRM attention queue consist
   // Complete the operator workflow: the preview/handoff itself did not write,
   // but an explicit calendar save creates one planned practical session.
   await quickPlanner.getByLabel('Zamknij').click()
-  await page.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+  const calendarEmptyState = page.getByTestId('calendar-empty-state')
+  await expect(calendarEmptyState).toBeVisible()
+  await calendarEmptyState.getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
   const nextLessonDialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
   await nextLessonDialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
   await nextLessonDialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Jazda po kolejce CRM')
