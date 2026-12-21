@@ -79,7 +79,7 @@ test('dashboard shows the CRM office work queue only after explicit lead and tas
 test('sales CRM is default deny and supports enquiry through conversion', async ({ page }) => {
   const owner = await registerOwner(page)
   await expect(page.getByRole('link', { name: 'CRM sprzedaży' })).toHaveCount(0)
-  await page.goto('/sprzedaz')
+  await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('alert')).toContainText('Nie masz uprawnień')
   expect((await page.request.get('/api/v1/sales/leads')).status()).toBe(403)
   expect((await page.request.get('/api/v1/sales/report')).status()).toBe(403)
@@ -91,13 +91,13 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   // Start a fresh authenticated session so the browser cannot retain the pre-grant
   // authorization snapshot from the deliberate default-deny checks above.
   await page.context().clearCookies()
-  await page.goto('/login')
+  await page.goto('/login', { waitUntil: 'domcontentloaded' })
   await page.getByLabel('Login lub e-mail').fill(owner.email)
   await page.getByLabel('Hasło', { exact: true }).fill(owner.password)
   const refreshedLogin = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await refreshedLogin).status()).toBe(200)
-  await page.goto('/sprzedaz')
+  await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
   const salesPermissions = (await page.locator('meta[name="sales-permissions"]').getAttribute('content') ?? '').split(',')
   expect(salesPermissions).toEqual(expect.arrayContaining(['sales_leads.view', 'sales_leads.create']))
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
@@ -309,7 +309,7 @@ test('sales CRM is default deny and supports enquiry through conversion', async 
   await expect(courseHandoff).toHaveAttribute('href', `/kursanci/${studentId}?create_course=1&driving_category_code=C`)
   await courseHandoff.click()
   await expect(page.getByLabel('Kategoria *')).toHaveValue('C')
-  await page.goto('/sprzedaz')
+  await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
   await page.getByRole('button', { name: 'Dodaj lead' }).click()
   await page.getByLabel('Imię', { exact: true }).fill('Maria')
   await page.getByLabel('Nazwisko', { exact: true }).fill('Ponowne zapytanie')
