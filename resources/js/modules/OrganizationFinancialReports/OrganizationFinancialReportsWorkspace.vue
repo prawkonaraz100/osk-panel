@@ -334,7 +334,10 @@ function exportCsv(): void {
           </div>
         </section>
 
-        <section class="report-panel" data-testid="expense-attribution">
+        <section
+          class="report-panel"
+          data-testid="expense-attribution"
+        >
           <header class="report-section-heading">
             <div>
               <span class="section-kicker">Przypisanie kosztów</span>
@@ -350,7 +353,11 @@ function exportCsv(): void {
                 <b data-testid="unassigned-expenses">{{ money(report.unassigned_expenses.amount_minor) }}</b>
               </div>
             </div>
-            <div v-for="row in report.expenses_by_course" :key="row.course_enrollment_id" class="category-row">
+            <div
+              v-for="row in report.expenses_by_course"
+              :key="row.course_enrollment_id"
+              class="category-row"
+            >
               <div class="category-label">
                 <strong>Kurs {{ row.course_enrollment_id }}</strong>
                 <span>{{ row.entries }} wpisów</span>
@@ -361,7 +368,9 @@ function exportCsv(): void {
               Brak wydatków w wybranym okresie.
             </p>
           </div>
-          <p class="report-empty">Wydatki kursowe są przypisywane bezpośrednio. Koszty wspólne nie są rozdzielane ani alokowane do kursów.</p>
+          <p class="report-empty">
+            Wydatki kursowe są przypisywane bezpośrednio. Koszty wspólne nie są rozdzielane ani alokowane do kursów.
+          </p>
         </section>
 
         <section class="report-panel">

@@ -64,8 +64,8 @@ final class OrganizationExpenseSchema
                 )
             )
             SQL);
-        DB::statement('CREATE INDEX organization_expenses_org_date_idx ON organization_expenses (organization_id, incurred_on, id) WHERE cancelled_at IS NULL;
-        DB::statement('CREATE INDEX organization_expenses_course_idx ON organization_expenses (organization_id, course_enrollment_id, incurred_on) WHERE cancelled_at IS NULL AND course_enrollment_id IS NOT NULL');');
+        DB::statement('CREATE INDEX organization_expenses_org_date_idx ON organization_expenses (organization_id, incurred_on, id) WHERE cancelled_at IS NULL');
+        DB::statement('CREATE INDEX organization_expenses_course_idx ON organization_expenses (organization_id, course_enrollment_id, incurred_on) WHERE cancelled_at IS NULL AND course_enrollment_id IS NOT NULL');
         DB::statement(<<<'SQL'
             CREATE FUNCTION organization_expenses_preserve_history() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
