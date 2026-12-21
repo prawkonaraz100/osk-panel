@@ -289,6 +289,18 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   await dialog.getByLabel('Liczba tygodni').fill('3')
   await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
   await dialog.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+  const preflightResponses = []
+  page.on('response', response => {
+    if (response.url().includes('/api/v1/calendar/driving-lessons/preflight') && response.request().method() === 'POST') preflightResponses.push(response)
+  })
+  await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
+  const preview = dialog.getByTestId('recurring-series-preview')
+  await expect(preview).toContainText('3/3 dostępnych')
+  await expect(preview).toContainText('2026-09-15')
+  await expect(preview).toContainText('2026-09-22')
+  await expect(preview).toContainText('2026-09-29')
+  await expect.poll(() => preflightResponses.length).toBe(3)
+  expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
   const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
   await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
   const response = await pending
