@@ -207,7 +207,7 @@ async function fillLesson(page, fixture, name, time = '10:00', studentId = fixtu
   return pending
 }
 
-async function createLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId) {
+async function createLesson(page, fixture, name, time = '10:00', studentId = fixture.studentId, assertVisible = true) {
   const response = await fillLesson(page, fixture, name, time, studentId)
   expect(response.status()).toBe(201)
   expect(response.request().headers()['idempotency-key']).toBeTruthy()
@@ -221,7 +221,9 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   expect(lesson.source_id).toBe(lesson.id)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.flash.success')).toHaveText('Jazda została zaplanowana.')
-  await expect(page.locator('.calendar-chip').filter({ hasText: name })).toHaveCount(1)
+  if (assertVisible) {
+    await expect(page.locator('.calendar-chip').filter({ hasText: name })).toHaveCount(1)
+  }
   return lesson
 }
 
@@ -6202,7 +6204,9 @@ test('office previews and copies an instructor month with an explicit skip for a
   const fixture = await calendarFixture(page, 'calendar-copy-instructor-month')
   const sourceTuesday = await createLesson(page, { ...fixture, day: '2026-09-15' }, 'Miesiąc instruktora — wtorek', '10:00')
   const sourceThursday = await createLesson(page, { ...fixture, day: '2026-09-17' }, 'Miesiąc instruktora — czwartek', '12:00')
-  await createLesson(page, { ...fixture, day: '2026-10-15' }, 'Zajęty termin docelowy', '10:00')
+  const occupiedLesson = await createLesson(page, { ...fixture, day: '2026-10-15' }, 'Zajęty termin docelowy', '10:00', fixture.studentId, false)
+  const occupiedDay = await getJson(page, '/api/v1/calendar/events?from=2026-10-14T22:00:00.000Z&to=2026-10-15T22:00:00.000Z&event_type[]=driving_lesson')
+  expect(occupiedDay.some(item => item.source_id === occupiedLesson.source_id)).toBe(true)
 
   await page.getByTestId('open-calendar-instructor-month-copy').click()
   const panel = page.getByTestId('calendar-instructor-month-copy')
