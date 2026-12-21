@@ -16,7 +16,7 @@ Przed tą zmianą `CalendarWorkspace.vue` obsługiwał zawijanie fokusu w `handl
 
 ## Testy
 
-Chromium sprawdza oba końce pętli fokusu dla wszystkich ośmiu paneli zbiorczych i kopiowania, obecność przycisku „Zamknij” w dialogu oraz odzyskanie fokusu po przeniesieniu go poza `main.calendar-workspace`. Po teście nadal sprawdzane są Escape, usunięcie panelu i powrót fokusu do przycisku wywołującego.
+Chromium sprawdza oba końce pętli fokusu dla wszystkich dziewięciu paneli zbiorczych i kopiowania, obecność przycisku „Zamknij” w dialogu oraz odzyskanie fokusu po przeniesieniu go poza `main.calendar-workspace`. Po teście nadal sprawdzane są Escape, usunięcie panelu i powrót fokusu do przycisku wywołującego.
 
 Nie zmienia się API, uprawnienie, tenant scope, harmonogram, claims, zapis jazd ani audyt.
 
