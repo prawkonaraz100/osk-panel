@@ -1017,6 +1017,16 @@ bulk_driving_lesson_cancellation:
     verifies: [reason_persisted, claims_released, stale_version_rolls_back_all, idempotent_replay, explicit_confirmation, no_external_provider_calls]
 
 accessibility:
+  workspace_modal_focus_containment:
+    applies_to: all_visible_calendar_dialogs
+    listener: document_capture_keydown
+    focusable_controls: [enabled_buttons, enabled_inputs, enabled_selects, enabled_textareas, links, tabindex_controls]
+    close_button_in_tab_order: true
+    tab_from_last_wraps_to_first: true
+    shift_tab_from_first_wraps_to_last: true
+    focus_outside_dialog_returns_to_first_control: true
+    hidden_or_aria_hidden_controls_excluded: true
+
   lesson_editor_dialog:
     role: dialog
     modal: true
