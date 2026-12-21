@@ -45,7 +45,7 @@ async function load() {
   error.value = ''
 
   try {
-    rows.value = (await api<{ data: Template[] }>('/api/v1/crm/communication-templates')).data.data
+    rows.value = (await api<Template[]>('/api/v1/crm/communication-templates')).data
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się pobrać szablonów.'
   } finally {
@@ -115,14 +115,14 @@ async function renderPreview() {
   error.value = ''
 
   try {
-    preview.value = await api('/api/v1/crm/communication-templates/preview', {
+    preview.value = (await api<{ subject: string | null; body: string }>('/api/v1/crm/communication-templates/preview', {
       method: 'POST',
       body: JSON.stringify({
         subject: current.subject || null,
         body: current.body,
         values: values.value,
       }),
-    })
+    })).data
   } catch (caught) {
     error.value = caught instanceof Error ? caught.message : 'Nie udało się przygotować podglądu.'
   } finally {
