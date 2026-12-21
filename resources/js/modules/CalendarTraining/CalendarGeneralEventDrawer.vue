@@ -110,7 +110,10 @@ onMounted(() => { void load() })
 </script>
 
 <template>
-  <div class="calendar-general-event-backdrop" @click.self="emit('close')">
+  <div
+    class="calendar-general-event-backdrop"
+    @click.self="emit('close')"
+  >
     <section
       class="calendar-general-event-drawer"
       role="dialog"
@@ -122,32 +125,125 @@ onMounted(() => { void load() })
       <header>
         <div>
           <span>Kalendarz · Wydarzenie</span>
-          <h2 id="calendar-general-event-title">{{ event?.name || 'Wydarzenie' }}</h2>
+          <h2 id="calendar-general-event-title">
+            {{ event?.name || 'Wydarzenie' }}
+          </h2>
         </div>
-        <button type="button" aria-label="Zamknij" @click="emit('close')">×</button>
+        <button
+          type="button"
+          aria-label="Zamknij"
+          @click="emit('close')"
+        >
+          ×
+        </button>
       </header>
-      <p v-if="loading" role="status">Wczytywanie szczegółów wydarzenia…</p>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <p v-if="notice" role="status">{{ notice }}</p>
-      <button v-if="error" type="button" :disabled="loading || busy" @click="load">Ponów odczyt szczegółów</button>
+      <p
+        v-if="loading"
+        role="status"
+      >
+        Wczytywanie szczegółów wydarzenia…
+      </p>
+      <p
+        v-if="error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="notice"
+        role="status"
+      >
+        {{ notice }}
+      </p>
+      <button
+        v-if="error"
+        type="button"
+        :disabled="loading || busy"
+        @click="load"
+      >
+        Ponów odczyt szczegółów
+      </button>
       <template v-if="event">
         <dl>
-          <div><dt>Termin</dt><dd>{{ dateTime(event.starts_at) }} – {{ dateTime(event.ends_at) }}</dd></div>
-          <div><dt>Status</dt><dd>{{ statusLabel(event.status) }}</dd></div>
-          <div v-if="event.student_id"><dt>Kursant</dt><dd>{{ studentName ? studentName.first_name + ' ' + studentName.last_name : 'Przypisany kursant' }}</dd></div>
-          <div v-if="event.instructor_id"><dt>Instruktor</dt><dd>{{ instructorName ? instructorName.first_name + ' ' + instructorName.last_name : 'Przypisany instruktor' }}</dd></div>
-          <div v-if="event.vehicle_id"><dt>Pojazd</dt><dd>{{ vehicleName ? vehicleName.make + ' ' + vehicleName.model + ' · ' + vehicleName.registration_number : 'Przypisany pojazd' }}</dd></div>
-          <div v-if="event.location_id"><dt>Miejsce spotkania</dt><dd>{{ locationName ? locationName.name + ' · ' + locationName.street_and_number : 'Zapisana lokalizacja' }}</dd></div>
-          <div v-else-if="event.custom_meeting_place"><dt>Miejsce spotkania</dt><dd>{{ event.custom_meeting_place }}</dd></div>
-          <div><dt>Wersja</dt><dd>{{ event.version }}</dd></div>
+          <div>
+            <dt>Termin</dt>
+            <dd>
+              {{ dateTime(event.starts_at) }} – {{ dateTime(event.ends_at) }}
+            </dd>
+          </div>
+          <div>
+            <dt>Status</dt>
+            <dd>{{ statusLabel(event.status) }}</dd>
+          </div>
+          <div v-if="event.student_id">
+            <dt>Kursant</dt>
+            <dd>
+              {{ studentName ? studentName.first_name + ' ' + studentName.last_name : 'Przypisany kursant' }}
+            </dd>
+          </div>
+          <div v-if="event.instructor_id">
+            <dt>Instruktor</dt>
+            <dd>
+              {{ instructorName ? instructorName.first_name + ' ' + instructorName.last_name : 'Przypisany instruktor' }}
+            </dd>
+          </div>
+          <div v-if="event.vehicle_id">
+            <dt>Pojazd</dt>
+            <dd>
+              {{ vehicleName ? vehicleName.make + ' ' + vehicleName.model + ' · ' + vehicleName.registration_number : 'Przypisany pojazd' }}
+            </dd>
+          </div>
+          <div v-if="event.location_id">
+            <dt>Miejsce spotkania</dt>
+            <dd>
+              {{ locationName ? locationName.name + ' · ' + locationName.street_and_number : 'Zapisana lokalizacja' }}
+            </dd>
+          </div>
+          <div v-else-if="event.custom_meeting_place">
+            <dt>Miejsce spotkania</dt>
+            <dd>{{ event.custom_meeting_place }}</dd>
+          </div>
+          <div>
+            <dt>Wersja</dt>
+            <dd>{{ event.version }}</dd>
+          </div>
         </dl>
         <div class="actions">
-          <button type="button" :disabled="busy || loading" @click="load">Odśwież szczegóły</button>
+          <button
+            type="button"
+            :disabled="busy || loading"
+            @click="load"
+          >
+            Odśwież szczegóły
+          </button>
           <template v-if="event.status === 'scheduled'">
-            <button type="button" :disabled="busy || loading" @click="edit">Edytuj</button>
-            <button type="button" :disabled="busy || loading" @click="finish('complete')">Oznacz jako zakończone</button>
-            <button type="button" :disabled="busy || loading" @click="finish('cancel')">Odwołaj wydarzenie</button>
+            <button
+              type="button"
+              :disabled="busy || loading"
+              @click="edit"
+            >
+              Edytuj
+            </button>
+            <button
+              type="button"
+              :disabled="busy || loading"
+              @click="finish('complete')"
+            >
+              Oznacz jako zakończone
+            </button>
+            <button
+              type="button"
+              :disabled="busy || loading"
+              @click="finish('cancel')"
+            >
+              Odwołaj wydarzenie
+            </button>
           </template>
+        </div>
+      </template>
+    </section>
+  </div>
+</template>
         </div>
       </template>
     </section>
