@@ -2354,12 +2354,16 @@ test('stale CRM tab stops before writing to a changed office context', async ({ 
   await page.getByLabel('Imię', { exact: true }).fill('Anna')
   await page.getByLabel('Nazwisko', { exact: true }).fill('StaraKarta')
   await page.getByLabel('Telefon', { exact: true }).fill('500111222')
+  const staleContextWrites = []
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/sales/leads' && request.method() === 'POST') {
+      staleContextWrites.push(request)
+    }
+  })
   execFileSync('php', [...fixture, 'change-authorization-version'], { cwd: root, env: process.env })
-  const rejected = responseFor(page, '/api/v1/sales/leads', 'POST')
-  await page.getByRole('button', { name: 'Zapisz lead' }).click()
-  expect((await rejected).status()).toBe(409)
   await expect(page.getByRole('heading', { name: 'Zmieniła się szkoła lub dostęp' })).toBeVisible()
   await expect(page.getByLabel('Nazwisko', { exact: true })).toHaveCount(0)
+  expect(staleContextWrites).toHaveLength(0)
   await page.reload()
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
   const fresh = await page.request.get('/api/v1/sales/leads')
