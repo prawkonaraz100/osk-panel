@@ -5,6 +5,7 @@ import TrainingSessionDrawer from './TrainingSessionDrawer.vue'
 import CalendarLessonEditor from './CalendarLessonEditor.vue'
 import BulkDrivingLessonReschedulePanel from './BulkDrivingLessonReschedulePanel.vue'
 import BulkDrivingLessonReassignPanel from './BulkDrivingLessonReassignPanel.vue'
+import BulkDrivingLessonCancelPanel from './BulkDrivingLessonCancelPanel.vue'
 import AvailabilityPanel from './AvailabilityPanel.vue'
 import CalendarSubscriptionPanel from './CalendarSubscriptionPanel.vue'
 import RecurringDrivingLessonSeriesEditor from './RecurringDrivingLessonSeriesEditor.vue'
@@ -151,6 +152,7 @@ const subscriptionOpen = ref(false)
 const dailyPlanOpen = ref(false)
 const bulkRescheduleOpen = ref(false)
 const bulkReassignOpen = ref(false)
+const bulkCancelOpen = ref(false)
 const dayCopyOpen = ref(false)
 const instructorWeekCopyOpen = ref(false)
 const instructorMonthCopyOpen = ref(false)
@@ -185,6 +187,12 @@ function onBulkRescheduleSaved(count: number): void {
 function onBulkReassignSaved(count: number): void {
   bulkReassignOpen.value = false
   notice.value = `Zmieniono zasoby dla ${count} jazd. Grafik został odświeżony.`
+  loadEvents()
+}
+
+function onBulkCancelSaved(count: number): void {
+  bulkCancelOpen.value = false
+  notice.value = `Anulowano ${count} jazdy. Zasoby zostały zwolnione, a historia zaktualizowana.`
   loadEvents()
 }
 
@@ -246,7 +254,7 @@ function activeCalendarDialog(): HTMLElement | null {
 }
 
 watch(
-  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || Boolean(editingLesson.value),
+  () => drawerOpen.value || dailyPlanOpen.value || bulkRescheduleOpen.value || bulkReassignOpen.value || bulkCancelOpen.value || Boolean(editingLesson.value),
   async (isOpen, wasOpen) => {
     if (isOpen && !wasOpen && document.activeElement instanceof HTMLElement) {
       lastModalTrigger.value = document.activeElement
@@ -2014,6 +2022,15 @@ function handleError(caught: unknown): void {
           @click="bulkReassignOpen = true"
         >
           Zbiorczo zmień instruktora / pojazd / lokalizację
+        </button>
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="bulkRescheduleEligibleCount < 2 || bulkCancelOpen || loading || !referencesLoaded"
+          data-testid="open-bulk-cancel"
+          @click="bulkCancelOpen = true"
+        >
+          Zbiorczo anuluj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
         <button
           class="button ghost"
@@ -4553,6 +4570,14 @@ function handleError(caught: unknown): void {
       :organization-timezone="organizationTimezone"
       @close="bulkReassignOpen = false"
       @saved="onBulkReassignSaved"
+    />
+
+    <BulkDrivingLessonCancelPanel
+      v-if="bulkCancelOpen"
+      :events="events"
+      :organization-timezone="organizationTimezone"
+      @close="bulkCancelOpen = false"
+      @saved="onBulkCancelSaved"
     />
 
     <BulkDrivingLessonReschedulePanel
