@@ -12,7 +12,7 @@ Dla porównania widok instruktora ma już `InstructorAvailabilityOverlay.vue`, k
 - Wynik jest filtrowany lokalnie do aktywnych pojazdów, wyłącznie slotów o stanie `available` z przypisanym `vehicle_id` oraz wybranych lokalizacji z filtra kalendarza.
 - Sloty są prezentowane w kolumnie pojazdu pod odpowiednim dniem według lokalnej daty rozpoczęcia w aktywnej strefie IANA OSK; etykiety godzin są również formatowane w strefie OSK.
 - UI pokazuje wyłącznie czas okna. `location_id` służy wyłącznie do zachowania filtra lokalizacji; UI nie renderuje `booked_student_id`, `training_session_id` ani tożsamości kursanta.
-- Nagłówek pojazdu podaje liczbę opublikowanych okien o stanie dostępnym.
+- Nagłówek pojazdu podaje liczbę opublikowanych okien o stanie dostępnym; mobilna agenda wybranego pojazdu pokazuje okna dla wybranego dnia.
 - Widok ma jawne stany ładowania, błędu z ponowieniem oraz pustego wyniku.
 - Zmiana tygodnia lub widoku unieważnia starsze żądanie. Odpowiedź spóźniona nie może nadpisać aktualnego zakresu.
 - Nakładka jest tylko do odczytu. Nie tworzy, nie rezerwuje, nie publikuje ani nie modyfikuje slotów.
