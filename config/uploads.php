@@ -21,5 +21,9 @@ return [
             'max_size_bytes' => 25 * 1024 * 1024,
             'mime_types' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
         ],
+        'crm_attachment' => [
+            'max_size_bytes' => 15 * 1024 * 1024,
+            'mime_types' => ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+        ],
     ],
 ];
