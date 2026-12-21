@@ -245,7 +245,7 @@ onMounted(() => { void loadNotes(); void loadAttachments() })
           accept="application/pdf,image/jpeg,image/png,image/webp"
           :disabled="uploadBusy"
           @change="uploadFile"
-        />
+        >
       </label>
       <p
         v-if="uploadBusy"
