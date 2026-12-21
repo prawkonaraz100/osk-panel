@@ -3488,12 +3488,34 @@ function handleError(caught: unknown): void {
           class="instructor-week-board vehicle-week-board"
           data-testid="vehicle-week-board"
         >
-          <p v-if="vehicleAvailabilityLoading" class="vehicle-availability-state" role="status">Ładowanie opublikowanych okien dostępności pojazdów…</p>
-          <p v-else-if="vehicleAvailabilityError" class="vehicle-availability-state calendar-form-error" role="alert">
-            {{ vehicleAvailabilityError }}
-            <button type="button" class="button ghost" @click="loadVehicleAvailability">Ponów</button>
+          <p
+            v-if="vehicleAvailabilityLoading"
+            class="vehicle-availability-state"
+            role="status"
+          >
+            Ładowanie opublikowanych okien dostępności pojazdów…
           </p>
-          <p v-else class="vehicle-availability-state" role="note">Pokazywane są wyłącznie opublikowane okna ze statusem „Dostępny”. To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.</p>
+          <p
+            v-else-if="vehicleAvailabilityError"
+            class="vehicle-availability-state calendar-form-error"
+            role="alert"
+          >
+            {{ vehicleAvailabilityError }}
+            <button
+              type="button"
+              class="button ghost"
+              @click="loadVehicleAvailability"
+            >
+              Ponów
+            </button>
+          </p>
+          <p
+            v-else
+            class="vehicle-availability-state"
+            role="note"
+          >
+            Pokazywane są wyłącznie opublikowane okna ze statusem „Dostępny”. To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.
+          </p>
           <section
             class="instructor-mobile-day"
             data-testid="vehicle-mobile-day"
@@ -3642,7 +3664,10 @@ function handleError(caught: unknown): void {
               >
                 {{ vehicle.documentWarnings.map(formatVehicleDocumentWarning).join(' · ') }}
               </small>
-              <small class="vehicle-availability-summary" :data-testid="'vehicle-availability-summary-' + vehicle.id">
+              <small
+                class="vehicle-availability-summary"
+                :data-testid="'vehicle-availability-summary-' + vehicle.id"
+              >
                 {{ vehicleAvailabilityForVehicle(vehicle.id).length > 0
                   ? 'Opublikowane dostępne okna: ' + vehicleAvailabilityForVehicle(vehicle.id).length
                   : 'Brak opublikowanych dostępnych okien' }}
@@ -3669,8 +3694,16 @@ function handleError(caught: unknown): void {
                   {{ vehicleStartTime(day.date, vehicle.id) ? '＋ Dodaj jazdę ' + vehicleStartTime(day.date, vehicle.id) : 'Brak wolnego okna' }}
                 </button>
               </div>
-              <div v-if="vehicleAvailabilityForDay(vehicle.id, day.key).length" class="vehicle-availability-windows" :data-testid="'vehicle-availability-windows-' + vehicle.id + '-' + day.key">
-                <span v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)" :key="slot.id" class="vehicle-availability-window">
+              <div
+                v-if="vehicleAvailabilityForDay(vehicle.id, day.key).length"
+                class="vehicle-availability-windows"
+                :data-testid="'vehicle-availability-windows-' + vehicle.id + '-' + day.key"
+              >
+                <span
+                  v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
+                  :key="slot.id"
+                  class="vehicle-availability-window"
+                >
                   Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
                 </span>
               </div>
