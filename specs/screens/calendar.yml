@@ -140,7 +140,7 @@ calendar_navigation:
       query: active_OSK_local_week_from_to
       projection: status_available_slots_with_vehicle_id_and_location_filter
       grouping: vehicle_and_OSK_local_start_date
-      display: published_window_local_start_and_end
+      display: published_window_local_start_and_end_in_week_board_and_mobile_vehicle_agenda
       privacy: never_render_booked_student_or_training_session_identifiers
       loading_error_retry_empty_states: explicit
       stale_request_guard: vehicle_view_and_week_changes_invalidate_older_reads
