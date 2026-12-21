@@ -38,11 +38,24 @@ $membership = DB::table('organization_memberships as m')
     ->where('m.status', 'active')
     ->sole(['m.id', 'm.organization_id', 'm.user_id']);
 
-DB::transaction(function () use ($membership): void {
-    foreach (['student_finance.view', 'organization_expenses.view', 'organization_expenses.manage', 'courses.view', 'students.create', 'courses.create', 'staff.create'] as $permission) {
+$includeCourse = getenv('BROWSER_FINANCE_INCLUDE_COURSE_ID') === '1';
+$permissions = ['student_finance.view', 'organization_expenses.view'];
+if ($includeCourse) {
+    $permissions = array_merge($permissions, [
+        'organization_expenses.manage', 'courses.view', 'students.create', 'courses.create', 'staff.create',
+    ]);
+}
+
+DB::transaction(function () use ($membership, $permissions): void {
+    foreach ($permissions as $permission) {
         FoundationSchema::grant((string) $membership->id, $permission, ['organization']);
     }
 });
+
+echo "BROWSER_FINANCE_GRANTS=PASS\n";
+if (! $includeCourse) {
+    exit(0);
+}
 
 $sessionId = DB::table('auth_sessions')->where('user_id', $membership->user_id)->orderByDesc('created_at')->value('id');
 if (! is_string($sessionId) || $sessionId === '') {
@@ -63,5 +76,4 @@ $course = app(CourseEnrollmentService::class)->create($sessionId, $student['id']
     'declared_practical_minutes' => 0, 'recognized_external_theory_minutes' => 0,
     'recognized_external_practical_minutes' => 0, 'lead_instructor_id' => $instructor['id'], 'location_id' => null,
 ], (string) Str::uuid7());
-echo "BROWSER_FINANCE_GRANTS=PASS\n";
 echo 'BROWSER_FINANCE_COURSE_ID='.$course['id']."\n";

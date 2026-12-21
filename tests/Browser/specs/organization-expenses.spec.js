@@ -33,7 +33,11 @@ async function registerOwner(page, name) {
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
-  const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], { cwd: root, env: process.env, encoding: 'utf8' })
+  const fixture = execFileSync('php', ['tests/Browser/owner-finance-fixture.php', email], {
+    cwd: root,
+    env: { ...process.env, BROWSER_FINANCE_INCLUDE_COURSE_ID: '1' },
+    encoding: 'utf8',
+  })
   expect(fixture).toContain('BROWSER_FINANCE_GRANTS=PASS')
   const courseId = fixture.match(/BROWSER_FINANCE_COURSE_ID=([0-9a-f-]+)/)?.[1]
   expect(courseId).toBeTruthy()
@@ -97,7 +101,12 @@ test('organization owner records, filters and reason-cancels OSK expenses', asyn
   const courseExpense = await courseCreated.json()
   expect(courseExpense.course_enrollment_id).toBe(courseId)
 
-  const filtered = responseFor(page, '/api/v1/organization-expenses')
+  const filtered = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/organization-expenses'
+      && response.request().method() === 'GET'
+      && url.searchParams.get('category') === 'rent'
+  })
   await page.getByTestId('expense-category-filter').selectOption('rent')
   await page.getByRole('button', { name: 'Zastosuj filtry' }).click()
   const filterResponse = await filtered

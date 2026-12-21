@@ -333,8 +333,6 @@ function messageFor(caught: unknown, fallback: string): string {
                 {{ expense.description }}
                 <small v-if="expense.course_enrollment_id">Kurs: {{ courseOptions.find(course => course.id === expense.course_enrollment_id)?.label ?? expense.course_enrollment_id }}</small>
                 <small v-else>Koszt wspólny</small>
-                <small v-if="expense.course_enrollment_id">Kurs: {{ courseOptions.find(course => course.id === expense.course_enrollment_id)?.label ?? expense.course_enrollment_id }}</small>
-                <small v-else>Koszt wspólny</small>
               </td>
               <td>
                 <strong>
