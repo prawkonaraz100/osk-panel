@@ -3392,6 +3392,7 @@ function handleError(caught: unknown): void {
               <button
                 type="button"
                 class="dispatch-edit"
+                :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
                 @click="openLessonEditor(item)"
               >
                 Edytuj / przypisz
