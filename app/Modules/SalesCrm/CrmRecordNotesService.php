@@ -121,22 +121,31 @@ final class CrmRecordNotesService
     public function deleteAttachment(string $sessionId,string $type,string $recordId,string $attachmentId,string $requestId): array
     {
         $actor=$this->authorize($sessionId,$type,$recordId,true,'crm_attachments');
-        return DB::transaction(function()use($actor,$type,$recordId,$attachmentId,$requestId):array{
-            $row=DB::table('crm_record_attachments as a')->join('file_assets as f',function($join):void{
+        $row=DB::transaction(function()use($actor,$type,$recordId,$attachmentId):?object{
+            $locked=DB::table('crm_record_attachments as a')->join('file_assets as f',function($join):void{
                 $join->on('f.id','=','a.file_asset_id')->on('f.organization_id','=','a.organization_id');
             })->where('a.organization_id',$actor['organization_id'])->where('a.entity_type',$type)->where('a.record_id',$recordId)
                 ->where('a.id',$attachmentId)->whereNull('a.deleted_at')->lockForUpdate()
-                ->first(['a.id','a.file_asset_id','f.storage_disk','f.storage_key']);
-            if($row===null)throw ResourceDomainException::notFound();
-            try{
-                $disk=Storage::disk((string)$row->storage_disk);
-                if($disk->exists((string)$row->storage_key)&&$disk->delete((string)$row->storage_key)!==true){
-                    throw ResourceDomainException::conflict('Attachment object could not be removed.');
-                }
-            }catch(Throwable){throw ResourceDomainException::conflict('Attachment object could not be removed.');}
-            $now=CarbonImmutable::now();
-            DB::table('crm_record_attachments')->where('organization_id',$actor['organization_id'])->where('id',$attachmentId)
-                ->update(['deleted_at'=>$now,'deleted_by_membership_id'=>$actor['id']]);
+                ->first(['a.id','a.file_asset_id','f.storage_disk','f.storage_key','f.status']);
+            if($locked===null)return null;
+            DB::table('file_assets')->where('organization_id',$actor['organization_id'])->where('id',$locked->file_asset_id)
+                ->whereNull('deleted_at')->update(['status'=>'deleting']);
+            return $locked;
+        });
+        if($row===null)throw ResourceDomainException::notFound();
+        try{
+            $disk=Storage::disk((string)$row->storage_disk);
+            if($disk->exists((string)$row->storage_key)&&$disk->delete((string)$row->storage_key)!==true){
+                throw ResourceDomainException::conflict('Attachment object could not be removed; deletion can be retried.');
+            }
+        }catch(Throwable){
+            throw ResourceDomainException::conflict('Attachment object could not be removed; deletion can be retried.');
+        }
+        $now=CarbonImmutable::now();
+        DB::transaction(function()use($actor,$attachmentId,$row,$requestId,$now):void{
+            $updated=DB::table('crm_record_attachments')->where('organization_id',$actor['organization_id'])->where('id',$attachmentId)
+                ->whereNull('deleted_at')->update(['deleted_at'=>$now,'deleted_by_membership_id'=>$actor['id']]);
+            if($updated!==1)throw ResourceDomainException::conflict('Attachment deletion state changed; retry after reload.');
             DB::table('file_assets')->where('organization_id',$actor['organization_id'])->where('id',$row->file_asset_id)
                 ->update(['deleted_at'=>$now,'status'=>'deleted']);
             DB::table('crm_record_attachment_events')->insert([
@@ -146,8 +155,8 @@ final class CrmRecordNotesService
             $this->audit->recordOrganizationEvent($actor['organization_id'],$actor['id'],$actor['user_id'],
                 'crm.attachment.deleted','crm_record_attachment',$attachmentId,$requestId,
                 ['state'=>'ready'],['state'=>'deleted']);
-            return ['id'=>$attachmentId,'deleted_at'=>$now->utc()->toIso8601String()];
         });
+        return ['id'=>$attachmentId,'deleted_at'=>$now->utc()->toIso8601String()];
     }
 
     /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
