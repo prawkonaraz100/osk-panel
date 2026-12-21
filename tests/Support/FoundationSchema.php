@@ -564,7 +564,7 @@ final class FoundationSchema
         }
         $crmEvidenceTables = ['crm_communication_template_events', 'crm_communication_templates', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_note_events', 'crm_record_notes'];
         if (count(array_filter($crmEvidenceTables, static fn (string $table): bool => Schema::hasTable($table))) === count($crmEvidenceTables)) {
-            DB::statement('TRUNCATE TABLE crm_record_attachment_events, crm_record_attachments, crm_record_note_events, crm_record_notes');
+            DB::statement('TRUNCATE TABLE crm_communication_template_events, crm_communication_templates, crm_record_attachment_events, crm_record_attachments, crm_record_note_events, crm_record_notes');
         }
 
         foreach (self::TABLES as $table) {
