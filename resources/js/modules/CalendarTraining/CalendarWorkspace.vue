@@ -1884,7 +1884,15 @@ function handleError(caught: unknown): void {
         >
           Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
-        <button class="button ghost" type="button" :disabled="bulkRescheduleEligibleCount < 2 || bulkReassignOpen || loading || !referencesLoaded" data-testid="open-bulk-resource-reassign" @click="bulkReassignOpen = true">Zbiorczo zmień instruktora / pojazd</button>
+        <button
+          class="button ghost"
+          type="button"
+          :disabled="bulkRescheduleEligibleCount < 2 || bulkReassignOpen || loading || !referencesLoaded"
+          data-testid="open-bulk-resource-reassign"
+          @click="bulkReassignOpen = true"
+        >
+          Zbiorczo zmień instruktora / pojazd
+        </button>
         <button
           class="button ghost"
           type="button"
