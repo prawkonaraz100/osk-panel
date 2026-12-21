@@ -26,6 +26,11 @@ const loadingCourses = ref(false)
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
+type SeriesPreflightResponse = { available: boolean; blocked: boolean; conflicts: Array<{ resource: string; starts_at: string; ends_at: string }>; document_checks: { blocked: boolean; blockers: Array<{ message: string }>; warnings: Array<{ message: string }> } }
+type SeriesPreflightRow = SeriesPreflightResponse & { date: string }
+const previewRows = ref<SeriesPreflightRow[]>([])
+const previewBusy = ref(false)
+const previewSignature = ref('')
 const activeCourses = computed(() => courses.value.filter(course => !course.cancelled_at))
 watch(() => props.organizationTimezone, timezone => {
   date.value = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(new Date())
@@ -81,8 +86,84 @@ function localEnd(): string | null {
   return [end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, '0'), String(end.getUTCDate()).padStart(2, '0')].join('-')
     + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' + String(end.getUTCMinutes()).padStart(2, '0')
 }
+function currentSignature(): string {
+  return JSON.stringify([studentId.value, courseId.value, date.value, time.value, duration.value, weeks.value, instructorId.value, vehicleId.value, locationId.value])
+}
+watch([studentId, courseId, date, time, duration, weeks, instructorId, vehicleId, locationId], () => {
+  previewRows.value = []
+  previewSignature.value = ''
+})
+
+function localEndForDate(localDate: string): string | null {
+  const [year, month, day] = localDate.split('-').map(Number)
+  const [hour, minute] = time.value.split(':').map(Number)
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null
+  const end = new Date(Date.UTC(year, month - 1, day, hour, minute) + duration.value * 60_000)
+  if (end.getUTCFullYear() !== year || end.getUTCMonth() !== month - 1 || end.getUTCDate() !== day) return null
+  return [end.getUTCFullYear(), String(end.getUTCMonth() + 1).padStart(2, '0'), String(end.getUTCDate()).padStart(2, '0')].join('-')
+    + 'T' + String(end.getUTCHours()).padStart(2, '0') + ':' + String(end.getUTCMinutes()).padStart(2, '0')
+}
+
+async function previewSeries(): Promise<void> {
+  if (busy.value || previewBusy.value || !courseId.value || !instructorId.value) return
+  error.value = ''
+  notice.value = ''
+  previewRows.value = []
+  previewSignature.value = ''
+  if (!localEndForDate(date.value) || duration.value < 15 || duration.value > 240
+    || !Number.isInteger(duration.value) || weeks.value < 2 || weeks.value > 12 || !Number.isInteger(weeks.value)) {
+    error.value = 'Sprawdź datę, godzinę, długość 15–240 minut i liczbę 2–12 tygodni.'
+    return
+  }
+  previewBusy.value = true
+  const rows: SeriesPreflightRow[] = []
+  try {
+    for (let week = 0; week < weeks.value; week++) {
+      const [year, month, day] = date.value.split('-').map(Number)
+      const occurrence = new Date(Date.UTC(year, month - 1, day + week * 7))
+      const occurrenceDate = [occurrence.getUTCFullYear(), String(occurrence.getUTCMonth() + 1).padStart(2, '0'), String(occurrence.getUTCDate()).padStart(2, '0')].join('-')
+      const endCivil = localEndForDate(occurrenceDate)
+      const startsAt = zonedInstant(occurrenceDate + 'T' + time.value, props.organizationTimezone)
+      const endsAt = endCivil ? zonedInstant(endCivil, props.organizationTimezone) : null
+      if (!startsAt || !endsAt) throw new Error('Termin wypada w niejednoznacznej lub nieistniejącej godzinie lokalnej. Zaplanuj tę datę osobno.')
+      const result = await api<SeriesPreflightResponse>('/api/v1/calendar/driving-lessons/preflight', {
+        method: 'POST',
+        body: JSON.stringify({
+          course_enrollment_id: courseId.value,
+          starts_at: startsAt,
+          ends_at: endsAt,
+          instructor_id: instructorId.value,
+          vehicle_id: vehicleId.value || null,
+          location_id: locationId.value || null,
+        }),
+      })
+      rows.push({ date: occurrenceDate, ...result.data })
+      previewRows.value = [...rows]
+    }
+    previewSignature.value = currentSignature()
+    if (rows.every(row => row.available && !row.blocked && !row.document_checks.blocked)) {
+      notice.value = 'Wszystkie terminy są obecnie dostępne. Zapis ponownie sprawdzi konflikty atomowo.'
+    } else {
+      error.value = 'Co najmniej jeden termin ma konflikt lub blokadę. Cała seria pozostaje niezapisana.'
+    }
+  } catch (cause) {
+    previewRows.value = rows
+    error.value = cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : 'Nie udało się sprawdzić wszystkich terminów.'
+  } finally {
+    previewBusy.value = false
+  }
+}
+
 async function submit(): Promise<void> {
   if (busy.value || !courseId.value || !instructorId.value) return
+  if (previewSignature.value !== currentSignature() || previewRows.value.length !== weeks.value) {
+    error.value = 'Najpierw sprawdź wszystkie terminy serii.'
+    return
+  }
+  if (!previewRows.value.every(row => row.available && !row.blocked && !row.document_checks.blocked)) {
+    error.value = 'Nie można zapisać serii: podgląd zawiera konflikt lub blokadę.'
+    return
+  }
   error.value = ''
   notice.value = ''
   const startsAt = zonedInstant(date.value + 'T' + time.value, props.organizationTimezone)
@@ -149,7 +230,7 @@ async function submit(): Promise<void> {
           </h2>
           <button
             type="button"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
             aria-label="Zamknij"
             @click="open = false"
           >
@@ -170,7 +251,7 @@ async function submit(): Promise<void> {
               v-model="studentId"
               data-testid="recurring-series-student"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
               @change="loadCourses"
             >
               <option value="">
@@ -210,7 +291,7 @@ async function submit(): Promise<void> {
             <select
               v-model="instructorId"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
               <option value="">
                 Wybierz instruktora
@@ -230,7 +311,7 @@ async function submit(): Promise<void> {
               v-model="date"
               type="date"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
@@ -239,7 +320,7 @@ async function submit(): Promise<void> {
               v-model="time"
               type="time"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
@@ -251,7 +332,7 @@ async function submit(): Promise<void> {
               max="240"
               step="15"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
@@ -263,14 +344,14 @@ async function submit(): Promise<void> {
               max="12"
               step="1"
               required
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
           </label>
           <label>
             Pojazd (opcjonalnie)
             <select
               v-model="vehicleId"
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
               <option value="">
                 Bez przypisanego pojazdu
@@ -288,7 +369,7 @@ async function submit(): Promise<void> {
             Lokalizacja (opcjonalnie)
             <select
               v-model="locationId"
-              :disabled="busy"
+              :disabled="busy || previewBusy"
             >
               <option value="">
                 Bez przypisanej lokalizacji
@@ -314,18 +395,61 @@ async function submit(): Promise<void> {
           >
             {{ notice }}
           </p>
+          <section
+            v-if="previewRows.length"
+            data-testid="recurring-series-preview"
+            aria-live="polite"
+          >
+            <h3>
+              Kontrola terminów ({{ previewRows.filter(row => row.available && !row.blocked && !row.document_checks.blocked).length }}/{{ weeks }} dostępnych)
+            </h3>
+            <ul>
+              <li
+                v-for="row in previewRows"
+                :key="row.date"
+              >
+                <strong>{{ row.date }}</strong> —
+                {{ row.available && !row.blocked && !row.document_checks.blocked ? 'Dostępny' : 'Konflikt / blokada' }}
+                <span
+                  v-for="(conflict, index) in row.conflicts"
+                  :key="index"
+                >
+                  {{ conflict.resource }} {{ conflict.starts_at }}–{{ conflict.ends_at }}
+                </span>
+                <span
+                  v-for="(blocker, index) in row.document_checks.blockers"
+                  :key="'b' + index"
+                >
+                  {{ blocker.message }}
+                </span>
+                <span
+                  v-for="(warning, index) in row.document_checks.warnings"
+                  :key="'w' + index"
+                >
+                  {{ warning.message }}
+                </span>
+              </li>
+            </ul>
+          </section>
           <footer>
             <button
               type="button"
-              :disabled="busy"
+              :disabled="busy || previewBusy"
               @click="open = false"
             >
               Anuluj
             </button>
             <button
+              type="button"
+              :disabled="busy || previewBusy || loadingCourses || !courseId || !instructorId"
+              @click="previewSeries"
+            >
+              {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź terminy' }}
+            </button>
+            <button
               class="button primary"
               type="submit"
-              :disabled="busy || loadingCourses || !courseId || !instructorId"
+              :disabled="busy || previewBusy || loadingCourses || previewSignature !== currentSignature() || previewRows.length !== weeks || !previewRows.every(row => row.available && !row.blocked && !row.document_checks.blocked)"
             >
               {{ busy ? 'Zapisywanie…' : 'Utwórz całą serię' }}
             </button>
@@ -344,6 +468,6 @@ async function submit(): Promise<void> {
 .series-dialog form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .series-dialog label { display: grid; gap: 5px; }
 .series-dialog input, .series-dialog select { min-width: 0; width: 100%; }
-.series-dialog form > p, .series-dialog footer { grid-column: 1 / -1; }
+.series-dialog form > p, .series-dialog form > section, .series-dialog footer { grid-column: 1 / -1; }
 @media (max-width: 560px) { .series-dialog form { grid-template-columns: 1fr; } }
 </style>

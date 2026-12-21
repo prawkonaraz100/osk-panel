@@ -289,6 +289,18 @@ test('calendar creates a complete weekly series of practical driving lessons fro
   await dialog.getByLabel('Liczba tygodni').fill('3')
   await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
   await dialog.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+  const preflightResponses = []
+  page.on('response', response => {
+    if (response.url().includes('/api/v1/calendar/driving-lessons/preflight') && response.request().method() === 'POST') preflightResponses.push(response)
+  })
+  await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
+  const preview = dialog.getByTestId('recurring-series-preview')
+  await expect(preview).toContainText('3/3 dostępnych')
+  await expect(preview).toContainText('2026-09-15')
+  await expect(preview).toContainText('2026-09-22')
+  await expect(preview).toContainText('2026-09-29')
+  await expect.poll(() => preflightResponses.length).toBe(3)
+  expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
   const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
   await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
   const response = await pending
@@ -4850,6 +4862,38 @@ test.describe('A17 recurring driving series preserves OSK wall time across DST',
     await dialog.getByLabel('Liczba tygodni').fill('3')
     await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(fixture.vehicle.id)
     await dialog.getByLabel('Lokalizacja (opcjonalnie)').selectOption(fixture.location.id)
+
+    const preflightRequests = []
+    const preflightResponses = []
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/preflight' && request.method() === 'POST') {
+        preflightRequests.push(request.postDataJSON())
+      }
+    })
+    page.on('response', response => {
+      if (new URL(response.url()).pathname === '/api/v1/calendar/driving-lessons/preflight' && response.request().method() === 'POST') {
+        preflightResponses.push(response)
+      }
+    })
+    await dialog.getByRole('button', { name: 'Sprawdź terminy' }).click()
+    const preview = dialog.getByTestId('recurring-series-preview')
+    await expect(preview).toContainText('3/3 dostępnych')
+    await expect(preview).toContainText('2026-10-23')
+    await expect(preview).toContainText('2026-10-30')
+    await expect(preview).toContainText('2026-11-06')
+    await expect.poll(() => preflightRequests.length).toBe(3)
+    await expect.poll(() => preflightResponses.length).toBe(3)
+    expect(preflightRequests.map(request => request.starts_at)).toEqual([
+      '2026-10-23T08:00:00.000Z',
+      '2026-10-30T09:00:00.000Z',
+      '2026-11-06T09:00:00.000Z',
+    ])
+    expect(preflightRequests.map(request => request.ends_at)).toEqual([
+      '2026-10-23T09:00:00.000Z',
+      '2026-10-30T10:00:00.000Z',
+      '2026-11-06T10:00:00.000Z',
+    ])
+    expect((await Promise.all(preflightResponses.map(response => response.json()))).every(result => result.available)).toBeTruthy()
 
     const pending = responseFor(page, '/api/v1/calendar/driving-lessons/series', 'POST')
     await dialog.getByRole('button', { name: 'Utwórz całą serię' }).click()
