@@ -61,6 +61,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/auth/sessions', [AuthSessionController::class, 'list']);
     Route::delete('/auth/sessions/{sessionId}', [AuthSessionController::class, 'revoke']);
     Route::post('/auth/account-closure-requests', [AuthSessionController::class, 'requestAccountClosure']);
+    // Lightweight authenticated heartbeat: ResourceApiMiddleware validates X-Office-Context before this response.
+    Route::get('/office-context', static fn () => response()->noContent());
     Route::get('/organization', [OrganizationSettingsController::class, 'organizationGet']);
     Route::patch('/organization', [OrganizationSettingsController::class, 'organizationUpdate']);
     Route::get('/organization/financial-report', [OrganizationFinancialReportController::class, 'show']);
