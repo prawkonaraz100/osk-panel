@@ -55,6 +55,11 @@
                         }
                     }
                 }
+                foreach (['crm_notes.view', 'crm_notes.manage', 'crm_attachments.view', 'crm_attachments.manage'] as $permission) {
+                    if ($authorizer->grantedScopes($membership['id'], $permission) !== []) {
+                        $salesPermissions[] = $permission;
+                    }
+                }
                 foreach (['courses.edit'] as $permission) {
                     if ($authorizer->grantedScopes($membership['id'], $permission) !== []) {
                         $coursePermissions[] = $permission;
