@@ -4804,6 +4804,7 @@ function handleError(caught: unknown): void {
             Rodzaj wydarzenia *
             <select
               v-model="form.event_type"
+              :disabled="Boolean(editingGeneralEvent)"
               required
             >
               <option value="general_event">Wydarzenie</option>
