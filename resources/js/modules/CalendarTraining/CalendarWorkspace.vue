@@ -176,6 +176,12 @@ function onBulkRescheduleSaved(count: number): void {
   loadEvents()
 }
 
+function onBulkReassignSaved(count: number): void {
+  bulkReassignOpen.value = false
+  notice.value = `Zmieniono zasoby dla ${count} jazd. Grafik został odświeżony.`
+  loadEvents()
+}
+
 function onBulkAssignmentSaved(count: number): void {
   notice.value = `Zbiorczo przydzielono zasoby do ${count} jazd. Grafik został odświeżony.`
   loadEvents()
@@ -4270,7 +4276,7 @@ function handleError(caught: unknown): void {
       :vehicles="vehicles"
       :organization-timezone="organizationTimezone"
       @close="bulkReassignOpen = false"
-      @saved="(count) => { bulkReassignOpen = false; notice = `Zmieniono zasoby dla ${count} jazd. Grafik został odświeżony.`; loadEvents() }"
+      @saved="onBulkReassignSaved"
     />
 
     <BulkDrivingLessonReschedulePanel
