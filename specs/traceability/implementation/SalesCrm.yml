@@ -848,3 +848,13 @@ changed_scope:
     authority: server-side list scope and create validation remain authoritative; each record is created only after operator confirmation; no auto-merge, conversion or marketing consent
     acceptance_test: Chromium imports a new row, detects and skips an existing contact, and verifies persisted lead count and idempotent create headers
     status: IMPLEMENTED
+
+  - evidence: docs/527-sales-crm-visible-page-csv-export.md + specs/screens/sales-crm-leads.yml#csv_export + resources/js/modules/SalesCrm/sales-crm-csv-export.js + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
+    requirement: authorized CRM operator can export only the currently loaded successful lead page as a UTF-8 CSV while preserving applied filter/sort/page context and neutralizing spreadsheet formula injection
+    domain_data: existing tenant-scoped sales_leads list projection only; no new persistence or data fetch
+    api_use_case: existing GET /sales/leads list response; no new endpoint or OpenAPI operation
+    permission: existing sales_leads.view; existing active organization and list scope remain authoritative; no new permission or grant
+    ui: SalesCrmWorkspace offers an explicit download for the visible page only and disables it for stale/failed/empty results
+    safety: UTF-8 BOM, CRLF, quote all cells, double embedded quotes, prefix formula-leading text with apostrophe; exclude PESEL, PKK, documents, contact history, student and payment records
+    acceptance_test: tests/js/sales-crm-csv-export.test.mjs verifies quoting and formula neutralization; tests/Browser/specs/sales-crm.spec.js verifies browser download and current-page data
+    status: IMPLEMENTED

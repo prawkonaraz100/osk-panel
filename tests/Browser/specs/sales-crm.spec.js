@@ -3013,3 +3013,28 @@ test('sales CRM CSV import previews server duplicates and creates only explicitl
   await expect(rows.nth(1)).toContainText('Zaimportowano')
   await expect(page.getByText('Nowy Importowany')).toBeVisible()
 })
+
+
+test('sales CRM exports only the visible lead page as formula-safe UTF-8 CSV', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  await page.getByLabel('Imię', { exact: true }).fill('Jan')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('Eksportowy')
+  await page.getByLabel('Telefon', { exact: true }).fill('500888111')
+  await page.getByLabel('Źródło zapytania').fill('=2+2')
+  const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  expect((await created).status()).toBe(201)
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByTestId('sales-leads-export-csv').click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('osk-crm-leady-widoczna-strona.csv')
+  const csv = await readFile(await download.path(), 'utf8')
+  expect(csv.charCodeAt(0)).toBe(0xFEFF)
+  expect(csv).toContain('"Jan"')
+  expect(csv).toContain('"\'=2+2"')
+  expect(csv).toContain('"Nowy"')
+})
