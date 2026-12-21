@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { api, officeHeaders } from '../ResourcesCore/api'
 
-type Note = { id: string; body: string; created_at: string; created_by_membership_id: string; redacted: boolean }
+type Note = { id: string; body: string; created_at: string; created_by_membership_id: string; redacted: boolean; redacted_at: string | null; redacted_by_membership_id: string | null }
 type Attachment = { id: string; filename: string; media_type: string; size_bytes: number; created_at: string; created_by_membership_id: string }
 const props = defineProps<{ entityType: 'sales_lead' | 'student' | 'course_enrollment'; recordId: string }>()
 const permissions = new Set([
@@ -108,7 +108,8 @@ onMounted(() => { void loadNotes(); void loadAttachments() })
       <ul v-if="notes.length">
         <li v-for="note in notes" :key="note.id">
           <p>{{ note.body }}</p>
-          <small>{{ new Date(note.created_at).toLocaleString('pl-PL') }} · użytkownik {{ note.created_by_membership_id }}</small>
+          <small>Dodano: {{ new Date(note.created_at).toLocaleString('pl-PL') }} · użytkownik {{ note.created_by_membership_id }}</small>
+          <small v-if="note.redacted_at">Zanonimizowano: {{ new Date(note.redacted_at).toLocaleString('pl-PL') }} · użytkownik {{ note.redacted_by_membership_id }}</small>
           <button v-if="canWriteNotes && !note.redacted" type="button" :disabled="redacting === note.id" @click="redactNote(note)">Anonimizuj notatkę</button>
         </li>
       </ul>
