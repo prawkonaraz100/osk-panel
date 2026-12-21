@@ -147,6 +147,117 @@ final class OrganizationExpenseSchemaTest extends TestCase
         }
     }
 
+
+    public function test_direct_course_expenses_and_shared_costs_are_separate_tenant_scoped_and_audited(): void
+    {
+        FoundationSchema::reset();
+        $owner = FoundationSchema::actor();
+        foreach ([
+            'organization_expenses.view', 'organization_expenses.manage', 'student_finance.view',
+            'students.create', 'courses.view', 'courses.create', 'staff.create',
+        ] as $permission) {
+            FoundationSchema::grant($owner['membership_id'], $permission, ['organization']);
+        }
+
+        $student = app(StudentService::class)->create($owner['session_id'], [
+            'first_name' => 'Anna',
+            'last_name' => 'Kursowa',
+            'pesel' => '02070803628',
+            'no_pesel' => false,
+        ], (string) Str::uuid7());
+        $instructor = app(StaffService::class)->create($owner['session_id'], [
+            'email' => 'course-expense.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Jan',
+            'last_name' => 'Instruktor',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $course = app(CourseEnrollmentService::class)->create($owner['session_id'], $student['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'PKK-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $instructor['id'],
+            'location_id' => null,
+        ], (string) Str::uuid7());
+
+        DB::beginTransaction();
+        try {
+            $plan = app(Stage5OrganizationExpensesMigrationPlan::class);
+            $plan->validate();
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:organization-expenses:controlled', [
+                    '--plan' => $plan->identity(),
+                    '--execution' => $plan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+            }
+
+            $expenses = app(OrganizationExpenseService::class);
+            $direct = $expenses->create($owner['session_id'], [
+                'category' => 'fuel', 'description' => 'Paliwo dla kursu',
+                'amount_minor' => 10000, 'incurred_on' => '2026-12-10',
+                'course_enrollment_id' => $course['id'],
+            ], (string) Str::uuid7());
+            $shared = $expenses->create($owner['session_id'], [
+                'category' => 'rent', 'description' => 'Czynsz OSK',
+                'amount_minor' => 2500, 'incurred_on' => '2026-12-10',
+            ], (string) Str::uuid7());
+
+            $this->assertSame($course['id'], $direct['course_enrollment_id']);
+            $this->assertNull($shared['course_enrollment_id']);
+            $this->assertSame($course['id'], $expenses->courseOptions($owner['session_id'])[0]['id']);
+            $audit = DB::table('audit_logs')->where('entity_id', $direct['id'])->value('after_redacted_json');
+            $this->assertStringContainsString('course_enrollment_id', (string) $audit);
+
+            $report = app(OrganizationFinancialReportService::class)->courseExpenses(
+                $owner['session_id'], $course['id'], '2026-12-01', '2026-12-31',
+            );
+            $this->assertSame(10000, $report['direct_expenses']['amount_minor']);
+            $this->assertSame(1, $report['direct_expenses']['entries']);
+            $this->assertSame(2500, $report['shared_expenses']['amount_minor']);
+            $this->assertSame(1, $report['shared_expenses']['entries']);
+            $this->assertSame('forbidden', $report['allocation']);
+
+            $foreign = FoundationSchema::actor();
+            try {
+                $expenses->create($owner['session_id'], [
+                    'category' => 'fuel', 'description' => 'Obcy kurs',
+                    'amount_minor' => 1000, 'incurred_on' => '2026-12-10',
+                    'course_enrollment_id' => (string) Str::uuid7(),
+                ], (string) Str::uuid7());
+                $this->fail('A foreign or unknown course must not be accepted.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame('VALIDATION_FAILED', $exception->machineCode);
+            }
+            $this->assertSame('RESOURCE_NOT_FOUND', $this->captureNotFound(
+                fn () => app(OrganizationFinancialReportService::class)->courseExpenses(
+                    $foreign['session_id'], $course['id'], '2026-12-01', '2026-12-31',
+                ),
+            ));
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    /** @param callable():mixed $operation */
+    private function captureNotFound(callable $operation): string
+    {
+        try {
+            $operation();
+        } catch (ResourceDomainException $exception) {
+            return $exception->machineCode;
+        }
+
+        $this->fail('Expected tenant-scoped course not-found response.');
+    }
+
     /** @param callable():mixed $operation */
     private function reject(callable $operation): void
     {
