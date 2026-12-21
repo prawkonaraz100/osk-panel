@@ -2988,7 +2988,7 @@ function handleError(caught: unknown): void {
                       v-if="position.event.event_type === 'general_event' || isFormalLesson(position.event) || isIndividualTheorySession(position.event)"
                       class="lesson-action"
                       type="button"
-                      :aria-label="'Szczegóły jazdy: ' + eventAccessibleLabel(position.event)"
+                      :aria-label="(position.event.event_type === 'general_event' ? 'Szczegóły wydarzenia: ' : 'Szczegóły jazdy: ') + eventAccessibleLabel(position.event)"
                       @click="openLesson(position.event)"
                     >
                       Szczegóły jazdy
@@ -3040,7 +3040,7 @@ function handleError(caught: unknown): void {
                 type="button"
                 @click="openLesson(item)"
               >
-                Szczegóły jazdy · {{ lessonStatus(item) }}
+                {{ item.event_type === 'general_event' ? 'Szczegóły wydarzenia' : 'Szczegóły jazdy' }} · {{ lessonStatus(item) }}
               </button>
             </article>
             <p
