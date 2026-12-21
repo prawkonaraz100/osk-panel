@@ -7,6 +7,7 @@ import SalesContactQueue from './SalesContactQueue.vue'
 import StudentAttentionQueue from './StudentAttentionQueue.vue'
 import SalesReportPanel from './SalesReportPanel.vue'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
+import { serializeSalesLeadCsv } from './sales-crm-csv-export.js'
 
 type Lead = { id: string; first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; requested_category_id: string | null; source_code: string | null; preferred_location_id: string | null; next_follow_up_at: string | null; created_at: string; updated_at: string; status: string; version: number; assigned_membership_id: string | null; converted_student_id: string | null; activity?: Activity[]; activity_meta?: { page: number; per_page: number; total: number; last_page: number } }
 type LeadSelection = Pick<Lead, 'id' | 'first_name' | 'last_name'>
@@ -149,6 +150,32 @@ function formatDateTime(value: string): string {
   const date = new Date(value)
   if (Number.isNaN(date.getTime()) || !organizationTimezone.value) return value
   return new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short', timeZone: organizationTimezone.value }).format(date)
+}
+
+function exportVisibleLeadsCsv(): void {
+  if (leads.value.length === 0 || listRefreshFailed.value || !appliedParams.value.has('page')) return
+
+  const csv = serializeSalesLeadCsv(leads.value.map(lead => ({
+    first_name: lead.first_name,
+    last_name: lead.last_name,
+    status: labels[lead.status] ?? lead.status,
+    source_code: lead.source_code,
+    preferred_contact_channel: lead.preferred_contact_channel ? contactChannelLabels[lead.preferred_contact_channel] ?? lead.preferred_contact_channel : null,
+    requested_category_id: lead.requested_category_id ? categoryLabel(lead.requested_category_id) : null,
+    preferred_location_id: lead.preferred_location_id ? locationLabel(lead.preferred_location_id) : null,
+    assigned_membership_id: lead.assigned_membership_id ? leadAssigneeLabel(lead) : null,
+    next_follow_up_at: lead.next_follow_up_at ? formatDateTime(lead.next_follow_up_at) : null,
+    created_at: formatDateTime(lead.created_at),
+    updated_at: formatDateTime(lead.updated_at),
+  })))
+  const objectUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = 'osk-crm-leady-widoczna-strona.csv'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
 }
 function activityDescription(event: Activity): string {
   if (event.event_type === 'created') return 'Utworzono zapytanie'
@@ -1785,6 +1812,15 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             @click="refreshList"
           >
             Odśwież listę
+          </button>
+          <button
+            type="button"
+            class="button ghost"
+            data-testid="sales-leads-export-csv"
+            :disabled="busy || listRefreshFailed || leads.length === 0 || !appliedParams.has('page')"
+            @click="exportVisibleLeadsCsv"
+          >
+            Eksportuj widoczną stronę CSV
           </button>
           <div
             v-if="listRefreshFailed && !lastListRefresh"
