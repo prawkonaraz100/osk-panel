@@ -34,7 +34,7 @@ async function refreshPreviews(): Promise<void> {
   const current = ++sequence.value
   previews.value = {}
   skipped.value = []
-  if (chosen.value.length === 0 || (!instructorId.value && !vehicleId.value)) return
+  if (chosen.value.length === 0 || (!instructorId.value && !vehicleId.value)) { loading.value = false; return }
   loading.value = true
   const snapshot = [...chosen.value]
   previews.value = Object.fromEntries(snapshot.map(lesson => [lesson.source_id, {state:'pending',conflicts:[],blockers:[],warnings:[],error:''}]))
@@ -113,6 +113,7 @@ function resourceLabel(key:string):string {
               <strong>Konflikt — wymagana jawna decyzja pominięcia</strong>
               <p v-for="(c,i) in previews[lesson.source_id].conflicts" :key="i">{{ resourceLabel(c.resource) }}: {{ c.source_kind }} ({{ localMinute(c.starts_at,organizationTimezone) }}–{{ localMinute(c.ends_at,organizationTimezone) }})</p>
               <p v-for="(b,i) in previews[lesson.source_id].blockers" :key="'b'+i">{{ b.message }}</p>
+              <p v-for="(w,i) in previews[lesson.source_id].warnings" :key="'w'+i">Ostrzeżenie: {{ w.message }}</p>
               <label><input type="checkbox" :checked="skipped.includes(lesson.source_id)" @change="toggleSkip(lesson.source_id,($event.target as HTMLInputElement).checked)"> Jawnie pomiń tę jazdę</label>
             </div>
             <p v-else-if="previews[lesson.source_id]?.state==='error'" role="alert">{{ previews[lesson.source_id].error }} Nie można zatwierdzić bez podglądu.</p>
