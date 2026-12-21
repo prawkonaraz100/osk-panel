@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\CalendarWorktimeMigrationCommand;
+use App\Console\Commands\CrmRecordNotesMigrationCommand;
 use App\Console\Commands\GoLiveEvidenceCommand;
 use App\Console\Commands\GroupTheoryAttendanceMigrationCommand;
 use App\Console\Commands\GroupTheoryAttendanceMigrationPlanValidateCommand;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withCommands([GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class])
+    ->withCommands([GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class])
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
