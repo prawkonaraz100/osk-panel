@@ -4432,6 +4432,67 @@ test.describe('A17 calendar resource boards use the organization timezone outsid
   })
 })
 
+test.describe('A17 vehicle weekly availability projection', () => {
+  test.use({ timezoneId: 'Pacific/Auckland' })
+
+  test('shows published available windows in OSK local time and supports retry without exposing learner identity', async ({ page }) => {
+    const fixture = await calendarFixture(page, 'calendar-vehicle-week-availability')
+    const xsrfCookie = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+    expect(xsrfCookie).toBeTruthy()
+    const created = await page.request.post('/api/v1/availability-slots', {
+      headers: {
+        'Idempotency-Key': randomUUID(),
+        'X-XSRF-TOKEN': decodeURIComponent(xsrfCookie.value),
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      data: {
+        instructor_id: fixture.instructor.id,
+        vehicle_id: fixture.vehicle.id,
+        location_id: fixture.location.id,
+        starts_at: '2026-09-15T10:00:00.000Z',
+        ends_at: '2026-09-15T11:00:00.000Z',
+      },
+    })
+    expect(created.status()).toBe(201)
+
+    let failFirstRead = true
+    await page.route('**/api/v1/availability-slots?*', async route => {
+      if (route.request().method() === 'GET' && failFirstRead) {
+        failFirstRead = false
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Temporary availability projection failure' }),
+        })
+        return
+      }
+      await route.continue()
+    })
+
+    await page.getByTestId('calendar-vehicle-view-button').click()
+    const board = page.getByTestId('vehicle-week-board')
+    const failedRead = await page.waitForResponse(response =>
+      response.url().includes('/api/v1/availability-slots?') && response.request().method() === 'GET')
+    expect(failedRead.status()).toBe(503)
+    const alert = board.getByRole('alert')
+    await expect(alert).toContainText('Nie udało się pobrać opublikowanych okien dostępności pojazdów.')
+    const retry = alert.getByRole('button', { name: 'Ponów' })
+    const successfulRead = page.waitForResponse(response =>
+      response.url().includes('/api/v1/availability-slots?') && response.request().method() === 'GET')
+    await retry.click()
+    expect((await successfulRead).status()).toBe(200)
+
+    const summary = board.getByTestId('vehicle-availability-summary-' + fixture.vehicle.id)
+    await expect(summary).toContainText('Opublikowane dostępne okna: 1')
+    const window = board.getByTestId('vehicle-availability-windows-' + fixture.vehicle.id + '-2026-09-15')
+    await expect(window).toContainText('Opublikowane okno')
+    await expect(window).toContainText('12:00–13:00')
+    await expect(window).not.toContainText('Kalendarzowa')
+    await expect(board.getByText('To podgląd publikacji, nie gwarancja braku konfliktu; zapis jazdy nadal wymaga serwerowego sprawdzenia.')).toBeVisible()
+  })
+})
+
+
 test('vehicle week planner surfaces document expiry warnings without blocking schedule actions', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-vehicle-document-readiness')
   // calendarFixture fixes the browser clock to 2026-09-15; seed dates must
