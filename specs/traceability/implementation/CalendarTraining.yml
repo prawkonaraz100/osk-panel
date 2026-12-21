@@ -965,5 +965,5 @@ changed_scope:
     api_use_case: none; keyboard-only client behavior
     permission: existing dialog-specific permissions and tenant scope remain unchanged; no new grants
     ui: document-capture Tab handler enforces the active dialog boundary for lesson editor, drawers, print view and workspace panels; existing Escape lifecycle and trigger restoration remain unchanged
-    acceptance_test: resources-calendar.spec.js checks both focus-loop boundaries across all eight bulk/copy panels, close-button presence in the focus order, and recovery from focus moved outside the calendar workspace
+    acceptance_test: resources-calendar.spec.js checks both focus-loop boundaries across all nine bulk/copy panels, close-button presence in the focus order, and recovery from focus moved outside the calendar workspace
     status: IMPLEMENTED
