@@ -155,14 +155,14 @@ final class CrmRecordNotesService
             ->whereNull('a.deleted_at')->whereNull('f.deleted_at')->where('f.status', 'ready')->orderBy('a.created_at')
             ->get(['a.id', 'a.created_at', 'a.created_by_membership_id', 'f.original_filename', 'f.mime_type_detected', 'f.size_bytes']);
 
-        return ['data' => $rows->map(static fn ($row): array => [
+        return ['data' => array_values($rows->map(static fn ($row): array => [
             'id' => (string) $row->id,
             'filename' => (string) $row->original_filename,
             'media_type' => (string) $row->mime_type_detected,
             'size_bytes' => (int) $row->size_bytes,
             'created_at' => CarbonImmutable::parse($row->created_at)->utc()->toIso8601String(),
             'created_by_membership_id' => (string) $row->created_by_membership_id,
-        ])->all()];
+        ])->all())];
     }
 
     /** @return array{bytes:string,mime:string,filename:string} */
