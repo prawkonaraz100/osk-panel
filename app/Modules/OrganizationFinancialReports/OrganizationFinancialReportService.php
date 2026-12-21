@@ -103,7 +103,10 @@ final class OrganizationFinancialReportService
             'amount_minor' => (int) (clone $unassignedExpenses)->sum('amount_minor'),
             'entries' => (int) (clone $unassignedExpenses)->count(),
         ];
-        $expensesByCourse = (clone $expenses)
+        $expensesByCourse = DB::table('organization_expenses')
+            ->where('organization_expenses.organization_id', $organizationId)
+            ->whereNull('organization_expenses.cancelled_at')
+            ->whereBetween('organization_expenses.incurred_on', [$from, $to])
             ->whereNotNull('organization_expenses.course_enrollment_id')
             ->join('course_enrollments as ce', function ($join): void {
                 $join->on('ce.organization_id', '=', 'organization_expenses.organization_id')
