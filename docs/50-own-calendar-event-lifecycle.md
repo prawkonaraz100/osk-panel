@@ -154,3 +154,16 @@ Kliknięcie eventu otwiera read/detail view z możliwością przejścia do edycj
 
 ### AC-CAL-LIFE-06
 Drag & drop, jeśli zostanie wdrożony, korzysta z tych samych reguł backendowych co zwykła edycja.
+
+
+## Implementacja UI — szczegóły i lifecycle ręcznego wydarzenia
+
+Na main wdrożono pełną obsługę ręcznego general_event z poziomu wpisu kalendarza:
+
+- kliknięcie wpisu otwiera szczegóły pobierane ponownie z tenant-scoped GET /api/v1/calendar/events/{eventId};
+- szczegóły pokazują status, wersję, termin w strefie IANA aktywnego OSK i przypisane zasoby;
+- edycja ponownie używa istniejącego formularza, zapisuje przez PATCH z dokładnym If-Match;
+- zakończenie i odwołanie wymagają jawnego potwierdzenia, If-Match i Idempotency-Key;
+- po statusie terminalnym akcje edycji i kolejnego zakończenia/odwołania nie są oferowane.
+
+UI nie dodaje endpointów, tabel, uprawnień, grantów ani kanałów powiadomień. Autoryzacja, kontrola konfliktów, audyt, historia i zwalnianie claims pozostają po stronie istniejącego backendu.

@@ -1477,3 +1477,35 @@ calendar_clear_all_filters:
   url_state: remove_filter_query_parameters_and_retain_view_and_date
   side_effects: no_api_requests_no_writes_no_reservations
   accessibility: native_button_with_explicit_polish_label_and_stable_test_id
+
+
+manual_general_event_lifecycle:
+  confidence: OWN_PRODUCT_DECISION
+  entrypoint: calendar_item_with_event_type_general_event
+  source: existing tenant-scoped calendar_events
+  detail:
+    action: open_calendar_event_detail
+    endpoint: GET /api/v1/calendar/events/{eventId}
+    fields: [name, starts_at, ends_at, student_id, instructor_id, vehicle_id, location_id, custom_meeting_place, status, version]
+    date_display_timezone: active_organization_iana_timezone
+    loading_error_retry: explicit
+  edit:
+    action: existing_versioned_calendar_event_editor
+    endpoint: PATCH /api/v1/calendar/events/{eventId}
+    concurrency: If-Match_exact_event_version
+    server_authority: existing_calendar_event_scope_authorizer_resource_validation_and_schedule_claims
+  terminal_actions:
+    complete:
+      endpoint: POST /api/v1/calendar/events/{eventId}/complete
+      confirmation: explicit
+      concurrency: If-Match_and_Idempotency-Key
+    cancel:
+      endpoint: POST /api/v1/calendar/events/{eventId}/cancel
+      confirmation: explicit
+      reason: optional
+      concurrency: If-Match_and_Idempotency-Key
+  terminal_states: [completed, cancelled]
+  immutable_history_and_resource_release: existing_backend_lifecycle
+  hard_delete: forbidden
+  no_new_endpoint_persistence_permission_or_provider: true
+  acceptance: Chromium opens event details from calendar chip, edits with If-Match, completes and cancels with confirmation and idempotency, and verifies persisted terminal state

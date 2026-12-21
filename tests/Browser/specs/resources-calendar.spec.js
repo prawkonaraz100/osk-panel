@@ -6770,3 +6770,76 @@ test('office atomically cancels selected planned driving lessons with one audite
   }
   expect(events.filter(item => [first.source_id, second.source_id].includes(item.source_id))).toHaveLength(2)
 })
+
+
+test('office can open, edit, complete and cancel a manual calendar event from its calendar entry', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'general-event-lifecycle-ui')
+
+  async function createGeneralEvent(name, time) {
+    await page.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+    const editor = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+    await editor.getByLabel('Rodzaj wydarzenia *').selectOption('general_event')
+    await editor.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
+    await editor.getByLabel('Data rozpoczęcia *').fill(fixture.day)
+    await editor.getByLabel('Godzina *').fill(time)
+    await editor.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+    const { data } = await submitResource(page, '/api/v1/calendar/events')
+    return data
+  }
+
+  const editable = await createGeneralEvent('Odprawa biura', '14:00')
+  const detailRead = responseFor(page, '/api/v1/calendar/events/' + editable.id)
+  await page.locator('.calendar-chip').filter({ hasText: editable.name }).click()
+  expect((await detailRead).status()).toBe(200)
+  const detail = page.getByTestId('calendar-general-event-detail')
+  await expect(detail).toContainText('Odprawa biura')
+  await expect(detail).toContainText('Zaplanowane')
+  await expect(detail).toContainText('Wersja')
+
+  await detail.getByRole('button', { name: 'Edytuj' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edytuj wydarzenie' })
+  await editor.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill('Odprawa biura — zmieniona')
+  await editor.getByLabel('Godzina *').fill('15:00')
+  const update = responseFor(page, '/api/v1/calendar/events/' + editable.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmiany' }).click()
+  const updated = await update
+  expect(updated.status()).toBe(200)
+  expect(updated.request().headers()['if-match']).toBe('"v1"')
+  expect((await updated.json()).version).toBe(2)
+  await expect(editor).toHaveCount(0)
+
+  const refreshedDetail = responseFor(page, '/api/v1/calendar/events/' + editable.id)
+  await page.locator('.calendar-chip').filter({ hasText: 'Odprawa biura — zmieniona' }).click()
+  expect((await refreshedDetail).status()).toBe(200)
+  const updatedDrawer = page.getByTestId('calendar-general-event-detail')
+  await expect(updatedDrawer).toContainText('Odprawa biura — zmieniona')
+  page.once('dialog', dialog => dialog.accept())
+  const complete = responseFor(page, '/api/v1/calendar/events/' + editable.id + '/complete', 'POST')
+  await updatedDrawer.getByRole('button', { name: 'Oznacz jako zakończone' }).click()
+  const completed = await complete
+  expect(completed.status()).toBe(200)
+  expect(completed.request().headers()['if-match']).toBe('"v2"')
+  expect(completed.request().headers()['idempotency-key']).toBeTruthy()
+  await expect(updatedDrawer).toContainText('Zakończone')
+
+  await updatedDrawer.getByRole('button', { name: 'Zamknij' }).click()
+  const cancellable = await createGeneralEvent('Spotkanie odwołane', '17:00')
+  await page.locator('.calendar-chip').filter({ hasText: cancellable.name }).click()
+  const cancelDrawer = page.getByTestId('calendar-general-event-detail')
+  await expect(cancelDrawer).toContainText('Spotkanie odwołane')
+  const dialogs = []
+  page.on('dialog', async dialog => {
+    dialogs.push(dialog.type())
+    if (dialog.type() === 'prompt') await dialog.accept('Zmiana planu biura')
+    else await dialog.accept()
+  })
+  const cancel = responseFor(page, '/api/v1/calendar/events/' + cancellable.id + '/cancel', 'POST')
+  await cancelDrawer.getByRole('button', { name: 'Odwołaj wydarzenie' }).click()
+  const cancelled = await cancel
+  expect(cancelled.status()).toBe(200)
+  expect(cancelled.request().headers()['if-match']).toBe('"v1"')
+  expect(cancelled.request().headers()['idempotency-key']).toBeTruthy()
+  expect((await cancelled.json()).status).toBe('cancelled')
+  expect(dialogs).toEqual(['prompt', 'confirm'])
+  await expect(cancelDrawer).toContainText('Odwołane')
+})
