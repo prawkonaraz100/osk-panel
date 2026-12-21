@@ -37,7 +37,7 @@ test('CSV export neutralizes spreadsheet formulas in untrusted text fields', () 
     updated_at: '2026-12-21T10:00:00Z',
   }])
   assert.match(csv, /"'=HYPERLINK\(""https:\/\/example\.test""\)"/)
-  assert.match(csv, /"'+SUM\(1,1\)"/)
+  assert.match(csv, /"'\+SUM\(1,1\)"/)
   assert.match(csv, /"'-2\+3"/)
   assert.match(csv, /"'@command"/)
 })
