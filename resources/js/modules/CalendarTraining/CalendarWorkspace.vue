@@ -3689,21 +3689,6 @@ function handleError(caught: unknown): void {
                     @drop="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
-                    <span
-                      v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
-                      :key="'availability-' + slot.id"
-                      class="vehicle-availability-window"
-                      data-testid="weekly-dispatch-vehicle-availability"
-                    >
-                      Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
-                    </span>
-                    <small
-                      v-if="!vehicleAvailabilityLoading && !vehicleAvailabilityError && vehicleAvailabilityForDay(vehicle.id, day.key).length === 0"
-                      class="vehicle-availability-state"
-                      role="note"
-                    >
-                      Brak opublikowanych okien.
-                    </small>
                     <small
                       class="weekly-dispatch-day-summary"
                       data-testid="weekly-dispatch-resource-day-summary"
@@ -3824,6 +3809,21 @@ function handleError(caught: unknown): void {
                     @drop="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
+                    <span
+                      v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
+                      :key="'availability-' + slot.id"
+                      class="vehicle-availability-window"
+                      data-testid="weekly-dispatch-vehicle-availability"
+                    >
+                      Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+                    </span>
+                    <small
+                      v-if="!vehicleAvailabilityLoading && !vehicleAvailabilityError && vehicleAvailabilityForDay(vehicle.id, day.key).length === 0"
+                      class="vehicle-availability-state"
+                      role="note"
+                    >
+                      Brak opublikowanych okien.
+                    </small>
                     <small
                       class="weekly-dispatch-day-summary"
                       data-testid="weekly-dispatch-resource-day-summary"
