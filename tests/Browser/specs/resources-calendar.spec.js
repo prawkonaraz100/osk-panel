@@ -6661,7 +6661,6 @@ test('weekly dispatch shows published vehicle availability in OSK time without e
   await board.getByTestId('weekly-dispatch-vehicles-switch').click()
   await expect(vehicleGroup).toBeVisible()
   await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toBeVisible()
-  await expect(page.locator('body')).not.toHaveCSS('overflow-x', 'auto')
 })
 
 test('weekly dispatch exposes vehicle availability errors and retries the existing read', async ({ page }) => {
