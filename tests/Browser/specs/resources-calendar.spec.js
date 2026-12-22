@@ -4025,6 +4025,89 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(secondResponse.headers()['etag']).toBe('"v3"')
   expect(await secondResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 3 })
 })
+test('weekly dispatch unassigned queue drag prepares instructor and vehicle assignments for explicit versioned saves', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-drag-assignment')
+  const missingInstructor = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda tygodnia bez instruktora',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const missingVehicle = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda tygodnia bez pojazdu do przeciągnięcia',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  const writes = []
+  const observeWrites = request => {
+    if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
+  }
+  page.on('request', observeWrites)
+
+  const missingInstructorCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingInstructor.id + '"]')
+  const instructorTarget = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-resource-id="' + fixture.instructor.id + '"][data-date="2026-09-16"]')
+  await expect(missingInstructorCard).toHaveAttribute('draggable', 'true')
+  await dragLessonToTarget(missingInstructorCard, instructorTarget)
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  expect(writes).toHaveLength(0)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + missingInstructor.id)).toMatchObject({
+    instructor_id: null,
+    vehicle_id: fixture.vehicle.id,
+    version: 1,
+  })
+  const instructorUpdate = responseFor(page, '/api/v1/training-sessions/' + missingInstructor.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const instructorSaved = await instructorUpdate
+  expect(instructorSaved.status()).toBe(200)
+  expect(instructorSaved.request().headers()['if-match']).toBe('"v1"')
+  expect(instructorSaved.headers()['etag']).toBe('"v2"')
+  expect(await instructorSaved.json()).toMatchObject({ id: missingInstructor.id, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, version: 2 })
+  writes.length = 0
+  await editor.getByLabel('Zamknij').click()
+  await expect(editor).toHaveCount(0)
+
+  const missingVehicleCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingVehicle.id + '"]')
+  const vehicleTarget = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-resource-id="' + fixture.vehicle.id + '"][data-date="2026-09-17"]')
+  await expect(missingVehicleCard).toHaveAttribute('draggable', 'true')
+  await dragLessonToTarget(missingVehicleCard, vehicleTarget)
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T12:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T13:00')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  expect(writes).toHaveLength(0)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + missingVehicle.id)).toMatchObject({
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    version: 1,
+  })
+  const vehicleUpdate = responseFor(page, '/api/v1/training-sessions/' + missingVehicle.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const vehicleSaved = await vehicleUpdate
+  expect(vehicleSaved.status()).toBe(200)
+  expect(vehicleSaved.request().headers()['if-match']).toBe('"v1"')
+  expect(vehicleSaved.headers()['etag']).toBe('"v2"')
+  expect(await vehicleSaved.json()).toMatchObject({ id: missingVehicle.id, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, version: 2 })
+  page.off('request', observeWrites)
+  expect(providerCalls).toEqual([])
+})
+
 test('weekly dispatch empty resource cells open a prefilled explicit lesson form without saving', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-quick-create')
   await createLesson(page, fixture, 'Zajęty termin tygodnia', '10:00')
