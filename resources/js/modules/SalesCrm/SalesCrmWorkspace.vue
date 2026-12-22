@@ -2028,29 +2028,55 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               Przypisz wybrane leady
             </button>
             <div
-              v-if="can('sales_leads.transition') && selectedLeadIds.length > 0"
+              v-if="can('sales_leads.transition') && (selectedLeadIds.length > 0 || bulkTransitionResult)"
               class="bulk-lifecycle-transition"
               data-testid="sales-bulk-lifecycle"
             >
               <h3>Zmiana etapu dla wybranych leadów</h3>
               <label>
                 Nowy etap
-                <select v-model="bulkTargetStatus" :disabled="busy">
+                <select
+                  v-model="bulkTargetStatus"
+                  :disabled="busy"
+                >
                   <option value="">Wybierz etap</option>
-                  <option v-for="(label, status) in labels" :key="status" :value="status">{{ label }}</option>
+                  <option
+                    v-for="(label, status) in labels"
+                    :key="status"
+                    :value="status"
+                  >
+                    {{ label }}
+                  </option>
                 </select>
               </label>
               <label v-if="(reasons[bulkTargetStatus] ?? []).length">
                 Powód zmiany
-                <select v-model="bulkTransitionReason" :disabled="busy">
+                <select
+                  v-model="bulkTransitionReason"
+                  :disabled="busy"
+                >
                   <option value="">Wybierz powód</option>
-                  <option v-for="reason in reasons[bulkTargetStatus]" :key="reason" :value="reason">{{ reasonLabels[reason] }}</option>
+                  <option
+                    v-for="reasonCode in reasons[bulkTargetStatus]"
+                    :key="reasonCode"
+                    :value="reasonCode"
+                  >
+                    {{ reasonLabels[reasonCode] }}
+                  </option>
                 </select>
               </label>
-              <p v-if="bulkTargetStatus && bulkTransitionEligibleCount !== selectedLeadIds.length" role="status">
+              <p
+                v-if="selectedLeadIds.length > 0 && bulkTargetStatus && bulkTransitionEligibleCount !== selectedLeadIds.length"
+                role="status"
+              >
                 Wybrany etap jest niedostępny dla {{ selectedLeadIds.length - bulkTransitionEligibleCount }} zaznaczonych leadów. Zmień zaznaczenie lub etap.
               </p>
-              <button type="button" class="button primary" :disabled="busy || !bulkTargetStatus || !selectedLeadIds.length || bulkTransitionEligibleCount !== selectedLeadIds.length || ((reasons[bulkTargetStatus] ?? []).length > 0 && !bulkTransitionReason)" @click="bulkTransitionSelected">
+              <button
+                type="button"
+                class="button primary"
+                :disabled="busy || !bulkTargetStatus || !selectedLeadIds.length || bulkTransitionEligibleCount !== selectedLeadIds.length || ((reasons[bulkTargetStatus] ?? []).length > 0 && !bulkTransitionReason)"
+                @click="bulkTransitionSelected"
+              >
                 Zmień etap wybranych
               </button>
               <p v-if="bulkTransitionResult" role="status" data-testid="sales-bulk-lifecycle-result">
