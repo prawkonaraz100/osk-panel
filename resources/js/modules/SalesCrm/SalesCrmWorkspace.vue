@@ -2079,7 +2079,11 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
               >
                 Zmień etap wybranych
               </button>
-              <p v-if="bulkTransitionResult" role="status" data-testid="sales-bulk-lifecycle-result">
+              <p
+                v-if="bulkTransitionResult"
+                role="status"
+                data-testid="sales-bulk-lifecycle-result"
+              >
                 Zapisano: {{ bulkTransitionResult.succeeded }} · Niepowodzenia: {{ bulkTransitionResult.failedNames.length }}
                 <span v-if="bulkTransitionResult.failedNames.length"> — {{ bulkTransitionResult.failedNames.join(', ') }}</span>
               </p>
