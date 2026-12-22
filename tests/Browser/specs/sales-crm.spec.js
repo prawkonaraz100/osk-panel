@@ -2887,6 +2887,55 @@ test('sales CRM bulk follow-up planning creates one audited task per selected op
   expect((await untouched.json()).data).toHaveLength(0)
 })
 
+test('sales CRM bulk lifecycle transition applies only selected eligible leads with versioned audited commands', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.reload()
+  await page.goto('/sprzedaz')
+
+  for (const [firstName, lastName, phone] of [
+    ['Alicja', 'Etap', '+48 500 444 001'],
+    ['Barbara', 'Etap', '+48 500 444 002'],
+    ['Celina', 'BezZmian', '+48 500 444 003'],
+  ]) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill(firstName)
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('Telefon', { exact: true }).fill(phone)
+    const created = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/v1/sales/leads' && response.request().method() === 'POST',
+    )
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+  }
+
+  const bulk = page.getByTestId('sales-bulk-assignment')
+  await bulk.getByRole('checkbox', { name: 'Zaznacz wszystkie leady na tej stronie' }).check()
+  await page.getByRole('checkbox', { name: 'Zaznacz lead: Celina BezZmian' }).uncheck()
+  const transition = page.getByTestId('sales-bulk-lifecycle')
+  await transition.getByLabel('Nowy etap').selectOption('contacted')
+
+  const responses = []
+  page.on('response', response => {
+    if (/\/api\/v1\/sales\/leads\/[0-9a-f-]+\/transitions$/.test(new URL(response.url()).pathname)
+      && response.request().method() === 'POST') responses.push(response)
+  })
+  page.on('dialog', dialog => dialog.accept())
+  await transition.getByRole('button', { name: 'Zmień etap wybranych' }).click()
+  await expect.poll(() => responses.length).toBe(2)
+  expect(responses.map(response => response.status())).toEqual([200, 200])
+  expect(responses.every(response => Boolean(response.request().headers()['if-match']))).toBe(true)
+  expect(responses.every(response => Boolean(response.request().headers()['idempotency-key']))).toBe(true)
+  await expect(page.getByTestId('sales-bulk-lifecycle-result')).toContainText('Zapisano: 2 · Niepowodzenia: 0')
+
+  const list = await page.request.get('/api/v1/sales/leads?per_page=50')
+  expect(list.status()).toBe(200)
+  const leads = (await list.json()).data
+  expect(leads.find(lead => lead.first_name === 'Alicja').status).toBe('contacted')
+  expect(leads.find(lead => lead.first_name === 'Barbara').status).toBe('contacted')
+  expect(leads.find(lead => lead.first_name === 'Celina').status).toBe('new')
+})
+
 test('sales CRM bulk assignment targets only selected visible leads and records each command', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
