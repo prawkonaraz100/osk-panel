@@ -96,7 +96,9 @@ async function submit(): Promise<void> {
       </template>
       <template v-else>
         <header>
-          <p class="eyebrow">Kontakt z ośrodkiem szkolenia kierowców</p>
+          <p class="eyebrow">
+            Kontakt z ośrodkiem szkolenia kierowców
+          </p>
           <h1>Wyślij zapytanie</h1>
           <p>
             Podaj dane kontaktowe. Twoje zgłoszenie trafi do biura do sprawdzenia — nie utworzy automatycznie leada ani zapisu na kurs.

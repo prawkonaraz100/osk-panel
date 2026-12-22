@@ -166,7 +166,9 @@ onMounted(load)
     <main class="workspace sales-workspace">
       <header class="workspace-header">
         <div>
-          <p class="eyebrow">Kontakt z OSK</p>
+          <p class="eyebrow">
+            Kontakt z OSK
+          </p>
           <h1>Publiczne zapytania</h1>
           <p>
             Każde zgłoszenie wymaga ręcznej weryfikacji. Sam formularz nie tworzy leada ani kursanta.
@@ -210,7 +212,9 @@ onMounted(load)
         >
           <header class="workspace-header">
             <div>
-              <p class="eyebrow">Niezależna bramka funkcji</p>
+              <p class="eyebrow">
+                Niezależna bramka funkcji
+              </p>
               <h2>Publiczny formularz OSK</h2>
             </div>
             <span
@@ -280,7 +284,9 @@ onMounted(load)
         >
           <header class="workspace-header">
             <div>
-              <p class="eyebrow">Weryfikacja biura</p>
+              <p class="eyebrow">
+                Weryfikacja biura
+              </p>
               <h2>Oczekujące zgłoszenia</h2>
             </div>
             <span class="status-pill">
