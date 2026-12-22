@@ -3577,6 +3577,14 @@ test('office searches bulk reschedule lessons by OSK context and preserves hidde
   await page.getByTestId('open-bulk-reschedule').click()
   const panel = page.getByTestId('bulk-driving-lesson-reschedule')
   const search = panel.getByRole('searchbox', { name: 'Szukaj jazdy po nazwie, dacie, kursancie lub zasobie' })
+  let searchSideEffects = 0
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname
+    if (request.method() === 'POST' && [
+      '/api/v1/calendar/driving-lessons/preflight',
+      '/api/v1/calendar/driving-lessons/bulk-reschedule',
+    ].includes(pathname)) searchSideEffects++
+  })
   await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(3)
   await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText('Jan Instruktor')
   await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText(fixture.vehicle.registration_number)
@@ -3596,6 +3604,7 @@ test('office searches bulk reschedule lessons by OSK context and preserves hidde
   await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(0)
   await expect(panel.locator('.bulk-reschedule-list p[role="status"]')).toContainText('Brak jazd pasujących do wyszukiwania')
   await expect(panel).toContainText('Widoczne: 0 z 3 · Zaznaczone: 2')
+  expect(searchSideEffects).toBe(0)
 
   await search.fill('')
   await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(3)
