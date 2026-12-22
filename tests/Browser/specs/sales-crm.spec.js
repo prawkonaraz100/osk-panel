@@ -2669,6 +2669,41 @@ test('sales CRM requires explicit marketing consent and offers per-OSK retention
 })
 
 
+test('sales CRM archived register searches and paginates beyond the first ten records', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
+  for (let index = 1; index <= 11; index++) {
+    const created = await page.request.post('/api/v1/sales/leads', {
+      headers: { 'Idempotency-Key': randomUUID() },
+      data: { first_name: 'Archiwum', last_name: 'Rekord ' + index, email: 'archiwum-' + index + '@example.test' },
+    })
+    expect(created.status(), 'lead create ' + index).toBe(201)
+    const lead = await created.json()
+    const archived = await page.request.post('/api/v1/sales/leads/' + lead.id + '/archive', {
+      headers: { 'If-Match': '"v' + lead.version + '"', 'Idempotency-Key': randomUUID() },
+      data: { reason_code: 'archive_browser_test' },
+    })
+    expect(archived.status(), 'lead archive ' + index).toBe(200)
+  }
+
+  const archive = page.getByRole('region', { name: 'Archiwum leadów' })
+  await archive.getByRole('button', { name: 'Odśwież archiwum' }).click()
+  await expect(archive).toContainText('11 zarchiwizowanych leadów')
+  await archive.getByLabel('Liczba leadów w archiwum').selectOption('10')
+  await expect(archive.getByTestId('archived-lead-row')).toHaveCount(10)
+  await archive.getByLabel('Szukaj w archiwum').fill('archiwum-11@example.test')
+  await archive.getByRole('button', { name: 'Szukaj' }).click()
+  await expect(archive.getByTestId('archived-lead-row')).toHaveCount(1)
+  await expect(archive).toContainText('Rekord 11')
+  await archive.getByRole('button', { name: 'Wyczyść wyszukiwanie' }).click()
+  await archive.getByLabel('Liczba leadów w archiwum').selectOption('10')
+  await expect(archive.getByTestId('archived-lead-row')).toHaveCount(10)
+  await archive.getByRole('button', { name: 'Następna strona archiwum' }).click()
+  await expect(archive.getByTestId('archived-lead-row')).toHaveCount(1)
+  await expect(archive).toContainText('Strona 2 z 2')
+})
+
 test('sales CRM ignores a late consent projection from a previously selected lead', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
