@@ -1583,3 +1583,15 @@ weekly_dispatch_unassigned_drag_assignment:
     fallback: existing_edit_assign_button_remains_available
   authorization: existing_calendar_view_and_training_sessions_edit_scope
   constraints: { no_new_endpoint_persistence_permission_grant_or_auto_assignment: true, no_sms_email_push_paid_providers_or_deployment: true }
+
+weekly_dispatch_unassigned_filters:
+  controls: [all, missing_instructor, missing_vehicle]
+  source: existing_weekly_unassigned_lesson_projection
+  behavior:
+    all: include_planned_lessons_missing_either_resource
+    missing_instructor: include_only_lessons_without_instructor
+    missing_vehicle: include_only_lessons_without_vehicle
+  writes: none
+  preserve: [week_range, filters, lesson_data, drag_assignment, explicit_editor_save]
+  accessibility: [button_controls, aria_pressed, labelled_group]
+  constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
