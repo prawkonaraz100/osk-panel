@@ -423,7 +423,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('assigned_membership_id') === assigneeId
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await assignedResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria CRM Testowa'])
     await expect(currentLead).toHaveCount(0)
@@ -440,7 +440,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !url.searchParams.has('assigned_membership_id')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await unassignedFilterResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
     const sourceFilter = page.getByLabel('Filtruj według źródła')
@@ -451,7 +451,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('source_code') === 'WEB'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await sourceResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria CRM Testowa'])
     await expect(webSource).toHaveText('Źródło zapytania: web')
@@ -462,7 +462,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !url.searchParams.has('source_code')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await clearSourceResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
     await expect(webSource).toHaveText('Źródło zapytania: web')
@@ -481,7 +481,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('requested_category_id') === categoryB.id
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await categoryBResponse).status()).toBe(200)
     await expect(rowCategories).toHaveText(['Kategoria prawa jazdy: B'])
     await expect(rowLocations).toHaveText(['Preferowana lokalizacja: Oddział CRM'])
@@ -493,7 +493,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('requested_category_id') === categoryC.id
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await categoryCResponse).status()).toBe(200)
     await expect(rowCategories).toHaveText(['Kategoria prawa jazdy: C'])
     await expect(rowLocations).toHaveCount(0)
@@ -505,7 +505,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !url.searchParams.has('requested_category_id')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await clearedCategoryResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
     expect((await page.request.get('/api/v1/sales/leads?requested_category_id=not-a-uuid')).status()).toBe(422)
@@ -517,7 +517,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('preferred_contact_channel') === 'email'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await emailChannelResponse).status()).toBe(200)
     await expect(rowChannels).toHaveText(['Preferowany kontakt: E-mail'])
     await expect(leadRows).toHaveText(['Maria CRM Testowa'])
@@ -528,7 +528,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('preferred_contact_channel') === 'sms'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await smsChannelResponse).status()).toBe(200)
     await expect(rowChannels).toHaveText(['Preferowany kontakt: SMS'])
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
@@ -539,7 +539,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !url.searchParams.has('preferred_contact_channel')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await clearedChannelResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
     expect((await page.request.get('/api/v1/sales/leads?preferred_contact_channel=carrier')).status()).toBe(422)
@@ -560,7 +560,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && url.searchParams.get('created_from') === '2030-01-15'
         && url.searchParams.get('created_to') === '2030-01-31'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await boundedDateResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
     await expect(rowCreatedAt).toHaveText([laterDate])
@@ -572,7 +572,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && url.searchParams.get('created_from') === '2030-01-15'
         && !url.searchParams.has('created_to')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await lowerBoundResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie'])
     await createdFromFilter.fill('')
@@ -584,7 +584,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && !url.searchParams.has('created_from')
         && url.searchParams.get('created_to') === '2030-01-10'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await upperBoundResponse).status()).toBe(200)
     await expect(rowCreatedAt).toHaveText([earlierDate])
     await expect(leadRows).toHaveText(['Maria CRM Testowa'])
@@ -596,7 +596,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && !url.searchParams.has('created_from')
         && !url.searchParams.has('created_to')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await clearedDateResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
     expect((await page.request.get('/api/v1/sales/leads?created_from=2030-01-31&created_to=2030-01-01')).status()).toBe(422)
@@ -612,7 +612,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('overdue') === 'false'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await upcomingResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria CRM Testowa'])
     await expect(activeShortcut).toHaveText(['Pokaż nadchodzące kontakty'])
@@ -624,7 +624,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && url.searchParams.get('overdue') === 'true'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await overdueResponse).status()).toBe(200)
     await expect(leadRows).toHaveCount(0)
     const noMatches = page.getByRole('region', { name: 'Lista leadów' }).getByText('Brak leadów spełniających kryteria. Zmień lub wyczyść filtry.', { exact: true })
@@ -638,7 +638,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && response.request().method() === 'GET'
         && !url.searchParams.has('overdue')
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await allFollowUpsResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
     await page.getByRole('button', { name: 'Pokaż nadchodzące kontakty' }).click()
@@ -654,7 +654,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && url.searchParams.get('sort') === 'last_name'
         && url.searchParams.get('direction') === 'asc'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await ascendingResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria CRM Testowa', 'Maria Ponowne zapytanie'])
     await page.getByLabel('Kierunek sortowania').selectOption('desc')
@@ -665,7 +665,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && url.searchParams.get('sort') === 'last_name'
         && url.searchParams.get('direction') === 'desc'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await descendingResponse).status()).toBe(200)
     await expect(leadRows).toHaveText(['Maria Ponowne zapytanie', 'Maria CRM Testowa'])
   
@@ -720,7 +720,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
         && url.searchParams.get('sort') === 'last_name'
         && url.searchParams.get('direction') === 'desc'
     })
-    await page.getByRole('button', { name: 'Szukaj' }).click()
+    await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
     expect((await filteredResponse).status()).toBe(200)
     await expect(leadRows).toHaveCount(0)
   
@@ -891,7 +891,7 @@ test('sales CRM shows the actual lead range on full and partial pages', async ({
   await search.fill('Testowa')
   await page.getByLabel('Sortuj według').selectOption('last_name')
   await page.getByLabel('Kierunek sortowania').selectOption('asc')
-  await page.getByRole('button', { name: 'Szukaj' }).click()
+  await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
   await expect(range).toHaveText('1–25 z 51')
   const first = list.getByRole('button', { name: 'Pierwsza strona' })
   const last = list.getByRole('button', { name: 'Ostatnia strona' })
@@ -1129,7 +1129,7 @@ test('sales CRM marks an elapsed follow-up in the list without a reload', async 
   await page.getByLabel('Dodano od', { exact: true }).fill('2030-01-31')
   await page.getByLabel('Dodano do', { exact: true }).fill('2030-01-01')
   const invalid = responseFor(page, '/api/v1/sales/leads')
-  await page.getByRole('button', { name: 'Szukaj' }).click()
+  await page.getByTestId('sales-lead-filters').getByRole('button', { name: 'Szukaj' }).click()
   expect((await invalid).status()).toBe(422)
   const refresh = page.getByRole('button', { name: 'Odśwież listę' })
   await expect(refresh).toBeEnabled()
@@ -2673,15 +2673,25 @@ test('sales CRM archived register searches and paginates beyond the first ten re
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
   await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   for (let index = 1; index <= 11; index++) {
     const created = await page.request.post('/api/v1/sales/leads', {
-      headers: { 'Idempotency-Key': randomUUID() },
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken ?? '',
+        'Idempotency-Key': randomUUID(),
+      },
       data: { first_name: 'Archiwum', last_name: 'Rekord ' + index, email: 'archiwum-' + index + '@example.test' },
     })
     expect(created.status(), 'lead create ' + index).toBe(201)
     const lead = await created.json()
     const archived = await page.request.post('/api/v1/sales/leads/' + lead.id + '/archive', {
-      headers: { 'If-Match': '"v' + lead.version + '"', 'Idempotency-Key': randomUUID() },
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken ?? '',
+        'If-Match': '"v' + lead.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
       data: { reason_code: 'archive_browser_test' },
     })
     expect(archived.status(), 'lead archive ' + index).toBe(200)
