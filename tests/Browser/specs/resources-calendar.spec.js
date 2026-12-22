@@ -4019,6 +4019,11 @@ test('weekly dispatch sorts instructor and vehicle lanes independently by actual
   const firstResourceFixture = { ...fixture }
   const secondResourceFixture = { ...fixture, instructor: secondInstructor, vehicle: secondVehicle, ...secondCourse }
 
+  // Creating the second student navigates away from the calendar; return before using its event editor.
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarLoaded).status()).toBe(200)
+
   await createLesson(page, firstResourceFixture, 'Obciążenie instruktor A i pojazd A 1', '08:00')
   await createLesson(page, firstResourceFixture, 'Obciążenie instruktor A i pojazd A 2', '10:00')
   await createLesson(page, secondResourceFixture, 'Obciążenie instruktor B i pojazd B', '12:00')
