@@ -26,3 +26,12 @@
 - Dane kursanta oraz dokumentacja formalna pozostają poza zakresem anonimizacji leadów.
 - Migracja jest addytywna i kontrolowana Stage-5; bez edycji historycznych migracji i bez domyślnego Laravel migrate.
 - Testy muszą objąć PostgreSQL, idempotencję, tenant isolation, odmowy 401/403/409/422, append-only oraz pełną ścieżkę browser.
+
+## Domknięcie akceptacji PostgreSQL
+
+Rozszerzone testy SalesCrmPrivacyCoreTest sprawdzają teraz dodatkowo:
+- istniejące członkostwa nie otrzymują automatycznie sales_leads.privacy.manage ani sales_leads.consent.manage; odczyt polityki, odczyt zgód i zapis zgody zwracają 403, bez utworzenia polityki lub zdarzenia;
+- aktywny otwarty task blokuje zarówno podgląd kwalifikacji, jak i bezpośrednią komendę anonimizacji; próba kończy się 409 i nie anonimizuje leada;
+- po zamknięciu taska nadal niezależnie blokuje anonimizację aktywny privacy hold; dopiero po zwolnieniu hold lead kwalifikuje się do anonimizacji;
+- zdarzenia udzielenia i wycofania zgody zachowują cel, kanał, status, wersję treści, źródło, aktora i czas; grant nie ma revoked_at, a revoke ma własny czas wycofania;
+- istniejąca niezmienność append-only jest sprawdzana na poziomie bazy.

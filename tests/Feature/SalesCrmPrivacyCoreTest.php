@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesLeadService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -18,6 +19,35 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         parent::setUp();
         FoundationSchema::reset();
         FoundationSchema::ensurePrivacyMigrated();
+    }
+
+    public function test_privacy_and_consent_permissions_remain_default_deny_for_existing_memberships(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.create', ['organization']);
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Anna', 'last_name' => 'BezGrantu', 'phone' => '500333221',
+        ], (string) Str::uuid7());
+        $privacy = app(SalesLeadPrivacyService::class);
+
+        foreach ([
+            fn () => $privacy->policy($actor['session_id']),
+            fn () => $privacy->grantMarketingConsent(
+                $actor['session_id'], $lead['id'], 'email', 'marketing-pl-2026-01', 'paper-form', (string) Str::uuid7(),
+            ),
+        ] as $operation) {
+            try {
+                $operation();
+                $this->fail('Privacy and marketing consent reads/writes must remain default-deny.');
+            } catch (AuthorizationException $exception) {
+                $this->assertSame('Permission denied.', $exception->getMessage());
+            }
+        }
+
+        $this->assertSame([], $privacy->consentHistory($actor['session_id'], $lead['id'])['current']);
+        $this->assertSame(0, DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame(0, DB::table('sales_crm_privacy_policies')->where('organization_id', $actor['organization_id'])->count());
     }
 
     public function test_retention_is_disabled_without_an_explicit_organization_policy_and_policy_is_versioned(): void
@@ -64,6 +94,15 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         );
         $this->assertSame('granted', $grant['status']);
         $this->assertTrue($privacy->consentHistory($actor['session_id'], $lead['id'])['current']['email']['granted']);
+        $grantEvidence = DB::table('sales_lead_contact_consents')->where('id', $grant['id'])->first();
+        $this->assertSame('marketing', $grantEvidence->purpose_code);
+        $this->assertSame('email', $grantEvidence->channel_code);
+        $this->assertSame('granted', $grantEvidence->status);
+        $this->assertSame('marketing-pl-2026-01', $grantEvidence->wording_version);
+        $this->assertSame('paper-form', $grantEvidence->source_code);
+        $this->assertSame($actor['membership_id'], $grantEvidence->actor_membership_id);
+        $this->assertNotNull($grantEvidence->evidence_recorded_at);
+        $this->assertNull($grantEvidence->revoked_at);
 
         $revoke = $privacy->revokeMarketingConsent(
             $actor['session_id'], $lead['id'], 'email', 'withdrawal-request', (string) Str::uuid7(),
@@ -72,6 +111,15 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         $history = $privacy->consentHistory($actor['session_id'], $lead['id']);
         $this->assertFalse($history['current']['email']['granted']);
         $this->assertCount(2, $history['history']);
+        $revokeEvidence = DB::table('sales_lead_contact_consents')->where('id', $revoke['id'])->first();
+        $this->assertSame('marketing', $revokeEvidence->purpose_code);
+        $this->assertSame('email', $revokeEvidence->channel_code);
+        $this->assertSame('revoked', $revokeEvidence->status);
+        $this->assertSame('marketing-pl-2026-01', $revokeEvidence->wording_version);
+        $this->assertSame('withdrawal-request', $revokeEvidence->source_code);
+        $this->assertSame($actor['membership_id'], $revokeEvidence->actor_membership_id);
+        $this->assertNotNull($revokeEvidence->evidence_recorded_at);
+        $this->assertNotNull($revokeEvidence->revoked_at);
 
         $this->expectException(QueryException::class);
         DB::table('sales_lead_contact_consents')->where('id', $grant['id'])->update(['status' => 'revoked']);
@@ -207,6 +255,17 @@ final class SalesCrmPrivacyCoreTest extends TestCase
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        DB::table('sales_lead_tasks')->where('id', $taskId)->update(['status' => 'open', 'completed_at' => null]);
+        $this->assertSame(0, $privacy->retentionPreview($actor['session_id'])['eligible_count']);
+        try {
+            $privacy->anonymize($actor['session_id'], $lead['id'], 'retention_elapsed', 4, (string) Str::uuid7());
+            $this->fail('An open contact task must block anonymization even after the retention period.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+        $this->assertNull(DB::table('sales_leads')->where('id', $lead['id'])->value('anonymized_at'));
+        DB::table('sales_lead_tasks')->where('id', $taskId)->update(['status' => 'completed', 'completed_at' => now()]);
 
         $hold = $privacy->addHold($actor['session_id'], $lead['id'], 'legal_hold', 'Wstrzymanie do weryfikacji', (string) Str::uuid7());
         $this->assertSame(0, $privacy->retentionPreview($actor['session_id'])['eligible_count']);
