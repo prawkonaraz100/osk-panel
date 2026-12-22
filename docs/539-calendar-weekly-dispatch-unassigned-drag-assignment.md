@@ -31,9 +31,9 @@ Dziennej dyspozytorni nie dotyczy ta luka: jej kolejka „Wymaga przydziału” 
 
 ## Testy akceptacyjne
 
-- Chromium: jazda bez instruktora, ale z pojazdem, jest przeciągana z tygodniowej kolejki na dzień instruktora; edytor pokazuje docelowy dzień i instruktora, zachowuje pojazd i nie wykonuje PATCH przed potwierdzeniem.
-- Chromium: jawny zapis używa `If-Match: "v1"` i zwraca wersję v2.
-- Chromium: jazda bez pojazdu, ale z instruktorem, jest przeciągana z kolejki na dzień pojazdu; edytor pokazuje docelowy dzień i pojazd, zachowuje instruktora i nie wykonuje PATCH przed potwierdzeniem.
-- Chromium: jawny zapis drugiej jazdy również używa bieżącego `If-Match` i tworzy wersję v2.
+- Chromium: prawidłowa jazda bez pojazdu jest przeciągana z kolejki na dzień innego instruktora; edytor pokazuje docelowy dzień/instruktora, zachowuje brak pojazdu i nie wykonuje PATCH przed potwierdzeniem.
+- Chromium: jawny zapis używa `If-Match: "v1"` i zwraca wersję v2 z nowym instruktorem.
+- Chromium: druga prawidłowa jazda bez pojazdu jest przeciągana z kolejki na dzień pojazdu; edytor pokazuje docelowy dzień/pojazd, zachowuje instruktora i nie wykonuje PATCH przed potwierdzeniem.
+- Chromium: jawny zapis drugiej jazdy również używa `If-Match: "v1"` i tworzy wersję v2.
 - Istniejące testy przeciągania między dniami, dziennej dyspozytorni, edycji klawiaturą/dotykiem, konfliktów, tenant isolation i wersjonowania pozostają aktywne.
 - Pełne Implementation CI oraz API Contract Gate muszą przejść na identycznym finalnym SHA przed merge.
