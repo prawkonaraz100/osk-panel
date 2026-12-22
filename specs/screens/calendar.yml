@@ -1136,8 +1136,18 @@ accessibility:
       atomic: true
     unassigned_section:
       heading: Wymaga przydziału
-      count_accessible_name: number_of_lessons_requiring_assignment
+      count: visible_items_of_total_daily_unassigned_items
       missing_resource_text: explicit_instructor_and_vehicle_labels
+      filters:
+        controls: [all, missing_instructor, missing_vehicle]
+        source: existing_daily_unassigned_lesson_projection
+        missing_instructor: include_only_lessons_without_instructor
+        missing_vehicle: include_only_lessons_without_vehicle
+        lesson_missing_both: included_in_both_matching_filters
+        default: all
+        empty_result: explicit_status_message
+        side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
+        accessibility: [button_group_label, aria_pressed, keyboard_operation, visible_focus]
     resource_lanes:
       instructor:
         role: group
