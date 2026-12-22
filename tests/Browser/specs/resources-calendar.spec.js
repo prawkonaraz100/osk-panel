@@ -6621,54 +6621,54 @@ test('weekly dispatch shows published vehicle availability in OSK time without e
   })
   const timezonePage = await timezoneContext.newPage()
   try {
-  const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-vehicle-availability')
-  const requests = []
-  await timezonePage.route('**/api/v1/availability-slots?*', async route => {
-    requests.push(route.request().url())
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [
-        {
-          id: 'vehicle-available-slot',
-          instructor_id: null,
-          vehicle_id: fixture.vehicle.id,
-          location_id: null,
-          starts_at: '2026-09-15T07:00:00Z',
-          ends_at: '2026-09-15T08:30:00Z',
-          status: 'available',
-        },
-        {
-          id: 'vehicle-booked-slot',
-          instructor_id: null,
-          vehicle_id: fixture.vehicle.id,
-          location_id: null,
-          starts_at: '2026-09-15T09:00:00Z',
-          ends_at: '2026-09-15T10:00:00Z',
-          status: 'booked',
-          booked_student_id: 'private-student-id',
-        },
-      ] }),
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-vehicle-availability')
+    const requests = []
+    await timezonePage.route('**/api/v1/availability-slots?*', async route => {
+      requests.push(route.request().url())
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [
+          {
+            id: 'vehicle-available-slot',
+            instructor_id: null,
+            vehicle_id: fixture.vehicle.id,
+            location_id: null,
+            starts_at: '2026-09-15T07:00:00Z',
+            ends_at: '2026-09-15T08:30:00Z',
+            status: 'available',
+          },
+          {
+            id: 'vehicle-booked-slot',
+            instructor_id: null,
+            vehicle_id: fixture.vehicle.id,
+            location_id: null,
+            starts_at: '2026-09-15T09:00:00Z',
+            ends_at: '2026-09-15T10:00:00Z',
+            status: 'booked',
+            booked_student_id: 'private-student-id',
+          },
+        ] }),
+      })
     })
-  })
 
-  const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
-  await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
-  expect((await loaded).status()).toBe(200)
-  const board = timezonePage.getByTestId('calendar-weekly-dispatch')
-  const vehicleGroup = board.locator('#weekly-vehicles-group')
-  const resource = vehicleGroup.locator('.weekly-dispatch-resource').filter({ hasText: fixture.vehicle.registration_number }).first()
-  const tuesday = resource.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
-  await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toHaveText('Opublikowane okno · 09:00–10:30')
-  await expect(tuesday).not.toContainText('11:00–12:00')
-  await expect(board).not.toContainText('private-student-id')
-  await expect(vehicleGroup).toContainText('nie gwarancją braku konfliktu')
-  expect(requests).toHaveLength(1)
+    const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    expect((await loaded).status()).toBe(200)
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const vehicleGroup = board.locator('#weekly-vehicles-group')
+    const resource = vehicleGroup.locator('.weekly-dispatch-resource').filter({ hasText: fixture.vehicle.registration_number }).first()
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
+    await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toHaveText('Opublikowane okno · 09:00–10:30')
+    await expect(tuesday).not.toContainText('11:00–12:00')
+    await expect(board).not.toContainText('private-student-id')
+    await expect(vehicleGroup).toContainText('nie gwarancją braku konfliktu')
+    expect(requests).toHaveLength(1)
 
-  await timezonePage.setViewportSize({ width: 390, height: 844 })
-  await board.getByTestId('weekly-dispatch-vehicles-switch').click()
-  await expect(vehicleGroup).toBeVisible()
-  await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toBeVisible()
+    await timezonePage.setViewportSize({ width: 390, height: 844 })
+    await board.getByTestId('weekly-dispatch-vehicles-switch').click()
+    await expect(vehicleGroup).toBeVisible()
+    await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toBeVisible()
   } finally {
     await timezoneContext.close()
   }
