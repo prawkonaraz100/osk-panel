@@ -234,18 +234,44 @@ async function dragLessonToDay(source, targetDay) {
   // weekly board is near a viewport boundary Chromium can scroll the target
   // during the native drag, cancelling the HTML drag session before drop.
   await source.scrollIntoViewIfNeeded()
-  await targetDay.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  // CSS scroll-behavior:smooth can leave scrollIntoView in flight while
+  // Playwright reads geometry. Force an instant target scroll, then wait for
+  // layout/paint to settle before calculating either endpoint.
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: 'instant',
+  }))
+  await page.evaluate(() => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  }))
   const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
-  const sourceX = sourceBounds.x + 12
-  const sourceY = sourceBounds.y + 12
-  const targetX = targetBounds.x + targetBounds.width / 2
-  // Drop below the day header's quick-add button, inside the day itself.
-  const targetY = targetBounds.y + Math.max(20, targetBounds.height * 0.65)
+  // Start from the center of the draggable card. Its top-left padding can
+  // overlap text selection in the instructor planner and fail to initiate the
+  // browser's native drag operation.
+  const sourceX = sourceBounds.x + sourceBounds.width / 2
+  const sourceY = sourceBounds.y + sourceBounds.height / 2
+  // Drop inside the day lane, preferring a point that is not an interactive
+  // child (for example, the quick-create button). The lane itself owns the
+  // native drop handler in both classic and weekly dispatch views.
+  const targetPoint = await targetDay.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const x = bounds.x + bounds.width / 2
+    const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
+      .map(ratio => ({ x, y: bounds.y + bounds.height * ratio }))
+    const point = candidates.find(candidate => {
+      const hit = document.elementFromPoint(candidate.x, candidate.y)
+      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
+    }) ?? candidates[0]
+    return point
+  })
+  const targetX = targetPoint.x
+  const targetY = targetPoint.y
 
   // Keep the native pointer sequence under test control. No locator
   // auto-scrolling/actionability checks are allowed once the drag has begun.
@@ -3907,7 +3933,13 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   await expect(board.getByRole('group', { name: /Instruktor Jan Instruktor, .* jazd/ })).toBeVisible()
   await expect(board.getByRole('group', { name: /Pojazd Toyota Yaris, .* jazd/ })).toBeVisible()
   await expect(board.locator('.weekly-dispatch-day').first()).toHaveAttribute('role', 'group')
-  await expect(board.locator('.weekly-dispatch-day').first()).toHaveAttribute('aria-label', /jazd.*kompletnie przydzielonych.*bez instruktora.*bez pojazdu/)
+  const instructorTuesday = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-resource-id="' + fixture.instructor.id + '"][data-date="2026-09-15"]')
+  const instructorThursday = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-resource-id="' + fixture.instructor.id + '"][data-date="2026-09-17"]')
+  const vehicleTuesday = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-resource-id="' + fixture.vehicle.id + '"][data-date="2026-09-15"]')
+  await expect(instructorTuesday.getByTestId('weekly-dispatch-resource-day-summary')).toHaveText('1 jazda · 0 bez pojazdu')
+  await expect(instructorThursday.getByTestId('weekly-dispatch-resource-day-summary')).toHaveText('1 jazda · 1 bez pojazdu')
+  await expect(vehicleTuesday.getByTestId('weekly-dispatch-resource-day-summary')).toHaveText('1 jazda · 0 bez instruktora')
+  await expect(instructorThursday).toHaveAttribute('aria-label', /czw\., 17 wrz: 1 jazda · 1 bez pojazdu/)
   await expect(board.locator('[data-testid="weekly-dispatch-unassigned"]').getByRole('button', { name: /Edytuj \/ przypisz jazdę:.*Jazda tygodnia bez pojazdu/ })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   const mobileSwitch = board.getByTestId('weekly-dispatch-mobile-switch')

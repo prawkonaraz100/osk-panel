@@ -83,6 +83,24 @@ function assignLesson(data: Lesson): void {
   name.value = data.name ?? ''
   customPlace.value = data.custom_meeting_place ?? ''
 }
+function applyDropTarget(data: Lesson): void {
+  if (!props.dropTarget) return
+  const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
+  if (!targetInstant) return
+  const start = new Date(targetInstant)
+  const duration = new Date(data.ends_at).getTime() - new Date(data.starts_at).getTime()
+  startsAt.value = localInput(start.toISOString())
+  endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
+  if (props.dropTarget.instructorId) instructorId.value = props.dropTarget.instructorId
+  if (props.dropTarget.vehicleId) vehicleId.value = props.dropTarget.vehicleId
+}
+
+// Keep the editor populated from the calendar projection while the authoritative
+// versioned lesson read is in flight. The fieldset remains disabled until that
+// read completes, so no stale projection can be submitted.
+assignLesson(props.lesson)
+applyDropTarget(props.lesson)
+
 async function refresh(): Promise<void> {
   loading.value = true
   error.value = ''
@@ -93,12 +111,7 @@ async function refresh(): Promise<void> {
     if (props.dropTarget) {
       const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
       if (!targetInstant) throw new Error('Wybrana godzina jest niejednoznaczna lub nie istnieje w strefie czasowej szkoły.')
-      const start = new Date(targetInstant)
-      const duration = new Date(result.data.ends_at).getTime() - new Date(result.data.starts_at).getTime()
-      startsAt.value = localInput(start.toISOString())
-      endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
-      if (props.dropTarget.instructorId) instructorId.value = props.dropTarget.instructorId
-      if (props.dropTarget.vehicleId) vehicleId.value = props.dropTarget.vehicleId
+      applyDropTarget(result.data)
     }
   } catch (caught) {
     error.value = message(caught)
@@ -286,218 +299,220 @@ onMounted(refresh)
           ×
         </button>
       </header>
-      <p v-if="loading">
+      <p
+        v-if="loading"
+        role="status"
+      >
         Wczytywanie aktualnej wersji jazdy…
       </p>
-      <form
-        v-else
-        @submit.prevent="save"
-      >
-        <label>
-          Kursant
-          <input
-            :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'"
-            disabled
-          >
-        </label>
-        <label>
-          Rozpoczęcie
-          <input
-            ref="startsAtInput"
-            v-model="startsAt"
-            type="datetime-local"
-            required
-          >
-        </label>
-        <label>
-          Zakończenie
-          <input
-            v-model="endsAt"
-            type="datetime-local"
-            required
-          >
-        </label>
-        <label for="lesson-editor-instructor">
-          Instruktor
-          <select
-            id="lesson-editor-instructor"
-            v-model="instructorId"
-            aria-label="Instruktor"
-            required
-          >
-            <option value="">
-              Wybierz instruktora
-            </option>
-            <option
-              v-for="item in staff.filter(value => !value.archived_at)"
-              :key="item.id"
-              :value="item.id"
+      <form @submit.prevent="save">
+        <fieldset :disabled="loading">
+          <label>
+            Kursant
+            <input
+              :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'"
+              disabled
             >
-              {{ item.first_name }} {{ item.last_name }}
-            </option>
-          </select>
-        </label>
-        <label for="lesson-editor-vehicle">
-          Pojazd
-          <select
-            id="lesson-editor-vehicle"
-            v-model="vehicleId"
-            aria-label="Pojazd"
-          >
-            <option value="">
-              Bez pojazdu
-            </option>
-            <option
-              v-for="item in vehicles.filter(value => !value.archived_at)"
-              :key="item.id"
-              :value="item.id"
+          </label>
+          <label>
+            Rozpoczęcie
+            <input
+              ref="startsAtInput"
+              v-model="startsAt"
+              type="datetime-local"
+              required
             >
-              {{ item.make }} {{ item.model }} · {{ item.registration_number }}
-            </option>
-          </select>
-        </label>
-        <label>
-          Lokalizacja
-          <select v-model="locationId">
-            <option value="">
-              Bez zapisanej lokalizacji
-            </option>
-            <option
-              v-for="item in locations.filter(value => !value.archived_at)"
-              :key="item.id"
-              :value="item.id"
+          </label>
+          <label>
+            Zakończenie
+            <input
+              v-model="endsAt"
+              type="datetime-local"
+              required
             >
-              {{ item.name }}
-            </option>
-          </select>
-        </label>
-        <section
-          class="reschedule-preflight"
-          role="region"
-          aria-label="Wynik kontroli konfliktów"
-          aria-live="polite"
-          aria-atomic="true"
-          data-testid="reschedule-preflight"
-        >
-          <strong>Kontrola konfliktów przed zapisem</strong>
-          <p
-            v-if="preview.state === 'loading'"
-          >
-            Sprawdzanie kursanta, instruktora i zasobów…
-          </p>
-          <p v-else-if="preview.state === 'incomplete'">
-            Uzupełnij poprawny termin i instruktora, aby sprawdzić dostępność.
-          </p>
-          <p
-            v-else-if="preview.state === 'unavailable'"
-            role="alert"
-          >
-            {{ preview.error }} Zapis nadal zostanie sprawdzony atomowo przez serwer.
-          </p>
-          <p
-            v-else-if="preview.state === 'available'"
-          >
-            Brak wykrytych konfliktów dla wybranego terminu.
-          </p>
-          <template v-if="preview.conflicts.length">
-            <p role="alert">
-              Nie można zapisać tej zmiany — {{ conflictCountLabel(preview.conflicts.length) }}:
-            </p>
-            <ul>
-              <li
-                v-for="(conflict, index) in preview.conflicts"
-                :key="conflict.resource + '-' + conflict.source_kind + '-' + index"
+          </label>
+          <label for="lesson-editor-instructor">
+            Instruktor
+            <select
+              id="lesson-editor-instructor"
+              v-model="instructorId"
+              aria-label="Instruktor"
+              required
+            >
+              <option value="">
+                Wybierz instruktora
+              </option>
+              <option
+                v-for="item in staff.filter(value => !value.archived_at)"
+                :key="item.id"
+                :value="item.id"
               >
-                {{ resourceLabel(conflict.resource) }} · {{ localInput(conflict.starts_at) }}–{{ localInput(conflict.ends_at) }} ({{ sourceLabel(conflict.source_kind) }})
-              </li>
-            </ul>
-          </template>
-          <div
-            v-if="preview.blockers.length"
-            role="alert"
+                {{ item.first_name }} {{ item.last_name }}
+              </option>
+            </select>
+          </label>
+          <label for="lesson-editor-vehicle">
+            Pojazd
+            <select
+              id="lesson-editor-vehicle"
+              v-model="vehicleId"
+              aria-label="Pojazd"
+            >
+              <option value="">
+                Bez pojazdu
+              </option>
+              <option
+                v-for="item in vehicles.filter(value => !value.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.make }} {{ item.model }} · {{ item.registration_number }}
+              </option>
+            </select>
+          </label>
+          <label>
+            Lokalizacja
+            <select v-model="locationId">
+              <option value="">
+                Bez zapisanej lokalizacji
+              </option>
+              <option
+                v-for="item in locations.filter(value => !value.archived_at)"
+                :key="item.id"
+                :value="item.id"
+              >
+                {{ item.name }}
+              </option>
+            </select>
+          </label>
+          <section
+            class="reschedule-preflight"
+            role="region"
+            aria-label="Wynik kontroli konfliktów"
+            aria-live="polite"
+            aria-atomic="true"
+            data-testid="reschedule-preflight"
           >
-            <strong>Blokada dokumentów:</strong>
-            <ul>
+            <strong>Kontrola konfliktów przed zapisem</strong>
+            <p
+              v-if="preview.state === 'loading'"
+            >
+              Sprawdzanie kursanta, instruktora i zasobów…
+            </p>
+            <p v-else-if="preview.state === 'incomplete'">
+              Uzupełnij poprawny termin i instruktora, aby sprawdzić dostępność.
+            </p>
+            <p
+              v-else-if="preview.state === 'unavailable'"
+              role="alert"
+            >
+              {{ preview.error }} Zapis nadal zostanie sprawdzony atomowo przez serwer.
+            </p>
+            <p
+              v-else-if="preview.state === 'available'"
+            >
+              Brak wykrytych konfliktów dla wybranego terminu.
+            </p>
+            <template v-if="preview.conflicts.length">
+              <p role="alert">
+                Nie można zapisać tej zmiany — {{ conflictCountLabel(preview.conflicts.length) }}:
+              </p>
+              <ul>
+                <li
+                  v-for="(conflict, index) in preview.conflicts"
+                  :key="conflict.resource + '-' + conflict.source_kind + '-' + index"
+                >
+                  {{ resourceLabel(conflict.resource) }} · {{ localInput(conflict.starts_at) }}–{{ localInput(conflict.ends_at) }} ({{ sourceLabel(conflict.source_kind) }})
+                </li>
+              </ul>
+            </template>
+            <div
+              v-if="preview.blockers.length"
+              role="alert"
+            >
+              <strong>Blokada dokumentów:</strong>
+              <ul>
+                <li
+                  v-for="(blocker, index) in preview.blockers"
+                  :key="index"
+                >
+                  {{ blocker.message }}
+                </li>
+              </ul>
+            </div>
+            <ul
+              v-if="preview.warnings.length"
+              class="reschedule-warnings"
+            >
               <li
-                v-for="(blocker, index) in preview.blockers"
+                v-for="(warning, index) in preview.warnings"
                 :key="index"
               >
-                {{ blocker.message }}
+                {{ warning.message }}
               </li>
             </ul>
-          </div>
-          <ul
-            v-if="preview.warnings.length"
-            class="reschedule-warnings"
-          >
-            <li
-              v-for="(warning, index) in preview.warnings"
-              :key="index"
+          </section>
+          <label>
+            Nazwa
+            <input
+              v-model="name"
+              maxlength="255"
             >
-              {{ warning.message }}
-            </li>
-          </ul>
-        </section>
-        <label>
-          Nazwa
-          <input
-            v-model="name"
-            maxlength="255"
+          </label>
+          <label>
+            Miejsce niestandardowe
+            <input
+              v-model="customPlace"
+              maxlength="255"
+            >
+          </label>
+          <p class="hint">
+            Zapis korzysta z istniejącej wersjonowanej operacji PATCH. Serwer ponownie sprawdza konflikty kursanta, instruktora, pojazdu i lokalizacji; konflikt lub nieaktualna wersja odrzuca całą zmianę.
+          </p>
+          <p
+            v-if="error"
+            class="error"
+            role="alert"
           >
-        </label>
-        <label>
-          Miejsce niestandardowe
-          <input
-            v-model="customPlace"
-            maxlength="255"
+            {{ error }}
+          </p>
+          <p
+            v-if="notice"
+            class="notice"
+            role="status"
           >
-        </label>
-        <p class="hint">
-          Zapis korzysta z istniejącej wersjonowanej operacji PATCH. Serwer ponownie sprawdza konflikty kursanta, instruktora, pojazdu i lokalizacji; konflikt lub nieaktualna wersja odrzuca całą zmianę.
-        </p>
-        <p
-          v-if="error"
-          class="error"
-          role="alert"
-        >
-          {{ error }}
-        </p>
-        <p
-          v-if="notice"
-          class="notice"
-          role="status"
-        >
-          {{ notice }}
-        </p>
-        <footer>
-          <button
-            type="button"
-            :disabled="busy"
-            @click="emit('close')"
-          >
-            Zamknij
-          </button>
-          <button
-            type="button"
-            :disabled="busy || loading || !canUndo"
-            @click="undo"
-          >
-            Cofnij ostatnią zmianę
-          </button>
-          <button
-            type="button"
-            :disabled="busy || loading || !lesson.course_enrollment_id"
-            @click="copyLesson"
-          >
-            Kopiuj jazdę
-          </button>
-          <button
-            type="submit"
-            :disabled="busy || loading || lesson.status !== 'planned' || preview.state === 'loading' || preview.conflicts.length > 0 || preview.blockers.length > 0"
-          >
-            {{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}
-          </button>
-        </footer>
+            {{ notice }}
+          </p>
+          <footer>
+            <button
+              type="button"
+              :disabled="busy"
+              @click="emit('close')"
+            >
+              Zamknij
+            </button>
+            <button
+              type="button"
+              :disabled="busy || loading || !canUndo"
+              @click="undo"
+            >
+              Cofnij ostatnią zmianę
+            </button>
+            <button
+              type="button"
+              :disabled="busy || loading || !lesson.course_enrollment_id"
+              @click="copyLesson"
+            >
+              Kopiuj jazdę
+            </button>
+            <button
+              type="submit"
+              :disabled="busy || loading || lesson.status !== 'planned' || preview.state === 'loading' || preview.conflicts.length > 0 || preview.blockers.length > 0"
+            >
+              {{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}
+            </button>
+          </footer>
+        </fieldset>
       </form>
     </section>
   </div>
@@ -508,7 +523,7 @@ onMounted(refresh)
 .lesson-editor{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0;height:100%;overflow:auto;padding:clamp(16px,4vw,24px);background:#fff;color:#1f2937;box-shadow:-8px 0 24px #11182720}
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 h2{margin:4px 0 18px;font-size:23px}header span,.hint{color:#6b7280;font-size:13px}
-form{display:grid;gap:12px}label{display:grid;gap:5px;font-weight:600;font-size:13px}
+form{display:grid;gap:12px}fieldset{display:grid;gap:12px;min-width:0;margin:0;padding:0;border:0}label{display:grid;gap:5px;font-weight:600;font-size:13px}
 input,select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#111827}
 button{padding:9px 12px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-weight:600;cursor:pointer}
 button[type=submit]{background:#efc54f;border-color:#efc54f;color:#292211}
