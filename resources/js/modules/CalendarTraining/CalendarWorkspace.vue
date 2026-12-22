@@ -1238,7 +1238,7 @@ watch([view, () => dateKey(cursor.value), organizationTimezone], () => {
 
 async function loadVehicleAvailability(): Promise<void> {
   const sequence = ++vehicleAvailabilitySequence
-  if (view.value !== 'vehicles') {
+  if (view.value !== 'vehicles' && view.value !== 'weekly-dispatch') {
     vehicleAvailabilitySlots.value = []
     vehicleAvailabilityLoading.value = false
     vehicleAvailabilityError.value = ''
@@ -3689,6 +3689,21 @@ function handleError(caught: unknown): void {
                     @drop="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
+                    <span
+                      v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
+                      :key="'availability-' + slot.id"
+                      class="vehicle-availability-window"
+                      data-testid="weekly-dispatch-vehicle-availability"
+                    >
+                      Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+                    </span>
+                    <small
+                      v-if="!vehicleAvailabilityLoading && !vehicleAvailabilityError && vehicleAvailabilityForDay(vehicle.id, day.key).length === 0"
+                      class="vehicle-availability-state"
+                      role="note"
+                    >
+                      Brak opublikowanych okien.
+                    </small>
                     <small
                       class="weekly-dispatch-day-summary"
                       data-testid="weekly-dispatch-resource-day-summary"
@@ -3755,6 +3770,34 @@ function handleError(caught: unknown): void {
               <h3 id="weekly-vehicles-title">
                 Pojazdy
               </h3>
+              <p
+                v-if="vehicleAvailabilityLoading"
+                class="vehicle-availability-state"
+                role="status"
+              >
+                Ładowanie opublikowanych okien dostępności pojazdów…
+              </p>
+              <p
+                v-else-if="vehicleAvailabilityError"
+                class="vehicle-availability-state calendar-form-error"
+                role="alert"
+              >
+                {{ vehicleAvailabilityError }}
+                <button
+                  type="button"
+                  class="button ghost"
+                  @click="loadVehicleAvailability"
+                >
+                  Ponów
+                </button>
+              </p>
+              <p
+                v-else
+                class="vehicle-availability-state"
+                role="note"
+              >
+                Opublikowane okna są podglądem statusu „Dostępny”, nie gwarancją braku konfliktu. Zapis jazdy nadal wymaga serwerowego sprawdzenia.
+              </p>
               <article
                 v-for="vehicle in weeklyDispatchVehicleRows"
                 :key="vehicle.id"
