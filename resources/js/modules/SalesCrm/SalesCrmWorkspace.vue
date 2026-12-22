@@ -657,6 +657,28 @@ function selectLead(lead: LeadSelection, focus = false): void {
   })
 }
 function search(): void { page.value = 1; void run(load) }
+type SalesReportDrilldown = {
+  key: 'status' | 'source_code' | 'preferred_contact_channel' | 'requested_category_id' | 'assigned_membership_id'
+  value: string
+}
+function applyReportDrilldown(selection: SalesReportDrilldown): void {
+  if (!selection.value || busy.value) return
+  query.value = ''
+  filter.value = ''
+  assignedMembershipId.value = ''
+  sourceCodeFilter.value = ''
+  categoryFilter.value = ''
+  contactChannelFilter.value = ''
+  createdFromFilter.value = ''
+  createdToFilter.value = ''
+  followUpFilter.value = 'all'
+  filterFields[selection.key].value = selection.value
+  page.value = 1
+  void run(async () => {
+    await load()
+    notice.value = 'Raport: pokazano leady pasujące do wybranego zestawienia.'
+  })
+}
 function clearFilters(): void {
   query.value = ''
   filter.value = ''
