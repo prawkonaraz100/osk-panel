@@ -6652,7 +6652,7 @@ test('weekly dispatch shows published vehicle availability in OSK time without e
   const resource = vehicleGroup.locator('.weekly-dispatch-resource').filter({ hasText: fixture.vehicle.registration_number }).first()
   const tuesday = resource.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
   await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toHaveText('Opublikowane okno · 09:00–10:30')
-  await expect(tuesday).not.toContainText('10:00–11:00')
+  await expect(tuesday).not.toContainText('11:00–12:00')
   await expect(board).not.toContainText('private-student-id')
   await expect(vehicleGroup).toContainText('nie gwarancją braku konfliktu')
   expect(requests).toHaveLength(1)
