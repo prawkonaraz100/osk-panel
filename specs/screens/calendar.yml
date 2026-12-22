@@ -1079,6 +1079,13 @@ accessibility:
     period: organization_local_monday_to_sunday
     source: existing_authorized_calendar_event_projection
     resource_perspectives: [instructors, vehicles]
+    unassigned_queue:
+      grouping: nonempty_groups_by_organization_local_day_ascending
+      group_header: [organization_local_day_label, visible_lesson_count]
+      filtering: existing_all_missing_instructor_missing_vehicle_filters_before_grouping
+      empty_groups: omitted
+      lesson_order: starts_at_then_stable_source_id
+      mutations: existing_drag_prepares_explicit_versioned_editor_only
     empty_resource_day:
       instructor:
         action: quick_create_practical_lesson
