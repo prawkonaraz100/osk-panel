@@ -71,65 +71,121 @@ async function submit(): Promise<void> {
 <template>
   <main class="public-inquiry-shell">
     <section class="public-inquiry-card">
-      <a class="public-inquiry-brand" href="/">OSK Panel</a>
+      <a
+        class="public-inquiry-brand"
+        href="/"
+      >
+        OSK Panel
+      </a>
       <template v-if="submitted">
         <div
           class="public-inquiry-success"
           role="status"
         >
           <h1>Dziękujemy za zapytanie</h1>
-          <p>Przekazaliśmy je do weryfikacji biura OSK. Pracownik skontaktuje się z Tobą, jeśli szkoła podejmie obsługę zgłoszenia.</p>
-          <p class="public-inquiry-reference">Numer zgłoszenia: <strong>{{ inquiryId }}</strong></p>
-          <p>Wysłanie formularza nie oznacza zapisu na kurs ani utworzenia konta kursanta.</p>
+          <p>
+            Przekazaliśmy je do weryfikacji biura OSK. Pracownik skontaktuje się z Tobą, jeśli szkoła podejmie obsługę zgłoszenia.
+          </p>
+          <p class="public-inquiry-reference">
+            Numer zgłoszenia: <strong>{{ inquiryId }}</strong>
+          </p>
+          <p>
+            Wysłanie formularza nie oznacza zapisu na kurs ani utworzenia konta kursanta.
+          </p>
         </div>
       </template>
       <template v-else>
         <header>
           <p class="eyebrow">Kontakt z ośrodkiem szkolenia kierowców</p>
           <h1>Wyślij zapytanie</h1>
-          <p>Podaj dane kontaktowe. Twoje zgłoszenie trafi do biura do sprawdzenia — nie utworzy automatycznie leada ani zapisu na kurs.</p>
+          <p>
+            Podaj dane kontaktowe. Twoje zgłoszenie trafi do biura do sprawdzenia — nie utworzy automatycznie leada ani zapisu na kurs.
+          </p>
         </header>
 
-        <form class="public-inquiry-form" @submit.prevent="submit">
+        <form
+          class="public-inquiry-form"
+          @submit.prevent="submit"
+        >
           <div class="public-inquiry-fields">
             <label>
               Imię
-              <input v-model="firstName" autocomplete="given-name" maxlength="80" required>
+              <input
+                v-model="firstName"
+                autocomplete="given-name"
+                maxlength="80"
+                required
+              >
             </label>
             <label>
               Nazwisko
-              <input v-model="lastName" autocomplete="family-name" maxlength="80" required>
+              <input
+                v-model="lastName"
+                autocomplete="family-name"
+                maxlength="80"
+                required
+              >
             </label>
             <label>
               Telefon
-              <input v-model="phone" autocomplete="tel" inputmode="tel" maxlength="40" type="tel">
+              <input
+                v-model="phone"
+                autocomplete="tel"
+                inputmode="tel"
+                maxlength="40"
+                type="tel"
+              >
             </label>
             <label>
               E-mail
-              <input v-model="email" autocomplete="email" maxlength="254" type="email">
+              <input
+                v-model="email"
+                autocomplete="email"
+                maxlength="254"
+                type="email"
+              >
             </label>
             <label class="public-inquiry-wide">
               Wiadomość (opcjonalnie)
-              <textarea v-model="message" maxlength="2000" rows="4"></textarea>
+              <textarea
+                v-model="message"
+                maxlength="2000"
+                rows="4"
+              />
             </label>
           </div>
 
           <label class="public-inquiry-consent">
-            <input v-model="consent" type="checkbox" required>
+            <input
+              v-model="consent"
+              type="checkbox"
+              required
+            >
             <span>Wyrażam zgodę na kontakt w sprawie przesłanego zapytania.</span>
           </label>
 
-          <p v-if="error" class="public-inquiry-error" role="alert">{{ error }}</p>
-          <button class="button primary" type="submit" :disabled="busy">
+          <p
+            v-if="error"
+            class="public-inquiry-error"
+            role="alert"
+          >
+            {{ error }}
+          </p>
+          <button
+            class="button primary"
+            type="submit"
+            :disabled="busy"
+          >
             {{ busy ? 'Wysyłanie…' : 'Wyślij zapytanie do biura' }}
           </button>
-          <p class="public-inquiry-footnote">Dane zostaną przekazane wyłącznie do obsługi tego zapytania. Formularz nie zapisuje Cię na kurs.</p>
+          <p class="public-inquiry-footnote">
+            Dane zostaną przekazane wyłącznie do obsługi tego zapytania. Formularz nie zapisuje Cię na kurs.
+          </p>
         </form>
       </template>
     </section>
   </main>
 </template>
-
 <style scoped>
 .public-inquiry-shell {
   min-height: 100vh;

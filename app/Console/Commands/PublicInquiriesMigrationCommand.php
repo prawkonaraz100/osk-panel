@@ -41,7 +41,14 @@ final class PublicInquiriesMigrationCommand extends Command
         }
         $execution = $plan->executionIdentity();
         $applied = static function (): array {
-            return Schema::hasTable('migrations') ? DB::table('migrations')->pluck('migration')->all() : [];
+            if (! Schema::hasTable('migrations')) {
+                return [];
+            }
+
+            return array_values(array_map(
+                static fn ($migration): string => (string) $migration,
+                DB::table('migrations')->pluck('migration')->all(),
+            ));
         };
         try {
             $plan->assertPhaseEntry($phase, $applied());

@@ -136,15 +136,31 @@ onMounted(load)
 <template>
   <div class="app-shell">
     <aside class="sidebar">
-      <a class="brand" href="/">OSK <strong>Panel</strong></a>
-      <nav class="main-nav" aria-label="Główna nawigacja">
+      <a
+        class="brand"
+        href="/"
+      >
+        OSK <strong>Panel</strong>
+      </a>
+      <nav
+        class="main-nav"
+        aria-label="Główna nawigacja"
+      >
         <a href="/">Panel główny</a>
         <a href="/kursanci">Kursanci</a>
-        <a class="active" href="/zapytania" aria-current="page">Zapytania publiczne</a>
+        <a
+          class="active"
+          href="/zapytania"
+          aria-current="page"
+        >
+          Zapytania publiczne
+        </a>
         <a href="/kalendarz">Kalendarz</a>
         <a href="/ustawienia">Ustawienia</a>
       </nav>
-      <div class="sidebar-foot">Oddzielna kolejka zgłoszeń</div>
+      <div class="sidebar-foot">
+        Oddzielna kolejka zgłoszeń
+      </div>
     </aside>
 
     <main class="workspace sales-workspace">
@@ -152,68 +168,144 @@ onMounted(load)
         <div>
           <p class="eyebrow">Kontakt z OSK</p>
           <h1>Publiczne zapytania</h1>
-          <p>Każde zgłoszenie wymaga ręcznej weryfikacji. Sam formularz nie tworzy leada ani kursanta.</p>
+          <p>
+            Każde zgłoszenie wymaga ręcznej weryfikacji. Sam formularz nie tworzy leada ani kursanta.
+          </p>
         </div>
-        <button class="button secondary" type="button" :disabled="loading || queueLoading" @click="load">
+        <button
+          class="button secondary"
+          type="button"
+          :disabled="loading || queueLoading"
+          @click="load"
+        >
           Odśwież
         </button>
       </header>
 
-      <p v-if="error" class="notice error" role="alert">{{ error }}</p>
-      <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
+      <p
+        v-if="error"
+        class="notice error"
+        role="alert"
+      >
+        {{ error }}
+      </p>
+      <p
+        v-if="notice"
+        class="notice success"
+        role="status"
+      >
+        {{ notice }}
+      </p>
 
       <section
         v-if="loading"
         class="sales-card"
-      >Ładowanie kolejki…</section>
+      >
+        Ładowanie kolejki…
+      </section>
       <template v-else>
-        <section class="sales-card public-inquiry-gate" data-testid="public-inquiry-gate">
+        <section
+          class="sales-card public-inquiry-gate"
+          data-testid="public-inquiry-gate"
+        >
           <header class="workspace-header">
             <div>
               <p class="eyebrow">Niezależna bramka funkcji</p>
               <h2>Publiczny formularz OSK</h2>
             </div>
-            <span class="status-pill" :class="settings?.enabled ? 'success' : 'muted'">
+            <span
+              class="status-pill"
+              :class="settings?.enabled ? 'success' : 'muted'"
+            >
               {{ settings?.enabled ? 'Włączony' : 'Wyłączony' }}
             </span>
           </header>
-          <p>Ta bramka jest niezależna od Sales CRM. Jej włączenie nie aktywuje CRM ani nie nadaje uprawnień pracownikom.</p>
-          <p v-if="!settings?.token_configured">Link formularza nie został jeszcze utworzony.</p>
+          <p>
+            Ta bramka jest niezależna od Sales CRM. Jej włączenie nie aktywuje CRM ani nie nadaje uprawnień pracownikom.
+          </p>
+          <p v-if="!settings?.token_configured">
+            Link formularza nie został jeszcze utworzony.
+          </p>
           <div class="public-inquiry-gate-actions">
-            <button class="button primary" type="button" :disabled="saving" @click="saveGate(!settings?.enabled)">
+            <button
+              class="button primary"
+              type="button"
+              :disabled="saving"
+              @click="saveGate(!settings?.enabled)"
+            >
               {{ settings?.enabled ? 'Wyłącz formularz' : 'Włącz formularz i utwórz link' }}
             </button>
-            <button v-if="settings?.token_configured" class="button secondary" type="button" :disabled="saving" @click="saveGate(!!settings?.enabled, true)">
+            <button
+              v-if="settings?.token_configured"
+              class="button secondary"
+              type="button"
+              :disabled="saving"
+              @click="saveGate(!!settings?.enabled, true)"
+            >
               Zmień link formularza
             </button>
           </div>
-          <div v-if="newPublicUrl" class="public-inquiry-token" data-testid="public-inquiry-token-panel">
-            <p>Nowy link jest widoczny tylko po utworzeniu lub rotacji. Poprzedni link przestał działać.</p>
+          <div
+            v-if="newPublicUrl"
+            class="public-inquiry-token"
+            data-testid="public-inquiry-token-panel"
+          >
+            <p>
+              Nowy link jest widoczny tylko po utworzeniu lub rotacji. Poprzedni link przestał działać.
+            </p>
             <label>
               Link do formularza
-              <input data-testid="public-inquiry-token" :value="newPublicUrl" readonly>
+              <input
+                data-testid="public-inquiry-token"
+                :value="newPublicUrl"
+                readonly
+              >
             </label>
-            <a :href="newPublicUrl" target="_blank" rel="noopener noreferrer">Otwórz formularz</a>
+            <a
+              :href="newPublicUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Otwórz formularz
+            </a>
           </div>
-          <p class="settings-help">Limit publicznych zgłoszeń: 5 na minutę. Link można unieważnić przez rotację lub wyłączenie formularza.</p>
+          <p class="settings-help">
+            Limit publicznych zgłoszeń: 5 na minutę. Link można unieważnić przez rotację lub wyłączenie formularza.
+          </p>
         </section>
 
-        <section class="sales-card" data-testid="public-inquiry-queue">
+        <section
+          class="sales-card"
+          data-testid="public-inquiry-queue"
+        >
           <header class="workspace-header">
             <div>
               <p class="eyebrow">Weryfikacja biura</p>
               <h2>Oczekujące zgłoszenia</h2>
             </div>
-            <span class="status-pill">{{ pendingCount }}</span>
+            <span class="status-pill">
+              {{ pendingCount }}
+            </span>
           </header>
-          <p v-if="!salesCrmEnabled" class="muted-copy" role="status">
+          <p
+            v-if="!salesCrmEnabled"
+            class="muted-copy"
+            role="status"
+          >
             Możesz przeglądać i odrzucać zgłoszenia. Utworzenie leada wymaga osobnego włączenia Sales CRM dla OSK oraz uprawnienia sales_leads.create.
           </p>
           <p
             v-if="inquiries.length === 0"
             class="muted-copy"
-          >Brak zgłoszeń oczekujących na weryfikację.</p>
-          <article v-for="inquiry in inquiries" :key="inquiry.id" class="public-inquiry-item" :data-testid="'public-inquiry-' + inquiry.id">
+          >
+            Brak zgłoszeń oczekujących na weryfikację.
+          </p>
+          <article
+            v-for="inquiry in inquiries"
+            :key="inquiry.id"
+            class="public-inquiry-item"
+            :data-testid="'public-inquiry-' + inquiry.id"
+          >
             <header>
               <div>
                 <h3>{{ inquiry.first_name }} {{ inquiry.last_name }}</h3>
@@ -223,24 +315,58 @@ onMounted(load)
                 Oczekuje
               </span>
             </header>
-            <p v-if="inquiry.phone">Telefon: <a :href="'tel:' + inquiry.phone">{{ inquiry.phone }}</a></p>
-            <p v-if="inquiry.email">E-mail: <a :href="'mailto:' + inquiry.email">{{ inquiry.email }}</a></p>
-            <p v-if="inquiry.message" class="public-inquiry-message">{{ inquiry.message }}</p>
+            <p v-if="inquiry.phone">
+              Telefon: <a :href="'tel:' + inquiry.phone">{{ inquiry.phone }}</a>
+            </p>
+            <p v-if="inquiry.email">
+              E-mail: <a :href="'mailto:' + inquiry.email">{{ inquiry.email }}</a>
+            </p>
+            <p
+              v-if="inquiry.message"
+              class="public-inquiry-message"
+            >
+              {{ inquiry.message }}
+            </p>
             <small>Zgoda na kontakt: {{ receivedAt(inquiry.consent_at) }}</small>
             <div class="public-inquiry-actions">
-              <button class="button primary" type="button" :disabled="saving || !salesCrmEnabled" @click="accept(inquiry)">
+              <button
+                class="button primary"
+                type="button"
+                :disabled="saving || !salesCrmEnabled"
+                @click="accept(inquiry)"
+              >
                 Zweryfikuj i utwórz lead
               </button>
-              <button class="button secondary" type="button" :disabled="saving" @click="rejectId = rejectId === inquiry.id ? '' : inquiry.id">
+              <button
+                class="button secondary"
+                type="button"
+                :disabled="saving"
+                @click="rejectId = rejectId === inquiry.id ? '' : inquiry.id"
+              >
                 Odrzuć
               </button>
             </div>
-            <form v-if="rejectId === inquiry.id" class="public-inquiry-reject" @submit.prevent="reject(inquiry)">
+            <form
+              v-if="rejectId === inquiry.id"
+              class="public-inquiry-reject"
+              @submit.prevent="reject(inquiry)"
+            >
               <label>
                 Powód odrzucenia
-                <textarea v-model="rejectReason" maxlength="200" required rows="2"></textarea>
+                <textarea
+                  v-model="rejectReason"
+                  maxlength="200"
+                  required
+                  rows="2"
+                />
               </label>
-              <button class="button secondary" type="submit" :disabled="saving || !rejectReason.trim()">Potwierdź odrzucenie</button>
+              <button
+                class="button secondary"
+                type="submit"
+                :disabled="saving || !rejectReason.trim()"
+              >
+                Potwierdź odrzucenie
+              </button>
             </form>
           </article>
         </section>
@@ -248,7 +374,6 @@ onMounted(load)
     </main>
   </div>
 </template>
-
 <style scoped>
 .public-inquiry-gate,
 .public-inquiry-queue {

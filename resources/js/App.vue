@@ -75,7 +75,10 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <PublicInquiryForm v-if="isPublicInquiryFormRoute" :public-token="publicInquiryToken ?? ''" />
+  <PublicInquiryForm
+    v-if="isPublicInquiryFormRoute"
+    :public-token="publicInquiryToken ?? ''"
+  />
   <RegistrationWorkspace v-else-if="isRegistrationRoute" />
   <AuthWorkspace v-else-if="isAuthRoute" />
   <LearnerBookingWorkspace v-else-if="isLearnerRoute" />
