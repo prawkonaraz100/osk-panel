@@ -4053,6 +4053,44 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(secondResponse.headers()['etag']).toBe('"v3"')
   expect(await secondResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 3 })
 })
+test('weekly dispatch unassigned queue filters missing instructor and vehicle without changing lesson data', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-filters')
+  const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda do filtrowania brakującego pojazdu',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const cards = board.getByTestId('weekly-dispatch-unassigned')
+  await expect(cards).toHaveCount(1)
+  await expect(board.getByTestId('weekly-dispatch-unassigned-filter-all')).toHaveAttribute('aria-pressed', 'true')
+
+  await board.getByTestId('weekly-dispatch-unassigned-filter-instructor').click()
+  await expect(board.getByTestId('weekly-dispatch-unassigned-filter-instructor')).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(0)
+  await expect(board.getByText('0 z 1 jazd')).toBeVisible()
+
+  await board.getByTestId('weekly-dispatch-unassigned-filter-vehicle').click()
+  await expect(board.getByTestId('weekly-dispatch-unassigned-filter-vehicle')).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(1)
+  await expect(cards).toContainText('Jazda do filtrowania brakującego pojazdu')
+
+  await board.getByTestId('weekly-dispatch-unassigned-filter-all').click()
+  await expect(cards).toHaveCount(1)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + lesson.id)).toMatchObject({
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    version: 1,
+  })
+})
+
 test('weekly dispatch unassigned queue drag assigns available resources through explicit versioned saves', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-drag-assignment')
