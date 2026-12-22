@@ -3140,7 +3140,7 @@ test('sales CRM CSV import previews server duplicates and creates only explicitl
   expect(importedResponse.request().headers()['idempotency-key']).toBeTruthy()
   await expect(dialog).toContainText('Utworzono: 1. Błędy: 0.')
   await expect(rows.nth(1)).toContainText('Zaimportowano')
-  await expect(page.getByText('Nowy Importowany')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Nowy Importowany', exact: true })).toBeVisible()
 })
 
 
