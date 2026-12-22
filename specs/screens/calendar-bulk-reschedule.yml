@@ -1,0 +1,38 @@
+id: calendar_bulk_reschedule
+screen: CalendarWorkspace
+title: Wyszukiwanie i kontekst zbiorczego przeplanowania jazd
+entry: Przycisk „Zbiorczo przeplanuj jazdy” w kalendarzu
+access:
+  permission: training_sessions.edit
+  scope: existing organization/own scope for every selected training session
+  default: deny
+selection:
+  min: 2
+  max: 20
+  eligible: planned practical driving lessons in the loaded calendar projection
+search:
+  fields: [lesson_name, organization_local_date, organization_local_time, student_id, student_name, current_instructor_name, current_vehicle_registration_make_model, current_location_name_and_city]
+  normalization: case_and_polish_diacritic_insensitive
+  behavior:
+    - filter_visible_rows_without_changing_selected_ids
+    - preserve_selected_rows_when_temporarily_hidden
+    - show_visible_total_and_selected_counts
+    - distinguish_no_search_matches_from_no_planned_lessons
+  side_effects: none; no preflight, write or additional request
+context:
+  display: [organization_local_date_time, current_instructor, current_vehicle, current_location]
+  timezone: organization_iana_timezone
+save:
+  request: existing idempotent POST /api/v1/calendar/driving-lessons/bulk-reschedule
+  payload: all explicitly selected eligible lessons, independent of current search visibility
+  atomicity: all submitted lessons succeed or all roll back
+  final_authority: server-side validation, tenant authorization, conflict checks, claims and audit
+states:
+  - empty: no planned lessons in loaded period
+  - no_matches: planned lessons exist but none match the local search
+  - success: refresh calendar projection
+accessibility:
+  search: labelled native search input with visible focus
+  counts: polite live status
+  selection: native keyboard-operable checkboxes
+out_of_scope: [new endpoint, schema, permission, grant, auto-reschedule, auto-skip, notifications, payments, external providers, production deployment, demo deployment]

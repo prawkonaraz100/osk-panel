@@ -233,13 +233,30 @@ async function dragLessonToTarget(source, targetDay, options = {}) {
   // target after scrolling the source can move the source card outside the
   // viewport; a subsequent mouse-down then selects page text instead of
   // initiating Chromium's HTML drag operation.
-  await source.scrollIntoViewIfNeeded()
-  await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'nearest',
-    inline: 'nearest',
-    behavior: 'instant',
-  }))
-  await source.scrollIntoViewIfNeeded()
+  if (options.scrollTargetDuringDrag === false) {
+    // Weekly dispatch uses adjacent day cells in a horizontally scrollable
+    // board. Center both endpoints before measuring them so a target near the
+    // viewport edge cannot trigger Chromium's drag auto-scroll and cancel
+    // the native drop.
+    await source.evaluate(element => element.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+    await targetDay.evaluate(element => element.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+  } else {
+    await source.scrollIntoViewIfNeeded()
+    await targetDay.evaluate(element => element.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+    await source.scrollIntoViewIfNeeded()
+  }
   await page.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
@@ -3566,6 +3583,61 @@ test('office bulk reschedule shifts selected planned lessons by OSK-local days a
   expect(secondEvent.status).toBe('planned')
   expect(new Date(firstEvent.starts_at).toISOString()).toBe('2026-09-16T08:00:00.000Z')
   expect(new Date(secondEvent.starts_at).toISOString()).toBe('2026-09-16T10:00:00.000Z')
+})
+
+test('office searches bulk reschedule lessons by OSK context and preserves hidden selections', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'bulk-reschedule-search-context')
+  const first = await createLesson(page, fixture, 'Ćwiczenie żółte — pierwszy', '10:00')
+  const second = await createLesson(page, fixture, 'Praktyka niebieska — drugi', '12:00')
+  const third = await createLesson(page, fixture, 'Praktyka zielona — trzecia', '14:00')
+
+  await page.getByTestId('open-bulk-reschedule').click()
+  const panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  const search = panel.getByRole('searchbox', { name: 'Szukaj jazdy po nazwie, dacie, kursancie lub zasobie' })
+  let searchSideEffects = 0
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname
+    if (request.method() === 'POST' && [
+      '/api/v1/calendar/driving-lessons/preflight',
+      '/api/v1/calendar/driving-lessons/bulk-reschedule',
+    ].includes(pathname)) searchSideEffects++
+  })
+  await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(3)
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText('Jan Instruktor')
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText(fixture.vehicle.registration_number)
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText('Filia Browser')
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText('Warszawa')
+
+  await panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"] input[type="checkbox"]`).check()
+  await panel.locator(`.bulk-reschedule-row[data-lesson-id="${second.source_id}"] input[type="checkbox"]`).check()
+  await expect(panel).toContainText('Zaznaczone: 2')
+
+  await search.fill('cwiczenie zolte')
+  await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(1)
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"] input[type="checkbox"]`)).toBeChecked()
+  await expect(panel).toContainText('Widoczne: 1 z 3 · Zaznaczone: 2')
+
+  await search.fill('fraza bez wynikow')
+  await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(0)
+  await expect(panel.locator('.bulk-reschedule-list p[role="status"]')).toContainText('Brak jazd pasujących do wyszukiwania')
+  await expect(panel).toContainText('Widoczne: 0 z 3 · Zaznaczone: 2')
+  expect(searchSideEffects).toBe(0)
+
+  await search.fill('')
+  await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(3)
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"] input[type="checkbox"]`)).toBeChecked()
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${second.source_id}"] input[type="checkbox"]`)).toBeChecked()
+  await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${third.source_id}"] input[type="checkbox"]`)).not.toBeChecked()
+
+  await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+  page.once('dialog', dialog => dialog.accept())
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  const body = await response.json()
+  expect(body.updated.map(item => item.id)).toEqual([first.source_id, second.source_id])
+  expect(body.count).toBe(2)
 })
 
 test('calendar compares published availability across instructors using server-side student resource claims', async ({ page }) => {
