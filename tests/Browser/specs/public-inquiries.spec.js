@@ -14,7 +14,7 @@ function responseFor(page, path, method = 'GET') {
 
 async function registerOwner(page) {
   const suffix = randomBytes(6).toString('hex')
-  const email = 'browser-public-inquiry-' + suffix + '@example.test'
+  const email = 'browser-sales-crm-' + suffix + '@example.test'
   const password = 'Aa1!' + randomBytes(18).toString('hex')
   await page.goto('/register')
   await expect(page.getByRole('link', { name: 'aktualny regulamin' })).toBeVisible()
