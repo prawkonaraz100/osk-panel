@@ -316,10 +316,20 @@ async function dragLessonToTarget(source, targetDay, options = {}) {
       throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
     }
 
-    // Playwright's native dragTo performs the full HTML drag gesture (including
-    // the browser drag threshold and drag lifecycle) without an intermediate
-    // scroll that can cancel Chromium's active drag session.
-    await source.dragTo(targetDay, { sourcePosition, targetPosition })
+    // Use fixed viewport coordinates for both ends. Playwright dragTo may
+    // re-scroll a target that becomes unstable after mouse-down; that moves the
+    // drop point during Chromium's active native drag and can cancel the drop.
+    // The explicit mouse gesture below keeps the viewport fixed while still
+    // exercising the real browser dragstart/dragover/drop lifecycle.
+    const sourceX = sourceBounds.x + sourcePosition.x
+    const sourceY = sourceBounds.y + sourcePosition.y
+    const targetX = targetBounds.x + targetPosition.x
+    const targetY = targetBounds.y + targetPosition.y
+    await page.mouse.move(sourceX, sourceY)
+    await page.mouse.down()
+    await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
+    await page.mouse.move(targetX, targetY, { steps: 12 })
+    await page.mouse.up()
     return
   }
 
