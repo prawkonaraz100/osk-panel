@@ -2,6 +2,20 @@ paths:
   /sales/archived-leads:
     get:
       tags: [SalesCRM]
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+          description: Case-insensitive name/email substring or normalized phone digit search.
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          required: false
+          schema: { type: integer, enum: [10, 25, 50], default: 25 }
       operationId: salesArchivedLeadsList
       x-requirement-id: sales.leads.archived.list
       x-permission: sales_leads.archive
