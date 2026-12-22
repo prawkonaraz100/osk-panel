@@ -978,3 +978,13 @@ changed_scope:
     ui: document-capture Tab handler enforces the active dialog boundary for lesson editor, drawers, print view and workspace panels; existing Escape lifecycle and trigger restoration remain unchanged
     acceptance_test: resources-calendar.spec.js checks both focus-loop boundaries across all nine bulk/copy panels, close-button presence in the focus order, and recovery from focus moved outside the calendar workspace
     status: IMPLEMENTED
+
+  - evidence: docs/539-calendar-weekly-dispatch-unassigned-drag-assignment.md + specs/screens/calendar.yml#weekly_dispatch_unassigned_drag_assignment + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator can drag a planned lesson from the weekly unassigned queue onto an instructor or vehicle day to prepare a resource assignment in the existing editor
+    domain_data: existing tenant-scoped weekly calendar event projection and active instructor/vehicle rows; no new persistence
+    api_use_case: existing PATCH /api/v1/training-sessions/{id} only after explicit save; no new endpoint
+    permission: existing calendar.view and training_sessions.edit with existing tenant/resource scope; no new grants
+    ui: weekly unassigned cards are draggable and reuse existing instructor/vehicle day drop handlers; the editor preserves the other resource and all lesson facts, and the edit/assign button remains available
+    authority: drop only prepares the versioned editor; existing If-Match, server authorization, conflict preflight and transactional claims remain authoritative
+    acceptance_test: Chromium drags an instructor-missing lesson to an instructor day and a vehicle-missing lesson to a vehicle day, proves no PATCH before confirmation, and verifies If-Match v1 to v2 on each explicit save
+    status: IMPLEMENTED
