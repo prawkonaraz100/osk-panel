@@ -988,3 +988,13 @@ changed_scope:
     authority: drop only prepares the versioned editor; existing If-Match, server authorization, conflict preflight and transactional claims remain authoritative
     acceptance_test: Chromium uses valid vehicle-missing formal lessons (instructor is required by the existing create contract), drags one to another instructor day and one to a vehicle day, proves no PATCH before confirmation, preserves nullable vehicle on the instructor-lane case, and verifies If-Match v1 to v2 on each explicit save
     status: IMPLEMENTED
+
+  - evidence: docs/540-calendar-weekly-dispatch-unassigned-filters.md + specs/screens/calendar.yml#weekly_dispatch_unassigned_filters + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator can narrow the weekly unassigned queue to lessons missing an instructor or a vehicle and restore the complete queue
+    domain_data: existing weekly calendar projection only
+    api_use_case: existing GET /api/v1/calendar/events; no additional request
+    permission: existing calendar.view; no new grant
+    ui: accessible all/missing-instructor/missing-vehicle filter controls with explicit pressed state and filtered/total count
+    authority: presentation-only filter; no lesson mutation or automatic assignment
+    acceptance_test: Chromium verifies each filter, empty state, restored queue, and unchanged lesson version/resource data
+    status: IMPLEMENTED
