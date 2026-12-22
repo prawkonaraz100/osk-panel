@@ -3438,7 +3438,10 @@ function handleError(caught: unknown): void {
                 Brak pojazdu
               </button>
             </div>
-            <p v-if="dispatchUnassignedFiltered.length === 0" role="status">
+            <p
+              v-if="dispatchUnassignedFiltered.length === 0"
+              role="status"
+            >
               Brak jazd z wybranym brakiem przydziału.
             </p>
             <article
