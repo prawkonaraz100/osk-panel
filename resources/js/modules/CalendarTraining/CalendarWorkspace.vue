@@ -3689,8 +3689,11 @@ function handleError(caught: unknown): void {
                     @drop="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
-                    <small class="weekly-dispatch-day-summary" data-testid="weekly-dispatch-resource-day-summary">
-                      {{ weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle') }}
+                    <small
+                      class="weekly-dispatch-day-summary"
+                      data-testid="weekly-dispatch-resource-day-summary"
+                    >
+                      {{ weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor') }}
                     </small>
                     <template
                       v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
@@ -3778,8 +3781,11 @@ function handleError(caught: unknown): void {
                     @drop="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
-                    <small class="weekly-dispatch-day-summary">
-                      {{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}
+                    <small
+                      class="weekly-dispatch-day-summary"
+                      data-testid="weekly-dispatch-resource-day-summary"
+                    >
+                      {{ weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle') }}
                     </small>
                     <template
                       v-for="item in vehicle.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
