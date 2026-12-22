@@ -870,3 +870,14 @@ changed_scope:
     safety: allowed PDF/JPEG/PNG/WebP only, 15 MiB maximum, server-side content/hash verification, application-streamed downloads, immutable note/audit event ledgers, tenant-bound storage links, no external integrations or auto-grants
     acceptance_test: PostgreSQL runtime verifies default-deny, note actor/time audit, append-only redaction, lead retention anonymization, purpose-bound upload, verified download and physical deletion; Chromium verifies note creation/redaction after explicit grants
     status: IMPLEMENTED
+
+
+  - evidence: docs/544-crm-sales-report-actionable-drilldown.md + specs/screens/sales-crm-leads.yml#report_drilldown + resources/js/modules/SalesCrm/SalesReportPanel.vue + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + tests/Browser/specs/sales-crm.spec.js
+    requirement: authorized CRM operators can turn status, source, channel, category and assignee report breakdowns into an actionable lead list without manually rebuilding filters
+    domain_data: existing tenant-scoped sales_leads report and list projections; no new persistence
+    api_use_case: existing GET /api/v1/sales/report and existing GET /api/v1/sales/leads with one exact supported list filter; no new API operation
+    permission: existing sales_leads.view and sales_lead_tasks.view; backend tenant and permission checks unchanged; no grants
+    ui: report breakdown rows expose native keyboard-operable drilldown buttons; selecting a dimension clears other list filters and loads matching leads while keeping the report visible; null/unassigned buckets remain informational when no exact null filter exists
+    authority: presentation/navigation only; no writes, task creation, contact, conversion or status changes
+    acceptance_test: Chromium verifies clicking source web requests the existing list with source_code=web and returns exactly one matching lead
+    status: IMPLEMENTED
