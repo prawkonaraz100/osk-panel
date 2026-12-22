@@ -244,8 +244,12 @@ async function dragLessonToDay(source, targetDay) {
   const sourceX = sourceBounds.x + 12
   const sourceY = sourceBounds.y + 12
   const targetX = targetBounds.x + targetBounds.width / 2
-  // Drop below the day header's quick-add button, inside the day itself.
-  const targetY = targetBounds.y + Math.max(20, targetBounds.height * 0.65)
+  // Anchor the drop to the stable day-summary hit area. A proportional offset
+  // moves into the quick-create control as summary copy changes its wrapping.
+  const summaryBounds = await targetDay.locator('.weekly-dispatch-day-summary').boundingBox()
+  expect(summaryBounds).not.toBeNull()
+  if (!summaryBounds) throw new Error('Nie można ustalić obszaru docelowego dnia dyspozytorni.')
+  const targetY = summaryBounds.y + summaryBounds.height / 2
 
   // Keep the native pointer sequence under test control. No locator
   // auto-scrolling/actionability checks are allowed once the drag has begun.
