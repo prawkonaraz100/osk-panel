@@ -46,7 +46,7 @@ final class PublicInquiriesMigrationCommand extends Command
             }
 
             return array_values(array_map(
-                static fn ($migration): string => (string) $migration,
+                static fn (mixed $migration): string => (string) $migration,
                 DB::table('migrations')->pluck('migration')->all(),
             ));
         };
