@@ -406,13 +406,32 @@ final class SalesLeadPrivacyService
     }
 
     /** @return array{data:list<array<string,mixed>>,total:int} */
-    public function archivedLeads(string $sessionId): array
+    public function archivedLeads(string $sessionId, ?string $search = null, int $page = 1, int $perPage = 25): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.archive');
-        $rows = DB::table('sales_leads')->where('organization_id', $organizationId)->whereNotNull('archived_at')
-            ->orderByDesc('archived_at')->orderBy('id')->limit(100)
+
+        $query = DB::table('sales_leads')->where('organization_id', $organizationId)->whereNotNull('archived_at');
+        $term = trim((string) $search);
+        if ($term !== '') {
+            $digits = preg_replace('/\\D+/', '', $term) ?? '';
+            $query->where(function (Builder $searchQuery) use ($term, $digits): void {
+                $like = '%'.$term.'%';
+                $searchQuery->where('first_name', 'ilike', $like)
+                    ->orWhere('last_name', 'ilike', $like)
+                    ->orWhere('email_display', 'ilike', $like);
+                if ($digits !== '') {
+                    $searchQuery->orWhere('phone_normalized', 'like', '%'.$digits.'%');
+                }
+            });
+        }
+
+        $total = (clone $query)->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min(max(1, $page), $lastPage);
+        $rows = $query->orderByDesc('archived_at')->orderBy('id')
+            ->offset(($page - 1) * $perPage)->limit($perPage)
             ->get(['id', 'first_name', 'last_name', 'status', 'archived_at', 'version', 'anonymized_at', 'converted_student_id']);
 
         return [
@@ -426,7 +445,10 @@ final class SalesLeadPrivacyService
                 'anonymized' => $row->anonymized_at !== null,
                 'converted_student' => $row->converted_student_id !== null,
             ])->all()),
-            'total' => DB::table('sales_leads')->where('organization_id', $organizationId)->whereNotNull('archived_at')->count(),
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+            'last_page' => $lastPage,
         ];
     }
 
