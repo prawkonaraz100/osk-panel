@@ -3913,7 +3913,7 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   await expect(instructorTuesday.getByTestId('weekly-dispatch-resource-day-summary')).toHaveText('1 jazda · 0 bez pojazdu')
   await expect(instructorThursday.getByTestId('weekly-dispatch-resource-day-summary')).toHaveText('1 jazda · 1 bez pojazdu')
   await expect(vehicleTuesday.getByTestId('weekly-dispatch-resource-day-summary')).toHaveText('1 jazda · 0 bez instruktora')
-  await expect(instructorThursday).toHaveAttribute('aria-label', /Czwartek: 1 jazda · 1 bez pojazdu/)
+  await expect(instructorThursday).toHaveAttribute('aria-label', /czw\., 17 wrz: 1 jazda · 1 bez pojazdu/)
   await expect(board.locator('[data-testid="weekly-dispatch-unassigned"]').getByRole('button', { name: /Edytuj \/ przypisz jazdę:.*Jazda tygodnia bez pojazdu/ })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
   const mobileSwitch = board.getByTestId('weekly-dispatch-mobile-switch')
