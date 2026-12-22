@@ -16,7 +16,7 @@ final class PublicInquiryIntakeApiTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
-        RateLimiter::clear(sha1(implode('|', ['127.0.0.1', null, 'api/v1/public/inquiries'])));
+        RateLimiter::clear(sha1('|127.0.0.1'));
     }
 
     public function test_public_intake_has_an_independent_default_deny_gate_and_submission_never_creates_a_lead(): void
