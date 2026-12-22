@@ -5013,6 +5013,7 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonReschedulePanel
       v-if="bulkRescheduleOpen"
       :events="events"
+      :students="students"
       :instructors="staff"
       :vehicles="vehicles"
       :locations="locations"
