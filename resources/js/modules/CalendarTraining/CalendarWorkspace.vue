@@ -401,6 +401,7 @@ const locations = ref<LocationResource[]>([])
 
 const selectedTypes = ref<CalendarEventType[]>(['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date'])
 const selectedStaff = ref<string[]>([])
+const weeklyDispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
 const selectedVehicles = ref<string[]>([])
 const selectedLocations = ref<string[]>([])
 const referencesLoaded = ref(false)
@@ -729,6 +730,11 @@ const weeklyDispatchLessons = computed(() => weeklyDispatchDays.value.flatMap(da
 const weeklyDispatchUnassigned = computed(() => weeklyDispatchDays.value
   .flatMap(day => day.items.filter(item => item.status === 'planned' && (!item.instructor_id || !item.vehicle_id))
     .map(item => ({ ...item, dispatchDate: day.key, dispatchDayLabel: day.label }))))
+const weeklyDispatchUnassignedFiltered = computed(() => weeklyDispatchUnassigned.value.filter(item => {
+  if (weeklyDispatchUnassignedFilter.value === 'instructor') return !item.instructor_id
+  if (weeklyDispatchUnassignedFilter.value === 'vehicle') return !item.vehicle_id
+  return true
+}))
 const weeklyDispatchInstructorRows = computed(() => activeStaff.value
   .filter(person => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
   .map(person => {
@@ -3588,10 +3594,15 @@ function handleError(caught: unknown): void {
               <h3 id="weekly-dispatch-queue-title">
                 Wymaga przydziału — cały tydzień
               </h3>
-              <span>{{ weeklyDispatchUnassigned.length }} jazd</span>
+              <span>{{ weeklyDispatchUnassignedFiltered.length }} z {{ weeklyDispatchUnassigned.length }} jazd</span>
             </header>
+            <div class="weekly-dispatch-queue-filters" role="group" aria-label="Filtr brakującego zasobu">
+              <button type="button" data-testid="weekly-dispatch-unassigned-filter-all" :aria-pressed="weeklyDispatchUnassignedFilter === 'all'" @click="weeklyDispatchUnassignedFilter = 'all'">Wszystkie</button>
+              <button type="button" data-testid="weekly-dispatch-unassigned-filter-instructor" :aria-pressed="weeklyDispatchUnassignedFilter === 'instructor'" @click="weeklyDispatchUnassignedFilter = 'instructor'">Brak instruktora</button>
+              <button type="button" data-testid="weekly-dispatch-unassigned-filter-vehicle" :aria-pressed="weeklyDispatchUnassignedFilter === 'vehicle'" @click="weeklyDispatchUnassignedFilter = 'vehicle'">Brak pojazdu</button>
+            </div>
             <p
-              v-if="weeklyDispatchUnassigned.length === 0"
+              v-if="weeklyDispatchUnassignedFiltered.length === 0"
               role="status"
             >
               Brak jazd wymagających przydziału w tym tygodniu.
@@ -3603,7 +3614,7 @@ function handleError(caught: unknown): void {
               Przeciągnij zaplanowaną jazdę do dnia instruktora lub pojazdu, aby przygotować przydział. Zapis nadal wymaga potwierdzenia w edytorze.
             </p>
             <article
-              v-for="item in weeklyDispatchUnassigned"
+              v-for="item in weeklyDispatchUnassignedFiltered"
               :key="'queue-' + item.source_id"
               class="dispatch-lesson dispatch-lesson-warning"
               role="group"
