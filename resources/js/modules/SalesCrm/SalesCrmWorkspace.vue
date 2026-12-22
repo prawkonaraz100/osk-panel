@@ -56,8 +56,12 @@ const bulkTaskTitle = ref('')
 const bulkTaskDue = ref('')
 const bulkTaskAssignee = ref('')
 const bulkTaskResult = ref<{ succeeded: number; failedNames: string[] } | null>(null)
+const bulkTargetStatus = ref('')
+const bulkTransitionReason = ref('')
+const bulkTransitionResult = ref<{ succeeded: number; failedNames: string[] } | null>(null)
 const selectedLeads = computed(() => leads.value.filter(lead => selectedLeadIds.value.includes(lead.id)))
 const bulkTaskEligibleCount = computed(() => selectedLeads.value.filter(lead => ['new', 'contacted', 'qualified', 'offer_sent'].includes(lead.status)).length)
+const bulkTransitionEligibleCount = computed(() => selectedLeads.value.filter(lead => bulkTargetStatus.value && (graph[lead.status] ?? []).includes(bulkTargetStatus.value)).length)
 const query = ref(''), filter = ref(''), followUpFilter = ref('all'), page = ref(1), lastPage = ref(1), total = ref(0)
 const sort = ref('created_at'), direction = ref('desc')
 const assignedMembershipId = ref('')
@@ -906,11 +910,13 @@ function toggleLeadSelection(leadId: string, checked: boolean): void {
     : selectedLeadIds.value.filter(id => id !== leadId)
   bulkResult.value = null
   bulkTaskResult.value = null
+  bulkTransitionResult.value = null
 }
 function toggleVisibleLeadSelection(checked: boolean): void {
   selectedLeadIds.value = checked ? leads.value.map(lead => lead.id) : []
   bulkResult.value = null
   bulkTaskResult.value = null
+  bulkTransitionResult.value = null
 }
 function bulkAssignSelected(): void {
   const chosen = leads.value.filter(lead => selectedLeadIds.value.includes(lead.id))
@@ -939,6 +945,35 @@ function bulkAssignSelected(): void {
       await refreshDetail(selected.value.id)
     }
     notice.value = 'Masowe przypisanie zakończone: ' + succeeded + ' zapisano, ' + failedNames.length + ' wymaga sprawdzenia.'
+  })
+}
+function bulkTransitionSelected(): void {
+  const chosen = selectedLeads.value.filter(lead => (graph[lead.status] ?? []).includes(bulkTargetStatus.value))
+  const reasonOptions = reasons[bulkTargetStatus.value] ?? []
+  if (!chosen.length || chosen.length !== selectedLeads.value.length || !can('sales_leads.transition')) return
+  if (reasonOptions.length && !reasonOptions.includes(bulkTransitionReason.value)) return
+  const targetLabel = labels[bulkTargetStatus.value] ?? bulkTargetStatus.value
+  if (!window.confirm('Zmienić etap ' + chosen.length + ' wybranych leadów na „' + targetLabel + '”? Każda zmiana zostanie zapisana osobnym audytowanym poleceniem.')) return
+  void run(async () => {
+    let succeeded = 0
+    const failedNames: string[] = []
+    for (const lead of chosen) {
+      try {
+        await api<Lead>(base + '/' + lead.id + '/transitions', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID(), 'If-Match': '"v' + lead.version + '"' },
+          body: JSON.stringify({ target_status: bulkTargetStatus.value, reason_code: reasonOptions.length ? bulkTransitionReason.value : null }),
+        })
+        succeeded++
+      } catch {
+        failedNames.push(lead.first_name + ' ' + lead.last_name)
+      }
+    }
+    selectedLeadIds.value = []
+    bulkTransitionResult.value = { succeeded, failedNames }
+    await load()
+    if (selected.value && chosen.some(lead => lead.id === selected.value?.id) && succeeded > 0) await refreshDetail(selected.value.id)
+    notice.value = 'Masowa zmiana etapu zakończona: ' + succeeded + ' zapisano, ' + failedNames.length + ' wymaga sprawdzenia.'
   })
 }
 function bulkCreateFollowUpTasks(): void {
@@ -1992,6 +2027,37 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
             >
               Przypisz wybrane leady
             </button>
+            <div
+              v-if="can('sales_leads.transition') && selectedLeadIds.length > 0"
+              class="bulk-lifecycle-transition"
+              data-testid="sales-bulk-lifecycle"
+            >
+              <h3>Zmiana etapu dla wybranych leadów</h3>
+              <label>
+                Nowy etap
+                <select v-model="bulkTargetStatus" :disabled="busy">
+                  <option value="">Wybierz etap</option>
+                  <option v-for="(label, status) in labels" :key="status" :value="status">{{ label }}</option>
+                </select>
+              </label>
+              <label v-if="(reasons[bulkTargetStatus] ?? []).length">
+                Powód zmiany
+                <select v-model="bulkTransitionReason" :disabled="busy">
+                  <option value="">Wybierz powód</option>
+                  <option v-for="reason in reasons[bulkTargetStatus]" :key="reason" :value="reason">{{ reasonLabels[reason] }}</option>
+                </select>
+              </label>
+              <p v-if="bulkTargetStatus && bulkTransitionEligibleCount !== selectedLeadIds.length" role="status">
+                Wybrany etap jest niedostępny dla {{ selectedLeadIds.length - bulkTransitionEligibleCount }} zaznaczonych leadów. Zmień zaznaczenie lub etap.
+              </p>
+              <button type="button" class="button primary" :disabled="busy || !bulkTargetStatus || !selectedLeadIds.length || bulkTransitionEligibleCount !== selectedLeadIds.length || ((reasons[bulkTargetStatus] ?? []).length > 0 && !bulkTransitionReason)" @click="bulkTransitionSelected">
+                Zmień etap wybranych
+              </button>
+              <p v-if="bulkTransitionResult" role="status" data-testid="sales-bulk-lifecycle-result">
+                Zapisano: {{ bulkTransitionResult.succeeded }} · Niepowodzenia: {{ bulkTransitionResult.failedNames.length }}
+                <span v-if="bulkTransitionResult.failedNames.length"> — {{ bulkTransitionResult.failedNames.join(', ') }}</span>
+              </p>
+            </div>
             <div
               v-if="can('sales_lead_tasks.view') && can('sales_lead_tasks.manage') && selectedLeadIds.length > 0"
               class="bulk-follow-up-task"
