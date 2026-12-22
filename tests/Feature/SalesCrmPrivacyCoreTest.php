@@ -20,6 +20,34 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         FoundationSchema::ensurePrivacyMigrated();
     }
 
+    public function test_privacy_and_consent_permissions_remain_default_deny_for_existing_memberships(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.create', ['organization']);
+        $lead = app(SalesLeadService::class)->create($actor['session_id'], [
+            'first_name' => 'Anna', 'last_name' => 'BezGrantu', 'phone' => '500333221',
+        ], (string) Str::uuid7());
+        $privacy = app(SalesLeadPrivacyService::class);
+
+        foreach ([
+            fn () => $privacy->policy($actor['session_id']),
+            fn () => $privacy->consentHistory($actor['session_id'], $lead['id']),
+            fn () => $privacy->grantMarketingConsent(
+                $actor['session_id'], $lead['id'], 'email', 'marketing-pl-2026-01', 'paper-form', (string) Str::uuid7(),
+            ),
+        ] as $operation) {
+            try {
+                $operation();
+                $this->fail('Privacy and marketing consent reads/writes must remain default-deny.');
+            } catch (ResourceDomainException $exception) {
+                $this->assertSame(403, $exception->httpStatus);
+            }
+        }
+
+        $this->assertSame(0, DB::table('sales_lead_contact_consents')->where('sales_lead_id', $lead['id'])->count());
+        $this->assertSame(0, DB::table('sales_crm_privacy_policies')->where('organization_id', $actor['organization_id'])->count());
+    }
+
     public function test_retention_is_disabled_without_an_explicit_organization_policy_and_policy_is_versioned(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
