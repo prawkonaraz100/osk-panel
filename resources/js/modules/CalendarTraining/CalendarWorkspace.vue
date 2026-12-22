@@ -1056,7 +1056,6 @@ onMounted(async () => {
   }
 
   await loadEvents()
-  await Promise.all([loadVehicleAvailability(), loadInstructorAvailability()])
 })
 
 async function loadReferences(): Promise<void> {
@@ -1229,7 +1228,7 @@ watch(() => dateKey(cursor.value), (value) => {
   dateJump.value = value
   clearBulkCompletionSelection()
 }, { immediate: true })
-watch([view, () => dateKey(cursor.value), organizationTimezone], () => {
+watch([view, () => dateKey(cursor.value), organizationTimezone, initialCalendarStateApplied], () => {
   if (initialCalendarStateApplied.value) {
     void loadVehicleAvailability()
     void loadInstructorAvailability()
