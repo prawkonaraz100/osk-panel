@@ -112,7 +112,14 @@ const policyError = ref('')
 const retentionPreview = ref<RetentionPreview | null>(null)
 const retentionPreviewError = ref('')
 const archivedLeads = ref<ArchivedLead[]>([])
+const archivedLeadsTotal = ref(0)
+const archivedLeadsPage = ref(1)
+const archivedLeadsLastPage = ref(1)
+const archivedLeadsPerPage = ref(25)
+const archivedLeadsQuery = ref('')
+const archivedLeadsLoading = ref(false)
 const archivedLeadsError = ref('')
+let archivedLeadsRequestSequence = 0
 const privacyHolds = ref<PrivacyHoldProjection>({ active: null, history: [] })
 const privacyHoldLoading = ref(false)
 const privacyHoldError = ref('')
@@ -576,14 +583,42 @@ async function loadRetentionPreview(): Promise<void> {
     retentionPreviewError.value = fail(caught)
   }
 }
-async function loadArchivedLeads(): Promise<void> {
+async function loadArchivedLeads(requestedPage = archivedLeadsPage.value): Promise<void> {
   if (!can('sales_leads.archive')) return
+  const request = ++archivedLeadsRequestSequence
+  archivedLeadsLoading.value = true
   archivedLeadsError.value = ''
+  const params = new URLSearchParams({ page: String(requestedPage), per_page: String(archivedLeadsPerPage.value) })
+  if (archivedLeadsQuery.value.trim()) params.set('q', archivedLeadsQuery.value.trim())
   try {
-    archivedLeads.value = (await api<{ data: ArchivedLead[]; total: number }>('/api/v1/sales/archived-leads')).data.data
+    const result = await api<{ data: ArchivedLead[]; total: number; page: number; per_page: number; last_page: number }>(
+      '/api/v1/sales/archived-leads?' + params.toString(),
+    )
+    if (request !== archivedLeadsRequestSequence) return
+    archivedLeads.value = result.data.data
+    archivedLeadsTotal.value = result.data.total
+    archivedLeadsPage.value = result.data.page
+    archivedLeadsLastPage.value = result.data.last_page
   } catch (caught: unknown) {
-    archivedLeadsError.value = fail(caught)
+    if (request === archivedLeadsRequestSequence) archivedLeadsError.value = fail(caught)
+  } finally {
+    if (request === archivedLeadsRequestSequence) archivedLeadsLoading.value = false
   }
+}
+function searchArchivedLeads(): void { void loadArchivedLeads(1) }
+function changeArchivedLeadsPage(page: number): void {
+  if (page < 1 || page > archivedLeadsLastPage.value || archivedLeadsLoading.value) return
+  void loadArchivedLeads(page)
+}
+function changeArchivedLeadsPageSize(value: string): void {
+  const size = Number(value)
+  if (![10, 25, 50].includes(size)) return
+  archivedLeadsPerPage.value = size
+  void loadArchivedLeads(1)
+}
+function clearArchivedLeadsSearch(): void {
+  archivedLeadsQuery.value = ''
+  void loadArchivedLeads(1)
 }
 function anonymizeEligibleLead(leadId: string, version: number): void {
   if (!window.confirm('Anonimizacja jest nieodwracalna dla danych kontaktowych leada. Dokumenty formalne i dane kursanta pozostają bez zmian. Kontynuować?')) return
@@ -1482,42 +1517,45 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           <p>
             Archiwizacja jest odwracalna. Anonimizowanych rekordów nie można przywrócić.
           </p>
-          <p
-            v-if="archivedLeadsError"
-            role="alert"
-            class="notice error"
-          >
-            {{ archivedLeadsError }}
-          </p>
-          <button
-            type="button"
-            class="button ghost"
-            :disabled="busy"
-            @click="loadArchivedLeads"
-          >
+          <form class="sales-fields" @submit.prevent="searchArchivedLeads">
+            <label>
+              Szukaj w archiwum
+              <input v-model="archivedLeadsQuery" type="search" maxlength="100" placeholder="Imię, nazwisko, telefon lub e-mail">
+            </label>
+            <label>
+              Liczba leadów w archiwum
+              <select :value="archivedLeadsPerPage" @change="changeArchivedLeadsPageSize(($event.target as HTMLSelectElement).value)">
+                <option :value="10">10</option>
+                <option :value="25">25</option>
+                <option :value="50">50</option>
+              </select>
+            </label>
+            <button type="submit" class="button primary" :disabled="archivedLeadsLoading">Szukaj</button>
+            <button type="button" class="button ghost" :disabled="archivedLeadsLoading || archivedLeadsQuery === ''" @click="clearArchivedLeadsSearch">Wyczyść wyszukiwanie</button>
+          </form>
+          <button type="button" class="button ghost" :disabled="archivedLeadsLoading || busy" @click="loadArchivedLeads(archivedLeadsPage)">
             Odśwież archiwum
           </button>
-          <p v-if="!archivedLeadsError && archivedLeads.length === 0">
-            Brak zarchiwizowanych leadów.
+          <p v-if="archivedLeadsLoading" role="status">Ładowanie archiwum leadów…</p>
+          <p v-if="archivedLeadsError" role="alert" class="notice error">{{ archivedLeadsError }}</p>
+          <p v-if="!archivedLeadsLoading && !archivedLeadsError" aria-live="polite">
+            {{ archivedLeadsTotal }} zarchiwizowanych leadów · strona {{ archivedLeadsPage }} z {{ archivedLeadsLastPage }}
           </p>
-          <ul>
-            <li
-              v-for="lead in archivedLeads"
-              :key="lead.id"
-            >
+          <p v-if="!archivedLeadsLoading && !archivedLeadsError && archivedLeads.length === 0">
+            {{ archivedLeadsQuery.trim() ? 'Brak zarchiwizowanych leadów pasujących do wyszukiwania.' : 'Brak zarchiwizowanych leadów.' }}
+          </p>
+          <ul v-if="!archivedLeadsLoading && !archivedLeadsError">
+            <li v-for="lead in archivedLeads" :key="lead.id" data-testid="archived-lead-row">
               {{ lead.first_name }} {{ lead.last_name }} · {{ formatDateTime(lead.archived_at) }}
               <span v-if="lead.anonymized"> · zanonimizowany</span>
-              <button
-                v-if="!lead.anonymized"
-                type="button"
-                class="button ghost"
-                :disabled="busy"
-                @click="restoreEligibleLead(lead.id, lead.version)"
-              >
-                Przywróć
-              </button>
+              <button v-if="!lead.anonymized" type="button" class="button ghost" :disabled="busy" @click="restoreEligibleLead(lead.id, lead.version)">Przywróć</button>
             </li>
           </ul>
+          <div class="sales-actions" v-if="archivedLeadsLastPage > 1">
+            <button type="button" class="button ghost" :disabled="archivedLeadsLoading || archivedLeadsPage <= 1" @click="changeArchivedLeadsPage(archivedLeadsPage - 1)">Poprzednia strona archiwum</button>
+            <span>Strona {{ archivedLeadsPage }} z {{ archivedLeadsLastPage }}</span>
+            <button type="button" class="button ghost" :disabled="archivedLeadsLoading || archivedLeadsPage >= archivedLeadsLastPage" @click="changeArchivedLeadsPage(archivedLeadsPage + 1)">Następna strona archiwum</button>
+          </div>
         </section>
         <button
           v-if="can('sales_lead_tasks.view')"
