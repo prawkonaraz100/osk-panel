@@ -4013,6 +4013,90 @@ test('calendar week time grid shows seven local-day timelines and prefills a sel
 })
 
 
+test('daily dispatch unassigned queue filters missing instructor and vehicle without changing lesson data', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'daily-dispatch-unassigned-filters')
+  const missingInstructor = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna kolejka bez instruktora',
+    starts_at: '2026-09-15T08:00:00+02:00',
+    ends_at: '2026-09-15T09:00:00+02:00',
+    instructor_id: null,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const missingVehicle = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna kolejka bez pojazdu',
+    starts_at: '2026-09-15T10:00:00+02:00',
+    ends_at: '2026-09-15T11:00:00+02:00',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    location_id: fixture.location.id,
+  })
+  const missingBoth = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna kolejka bez obu zasobów',
+    starts_at: '2026-09-15T12:00:00+02:00',
+    ends_at: '2026-09-15T13:00:00+02:00',
+    instructor_id: null,
+    vehicle_id: null,
+    location_id: fixture.location.id,
+  })
+  for (const lesson of [missingInstructor, missingVehicle, missingBoth]) {
+    expect(lesson).toMatchObject({ status: 'planned', version: 1 })
+  }
+  expect(missingInstructor).toMatchObject({ instructor_id: null, vehicle_id: fixture.vehicle.id })
+  expect(missingVehicle).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: null })
+  expect(missingBoth).toMatchObject({ instructor_id: null, vehicle_id: null })
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz?view=dispatch')
+  expect((await loaded).status()).toBe(200)
+  const board = page.getByTestId('calendar-dispatch-board')
+  const queue = board.locator('.dispatch-unassigned')
+  const cards = queue.getByTestId('dispatch-lesson-card')
+  const allFilter = board.getByTestId('dispatch-unassigned-filter-all')
+  const instructorFilter = board.getByTestId('dispatch-unassigned-filter-instructor')
+  const vehicleFilter = board.getByTestId('dispatch-unassigned-filter-vehicle')
+  await expect(cards).toHaveCount(3)
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(queue.getByText('3 z 3 jazd')).toBeVisible()
+
+  const requests = []
+  const mutations = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    requests.push(request.method() + ' ' + url.pathname)
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) {
+      mutations.push(request.method() + ' ' + url.pathname)
+    }
+  })
+  const requestsBeforeFiltering = requests.length
+
+  await instructorFilter.click()
+  await expect(instructorFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(2)
+  await expect(queue.getByText('2 z 3 jazd')).toBeVisible()
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez instruktora' })).toHaveCount(1)
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez obu zasobów' })).toHaveCount(1)
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez pojazdu' })).toHaveCount(0)
+
+  await vehicleFilter.click()
+  await expect(vehicleFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(2)
+  await expect(queue.getByText('2 z 3 jazd')).toBeVisible()
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez pojazdu' })).toHaveCount(1)
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez obu zasobów' })).toHaveCount(1)
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez instruktora' })).toHaveCount(0)
+
+  await allFilter.click()
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(3)
+  await expect(queue.getByText('3 z 3 jazd')).toBeVisible()
+  expect(requests).toHaveLength(requestsBeforeFiltering)
+  expect(mutations).toEqual([])
+})
+
 test('calendar unassigned lesson queue exposes missing vehicle and saves assignment only after explicit confirmation', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'unassigned-lesson-queue')
