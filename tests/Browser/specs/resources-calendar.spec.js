@@ -286,14 +286,32 @@ async function dragLessonToTarget(source, targetDay) {
     }) ?? candidates[0]
   })
 
-  // Playwright's native dragTo drives Chromium's HTML drag lifecycle (including
-  // dragstart, dragover and drop). Source and target points avoid nested
-  // controls, preserving the intended native drag semantics.
-  await source.dragTo(targetDay, {
-    sourcePosition,
-    targetPosition,
-    steps: 10,
-  })
+  // The queue and resource lanes are separated by a page-sized vertical
+  // scroll. Locator.dragTo scrolls the target after mouse-down; Chromium can
+  // then lose the native HTML drag session while the document is being
+  // auto-scrolled, so the pointer-up no longer lands on the drop zone. Start
+  // the native drag at the source, scroll the page while the drag is active,
+  // then calculate the target's *post-scroll* viewport coordinates explicitly.
+  const sourceX = sourceBounds.x + sourcePosition.x
+  const sourceY = sourceBounds.y + sourcePosition.y
+  await page.mouse.move(sourceX, sourceY)
+  await page.mouse.down()
+  await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: 'instant',
+  }))
+  const visibleTargetBounds = await targetDay.boundingBox()
+  expect(visibleTargetBounds).not.toBeNull()
+  if (!visibleTargetBounds) {
+    await page.mouse.up()
+    throw new Error('Nie można ustalić położenia celu po przewinięciu aktywnego przeciągania.')
+  }
+  const dropX = visibleTargetBounds.x + targetPosition.x
+  const dropY = visibleTargetBounds.y + targetPosition.y
+  await page.mouse.move(dropX, dropY, { steps: 10 })
+  await page.mouse.up()
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
