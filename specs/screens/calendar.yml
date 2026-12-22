@@ -1155,6 +1155,16 @@ accessibility:
     drag_and_drop:
       optional_pointer_convenience: true
       keyboard_equivalent: explicit_edit_or_assign_action
+    resource_order:
+      independent_controls: [instructors, vehicles]
+      modes:
+        default: preserve_existing_resource_order
+        least_loaded: ascending_daily_planned_lesson_minutes_then_lesson_count_then_polish_name
+        most_loaded: descending_daily_planned_lesson_minutes_then_lesson_count_then_polish_name
+      source: existing_filtered_daily_dispatch_resource_rows
+      preserve: [selected_day, resource_filters, lesson_order_within_lane, unassigned_queue, mobile_resource_focus, drag_assignment, explicit_editor_save]
+      side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
+      accessibility: [native_labelled_select, keyboard_operation, visible_focus]
     bulk_completion:
       selection: 2_to_20_planned_practical_lessons_from_the_selected_organization_local_day
       server_invariant: every_lesson_start_must_resolve_to_the_same_organization_local_civil_date_using_organizations_iana_timezone
@@ -1614,6 +1624,21 @@ weekly_dispatch_resource_workload_sort:
   source: existing_filtered_weekly_dispatch_resource_rows
   workload: existing_weekly_planned_lesson_projection
   preserve: [resource_filters, selected_week, lesson_order_within_day, unassigned_queue, drag_assignment, explicit_editor_save]
+  side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
+  accessibility: [native_labelled_select, keyboard_operation, visible_focus]
+  constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
+
+
+daily_dispatch_resource_workload_sort:
+  visibility: dispatch_board
+  independent_controls: [instructors, vehicles]
+  modes:
+    default: preserve_existing_resource_order
+    least_loaded: ascending_daily_planned_lesson_minutes_then_lesson_count_then_polish_name
+    most_loaded: descending_daily_planned_lesson_minutes_then_lesson_count_then_polish_name
+  source: existing_filtered_daily_dispatch_resource_rows
+  workload: selected_organization_local_day_planned_lesson_projection
+  preserve: [selected_day, resource_filters, lesson_order_within_lane, unassigned_queue, mobile_resource_focus, drag_assignment, explicit_editor_save]
   side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
   accessibility: [native_labelled_select, keyboard_operation, visible_focus]
   constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
