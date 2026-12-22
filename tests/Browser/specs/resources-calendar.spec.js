@@ -291,28 +291,32 @@ async function dragLessonToTarget(source, targetDay, options = {}) {
   // the preparation above; scrolling their target during an active native
   // drag can cancel Chromium's drag session and turn the gesture into text
   // selection. Keep the viewport stable for that layout.
+  if (options.scrollTargetDuringDrag === false) {
+    const viewportHeight = await page.evaluate(() => window.innerHeight)
+    const sourceVisible = sourceBounds.y >= 0 && sourceBounds.y + sourceBounds.height <= viewportHeight
+    const targetVisible = targetBounds.y >= 0 && targetBounds.y + targetBounds.height <= viewportHeight
+    if (!sourceVisible || !targetVisible) {
+      throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
+    }
+
+    // Playwright's native dragTo performs the full HTML drag gesture (including
+    // the browser drag threshold and drag lifecycle) without an intermediate
+    // scroll that can cancel Chromium's active drag session.
+    await source.dragTo(targetDay, { sourcePosition, targetPosition })
+    return
+  }
+
   const sourceX = sourceBounds.x + sourcePosition.x
   const sourceY = sourceBounds.y + sourcePosition.y
   await page.mouse.move(sourceX, sourceY)
   await page.mouse.down()
   await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
-  let visibleTargetBounds = targetBounds
-  if (options.scrollTargetDuringDrag !== false) {
-    await targetDay.evaluate(element => element.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: 'instant',
-    }))
-    visibleTargetBounds = await targetDay.boundingBox()
-  } else {
-    const viewportHeight = await page.evaluate(() => window.innerHeight)
-    const sourceVisible = sourceBounds.y >= 0 && sourceBounds.y + sourceBounds.height <= viewportHeight
-    const targetVisible = targetBounds.y >= 0 && targetBounds.y + targetBounds.height <= viewportHeight
-    if (!sourceVisible || !targetVisible) {
-      await page.mouse.up()
-      throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
-    }
-  }
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: 'instant',
+  }))
+  const visibleTargetBounds = await targetDay.boundingBox()
   expect(visibleTargetBounds).not.toBeNull()
   if (!visibleTargetBounds) {
     await page.mouse.up()
@@ -4009,6 +4013,66 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({ version: before.version, vehicle_id: null })
   expect(providerCalls).toEqual([])
+})
+
+test('weekly dispatch sorts instructor and vehicle lanes independently by actual planned workload', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-workload-sorting')
+  const secondInstructor = await createInstructor(page, fixture.location, 'weekly-dispatch-second-instructor')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+  const secondCourse = await createStudentCourse(page, secondInstructor, 'MniejObciazona')
+  const firstResourceFixture = { ...fixture }
+  const secondResourceFixture = { ...fixture, instructor: secondInstructor, vehicle: secondVehicle, ...secondCourse }
+
+  // Creating the second student navigates away from the calendar; return before using its event editor.
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarLoaded).status()).toBe(200)
+
+  await createLesson(page, firstResourceFixture, 'Obciążenie instruktor A i pojazd A 1', '08:00')
+  await createLesson(page, firstResourceFixture, 'Obciążenie instruktor A i pojazd A 2', '10:00')
+  await createLesson(page, secondResourceFixture, 'Obciążenie instruktor B i pojazd B', '12:00')
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const instructorRows = board.locator('#weekly-instructors-group > .weekly-dispatch-resource')
+  const vehicleRows = board.locator('#weekly-vehicles-group > .weekly-dispatch-resource')
+  await expect(instructorRows).toHaveCount(2)
+  await expect(vehicleRows).toHaveCount(2)
+
+  const instructorIds = async () => instructorRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
+  const vehicleIds = async () => vehicleRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
+  const defaultInstructorOrder = await instructorIds()
+  const defaultVehicleOrder = await vehicleIds()
+  expect(defaultInstructorOrder).toHaveLength(2)
+  expect(defaultVehicleOrder).toHaveLength(2)
+
+  const mutations = []
+  page.on('request', request => {
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
+      && /\/api\/v1\/(calendar\/driving-lessons|training-sessions)/.test(new URL(request.url()).pathname)) {
+      mutations.push(request.method() + ' ' + new URL(request.url()).pathname)
+    }
+  })
+
+  await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('least-loaded')
+  expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
+
+  await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('most-loaded')
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
+
+  await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('most-loaded')
+  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
+  await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('default')
+  await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('default')
+  expect(await instructorIds()).toEqual(defaultInstructorOrder)
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
+  await expect(board.locator('.weekly-dispatch-lesson')).toHaveCount(6)
+  expect(mutations).toEqual([])
 })
 
 test('weekly dispatch drag-reschedules planned lessons through explicit versioned editor saves', async ({ page }) => {

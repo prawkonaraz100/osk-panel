@@ -998,3 +998,14 @@ changed_scope:
     authority: presentation-only filter; no lesson mutation or automatic assignment
     acceptance_test: Chromium verifies each filter, empty state, restored queue, and unchanged lesson version/resource data
     status: IMPLEMENTED
+
+
+  - evidence: docs/541-calendar-weekly-dispatch-workload-sorting.md + specs/screens/calendar.yml#weekly_dispatch_resource_workload_sort + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can independently order weekly dispatch instructor and vehicle lanes by ascending or descending actual planned lesson workload to identify underused or heavily loaded resources
+    domain_data: existing filtered weekly dispatch resource rows and their planned lesson minute/count summaries; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events only; sorting performs no additional request
+    permission: existing calendar.view and resource visibility scopes; no new grants
+    ui: separate labelled keyboard-operable controls for instructors and vehicles; default preserves source order; workload sorting uses weekly planned lesson minutes, lesson count and Polish-name tie-break; day lesson order and unassigned queue remain unchanged
+    authority: presentation-only ordering; no assignment, reservation, resource claim or lesson mutation
+    acceptance_test: resources-calendar.spec.js creates two instructors and vehicles with unequal workloads, verifies default order, independent least/most-loaded ordering and restoration without changing the displayed lessons
+    status: IMPLEMENTED
