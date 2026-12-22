@@ -13,8 +13,13 @@ final class PublicInquiryController
 {
     public function __construct(private readonly PublicInquiryService $inquiries) {}
 
-    public function submit(Request $request, string $publicToken): JsonResponse
+    public function submit(Request $request): JsonResponse
     {
+        $publicToken = trim((string) $request->header('X-Public-Inquiry-Token'));
+        if (! preg_match('/^[A-Za-z0-9]{48}$/', $publicToken)) {
+            throw ValidationException::withMessages(['X-Public-Inquiry-Token' => ['Wymagany jest prawidłowy token formularza.']]);
+        }
+
         $validator = Validator::make($request->all(), [
             'first_name' => ['required', 'string', 'min:1', 'max:80', 'not_regex:/^\\s*$/u'],
             'last_name' => ['required', 'string', 'min:1', 'max:80', 'not_regex:/^\\s*$/u'],

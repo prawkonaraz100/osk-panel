@@ -24,8 +24,9 @@ final class PublicInquiryIntakeApiTest extends TestCase
         $this->withSession(['auth_session_id' => $actor['session_id']])
             ->getJson($url)->assertOk()->assertJsonPath('enabled', false)->assertJsonPath('token_configured', false);
 
-        $this->postJson('/api/v1/public/inquiries/'.Str::random(48), $this->payload(), [
+        $this->postJson('/api/v1/public/inquiries', $this->payload(), [
             'Idempotency-Key' => (string) Str::uuid7(),
+            'X-Public-Inquiry-Token' => Str::random(48),
         ])->assertNotFound();
 
         $enabled = $this->withSession(['auth_session_id' => $actor['session_id']])
@@ -41,18 +42,20 @@ final class PublicInquiryIntakeApiTest extends TestCase
         ]);
 
         $key = (string) Str::uuid7();
-        $first = $this->postJson('/api/v1/public/inquiries/'.$enabled['public_token'], $this->payload(), [
+        $headers = [
             'Idempotency-Key' => $key,
-        ])->assertStatus(202)->assertJsonPath('data.status', 'pending')->json('data');
-        $this->assertSame($first['id'], $this->postJson('/api/v1/public/inquiries/'.$enabled['public_token'], $this->payload(), [
-            'Idempotency-Key' => $key,
-        ])->assertStatus(202)->json('data.id'));
+            'X-Public-Inquiry-Token' => $enabled['public_token'],
+        ];
+        $first = $this->postJson('/api/v1/public/inquiries', $this->payload(), $headers)
+            ->assertStatus(202)->assertJsonPath('data.status', 'pending')->json('data');
+        $this->assertSame($first['id'], $this->postJson('/api/v1/public/inquiries', $this->payload(), $headers)
+            ->assertStatus(202)->json('data.id'));
 
-        $this->postJson('/api/v1/public/inquiries/'.$enabled['public_token'], $this->payload(['message' => 'Zmieniona treść']), [
-            'Idempotency-Key' => $key,
-        ])->assertStatus(409);
-        $this->postJson('/api/v1/public/inquiries/'.$enabled['public_token'], $this->payload(['consent' => false]), [
+        $this->postJson('/api/v1/public/inquiries', $this->payload(['message' => 'Zmieniona treść']), $headers)
+            ->assertStatus(409);
+        $this->postJson('/api/v1/public/inquiries', $this->payload(['consent' => false]), [
             'Idempotency-Key' => (string) Str::uuid7(),
+            'X-Public-Inquiry-Token' => $enabled['public_token'],
         ])->assertStatus(422);
 
         $this->assertSame(1, DB::table('public_inquiries')->where('organization_id', $actor['organization_id'])->count());
@@ -68,8 +71,9 @@ final class PublicInquiryIntakeApiTest extends TestCase
         $disabled = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->putJson($url, ['enabled' => false])->assertOk()->json();
         $this->assertFalse($disabled['enabled']);
-        $this->postJson('/api/v1/public/inquiries/'.$enabled['public_token'], $this->payload(), [
+        $this->postJson('/api/v1/public/inquiries', $this->payload(), [
             'Idempotency-Key' => (string) Str::uuid7(),
+            'X-Public-Inquiry-Token' => $enabled['public_token'],
         ])->assertNotFound();
     }
 
@@ -80,8 +84,9 @@ final class PublicInquiryIntakeApiTest extends TestCase
         $settingsUrl = '/api/v1/organization/settings/public-inquiries';
         $settings = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->putJson($settingsUrl, ['enabled' => true])->assertOk()->json();
-        $submission = $this->postJson('/api/v1/public/inquiries/'.$settings['public_token'], $this->payload(), [
+        $submission = $this->postJson('/api/v1/public/inquiries', $this->payload(), [
             'Idempotency-Key' => (string) Str::uuid7(),
+            'X-Public-Inquiry-Token' => $settings['public_token'],
         ])->assertStatus(202)->json('data');
 
         $url = '/api/v1/public-inquiries/'.$submission['id'].'/approve';
@@ -105,8 +110,9 @@ final class PublicInquiryIntakeApiTest extends TestCase
         $actor = FoundationSchema::actor();
         $settings = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->putJson('/api/v1/organization/settings/public-inquiries', ['enabled' => true])->assertOk()->json();
-        $submission = $this->postJson('/api/v1/public/inquiries/'.$settings['public_token'], $this->payload(), [
+        $submission = $this->postJson('/api/v1/public/inquiries', $this->payload(), [
             'Idempotency-Key' => (string) Str::uuid7(),
+            'X-Public-Inquiry-Token' => $settings['public_token'],
         ])->assertStatus(202)->json('data');
 
         $other = FoundationSchema::actor();

@@ -1,5 +1,5 @@
 paths:
-  /public/inquiries/{publicToken}:
+  /public/inquiries:
     post:
       tags: [SalesCRM]
       operationId: publicInquirySubmit
@@ -7,12 +7,16 @@ paths:
       x-runtime-status: implemented
       security: []
       x-permission: public_inquiry_token_and_organization_gate
-      description: Public OSK intake. The opaque token is SHA-256 hashed at rest; the organization gate defaults disabled. Submission creates only a pending public inquiry, never a sales lead or student. Rate limited and idempotent.
+      description: Public OSK intake. The opaque token is sent in an API header and SHA-256 hashed at rest; the organization gate defaults disabled. Submission creates only a pending public inquiry, never a sales lead or student. Rate limited and idempotent.
       parameters:
-        - name: publicToken
-          in: path
+        - name: X-Public-Inquiry-Token
+          in: header
           required: true
-          schema: { type: string, minLength: 48, maxLength: 48, pattern: '^[A-Za-z0-9]{48}$' }
+          schema:
+            type: string
+            minLength: 48
+            maxLength: 48
+            pattern: '^[A-Za-z0-9]{48}$'
         - name: Idempotency-Key
           in: header
           required: true

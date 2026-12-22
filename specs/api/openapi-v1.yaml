@@ -51,7 +51,7 @@ tags:
   - { name: Audit }
 
 paths:
-  /public/inquiries/{publicToken}: { $ref: './paths/public-inquiries.yaml#/paths/~1public~1inquiries~1{publicToken}' }
+  /public/inquiries: { $ref: './paths/public-inquiries.yaml#/paths/~1public~1inquiries' }
   /organization/settings/public-inquiries: { $ref: './paths/public-inquiries.yaml#/paths/~1organization~1settings~1public-inquiries' }
   /public-inquiries: { $ref: './paths/public-inquiries.yaml#/paths/~1public-inquiries' }
   /public-inquiries/{inquiryId}/approve: { $ref: './paths/public-inquiries.yaml#/paths/~1public-inquiries~1{inquiryId}~1approve' }

@@ -459,7 +459,7 @@ operations:
     - { id: notifications.mark_read, method: POST, path: '/notifications/{notificationId}/read' }
 
   sales_crm:
-    - { id: public_inquiries.submit, method: POST, path: '/public/inquiries/{publicToken}' }
+    - { id: public_inquiries.submit, method: POST, path: /public/inquiries }
     - { id: public_inquiries.settings.get, method: GET, path: /organization/settings/public-inquiries }
     - { id: public_inquiries.settings.update, method: PUT, path: /organization/settings/public-inquiries }
     - { id: public_inquiries.queue.list, method: GET, path: /public-inquiries }

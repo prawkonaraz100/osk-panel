@@ -23,6 +23,10 @@ watch([firstName, lastName, phone, email, message, consent], () => {
 async function submit(): Promise<void> {
   if (busy.value) return
   error.value = ''
+  if (!/^[A-Za-z0-9]{48}$/.test(props.publicToken)) {
+    error.value = 'Ten link formularza jest nieprawidłowy lub niekompletny.'
+    return
+  }
   if (!phone.value.trim() && !email.value.trim()) {
     error.value = 'Podaj numer telefonu lub adres e-mail.'
     return
@@ -36,10 +40,13 @@ async function submit(): Promise<void> {
   if (!idempotencyKey.value) idempotencyKey.value = crypto.randomUUID()
   try {
     const response = await api<{ data: { id: string; status: string } }>(
-      '/api/v1/public/inquiries/' + encodeURIComponent(props.publicToken),
+      '/api/v1/public/inquiries',
       {
         method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey.value },
+        headers: {
+          'Idempotency-Key': idempotencyKey.value,
+          'X-Public-Inquiry-Token': props.publicToken,
+        },
         body: JSON.stringify({
           first_name: firstName.value.trim(),
           last_name: lastName.value.trim(),

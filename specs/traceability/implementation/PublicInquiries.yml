@@ -5,7 +5,7 @@ changed_scope:
   - evidence: specs/database/public-inquiries.yml + specs/api/paths/public-inquiries.yaml + docs/535-public-inquiry-intake.md
     requirement: public OSK submissions enter a separate disabled-by-default tenant queue and remain pending until an explicitly authorized office review; submission never creates a lead or student
     domain_data: public_inquiry_access + public_inquiries + public_inquiry_events
-    api_use_case: POST /public/inquiries/{publicToken} + GET/PUT /organization/settings/public-inquiries + GET /public-inquiries
+    api_use_case: POST /public/inquiries with X-Public-Inquiry-Token header + GET/PUT /organization/settings/public-inquiries + GET /public-inquiries
     permission: organization.settings.manage with active organization membership and organization scope; absent grant denies
     ui: PublicInquiryForm.vue at /zapytanie/{token}; PublicInquiryQueueWorkspace.vue at /zapytania; form and queue remain default-disabled/permission-gated
     acceptance_test: Tests\Feature\PublicInquiryIntakeApiTest::test_public_intake_has_an_independent_default_deny_gate_and_submission_never_creates_a_lead + tests/Browser/specs/public-inquiries.spec.js

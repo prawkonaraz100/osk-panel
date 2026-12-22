@@ -81,8 +81,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
 
-    Route::post('/public/inquiries/{publicToken}', [PublicInquiryController::class, 'submit'])
-        ->where('publicToken', '[A-Za-z0-9]{48}')->middleware('throttle:5,1');
+    Route::post('/public/inquiries', [PublicInquiryController::class, 'submit'])->middleware('throttle:5,1');;
     Route::get('/organization/settings/public-inquiries', [PublicInquiryController::class, 'settings']);
     Route::put('/organization/settings/public-inquiries', [PublicInquiryController::class, 'updateSettings']);
     Route::get('/public-inquiries', [PublicInquiryController::class, 'index']);
@@ -392,7 +391,7 @@ Route::view('/reset-password', 'app');
 Route::view('/', 'app');
 Route::view('/sprzedaz', 'app');
 Route::view('/zapytania', 'app');
-Route::view('/zapytanie/{publicToken}', 'app')->where('publicToken', '[A-Za-z0-9]{48}');
+Route::view('/zapytanie', 'app');
 Route::view('/kursanci', 'app');
 Route::view('/kursanci/{studentId}', 'app');
 Route::view('/lokalizacje', 'app');

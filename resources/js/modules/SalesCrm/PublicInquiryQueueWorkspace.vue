@@ -78,7 +78,7 @@ async function saveGate(enabled: boolean, rotateToken = false): Promise<void> {
     })
     settings.value = { enabled: response.data.enabled, token_configured: response.data.token_configured }
     if (response.data.public_token) {
-      newPublicUrl.value = window.location.origin + '/zapytanie/' + response.data.public_token
+      newPublicUrl.value = window.location.origin + '/zapytanie#' + response.data.public_token
     }
     notice.value = enabled ? 'Publiczny formularz został włączony dla tego OSK.' : 'Publiczny formularz został wyłączony.'
   } catch (cause) {

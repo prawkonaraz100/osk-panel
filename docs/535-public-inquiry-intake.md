@@ -7,7 +7,7 @@ The public form creates a row in the independent \`public_inquiries\` queue only
 ## Independent feature gate
 
 - \`public_inquiry_access.enabled\` defaults to \`false\`.
-- The public URL uses a 48-character random token; only its SHA-256 hash is stored.
+- The public URL carries a 48-character random token in its URL fragment (never sent to the web server); the form sends it in an API header and only its SHA-256 hash is stored.
 - The owner or an administrator with the explicit \`organization.settings.manage\` permission can enable/disable the gate and rotate the token.
 - The token is returned only when first generated or explicitly rotated. GET never returns it.
 - Disabling public intake does not change \`organization_feature_access.sales_crm\`.
@@ -15,7 +15,7 @@ The public form creates a row in the independent \`public_inquiries\` queue only
 
 ## User interfaces
 
-- `/zapytanie/{token}` is the public form. It collects first name, last name, phone or e-mail, optional message, and explicit contact consent. It confirms that submission is not course enrolment.
+- `/zapytanie#token` is the public form. It collects first name, last name, phone or e-mail, optional message, and explicit contact consent. It confirms that submission is not course enrolment.
 - `/zapytania` is the office workspace for the independent gate, one-time token display/rotation, and pending queue review. It is not gated by Sales CRM; accepting a request remains gated by Sales CRM.
 
 ## Public submission

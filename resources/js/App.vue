@@ -23,8 +23,9 @@ import PublicInquiryForm from './modules/SalesCrm/PublicInquiryForm.vue'
 import PublicInquiryQueueWorkspace from './modules/SalesCrm/PublicInquiryQueueWorkspace.vue'
 
 const isSalesRoute = window.location.pathname === '/sprzedaz'
-const publicInquiryToken = window.location.pathname.match(/^\/zapytanie\/([A-Za-z0-9]{48})$/)?.[1] ?? null
-const isPublicInquiryFormRoute = publicInquiryToken !== null
+const publicInquiryHash = window.location.hash.slice(1)
+const publicInquiryToken = /^[A-Za-z0-9]{48}$/.test(publicInquiryHash) ? publicInquiryHash : ''
+const isPublicInquiryFormRoute = window.location.pathname === '/zapytanie'
 const isPublicInquiryQueueRoute = window.location.pathname === '/zapytania'
 const isAuthRoute = ['/login', '/forgot-password', '/reset-password'].includes(window.location.pathname)
 const isRegistrationRoute = window.location.pathname === '/register'
