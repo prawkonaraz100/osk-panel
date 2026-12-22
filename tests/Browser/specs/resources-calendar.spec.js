@@ -4691,8 +4691,8 @@ test('daily dispatch resource lanes quick-create lessons with the first free OSK
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
-  await createLesson(page, fixture, 'Jazda zajmująca zasoby dziennej dyspozytorni', '08:00')
-  await page.getByTestId('calendar-dispatch-view-button').click()
+  const occupiedLesson = await createLesson(page, fixture, 'Jazda zajmująca zasoby dziennej dyspozytorni', '08:00', fixture.studentId, false)
+  await expect(board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + occupiedLesson.id + '"]')).toHaveCount(2)
   await expect(instructorQuickCreate).toContainText('09:00')
   await instructorQuickCreate.click()
   dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
