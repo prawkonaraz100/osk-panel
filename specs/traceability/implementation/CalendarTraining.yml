@@ -1052,3 +1052,9 @@ changed_scope:
     authority: presentation-only filtering; no assignment, reservation, resource claim or lesson mutation; existing editor remains explicit and versioned
     acceptance_test: resources-calendar.spec.js creates a formal practical lesson without a vehicle, asserts that an instructor-null create is rejected with HTTP 422 by existing validation, verifies all/instructor-empty/vehicle filters, counts, reset and no API requests or writes during filtering
     status: IMPLEMENTED
+
+  - evidence: docs/550-calendar-daily-dispatch-quick-create.md + specs/screens/calendar.yml#daily_dispatch_resource_quick_create + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can open the existing explicit lesson form directly from a daily instructor or vehicle lane, prefilled with the selected OSK-local date, resource and first locally free 60-minute start time
+    domain_data: existing authorized daily calendar projection and resource-specific occupied intervals; no new persistence
+    safety: local suggestion only, not a reservation or conflict guarantee; existing server preflight, tenant authorization, If-Match and explicit save remain authoritative
+    acceptance_test: Chromium verifies empty daily lanes suggest 08:00, occupied resources suggest the next free 09:00 slot, instructor/vehicle prefill is correct, cancel creates no POST, and existing daily/weekly dispatch and resource conflict tests remain active
