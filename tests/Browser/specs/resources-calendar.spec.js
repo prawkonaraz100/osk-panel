@@ -229,61 +229,50 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
-  // Resolve both endpoints before pressing the mouse. locator.dragTo() performs
-  // a second target actionability/scroll check after mouse-down; when the
-  // weekly board is near a viewport boundary Chromium can scroll the target
-  // during the native drag, cancelling the HTML drag session before drop.
+  // Keep both endpoints in view before starting the native drag. Centering the
+  // target after scrolling the source can move the source card outside the
+  // viewport; a subsequent mouse-down then selects page text instead of
+  // initiating Chromium's HTML drag operation.
   await source.scrollIntoViewIfNeeded()
-  // CSS scroll-behavior:smooth can leave scrollIntoView in flight while
-  // Playwright reads geometry. Force an instant target scroll, then wait for
-  // layout/paint to settle before calculating either endpoint.
   await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'center',
+    block: 'nearest',
     inline: 'nearest',
     behavior: 'instant',
   }))
+  await source.scrollIntoViewIfNeeded()
   await page.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
+
   const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
-  // Start from the center of the draggable card. Its top-left padding can
-  // overlap text selection in the instructor planner and fail to initiate the
-  // browser's native drag operation.
-  const sourceX = sourceBounds.x + sourceBounds.width / 2
-  const sourceY = sourceBounds.y + sourceBounds.height / 2
-  // Drop at the center of a direct interactive target (such as a timeline
-  // slot); for container targets, prefer a safe non-interactive child point.
-  const targetPoint = await targetDay.evaluate(element => {
+  const targetPosition = await targetDay.evaluate(element => {
     const bounds = element.getBoundingClientRect()
-    const x = bounds.x + bounds.width / 2
+    const x = bounds.width / 2
     if (element.matches('button, a, input, select, textarea')) {
-      return { x, y: bounds.y + bounds.height / 2 }
+      return { x, y: bounds.height / 2 }
     }
     const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
-      .map(ratio => ({ x, y: bounds.y + bounds.height * ratio }))
+      .map(ratio => ({ x, y: bounds.height * ratio }))
     return candidates.find(candidate => {
-      const hit = document.elementFromPoint(candidate.x, candidate.y)
+      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
       return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
     }) ?? candidates[0]
   })
-  const targetX = targetPoint.x
-  const targetY = targetPoint.y
 
-  // Keep the native pointer sequence under test control. No locator
-  // auto-scrolling/actionability checks are allowed once the drag has begun.
-  await page.mouse.move(sourceX, sourceY)
-  await page.mouse.down()
-  try {
-    await page.mouse.move(sourceX + 10, sourceY + 10, { steps: 2 })
-    await page.mouse.move(targetX, targetY, { steps: 10 })
-  } finally {
-    await page.mouse.up()
-  }
+  // Playwright's native dragTo drives Chromium's HTML drag lifecycle (including
+  // dragstart, dragover and drop) instead of manually approximating it with a
+  // mouse selection sequence. Both endpoints are already visible, so the
+  // action does not need to scroll during the drag.
+  await source.dragTo(targetDay, {
+    sourcePosition: { x: sourceBounds.width / 2, y: sourceBounds.height / 2 },
+    targetPosition,
+    steps: 10,
+  })
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
