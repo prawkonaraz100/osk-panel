@@ -81,7 +81,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
 
-    Route::post('/public/inquiries', [PublicInquiryController::class, 'submit'])->middleware('throttle:5,1');;
+    Route::post('/public/inquiries', [PublicInquiryController::class, 'submit'])->middleware('throttle:5,1');
     Route::get('/organization/settings/public-inquiries', [PublicInquiryController::class, 'settings']);
     Route::put('/organization/settings/public-inquiries', [PublicInquiryController::class, 'updateSettings']);
     Route::get('/public-inquiries', [PublicInquiryController::class, 'index']);
