@@ -1665,6 +1665,18 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   event.dataTransfer.setData('text/plain', item.source_id)
 }
 
+// The active in-app drag state is authoritative. Chromium can expose stale
+// DataTransfer text from a preceding native drag during consecutive drops;
+// preferring it can open the editor for a different lesson than the dragged card.
+function consumeDraggedLessonId(event: DragEvent): string | null {
+  const id = draggedLessonSourceId.value
+    || event.dataTransfer?.getData('application/x-osk-training-session')
+    || event.dataTransfer?.getData('text/plain')
+    || null
+  draggedLessonSourceId.value = null
+  return id
+}
+
 function allowLessonDrop(event: DragEvent): void {
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
@@ -1672,10 +1684,7 @@ function allowLessonDrop(event: DragEvent): void {
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
   event.preventDefault()
-  const id = event.dataTransfer?.getData('application/x-osk-training-session')
-    || event.dataTransfer?.getData('text/plain')
-    || draggedLessonSourceId.value
-  draggedLessonSourceId.value = null
+  const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
   openLessonEditor(item, { date, instructorId, time: formatTime(item.starts_at) })
@@ -1683,10 +1692,7 @@ function dropLesson(event: DragEvent, date: string, instructorId: string): void 
 
 function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): void {
   event.preventDefault()
-  const id = event.dataTransfer?.getData('application/x-osk-training-session')
-    || event.dataTransfer?.getData('text/plain')
-    || draggedLessonSourceId.value
-  draggedLessonSourceId.value = null
+  const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
   openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
@@ -1704,10 +1710,7 @@ function dropVehicleLessonAtPosition(event: DragEvent, vehicleId: string): void 
 
 function dropWeekTimelineLesson(event: DragEvent, date: string, time: string): void {
   event.preventDefault()
-  const id = event.dataTransfer?.getData('application/x-osk-training-session')
-    || event.dataTransfer?.getData('text/plain')
-    || draggedLessonSourceId.value
-  draggedLessonSourceId.value = null
+  const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned' || !buildDateTime(date, time)) return
   openLessonEditor(item, { date, time })
