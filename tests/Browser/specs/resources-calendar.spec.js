@@ -228,61 +228,20 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 }
 
 async function dragLessonToDay(source, targetDay) {
-  const page = source.page()
-  // Resolve both endpoints before pressing the mouse. locator.dragTo() performs
-  // a second target actionability/scroll check after mouse-down; when the
-  // weekly board is near a viewport boundary Chromium can scroll the target
-  // during the native drag, cancelling the HTML drag session before drop.
-  await source.scrollIntoViewIfNeeded()
-  // CSS scroll-behavior:smooth can leave scrollIntoView in flight while
-  // Playwright reads geometry. Force an instant target scroll, then wait for
-  // layout/paint to settle before calculating either endpoint.
-  await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'center',
-    inline: 'nearest',
-    behavior: 'instant',
-  }))
-  await page.evaluate(() => new Promise(resolve => {
-    requestAnimationFrame(() => requestAnimationFrame(resolve))
-  }))
+  // Let Playwright perform the browser-native HTML drag sequence. It keeps
+  // source/target actionability and scrolling coordinated instead of using
+  // stale mouse coordinates after independently scrolling the target lane.
   const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
-  // Start from the center of the draggable card. Its top-left padding can
-  // overlap text selection in the instructor planner and fail to initiate the
-  // browser's native drag operation.
-  const sourceX = sourceBounds.x + sourceBounds.width / 2
-  const sourceY = sourceBounds.y + sourceBounds.height / 2
-  // Drop inside the day lane, preferring a point that is not an interactive
-  // child (for example, the quick-create button). The lane itself owns the
-  // native drop handler in both classic and weekly dispatch views.
-  const targetPoint = await targetDay.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    const x = bounds.x + bounds.width / 2
-    const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
-      .map(ratio => ({ x, y: bounds.y + bounds.height * ratio }))
-    const point = candidates.find(candidate => {
-      const hit = document.elementFromPoint(candidate.x, candidate.y)
-      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
-    }) ?? candidates[0]
-    return point
+  await source.dragTo(targetDay, {
+    sourcePosition: { x: sourceBounds.width / 2, y: sourceBounds.height / 2 },
+    targetPosition: { x: targetBounds.width / 2, y: targetBounds.height / 2 },
+    steps: 10,
   })
-  const targetX = targetPoint.x
-  const targetY = targetPoint.y
-
-  // Keep the native pointer sequence under test control. No locator
-  // auto-scrolling/actionability checks are allowed once the drag has begun.
-  await page.mouse.move(sourceX, sourceY)
-  await page.mouse.down()
-  try {
-    await page.mouse.move(sourceX + 10, sourceY + 10, { steps: 2 })
-    await page.mouse.move(targetX, targetY, { steps: 10 })
-  } finally {
-    await page.mouse.up()
-  }
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
