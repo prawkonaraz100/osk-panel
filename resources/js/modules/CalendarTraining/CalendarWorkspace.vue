@@ -404,6 +404,8 @@ const selectedStaff = ref<string[]>([])
 const weeklyDispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
 const weeklyDispatchInstructorSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
 const weeklyDispatchVehicleSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
+const dispatchInstructorSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
+const dispatchVehicleSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
 const selectedVehicles = ref<string[]>([])
 const selectedLocations = ref<string[]>([])
 const referencesLoaded = ref(false)
@@ -822,18 +824,41 @@ const dispatchSummary = computed(() => ({
   missingVehicle: dispatchPlannedLessons.value.filter((item) => !item.vehicle_id).length,
   fullyAssigned: dispatchPlannedLessons.value.filter((item) => item.instructor_id && item.vehicle_id).length,
 }))
-const dispatchInstructorRows = computed(() => activeStaff.value
-  .filter((person) => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
-  .map((person) => ({
-    ...person,
-    items: dispatchLessons.value.filter((item) => item.instructor_id === person.id),
-  })))
-const dispatchVehicleRows = computed(() => activeVehicles.value
-  .filter((vehicle) => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
-  .map((vehicle) => ({
-    ...vehicle,
-    items: dispatchLessons.value.filter((item) => item.vehicle_id === vehicle.id),
-  })))
+const dispatchInstructorRows = computed(() => {
+  const rows = activeStaff.value
+    .filter(person => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
+    .map(person => {
+      const items = dispatchLessons.value.filter(item => item.instructor_id === person.id)
+      const sortWorkload = summarizeResourceWeek(items.filter(item => ['planned', 'scheduled', 'booked', 'booked_unformalized'].includes(item.status)))
+      return { ...person, items, sortWorkload }
+    })
+  if (dispatchInstructorSort.value === 'default') return rows
+  const direction = dispatchInstructorSort.value === 'least-loaded' ? 1 : -1
+  return [...rows].sort((left, right) => {
+    const loadDifference = (left.sortWorkload.minutes - right.sortWorkload.minutes)
+      || (left.sortWorkload.total - right.sortWorkload.total)
+    return (loadDifference * direction)
+      || `${left.first_name} ${left.last_name}`.localeCompare(`${right.first_name} ${right.last_name}`, 'pl')
+  })
+})
+const dispatchVehicleRows = computed(() => {
+  const rows = activeVehicles.value
+    .filter(vehicle => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
+    .map(vehicle => {
+      const items = dispatchLessons.value.filter(item => item.vehicle_id === vehicle.id)
+      const sortWorkload = summarizeResourceWeek(items.filter(item => ['planned', 'scheduled', 'booked', 'booked_unformalized'].includes(item.status)))
+      return { ...vehicle, items, sortWorkload }
+    })
+  if (dispatchVehicleSort.value === 'default') return rows
+  const direction = dispatchVehicleSort.value === 'least-loaded' ? 1 : -1
+  return [...rows].sort((left, right) => {
+    const loadDifference = (left.sortWorkload.minutes - right.sortWorkload.minutes)
+      || (left.sortWorkload.total - right.sortWorkload.total)
+    const leftName = `${left.make} ${left.model} ${left.registration_number}`
+    const rightName = `${right.make} ${right.model} ${right.registration_number}`
+    return (loadDifference * direction) || leftName.localeCompare(rightName, 'pl')
+  })
+})
 
 const dayTimelineRange = computed(() => ({
   start: calendarDayBoundary(dateKey(cursor.value), organizationTimezone.value),
@@ -3445,9 +3470,23 @@ function handleError(caught: unknown): void {
               data-testid="dispatch-instructor-group"
               aria-labelledby="dispatch-instructors-heading"
             >
-              <h3 id="dispatch-instructors-heading">
-                Instruktorzy
-              </h3>
+              <header class="dispatch-resource-toolbar">
+                <h3 id="dispatch-instructors-heading">
+                  Instruktorzy
+                </h3>
+                <label>
+                  Kolejność
+                  <select
+                    v-model="dispatchInstructorSort"
+                    data-testid="dispatch-instructor-sort"
+                    aria-label="Kolejność instruktorów"
+                  >
+                    <option value="default">Domyślna</option>
+                    <option value="least-loaded">Najmniejsze obciążenie</option>
+                    <option value="most-loaded">Największe obciążenie</option>
+                  </select>
+                </label>
+              </header>
               <article
                 v-for="person in dispatchInstructorRows"
                 :key="person.id"
@@ -3520,9 +3559,23 @@ function handleError(caught: unknown): void {
               data-testid="dispatch-vehicle-group"
               aria-labelledby="dispatch-vehicles-heading"
             >
-              <h3 id="dispatch-vehicles-heading">
-                Pojazdy
-              </h3>
+              <header class="dispatch-resource-toolbar">
+                <h3 id="dispatch-vehicles-heading">
+                  Pojazdy
+                </h3>
+                <label>
+                  Kolejność
+                  <select
+                    v-model="dispatchVehicleSort"
+                    data-testid="dispatch-vehicle-sort"
+                    aria-label="Kolejność pojazdów"
+                  >
+                    <option value="default">Domyślna</option>
+                    <option value="least-loaded">Najmniejsze obciążenie</option>
+                    <option value="most-loaded">Największe obciążenie</option>
+                  </select>
+                </label>
+              </header>
               <article
                 v-for="vehicle in dispatchVehicleRows"
                 :key="vehicle.id"
@@ -6122,11 +6175,11 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-queue h3,.weekly-dispatch-perspectives h3 { margin:0; }
 .weekly-dispatch-perspectives { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
 .weekly-dispatch-resource { display:grid; gap:8px; padding:10px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; min-width:0; }
-.weekly-dispatch-resource-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
-.weekly-dispatch-resource-toolbar h3 { margin:0; }
-.weekly-dispatch-resource-toolbar label { display:flex; align-items:center; gap:7px; color:#475569; font-size:12px; }
-.weekly-dispatch-resource-toolbar select { min-height:36px; max-width:100%; border:1px solid #cbd5e1; border-radius:7px; padding:5px 8px; background:#fff; color:#0f172a; font:inherit; }
-.weekly-dispatch-resource-toolbar select:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+.dispatch-resource-toolbar,.weekly-dispatch-resource-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.dispatch-resource-toolbar h3,.weekly-dispatch-resource-toolbar h3 { margin:0; font-size:15px; }
+.dispatch-resource-toolbar label,.weekly-dispatch-resource-toolbar label { display:flex; align-items:center; gap:7px; color:#475569; font-size:12px; }
+.dispatch-resource-toolbar select,.weekly-dispatch-resource-toolbar select { min-height:36px; max-width:100%; border:1px solid #cbd5e1; border-radius:7px; padding:5px 8px; background:#fff; color:#0f172a; font:inherit; }
+.dispatch-resource-toolbar select:focus-visible,.weekly-dispatch-resource-toolbar select:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
 .weekly-dispatch-days { display:grid; grid-template-columns:repeat(7,minmax(115px,1fr)); gap:5px; overflow-x:auto; overscroll-behavior-inline:contain; }
 .weekly-dispatch-day { min-width:115px; padding:7px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; }
 .weekly-dispatch-day h4 { margin:0 0 4px; font-size:12px; }
