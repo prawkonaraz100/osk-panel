@@ -3594,7 +3594,7 @@ test('office searches bulk reschedule lessons by OSK context and preserves hidde
 
   await search.fill('fraza bez wynikow')
   await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(0)
-  await expect(panel.getByRole('status')).toContainText('Brak jazd pasujących do wyszukiwania')
+  await expect(panel.locator('.bulk-reschedule-list p[role="status"]')).toContainText('Brak jazd pasujących do wyszukiwania')
   await expect(panel).toContainText('Widoczne: 0 z 3 · Zaznaczone: 2')
 
   await search.fill('')
