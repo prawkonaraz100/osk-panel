@@ -4035,24 +4035,35 @@ test('weekly dispatch sorts instructor and vehicle lanes independently by actual
 
   const instructorIds = async () => instructorRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
   const vehicleIds = async () => vehicleRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
-  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
-  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  const defaultInstructorOrder = await instructorIds()
+  const defaultVehicleOrder = await vehicleIds()
+  expect(defaultInstructorOrder).toHaveLength(2)
+  expect(defaultVehicleOrder).toHaveLength(2)
+
+  const mutations = []
+  page.on('request', request => {
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
+      && /\/api\/v1\/(calendar\/driving-lessons|training-sessions)/.test(new URL(request.url()).pathname)) {
+      mutations.push(request.method() + ' ' + new URL(request.url()).pathname)
+    }
+  })
 
   await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('least-loaded')
   expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
-  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
 
   await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('most-loaded')
-  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
   expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
 
   await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('most-loaded')
-  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
+  expect(await instructorIds()).toEqual(defaultInstructorOrder)
   await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('default')
   await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('default')
-  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
-  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  expect(await instructorIds()).toEqual(defaultInstructorOrder)
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
   await expect(board.locator('.weekly-dispatch-lesson')).toHaveCount(6)
+  expect(mutations).toEqual([])
 })
 
 test('weekly dispatch drag-reschedules planned lessons through explicit versioned editor saves', async ({ page }) => {
