@@ -3155,7 +3155,7 @@ function handleError(caught: unknown): void {
               <div
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
-                @dragover.prevent="allowLessonDrop"
+                @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
               >
                 <div
@@ -3174,7 +3174,7 @@ function handleError(caught: unknown): void {
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
-                    @dragover.prevent="allowLessonDrop"
+                    @dragover.capture.prevent="allowLessonDrop"
                   />
                 </div>
                 <div class="day-timeline-events">
@@ -3538,7 +3538,7 @@ function handleError(caught: unknown): void {
                 data-testid="dispatch-resource-lane"
                 data-resource-kind="instructor"
                 :data-resource-id="person.id"
-                @dragover="allowLessonDrop"
+                @dragover.capture="allowLessonDrop"
                 @drop.capture="dropLesson($event, dateKey(cursor), person.id)"
               >
                 <header>
@@ -3644,7 +3644,7 @@ function handleError(caught: unknown): void {
                 data-testid="dispatch-resource-lane"
                 data-resource-kind="vehicle"
                 :data-resource-id="vehicle.id"
-                @dragover="allowLessonDrop"
+                @dragover.capture="allowLessonDrop"
                 @drop.capture="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
               >
                 <header>
@@ -3935,7 +3935,7 @@ function handleError(caught: unknown): void {
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
                     @dragenter.prevent
-                    @dragover="allowLessonDrop"
+                    @dragover.capture="allowLessonDrop"
                     @drop.capture="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
@@ -4084,7 +4084,7 @@ function handleError(caught: unknown): void {
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.prevent
-                    @dragover="allowLessonDrop"
+                    @dragover.capture="allowLessonDrop"
                     @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
@@ -4355,7 +4355,7 @@ function handleError(caught: unknown): void {
             class="instructor-week-column"
             data-testid="vehicle-week-column"
             :data-vehicle-id="vehicle.id"
-            @dragover.prevent="allowLessonDrop"
+            @dragover.capture.prevent="allowLessonDrop"
             @drop.capture="dropVehicleLessonAtPosition($event, vehicle.id)"
           >
             <header class="instructor-week-heading">
@@ -4390,7 +4390,7 @@ function handleError(caught: unknown): void {
               :class="{ today: day.today }"
               :data-work-date="day.key"
               @dragenter.prevent
-              @dragover.prevent="allowLessonDrop"
+              @dragover.capture.prevent="allowLessonDrop"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
@@ -4840,7 +4840,7 @@ function handleError(caught: unknown): void {
               class="instructor-week-day"
               :class="{ today: day.today }"
               @dragenter.prevent
-              @dragover="allowLessonDrop"
+              @dragover.capture="allowLessonDrop"
               @drop.capture="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
