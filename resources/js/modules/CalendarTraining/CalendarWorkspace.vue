@@ -3596,6 +3596,9 @@ function handleError(caught: unknown): void {
             >
               Brak jazd wymagających przydziału w tym tygodniu.
             </p>
+            <p class="weekly-dispatch-queue-hint" role="note">
+              Przeciągnij zaplanowaną jazdę do dnia instruktora lub pojazdu, aby przygotować przydział. Zapis nadal wymaga potwierdzenia w edytorze.
+            </p>
             <article
               v-for="item in weeklyDispatchUnassigned"
               :key="'queue-' + item.source_id"
@@ -3603,6 +3606,10 @@ function handleError(caught: unknown): void {
               role="group"
               :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
               data-testid="weekly-dispatch-unassigned"
+              :data-lesson-id="item.source_id"
+              :draggable="isFormalLesson(item) && item.status === 'planned'"
+              @dragstart="startLessonDrag($event, item)"
+              @dragend="finishLessonDrag($event)"
             >
               <small>{{ item.dispatchDayLabel }} · {{ eventMeta(item) }}</small>
               <strong>{{ eventLabel(item) }}</strong>
