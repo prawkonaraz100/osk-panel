@@ -2316,6 +2316,99 @@ test('mobile daily dispatch board switches between instructor and vehicle resour
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
  
+test('daily dispatch sorts instructor and vehicle lanes independently by actual planned workload', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'daily-dispatch-workload-sorting')
+  const secondInstructor = await createInstructor(page, fixture.location, 'daily-dispatch-second-instructor')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarLoaded).status()).toBe(200)
+
+  const instructorHeavy = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna dyspozytornia instruktor A',
+    starts_at: '2026-09-15T08:00:00+02:00',
+    ends_at: '2026-09-15T11:00:00+02:00',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: secondVehicle.id,
+    location_id: fixture.location.id,
+  })
+  const instructorLightOne = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna dyspozytornia instruktor B 1',
+    starts_at: '2026-09-15T12:00:00+02:00',
+    ends_at: '2026-09-15T13:00:00+02:00',
+    instructor_id: secondInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const instructorLightTwo = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna dyspozytornia instruktor B 2',
+    starts_at: '2026-09-15T14:00:00+02:00',
+    ends_at: '2026-09-15T15:00:00+02:00',
+    instructor_id: secondInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  expect(instructorHeavy).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: secondVehicle.id, status: 'planned' })
+  expect(instructorLightOne).toMatchObject({ instructor_id: secondInstructor.id, vehicle_id: fixture.vehicle.id, status: 'planned' })
+  expect(instructorLightTwo).toMatchObject({ instructor_id: secondInstructor.id, vehicle_id: fixture.vehicle.id, status: 'planned' })
+
+  const eventsLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz?view=dispatch')
+  expect((await eventsLoaded).status()).toBe(200)
+  const board = page.getByTestId('calendar-dispatch-board')
+  const instructorRows = board.locator('#dispatch-instructor-group > .dispatch-resource')
+  const vehicleRows = board.locator('#dispatch-vehicle-group > .dispatch-resource')
+  await expect(instructorRows).toHaveCount(2)
+  await expect(vehicleRows).toHaveCount(2)
+
+  const instructorIds = async () => instructorRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
+  const vehicleIds = async () => vehicleRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
+  const defaultInstructorOrder = await instructorIds()
+  const defaultVehicleOrder = await vehicleIds()
+  expect(defaultInstructorOrder).toHaveLength(2)
+  expect(defaultVehicleOrder).toHaveLength(2)
+
+  const eventReads = []
+  const mutations = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (request.method() === 'GET' && url.pathname === '/api/v1/calendar/events') eventReads.push(url.pathname)
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
+      && /\\/api\\/v1\\/(calendar\\/driving-lessons|training-sessions)/.test(url.pathname)) {
+      mutations.push(request.method() + ' ' + url.pathname)
+    }
+  })
+  const readsBeforeSort = eventReads.length
+
+  await board.getByTestId('dispatch-instructor-sort').selectOption('least-loaded')
+  expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
+  await expect(instructorRows.nth(0)).toHaveAttribute('aria-label', 'Instruktor Jan Instruktor, 2 jazd')
+  await expect(instructorRows.nth(1)).toHaveAttribute('aria-label', 'Instruktor Jan Instruktor, 1 jazd')
+
+  await board.getByTestId('dispatch-vehicle-sort').selectOption('least-loaded')
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
+
+  await board.getByTestId('dispatch-instructor-sort').selectOption('most-loaded')
+  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  await board.getByTestId('dispatch-vehicle-sort').selectOption('most-loaded')
+  expect(await vehicleIds()).toEqual([secondVehicle.id, fixture.vehicle.id])
+
+  await board.getByTestId('dispatch-instructor-sort').selectOption('default')
+  await board.getByTestId('dispatch-vehicle-sort').selectOption('default')
+  expect(await instructorIds()).toEqual(defaultInstructorOrder)
+  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
+  await expect(board.locator('.dispatch-lesson')).toHaveCount(6)
+  expect(eventReads).toHaveLength(readsBeforeSort)
+  expect(mutations).toEqual([])
+})
+
 test('daily dispatch board explicitly records attendance and atomically completes selected practical lessons', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'dispatch-bulk-completion')
