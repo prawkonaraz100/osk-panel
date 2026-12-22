@@ -405,7 +405,7 @@ final class SalesLeadPrivacyService
         ];
     }
 
-    /** @return array{data:list<array<string,mixed>>,total:int} */
+    /** @return array{data:list<array<string,mixed>>,total:int,page:int,per_page:int,last_page:int} */
     public function archivedLeads(string $sessionId, ?string $search = null, int $page = 1, int $perPage = 25): array
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
