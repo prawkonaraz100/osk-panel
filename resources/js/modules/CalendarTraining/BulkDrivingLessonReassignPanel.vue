@@ -33,7 +33,7 @@ const sequence = ref(0)
 const search = ref('')
 const lessons = computed(() => props.events.filter(x => x.event_type === 'driving_lesson' && x.status === 'planned' && x.source_id).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)))
 function normalizeSearch(value: string): string {
-  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pl-PL').trim()
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pl-PL').trim()
 }
 function instructorLabel(id: string | null): string {
   if (!id) return 'Brak instruktora'
