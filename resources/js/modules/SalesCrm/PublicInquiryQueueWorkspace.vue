@@ -162,7 +162,10 @@ onMounted(load)
       <p v-if="error" class="notice error" role="alert">{{ error }}</p>
       <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
 
-      <section v-if="loading" class="sales-card">Ładowanie kolejki…</section>
+      <section
+        v-if="loading"
+        class="sales-card"
+      >Ładowanie kolejki…</section>
       <template v-else>
         <section class="sales-card public-inquiry-gate" data-testid="public-inquiry-gate">
           <header class="workspace-header">
@@ -206,14 +209,19 @@ onMounted(load)
           <p v-if="!salesCrmEnabled" class="muted-copy" role="status">
             Możesz przeglądać i odrzucać zgłoszenia. Utworzenie leada wymaga osobnego włączenia Sales CRM dla OSK oraz uprawnienia sales_leads.create.
           </p>
-          <p v-if="inquiries.length === 0" class="muted-copy">Brak zgłoszeń oczekujących na weryfikację.</p>
+          <p
+            v-if="inquiries.length === 0"
+            class="muted-copy"
+          >Brak zgłoszeń oczekujących na weryfikację.</p>
           <article v-for="inquiry in inquiries" :key="inquiry.id" class="public-inquiry-item" :data-testid="'public-inquiry-' + inquiry.id">
             <header>
               <div>
                 <h3>{{ inquiry.first_name }} {{ inquiry.last_name }}</h3>
                 <small>Otrzymano: {{ receivedAt(inquiry.received_at) }}</small>
               </div>
-              <span class="status-pill muted">Oczekuje</span>
+              <span class="status-pill muted">
+                Oczekuje
+              </span>
             </header>
             <p v-if="inquiry.phone">Telefon: <a :href="'tel:' + inquiry.phone">{{ inquiry.phone }}</a></p>
             <p v-if="inquiry.email">E-mail: <a :href="'mailto:' + inquiry.email">{{ inquiry.email }}</a></p>

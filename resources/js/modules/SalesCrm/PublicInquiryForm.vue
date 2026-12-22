@@ -66,7 +66,10 @@ async function submit(): Promise<void> {
     <section class="public-inquiry-card">
       <a class="public-inquiry-brand" href="/">OSK Panel</a>
       <template v-if="submitted">
-        <div class="public-inquiry-success" role="status">
+        <div
+          class="public-inquiry-success"
+          role="status"
+        >
           <h1>Dziękujemy za zapytanie</h1>
           <p>Przekazaliśmy je do weryfikacji biura OSK. Pracownik skontaktuje się z Tobą, jeśli szkoła podejmie obsługę zgłoszenia.</p>
           <p class="public-inquiry-reference">Numer zgłoszenia: <strong>{{ inquiryId }}</strong></p>
