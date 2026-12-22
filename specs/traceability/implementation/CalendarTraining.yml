@@ -1057,4 +1057,8 @@ changed_scope:
     requirement: office operators can open the existing explicit lesson form directly from a daily instructor or vehicle lane, prefilled with the selected OSK-local date, resource and first locally free 60-minute start time
     domain_data: existing authorized daily calendar projection and resource-specific occupied intervals; no new persistence
     safety: local suggestion only, not a reservation or conflict guarantee; existing server preflight, tenant authorization, If-Match and explicit save remain authoritative
+    api_use_case: existing GET /api/v1/calendar/events projection only; opening or cancelling the form performs no write; explicit save uses the existing calendar driving-lesson create flow
+    permission: existing calendar.view and training_sessions.create with unchanged tenant/resource authorization; no new grants
+    ui: daily instructor and vehicle resource lanes expose an accessible quick-create action with OSK-local date, selected resource and first locally free 60-minute start time; no-free-window state is explicit
     acceptance_test: Chromium verifies empty daily lanes suggest 08:00, occupied resources suggest the next free 09:00 slot, instructor/vehicle prefill is correct, cancel creates no POST, and existing daily/weekly dispatch and resource conflict tests remain active
+    status: IMPLEMENTED
