@@ -3445,8 +3445,9 @@ test('office bulk resource reassignment previews conflicts and requires an expli
   const firstLesson = panel.locator('.bulk-reassign-list article').filter({
     hasText: `${fixture.instructor.first_name} ${fixture.instructor.last_name}`,
   }).first()
-  await expect(firstLesson.getByText(`${fixture.instructor.first_name} ${fixture.instructor.last_name}`, { exact: true })).toBeVisible()
-  await expect(firstLesson.getByText(new RegExp(fixture.vehicle.registration_number))).toBeVisible()
+  const currentResources = firstLesson.locator('small').nth(1)
+  await expect(currentResources).toContainText(`${fixture.instructor.first_name} ${fixture.instructor.last_name}`)
+  await expect(currentResources).toContainText(fixture.vehicle.registration_number)
   await panel.getByRole('searchbox', { name: 'Szukaj jazdy po nazwie, dacie lub zasobie' }).fill('jawnego pominiecia')
   await expect(panel.locator('.bulk-reassign-list article')).toHaveCount(1)
   await expect(panel.getByText('Brak instruktora')).toHaveCount(0)
