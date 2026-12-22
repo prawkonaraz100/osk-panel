@@ -6176,7 +6176,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-perspectives { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; align-items:start; }
 .weekly-dispatch-resource { display:grid; gap:8px; padding:10px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; min-width:0; }
 .dispatch-resource-toolbar,.weekly-dispatch-resource-toolbar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
-.dispatch-resource-toolbar h3,.weekly-dispatch-resource-toolbar h3 { margin:0; }
+.dispatch-resource-toolbar h3,.weekly-dispatch-resource-toolbar h3 { margin:0; font-size:15px; }
 .dispatch-resource-toolbar label,.weekly-dispatch-resource-toolbar label { display:flex; align-items:center; gap:7px; color:#475569; font-size:12px; }
 .dispatch-resource-toolbar select,.weekly-dispatch-resource-toolbar select { min-height:36px; max-width:100%; border:1px solid #cbd5e1; border-radius:7px; padding:5px 8px; background:#fff; color:#0f172a; font:inherit; }
 .dispatch-resource-toolbar select:focus-visible,.weekly-dispatch-resource-toolbar select:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
