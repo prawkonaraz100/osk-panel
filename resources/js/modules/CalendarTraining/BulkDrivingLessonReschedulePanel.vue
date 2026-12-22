@@ -5,6 +5,7 @@ import { localMinute, zonedInstant } from './warsawTime'
 
 type Lesson = {
   source_id: string
+  student_id: string | null
   event_type: string
   name: string | null
   starts_at: string
@@ -18,10 +19,12 @@ type Lesson = {
 type Staff = { id: string; first_name: string; last_name: string; archived_at: string | null }
 type Vehicle = { id: string; registration_number: string; make: string; model: string; archived_at: string | null }
 type Location = { id: string; name: string; city_name: string; archived_at: string | null }
+type Student = { id: string; first_name: string; last_name: string }
 
 const props = defineProps<{
   events: Lesson[]
   instructors: Staff[]
+  students: Student[]
   vehicles: Vehicle[]
   locations: Location[]
   organizationTimezone: string
@@ -29,6 +32,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: []; saved: [count: number] }>()
 
 const selectedIds = ref<string[]>([])
+const search = ref('')
 const shiftDays = ref(1)
 const replacementInstructor = ref('')
 const replacementVehicle = ref('')
@@ -45,6 +49,11 @@ onMounted(() => {
 const lessons = computed(() => props.events
   .filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned')
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
+const filteredLessons = computed(() => {
+  const query = normalizeSearch(search.value.trim())
+  if (!query) return lessons.value
+  return lessons.value.filter((lesson) => searchableLessonText(lesson).includes(query))
+})
 const selectedLessons = computed(() => lessons.value.filter((lesson) => selectedIds.value.includes(lesson.source_id)))
 const activeInstructors = computed(() => props.instructors.filter((item) => item.archived_at === null))
 const activeVehicles = computed(() => props.vehicles.filter((item) => item.archived_at === null))
@@ -63,14 +72,32 @@ function shiftedLocalMinute(value: string, days: number): string {
   return `${nextDate}T${time}`
 }
 
+function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pl-PL')
+}
+
 function resourceLabel(lesson: Lesson): string {
   const instructor = props.instructors.find((item) => item.id === lesson.instructor_id)
   const vehicle = props.vehicles.find((item) => item.id === lesson.vehicle_id)
+  const location = props.locations.find((item) => item.id === lesson.location_id)
   const parts = [
     instructor ? `${instructor.first_name} ${instructor.last_name}` : 'brak instruktora',
-    vehicle?.registration_number ?? 'bez pojazdu',
+    vehicle ? `${vehicle.registration_number} · ${vehicle.make} ${vehicle.model}` : 'bez pojazdu',
+    location ? `${location.name} · ${location.city_name}` : 'brak lokalizacji',
   ]
   return parts.join(' · ')
+}
+
+function searchableLessonText(lesson: Lesson): string {
+  const student = props.students.find((item) => item.id === lesson.student_id)
+  return normalizeSearch([
+    lesson.name ?? '',
+    localMinute(lesson.starts_at, props.organizationTimezone),
+    localMinute(lesson.ends_at, props.organizationTimezone),
+    lesson.student_id ?? '',
+    student ? `${student.first_name} ${student.last_name}` : '',
+    resourceLabel(lesson),
+  ].join(' '))
 }
 
 function toggleSelection(id: string, checked: boolean): void {
@@ -245,11 +272,25 @@ async function save(): Promise<void> {
         Możesz wskazać wspólny zasób zastępczy; puste pole zachowuje przydział
         każdej jazdy.
       </p>
+      <label class="bulk-reschedule-search">
+        Szukaj jazdy
+        <input
+          v-model="search"
+          type="search"
+          aria-label="Szukaj jazdy po nazwie, dacie, kursancie lub zasobie"
+          placeholder="Nazwa, data, kursant, instruktor, pojazd lub lokalizacja"
+          :disabled="busy"
+        >
+      </label>
+      <p class="bulk-reschedule-count" role="status" aria-live="polite">
+        Widoczne: {{ filteredLessons.length }} z {{ lessons.length }} · Zaznaczone: {{ selectedLessons.length }}
+      </p>
       <div class="bulk-reschedule-list">
         <label
-          v-for="lesson in lessons"
+          v-for="lesson in filteredLessons"
           :key="lesson.source_id"
           class="bulk-reschedule-row"
+          :data-lesson-id="lesson.source_id"
         >
           <input
             type="checkbox"
@@ -268,6 +309,9 @@ async function save(): Promise<void> {
         </label>
         <p v-if="lessons.length === 0">
           W aktualnie załadowanym okresie nie ma zaplanowanych jazd.
+        </p>
+        <p v-else-if="filteredLessons.length === 0" role="status">
+          Brak jazd pasujących do wyszukiwania. Wyczyść pole, aby wrócić do całej listy.
         </p>
       </div>
 
@@ -359,6 +403,9 @@ async function save(): Promise<void> {
   font: inherit;
 }
 .bulk-reschedule-help { margin: 16px 0 8px; }
+.bulk-reschedule-search { display: grid; gap: 6px; margin-top: 12px; font-weight: 650; }
+.bulk-reschedule-search input { min-height: 42px; min-width: 0; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.bulk-reschedule-count { margin: 8px 0; font-size: .9rem; }
 .bulk-reschedule-list {
   display: grid;
   gap: 6px;
