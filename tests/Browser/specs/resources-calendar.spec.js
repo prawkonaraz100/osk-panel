@@ -291,28 +291,32 @@ async function dragLessonToTarget(source, targetDay, options = {}) {
   // the preparation above; scrolling their target during an active native
   // drag can cancel Chromium's drag session and turn the gesture into text
   // selection. Keep the viewport stable for that layout.
+  if (options.scrollTargetDuringDrag === false) {
+    const viewportHeight = await page.evaluate(() => window.innerHeight)
+    const sourceVisible = sourceBounds.y >= 0 && sourceBounds.y + sourceBounds.height <= viewportHeight
+    const targetVisible = targetBounds.y >= 0 && targetBounds.y + targetBounds.height <= viewportHeight
+    if (!sourceVisible || !targetVisible) {
+      throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
+    }
+
+    // Playwright's native dragTo performs the full HTML drag gesture (including
+    // the browser drag threshold and drag lifecycle) without an intermediate
+    // scroll that can cancel Chromium's active drag session.
+    await source.dragTo(targetDay, { sourcePosition, targetPosition })
+    return
+  }
+
   const sourceX = sourceBounds.x + sourcePosition.x
   const sourceY = sourceBounds.y + sourcePosition.y
   await page.mouse.move(sourceX, sourceY)
   await page.mouse.down()
   await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
-  let visibleTargetBounds = targetBounds
-  if (options.scrollTargetDuringDrag !== false) {
-    await targetDay.evaluate(element => element.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: 'instant',
-    }))
-    visibleTargetBounds = await targetDay.boundingBox()
-  } else {
-    const viewportHeight = await page.evaluate(() => window.innerHeight)
-    const sourceVisible = sourceBounds.y >= 0 && sourceBounds.y + sourceBounds.height <= viewportHeight
-    const targetVisible = targetBounds.y >= 0 && targetBounds.y + targetBounds.height <= viewportHeight
-    if (!sourceVisible || !targetVisible) {
-      await page.mouse.up()
-      throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
-    }
-  }
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: 'instant',
+  }))
+  const visibleTargetBounds = await targetDay.boundingBox()
   expect(visibleTargetBounds).not.toBeNull()
   if (!visibleTargetBounds) {
     await page.mouse.up()
