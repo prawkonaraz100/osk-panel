@@ -3727,10 +3727,20 @@ function handleError(caught: unknown): void {
                 </h3>
                 <label>
                   Kolejność
-                  <select v-model="weeklyDispatchInstructorSort" data-testid="weekly-dispatch-instructor-sort" aria-label="Kolejność instruktorów">
-                    <option value="default">Domyślna</option>
-                    <option value="least-loaded">Najmniejsze obciążenie</option>
-                    <option value="most-loaded">Największe obciążenie</option>
+                  <select
+                    v-model="weeklyDispatchInstructorSort"
+                    data-testid="weekly-dispatch-instructor-sort"
+                    aria-label="Kolejność instruktorów"
+                  >
+                    <option value="default">
+                      Domyślna
+                    </option>
+                    <option value="least-loaded">
+                      Najmniejsze obciążenie
+                    </option>
+                    <option value="most-loaded">
+                      Największe obciążenie
+                    </option>
                   </select>
                 </label>
               </header>
@@ -3837,10 +3847,20 @@ function handleError(caught: unknown): void {
                 </h3>
                 <label>
                   Kolejność
-                  <select v-model="weeklyDispatchVehicleSort" data-testid="weekly-dispatch-vehicle-sort" aria-label="Kolejność pojazdów">
-                    <option value="default">Domyślna</option>
-                    <option value="least-loaded">Najmniejsze obciążenie</option>
-                    <option value="most-loaded">Największe obciążenie</option>
+                  <select
+                    v-model="weeklyDispatchVehicleSort"
+                    data-testid="weekly-dispatch-vehicle-sort"
+                    aria-label="Kolejność pojazdów"
+                  >
+                    <option value="default">
+                      Domyślna
+                    </option>
+                    <option value="least-loaded">
+                      Najmniejsze obciążenie
+                    </option>
+                    <option value="most-loaded">
+                      Największe obciążenie
+                    </option>
                   </select>
                 </label>
               </header>
