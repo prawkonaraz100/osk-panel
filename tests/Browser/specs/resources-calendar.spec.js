@@ -241,18 +241,27 @@ async function dragLessonToDay(source, targetDay) {
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
-  const sourceX = sourceBounds.x + 12
-  const sourceY = sourceBounds.y + 12
-  const targetX = targetBounds.x + targetBounds.width / 2
-  // The weekly dispatch board has a dedicated summary hit area. The instructor
-  // and vehicle planners do not, so preserve their established day-lane target.
-  const daySummary = targetDay.locator('.weekly-dispatch-day-summary')
-  const targetY = await daySummary.count()
-    ? await daySummary.evaluate(element => {
-      const bounds = element.getBoundingClientRect()
-      return bounds.y + bounds.height / 2
-    })
-    : targetBounds.y + Math.max(20, targetBounds.height * 0.65)
+  // Start from the center of the draggable card. Its top-left padding can
+  // overlap text selection in the instructor planner and fail to initiate the
+  // browser's native drag operation.
+  const sourceX = sourceBounds.x + sourceBounds.width / 2
+  const sourceY = sourceBounds.y + sourceBounds.height / 2
+  // Drop inside the day lane, preferring a point that is not an interactive
+  // child (for example, the quick-create button). The lane itself owns the
+  // native drop handler in both classic and weekly dispatch views.
+  const targetPoint = await targetDay.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const x = bounds.x + bounds.width / 2
+    const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
+      .map(ratio => ({ x, y: bounds.y + bounds.height * ratio }))
+    const point = candidates.find(candidate => {
+      const hit = document.elementFromPoint(candidate.x, candidate.y)
+      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
+    }) ?? candidates[0]
+    return point
+  })
+  const targetX = targetPoint.x
+  const targetY = targetPoint.y
 
   // Keep the native pointer sequence under test control. No locator
   // auto-scrolling/actionability checks are allowed once the drag has begun.
