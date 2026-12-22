@@ -3441,6 +3441,20 @@ test('office bulk resource reassignment previews conflicts and requires an expli
 
   await page.getByTestId('open-bulk-resource-reassign').click()
   const panel = page.getByTestId('bulk-resource-reassign')
+  await expect(panel.locator('.bulk-reassign-list article')).toHaveCount(3)
+  const firstLesson = panel.locator('.bulk-reassign-list article').filter({
+    hasText: `${fixture.instructor.first_name} ${fixture.instructor.last_name}`,
+  }).first()
+  const currentResources = firstLesson.locator('small').nth(1)
+  await expect(currentResources).toContainText(`${fixture.instructor.first_name} ${fixture.instructor.last_name}`)
+  await expect(currentResources).toContainText(fixture.vehicle.registration_number)
+  await panel.getByRole('searchbox', { name: 'Szukaj jazdy po nazwie, dacie lub zasobie' }).fill('jawnego pominiecia')
+  await expect(panel.locator('.bulk-reassign-list article')).toHaveCount(1)
+  await expect(panel.getByText('Brak instruktora')).toHaveCount(0)
+  await panel.getByRole('checkbox').check()
+  await panel.getByRole('searchbox', { name: 'Szukaj jazdy po nazwie, dacie lub zasobie' }).fill('')
+  await expect(panel.locator('.bulk-reassign-list article')).toHaveCount(3)
+  await expect(panel.getByRole('checkbox').nth(1)).toBeChecked()
   await panel.getByRole('checkbox').nth(0).check()
   await panel.getByRole('checkbox').nth(1).check()
   await panel.getByRole('checkbox').nth(2).check()
