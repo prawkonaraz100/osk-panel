@@ -4085,7 +4085,7 @@ function handleError(caught: unknown): void {
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.prevent
                     @dragover="allowLessonDrop"
-                    @drop="dropVehicleLesson($event, day.key, vehicle.id)"
+                    @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span
@@ -4841,7 +4841,7 @@ function handleError(caught: unknown): void {
               :class="{ today: day.today }"
               @dragenter.prevent
               @dragover="allowLessonDrop"
-              @drop="dropLesson($event, day.key, person.id)"
+              @drop.capture="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
