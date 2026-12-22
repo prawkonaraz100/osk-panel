@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Modules\SalesCrm\SalesLeadPrivacyService;
 use App\Modules\SalesCrm\SalesLeadService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,8 +40,8 @@ final class SalesCrmPrivacyCoreTest extends TestCase
             try {
                 $operation();
                 $this->fail('Privacy and marketing consent reads/writes must remain default-deny.');
-            } catch (ResourceDomainException $exception) {
-                $this->assertSame(403, $exception->httpStatus);
+            } catch (AuthorizationException $exception) {
+                $this->assertSame('Permission denied.', $exception->getMessage());
             }
         }
 
