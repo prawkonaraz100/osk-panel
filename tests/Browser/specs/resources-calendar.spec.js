@@ -2378,7 +2378,8 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
     const url = new URL(request.url())
     if (request.method() === 'GET' && url.pathname === '/api/v1/calendar/events') eventReads.push(url.pathname)
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
-      && /\\/api\\/v1\\/(calendar\\/driving-lessons|training-sessions)/.test(url.pathname)) {
+      && (url.pathname.startsWith('/api/v1/calendar/driving-lessons')
+        || url.pathname.startsWith('/api/v1/training-sessions'))) {
       mutations.push(request.method() + ' ' + url.pathname)
     }
   })
