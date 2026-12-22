@@ -307,7 +307,7 @@ onMounted(refresh)
       </p>
       <form @submit.prevent="save">
         <fieldset :disabled="loading">
-            <label>
+          <label>
             Kursant
             <input
               :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'"
