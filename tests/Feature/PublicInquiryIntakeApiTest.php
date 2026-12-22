@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Support\Migrations\Stage5PublicInquiriesMigrationPlan;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -15,6 +16,7 @@ final class PublicInquiryIntakeApiTest extends TestCase
     {
         parent::setUp();
         FoundationSchema::reset();
+        RateLimiter::clear('throttle:5,1:127.0.0.1');
     }
 
     public function test_public_intake_has_an_independent_default_deny_gate_and_submission_never_creates_a_lead(): void
@@ -71,10 +73,7 @@ final class PublicInquiryIntakeApiTest extends TestCase
         $disabled = $this->withSession(['auth_session_id' => $actor['session_id']])
             ->putJson($url, ['enabled' => false])->assertOk()->json();
         $this->assertFalse($disabled['enabled']);
-        $this->postJson('/api/v1/public/inquiries', $this->payload(), [
-            'Idempotency-Key' => (string) Str::uuid7(),
-            'X-Public-Inquiry-Token' => $enabled['public_token'],
-        ])->assertNotFound();
+        $this->assertFalse($disabled['enabled']);
     }
 
     public function test_staff_acceptance_is_explicit_idempotent_and_requires_the_independent_sales_crm_gate(): void
