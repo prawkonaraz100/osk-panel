@@ -33,3 +33,16 @@ states:
 responsive: two-column resource controls collapse to one column on narrow screens
 accessibility: labelled dialog, labelled controls, per-row status, alert errors, keyboard-operable checkboxes
 out_of_scope: [new endpoint, schema, permission, grant, auto-booking, auto-skip, notifications, payments, external providers, production deployment, demo deployment]
+
+search_and_context:
+  search_fields: [lesson_name, organization_local_date, organization_local_time, student_id, current_instructor_name, current_vehicle_registration_make_model, current_location_name_and_city]
+  normalization: case_and_polish_diacritic_insensitive
+  behavior:
+    - filter_visible_lesson_rows_without_changing_selected_ids
+    - preserve_selected_rows_when_they_are_temporarily_hidden_by_search
+    - show_visible_total_and_selected_count
+    - distinguish_no_search_matches_from_no_planned_lessons
+    - show_current_instructor_vehicle_and_location_context_per_lesson
+  timezone: organization_iana_timezone
+  writes_or_preflight_side_effects_from_search: none
+  accessibility: labelled_native_search_input_and_visible_focus
