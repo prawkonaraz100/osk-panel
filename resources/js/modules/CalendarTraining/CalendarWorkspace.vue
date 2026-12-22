@@ -3539,7 +3539,7 @@ function handleError(caught: unknown): void {
                 data-resource-kind="instructor"
                 :data-resource-id="person.id"
                 @dragover="allowLessonDrop"
-                @drop="dropLesson($event, dateKey(cursor), person.id)"
+                @drop.capture="dropLesson($event, dateKey(cursor), person.id)"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -3645,7 +3645,7 @@ function handleError(caught: unknown): void {
                 data-resource-kind="vehicle"
                 :data-resource-id="vehicle.id"
                 @dragover="allowLessonDrop"
-                @drop="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
+                @drop.capture="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
