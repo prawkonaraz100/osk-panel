@@ -742,13 +742,14 @@ const weeklyDispatchInstructorRows = computed(() => {
     .filter(person => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
     .map(person => {
       const items = weeklyDispatchLessons.value.filter(item => item.instructor_id === person.id)
-      return { ...person, items, workload: summarizeResourceWeek(items) }
+      const sortWorkload = summarizeResourceWeek(items.filter(item => ['planned', 'scheduled', 'booked', 'booked_unformalized'].includes(item.status)))
+      return { ...person, items, workload: summarizeResourceWeek(items), sortWorkload }
     })
   if (weeklyDispatchInstructorSort.value === 'default') return rows
   const direction = weeklyDispatchInstructorSort.value === 'least-loaded' ? 1 : -1
   return [...rows].sort((left, right) => {
-    const loadDifference = (left.workload.minutes - right.workload.minutes)
-      || (left.workload.total - right.workload.total)
+    const loadDifference = (left.sortWorkload.minutes - right.sortWorkload.minutes)
+      || (left.sortWorkload.total - right.sortWorkload.total)
     return (loadDifference * direction)
       || `${left.first_name} ${left.last_name}`.localeCompare(`${right.first_name} ${right.last_name}`, 'pl')
   })
@@ -758,13 +759,14 @@ const weeklyDispatchVehicleRows = computed(() => {
     .filter(vehicle => matchesSelection(vehicle.id, selectedVehicles.value, activeVehicles.value.length))
     .map(vehicle => {
       const items = weeklyDispatchLessons.value.filter(item => item.vehicle_id === vehicle.id)
-      return { ...vehicle, items, workload: summarizeResourceWeek(items) }
+      const sortWorkload = summarizeResourceWeek(items.filter(item => ['planned', 'scheduled', 'booked', 'booked_unformalized'].includes(item.status)))
+      return { ...vehicle, items, workload: summarizeResourceWeek(items), sortWorkload }
     })
   if (weeklyDispatchVehicleSort.value === 'default') return rows
   const direction = weeklyDispatchVehicleSort.value === 'least-loaded' ? 1 : -1
   return [...rows].sort((left, right) => {
-    const loadDifference = (left.workload.minutes - right.workload.minutes)
-      || (left.workload.total - right.workload.total)
+    const loadDifference = (left.sortWorkload.minutes - right.sortWorkload.minutes)
+      || (left.sortWorkload.total - right.sortWorkload.total)
     const leftName = `${left.make} ${left.model} ${left.registration_number}`
     const rightName = `${right.make} ${right.model} ${right.registration_number}`
     return (loadDifference * direction) || leftName.localeCompare(rightName, 'pl')
