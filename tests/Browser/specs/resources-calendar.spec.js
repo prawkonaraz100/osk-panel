@@ -234,7 +234,17 @@ async function dragLessonToDay(source, targetDay) {
   // weekly board is near a viewport boundary Chromium can scroll the target
   // during the native drag, cancelling the HTML drag session before drop.
   await source.scrollIntoViewIfNeeded()
-  await targetDay.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  // CSS scroll-behavior:smooth can leave scrollIntoView in flight while
+  // Playwright reads geometry. Force an instant target scroll, then wait for
+  // layout/paint to settle before calculating either endpoint.
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: 'instant',
+  }))
+  await page.evaluate(() => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  }))
   const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
