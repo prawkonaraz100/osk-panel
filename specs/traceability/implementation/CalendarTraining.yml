@@ -1041,3 +1041,14 @@ changed_scope:
     authority: presentation-only ordering; no assignment, reservation, resource claim or lesson mutation
     acceptance_test: resources-calendar.spec.js creates two instructors and vehicles with crossed daily workloads, verifies default order, independent least/most-loaded ordering, restored source order, unchanged lessons and no API requests or writes
     status: IMPLEMENTED
+
+
+  - evidence: docs/549-calendar-daily-dispatch-unassigned-filters.md + specs/screens/calendar.yml#dispatch_board.unassigned_section.filters + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can locally filter the daily dispatch unassigned queue by all items, missing instructor or missing vehicle; current formal practical sessions require an instructor, so the missing-instructor filter is empty under the existing domain invariant
+    domain_data: existing planned daily dispatch projection and instructor_id/vehicle_id; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events only; filtering performs no additional requests
+    permission: existing calendar.view and resource visibility scopes; no new grants
+    ui: labelled filter button group with aria-pressed state, visible/total count, explicit empty-result status and keyboard-visible focus; all is default
+    authority: presentation-only filtering; no assignment, reservation, resource claim or lesson mutation; existing editor remains explicit and versioned
+    acceptance_test: resources-calendar.spec.js creates a formal practical lesson without a vehicle, asserts that an instructor-null create is rejected with HTTP 422 by existing validation, verifies all/instructor-empty/vehicle filters, counts, reset and no API requests or writes during filtering
+    status: IMPLEMENTED

@@ -402,6 +402,7 @@ const locations = ref<LocationResource[]>([])
 const selectedTypes = ref<CalendarEventType[]>(['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date'])
 const selectedStaff = ref<string[]>([])
 const weeklyDispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
+const dispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
 const weeklyDispatchInstructorSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
 const weeklyDispatchVehicleSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
 const dispatchInstructorSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
@@ -818,6 +819,11 @@ const canConfirmBulkCompletion = computed(() => selectedBulkCompletionLessons.va
 
 const dispatchUnassigned = computed(() => dispatchPlannedLessons.value
   .filter((item) => !item.instructor_id || !item.vehicle_id))
+const dispatchUnassignedFiltered = computed(() => dispatchUnassigned.value.filter(item => {
+  if (dispatchUnassignedFilter.value === 'instructor') return !item.instructor_id
+  if (dispatchUnassignedFilter.value === 'vehicle') return !item.vehicle_id
+  return true
+}))
 const dispatchSummary = computed(() => ({
   total: dispatchLessons.value.length,
   missingInstructor: dispatchPlannedLessons.value.filter((item) => !item.instructor_id).length,
@@ -3400,10 +3406,46 @@ function handleError(caught: unknown): void {
               <h3 id="dispatch-unassigned-heading">
                 Wymaga przydziału
               </h3>
-              <span :aria-label="`${dispatchUnassigned.length} jazd wymagających przydziału`">{{ dispatchUnassigned.length }} jazd</span>
+              <span>{{ dispatchUnassignedFiltered.length }} z {{ dispatchUnassigned.length }} jazd</span>
             </header>
+            <div
+              class="dispatch-unassigned-filters"
+              role="group"
+              aria-label="Filtr brakującego zasobu"
+            >
+              <button
+                type="button"
+                data-testid="dispatch-unassigned-filter-all"
+                :aria-pressed="dispatchUnassignedFilter === 'all'"
+                @click="dispatchUnassignedFilter = 'all'"
+              >
+                Wszystkie
+              </button>
+              <button
+                type="button"
+                data-testid="dispatch-unassigned-filter-instructor"
+                :aria-pressed="dispatchUnassignedFilter === 'instructor'"
+                @click="dispatchUnassignedFilter = 'instructor'"
+              >
+                Brak instruktora
+              </button>
+              <button
+                type="button"
+                data-testid="dispatch-unassigned-filter-vehicle"
+                :aria-pressed="dispatchUnassignedFilter === 'vehicle'"
+                @click="dispatchUnassignedFilter = 'vehicle'"
+              >
+                Brak pojazdu
+              </button>
+            </div>
+            <p
+              v-if="dispatchUnassignedFiltered.length === 0"
+              role="status"
+            >
+              Brak jazd z wybranym brakiem przydziału.
+            </p>
             <article
-              v-for="item in dispatchUnassigned"
+              v-for="item in dispatchUnassignedFiltered"
               :key="`${item.source_kind}-${item.source_id}`"
               class="dispatch-lesson dispatch-lesson-warning"
               data-testid="dispatch-lesson-card"
@@ -5978,6 +6020,36 @@ button.instructor-mobile-day-open { cursor: pointer; }
   color: #a16207;
   font-size: 12px;
   font-weight: 700;
+}
+
+.dispatch-unassigned-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dispatch-unassigned-filters button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dispatch-unassigned-filters button[aria-pressed="true"] {
+  border-color: #9a7a18;
+  background: #fff8df;
+  color: #59470d;
+  font-weight: 700;
+}
+
+.dispatch-unassigned-filters button:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
 }
 
 .dispatch-bulk-completion {

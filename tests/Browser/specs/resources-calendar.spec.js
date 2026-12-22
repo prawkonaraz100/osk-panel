@@ -4013,6 +4013,88 @@ test('calendar week time grid shows seven local-day timelines and prefills a sel
 })
 
 
+test('daily dispatch unassigned queue filters supported missing vehicle state and preserves instructor requirement', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'daily-dispatch-unassigned-filters')
+  const missingVehicle = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna kolejka bez pojazdu',
+    starts_at: '2026-09-15T10:00:00+02:00',
+    ends_at: '2026-09-15T11:00:00+02:00',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    location_id: fixture.location.id,
+  })
+  expect(missingVehicle).toMatchObject({
+    status: 'planned',
+    version: 1,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+  })
+
+  const rejectedInstructorless = await page.request.post('/api/v1/calendar/driving-lessons', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': await page.locator('meta[name="csrf-token"]').getAttribute('content'),
+      'Idempotency-Key': randomUUID(),
+    },
+    data: {
+      course_enrollment_id: fixture.courseId,
+      name: 'Niedozwolona jazda bez instruktora',
+      starts_at: '2026-09-15T12:00:00+02:00',
+      ends_at: '2026-09-15T13:00:00+02:00',
+      instructor_id: null,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    },
+  })
+  expect(rejectedInstructorless.status()).toBe(422)
+  expect((await rejectedInstructorless.json()).errors.instructor_id)
+    .toContain('The instructor id field is required.')
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz?view=dispatch')
+  expect((await loaded).status()).toBe(200)
+  const board = page.getByTestId('calendar-dispatch-board')
+  const queue = board.locator('.dispatch-unassigned')
+  const cards = queue.getByTestId('dispatch-lesson-card')
+  const allFilter = board.getByTestId('dispatch-unassigned-filter-all')
+  const instructorFilter = board.getByTestId('dispatch-unassigned-filter-instructor')
+  const vehicleFilter = board.getByTestId('dispatch-unassigned-filter-vehicle')
+  await expect(cards).toHaveCount(1)
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(queue.getByText('1 z 1 jazd')).toBeVisible()
+
+  const requests = []
+  const mutations = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    requests.push(request.method() + ' ' + url.pathname)
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())) {
+      mutations.push(request.method() + ' ' + url.pathname)
+    }
+  })
+  const requestsBeforeFiltering = requests.length
+
+  await instructorFilter.click()
+  await expect(instructorFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(0)
+  await expect(queue.getByText('0 z 1 jazd')).toBeVisible()
+  await expect(queue.getByRole('status')).toHaveText('Brak jazd z wybranym brakiem przydziału.')
+
+  await vehicleFilter.click()
+  await expect(vehicleFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(1)
+  await expect(queue.getByText('1 z 1 jazd')).toBeVisible()
+  await expect(cards.filter({ hasText: 'Dzienna kolejka bez pojazdu' })).toHaveCount(1)
+
+  await allFilter.click()
+  await expect(allFilter).toHaveAttribute('aria-pressed', 'true')
+  await expect(cards).toHaveCount(1)
+  await expect(queue.getByText('1 z 1 jazd')).toBeVisible()
+  expect(requests).toHaveLength(requestsBeforeFiltering)
+  expect(mutations).toEqual([])
+})
+
 test('calendar unassigned lesson queue exposes missing vehicle and saves assignment only after explicit confirmation', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'unassigned-lesson-queue')
