@@ -1595,3 +1595,18 @@ weekly_dispatch_unassigned_filters:
   preserve: [week_range, filters, lesson_data, drag_assignment, explicit_editor_save]
   accessibility: [button_controls, aria_pressed, labelled_group]
   constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
+
+
+weekly_dispatch_resource_workload_sort:
+  visibility: weekly_dispatch_workbench
+  independent_controls: [instructors, vehicles]
+  modes:
+    default: preserve_existing_resource_order
+    least_loaded: ascending_weekly_planned_lesson_minutes_then_lesson_count_then_polish_name
+    most_loaded: descending_weekly_planned_lesson_minutes_then_lesson_count_then_polish_name
+  source: existing_filtered_weekly_dispatch_resource_rows
+  workload: existing_weekly_planned_lesson_projection
+  preserve: [resource_filters, selected_week, lesson_order_within_day, unassigned_queue, drag_assignment, explicit_editor_save]
+  side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
+  accessibility: [native_labelled_select, keyboard_operation, visible_focus]
+  constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
