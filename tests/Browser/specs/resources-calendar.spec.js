@@ -6612,10 +6612,18 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
 })
 
 test('weekly dispatch shows published vehicle availability in OSK time without exposing booking identity', async ({ page }) => {
-  const fixture = await calendarFixture(page, 'weekly-dispatch-vehicle-availability')
-  await page.emulateTimezone('Pacific/Auckland')
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  try {
+  const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-vehicle-availability')
   const requests = []
-  await page.route('**/api/v1/availability-slots?*', async route => {
+  await timezonePage.route('**/api/v1/availability-slots?*', async route => {
     requests.push(route.request().url())
     await route.fulfill({
       status: 200,
@@ -6644,10 +6652,10 @@ test('weekly dispatch shows published vehicle availability in OSK time without e
     })
   })
 
-  const loaded = responseFor(page, '/api/v1/availability-slots')
-  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
+  await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
   expect((await loaded).status()).toBe(200)
-  const board = page.getByTestId('calendar-weekly-dispatch')
+  const board = timezonePage.getByTestId('calendar-weekly-dispatch')
   const vehicleGroup = board.locator('#weekly-vehicles-group')
   const resource = vehicleGroup.locator('.weekly-dispatch-resource').filter({ hasText: fixture.vehicle.registration_number }).first()
   const tuesday = resource.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
@@ -6657,16 +6665,19 @@ test('weekly dispatch shows published vehicle availability in OSK time without e
   await expect(vehicleGroup).toContainText('nie gwarancją braku konfliktu')
   expect(requests).toHaveLength(1)
 
-  await page.setViewportSize({ width: 390, height: 844 })
+  await timezonePage.setViewportSize({ width: 390, height: 844 })
   await board.getByTestId('weekly-dispatch-vehicles-switch').click()
   await expect(vehicleGroup).toBeVisible()
   await expect(tuesday.getByTestId('weekly-dispatch-vehicle-availability')).toBeVisible()
+  } finally {
+    await timezoneContext.close()
+  }
 })
 
 test('weekly dispatch exposes vehicle availability errors and retries the existing read', async ({ page }) => {
   await calendarFixture(page, 'weekly-dispatch-vehicle-availability-retry')
   let attempts = 0
-  await page.route('**/api/v1/availability-slots?*', async route => {
+  await timezonePage.route('**/api/v1/availability-slots?*', async route => {
     attempts += 1
     if (attempts === 1) {
       await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Unavailable' }) })
@@ -6675,13 +6686,13 @@ test('weekly dispatch exposes vehicle availability errors and retries the existi
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
   })
 
-  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
-  const vehicleGroup = page.getByTestId('calendar-weekly-dispatch').locator('#weekly-vehicles-group')
+  await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const vehicleGroup = timezonePage.getByTestId('calendar-weekly-dispatch').locator('#weekly-vehicles-group')
   await expect(vehicleGroup.getByRole('alert')).toContainText('Nie udało się pobrać opublikowanych okien dostępności pojazdów.')
-  const retried = responseFor(page, '/api/v1/availability-slots')
+  const retried = responseFor(timezonePage, '/api/v1/availability-slots')
   await vehicleGroup.getByRole('button', { name: 'Ponów' }).click()
   expect((await retried).status()).toBe(200)
-  await expect(vehicleGroup.getByText('Brak opublikowanych okien.', { exact: true }).first()).toBeVisible()
+  await expect(vehicleGroup.getByTestId('weekly-dispatch-vehicle-availability-empty')).toHaveText('Brak opublikowanych okien dostępności pojazdów w tym tygodniu.')
   expect(attempts).toBe(2)
 })
 
