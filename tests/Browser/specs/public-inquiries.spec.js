@@ -50,7 +50,7 @@ test('public form queues an enquiry and only explicit office acceptance creates 
   await page.getByRole('button', { name: 'Włącz formularz i utwórz link' }).click()
   expect((await enableRequest).status()).toBe(200)
   const publicUrl = await page.getByTestId('public-inquiry-token').inputValue()
-  expect(publicUrl).toMatch(/^http:\/\/127\.0\.0\.1:8123\/zapytanie\/[A-Za-z0-9]{48}$/)
+  expect(publicUrl).toMatch(/^http:\/\/127\.0\.0\.1:8123\/zapytanie#[A-Za-z0-9]{48}$/)
 
   await page.goto(publicUrl)
   await expect(page.getByRole('heading', { name: 'Wyślij zapytanie' })).toBeVisible()
