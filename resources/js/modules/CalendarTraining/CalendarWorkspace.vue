@@ -3586,6 +3586,23 @@ function handleError(caught: unknown): void {
                 >
                   Brak jazd
                 </p>
+                <button
+                  v-if="instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id)"
+                  type="button"
+                  class="dispatch-quick-create"
+                  data-testid="dispatch-instructor-quick-create"
+                  :data-date="dateKey(cursor)"
+                  :data-resource-id="person.id"
+                  @click="openInstructorLesson(dateFromCalendarKey(dateKey(cursor)), person.id)"
+                >
+                  + Dodaj jazdę {{ instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id) }}
+                </button>
+                <p
+                  v-else-if="person.items.length === 0"
+                  class="dispatch-resource-empty"
+                >
+                  Brak jazd · brak wolnego czasu 08:00–19:00
+                </p>
               </article>
               <p
                 v-if="dispatchInstructorRows.length === 0"
@@ -3674,6 +3691,23 @@ function handleError(caught: unknown): void {
                   class="dispatch-resource-empty"
                 >
                   Brak jazd
+                </p>
+                <button
+                  v-if="vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
+                  type="button"
+                  class="dispatch-quick-create"
+                  data-testid="dispatch-vehicle-quick-create"
+                  :data-date="dateKey(cursor)"
+                  :data-resource-id="vehicle.id"
+                  @click="openVehicleLesson(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
+                >
+                  + Dodaj jazdę {{ vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id) }}
+                </button>
+                <p
+                  v-else-if="vehicle.items.length === 0"
+                  class="dispatch-resource-empty"
+                >
+                  Brak jazd · brak wolnego czasu 08:00–19:00
                 </p>
               </article>
               <p
