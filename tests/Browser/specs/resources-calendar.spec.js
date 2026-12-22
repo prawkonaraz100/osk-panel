@@ -229,61 +229,89 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
-  // Resolve both endpoints before pressing the mouse. locator.dragTo() performs
-  // a second target actionability/scroll check after mouse-down; when the
-  // weekly board is near a viewport boundary Chromium can scroll the target
-  // during the native drag, cancelling the HTML drag session before drop.
+  // Keep both endpoints in view before starting the native drag. Centering the
+  // target after scrolling the source can move the source card outside the
+  // viewport; a subsequent mouse-down then selects page text instead of
+  // initiating Chromium's HTML drag operation.
   await source.scrollIntoViewIfNeeded()
-  // CSS scroll-behavior:smooth can leave scrollIntoView in flight while
-  // Playwright reads geometry. Force an instant target scroll, then wait for
-  // layout/paint to settle before calculating either endpoint.
   await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'center',
+    block: 'nearest',
     inline: 'nearest',
     behavior: 'instant',
   }))
+  await source.scrollIntoViewIfNeeded()
   await page.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
+
   const sourceBounds = await source.boundingBox()
   const targetBounds = await targetDay.boundingBox()
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
-  // Start from the center of the draggable card. Its top-left padding can
-  // overlap text selection in the instructor planner and fail to initiate the
-  // browser's native drag operation.
-  const sourceX = sourceBounds.x + sourceBounds.width / 2
-  const sourceY = sourceBounds.y + sourceBounds.height / 2
-  // Drop at the center of a direct interactive target (such as a timeline
-  // slot); for container targets, prefer a safe non-interactive child point.
-  const targetPoint = await targetDay.evaluate(element => {
+  // Queue cards contain an interactive "Edytuj / przypisz" button. Starting
+  // the drag at the card center can hit that nested button instead of the
+  // draggable article, so choose a point owned by the draggable element and
+  // outside every nested interactive control.
+  const sourcePosition = await source.evaluate(element => {
     const bounds = element.getBoundingClientRect()
-    const x = bounds.x + bounds.width / 2
     if (element.matches('button, a, input, select, textarea')) {
-      return { x, y: bounds.y + bounds.height / 2 }
+      return { x: bounds.width / 2, y: bounds.height / 2 }
+    }
+    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8, 0.1, 0.9]
+      .flatMap(yRatio => [0.25, 0.5, 0.75].map(xRatio => ({
+        x: bounds.width * xRatio,
+        y: bounds.height * yRatio,
+      })))
+    const safePoint = candidates.find(candidate => {
+      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
+      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
+    })
+    if (!safePoint) throw new Error('Karta jazdy nie ma bezpiecznego punktu rozpoczęcia przeciągania poza kontrolkami.')
+    return safePoint
+  })
+
+  const targetPosition = await targetDay.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const x = bounds.width / 2
+    if (element.matches('button, a, input, select, textarea')) {
+      return { x, y: bounds.height / 2 }
     }
     const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
-      .map(ratio => ({ x, y: bounds.y + bounds.height * ratio }))
+      .map(ratio => ({ x, y: bounds.height * ratio }))
     return candidates.find(candidate => {
-      const hit = document.elementFromPoint(candidate.x, candidate.y)
+      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
       return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
     }) ?? candidates[0]
   })
-  const targetX = targetPoint.x
-  const targetY = targetPoint.y
 
-  // Keep the native pointer sequence under test control. No locator
-  // auto-scrolling/actionability checks are allowed once the drag has begun.
+  // The queue and resource lanes are separated by a page-sized vertical
+  // scroll. Locator.dragTo scrolls the target after mouse-down; Chromium can
+  // then lose the native HTML drag session while the document is being
+  // auto-scrolled, so the pointer-up no longer lands on the drop zone. Start
+  // the native drag at the source, scroll the page while the drag is active,
+  // then calculate the target's *post-scroll* viewport coordinates explicitly.
+  const sourceX = sourceBounds.x + sourcePosition.x
+  const sourceY = sourceBounds.y + sourcePosition.y
   await page.mouse.move(sourceX, sourceY)
   await page.mouse.down()
-  try {
-    await page.mouse.move(sourceX + 10, sourceY + 10, { steps: 2 })
-    await page.mouse.move(targetX, targetY, { steps: 10 })
-  } finally {
+  await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'nearest',
+    behavior: 'instant',
+  }))
+  const visibleTargetBounds = await targetDay.boundingBox()
+  expect(visibleTargetBounds).not.toBeNull()
+  if (!visibleTargetBounds) {
     await page.mouse.up()
+    throw new Error('Nie można ustalić położenia celu po przewinięciu aktywnego przeciągania.')
   }
+  const dropX = visibleTargetBounds.x + targetPosition.x
+  const dropY = visibleTargetBounds.y + targetPosition.y
+  await page.mouse.move(dropX, dropY, { steps: 10 })
+  await page.mouse.up()
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
@@ -4025,6 +4053,100 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(secondResponse.headers()['etag']).toBe('"v3"')
   expect(await secondResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 3 })
 })
+test('weekly dispatch unassigned queue drag assigns available resources through explicit versioned saves', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-drag-assignment')
+  const secondInstructor = await createInstructor(page, fixture.location, 'weekly-dispatch-unassigned-target')
+  const missingVehicleForInstructorLane = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda tygodnia bez pojazdu — pas instruktora',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const missingVehicleForVehicleLane = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda tygodnia bez pojazdu — pas pojazdu',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  const writes = []
+  const observeWrites = request => {
+    if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
+  }
+  page.on('request', observeWrites)
+
+  const instructorLaneCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingVehicleForInstructorLane.id + '"]')
+  const instructorTarget = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-resource-id="' + secondInstructor.id + '"][data-date="2026-09-16"]')
+  await expect(instructorLaneCard).toHaveAttribute('draggable', 'true')
+  await dragLessonToTarget(instructorLaneCard, instructorTarget)
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(secondInstructor.id)
+  await expect(editor.getByLabel('Pojazd')).toHaveValue('')
+  expect(writes).toHaveLength(0)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + missingVehicleForInstructorLane.id)).toMatchObject({
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    version: 1,
+  })
+  const instructorUpdate = responseFor(page, '/api/v1/training-sessions/' + missingVehicleForInstructorLane.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const instructorSaved = await instructorUpdate
+  expect(instructorSaved.status()).toBe(200)
+  expect(instructorSaved.request().headers()['if-match']).toBe('"v1"')
+  expect(instructorSaved.headers()['etag']).toBe('"v2"')
+  expect(await instructorSaved.json()).toMatchObject({
+    id: missingVehicleForInstructorLane.id,
+    instructor_id: secondInstructor.id,
+    vehicle_id: null,
+    version: 2,
+  })
+  writes.length = 0
+  await editor.getByLabel('Zamknij').click()
+  await expect(editor).toHaveCount(0)
+
+  const vehicleLaneCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + missingVehicleForVehicleLane.id + '"]')
+  const vehicleTarget = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-resource-id="' + fixture.vehicle.id + '"][data-date="2026-09-17"]')
+  await expect(vehicleLaneCard).toHaveAttribute('draggable', 'true')
+  await dragLessonToTarget(vehicleLaneCard, vehicleTarget)
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T12:00')
+  await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T13:00')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  expect(writes).toHaveLength(0)
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + missingVehicleForVehicleLane.id)).toMatchObject({
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    version: 1,
+  })
+  const vehicleUpdate = responseFor(page, '/api/v1/training-sessions/' + missingVehicleForVehicleLane.id, 'PATCH')
+  await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  const vehicleSaved = await vehicleUpdate
+  expect(vehicleSaved.status()).toBe(200)
+  expect(vehicleSaved.request().headers()['if-match']).toBe('"v1"')
+  expect(vehicleSaved.headers()['etag']).toBe('"v2"')
+  expect(await vehicleSaved.json()).toMatchObject({
+    id: missingVehicleForVehicleLane.id,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    version: 2,
+  })
+  page.off('request', observeWrites)
+  expect(providerCalls).toEqual([])
+})
+
 test('weekly dispatch empty resource cells open a prefilled explicit lesson form without saving', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-quick-create')
   await createLesson(page, fixture, 'Zajęty termin tygodnia', '10:00')
