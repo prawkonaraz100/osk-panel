@@ -3596,7 +3596,10 @@ function handleError(caught: unknown): void {
             >
               Brak jazd wymagających przydziału w tym tygodniu.
             </p>
-            <p class="weekly-dispatch-queue-hint" role="note">
+            <p
+              class="weekly-dispatch-queue-hint"
+              role="note"
+            >
               Przeciągnij zaplanowaną jazdę do dnia instruktora lub pojazdu, aby przygotować przydział. Zapis nadal wymaga potwierdzenia w edytorze.
             </p>
             <article
