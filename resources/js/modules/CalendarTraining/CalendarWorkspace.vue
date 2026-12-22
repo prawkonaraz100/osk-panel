@@ -748,6 +748,14 @@ const weeklyDispatchSummary = computed(() => ({
   missingVehicle: weeklyDispatchDays.value.reduce((sum, day) => sum + day.missingVehicle, 0),
 }))
 
+function weeklyDispatchResourceDaySummary(items: CalendarItem[], dayKey: string, resource: 'instructor' | 'vehicle'): string {
+  const lessons = items.filter(item => isFormalLesson(item)
+    && dateKeyInTimeZone(new Date(item.starts_at), organizationTimezone.value) === dayKey)
+  const missingCounterpart = lessons.filter(item => resource === 'instructor' ? !item.vehicle_id : !item.instructor_id).length
+  const counterpartLabel = resource === 'instructor' ? 'bez pojazdu' : 'bez instruktora'
+  return `${lessons.length} ${lessons.length === 1 ? 'jazda' : 'jazd'} · ${missingCounterpart} ${counterpartLabel}`
+}
+
 
 const dispatchLessons = computed(() => dayEvents.value
   .filter((item) => isFormalLesson(item))
@@ -3675,14 +3683,14 @@ function handleError(caught: unknown): void {
                     :data-date="day.key"
                     :data-resource-id="person.id"
                     role="group"
-                    :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
+                    :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
                     @dragenter.prevent
                     @dragover="allowLessonDrop"
                     @drop="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
-                    <small class="weekly-dispatch-day-summary">
-                      {{ day.total }} jazd · {{ day.assigned }} pełnych · braki I:{{ day.missingInstructor }} / P:{{ day.missingVehicle }}
+                    <small class="weekly-dispatch-day-summary" data-testid="weekly-dispatch-resource-day-summary">
+                      {{ weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle') }}
                     </small>
                     <template
                       v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
@@ -3764,7 +3772,7 @@ function handleError(caught: unknown): void {
                     :data-date="day.key"
                     :data-resource-id="vehicle.id"
                     role="group"
-                    :aria-label="`${day.label}: ${day.total} jazd, ${day.assigned} kompletnie przydzielonych, ${day.missingInstructor} bez instruktora, ${day.missingVehicle} bez pojazdu`"
+                    :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.prevent
                     @dragover="allowLessonDrop"
                     @drop="dropVehicleLesson($event, day.key, vehicle.id)"
