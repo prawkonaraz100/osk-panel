@@ -4053,11 +4053,11 @@ test('weekly dispatch sorts instructor and vehicle lanes independently by actual
   expect(await vehicleIds()).toEqual(defaultVehicleOrder)
 
   await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('most-loaded')
-  expect(await vehicleIds()).toEqual(defaultVehicleOrder)
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
   expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
 
   await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('most-loaded')
-  expect(await instructorIds()).toEqual(defaultInstructorOrder)
+  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
   await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('default')
   await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('default')
   expect(await instructorIds()).toEqual(defaultInstructorOrder)
