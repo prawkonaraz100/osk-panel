@@ -233,13 +233,30 @@ async function dragLessonToTarget(source, targetDay, options = {}) {
   // target after scrolling the source can move the source card outside the
   // viewport; a subsequent mouse-down then selects page text instead of
   // initiating Chromium's HTML drag operation.
-  await source.scrollIntoViewIfNeeded()
-  await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'nearest',
-    inline: 'nearest',
-    behavior: 'instant',
-  }))
-  await source.scrollIntoViewIfNeeded()
+  if (options.scrollTargetDuringDrag === false) {
+    // Weekly dispatch uses adjacent day cells in a horizontally scrollable
+    // board. Center both endpoints before measuring them so a target near the
+    // viewport edge cannot trigger Chromium's drag auto-scroll and cancel
+    // the native drop.
+    await source.evaluate(element => element.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+    await targetDay.evaluate(element => element.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+  } else {
+    await source.scrollIntoViewIfNeeded()
+    await targetDay.evaluate(element => element.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+    await source.scrollIntoViewIfNeeded()
+  }
   await page.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
