@@ -83,6 +83,24 @@ function assignLesson(data: Lesson): void {
   name.value = data.name ?? ''
   customPlace.value = data.custom_meeting_place ?? ''
 }
+function applyDropTarget(data: Lesson): void {
+  if (!props.dropTarget) return
+  const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
+  if (!targetInstant) return
+  const start = new Date(targetInstant)
+  const duration = new Date(data.ends_at).getTime() - new Date(data.starts_at).getTime()
+  startsAt.value = localInput(start.toISOString())
+  endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
+  if (props.dropTarget.instructorId) instructorId.value = props.dropTarget.instructorId
+  if (props.dropTarget.vehicleId) vehicleId.value = props.dropTarget.vehicleId
+}
+
+// Keep the editor populated from the calendar projection while the authoritative
+// versioned lesson read is in flight. The fieldset remains disabled until that
+// read completes, so no stale projection can be submitted.
+assignLesson(props.lesson)
+applyDropTarget(props.lesson)
+
 async function refresh(): Promise<void> {
   loading.value = true
   error.value = ''
@@ -93,12 +111,7 @@ async function refresh(): Promise<void> {
     if (props.dropTarget) {
       const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
       if (!targetInstant) throw new Error('Wybrana godzina jest niejednoznaczna lub nie istnieje w strefie czasowej szkoły.')
-      const start = new Date(targetInstant)
-      const duration = new Date(result.data.ends_at).getTime() - new Date(result.data.starts_at).getTime()
-      startsAt.value = localInput(start.toISOString())
-      endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
-      if (props.dropTarget.instructorId) instructorId.value = props.dropTarget.instructorId
-      if (props.dropTarget.vehicleId) vehicleId.value = props.dropTarget.vehicleId
+      applyDropTarget(result.data)
     }
   } catch (caught) {
     error.value = message(caught)
@@ -286,14 +299,15 @@ onMounted(refresh)
           ×
         </button>
       </header>
-      <p v-if="loading">
+      <p
+        v-if="loading"
+        role="status"
+      >
         Wczytywanie aktualnej wersji jazdy…
       </p>
-      <form
-        v-else
-        @submit.prevent="save"
-      >
-        <label>
+      <form @submit.prevent="save">
+        <fieldset :disabled="loading">
+          <label>
           Kursant
           <input
             :value="students.find(item => item.id === lesson.student_id) ? [students.find(item => item.id === lesson.student_id)?.first_name, students.find(item => item.id === lesson.student_id)?.last_name].filter(Boolean).join(' ') : 'Kursant przypisany do kursu'"
@@ -498,6 +512,7 @@ onMounted(refresh)
             {{ busy ? 'Zapisywanie…' : 'Zapisz zmianę' }}
           </button>
         </footer>
+        </fieldset>
       </form>
     </section>
   </div>
@@ -508,7 +523,7 @@ onMounted(refresh)
 .lesson-editor{box-sizing:border-box;width:min(100%,560px);max-width:100%;min-width:0;height:100%;overflow:auto;padding:clamp(16px,4vw,24px);background:#fff;color:#1f2937;box-shadow:-8px 0 24px #11182720}
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 h2{margin:4px 0 18px;font-size:23px}header span,.hint{color:#6b7280;font-size:13px}
-form{display:grid;gap:12px}label{display:grid;gap:5px;font-weight:600;font-size:13px}
+form{display:grid;gap:12px}fieldset{display:grid;gap:12px;min-width:0;margin:0;padding:0;border:0}label{display:grid;gap:5px;font-weight:600;font-size:13px}
 input,select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#111827}
 button{padding:9px 12px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-weight:600;cursor:pointer}
 button[type=submit]{background:#efc54f;border-color:#efc54f;color:#292211}
