@@ -3578,7 +3578,6 @@ test('office searches bulk reschedule lessons by OSK context and preserves hidde
   const panel = page.getByTestId('bulk-driving-lesson-reschedule')
   const search = panel.getByRole('searchbox', { name: 'Szukaj jazdy po nazwie, dacie, kursancie lub zasobie' })
   await expect(panel.locator('.bulk-reschedule-row')).toHaveCount(3)
-  const firstRow = panel.locator('.bulk-reschedule-row').filter({ has: panel.locator(`[data-lesson-id="${first.source_id}"]`) })
   await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText('Jan Instruktor')
   await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText(fixture.vehicle.registration_number)
   await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${first.source_id}"]`)).toContainText('Filia Browser')
