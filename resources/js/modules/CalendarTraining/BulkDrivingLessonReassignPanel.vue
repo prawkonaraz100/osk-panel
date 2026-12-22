@@ -237,7 +237,10 @@ function resourceLabel(key:string):string {
           :disabled="busy"
         >
       </label>
-      <p class="bulk-reassign-search-summary" role="status">
+      <p
+        class="bulk-reassign-search-summary"
+        role="status"
+      >
         {{ visibleLessons.length }} z {{ lessons.length }} jazd · {{ selected.length }} zaznaczonych
       </p>
       <div class="bulk-reassign-list">
