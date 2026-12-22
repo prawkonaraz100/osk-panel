@@ -1011,6 +1011,16 @@ changed_scope:
     status: IMPLEMENTED
 
 
+  - evidence: docs/546-calendar-weekly-dispatch-unassigned-day-groups.md + specs/screens/calendar.yml#weekly_dispatch_workbench.unassigned_queue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can review weekly unassigned practical lessons grouped by organization-local day, with per-day visible counts that remain exact under the existing missing-resource filters
+    domain_data: existing authorized seven-day calendar event projection and local weekly dispatch projection only; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events only; filtering and grouping perform no additional requests or writes
+    permission: existing calendar.view and existing resource/student scopes; no new grants or scope widening
+    ui: weekly dispatch unassigned queue renders nonempty day sections in OSK-local chronological order, with day label and visible lesson count; existing draggable cards and explicit edit/assign action are preserved
+    authority: grouping and filtering are presentation-only; drop prepares the existing versioned editor and never writes before explicit operator confirmation
+    acceptance_test: resources-calendar.spec.js creates three unassigned lessons across two OSK-local days, verifies per-day groups/counts, filters to an empty result without empty groups, and restores the complete queue
+    status: IMPLEMENTED
+
   - evidence: docs/543-calendar-bulk-reschedule-search-context.md + specs/screens/calendar-bulk-reschedule.yml + resources/js/modules/CalendarTraining/BulkDrivingLessonReschedulePanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
     requirement: office operators can search planned lessons in the bulk reschedule panel by lesson, OSK-local date/time, student identity, current instructor, vehicle and location; resource context and visible/total/selected counts remain clear
     domain_data: existing loaded calendar event projection and existing student/staff/vehicle/location reference data; no new persistence

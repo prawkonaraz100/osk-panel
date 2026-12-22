@@ -737,6 +737,19 @@ const weeklyDispatchUnassignedFiltered = computed(() => weeklyDispatchUnassigned
   if (weeklyDispatchUnassignedFilter.value === 'vehicle') return !item.vehicle_id
   return true
 }))
+const weeklyDispatchUnassignedGroups = computed(() => {
+  const groups = new Map<string, { key: string, label: string, items: typeof weeklyDispatchUnassignedFiltered.value }>()
+  for (const item of weeklyDispatchUnassignedFiltered.value) {
+    const group = groups.get(item.dispatchDate) ?? {
+      key: item.dispatchDate,
+      label: item.dispatchDayLabel,
+      items: [],
+    }
+    group.items.push(item)
+    groups.set(item.dispatchDate, group)
+  }
+  return [...groups.values()]
+})
 const weeklyDispatchInstructorRows = computed(() => {
   const rows = activeStaff.value
     .filter(person => matchesSelection(person.id, selectedStaff.value, activeStaff.value.length))
@@ -3663,32 +3676,46 @@ function handleError(caught: unknown): void {
             >
               Przeciągnij zaplanowaną jazdę do dnia instruktora lub pojazdu, aby przygotować przydział. Zapis nadal wymaga potwierdzenia w edytorze.
             </p>
-            <article
-              v-for="item in weeklyDispatchUnassignedFiltered"
-              :key="'queue-' + item.source_id"
-              class="dispatch-lesson dispatch-lesson-warning"
+            <section
+              v-for="group in weeklyDispatchUnassignedGroups"
+              :key="'queue-day-' + group.key"
+              class="weekly-dispatch-queue-day"
               role="group"
-              :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
-              data-testid="weekly-dispatch-unassigned"
-              :data-lesson-id="item.source_id"
-              :draggable="isFormalLesson(item) && item.status === 'planned'"
-              @dragstart="startLessonDrag($event, item)"
-              @dragend="finishLessonDrag($event)"
+              :aria-label="'Braki przydziału: ' + group.label + ', ' + group.items.length + ' jazd'"
+              data-testid="weekly-dispatch-unassigned-day-group"
+              :data-date="group.key"
             >
-              <small>{{ item.dispatchDayLabel }} · {{ eventMeta(item) }}</small>
-              <strong>{{ eventLabel(item) }}</strong>
-              <span class="dispatch-missing">
-                {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
-              </span>
-              <button
-                type="button"
-                class="dispatch-edit"
-                :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
-                @click="openLessonEditor(item)"
+              <header class="weekly-dispatch-queue-day-header">
+                <h4>{{ group.label }}</h4>
+                <span>{{ group.items.length }} {{ group.items.length === 1 ? 'jazda' : 'jazdy' }}</span>
+              </header>
+              <article
+                v-for="item in group.items"
+                :key="'queue-' + item.source_id"
+                class="dispatch-lesson dispatch-lesson-warning"
+                role="group"
+                :aria-label="eventAccessibleLabel(item) + '. ' + (!item.instructor_id ? 'Brak instruktora. ' : '') + (!item.vehicle_id ? 'Brak pojazdu.' : '')"
+                data-testid="weekly-dispatch-unassigned"
+                :data-lesson-id="item.source_id"
+                :draggable="isFormalLesson(item) && item.status === 'planned'"
+                @dragstart="startLessonDrag($event, item)"
+                @dragend="finishLessonDrag($event)"
               >
-                Edytuj / przypisz
-              </button>
-            </article>
+                <small>{{ eventMeta(item) }}</small>
+                <strong>{{ eventLabel(item) }}</strong>
+                <span class="dispatch-missing">
+                  {{ !item.instructor_id ? 'Brak instruktora' : '' }}{{ !item.instructor_id && !item.vehicle_id ? ' · ' : '' }}{{ !item.vehicle_id ? 'Brak pojazdu' : '' }}
+                </span>
+                <button
+                  type="button"
+                  class="dispatch-edit"
+                  :aria-label="'Edytuj / przypisz jazdę: ' + eventAccessibleLabel(item)"
+                  @click="openLessonEditor(item)"
+                >
+                  Edytuj / przypisz
+                </button>
+              </article>
+            </section>
           </section>
           <div
             class="weekly-dispatch-mobile-switch"
