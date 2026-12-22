@@ -227,7 +227,7 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
-async function dragLessonToTarget(source, targetDay) {
+async function dragLessonToTarget(source, targetDay, options = {}) {
   const page = source.page()
   // Keep both endpoints in view before starting the native drag. Centering the
   // target after scrolling the source can move the source card outside the
@@ -286,27 +286,37 @@ async function dragLessonToTarget(source, targetDay) {
     }) ?? candidates[0]
   })
 
-  // The queue and resource lanes are separated by a page-sized vertical
-  // scroll. Locator.dragTo scrolls the target after mouse-down; Chromium can
-  // then lose the native HTML drag session while the document is being
-  // auto-scrolled, so the pointer-up no longer lands on the drop zone. Start
-  // the native drag at the source, scroll the page while the drag is active,
-  // then calculate the target's *post-scroll* viewport coordinates explicitly.
+  // Some planner layouts need the target scrolled into view after the drag
+  // starts. Weekly dispatch cells are already simultaneously visible after
+  // the preparation above; scrolling their target during an active native
+  // drag can cancel Chromium's drag session and turn the gesture into text
+  // selection. Keep the viewport stable for that layout.
   const sourceX = sourceBounds.x + sourcePosition.x
   const sourceY = sourceBounds.y + sourcePosition.y
   await page.mouse.move(sourceX, sourceY)
   await page.mouse.down()
   await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
-  await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'center',
-    inline: 'nearest',
-    behavior: 'instant',
-  }))
-  const visibleTargetBounds = await targetDay.boundingBox()
+  let visibleTargetBounds = targetBounds
+  if (options.scrollTargetDuringDrag !== false) {
+    await targetDay.evaluate(element => element.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    }))
+    visibleTargetBounds = await targetDay.boundingBox()
+  } else {
+    const viewportHeight = await page.evaluate(() => window.innerHeight)
+    const sourceVisible = sourceBounds.y >= 0 && sourceBounds.y + sourceBounds.height <= viewportHeight
+    const targetVisible = targetBounds.y >= 0 && targetBounds.y + targetBounds.height <= viewportHeight
+    if (!sourceVisible || !targetVisible) {
+      await page.mouse.up()
+      throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
+    }
+  }
   expect(visibleTargetBounds).not.toBeNull()
   if (!visibleTargetBounds) {
     await page.mouse.up()
-    throw new Error('Nie można ustalić położenia celu po przewinięciu aktywnego przeciągania.')
+    throw new Error('Nie można ustalić położenia celu przeciągania.')
   }
   const dropX = visibleTargetBounds.x + targetPosition.x
   const dropY = visibleTargetBounds.y + targetPosition.y
@@ -4010,7 +4020,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(source).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
-  await dragLessonToTarget(source, instructorTargetDay)
+  await dragLessonToTarget(source, instructorTargetDay, { scrollTargetDuringDrag: false })
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
@@ -4041,7 +4051,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(movedSource).toHaveAttribute('draggable', 'true')
   const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
-  await dragLessonToTarget(movedSource, vehicleTargetDay)
+  await dragLessonToTarget(movedSource, vehicleTargetDay, { scrollTargetDuringDrag: false })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
