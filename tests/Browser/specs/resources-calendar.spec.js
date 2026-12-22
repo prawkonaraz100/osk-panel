@@ -227,7 +227,7 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
-async function dragLessonToDay(source, targetDay) {
+async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
   // Resolve both endpoints before pressing the mouse. locator.dragTo() performs
   // a second target actionability/scroll check after mouse-down; when the
@@ -256,19 +256,20 @@ async function dragLessonToDay(source, targetDay) {
   // browser's native drag operation.
   const sourceX = sourceBounds.x + sourceBounds.width / 2
   const sourceY = sourceBounds.y + sourceBounds.height / 2
-  // Drop inside the day lane, preferring a point that is not an interactive
-  // child (for example, the quick-create button). The lane itself owns the
-  // native drop handler in both classic and weekly dispatch views.
+  // Drop at the center of a direct interactive target (such as a timeline
+  // slot); for container targets, prefer a safe non-interactive child point.
   const targetPoint = await targetDay.evaluate(element => {
     const bounds = element.getBoundingClientRect()
     const x = bounds.x + bounds.width / 2
+    if (element.matches('button, a, input, select, textarea')) {
+      return { x, y: bounds.y + bounds.height / 2 }
+    }
     const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
       .map(ratio => ({ x, y: bounds.y + bounds.height * ratio }))
-    const point = candidates.find(candidate => {
+    return candidates.find(candidate => {
       const hit = document.elementFromPoint(candidate.x, candidate.y)
       return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
     }) ?? candidates[0]
-    return point
   })
   const targetX = targetPoint.x
   const targetY = targetPoint.y
@@ -2449,7 +2450,7 @@ test('instructor planner drag-reschedules a planned lesson with versioned confli
   await expect(page.getByTestId('calendar-card')).toHaveAttribute('aria-busy', 'false')
   await expect(source).toHaveAttribute('draggable', 'true')
   const targetDay = column.locator('.instructor-week-day').nth(2)
-  await dragLessonToDay(source, targetDay)
+  await dragLessonToTarget(source, targetDay)
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-16T11:00')
@@ -2524,7 +2525,7 @@ test('vehicle week planner drag-reschedules a planned lesson with the selected v
   await expect(board.getByRole('note')).toContainText('Pokazywane są wyłącznie opublikowane okna ze statusem')
   const targetColumn = board.locator('[data-vehicle-id="' + secondVehicle.id + '"]')
   const targetDay = targetColumn.locator('.instructor-week-day').nth(2)
-  await dragLessonToDay(source, targetDay)
+  await dragLessonToTarget(source, targetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-16T10:00')
@@ -3733,20 +3734,7 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   const target = day.getByRole('button', { name: 'Dodaj wpis od 12:00' })
 
   await expect(source).toHaveAttribute('draggable', 'true')
-  // Stabilize both ends of the native drag in the nested timeline. Scrolling
-  // the source after the destination has been positioned can move the slot
-  // during Chromium's drag gesture and cancel the drop.
-  await source.scrollIntoViewIfNeeded()
-  await target.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
-  const sourceBounds = await source.boundingBox()
-  const targetBounds = await target.boundingBox()
-  expect(sourceBounds).not.toBeNull()
-  expect(targetBounds).not.toBeNull()
-  await source.dragTo(target, {
-    sourcePosition: { x: 12, y: 12 },
-    targetPosition: { x: targetBounds.width / 2, y: Math.max(20, targetBounds.height / 2) },
-    steps: 8,
-  })
+  await dragLessonToTarget(source, target)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
@@ -3994,7 +3982,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(source).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
-  await dragLessonToDay(source, instructorTargetDay)
+  await dragLessonToTarget(source, instructorTargetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
@@ -4025,7 +4013,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(movedSource).toHaveAttribute('draggable', 'true')
   const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
-  await dragLessonToDay(movedSource, vehicleTargetDay)
+  await dragLessonToTarget(movedSource, vehicleTargetDay)
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
