@@ -282,7 +282,11 @@ async function save(): Promise<void> {
           :disabled="busy"
         >
       </label>
-      <p class="bulk-reschedule-count" role="status" aria-live="polite">
+      <p
+        class="bulk-reschedule-count"
+        role="status"
+        aria-live="polite"
+      >
         Widoczne: {{ filteredLessons.length }} z {{ lessons.length }} · Zaznaczone: {{ selectedLessons.length }}
       </p>
       <div class="bulk-reschedule-list">
@@ -310,7 +314,10 @@ async function save(): Promise<void> {
         <p v-if="lessons.length === 0">
           W aktualnie załadowanym okresie nie ma zaplanowanych jazd.
         </p>
-        <p v-else-if="filteredLessons.length === 0" role="status">
+        <p
+          v-else-if="filteredLessons.length === 0"
+          role="status"
+        >
           Brak jazd pasujących do wyszukiwania. Wyczyść pole, aby wrócić do całej listy.
         </p>
       </div>
