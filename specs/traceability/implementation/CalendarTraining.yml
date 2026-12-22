@@ -1009,3 +1009,14 @@ changed_scope:
     authority: presentation-only ordering; no assignment, reservation, resource claim or lesson mutation
     acceptance_test: resources-calendar.spec.js creates two instructors and vehicles with unequal workloads, verifies default order, independent least/most-loaded ordering and restoration without changing the displayed lessons
     status: IMPLEMENTED
+
+
+  - evidence: docs/543-calendar-bulk-reschedule-search-context.md + specs/screens/calendar-bulk-reschedule.yml + resources/js/modules/CalendarTraining/BulkDrivingLessonReschedulePanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can search planned lessons in the bulk reschedule panel by lesson, OSK-local date/time, student identity, current instructor, vehicle and location; resource context and visible/total/selected counts remain clear
+    domain_data: existing loaded calendar event projection and existing student/staff/vehicle/location reference data; no new persistence
+    api_use_case: existing GET calendar projection only; search is local and does not issue preflight or write requests; save continues using existing idempotent POST /api/v1/calendar/driving-lessons/bulk-reschedule
+    permission: existing training_sessions.edit and existing tenant/resource scope; no new grants
+    ui: native labelled search input normalizes case and Polish diacritics; rows show OSK-local time and current instructor, vehicle and location; selected IDs remain selected when hidden by search; no-match and empty-projection states are distinct
+    authority: search affects presentation only; selected eligible lessons are still revalidated and atomically updated by the existing server command with current versions, conflict checks, claims and audit
+    acceptance_test: resources-calendar.spec.js verifies diacritic-insensitive search, complete resource context, visible/total/selected counters, retained selections through no-match and clear, and that only explicitly selected lessons are rescheduled
+    status: IMPLEMENTED
