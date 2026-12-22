@@ -26,6 +26,12 @@ type Report = {
   next_actions: { unplanned_leads: number; overdue_leads: number; upcoming_leads: number; overdue_tasks: number }
 }
 const props = defineProps<{ labels: Record<string, string> }>()
+const emit = defineEmits<{
+  drilldown: [filter: {
+    key: 'status' | 'source_code' | 'preferred_contact_channel' | 'requested_category_id' | 'assigned_membership_id'
+    value: string
+  }]
+}>()
 const contactChannelLabels: Record<string, string> = { phone: 'Telefon', email: 'E-mail', sms: 'SMS' }
 const report = ref<Report | null>(null)
 const loading = ref(false)
@@ -139,7 +145,15 @@ onMounted(refresh)
               v-for="row in report.by_status"
               :key="row.status"
             >
-              {{ props.labels[row.status] ?? row.status }}: {{ row.total }}
+              <button
+                type="button"
+                class="report-drilldown"
+                :data-testid="'sales-report-drilldown-status-' + row.status"
+                @click="emit('drilldown', { key: 'status', value: row.status })"
+              >
+                {{ props.labels[row.status] ?? row.status }}: {{ row.total }}
+                <span class="sr-only"> — pokaż leady</span>
+              </button>
             </li>
           </ul>
         </section>
@@ -155,7 +169,17 @@ onMounted(refresh)
               v-for="row in report.by_source"
               :key="row.source_code ?? '__none'"
             >
-              {{ row.source_code ?? 'Nie podano' }}: {{ row.total }}
+              <button
+                v-if="row.source_code"
+                type="button"
+                class="report-drilldown"
+                :data-testid="'sales-report-drilldown-source-' + row.source_code"
+                @click="emit('drilldown', { key: 'source_code', value: row.source_code })"
+              >
+                {{ row.source_code }}: {{ row.total }}
+                <span class="sr-only"> — pokaż leady</span>
+              </button>
+              <span v-else>Nie podano: {{ row.total }}</span>
             </li>
           </ul>
         </section>
@@ -171,7 +195,17 @@ onMounted(refresh)
               v-for="row in report.by_contact_channel"
               :key="row.preferred_contact_channel ?? '__none'"
             >
-              {{ row.preferred_contact_channel ? (contactChannelLabels[row.preferred_contact_channel] ?? row.preferred_contact_channel) : 'Nie podano' }}: {{ row.total }}
+              <button
+                v-if="row.preferred_contact_channel"
+                type="button"
+                class="report-drilldown"
+                :data-testid="'sales-report-drilldown-channel-' + row.preferred_contact_channel"
+                @click="emit('drilldown', { key: 'preferred_contact_channel', value: row.preferred_contact_channel })"
+              >
+                {{ contactChannelLabels[row.preferred_contact_channel] ?? row.preferred_contact_channel }}: {{ row.total }}
+                <span class="sr-only"> — pokaż leady</span>
+              </button>
+              <span v-else>Nie podano: {{ row.total }}</span>
             </li>
           </ul>
         </section>
@@ -187,7 +221,17 @@ onMounted(refresh)
               v-for="row in report.by_category"
               :key="row.requested_category_id ?? '__none'"
             >
-              {{ row.label ?? row.code ?? 'Nie podano' }}: {{ row.total }}
+              <button
+                v-if="row.requested_category_id"
+                type="button"
+                class="report-drilldown"
+                :data-testid="'sales-report-drilldown-category-' + row.requested_category_id"
+                @click="emit('drilldown', { key: 'requested_category_id', value: row.requested_category_id })"
+              >
+                {{ row.label ?? row.code ?? 'Nieaktywna kategoria' }}: {{ row.total }}
+                <span class="sr-only"> — pokaż leady</span>
+              </button>
+              <span v-else>Nie podano: {{ row.total }}</span>
             </li>
           </ul>
         </section>
@@ -203,7 +247,17 @@ onMounted(refresh)
               v-for="row in report.by_assignee"
               :key="row.assigned_membership_id ?? '__none'"
             >
-              {{ row.label ?? 'Nieprzypisany' }}: {{ row.total }}
+              <button
+                v-if="row.assigned_membership_id"
+                type="button"
+                class="report-drilldown"
+                :data-testid="'sales-report-drilldown-assignee-' + row.assigned_membership_id"
+                @click="emit('drilldown', { key: 'assigned_membership_id', value: row.assigned_membership_id })"
+              >
+                {{ row.label ?? 'Przypisany pracownik' }}: {{ row.total }}
+                <span class="sr-only"> — pokaż leady</span>
+              </button>
+              <span v-else>Nieprzypisany: {{ row.total }}</span>
             </li>
           </ul>
         </section>
@@ -395,6 +449,8 @@ onMounted(refresh)
 .metrics dd { font-size: 1.5rem; font-weight: 600; margin: 0; }
 .breakdowns ul { padding-inline-start: 20px; }
 .funnel, .cohorts, .next-actions { margin-block-start: 22px; }
+ .report-drilldown { border: 0; background: transparent; padding: 0; color: #155e75; font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.report-drilldown:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 2px; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 8px; border-bottom: 1px solid #d5d9de; text-align: start; white-space: nowrap; }
