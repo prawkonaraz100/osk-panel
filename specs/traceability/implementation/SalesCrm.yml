@@ -694,16 +694,16 @@ changed_scope:
     api_use_case: GET /sales/archived-leads; PUT /sales/privacy-policy; GET /sales/retention/preview; GET/POST /sales/leads/{leadId}/privacy-holds; POST /sales/leads/{leadId}/privacy-holds/{holdId}/release; POST /sales/leads/{leadId}/archive|restore|anonymize
     permission: sales_leads.archive + sales_leads.privacy.manage; both organization-scoped and default-deny for existing memberships
     ui: Sales CRM lead detail exposes the active hold, reason and append-only history; authorized operators can create and explicitly release a hold; organization privacy settings retain the existing preview/anonymization controls
-    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php verifies tenant-scoped hold listing, event history and release; tests/Browser/specs/sales-crm.spec.js verifies hold creation/release and that the hold is visible in the selected lead privacy panel
-    status: IN_PROGRESS
+    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php::test_retention_is_disabled_without_an_explicit_organization_policy_and_policy_is_versioned + ::test_privacy_hold_projection_is_tenant_scoped_and_exposes_audited_release_history + ::test_archive_restore_and_retention_anonymization_preserve_evidence_and_never_touch_student_documents (including open-task preview and direct command blockers); tests/Browser/specs/sales-crm.spec.js verifies policy, hold creation/release and selected-lead privacy panel
+    status: IMPLEMENTED
   - evidence: specs/database/sales-crm-privacy.yml + app/Modules/SalesCrm/SalesLeadPrivacyService.php + app/Modules/SalesCrm/SalesLeadPrivacyController.php + tests/Feature/SalesCrmPrivacyCoreTest.php
     requirement: A16 marketing consent is absent/false by default; grant and withdrawal append immutable purpose/channel/version/source/time/actor evidence; current state is derived from the latest event; no message delivery or provider side effect exists
     domain_data: sales_lead_contact_consents append-only evidence
     api_use_case: GET/POST /sales/leads/{leadId}/marketing-consents; POST /sales/leads/{leadId}/marketing-consents/revoke
     permission: sales_leads.consent.manage; organization-scoped and default-deny for existing memberships
     ui: Sales CRM lead detail consent evidence panel
-    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm.spec.js
-    status: IN_PROGRESS
+    acceptance_test: tests/Feature/SalesCrmPrivacyCoreTest.php::test_marketing_consent_is_absent_by_default_and_grant_and_withdrawal_are_append_only + ::test_privacy_and_consent_permissions_remain_default_deny_for_existing_memberships (including full immutable evidence metadata); tests/Browser/specs/sales-crm.spec.js verifies explicit grant and withdrawal without message delivery
+    status: IMPLEMENTED
 
   - evidence: docs/sales-crm-release-audit.md + tests/Feature/SalesCrmLeadsApiCoreTest.php
     requirement: A22 extends A12 transactional evidence so lifecycle transitions, follow-up task creation and lead archive roll back all domain, lifecycle, audit, domain-event and outbox writes independently when audit_logs or outbox_messages persistence fails
