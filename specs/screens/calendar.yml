@@ -1103,6 +1103,18 @@ accessibility:
       editor_actions: existing_weekly_template_and_absence_editors
       read_only: true
       does_not_claim_resource_or_block_lesson_creation: true
+    vehicle_availability_overlay:
+      display: published_available_slots_per_vehicle_and_osk_local_day
+      source: existing_tenant_scoped_GET_availability_slots
+      query: active_OSK_local_week_from_to
+      projection: status_available_slots_with_vehicle_id_and_selected_location
+      timezone: active_organization_iana
+      privacy: render_only_slot_times_never_booking_or_student_identity
+      loading_error_retry_and_empty_states: explicit
+      stale_request_guard: view_week_and_timezone_changes_invalidate_older_reads
+      mobile: same_projection_visible_when_vehicle_perspective_is_selected
+      read_only: true
+      authority: published_slot_status_is_not_a_conflict_free_guarantee; existing_server_preflight_and_transactional_claim_validation_remain_authoritative
     authority:
       existing_calendar_view_and_training_sessions_create_scope: true
       new_endpoint: false

@@ -959,6 +959,17 @@ changed_scope:
     acceptance_test: Chromium at 390px checks counts, initial instructor state, keyboard focus, vehicle/instructor switching, unassigned queue visibility and desktop dual-perspective behavior
     status: IMPLEMENTED
 
+  - evidence: docs/538-calendar-weekly-dispatch-vehicle-availability.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#weekly_dispatch_workbench.vehicle_availability_overlay
+    requirement: weekly dispatch vehicle rows show published available windows by OSK-local day alongside planned lessons, with explicit loading/error/retry/empty states and the same projection on mobile
+    domain_data: existing tenant-scoped availability slots and organizations.timezone; no new persistence
+    api_use_case: existing GET /api/v1/availability-slots for the active OSK-local week; one read for the board, no per-vehicle/day requests
+    permission: existing calendar.view and AvailabilityScopeAuthorizer tenant/resource scope; no new grants or scope widening
+    ui: CalendarWorkspace reuses the existing vehicle availability projection and timezone formatter in weekly-dispatch vehicle day cells; stale request sequence invalidates reads after view/week/timezone changes
+    authority: status available is publication state only; no reservation, resource claim, conflict-free guarantee or write; server preflight and transactional claims remain authoritative
+    privacy: render slot times only; do not render booked student or training-session identity
+    acceptance_test: resources-calendar.spec.js verifies OSK-local rendering in a non-OSK browser timezone, excludes booked slots, checks retry/empty states and mobile vehicle perspective
+    status: IMPLEMENTED
+
   - evidence: docs/530-calendar-modal-focus-containment.md + docs/393-crm-a40-office-accessibility-contract.md + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js + specs/screens/calendar.yml#accessibility.workspace_modal_focus_containment
     requirement: every visible calendar modal keeps keyboard focus within its dialog, includes the close action in the Tab sequence, wraps Tab/Shift+Tab at both boundaries, and reclaims focus when it is moved outside the dialog
     domain_data: existing calendar modal DOM and current active dialog only; no new data source
