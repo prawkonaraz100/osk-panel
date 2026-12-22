@@ -2384,6 +2384,8 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
     }
   })
   const readsBeforeSort = eventReads.length
+  await expect(board.getByLabel('Kolejność instruktorów')).toBeVisible()
+  await expect(board.getByLabel('Kolejność pojazdów')).toBeVisible()
 
   await board.getByTestId('dispatch-instructor-sort').selectOption('least-loaded')
   expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
@@ -2406,6 +2408,9 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
   expect(await instructorIds()).toEqual(defaultInstructorOrder)
   expect(await vehicleIds()).toEqual(defaultVehicleOrder)
   await expect(board.locator('.dispatch-lesson')).toHaveCount(6)
+  const secondInstructorLane = board.locator('#dispatch-instructor-group [data-resource-id="' + secondInstructor.id + '"]')
+  await expect(secondInstructorLane.locator('.dispatch-lesson-open').nth(0)).toContainText('Dzienna dyspozytornia instruktor B 1')
+  await expect(secondInstructorLane.locator('.dispatch-lesson-open').nth(1)).toContainText('Dzienna dyspozytornia instruktor B 2')
   expect(eventReads).toHaveLength(readsBeforeSort)
   expect(mutations).toEqual([])
 })
