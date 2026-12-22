@@ -18,7 +18,7 @@ final class RegistrationUiContractTest extends TestCase
 
         self::assertStringContainsString("Route::view('/register', 'app');", $routes);
         self::assertStringContainsString("window.location.pathname === '/register'", $app);
-        self::assertStringContainsString('<RegistrationWorkspace v-if="isRegistrationRoute" />', $app);
+        self::assertStringContainsString('<RegistrationWorkspace v-else-if="isRegistrationRoute" />', $app);
         self::assertStringContainsString('href="/register"', $authWorkspace);
 
         self::assertStringContainsString('/api/v1/development/sample/legal/terms/current', $workspace);

@@ -473,6 +473,7 @@ onMounted(loadNotificationPreferences)
         <a href="/">Panel główny</a>
         <a href="/kursanci">Kursanci</a>
         <a href="/kalendarz">Kalendarz</a>
+        <a href="/zapytania">Zapytania publiczne</a>
         <a href="/historia-zakupow">Historia zakupów</a>
         <a
           class="active"

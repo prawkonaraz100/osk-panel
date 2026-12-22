@@ -1,0 +1,213 @@
+paths:
+  /public/inquiries:
+    post:
+      tags: [SalesCRM]
+      operationId: publicInquirySubmit
+      x-requirement-id: public_inquiries.submit
+      x-runtime-status: implemented
+      security: []
+      x-permission: public_inquiry_token_and_organization_gate
+      description: Public OSK intake. The opaque token is sent in an API header and SHA-256 hashed at rest; the organization gate defaults disabled. Submission creates only a pending public inquiry, never a sales lead or student. Rate limited and idempotent.
+      parameters:
+        - name: X-Public-Inquiry-Token
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 48
+            maxLength: 48
+            pattern: '^[A-Za-z0-9]{48}$'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [first_name, last_name, consent]
+              properties:
+                first_name: { type: string, minLength: 1, maxLength: 80 }
+                last_name: { type: string, minLength: 1, maxLength: 80 }
+                phone: { type: [string, 'null'], maxLength: 40 }
+                email: { type: [string, 'null'], format: email, maxLength: 254 }
+                message: { type: [string, 'null'], maxLength: 2000 }
+                consent: { type: boolean, const: true }
+      responses:
+        '202':
+          description: Pending inquiry accepted into the office review queue; no lead or student is created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, status]
+                    properties:
+                      id: { type: string, format: uuid }
+                      status: { type: string, const: pending }
+        '404': { description: Unknown or disabled public intake token }
+        '409': { description: Idempotency key reused with a different payload }
+        '422': { description: Invalid contact details or missing consent }
+        '429': { description: Rate limit exceeded }
+  /organization/settings/public-inquiries:
+    get:
+      tags: [SalesCRM]
+      operationId: publicInquirySettingsGet
+      x-requirement-id: public_inquiries.settings.get
+      x-permission: organization.settings.manage
+      x-runtime-status: implemented
+      description: Current organization only. Returns gate state and whether a token is configured; never returns the stored token.
+      responses:
+        '200':
+          description: Independent public inquiry gate state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, token_configured]
+                properties:
+                  enabled: { type: boolean }
+                  token_configured: { type: boolean }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    put:
+      tags: [SalesCRM]
+      operationId: publicInquirySettingsUpdate
+      x-requirement-id: public_inquiries.settings.update
+      x-permission: organization.settings.manage
+      x-runtime-status: implemented
+      description: Explicitly enables or disables this independent gate. A newly generated or rotated opaque token is returned once; CRM access is not changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+                rotate_token: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Updated gate state and optional one-time token
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, token_configured, public_token]
+                properties:
+                  enabled: { type: boolean }
+                  token_configured: { type: boolean }
+                  public_token: { type: [string, 'null'], minLength: 48, maxLength: 48 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /public-inquiries:
+    get:
+      tags: [SalesCRM]
+      operationId: publicInquiryQueueList
+      x-requirement-id: public_inquiries.queue.list
+      x-permission: organization.settings.manage
+      x-runtime-status: implemented
+      description: Lists pending enquiries in the active organization only. Requires an explicit organization.settings.manage grant and scope; does not require the sales_crm feature gate.
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: Tenant-scoped pending enquiries for manual review
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, first_name, last_name, consent_at, received_at]
+                      properties:
+                        id: { type: string, format: uuid }
+                        first_name: { type: string }
+                        last_name: { type: string }
+                        phone: { type: [string, 'null'] }
+                        email: { type: [string, 'null'], format: email }
+                        message: { type: [string, 'null'] }
+                        consent_at: { type: string, format: date-time }
+                        received_at: { type: string, format: date-time }
+                  meta:
+                    type: object
+                    required: [page, per_page, total, last_page]
+                    properties:
+                      page: { type: integer }
+                      per_page: { type: integer }
+                      total: { type: integer }
+                      last_page: { type: integer }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /public-inquiries/{inquiryId}/approve:
+    post:
+      tags: [SalesCRM]
+      operationId: publicInquiryApprove
+      x-requirement-id: public_inquiries.approve
+      x-permission: [organization.settings.manage, sales_leads.create]
+      x-runtime-status: implemented
+      description: Explicit staff approval only. Creates one tenant-scoped lead transactionally; additionally requires the independent sales_crm organization feature to be enabled. Never creates a student.
+      parameters:
+        - name: inquiryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Accepted inquiry and its created lead
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, lead_id]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, const: accepted }
+                  lead_id: { type: string, format: uuid }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /public-inquiries/{inquiryId}/reject:
+    post:
+      tags: [SalesCRM]
+      operationId: publicInquiryReject
+      x-requirement-id: public_inquiries.reject
+      x-permission: organization.settings.manage
+      x-runtime-status: implemented
+      description: Explicit staff rejection. Stores a reason and immutable lifecycle evidence; never creates a lead or student.
+      parameters:
+        - name: inquiryId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: Rejected inquiry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, const: rejected }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

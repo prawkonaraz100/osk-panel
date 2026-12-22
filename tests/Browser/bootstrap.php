@@ -10,6 +10,7 @@ use App\Support\Migrations\Stage5LearnerBookingCourseBindingMigrationPlan;
 use App\Support\Migrations\Stage5LearnerBookingOfficeRequestMigrationPlan;
 use App\Support\Migrations\Stage5LearnerSlotPublicationMigrationPlan;
 use App\Support\Migrations\Stage5OrganizationExpensesMigrationPlan;
+use App\Support\Migrations\Stage5PublicInquiriesMigrationPlan;
 use Aws\S3\S3Client;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
@@ -70,6 +71,20 @@ try {
     FoundationSchema::ensureCrmRecordNotesMigrated();
 
     FoundationSchema::ensureCrmCommunicationTemplatesMigrated();
+
+    // Public inquiries use an independent Stage-5 plan and remain disabled by default.
+    // Install only the schema in this isolated browser database; do not activate any OSK gate.
+    $publicInquiriesPlan = app(Stage5PublicInquiriesMigrationPlan::class);
+    foreach (['preflight', 'expand', 'validate'] as $phase) {
+        if (Artisan::call('migration:stage5:public-inquiries:controlled', [
+            '--plan' => $publicInquiriesPlan->identity(),
+            '--execution' => $publicInquiriesPlan->executionIdentity(),
+            '--phase' => $phase,
+            '--force' => true,
+        ]) !== 0) {
+            throw new RuntimeException('Browser public inquiries schema migration failed: '.Artisan::output());
+        }
+    }
 
     // Learner audit extends the frozen Stage-4 audit actor matrix. Preflight
     // must precede FoundationSchema's explicit training candidate-key write;
@@ -189,6 +204,9 @@ try {
         'audit_logs.actor_learner_account_id' => Schema::hasColumn('audit_logs', 'actor_learner_account_id'),
         'organization_expenses' => Schema::hasTable('organization_expenses'),
         'sales_leads' => Schema::hasTable('sales_leads'),
+        'public_inquiry_access' => Schema::hasTable('public_inquiry_access'),
+        'public_inquiries' => Schema::hasTable('public_inquiries'),
+        'public_inquiry_events' => Schema::hasTable('public_inquiry_events'),
         'crm_record_notes' => Schema::hasTable('crm_record_notes'),
         'crm_record_note_events' => Schema::hasTable('crm_record_note_events'),
         'crm_communication_templates' => Schema::hasTable('crm_communication_templates'),

@@ -34,6 +34,7 @@ use App\Modules\ResourcesCore\ResourceApiMiddleware;
 use App\Modules\ResourcesCore\ResourceController;
 use App\Modules\SalesCrm\CrmCommunicationTemplatesController;
 use App\Modules\SalesCrm\CrmRecordNotesController;
+use App\Modules\SalesCrm\PublicInquiryController;
 use App\Modules\SalesCrm\SalesCrmAccessController;
 use App\Modules\SalesCrm\SalesCrmOrganizationAccess;
 use App\Modules\SalesCrm\SalesLeadController;
@@ -79,6 +80,14 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/organization/accepted-terms', [OrganizationSettingsController::class, 'acceptedTermsGet']);
     Route::get('/private-views/{area}', PrivateViewController::class);
     Route::put('/private-views/{area}', PrivateViewController::class);
+
+    Route::post('/public/inquiries', [PublicInquiryController::class, 'submit'])->middleware('throttle:5,1');
+    Route::get('/organization/settings/public-inquiries', [PublicInquiryController::class, 'settings']);
+    Route::put('/organization/settings/public-inquiries', [PublicInquiryController::class, 'updateSettings']);
+    Route::get('/public-inquiries', [PublicInquiryController::class, 'index']);
+    Route::post('/public-inquiries/{inquiryId}/approve', [PublicInquiryController::class, 'approve'])
+        ->whereUuid('inquiryId')->middleware(SalesCrmOrganizationAccess::class);
+    Route::post('/public-inquiries/{inquiryId}/reject', [PublicInquiryController::class, 'reject'])->whereUuid('inquiryId');
 
     Route::get('/crm/communication-templates', [CrmCommunicationTemplatesController::class, 'index']);
     Route::post('/crm/communication-templates', [CrmCommunicationTemplatesController::class, 'store']);
@@ -381,6 +390,8 @@ Route::view('/forgot-password', 'app');
 Route::view('/reset-password', 'app');
 Route::view('/', 'app');
 Route::view('/sprzedaz', 'app');
+Route::view('/zapytania', 'app');
+Route::view('/zapytanie', 'app');
 Route::view('/kursanci', 'app');
 Route::view('/kursanci/{studentId}', 'app');
 Route::view('/lokalizacje', 'app');

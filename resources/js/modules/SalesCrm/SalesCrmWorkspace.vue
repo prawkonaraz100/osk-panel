@@ -1136,6 +1136,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         <a href="/kursanci">
           Kursanci
         </a>
+        <a href="/zapytania">
+          Zapytania publiczne
+        </a>
         <a
           class="active"
           href="/sprzedaz"

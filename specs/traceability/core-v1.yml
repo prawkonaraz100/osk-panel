@@ -1265,6 +1265,41 @@ modules:
       - Chromium_note_add_and_redaction_with_explicit_grants
       - responsive_keyboard_accessible_loading_empty_and_error_states
 
+  public_inquiries:
+    domain: public OSK enquiry intake and office verification queue, independent of Sales CRM activation
+    authority: public_inquiries
+    api_requirements:
+      - public_inquiries.submit
+      - public_inquiries.settings.get
+      - public_inquiries.settings.update
+      - public_inquiries.queue.list
+      - public_inquiries.approve
+      - public_inquiries.reject
+    database:
+      - public_inquiry_access
+      - public_inquiries
+      - public_inquiry_events
+    permissions:
+      - organization.settings.manage
+      - sales_leads.create
+    invariants:
+      - public_intake_gate_defaults_disabled_and_is_independent_of_sales_crm
+      - public_submission_never_creates_a_lead_or_student
+      - public_token_is_random_and_only_sha256_hash_is_stored
+      - public_submission_requires_explicit_consent_and_idempotency
+      - public_submission_is_rate_limited_and_returns_no_personal_data
+      - office_queue_is_tenant_scoped_and_default_deny
+      - lead_creation_requires_explicit_staff_acceptance_plus_sales_crm_gate_and_sales_leads_create
+      - acceptance_is_transactional_and_idempotent
+      - rejection_never_creates_a_lead
+      - lifecycle_events_are_append_only
+      - no_email_sms_push_payment_or_paid_provider_integration
+      - no_school_or_global_auto_activation
+    test_obligations:
+      - postgres_default_disabled_token_hash_consent_idempotency_and_rate_limit
+      - postgres_tenant_queue_accept_reject_and_append_only
+      - postgres_acceptance_requires_sales_crm_and_explicit_permission
+
   sales_leads:
     documentation_status: CONTRACT_READY
     evidence:

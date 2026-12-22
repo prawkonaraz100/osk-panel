@@ -1,0 +1,67 @@
+id: public_inquiries_v1
+status: implementation_authority
+purpose: >
+  A public OSK enquiry is stored in a tenant-scoped review queue. Submission
+  never creates a sales lead or student. A staff member must explicitly accept
+  an enquiry; lead creation additionally requires the independent sales_crm
+  organization feature and sales_leads.create permission.
+objects:
+  public_inquiry_access:
+    tenant_key: organization_id
+    fields:
+      - organization_id
+      - token_hash
+      - enabled
+      - created_by_membership_id
+      - created_at
+      - updated_at
+    defaults:
+      enabled: false
+      token_hash: null
+  public_inquiries:
+    tenant_key: organization_id
+    statuses: [pending, accepted, rejected]
+    pii:
+      - first_name
+      - last_name
+      - phone_display
+      - phone_normalized
+      - email_display
+      - email_normalized
+      - message
+    invariants:
+      - at_least_one_contact_channel
+      - explicit_consent_timestamp
+      - organization_scoped_idempotency
+      - accepted_requires_converted_lead
+      - rejected_requires_reason
+      - no_automatic_lead_or_student_creation
+  public_inquiry_events:
+    append_only: true
+    event_types: [submitted, accepted, rejected]
+security:
+  public_endpoint:
+    opaque_random_token: true
+    token_storage: sha256_hash_only
+    default_disabled: true
+    rate_limit: 5_per_minute
+    idempotency_required: true
+    response_excludes_personal_data: true
+  staff_endpoint:
+    permission: organization.settings.manage
+    default_deny: true
+    tenant_scope: active_membership
+  lead_conversion:
+    additional_feature_gate: sales_crm
+    additional_permission: sales_leads.create
+    explicit_staff_action_only: true
+  integrations:
+    email: false
+    sms: false
+    push: false
+    paid_providers: false
+migration:
+  plan: database/migration-plan/stage5-public-inquiries-plan.json
+  phases: [preflight, expand, validate]
+  default_laravel_migrate_discovery: false
+  automatic_destructive_down: false
