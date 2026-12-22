@@ -3589,7 +3589,7 @@ function handleError(caught: unknown): void {
                 <button
                   v-if="instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id)"
                   type="button"
-                  class="dispatch-quick-create"
+                  class="weekly-dispatch-quick-create"
                   data-testid="dispatch-instructor-quick-create"
                   :data-date="dateKey(cursor)"
                   :data-resource-id="person.id"
@@ -3695,7 +3695,7 @@ function handleError(caught: unknown): void {
                 <button
                   v-if="vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
                   type="button"
-                  class="dispatch-quick-create"
+                  class="weekly-dispatch-quick-create"
                   data-testid="dispatch-vehicle-quick-create"
                   :data-date="dateKey(cursor)"
                   :data-resource-id="vehicle.id"
