@@ -2374,8 +2374,10 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
 
   const eventReads = []
   const mutations = []
+  const requests = []
   page.on('request', request => {
     const url = new URL(request.url())
+    requests.push(request.method() + ' ' + url.pathname)
     if (request.method() === 'GET' && url.pathname === '/api/v1/calendar/events') eventReads.push(url.pathname)
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
       && (url.pathname.startsWith('/api/v1/calendar/driving-lessons')
@@ -2384,6 +2386,7 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
     }
   })
   const readsBeforeSort = eventReads.length
+  const requestsBeforeSort = requests.length
   await expect(board.getByLabel('Kolejność instruktorów')).toBeVisible()
   await expect(board.getByLabel('Kolejność pojazdów')).toBeVisible()
 
@@ -2412,6 +2415,7 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
   await expect(secondInstructorLane.locator('.dispatch-lesson-open').nth(0)).toContainText('Dzienna dyspozytornia instruktor B 1')
   await expect(secondInstructorLane.locator('.dispatch-lesson-open').nth(1)).toContainText('Dzienna dyspozytornia instruktor B 2')
   expect(eventReads).toHaveLength(readsBeforeSort)
+  expect(requests).toHaveLength(requestsBeforeSort)
   expect(mutations).toEqual([])
 })
 
