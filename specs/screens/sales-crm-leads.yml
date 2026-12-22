@@ -478,6 +478,26 @@ report:
     tenant_scope: existing_active_organization_only
     no_category_dictionary_or_permission_changes: true
 
+
+report_drilldown:
+  entrypoint: sales_report_breakdown_rows
+  dimensions:
+    status: existing_sales_leads.status_filter
+    enquiry_source: existing_sales_leads.source_code_filter
+    preferred_contact_channel: existing_sales_leads.preferred_contact_channel_filter
+    requested_driving_category: existing_sales_leads.requested_category_id_filter
+    assigned_member: existing_sales_leads.assigned_membership_id_filter
+  action: open_matching_leads_in_existing_list
+  filter_semantics:
+    exact_one_dimension: true
+    clear_other_search_and_filters: true
+    reset_page: 1
+    null_or_unassigned_buckets: informational_only_when_no_exact_null_filter_exists
+  authority: existing_tenant_scoped_GET_sales_leads_and_existing_permissions
+  writes_or_new_endpoints: false
+  accessibility: native_buttons_with_contextual_names_and_visible_focus
+  acceptance_test: sales-crm.spec.js verifies source-code report drilldown uses the exact existing list filter and returns only the matching lead
+
 bulk_actions:
   lead_assignment:
     label: Masowe przypisanie opiekuna
