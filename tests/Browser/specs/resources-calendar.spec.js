@@ -4011,6 +4011,50 @@ test('weekly dispatch workbench shows seven OSK days, both resource perspectives
   expect(providerCalls).toEqual([])
 })
 
+test('weekly dispatch sorts instructor and vehicle lanes independently by actual planned workload', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-workload-sorting')
+  const secondInstructor = await createInstructor(page, fixture.location, 'weekly-dispatch-second-instructor')
+  const secondVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
+  const secondCourse = await createStudentCourse(page, secondInstructor, 'MniejObciazona')
+  const firstResourceFixture = { ...fixture }
+  const secondResourceFixture = { ...fixture, instructor: secondInstructor, vehicle: secondVehicle, ...secondCourse }
+
+  await createLesson(page, firstResourceFixture, 'Obciążenie instruktor A i pojazd A 1', '08:00')
+  await createLesson(page, firstResourceFixture, 'Obciążenie instruktor A i pojazd A 2', '10:00')
+  await createLesson(page, secondResourceFixture, 'Obciążenie instruktor B i pojazd B', '12:00')
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.reload()
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const instructorRows = board.locator('#weekly-instructors-group > .weekly-dispatch-resource')
+  const vehicleRows = board.locator('#weekly-vehicles-group > .weekly-dispatch-resource')
+  await expect(instructorRows).toHaveCount(2)
+  await expect(vehicleRows).toHaveCount(2)
+
+  const instructorIds = async () => instructorRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
+  const vehicleIds = async () => vehicleRows.evaluateAll(rows => rows.map(row => row.getAttribute('data-resource-id')))
+  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+
+  await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('least-loaded')
+  expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+
+  await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('most-loaded')
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
+
+  await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('most-loaded')
+  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
+  await board.getByTestId('weekly-dispatch-instructor-sort').selectOption('default')
+  await board.getByTestId('weekly-dispatch-vehicle-sort').selectOption('default')
+  expect(await instructorIds()).toEqual([fixture.instructor.id, secondInstructor.id])
+  expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
+  await expect(board.locator('.weekly-dispatch-lesson')).toHaveCount(6)
+})
+
 test('weekly dispatch drag-reschedules planned lessons through explicit versioned editor saves', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-drag-reschedule')
   const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia w dyspozytorni', '10:00')
