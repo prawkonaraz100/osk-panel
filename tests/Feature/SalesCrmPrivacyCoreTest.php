@@ -115,6 +115,48 @@ final class SalesCrmPrivacyCoreTest extends TestCase
         }
     }
 
+    public function test_archived_lead_register_searches_and_paginates_only_the_active_organization(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        $other = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.create', 'sales_leads.archive'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+            FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
+        }
+        $leads = app(SalesLeadService::class);
+        $privacy = app(SalesLeadPrivacyService::class);
+
+        for ($index = 1; $index <= 11; $index++) {
+            $lead = $leads->create($actor['session_id'], [
+                'first_name' => 'Archiwum',
+                'last_name' => 'Rekord '.$index,
+                'email' => 'archiwum-'.$index.'@example.test',
+            ], (string) Str::uuid7());
+            $privacy->archive($actor['session_id'], $lead['id'], 'archive_test', (string) Str::uuid7(), '"v1"');
+        }
+        $foreign = $leads->create($other['session_id'], [
+            'first_name' => 'Obca', 'last_name' => 'Szkoła', 'email' => 'obca@example.test',
+        ], (string) Str::uuid7());
+        $privacy->archive($other['session_id'], $foreign['id'], 'archive_test', (string) Str::uuid7(), '"v1"');
+
+        $firstPage = $privacy->archivedLeads($actor['session_id'], null, 1, 10);
+        $secondPage = $privacy->archivedLeads($actor['session_id'], null, 2, 10);
+        $searched = $privacy->archivedLeads($actor['session_id'], 'Rekord 11', 1, 10);
+        $foreignPage = $privacy->archivedLeads($other['session_id'], null, 1, 10);
+
+        $this->assertCount(10, $firstPage['data']);
+        $this->assertSame(11, $firstPage['total']);
+        $this->assertSame(1, $firstPage['page']);
+        $this->assertSame(2, $firstPage['last_page']);
+        $this->assertCount(1, $secondPage['data']);
+        $this->assertSame(2, $secondPage['page']);
+        $this->assertSame(11, $secondPage['total']);
+        $this->assertSame(1, $searched['total']);
+        $this->assertSame('Rekord 11', $searched['data'][0]['last_name']);
+        $this->assertSame(1, $foreignPage['total']);
+        $this->assertSame('Obca', $foreignPage['data'][0]['first_name']);
+    }
+
     public function test_archive_restore_and_retention_anonymization_preserve_evidence_and_never_touch_student_documents(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();

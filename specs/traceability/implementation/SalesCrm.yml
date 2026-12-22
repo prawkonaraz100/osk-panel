@@ -881,3 +881,13 @@ changed_scope:
     authority: presentation/navigation only; no writes, task creation, contact, conversion or status changes
     acceptance_test: Chromium verifies clicking source web requests the existing list with source_code=web and returns exactly one matching lead
     status: IMPLEMENTED
+
+  - evidence: docs/545-crm-archived-leads-search-pagination.md + specs/api/paths/sales-crm-privacy.yaml#/paths/~1sales~1archived-leads + specs/screens/sales-crm-leads.yml#privacy.archived_lead_register + app/Modules/SalesCrm/SalesLeadPrivacyService.php + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + tests/Feature/SalesCrmPrivacyCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: authorized operators can search and page through the complete active-tenant archived lead register beyond the former 100-row cap and restore an exact visible record without exposing unrelated student, payment or identity data
+    domain_data: existing archived sales_leads projection; no new persistence
+    api_use_case: GET /sales/archived-leads?q&page&per_page; existing POST /sales/leads/{leadId}/restore with If-Match and Idempotency-Key
+    permission: existing sales_leads.archive; tenant scope and default-deny grants unchanged
+    ui: searchable archived register with server-side 10/25/50 pagination, total count, loading/empty/error states and explicit page navigation; retains restore through the existing versioned audited command
+    authority: server-side tenant predicate and archive permission remain authoritative; search is read-only and restore is never automatic
+    acceptance_test: PostgreSQL verifies page boundaries, name search and cross-tenant exclusion; Chromium archives 11 synthetic leads, searches the last record and navigates to page 2 without truncation
+    status: IMPLEMENTED

@@ -205,8 +205,18 @@ final class SalesLeadPrivacyController
 
     public function archivedLeads(Request $request): JsonResponse
     {
-        return response()->json($this->privacy->archivedLeads($this->sessionId($request)))
-            ->header('Cache-Control', 'private, no-store');
+        $input = Validator::make($request->query(), [
+            'q' => ['nullable', 'string', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'per_page' => ['sometimes', 'integer', 'in:10,25,50'],
+        ])->validate();
+
+        return response()->json($this->privacy->archivedLeads(
+            $this->sessionId($request),
+            isset($input['q']) ? trim((string) $input['q']) : null,
+            (int) ($input['page'] ?? 1),
+            (int) ($input['per_page'] ?? 25),
+        ))->header('Cache-Control', 'private, no-store');
     }
 
     public function retentionPreview(Request $request): JsonResponse
