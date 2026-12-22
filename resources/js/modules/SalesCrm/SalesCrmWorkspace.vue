@@ -1558,6 +1558,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         <SalesReportPanel
           v-if="reportOpen && can('sales_lead_tasks.view')"
           :labels="labels"
+          @drilldown="applyReportDrilldown"
         />
         <p
           v-if="error"
