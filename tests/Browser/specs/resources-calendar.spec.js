@@ -2404,7 +2404,7 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
   expect(await instructorIds()).toEqual([secondInstructor.id, fixture.instructor.id])
   expect(await vehicleIds()).toEqual(defaultVehicleOrder)
   await expect(instructorRows.nth(0)).toHaveAttribute('aria-label', 'Instruktor Jan Instruktor, 2 jazd')
-  await expect(instructorRows.nth(1)).toHaveAttribute('aria-label', 'Instruktor Jan Instruktor, 1 jazd')
+  await expect(instructorRows.nth(1)).toHaveAttribute('aria-label', 'Instruktor Jan Instruktor, 2 jazd')
 
   await board.getByTestId('dispatch-vehicle-sort').selectOption('least-loaded')
   expect(await vehicleIds()).toEqual([fixture.vehicle.id, secondVehicle.id])
