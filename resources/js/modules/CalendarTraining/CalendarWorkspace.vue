@@ -3596,10 +3596,35 @@ function handleError(caught: unknown): void {
               </h3>
               <span>{{ weeklyDispatchUnassignedFiltered.length }} z {{ weeklyDispatchUnassigned.length }} jazd</span>
             </header>
-            <div class="weekly-dispatch-queue-filters" role="group" aria-label="Filtr brakującego zasobu">
-              <button type="button" data-testid="weekly-dispatch-unassigned-filter-all" :aria-pressed="weeklyDispatchUnassignedFilter === 'all'" @click="weeklyDispatchUnassignedFilter = 'all'">Wszystkie</button>
-              <button type="button" data-testid="weekly-dispatch-unassigned-filter-instructor" :aria-pressed="weeklyDispatchUnassignedFilter === 'instructor'" @click="weeklyDispatchUnassignedFilter = 'instructor'">Brak instruktora</button>
-              <button type="button" data-testid="weekly-dispatch-unassigned-filter-vehicle" :aria-pressed="weeklyDispatchUnassignedFilter === 'vehicle'" @click="weeklyDispatchUnassignedFilter = 'vehicle'">Brak pojazdu</button>
+            <div
+              class="weekly-dispatch-queue-filters"
+              role="group"
+              aria-label="Filtr brakującego zasobu"
+            >
+              <button
+                type="button"
+                data-testid="weekly-dispatch-unassigned-filter-all"
+                :aria-pressed="weeklyDispatchUnassignedFilter === 'all'"
+                @click="weeklyDispatchUnassignedFilter = 'all'"
+              >
+                Wszystkie
+              </button>
+              <button
+                type="button"
+                data-testid="weekly-dispatch-unassigned-filter-instructor"
+                :aria-pressed="weeklyDispatchUnassignedFilter === 'instructor'"
+                @click="weeklyDispatchUnassignedFilter = 'instructor'"
+              >
+                Brak instruktora
+              </button>
+              <button
+                type="button"
+                data-testid="weekly-dispatch-unassigned-filter-vehicle"
+                :aria-pressed="weeklyDispatchUnassignedFilter === 'vehicle'"
+                @click="weeklyDispatchUnassignedFilter = 'vehicle'"
+              >
+                Brak pojazdu
+              </button>
             </div>
             <p
               v-if="weeklyDispatchUnassignedFiltered.length === 0"
