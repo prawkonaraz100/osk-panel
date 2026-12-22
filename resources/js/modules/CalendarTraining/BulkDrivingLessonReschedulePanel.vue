@@ -73,7 +73,7 @@ function shiftedLocalMinute(value: string, days: number): string {
 }
 
 function normalizeSearch(value: string): string {
-  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/ł/g, 'l').toLocaleLowerCase('pl-PL')
+  return value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pl-PL').replace(/ł/g, 'l')
 }
 
 function resourceLabel(lesson: Lesson): string {
