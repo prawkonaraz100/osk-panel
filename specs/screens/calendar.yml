@@ -1563,3 +1563,23 @@ weekly_dispatch_mobile_resource_switch:
     desktop: both_resource_perspectives_remain_visible
   accessibility: [native_buttons, aria-pressed, aria-controls, visible_keyboard_focus, minimum_44px_target]
   constraints: { presentation_only: true, no_new_endpoint_persistence_permission_or_grant: true }
+
+weekly_dispatch_unassigned_drag_assignment:
+  source:
+    queue: weekly_dispatch_unassigned_lessons
+    eligible: planned_formal_practical_lessons_only
+    draggable: true
+  target:
+    instructor_day: existing_weekly_dispatch_instructor_day_drop
+    vehicle_day: existing_weekly_dispatch_vehicle_day_drop
+    preserve: [student, course_enrollment, other_resource, location, local_wall_clock, elapsed_duration]
+    date_timezone: active_organization_iana
+  drop:
+    action: open_existing_versioned_lesson_editor_with_target_resource_and_day
+    write: none_until_explicit_operator_save
+    concurrency: existing_if_match
+    conflict_validation: existing_server_preflight_and_transactional_resource_claims
+  accessibility:
+    fallback: existing_edit_assign_button_remains_available
+  authorization: existing_calendar_view_and_training_sessions_edit_scope
+  constraints: { no_new_endpoint_persistence_permission_grant_or_auto_assignment: true, no_sms_email_push_paid_providers_or_deployment: true }
