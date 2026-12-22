@@ -462,7 +462,7 @@ changed_scope:
     api_use_case: existing calendar.driving_lessons.reschedule_preflight per selected lesson + existing calendar.driving_lessons.bulk_reschedule for the explicit conflict-free subset
     permission: existing training_sessions.edit with each lesson's canonical organization/own-scope authorization; no new grant
     ui: resources/js/modules/CalendarTraining/BulkDrivingLessonReassignPanel.vue integrated into CalendarWorkspace.vue; organization timezone preserved; unavailable previews block save; conflicts require explicit skip
-    acceptance_test: Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_resource_reassignment_preflight_allows_operator_to_skip_conflict_and_save_clear_lesson + tests/Browser/specs/resources-calendar.spec.js office bulk resource reassignment previews conflicts and requires an explicit skip before atomic save
+    acceptance_test: Tests\\Feature\\CalendarBulkRescheduleTest::test_bulk_resource_reassignment_preflight_allows_operator_to_skip_conflict_and_save_clear_lesson + tests/Browser/specs/resources-calendar.spec.js office bulk resource reassignment previews conflicts and requires an explicit skip before atomic save; browser also verifies Polish-insensitive search, resource context, visible/selected counts and selection persistence when filtered
     status: IMPLEMENTED
 
   - evidence: docs/283-calendar-bulk-resource-assignment.md + specs/api/paths/pkk-calendar.yaml#/paths/~1calendar~1driving-lessons~1bulk-assign
