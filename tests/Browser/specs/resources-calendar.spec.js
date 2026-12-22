@@ -2352,9 +2352,19 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
     vehicle_id: fixture.vehicle.id,
     location_id: fixture.location.id,
   })
+  const unassignedLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna dyspozytornia bez pojazdu',
+    starts_at: '2026-09-15T16:00:00+02:00',
+    ends_at: '2026-09-15T17:00:00+02:00',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: null,
+    location_id: fixture.location.id,
+  })
   expect(instructorHeavy).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: secondVehicle.id, status: 'planned' })
   expect(instructorLightOne).toMatchObject({ instructor_id: secondInstructor.id, vehicle_id: fixture.vehicle.id, status: 'planned' })
   expect(instructorLightTwo).toMatchObject({ instructor_id: secondInstructor.id, vehicle_id: fixture.vehicle.id, status: 'planned' })
+  expect(unassignedLesson).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: null, status: 'planned' })
 
   const eventsLoaded = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz?view=dispatch')
@@ -2410,7 +2420,7 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
   await board.getByTestId('dispatch-vehicle-sort').selectOption('default')
   expect(await instructorIds()).toEqual(defaultInstructorOrder)
   expect(await vehicleIds()).toEqual(defaultVehicleOrder)
-  await expect(board.locator('.dispatch-lesson')).toHaveCount(6)
+  await expect(board.locator('.dispatch-unassigned')).toContainText('Dzienna dyspozytornia bez pojazdu')
   const secondInstructorLane = board.locator('#dispatch-instructor-group [data-resource-id="' + secondInstructor.id + '"]')
   await expect(secondInstructorLane.locator('.dispatch-lesson-open').nth(0)).toContainText('Dzienna dyspozytornia instruktor B 1')
   await expect(secondInstructorLane.locator('.dispatch-lesson-open').nth(1)).toContainText('Dzienna dyspozytornia instruktor B 2')
