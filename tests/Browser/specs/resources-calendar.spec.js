@@ -250,6 +250,28 @@ async function dragLessonToTarget(source, targetDay) {
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
+  // Queue cards contain an interactive "Edytuj / przypisz" button. Starting
+  // the drag at the card center can hit that nested button instead of the
+  // draggable article, so choose a point owned by the draggable element and
+  // outside every nested interactive control.
+  const sourcePosition = await source.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    if (element.matches('button, a, input, select, textarea')) {
+      return { x: bounds.width / 2, y: bounds.height / 2 }
+    }
+    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8, 0.1, 0.9]
+      .flatMap(yRatio => [0.25, 0.5, 0.75].map(xRatio => ({
+        x: bounds.width * xRatio,
+        y: bounds.height * yRatio,
+      })))
+    const safePoint = candidates.find(candidate => {
+      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
+      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
+    })
+    if (!safePoint) throw new Error('Karta jazdy nie ma bezpiecznego punktu rozpoczęcia przeciągania poza kontrolkami.')
+    return safePoint
+  })
+
   const targetPosition = await targetDay.evaluate(element => {
     const bounds = element.getBoundingClientRect()
     const x = bounds.width / 2
@@ -265,11 +287,10 @@ async function dragLessonToTarget(source, targetDay) {
   })
 
   // Playwright's native dragTo drives Chromium's HTML drag lifecycle (including
-  // dragstart, dragover and drop) instead of manually approximating it with a
-  // mouse selection sequence. Both endpoints are already visible, so the
-  // action does not need to scroll during the drag.
+  // dragstart, dragover and drop). Source and target points avoid nested
+  // controls, preserving the intended native drag semantics.
   await source.dragTo(targetDay, {
-    sourcePosition: { x: sourceBounds.width / 2, y: sourceBounds.height / 2 },
+    sourcePosition,
     targetPosition,
     steps: 10,
   })
