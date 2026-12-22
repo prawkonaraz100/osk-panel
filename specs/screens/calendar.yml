@@ -1143,7 +1143,8 @@ accessibility:
         source: existing_daily_unassigned_lesson_projection
         missing_instructor: include_only_lessons_without_instructor
         missing_vehicle: include_only_lessons_without_vehicle
-        lesson_missing_both: included_in_both_matching_filters
+        current_domain_invariant: training_sessions_instructor_id_is_not_null_and_create_endpoint_requires_instructor
+        missing_instructor_filter: retained_for_projection_compatibility_but_empty_for_current_formal_practical_sessions
         default: all
         empty_result: explicit_status_message
         side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
