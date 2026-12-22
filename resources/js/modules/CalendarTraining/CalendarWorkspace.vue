@@ -3783,6 +3783,14 @@ function handleError(caught: unknown): void {
               >
                 Opublikowane okna są podglądem statusu „Dostępny”, nie gwarancją braku konfliktu. Zapis jazdy nadal wymaga serwerowego sprawdzenia.
               </p>
+              <p
+                v-if="!vehicleAvailabilityLoading && !vehicleAvailabilityError && vehicleAvailabilitySlots.length === 0"
+                class="vehicle-availability-state"
+                data-testid="weekly-dispatch-vehicle-availability-empty"
+                role="status"
+              >
+                Brak opublikowanych okien dostępności pojazdów w tym tygodniu.
+              </p>
               <article
                 v-for="vehicle in weeklyDispatchVehicleRows"
                 :key="vehicle.id"
