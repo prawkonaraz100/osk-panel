@@ -4213,6 +4213,48 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(secondResponse.headers()['etag']).toBe('"v3"')
   expect(await secondResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 3 })
 })
+test('weekly dispatch groups unassigned lessons by OSK-local day and keeps day counts aligned with filters', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-day-groups')
+  const lessonInputs = [
+    { name: 'Brak pojazdu — wtorek pierwszy', starts_at: '2026-09-15T08:00:00Z', ends_at: '2026-09-15T09:00:00Z' },
+    { name: 'Brak pojazdu — wtorek drugi', starts_at: '2026-09-15T09:00:00Z', ends_at: '2026-09-15T10:00:00Z' },
+    { name: 'Brak pojazdu — czwartek', starts_at: '2026-09-17T08:00:00Z', ends_at: '2026-09-17T09:00:00Z' },
+  ]
+  for (const lesson of lessonInputs) {
+    await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.courseId,
+      name: lesson.name,
+      starts_at: lesson.starts_at,
+      ends_at: lesson.ends_at,
+      instructor_id: fixture.instructor.id,
+      location_id: fixture.location.id,
+    })
+  }
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const groups = board.getByTestId('weekly-dispatch-unassigned-day-group')
+  await expect(groups).toHaveCount(2)
+  await expect(groups.nth(0)).toHaveAttribute('data-date', '2026-09-15')
+  await expect(groups.nth(0)).toContainText('2 jazdy')
+  await expect(groups.nth(0).getByTestId('weekly-dispatch-unassigned')).toHaveCount(2)
+  await expect(groups.nth(1)).toHaveAttribute('data-date', '2026-09-17')
+  await expect(groups.nth(1)).toContainText('1 jazda')
+  await expect(groups.nth(1).getByTestId('weekly-dispatch-unassigned')).toHaveCount(1)
+
+  await board.getByTestId('weekly-dispatch-unassigned-filter-instructor').click()
+  await expect(groups).toHaveCount(0)
+  await expect(board.getByText('0 z 3 jazd')).toBeVisible()
+
+  await board.getByTestId('weekly-dispatch-unassigned-filter-all').click()
+  await expect(groups).toHaveCount(2)
+  await expect(board.getByTestId('weekly-dispatch-unassigned')).toHaveCount(3)
+})
+
 test('weekly dispatch unassigned queue filters missing instructor and vehicle without changing lesson data', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-filters')
   const lesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
