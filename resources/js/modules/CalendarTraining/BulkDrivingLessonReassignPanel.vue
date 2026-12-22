@@ -30,7 +30,48 @@ const busy = ref(false)
 const loading = ref(false)
 const error = ref('')
 const sequence = ref(0)
+const search = ref('')
 const lessons = computed(() => props.events.filter(x => x.event_type === 'driving_lesson' && x.status === 'planned' && x.source_id).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)))
+function normalizeSearch(value: string): string {
+  return value.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pl-PL').trim()
+}
+function instructorLabel(id: string | null): string {
+  if (!id) return 'Brak instruktora'
+  const person = props.instructors.find(item => item.id === id)
+  return person ? `${person.first_name} ${person.last_name}` : 'Instruktor niedostępny'
+}
+function vehicleLabel(id: string | null): string {
+  if (!id) return 'Brak pojazdu'
+  const vehicle = props.vehicles.find(item => item.id === id)
+  return vehicle ? `${vehicle.registration_number} · ${vehicle.make} ${vehicle.model}` : 'Pojazd niedostępny'
+}
+function locationLabel(id: string | null): string {
+  if (!id) return 'Brak lokalizacji'
+  const location = props.locations.find(item => item.id === id)
+  return location ? `${location.name} · ${location.city_name}` : 'Lokalizacja niedostępna'
+}
+function localDate(value: string): string {
+  return new Intl.DateTimeFormat('pl-PL', {
+    timeZone: props.organizationTimezone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(value))
+}
+const visibleLessons = computed(() => {
+  const term = normalizeSearch(search.value)
+  if (!term) return lessons.value
+  return lessons.value.filter(lesson => normalizeSearch([
+    lesson.name ?? '',
+    lesson.starts_at,
+    localDate(lesson.starts_at),
+    localMinute(lesson.starts_at, props.organizationTimezone),
+    lesson.student_id ?? '',
+    instructorLabel(lesson.instructor_id),
+    vehicleLabel(lesson.vehicle_id),
+    locationLabel(lesson.location_id),
+  ].join(' ')).includes(term))
+})
 const chosen = computed(() => lessons.value.filter(x => selected.value.includes(x.source_id)))
 const eligible = computed(() => chosen.value.filter(x => previews.value[x.source_id]?.state === 'available'))
 const conflicted = computed(() => chosen.value.filter(x => previews.value[x.source_id]?.state === 'conflict'))
@@ -186,9 +227,22 @@ function resourceLabel(key:string):string {
       <p>
         Zaznacz 2–20 zaplanowanych jazd. Wybierz co najmniej jeden zasób do zmiany.
       </p>
+      <label class="bulk-reassign-search">
+        Szukaj jazdy
+        <input
+          v-model="search"
+          type="search"
+          aria-label="Szukaj jazdy po nazwie, dacie lub zasobie"
+          placeholder="Nazwa, data, instruktor, pojazd lub lokalizacja"
+          :disabled="busy"
+        >
+      </label>
+      <p class="bulk-reassign-search-summary" role="status">
+        {{ visibleLessons.length }} z {{ lessons.length }} jazd · {{ selected.length }} zaznaczonych
+      </p>
       <div class="bulk-reassign-list">
         <article
-          v-for="lesson in lessons"
+          v-for="lesson in visibleLessons"
           :key="lesson.source_id"
         >
           <label>
@@ -201,7 +255,13 @@ function resourceLabel(key:string):string {
             <span>
               <strong>{{ lesson.name || 'Jazda praktyczna' }}</strong>
               <small>
-                {{ localMinute(lesson.starts_at, organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Brak kursanta' }}
+                {{ localDate(lesson.starts_at) }} · {{ localMinute(lesson.starts_at, organizationTimezone) }} · {{ lesson.student_id ? 'Kursant przypisany' : 'Brak kursanta' }}
+              </small>
+              <small>
+                {{ instructorLabel(lesson.instructor_id) }} · {{ vehicleLabel(lesson.vehicle_id) }}
+              </small>
+              <small>
+                {{ locationLabel(lesson.location_id) }}
               </small>
             </span>
           </label>
@@ -264,6 +324,9 @@ function resourceLabel(key:string):string {
         <p v-if="lessons.length === 0">
           Brak zaplanowanych jazd w aktualnie załadowanym okresie.
         </p>
+        <p v-else-if="visibleLessons.length === 0">
+          Brak jazd pasujących do wyszukiwania.
+        </p>
       </div>
       <p
         v-if="error"
@@ -299,5 +362,5 @@ function resourceLabel(key:string):string {
 <style scoped>
 .bulk-reassign-backdrop{position:fixed;inset:0;z-index:85;display:grid;place-items:center;overflow:auto;padding:16px;background:rgb(17 24 39 / 48%)}
 .bulk-reassign-dialog{width:min(1040px,100%);max-height:90vh;overflow:auto;padding:20px;border-radius:14px;background:#fff}
-header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.bulk-reassign-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.bulk-reassign-controls label{display:grid;gap:6px}.bulk-reassign-controls select{min-height:42px;padding:8px}.bulk-reassign-list{display:grid;gap:10px;max-height:45vh;overflow:auto}.bulk-reassign-list article{padding:10px;border:1px solid #dfe2e6;border-radius:8px}.bulk-reassign-list article>label{display:flex;gap:10px}.bulk-reassign-list span{display:grid}.bulk-reassign-list small{color:#64748b}.preview{padding-left:28px}.preview p{margin:6px 0}.preview [role=alert]{color:#b91c1c}footer{justify-content:flex-end;padding-top:16px}@media(max-width:650px){.bulk-reassign-controls{grid-template-columns:1fr}header{align-items:flex-start}}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.bulk-reassign-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.bulk-reassign-controls label{display:grid;gap:6px}.bulk-reassign-controls select{min-height:42px;padding:8px}.bulk-reassign-search{display:grid;gap:6px;max-width:560px;margin-top:12px}.bulk-reassign-search input{min-height:42px;padding:8px;border:1px solid #cbd5e1;border-radius:7px}.bulk-reassign-search input:focus-visible{outline:3px solid #2563eb;outline-offset:2px}.bulk-reassign-search-summary{color:#475569;font-size:13px;margin:6px 0}.bulk-reassign-list{display:grid;gap:10px;max-height:45vh;overflow:auto}.bulk-reassign-list article{padding:10px;border:1px solid #dfe2e6;border-radius:8px}.bulk-reassign-list article>label{display:flex;gap:10px}.bulk-reassign-list span{display:grid}.bulk-reassign-list small{color:#64748b}.preview{padding-left:28px}.preview p{margin:6px 0}.preview [role=alert]{color:#b91c1c}footer{justify-content:flex-end;padding-top:16px}@media(max-width:650px){.bulk-reassign-controls{grid-template-columns:1fr}header{align-items:flex-start}}
 </style>
