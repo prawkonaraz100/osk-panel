@@ -998,13 +998,14 @@ components:
                       contact_on: { type: string }
     SalesContactQueueItem:
       type: object
-      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      required: [lead_id, first_name, last_name, lead_status, task_id, task_version, title, due_at, overdue, assigned_membership_id, mine]
       properties:
         lead_id: { type: string, format: uuid }
         first_name: { type: string }
         last_name: { type: string }
         lead_status: { type: string }
         task_id: { type: [string, 'null'], format: uuid }
+        task_version: { type: [integer, 'null'], minimum: 1, description: Present only for concrete task rows; null for lead reminders without a task }
         title: { type: [string, 'null'] }
         due_at: { type: [string, 'null'], format: date-time }
         overdue: { type: boolean }
