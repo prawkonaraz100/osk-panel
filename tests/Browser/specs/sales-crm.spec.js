@@ -3378,3 +3378,74 @@ test('CRM communication templates validate placeholders and render a preview wit
   await panel.getByRole('button', { name: 'Archiwizuj' }).click()
   await expect(panel.getByText('Powitanie kursanta')).toHaveCount(0)
 })
+
+
+test('sales CRM bulk follow-up continues after one selected lead becomes ineligible', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.reload()
+  await page.goto('/sprzedaz')
+
+  for (const [firstName, lastName, phone] of [
+    ['Alicja', 'Czesciowy', '+48 500 555 001'],
+    ['Barbara', 'Czesciowy', '+48 500 555 002'],
+    ['Celina', 'Zamknieta', '+48 500 555 003'],
+  ]) {
+    await page.getByRole('button', { name: 'Dodaj lead' }).click()
+    await page.getByLabel('Imię', { exact: true }).fill(firstName)
+    await page.getByLabel('Nazwisko', { exact: true }).fill(lastName)
+    await page.getByLabel('Telefon', { exact: true }).fill(phone)
+    const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+    await page.getByRole('button', { name: 'Zapisz lead' }).click()
+    expect((await created).status()).toBe(201)
+  }
+
+  const list = await page.request.get('/api/v1/sales/leads?per_page=50')
+  expect(list.status()).toBe(200)
+  const leads = (await list.json()).data
+  const staleLead = leads.find(lead => lead.first_name === 'Celina')
+  expect(staleLead?.status).toBe('new')
+  const transition = await page.request.post('/api/v1/sales/leads/' + staleLead.id + '/transitions', {
+    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+    data: { target_status: 'lost', reason_code: 'price' },
+  })
+  expect(transition.status()).toBe(200)
+
+  const bulk = page.getByTestId('sales-bulk-assignment')
+  await expect(bulk).toBeVisible()
+  await bulk.getByRole('checkbox', { name: 'Zaznacz wszystkie leady na tej stronie' }).check()
+  await expect(bulk).toContainText('Wybrane: 3 z 3')
+  await bulk.getByLabel('Treść zadania').fill('Oddzwonić i potwierdzić zainteresowanie')
+  await bulk.getByLabel('Termin kontaktu').fill('2026-12-18T10:00')
+  await bulk.getByLabel('Wykonawca').selectOption({ label: 'Anna Testowa' })
+
+  const taskResponses = []
+  page.on('response', response => {
+    if (/\\/api\\/v1\\/sales\\/leads\\/[0-9a-f-]+\\/tasks$/.test(new URL(response.url()).pathname)
+      && response.request().method() === 'POST') taskResponses.push(response)
+  })
+  page.on('dialog', dialog => dialog.accept())
+  await bulk.getByRole('button', { name: 'Utwórz zadania dla wybranych' }).click()
+  await expect.poll(() => taskResponses.length).toBe(3)
+  expect(taskResponses.map(response => response.status()).sort()).toEqual([201, 201, 422])
+  const keys = taskResponses.map(response => response.request().headers()['idempotency-key'])
+  expect(keys.every(Boolean)).toBe(true)
+  expect(new Set(keys).size).toBe(3)
+
+  await expect(page.getByTestId('sales-bulk-task-result')).toContainText('Zapisano zadania: 2 · Do ręcznej weryfikacji: 1')
+  await expect(page.getByTestId('sales-bulk-task-result')).toContainText('Celina Zamknieta')
+  const refreshed = await page.request.get('/api/v1/sales/leads?per_page=50')
+  expect(refreshed.status()).toBe(200)
+  const refreshedLeads = (await refreshed.json()).data
+  for (const name of ['Alicja', 'Barbara']) {
+    const lead = refreshedLeads.find(item => item.first_name === name)
+    const tasks = await page.request.get('/api/v1/sales/leads/' + lead.id + '/tasks')
+    expect(tasks.status()).toBe(200)
+    expect((await tasks.json()).data).toHaveLength(1)
+  }
+  const closed = refreshedLeads.find(item => item.first_name === 'Celina')
+  expect(closed.status).toBe('lost')
+  const closedTasks = await page.request.get('/api/v1/sales/leads/' + closed.id + '/tasks')
+  expect(closedTasks.status()).toBe(200)
+  expect((await closedTasks.json()).data).toHaveLength(0)
+})
