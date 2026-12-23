@@ -1,7 +1,7 @@
 <?php
 
-use App\Modules\CalendarTraining\LearnerBookingReminderService;
 use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
+use App\Modules\CalendarTraining\LearnerBookingReminderService;
 use App\Modules\StudentFinance\FinanceReminderService;
 use App\Modules\UploadsAssets\UploadReservationCleanupService;
 use App\Support\Migrations\ControlledMigrationContext;
