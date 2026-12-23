@@ -658,7 +658,7 @@ onMounted(async () => {
               <tr><th>Wybór</th><th>Lead</th><th>Etap</th><th>Właściciel</th><th>Wersja</th><th>Tagi</th></tr>
             </thead>
             <tbody>
-              tr
+              <tr
                 v-for="lead in rows"
                 :key="lead.id"
               >
@@ -671,20 +671,20 @@ onMounted(async () => {
                     @change="toggleLead(lead.id, ($event.target as HTMLInputElement).checked)"
                   >
                 </td>
-                td
+                <td
                 >
                   {{ lead.first_name }} {{ lead.last_name }}
                 </td>
-                td
+                <td
                 >
                   {{ lead.status }}
                 </td>
-                td
+                <td
                 >
                   {{ lead.assigned_membership_id ?? 'Nieprzypisany' }}
                 </td>
                 <td>v{{ lead.version }}<small v-if="lead.snapshot_version"> · migawka v{{ lead.snapshot_version }}</small></td>
-                td
+                <td
                 >
                   {{ lead.tags.map(tag => tag.label).join(', ') || '—' }}
                 </td>
@@ -762,7 +762,7 @@ onMounted(async () => {
               </option>
             </select>
           </label>
-          template
+          <template
             v-if="action === 'create_task'"
           >
             <label>
