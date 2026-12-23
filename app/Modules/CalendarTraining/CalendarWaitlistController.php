@@ -197,8 +197,12 @@ final class CalendarWaitlistController
                 $changes['preferred_until'] = $preferredUntil;
             }
             $changes['driving_category_id'] = $categoryId;
-            if (array_key_exists('preferred_instructor_id', $input)) $changes['preferred_instructor_id'] = $preferredInstructorId;
-            if (array_key_exists('preferred_vehicle_id', $input)) $changes['preferred_vehicle_id'] = $preferredVehicleId;
+            if (array_key_exists('preferred_instructor_id', $input)) {
+                $changes['preferred_instructor_id'] = $preferredInstructorId;
+            }
+            if (array_key_exists('preferred_vehicle_id', $input)) {
+                $changes['preferred_vehicle_id'] = $preferredVehicleId;
+            }
             $changes['updated_at'] = now();
             DB::table('calendar_waitlist_entries')->where('id', $entryId)->update($changes);
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
@@ -732,7 +736,7 @@ final class CalendarWaitlistController
                     $before = (array) $entry;
                     DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
                         'status' => 'accepted',
-                        'assigned_slot_id => null,
+                        'assigned_slot_id' => null,
                         'assigned_by_membership_id' => null,
                         'assigned_at' => null,
                         'offer_expires_at' => null,
@@ -842,8 +846,12 @@ final class CalendarWaitlistController
         return DB::transaction(function () use ($membership, $entryId, $request): JsonResponse {
             $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
                 ->where('id', $entryId)->lockForUpdate()->first();
-            if ($entry === null) throw ResourceDomainException::notFound();
-            if ($entry->status !== 'offered') throw ResourceDomainException::conflict('Wpis nie ma aktywnej oferty.');
+            if ($entry === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($entry->status !== 'offered') {
+                throw ResourceDomainException::conflict('Wpis nie ma aktywnej oferty.');
+            }
             $before = (array) $entry;
             DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)
                 ->update(['status' => 'rejected', 'assigned_slot_id' => null, 'assigned_by_membership_id' => null,
