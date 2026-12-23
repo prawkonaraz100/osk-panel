@@ -3998,8 +3998,9 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   const blocker = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
     name: 'Blokada pojazdu drugiego terminu',
-    starts_at: '2026-09-16T12:00:00Z',
-    ends_at: '2026-09-16T13:00:00Z',
+    // 12:00 Europe/Warsaw is 10:00 UTC on this September date.
+    starts_at: '2026-09-16T10:00:00Z',
+    ends_at: '2026-09-16T11:00:00Z',
     instructor_id: blockerInstructor.id,
     vehicle_id: blockedVehicle.id,
     location_id: alternateLocation.id,
