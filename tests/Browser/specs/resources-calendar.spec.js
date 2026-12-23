@@ -4427,7 +4427,7 @@ test('calendar unassigned bulk assignment blocks the whole batch when any select
     instructor_id: fixture.instructor.id,
   })
   const loaded = responseFor(page, '/api/v1/calendar/events')
-  await page.reload()
+  await page.goto('/kalendarz')
   expect((await loaded).status()).toBe(200)
   await page.getByTestId('calendar-unassigned-view-button').click()
   const refreshedQueue = page.getByTestId('unassigned-lesson-queue')
