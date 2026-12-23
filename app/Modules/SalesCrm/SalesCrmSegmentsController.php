@@ -196,7 +196,23 @@ final class SalesCrmSegmentsController
             },
         );
 
-        return response()->json($result['body'], $result['status'])
+        $body = $result['body'];
+        if (isset($body['batch_id'], $body['segment_id'], $body['action'], $body['count'], $body['results'], $body['executed_at'], $body['atomic'])) {
+            // PostgreSQL JSONB may reorder object keys when the idempotency
+            // snapshot is replayed. Keep the public bulk-action contract stable
+            // for both the original response and an idempotent replay.
+            $body = [
+                'batch_id' => $body['batch_id'],
+                'segment_id' => $body['segment_id'],
+                'action' => $body['action'],
+                'count' => $body['count'],
+                'results' => $body['results'],
+                'executed_at' => $body['executed_at'],
+                'atomic' => $body['atomic'],
+            ];
+        }
+
+        return response()->json($body, $result['status'])
             ->header('Cache-Control', 'private, no-store');
     }
 
