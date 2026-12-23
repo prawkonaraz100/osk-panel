@@ -52,7 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
@@ -68,7 +68,7 @@ jobs:
           docker compose config >/tmp/compose.rendered.yml
           docker compose up -d --wait
       - name: Run complete PostgreSQL-backed test shard
-        run: bash scripts/ci/run-runtime-test-shard.sh "${{ matrix.shard }}" 3
+        run: bash scripts/ci/run-runtime-test-shard.sh "${{ matrix.shard }}" 4
       - name: Cleanup runtime
         if: always()
         run: docker compose down -v
@@ -197,7 +197,7 @@ jobs:
           cache-dependency-path: scripts/contract-validation/requirements.txt
       - run: python -m pip install --disable-pip-version-check -r scripts/contract-validation/requirements.txt
       - name: Verify runtime test shard partition
-        run: bash scripts/ci/run-runtime-test-shard.sh --verify-only 3
+        run: bash scripts/ci/run-runtime-test-shard.sh --verify-only 4
       - name: Preserve OpenAPI contract gate
         run: python scripts/contract-validation/validate_openapi_contract.py
       - name: Self-test changed-module traceability validator
