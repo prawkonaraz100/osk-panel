@@ -1053,6 +1053,10 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->office($fixture['actor']['session_id'])
             ->deleteJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold')
             ->assertOk()->assertJsonPath('legal_hold', false);
+        $releasedHold = DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->first();
+        $this->assertNull($releasedHold->retention_legal_hold_reason);
+        $this->assertNull($releasedHold->retention_legal_hold_set_by_membership_id);
+        $this->assertNotNull($releasedHold->retention_legal_hold_cleared_at);
         $contactRedacted = $executor->execute(
             'calendar_waitlist_contact', '2026-09-12-v1', 'approved waitlist contact anonymization after hold release',
             RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
