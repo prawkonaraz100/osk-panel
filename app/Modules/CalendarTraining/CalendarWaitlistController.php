@@ -208,7 +208,7 @@ final class CalendarWaitlistController
             $this->validatePreferences($membership['organization_id'], $categoryId, $preferredInstructorId, $preferredVehicleId);
 
             $before = (array) $entry;
-            $changes = array_intersect_key($input, array_flip(['student_id', 'note']));
+            $changes = array_intersect_key($input, array_flip(['student_id', 'course_enrollment_id', 'note']));
             if (array_key_exists('preferred_from', $input)) {
                 $changes['preferred_from'] = $preferredFrom;
             }
