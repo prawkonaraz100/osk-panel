@@ -11,7 +11,7 @@ return new class extends Migration
     {
         ControlledMigrationContext::assertActive('validate', 'S5CAL-WAITLIST');
 
-        foreach (['calendar_waitlist_entries', 'calendar_waitlist_events', 'calendar_waitlist_settings'] as $table) {
+        foreach (['calendar_waitlist_entries', 'calendar_waitlist_events', 'calendar_waitlist_settings', 'calendar_waitlist_consent_evidence'] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("Calendar waitlist validation failed: {$table} is absent.");
             }
