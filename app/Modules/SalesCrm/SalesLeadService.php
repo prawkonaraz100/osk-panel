@@ -827,7 +827,7 @@ final class SalesLeadService
             }
 
             foreach ($tasks as $task) {
-                if ($task->status !== 'open' || (int) $task->version !== $expectedVersions[(string) $task->id]) {
+                if ($task->status !== 'open' || (int) $task->version !== ($expectedVersions[(string) $task->id] ?? 0)) {
                     throw ResourceDomainException::conflict('The selected follow-up tasks changed. Refresh the contact queue and review the selection again.');
                 }
             }
