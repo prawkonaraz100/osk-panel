@@ -1158,5 +1158,5 @@ changed_scope:
     permission: existing training_sessions.edit and tenant/resource claim authorization; no new grant
     ui: explicit daily queue toggle mounts the existing UnassignedLessonsQueue with only current-day dispatch lessons; panel resets when day/view changes; each lesson has independent instructor/vehicle selection and visible preflight
     authority: every selected lesson must pass fresh preflight; existing atomic bulk-assign revalidates versions, claims and conflicts; explicit confirmation and idempotency remain mandatory; no out-of-day lesson can enter the operation
-    acceptance_test: Chromium verifies two same-day assignments pass preflight and are atomically persisted, a third unassigned lesson on the next day is excluded, versions increment only for the selected day, and no outbound provider calls occur
+    acceptance_test: Chromium verifies two same-day assignments pass preflight and are atomically persisted, a third unassigned lesson on the next day is excluded, versions increment only for the selected day, and no outbound provider calls occur; a separate daily-dispatch conflict scenario proves one conflicting selected lesson blocks the whole batch, the available peer remains unchanged, and no bulk-assign request is sent
     status: IMPLEMENTED
