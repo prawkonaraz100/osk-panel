@@ -4947,6 +4947,7 @@ test('weekly dispatch offers quick-create in partially occupied instructor and v
 })
 
 test('weekly dispatch quick-create finds a common slot when instructor and vehicle are occupied at different times', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'weekly-dispatch-paired-resource-availability', true, '2026-09-14T08:00:00+02:00')
   const otherInstructor = await createInstructor(page, fixture.location, 'weekly-paired-other-instructor')
   await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
@@ -4996,6 +4997,7 @@ test('weekly dispatch quick-create finds a common slot when instructor and vehic
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
   expect(writes).toEqual([])
+  expect(providerCalls).toEqual([])
 })
 
 
