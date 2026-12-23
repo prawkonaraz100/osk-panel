@@ -60,3 +60,24 @@ commit:
   atomicity: all_selected_updates_succeed_or_all_roll_back
   server_revalidation: required
   stale_version_or_new_conflict: reject_entire_batch
+
+
+per_lesson_resources:
+  shared_defaults:
+    instructor: optional_active_same_tenant_instructor
+    vehicle: optional_active_same_tenant_vehicle
+    location: optional_active_same_tenant_location
+    blank: preserve_each_lesson_current_resource
+  row_override:
+    controls: [instructor_id, vehicle_id, location_id]
+    blank: inherit_shared_default_or_preserve_current_when_shared_is_blank
+    keep_sentinel: __keep__ explicitly_preserves_the_current_resource_even_when_a_shared_default_is_selected
+    resource_id: explicitly_overrides_the_shared_default_for_that_lesson
+    precedence: row_keep_then_row_resource_id_then_shared_default_then_current_resource
+  preview:
+    resolved_per_lesson_resources_are_included_in_signature: true
+    any_shared_or_row_resource_change_invalidates_all_previews: true
+    each_lesson_preflight_receives_its_resolved_target_resources: true
+  commit:
+    payload_contains_resolved_resources_per_selected_lesson: true
+    atomicity_and_server_revalidation: unchanged
