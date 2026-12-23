@@ -42,6 +42,7 @@ final class CalendarWaitlistController
     {
         $membership = $this->membership($request);
         $this->expireCancelledLessonOffers($membership, $request);
+        $this->expireWaitlistOffers($membership, $request);
         $query = DB::table('calendar_waitlist_entries as w')
             ->join('students as s', static function ($join): void {
                 $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
@@ -53,7 +54,7 @@ final class CalendarWaitlistController
             ->where('w.organization_id', $membership['organization_id'])
             ->orderByRaw("CASE WHEN w.status = 'waiting' THEN 0 WHEN w.status = 'offered' THEN 1 ELSE 2 END")
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
-            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
+            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.preferred_instructor_id', 'w.preferred_vehicle_id', 'w.offer_expires_at', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
         $rows = $query->limit(250)->get();
 
         return response()->json(['data' => $rows, 'meta' => ['limit' => 250]]);
@@ -66,6 +67,13 @@ final class CalendarWaitlistController
             'student_id' => ['required', 'uuid'],
             'preferred_from' => ['sometimes', 'nullable', 'date'],
             'preferred_until' => ['sometimes', 'nullable', 'date'],
+            'preferred_instructor_id' => ['sometimes', 'nullable', 'uuid'],
+            'preferred_vehicle_id' => ['sometimes', 'nullable', 'uuid'],
+            'consent_given' => ['required', 'accepted'],
+            'consent_evidence_type' => ['required', 'in:signed_form,paper_form,recorded_verbal,other'],
+            'consent_evidence_reference' => ['required', 'string', 'min:3', 'max:255'],
+            'consent_text_version' => ['required', 'string', 'min:1', 'max:64'],
+            'consented_at' => ['required', 'date'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
         $timezone = CalendarOrganizationTimezone::forOrganization($membership['organization_id']);
@@ -87,6 +95,10 @@ final class CalendarWaitlistController
                 throw ValidationException::withMessages(['student_id' => ['Kursant nie należy do aktywnej organizacji.']]);
             }
             $categoryId = $this->activeCourseCategory($membership['organization_id'], (string) $input['student_id']);
+            $this->validatePreferences($membership['organization_id'], $categoryId, $input['preferred_instructor_id'] ?? null, $input['preferred_vehicle_id'] ?? null);
+            if (Carbon::parse((string) $input['consented_at'])->greaterThan(now())) {
+                throw ValidationException::withMessages(['consented_at' => ['Data zgody nie może przypadać w przyszłości.']]);
+            }
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
             $existing = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
                 ->where('student_id', $input['student_id'])->whereIn('status', ['waiting', 'offered'])->exists();
@@ -100,6 +112,14 @@ final class CalendarWaitlistController
                 'id' => $id, 'organization_id' => $membership['organization_id'], 'student_id' => $input['student_id'],
                 'driving_category_id' => $categoryId,
                 'preferred_from' => $input['preferred_from'] ?? null, 'preferred_until' => $input['preferred_until'] ?? null,
+                'preferred_instructor_id' => $input['preferred_instructor_id'] ?? null,
+                'preferred_vehicle_id' => $input['preferred_vehicle_id'] ?? null,
+                'consent_evidence_type' => $input['consent_evidence_type'],
+                'consent_evidence_reference' => trim((string) $input['consent_evidence_reference']),
+                'consent_text_version' => trim((string) $input['consent_text_version']),
+                'consented_at' => Carbon::parse((string) $input['consented_at'])->utc(),
+                'consent_captured_by_membership_id' => $membership['id'],
+                'offer_expires_at' => null,
                 'status' => 'waiting', 'position' => $position, 'note' => $input['note'] ?? null,
                 'assigned_slot_id' => null, 'assigned_by_membership_id' => null, 'assigned_at' => null,
                 'created_by_membership_id' => $membership['id'], 'created_at' => $now, 'updated_at' => $now, 'closed_at' => null,
@@ -118,6 +138,8 @@ final class CalendarWaitlistController
             'student_id' => ['sometimes', 'required', 'uuid'],
             'preferred_from' => ['sometimes', 'nullable', 'date'],
             'preferred_until' => ['sometimes', 'nullable', 'date'],
+            'preferred_instructor_id' => ['sometimes', 'nullable', 'uuid'],
+            'preferred_vehicle_id' => ['sometimes', 'nullable', 'uuid'],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
         ]);
 
@@ -162,6 +184,9 @@ final class CalendarWaitlistController
                 }
             }
             $categoryId = $this->activeCourseCategory($membership['organization_id'], $studentId);
+            $preferredInstructorId = $input['preferred_instructor_id'] ?? $entry->preferred_instructor_id;
+            $preferredVehicleId = $input['preferred_vehicle_id'] ?? $entry->preferred_vehicle_id;
+            $this->validatePreferences($membership['organization_id'], $categoryId, $preferredInstructorId, $preferredVehicleId);
 
             $before = (array) $entry;
             $changes = array_intersect_key($input, array_flip(['student_id', 'note']));
@@ -172,6 +197,8 @@ final class CalendarWaitlistController
                 $changes['preferred_until'] = $preferredUntil;
             }
             $changes['driving_category_id'] = $categoryId;
+            if (array_key_exists('preferred_instructor_id', $input)) $changes['preferred_instructor_id'] = $preferredInstructorId;
+            if (array_key_exists('preferred_vehicle_id', $input)) $changes['preferred_vehicle_id'] = $preferredVehicleId;
             $changes['updated_at'] = now();
             DB::table('calendar_waitlist_entries')->where('id', $entryId)->update($changes);
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
