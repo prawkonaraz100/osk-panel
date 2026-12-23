@@ -4721,7 +4721,7 @@ function handleError(caught: unknown): void {
               @click="mobileVehicleId && openMobileVehicleLesson(cursor, mobileVehicleId)"
             >
               {{ mobileVehicleId && mobileVehicleSuggestion(cursor, mobileVehicleId)
-                ? '＋ Dodaj jazdę ' + mobileVehicleSuggestion(cursor, mobileVehicleId)?.startTime ?? ''
+                ? '＋ Dodaj jazdę ' + (mobileVehicleSuggestion(cursor, mobileVehicleId)?.startTime ?? '')
                 : 'Brak wspólnego wolnego terminu' }}
             </button>
             <div
@@ -5144,7 +5144,7 @@ function handleError(caught: unknown): void {
               @click="mobileInstructorId && openMobileInstructorLesson(cursor, mobileInstructorId)"
             >
               {{ mobileInstructorId && mobileInstructorSuggestion(cursor, mobileInstructorId)
-                ? '＋ Dodaj jazdę ' + mobileInstructorSuggestion(cursor, mobileInstructorId)?.startTime ?? ''
+                ? '＋ Dodaj jazdę ' + (mobileInstructorSuggestion(cursor, mobileInstructorId)?.startTime ?? '')
                 : 'Brak wspólnego wolnego terminu' }}
             </button>
             <InstructorAvailabilityOverlay
