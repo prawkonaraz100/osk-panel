@@ -876,4 +876,139 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->office($deniedSessionId)->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer['id'].'/accept')->assertForbidden();
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'offered']);
     }
+
+    public function test_waitlist_contact_retention_waits_for_30_days_and_all_student_relationships_then_is_idempotent(): void
+    {
+        $fixture = $this->fixture();
+        config()->set('retention.executor.enabled', true);
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
+            'student_id' => $fixture['student']['id'],
+            'note' => 'Kontakt do kursanta',
+        ]))->assertCreated()->json();
+        DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update([
+            'status' => 'cancelled', 'closed_at' => now()->subDays(30)->addSecond(),
+        ]);
+
+        $executor = app(RetentionExecutor::class);
+        $beforeRelationshipEnd = $executor->preview(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $beforeRelationshipEnd['candidate_count']);
+
+        DB::table('course_enrollments')->where('id', $fixture['course']['id'])
+            ->update(['completed_at' => now()->subDay()]);
+        $beforeThirtyDays = $executor->preview(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $beforeThirtyDays['candidate_count']);
+
+        DB::table('calendar_waitlist_entries')->where('id', $entry['id'])
+            ->update(['closed_at' => now()->subDays(30)->subSecond()]);
+        $afterThirtyDays = $executor->preview(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(1, $afterThirtyDays['candidate_count']);
+
+        $first = $executor->execute(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'approved waitlist contact anonymization',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $second = $executor->execute(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'repeat waitlist contact anonymization',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+
+        $this->assertSame(1, $first['deleted_or_redacted_count']);
+        $this->assertSame(0, $second['candidate_count']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'], 'student_id' => null, 'note' => null, 'status' => 'cancelled',
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_consent_evidence', [
+            'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'signed_form',
+            'evidence_reference' => $entry['consent_evidence_reference'], 'redacted_at' => null,
+        ]);
+        $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'contact_anonymized')->count());
+    }
+
+    public function test_waitlist_consent_evidence_is_separately_retained_for_36_months_and_legal_hold_is_audited(): void
+    {
+        $fixture = $this->fixture();
+        config()->set('retention.executor.enabled', true);
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
+            'student_id' => $fixture['student']['id'],
+        ]))->assertCreated()->json();
+        DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update([
+            'status' => 'cancelled', 'closed_at' => now()->subDays(40),
+        ]);
+        DB::table('course_enrollments')->where('id', $fixture['course']['id'])
+            ->update(['completed_at' => now()->subDays(35)]);
+        DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
+            ->update(['event_at' => now()->subMonths(35)]);
+
+        $executor = app(RetentionExecutor::class);
+        $beforeThirtySixMonths = $executor->preview(
+            'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $beforeThirtySixMonths['candidate_count']);
+
+        DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
+            ->update(['event_at' => now()->subMonths(36)->subSecond()]);
+        $service = app(CalendarWaitlistRetentionService::class);
+        $service->setLegalHold(
+            $fixture['actor']['organization_id'], $entry['id'], $fixture['actor']['membership_id'], true,
+            'Postępowanie reklamacyjne — zachować dowody',
+        );
+
+        $held = $executor->preview(
+            'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $held['candidate_count']);
+        $this->assertSame(1, $held['skipped_hold_count']);
+        $blocked = $executor->execute(
+            'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'hold must block consent evidence redaction',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $blocked['deleted_or_redacted_count']);
+        $this->assertDatabaseHas('calendar_waitlist_consent_evidence', [
+            'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'signed_form', 'redacted_at' => null,
+        ]);
+
+        $service->setLegalHold($fixture['actor']['organization_id'], $entry['id'], $fixture['actor']['membership_id'], false);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'], 'event_type' => 'retention_hold_placed',
+            'actor_kind' => 'organization_membership', 'actor_membership_id' => $fixture['actor']['membership_id'],
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'], 'event_type' => 'retention_hold_released',
+            'actor_kind' => 'organization_membership', 'actor_membership_id' => $fixture['actor']['membership_id'],
+        ]);
+
+        $redacted = $executor->execute(
+            'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'approved 36-month consent evidence anonymization',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $repeat = $executor->execute(
+            'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'repeat consent evidence anonymization',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(1, $redacted['deleted_or_redacted_count']);
+        $this->assertSame(0, $repeat['candidate_count']);
+        $this->assertDatabaseHas('calendar_waitlist_consent_evidence', [
+            'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'redacted',
+            'evidence_reference' => null, 'text_version' => null, 'captured_by_membership_id' => null,
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'], 'student_id' => $fixture['student']['id'],
+        ]);
+        $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'consent_evidence_anonymized')->count());
+    }
+
+
 }
