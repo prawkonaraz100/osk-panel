@@ -230,39 +230,81 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
       <p aria-live="polite">
         Pozycje: {{ result.meta.total }} · stan na {{ format(result.meta.as_of, result.meta.timezone) }} · {{ result.meta.timezone }}
       </p>
-      <div v-if="canManageTasks && selectedTasks.length" class="bulk-task-review" aria-live="polite">
+      <div
+        v-if="canManageTasks && selectedTasks.length"
+        class="bulk-task-review"
+        aria-live="polite"
+      >
         <strong>Wybrane zadania: {{ selectedTasks.length }} / 20</strong>
         <ul>
-          <li v-for="task in selectedTasks" :key="task.task_id">
+          <li
+            v-for="task in selectedTasks"
+            :key="task.task_id"
+          >
             {{ task.first_name }} {{ task.last_name }} — {{ task.title }} — {{ task.due_at ? format(task.due_at, result.meta.timezone) : 'bez terminu' }}
           </li>
         </ul>
-        <p v-if="selectedTasks.length < 2">Wybierz co najmniej dwa zadania.</p>
-        <button type="button" class="button" :disabled="selectedTasks.length < 2 || bulkBusy" @click="confirmBulkComplete = true">
+        <p v-if="selectedTasks.length < 2">
+          Wybierz co najmniej dwa zadania.
+        </p>
+        <button
+          type="button"
+          class="button"
+          :disabled="selectedTasks.length < 2 || bulkBusy"
+          @click="confirmBulkComplete = true"
+        >
           Przygotuj zakończenie
         </button>
-        <div v-if="confirmBulkComplete" class="bulk-task-confirm">
-          <p>Potwierdź zakończenie dokładnie {{ selectedTasks.length }} wybranych zadań. Operacja jest atomowa — konflikt dowolnej pozycji odrzuci całość.</p>
-          <button type="button" class="button" :disabled="bulkBusy" @click="completeSelectedTasks">
+        <div
+          v-if="confirmBulkComplete"
+          class="bulk-task-confirm"
+        >
+          <p>
+            Potwierdź zakończenie dokładnie {{ selectedTasks.length }} wybranych zadań. Operacja jest atomowa — konflikt dowolnej pozycji odrzuci całość.
+          </p>
+          <button
+            type="button"
+            class="button"
+            :disabled="bulkBusy"
+            @click="completeSelectedTasks"
+          >
             {{ bulkBusy ? 'Zapisywanie…' : 'Potwierdź zakończenie' }}
           </button>
-          <button type="button" class="button ghost" :disabled="bulkBusy" @click="confirmBulkComplete = false">
+          <button
+            type="button"
+            class="button ghost"
+            :disabled="bulkBusy"
+            @click="confirmBulkComplete = false"
+          >
             Wróć
           </button>
         </div>
       </div>
-      <p v-if="bulkError" role="alert" class="notice error">{{ bulkError }}</p>
-      <p v-if="bulkNotice" role="status" aria-live="polite">{{ bulkNotice }}</p>
-      <p v-if="!result.data.length">
-        Brak kontaktów w tym zakresie.
+      <p
+        v-if="bulkError"
+        role="alert"
+        class="notice error"
+      >
+        {{ bulkError }}
       </p>
-      <ol v-else>
-        <li
-          v-for="item in result.data"
-          :key="item.task_id ?? item.lead_id"
-        >
-          <label v-if="canManageTasks && item.task_id && item.task_version !== null" class="task-select">
-            <input type="checkbox" :aria-label="'Zaznacz zadanie: ' + item.first_name + ' ' + item.last_name + ' — ' + item.title" :checked="selectedTaskIds.includes(item.task_id)" :disabled="bulkBusy || (!selectedTaskIds.includes(item.task_id) && selectedTaskIds.length >= 20)" @change="toggleTask(item.task_id, ($event.target as HTMLInputElement).checked)">
+      <p
+        v-if="bulkNotice"
+        role="status"
+        aria-live="polite"
+      >
+        {{ bulkNotice }}
+      </p>
+          <label
+            v-if="canManageTasks && item.task_id && item.task_version !== null"
+            class="task-select"
+          >
+            <input
+              type="checkbox"
+              :aria-label="'Zaznacz zadanie: ' + item.first_name + ' ' + item.last_name + ' — ' + item.title"
+              :checked="selectedTaskIds.includes(item.task_id)"
+              :disabled="bulkBusy || (!selectedTaskIds.includes(item.task_id) && selectedTaskIds.length >= 20)"
+              @change="toggleTask(item.task_id, ($event.target as HTMLInputElement).checked)"
+            >
             Wybierz zadanie
           </label>
           <div>
