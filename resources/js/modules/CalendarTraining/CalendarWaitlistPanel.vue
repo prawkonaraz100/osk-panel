@@ -11,7 +11,10 @@ type Entry = {
   last_name: string
   preferred_from: string | null
   preferred_until: string | null
-  status: 'waiting' | 'offered' | 'fulfilled' | 'cancelled'
+  preferred_instructor_id: string | null
+  preferred_vehicle_id: string | null
+  offer_expires_at: string | null
+  status: 'waiting' | 'offered' | 'accepted' | 'rejected' | 'expired' | 'fulfilled' | 'cancelled'
   position: number
   note: string | null
   assigned_slot_id: string | null
@@ -35,11 +38,17 @@ const selectedSlot = ref('')
 const studentId = ref('')
 const preferredFrom = ref('')
 const preferredUntil = ref('')
+const preferredInstructorId = ref('')
+const preferredVehicleId = ref('')
+const consentGiven = ref(false)
+const consentEvidenceType = ref('signed_form')
+const consentEvidenceReference = ref('')
+const offerTtlMinutes = ref(120)
 const note = ref('')
 const editingId = ref<string | null>(null)
 
 onMounted(async () => {
-  await Promise.all([loadStudents(), loadEntries()])
+  await Promise.all([loadStudents(), loadEntries(), loadSettings()])
 })
 
 async function loadStudents(): Promise<void> {
@@ -48,6 +57,32 @@ async function loadStudents(): Promise<void> {
     students.value = result.data.data.filter((student) => !student.archived_at)
   } catch {
     // The list remains usable for existing entries; the form reports a missing reference.
+  }
+}
+
+async function loadSettings(): Promise<void> {
+  try {
+    const result = await api<{ offer_ttl_minutes: number }>('/api/v1/calendar/waitlist/settings')
+    offerTtlMinutes.value = result.data.offer_ttl_minutes
+  } catch {
+    // The default remains 120 minutes if the settings projection is unavailable.
+  }
+}
+
+async function saveSettings(): Promise<void> {
+  if (saving.value || offerTtlMinutes.value < 15 || offerTtlMinutes.value > 1440) return
+  saving.value = true
+  error.value = ''
+  try {
+    await api('/api/v1/calendar/waitlist/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ offer_ttl_minutes: offerTtlMinutes.value }),
+    })
+    notice.value = 'Zapisano czas ważności ofert.'
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się zapisać ustawień kolejki.'
+  } finally {
+    saving.value = false
   }
 }
 
@@ -73,6 +108,10 @@ function resetForm(): void {
   studentId.value = ''
   preferredFrom.value = ''
   preferredUntil.value = ''
+  preferredInstructorId.value = ''
+  preferredVehicleId.value = ''
+  consentGiven.value = false
+  consentEvidenceReference.value = ''
   note.value = ''
 }
 
@@ -81,11 +120,17 @@ function editEntry(entry: Entry): void {
   studentId.value = entry.student_id
   preferredFrom.value = toLocalInput(entry.preferred_from)
   preferredUntil.value = toLocalInput(entry.preferred_until)
+  preferredInstructorId.value = entry.preferred_instructor_id ?? ''
+  preferredVehicleId.value = entry.preferred_vehicle_id ?? ''
   note.value = entry.note ?? ''
 }
 
 async function saveEntry(): Promise<void> {
   if (!studentId.value || saving.value) return
+  if (!editingId.value && (!consentGiven.value || !consentEvidenceReference.value.trim())) {
+    error.value = 'Przed dodaniem wpisu potwierdź zgodę kandydata i podaj identyfikator dowodu.'
+    return
+  }
   saving.value = true
   error.value = ''
   notice.value = ''
@@ -94,6 +139,15 @@ async function saveEntry(): Promise<void> {
       student_id: studentId.value,
       preferred_from: preferredFrom.value ? zonedInstant(preferredFrom.value, props.organizationTimezone) : null,
       preferred_until: preferredUntil.value ? zonedInstant(preferredUntil.value, props.organizationTimezone) : null,
+      preferred_instructor_id: preferredInstructorId.value || null,
+      preferred_vehicle_id: preferredVehicleId.value || null,
+      ...(editingId.value ? {} : {
+        consent_given: true,
+        consent_evidence_type: consentEvidenceType.value,
+        consent_evidence_reference: consentEvidenceReference.value.trim(),
+        consent_text_version: 'waitlist-v1',
+        consented_at: new Date().toISOString(),
+      }),
       note: note.value.trim() || null,
     }
     if ((preferredFrom.value && !payload.preferred_from) || (preferredUntil.value && !payload.preferred_until)) {
@@ -226,7 +280,7 @@ function formatDate(value: string | null): string {
 }
 
 function statusLabel(status: Entry['status']): string {
-  return ({ waiting: 'Oczekuje', offered: 'Propozycja', fulfilled: 'Zrealizowano', cancelled: 'Anulowano' })[status]
+  return ({ waiting: 'Oczekuje', offered: 'Propozycja', accepted: 'Zaakceptowano', rejected: 'Odrzucono', expired: 'Wygasła', fulfilled: 'Zrealizowano', cancelled: 'Anulowano' })[status]
 }
 </script>
 
@@ -248,6 +302,11 @@ function statusLabel(status: Entry['status']): string {
         <p>
           FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.
         </p>
+        <div class="waitlist-settings">
+          <label for="waitlist-offer-ttl">Ważność ręcznej oferty (min, 15–1440)</label>
+          <input id="waitlist-offer-ttl" v-model.number="offerTtlMinutes" type="number" min="15" max="1440" :disabled="saving">
+          <button class="waitlist-button" type="button" :disabled="saving || offerTtlMinutes < 15 || offerTtlMinutes > 1440" @click="saveSettings">Zapisz TTL</button>
+        </div>
       </div>
       <button
         class="waitlist-button"
@@ -313,6 +372,33 @@ function statusLabel(status: Entry['status']): string {
           :disabled="saving"
         >
       </label>
+      <label>
+        Preferowany instruktor — UUID (opcjonalnie)
+        <input v-model="preferredInstructorId" type="text" :disabled="saving" placeholder="UUID instruktora">
+      </label>
+      <label>
+        Preferowany pojazd — UUID (opcjonalnie)
+        <input v-model="preferredVehicleId" type="text" :disabled="saving" placeholder="UUID pojazdu">
+      </label>
+      <template v-if="!editingId">
+        <label class="waitlist-consent">
+          <input v-model="consentGiven" type="checkbox" :disabled="saving">
+          Kandydat wyraził zgodę na wpisanie do kolejki
+        </label>
+        <label>
+          Rodzaj dowodu zgody
+          <select v-model="consentEvidenceType" :disabled="saving">
+            <option value="signed_form">Podpisany formularz</option>
+            <option value="paper_form">Formularz papierowy</option>
+            <option value="recorded_verbal">Zgoda ustna z odnotowaniem</option>
+            <option value="other">Inny dowód</option>
+          </select>
+        </label>
+        <label>
+          Identyfikator dowodu zgody
+          <input v-model="consentEvidenceReference" type="text" maxlength="255" required :disabled="saving" placeholder="np. numer dokumentu / wpisu">
+        </label>
+      </template>
       <label class="waitlist-note">
         Notatka
         <input
