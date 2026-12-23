@@ -288,10 +288,13 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/availability-slots/{slotId}/learner-publication/{publicationId}/withdraw', [LearnerSlotPublicationController::class, 'withdraw']);
 
     Route::get('/calendar/waitlist', [CalendarWaitlistController::class, 'index']);
+    Route::get('/calendar/waitlist/settings', [CalendarWaitlistController::class, 'settings']);
+    Route::put('/calendar/waitlist/settings', [CalendarWaitlistController::class, 'updateSettings']);
     Route::post('/calendar/waitlist', [CalendarWaitlistController::class, 'store']);
     Route::put('/calendar/waitlist/{entryId}', [CalendarWaitlistController::class, 'update'])->whereUuid('entryId');
     Route::post('/calendar/waitlist/{entryId}/priority', [CalendarWaitlistController::class, 'reprioritize'])->whereUuid('entryId');
     Route::post('/calendar/waitlist/{entryId}/offer', [CalendarWaitlistController::class, 'offer'])->whereUuid('entryId');
+    Route::post('/calendar/waitlist/{entryId}/reject', [CalendarWaitlistController::class, 'reject'])->whereUuid('entryId');
     Route::get('/calendar/waitlist/{entryId}/suggestions', [CalendarWaitlistController::class, 'suggestions'])->whereUuid('entryId');
     Route::get('/calendar/waitlist/cancelled-lessons/{sessionId}/candidates', [CalendarWaitlistController::class, 'cancelledLessonCandidates'])->whereUuid('sessionId');
     Route::post('/calendar/waitlist/cancelled-lessons/{sessionId}/offers', [CalendarWaitlistController::class, 'offerCancelledLesson'])->whereUuid('sessionId');
