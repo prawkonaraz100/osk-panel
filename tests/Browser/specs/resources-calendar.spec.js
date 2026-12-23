@@ -4422,7 +4422,6 @@ test('calendar unassigned bulk assignment blocks the whole batch when any select
   await page.reload()
   expect((await loaded).status()).toBe(200)
   await page.getByTestId('calendar-unassigned-view-button').click()
-  const queue = page.getByTestId('unassigned-lesson-queue')
   const secondTarget = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
     name: 'Druga jazda do przydzielenia',
