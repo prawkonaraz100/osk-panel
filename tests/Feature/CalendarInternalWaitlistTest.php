@@ -930,7 +930,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->assertSame(0, $beforeRelationshipEnd['candidate_count']);
 
         DB::table('course_enrollments')->where('id', $fixture['course']['id'])
-            ->update(['completed_at' => now()->subDay()]);
+            ->update(['started_at' => now()->subDays(2), 'completed_at' => now()->subDay()]);
         $beforeThirtyDays = $executor->preview(
             'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact retention boundary',
             $fixture['actor']['organization_id'], CarbonImmutable::now(),
@@ -945,7 +945,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
         $this->assertSame(0, $afterThirtyDays['candidate_count']);
         DB::table('course_enrollments')->where('id', $fixture['course']['id'])
-            ->update(['completed_at' => now()->subDays(31)]);
+            ->update(['started_at' => now()->subDays(32), 'completed_at' => now()->subDays(31)]);
         $afterRelationshipGrace = $executor->preview(
             'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact relationship-end retention boundary',
             $fixture['actor']['organization_id'], CarbonImmutable::now(),
@@ -992,7 +992,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             'status' => 'cancelled', 'closed_at' => now()->subDays(40),
         ]);
         DB::table('course_enrollments')->where('id', $fixture['course']['id'])
-            ->update(['completed_at' => now()->subDays(35)]);
+            ->update(['started_at' => now()->subDays(40), 'completed_at' => now()->subDays(35)]);
         $executor = app(RetentionExecutor::class);
         $beforeThirtySixMonths = $executor->preview(
             'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
