@@ -135,7 +135,8 @@ async function createVehicle(page, location, registration = 'WZ 12345', addition
     await dialog.getByRole('checkbox', { name: additionalLocation.name, exact: true }).check()
   }
   const { data } = await submitResource(page, '/api/v1/vehicles')
-  expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id, ...additionalLocations.map(item => item.id)] })
+  expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId] })
+  expect([...data.location_ids].sort()).toEqual([location.id, ...additionalLocations.map(item => item.id)].sort())
   await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).first()).toBeVisible()
   return data
 }
