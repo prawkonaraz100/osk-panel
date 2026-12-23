@@ -686,6 +686,7 @@ final class CalendarWaitlistController
                         ]);
                         $afterExpired = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
                         $this->event($membership, $entryId, 'expired', $beforeExpired, $afterExpired, request());
+
                         return ['status' => 409, 'resource_type' => 'calendar_waitlist_entry', 'resource_id' => $entryId,
                             'body' => ['message' => 'Oferta wygasła. Zgłoszenie wróciło na pierwotne miejsce w kolejce.']];
                     }
