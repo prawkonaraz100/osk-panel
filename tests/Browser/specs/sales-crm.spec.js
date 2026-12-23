@@ -3524,3 +3524,60 @@ test('sales CRM atomically completes only explicitly selected contact queue task
   await expect(queue).toContainText('Zakończono 2 zadań')
   await expect(queue.getByRole('checkbox', { name: /Zaznacz zadanie:/ })).toHaveCount(0)
 })
+
+test('sales CRM bulk task completion rejects a stale selected task without partial completion', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const headers = () => ({
+    Accept: 'application/json',
+    'X-CSRF-TOKEN': csrfToken ?? '',
+    'Idempotency-Key': randomUUID(),
+  })
+  const membersResponse = await page.request.get('/api/v1/sales/members')
+  expect(membersResponse.status()).toBe(200)
+  const assigneeId = (await membersResponse.json()).data[0].id
+  const created = []
+  for (const [firstName, phone] of [['Alicja', '+48 500 555 201'], ['Barbara', '+48 500 555 202']]) {
+    const leadResponse = await page.request.post('/api/v1/sales/leads', {
+      headers: headers(),
+      data: { first_name: firstName, last_name: 'Konflikt', phone },
+    })
+    expect(leadResponse.status()).toBe(201)
+    const lead = await leadResponse.json()
+    const taskResponse = await page.request.post('/api/v1/sales/leads/' + lead.id + '/tasks', {
+      headers: headers(),
+      data: { title: 'Zadanie ' + firstName, due_at: '2026-12-24T10:00:00+01:00', assigned_membership_id: assigneeId },
+    })
+    expect(taskResponse.status()).toBe(201)
+    created.push({ lead, task: await taskResponse.json() })
+  }
+
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  const queue = page.getByRole('region', { name: 'Kolejka kontaktów' })
+  const checkboxes = queue.getByRole('checkbox', { name: /Zaznacz zadanie:/ })
+  await expect(checkboxes).toHaveCount(2)
+  await checkboxes.nth(0).check()
+  await checkboxes.nth(1).check()
+  await queue.getByRole('button', { name: 'Przygotuj zakończenie' }).click()
+
+  const concurrentCompletion = await page.request.post('/api/v1/sales/leads/' + created[0].lead.id + '/tasks', {
+    headers: headers(),
+    data: { action: 'complete', task_id: created[0].task.id, expected_version: 1 },
+  })
+  expect(concurrentCompletion.status()).toBe(200)
+
+  const bulkResponse = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/sales/lead-tasks/bulk-complete' && response.request().method() === 'POST',
+  )
+  await queue.getByRole('button', { name: 'Potwierdź zakończenie' }).click()
+  expect((await bulkResponse).status()).toBe(409)
+  await expect(queue.getByRole('alert')).toContainText('selected follow-up tasks changed')
+  const firstTasks = await page.request.get('/api/v1/sales/leads/' + created[0].lead.id + '/tasks')
+  const secondTasks = await page.request.get('/api/v1/sales/leads/' + created[1].lead.id + '/tasks')
+  expect((await firstTasks.json()).data[0]).toMatchObject({ status: 'completed', version: 2 })
+  expect((await secondTasks.json()).data[0]).toMatchObject({ status: 'open', version: 1 })
+  await expect(queue).not.toContainText('Zakończono 2 zadań')
+  await expect(queue.getByRole('checkbox', { name: /Zaznacz zadanie:/ })).toHaveCount(2)
+})
