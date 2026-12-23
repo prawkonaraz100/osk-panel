@@ -44,8 +44,11 @@ final class CalendarWaitlistController
         $this->expireCancelledLessonOffers($membership, $request);
         $this->expireWaitlistOffers($membership, $request);
         $query = DB::table('calendar_waitlist_entries as w')
-            ->join('students as s', static function ($join): void {
+            ->leftJoin('students as s', static function ($join): void {
                 $join->on('s.id', '=', 'w.student_id')->on('s.organization_id', '=', 'w.organization_id');
+            })
+            ->leftJoin('calendar_waitlist_consent_evidence as ce', static function ($join): void {
+                $join->on('ce.organization_id', '=', 'w.organization_id')->on('ce.waitlist_entry_id', '=', 'w.id');
             })
             ->leftJoin('calendar_cancelled_lesson_offers as clo', static function ($join): void {
                 $join->on('clo.organization_id', '=', 'w.organization_id')->on('clo.waitlist_entry_id', '=', 'w.id')
@@ -53,7 +56,7 @@ final class CalendarWaitlistController
             })
             ->where('w.organization_id', $membership['organization_id'])
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
-            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.preferred_instructor_id', 'w.preferred_vehicle_id', 'w.offer_expires_at', 'w.consent_evidence_type', 'w.consent_evidence_reference', 'w.consent_text_version', 'w.consented_at', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
+            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.preferred_instructor_id', 'w.preferred_vehicle_id', 'w.offer_expires_at', 'ce.evidence_type as consent_evidence_type', 'ce.evidence_reference as consent_evidence_reference', 'ce.text_version as consent_text_version', 'ce.event_at as consented_at', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
         $rows = $query->limit(250)->get();
 
         return response()->json(['data' => $rows, 'meta' => ['limit' => 250]]);
@@ -113,20 +116,34 @@ final class CalendarWaitlistController
                 'preferred_from' => $input['preferred_from'] ?? null, 'preferred_until' => $input['preferred_until'] ?? null,
                 'preferred_instructor_id' => $input['preferred_instructor_id'] ?? null,
                 'preferred_vehicle_id' => $input['preferred_vehicle_id'] ?? null,
-                'consent_evidence_type' => $input['consent_evidence_type'],
-                'consent_evidence_reference' => trim((string) $input['consent_evidence_reference']),
-                'consent_text_version' => trim((string) $input['consent_text_version']),
-                'consented_at' => Carbon::parse((string) $input['consented_at'])->utc(),
-                'consent_captured_by_membership_id' => $membership['id'],
                 'offer_expires_at' => null,
                 'status' => 'waiting', 'position' => $position, 'note' => $input['note'] ?? null,
                 'assigned_slot_id' => null, 'assigned_by_membership_id' => null, 'assigned_at' => null,
                 'created_by_membership_id' => $membership['id'], 'created_at' => $now, 'updated_at' => $now, 'closed_at' => null,
             ];
             DB::table('calendar_waitlist_entries')->insert($row);
+            $consentEvidence = [
+                'id' => (string) Str::uuid7(),
+                'organization_id' => $membership['organization_id'],
+                'waitlist_entry_id' => $id,
+                'evidence_type' => $input['consent_evidence_type'],
+                'evidence_reference' => trim((string) $input['consent_evidence_reference']),
+                'text_version' => trim((string) $input['consent_text_version']),
+                'event_at' => Carbon::parse((string) $input['consented_at'])->utc(),
+                'captured_by_membership_id' => $membership['id'],
+                'redacted_at' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            DB::table('calendar_waitlist_consent_evidence')->insert($consentEvidence);
             $this->event($membership, $id, 'created', [], $row, $request);
 
-            return response()->json($row, 201);
+            return response()->json(array_merge($row, [
+                'consent_evidence_type' => $consentEvidence['evidence_type'],
+                'consent_evidence_reference' => $consentEvidence['evidence_reference'],
+                'consent_text_version' => $consentEvidence['text_version'],
+                'consented_at' => $consentEvidence['event_at'],
+            ]), 201);
         });
     }
 
@@ -1127,6 +1144,9 @@ final class CalendarWaitlistController
      */
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
+        // Contact identifiers and free-text notes are not copied into the 36-month audit stream.
+        $before = array_diff_key($before, array_flip(['student_id', 'note']));
+        $after = array_diff_key($after, array_flip(['student_id', 'note']));
         DB::table('calendar_waitlist_events')->insert([
             'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
             'waitlist_entry_id' => $entryId, 'actor_membership_id' => $membership['id'],
