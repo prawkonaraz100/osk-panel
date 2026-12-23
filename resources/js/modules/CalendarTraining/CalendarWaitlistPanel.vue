@@ -318,9 +318,25 @@ function statusLabel(status: Entry['status']): string {
           FIFO · propozycja terminu nie tworzy rezerwacji bez potwierdzenia biura.
         </p>
         <div class="waitlist-settings">
-          <label for="waitlist-offer-ttl">Ważność ręcznej oferty (min, 15–1440)</label>
-          <input id="waitlist-offer-ttl" v-model.number="offerTtlMinutes" type="number" min="15" max="1440" :disabled="saving">
-          <button class="waitlist-button" type="button" :disabled="saving || offerTtlMinutes < 15 || offerTtlMinutes > 1440" @click="saveSettings">Zapisz TTL</button>
+          <label for="waitlist-offer-ttl">
+            Ważność ręcznej oferty (min, 15–1440)
+          </label>
+          <input
+            id="waitlist-offer-ttl"
+            v-model.number="offerTtlMinutes"
+            type="number"
+            min="15"
+            max="1440"
+            :disabled="saving"
+          >
+          <button
+            class="waitlist-button"
+            type="button"
+            :disabled="saving || offerTtlMinutes < 15 || offerTtlMinutes > 1440"
+            @click="saveSettings"
+          >
+            Zapisz TTL
+          </button>
         </div>
       </div>
       <button
@@ -389,20 +405,37 @@ function statusLabel(status: Entry['status']): string {
       </label>
       <label>
         Preferowany instruktor — UUID (opcjonalnie)
-        <input v-model="preferredInstructorId" type="text" :disabled="saving" placeholder="UUID instruktora">
+        <input
+          v-model="preferredInstructorId"
+          type="text"
+          :disabled="saving"
+          placeholder="UUID instruktora"
+        >
       </label>
       <label>
         Preferowany pojazd — UUID (opcjonalnie)
-        <input v-model="preferredVehicleId" type="text" :disabled="saving" placeholder="UUID pojazdu">
+        <input
+          v-model="preferredVehicleId"
+          type="text"
+          :disabled="saving"
+          placeholder="UUID pojazdu"
+        >
       </label>
       <template v-if="!editingId">
         <label class="waitlist-consent">
-          <input v-model="consentGiven" type="checkbox" :disabled="saving">
+          <input
+            v-model="consentGiven"
+            type="checkbox"
+            :disabled="saving"
+          >
           Kandydat wyraził zgodę na wpisanie do kolejki
         </label>
         <label>
           Rodzaj dowodu zgody
-          <select v-model="consentEvidenceType" :disabled="saving">
+          <select
+            v-model="consentEvidenceType"
+            :disabled="saving"
+          >
             <option value="signed_form">Podpisany formularz</option>
             <option value="paper_form">Formularz papierowy</option>
             <option value="recorded_verbal">Zgoda ustna z odnotowaniem</option>
@@ -411,7 +444,14 @@ function statusLabel(status: Entry['status']): string {
         </label>
         <label>
           Identyfikator dowodu zgody
-          <input v-model="consentEvidenceReference" type="text" maxlength="255" required :disabled="saving" placeholder="np. numer dokumentu / wpisu">
+          <input
+            v-model="consentEvidenceReference"
+            type="text"
+            maxlength="255"
+            required
+            :disabled="saving"
+            placeholder="np. numer dokumentu / wpisu"
+          >
         </label>
       </template>
       <label class="waitlist-note">
