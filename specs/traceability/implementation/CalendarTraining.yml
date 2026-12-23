@@ -1160,3 +1160,13 @@ changed_scope:
     authority: every selected lesson must pass fresh preflight; existing atomic bulk-assign revalidates versions, claims and conflicts; explicit confirmation and idempotency remain mandatory; no out-of-day lesson can enter the operation
     acceptance_test: Chromium verifies two same-day assignments pass preflight and are atomically persisted, a third unassigned lesson on the next day is excluded, versions increment only for the selected day, and no outbound provider calls occur; a separate daily-dispatch conflict scenario proves one conflicting selected lesson blocks the whole batch, the available peer remains unchanged, and no bulk-assign request is sent
     status: IMPLEMENTED
+
+  - evidence: docs/565-calendar-bulk-reschedule-per-lesson-targets.md + specs/screens/calendar-bulk-reschedule.yml#per_lesson_target + specs/screens/calendar.yml#bulk_reschedule_per_lesson_targets + resources/js/modules/CalendarTraining/BulkDrivingLessonReschedulePanel.vue + app/Modules/CalendarTraining/BulkDrivingLessonRescheduleService.php + app/Modules/CalendarTraining/TrainingSessionService.php + tests/Feature/CalendarBulkRescheduleTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can reschedule 2–20 selected planned lessons to distinct organization-local start times in one operation, with per-lesson preflight and an atomic explicit commit
+    domain_data: existing TrainingSession rows, versions and resource claims; per-lesson target values and preview results are transient UI state only
+    api_use_case: existing POST /api/v1/calendar/driving-lessons/{sessionId}/reschedule-preflight for each selected lesson followed by existing idempotent POST /api/v1/calendar/driving-lessons/bulk-reschedule
+    permission: existing training_sessions.edit and exact tenant/resource scopes for each lesson; no new grant
+    ui: each selected lesson has an independent OSK-local target start; original elapsed duration is preserved; optional common day-shift helper only prefills targets; all previews must be available before the save action is enabled
+    authority: every preview is read-only and advisory; any selection/target/resource/version change invalidates all previews; bulk command revalidates every version and claim in one transaction and rolls back all lessons on any conflict
+    acceptance_test: Chromium moves two selected lessons to different dates/times, proves a conflict on one blocks the entire save with no bulk request, then changes that target, previews both as available, confirms one atomic write and verifies the unselected blocker is unchanged; PostgreSQL bulk-reschedule rollback/idempotency tests remain active
+    status: IMPLEMENTED
