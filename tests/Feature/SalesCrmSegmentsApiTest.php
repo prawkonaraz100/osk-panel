@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Modules\SalesCrm\SalesLeadService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\FoundationSchema;
+use Tests\TestCase;
+
+final class SalesCrmSegmentsApiTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        FoundationSchema::reset();
+    }
+
+    public function test_segment_permissions_are_default_deny_and_visibility_is_private_to_the_owner(): void
+    {
+        $owner = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($owner['membership_id'], 'sales_leads.view', ['organization']);
+        $ownerSession = ['auth_session_id' => $owner['session_id']];
+
+        $this->withSession($ownerSession)->getJson('/api/v1/sales/segments')->assertForbidden();
+
+        foreach (['sales_segments.view', 'sales_segments.manage'] as $permission) {
+            FoundationSchema::grant($owner['membership_id'], $permission, ['organization']);
+        }
+        $this->withSession($ownerSession)->getJson('/api/v1/sales/segments')->assertOk()->assertExactJson(['data' => []]);
+
+        $lead = app(SalesLeadService::class)->create($owner['session_id'], [
+            'first_name' => 'Ewa',
+            'last_name' => 'Segment',
+            'phone' => '500111222',
+            'source_code' => 'web',
+        ], (string) Str::uuid7());
+        $created = $this->withSession($ownerSession)->postJson('/api/v1/sales/segments', [
+            'name' => 'Moje leady',
+            'criteria' => ['source_code' => 'web'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $this->assertSame($lead['id'], $this->withSession($ownerSession)
+            ->getJson('/api/v1/sales/segments/'.$created['id'].'/leads')
+            ->assertOk()->json('data.0.id'));
+
+        $other = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_segments.view'] as $permission) {
+            FoundationSchema::grant($other['membership_id'], $permission, ['organization']);
+        }
+        $otherSession = ['auth_session_id' => $other['session_id']];
+        $this->withSession($otherSession)->getJson('/api/v1/sales/segments')->assertOk()->assertExactJson(['data' => []]);
+        $this->withSession($otherSession)->getJson('/api/v1/sales/segments/'.$created['id'].'/leads')->assertNotFound();
+        $this->withSession($otherSession)->patchJson('/api/v1/sales/segments/'.$created['id'], ['name' => 'Przejęty'], [
+            'If-Match' => '"v1"',
+            'Idempotency-Key' => (string) Str::uuid7(),
+        ])->assertNotFound();
+    }
+
+    public function test_dynamic_segment_snapshot_and_bulk_tag_action_are_audited_atomic_and_idempotent(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach ([
+            'sales_leads.view', 'sales_leads.create', 'sales_leads.edit',
+            'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute',
+            'sales_lead_tags.manage',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
+        $service = app(SalesLeadService::class);
+        $first = $service->create($actor['session_id'], [
+            'first_name' => 'Anna', 'last_name' => 'Nowa', 'phone' => '500222111', 'source_code' => 'web',
+        ], (string) Str::uuid7());
+        $second = $service->create($actor['session_id'], [
+            'first_name' => 'Jan', 'last_name' => 'Nowy', 'phone' => '500222112', 'source_code' => 'web',
+        ], (string) Str::uuid7());
+        $excluded = $service->create($actor['session_id'], [
+            'first_name' => 'Ola', 'last_name' => 'Inna', 'phone' => '500222113', 'source_code' => 'walk_in',
+        ], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+
+        $dynamic = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Zapytania web',
+            'criteria' => ['source_code' => 'WEB', 'statuses' => ['new']],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $this->assertSame(2, $dynamic['member_count']);
+        $members = $this->withSession($session)->getJson('/api/v1/sales/segments/'.$dynamic['id'].'/leads')
+            ->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$first['id'], $second['id']], array_column($members, 'id'));
+        $this->assertNotContains($excluded['id'], array_column($members, 'id'));
+
+        $snapshot = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$dynamic['id'].'/snapshots', [
+            'name' => 'Migawka web',
+            'lead_ids' => [$first['id'], $second['id']],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+        $this->assertSame('snapshot', $snapshot['type']);
+        $this->assertSame(2, DB::table('sales_crm_segment_members')->where('segment_id', $snapshot['id'])->count());
+
+        $previewKey = (string) Str::uuid7();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$snapshot['id'].'/bulk-actions/preview', [
+            'action' => 'add_tag',
+            'lead_ids' => [$first['id'], $second['id']],
+            'payload' => ['label' => 'Priorytet'],
+        ], ['Idempotency-Key' => $previewKey])->assertOk()->assertJsonPath('can_execute', true)->assertJsonPath('count', 2)->json();
+        $this->assertNotEmpty($preview['preview_token']);
+
+        $executePayload = ['preview_token' => $preview['preview_token'], 'confirm_count' => 2];
+        $executeHeaders = ['Idempotency-Key' => $previewKey];
+        $result = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$snapshot['id'].'/bulk-actions/execute', $executePayload, $executeHeaders)
+            ->assertOk()->assertJsonPath('count', 2)->assertJsonPath('atomic', true)->json();
+        $replay = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$snapshot['id'].'/bulk-actions/execute', $executePayload, $executeHeaders)
+            ->assertOk()->json();
+        $this->assertSame($result, $replay);
+        $this->assertSame(2, DB::table('sales_lead_tag_assignments')->where('organization_id', $actor['organization_id'])->whereNull('removed_at')->count());
+        $this->assertSame(2, DB::table('sales_crm_segment_action_batches')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.tag_assigned')->count());
+        $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_segment.bulk_action_executed')->count());
+        $this->assertSame(2, DB::table('sales_crm_segment_members')->where('segment_id', $snapshot['id'])->count());
+    }
+
+    public function test_bulk_preview_rejects_out_of_segment_selection_and_stale_or_mismatched_confirmation_without_writes(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach ([
+            'sales_leads.view', 'sales_leads.create', 'sales_leads.edit',
+            'sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute',
+            'sales_lead_tags.manage',
+        ] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $included = $service->create($actor['session_id'], ['first_name' => 'A', 'last_name' => 'Included', 'phone' => '500333111', 'source_code' => 'web'], (string) Str::uuid7());
+        $excluded = $service->create($actor['session_id'], ['first_name' => 'B', 'last_name' => 'Excluded', 'phone' => '500333112', 'source_code' => 'office'], (string) Str::uuid7());
+        $session = ['auth_session_id' => $actor['session_id']];
+        $segment = $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Web only', 'criteria' => ['source_code' => 'web'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertCreated()->json();
+
+        $blocked = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'add_tag', 'lead_ids' => [$included['id'], $excluded['id']], 'payload' => ['label' => 'Nie zapisuj'],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertOk()
+            ->assertJsonPath('can_execute', false)->assertJsonPath('eligible_count', 1)->json();
+        $this->assertNull($blocked['preview_token']);
+        $this->assertSame(0, DB::table('sales_lead_tags')->count());
+
+        $key = (string) Str::uuid7();
+        $preview = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$segment['id'].'/bulk-actions/preview', [
+            'action' => 'add_tag', 'lead_ids' => [$included['id']], 'payload' => ['label' => 'Stale'],
+        ], ['Idempotency-Key' => $key])->assertOk()->json();
+        $service->update($actor['session_id'], $included['id'], ['source_code' => 'changed'], (string) Str::uuid7(), '"v1"');
+        $this->withSession($session)->postJson('/api/v1/sales/segments/'.$segment['id'].'/bulk-actions/execute', [
+            'preview_token' => $preview['preview_token'], 'confirm_count' => 1,
+        ], ['Idempotency-Key' => $key])->assertStatus(409);
+        $this->assertSame(0, DB::table('sales_lead_tags')->count());
+        $this->assertSame(0, DB::table('sales_crm_segment_action_batches')->count());
+    }
+
+    public function test_new_segment_and_bulk_action_permissions_are_not_auto_granted(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        FoundationSchema::grant($actor['membership_id'], 'sales_leads.view', ['organization']);
+        $session = ['auth_session_id' => $actor['session_id']];
+
+        $this->withSession($session)->getJson('/api/v1/sales/segments')->assertForbidden();
+        $this->withSession($session)->postJson('/api/v1/sales/segments', [
+            'name' => 'Brak zgody', 'criteria' => [],
+        ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
+
+        foreach (['sales_segments.view', 'sales_segments.manage'] as $permission) {
+            $this->assertDatabaseHas('membership_permissions', [
+                'membership_id' => $actor['membership_id'],
+                'permission_code' => $permission,
+                'granted' => false,
+            ]);
+        }
+        $this->assertDatabaseHas('membership_permissions', [
+            'membership_id' => $actor['membership_id'],
+            'permission_code' => 'sales_segment_actions.execute',
+            'granted' => false,
+        ]);
+    }
+}
