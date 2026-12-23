@@ -938,7 +938,14 @@ final class CalendarInternalWaitlistTest extends TestCase
             'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact retention boundary',
             $fixture['actor']['organization_id'], CarbonImmutable::now(),
         );
-        $this->assertSame(1, $afterThirtyDays['candidate_count']);
+        $this->assertSame(0, $afterThirtyDays['candidate_count']);
+        DB::table('course_enrollments')->where('id', $fixture['course']['id'])
+            ->update(['completed_at' => now()->subDays(31)]);
+        $afterRelationshipGrace = $executor->preview(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact relationship-end retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(1, $afterRelationshipGrace['candidate_count']);
 
         $first = $executor->execute(
             'calendar_waitlist_contact', '2026-09-12-v1', 'approved waitlist contact anonymization',
