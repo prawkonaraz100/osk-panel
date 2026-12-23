@@ -1722,6 +1722,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           :members="members"
           :busy="busy"
           :revision="queueRevision"
+          :can-manage-tasks="can('sales_lead_tasks.manage')"
           @open="openQueuedLead"
         />
         <StudentAttentionQueue
