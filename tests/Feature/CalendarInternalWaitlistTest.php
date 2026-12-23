@@ -546,7 +546,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         $second = $expiry->expire(100);
 
         $this->assertStringContainsString('WAITLIST_ORDINARY_EXPIRED=1', $commandOutput);
-        $this->assertStringContainsString('WAITLIST_PROCESSED=1', $commandOutput);
+        $this->assertStringContainsString('WAITLIST_EXPIRY_PROCESSED=1', $commandOutput);
         $this->assertSame(0, $second['processed']);
         $this->assertDatabaseHas('calendar_waitlist_entries', [
             'id' => $entry['id'], 'status' => 'waiting', 'position' => $entry['position'],
