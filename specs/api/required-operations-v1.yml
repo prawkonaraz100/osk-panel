@@ -515,6 +515,7 @@ operations:
     - { id: sales.leads.convert, method: POST, path: '/sales/leads/{leadId}/convert' }
     - { id: sales.lead_tasks.list, method: GET, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.create, method: POST, path: '/sales/leads/{leadId}/tasks' }
+    - { id: sales.lead_tasks.bulk_complete, method: POST, path: '/sales/lead-tasks/bulk-complete' }
     - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
 
   audit:
