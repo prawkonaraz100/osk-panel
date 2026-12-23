@@ -6242,15 +6242,23 @@ button.instructor-mobile-day-open { cursor: pointer; }
 
 .dispatch-resource > header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 4px 8px;
+  min-width: 0;
 }
 
 .dispatch-resource > header strong {
+  flex: 1 1 100%;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 13px;
+}
+
+.dispatch-resource > header span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .dispatch-resource-list {
@@ -6301,8 +6309,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
   font-weight: 700;
 }
 
-.dispatch-edit {
-  min-height: 40px;
+ .dispatch-edit {
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid #cbd5e1;
   border-radius: 7px;

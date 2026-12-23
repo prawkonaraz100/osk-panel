@@ -1675,3 +1675,20 @@ daily_dispatch_resource_workload_sort:
   side_effects: [no_api_requests, no_writes, no_claims, no_persistence]
   accessibility: [native_labelled_select, keyboard_operation, visible_focus]
   constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
+
+
+daily_dispatch_a40_narrow_layout:
+  scope: populated_daily_dispatch_resource_boards
+  widths_css_px: [320, 360]
+  resource_header:
+    behavior: wrap_resource_identity_and_lesson_count_without_horizontal_overflow
+  availability_windows:
+    visible_in_selected_mobile_resource_perspective: true
+    text_wraps_within_resource_card: true
+  lesson_actions:
+    keyboard_accessible: true
+    minimum_target_height_css_px: 44
+  page_horizontal_overflow: forbidden
+  resource_group_horizontal_overflow: forbidden
+  preserves: [osk_local_day, instructor_vehicle_perspective_switch, availability_projection, explicit_lesson_editor]
+  no_api_or_domain_mutation_from_layout: true

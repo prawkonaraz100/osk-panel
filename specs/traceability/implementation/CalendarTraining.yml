@@ -1062,3 +1062,12 @@ changed_scope:
     ui: daily instructor and vehicle resource lanes expose an accessible quick-create action with OSK-local date, selected resource and first locally free 60-minute start time; no-free-window state is explicit
     acceptance_test: Chromium verifies empty daily lanes suggest 08:00, occupied resources suggest the next free 09:00 slot, instructor/vehicle prefill is correct, cancel creates no POST, and existing daily/weekly dispatch and resource conflict tests remain active
     status: IMPLEMENTED
+
+  - evidence: docs/396-a40-responsive-calendar-dashboard-200-percent-zoom.md + specs/screens/calendar.yml#daily_dispatch_a40_narrow_layout + tests/Browser/specs/resources-calendar.spec.js
+    requirement: populated daily dispatch instructor and vehicle perspectives remain readable and operable at 320/360 CSS px effective viewport widths without page or resource-card horizontal overflow
+    domain_data: existing daily dispatch event and published availability projections; no new persistence
+    api_use_case: existing calendar events and availability slots read endpoints only
+    permission: existing calendar.view and resource/training session scopes unchanged
+    ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue wraps resource identity/count, availability text and retains 44px explicit edit target
+    acceptance_test: A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths
+    status: IMPLEMENTED
