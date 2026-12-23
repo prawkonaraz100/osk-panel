@@ -9,6 +9,7 @@ use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -263,7 +264,7 @@ final class SalesCrmSegmentsService
             throw ValidationException::withMessages(['name' => ['Nazwa segmentu jest wymagana.']]);
         }
 
-        return DB::transaction(function () use ($actor, $segment, $segmentId, $name, $expectedVersion, $requestId): array {
+        return DB::transaction(function () use ($actor, $segmentId, $name, $expectedVersion, $requestId): array {
             $organizationId = $actor['organization_id'];
             $row = DB::table('sales_crm_segments')->where('organization_id', $organizationId)
                 ->where('id', $segmentId)->whereNull('archived_at')->lockForUpdate()->first();
@@ -299,7 +300,7 @@ final class SalesCrmSegmentsService
     {
         [$actor, $segment] = $this->segmentAccess($sessionId, $segmentId, 'manage');
 
-        return DB::transaction(function () use ($actor, $segment, $segmentId, $expectedVersion, $requestId): array {
+        return DB::transaction(function () use ($actor, $segmentId, $expectedVersion, $requestId): array {
             $organizationId = $actor['organization_id'];
             $row = DB::table('sales_crm_segments')->where('organization_id', $organizationId)
                 ->where('id', $segmentId)->whereNull('archived_at')->lockForUpdate()->first();
@@ -746,8 +747,8 @@ final class SalesCrmSegmentsService
         return $unique;
     }
 
-    /** @return \Illuminate\Support\Collection<int,object> */
-    private function selectedSegmentLeads(string $organizationId, object $segment, array $leadIds): \Illuminate\Support\Collection
+    /** @return Collection<int,object> */
+    private function selectedSegmentLeads(string $organizationId, object $segment, array $leadIds): Collection
     {
         if ($segment->segment_type === 'snapshot') {
             return DB::table('sales_crm_segment_members as sm')
