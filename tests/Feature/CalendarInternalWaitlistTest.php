@@ -982,19 +982,17 @@ final class CalendarInternalWaitlistTest extends TestCase
     {
         $fixture = $this->fixture();
         config()->set('retention.executor.enabled', true);
+        $retentionClock = Carbon::now();
+        Carbon::setTestNow($retentionClock->copy()->subMonths(35));
         $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
             'student_id' => $fixture['student']['id'],
         ]))->assertCreated()->json();
+        Carbon::setTestNow($retentionClock);
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update([
             'status' => 'cancelled', 'closed_at' => now()->subDays(40),
         ]);
         DB::table('course_enrollments')->where('id', $fixture['course']['id'])
             ->update(['completed_at' => now()->subDays(35)]);
-        DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
-            ->update(['event_at' => now()->subMonths(35)]);
-        DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
-            ->where('event_type', 'created')->update(['occurred_at' => now()->subMonths(35)]);
-
         $executor = app(RetentionExecutor::class);
         $beforeThirtySixMonths = $executor->preview(
             'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
@@ -1007,10 +1005,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
         $this->assertSame(0, $auditBeforeThirtySixMonths['candidate_count']);
 
-        DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
-            ->update(['event_at' => now()->subMonths(36)->subSecond()]);
-        DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
-            ->where('event_type', 'created')->update(['occurred_at' => now()->subMonths(36)->subSecond()]);
+        Carbon::setTestNow($retentionClock->copy()->addMonth()->addSecond());
         $this->office($fixture['actor']['session_id'])
             ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold', [
                 'reason' => 'Postępowanie reklamacyjne — zachować dowody',
