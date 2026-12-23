@@ -163,6 +163,7 @@ const vehicleMonthCopyOpen = ref(false)
 const vehicleDayCopyOpen = ref(false)
 const vehicleWeekCopyOpen = ref(false)
 const bulkCompletionSelection = ref<string[]>([])
+const weeklyDispatchBulkSelection = ref<string[]>([])
 const dispatchBulkSelectionScope = ref<string[] | null>(null)
 const bulkCompletionAttendance = ref<Record<string, 'present' | 'absent' | ''>>({})
 const bulkCompletionConfirmOpen = ref(false)
@@ -182,6 +183,16 @@ type WorkspacePanel = 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel' | 'day
 function openDispatchBulkPanel(panel: 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel', event: MouseEvent): void {
   rememberCalendarModalTrigger(event)
   dispatchBulkSelectionScope.value = [...bulkCompletionSelection.value]
+  if (panel === 'bulk-reschedule') bulkRescheduleOpen.value = true
+  else if (panel === 'bulk-reassign') bulkReassignOpen.value = true
+  else bulkCancelOpen.value = true
+}
+
+function openWeeklyDispatchBulkPanel(panel: 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel', event: MouseEvent): void {
+  const selectedIds = weeklyDispatchSelectedLessons.value.map(item => item.source_id)
+  if (selectedIds.length < 2 || selectedIds.length > 20) return
+  rememberCalendarModalTrigger(event)
+  dispatchBulkSelectionScope.value = selectedIds
   if (panel === 'bulk-reschedule') bulkRescheduleOpen.value = true
   else if (panel === 'bulk-reassign') bulkReassignOpen.value = true
   else bulkCancelOpen.value = true
@@ -743,6 +754,11 @@ const weeklyDispatchDays = computed(() => buildWeeklyDispatchDays(
 ))
 
 const weeklyDispatchLessons = computed(() => weeklyDispatchDays.value.flatMap(day => day.items))
+const weeklyDispatchPlannedLessons = computed(() => weeklyDispatchLessons.value.filter(item => isFormalLesson(item) && item.status === 'planned'))
+const weeklyDispatchSelectedLessons = computed(() => weeklyDispatchPlannedLessons.value.filter(item => weeklyDispatchBulkSelection.value.includes(item.source_id)))
+watch(() => weeklyDispatchLessons.value.map(item => item.source_id).sort().join('|'), () => {
+  weeklyDispatchBulkSelection.value = []
+})
 const weeklyDispatchUnassigned = computed(() => weeklyDispatchDays.value
   .flatMap(day => day.items.filter(item => item.status === 'planned' && (!item.instructor_id || !item.vehicle_id))
     .map(item => ({ ...item, dispatchDate: day.key, dispatchDayLabel: day.label }))))
@@ -3869,6 +3885,44 @@ function handleError(caught: unknown): void {
             </div>
           </header>
           <section
+            class="weekly-dispatch-bulk-actions"
+            data-testid="weekly-dispatch-bulk-actions"
+            aria-labelledby="weekly-dispatch-bulk-actions-title"
+          >
+            <header>
+              <h3 id="weekly-dispatch-bulk-actions-title">Operacje zbiorcze na jazdach tygodnia</h3>
+              <span aria-live="polite">Zaznaczono {{ weeklyDispatchSelectedLessons.length }} / 20</span>
+            </header>
+            <p>Wybierz od 2 do 20 zaplanowanych jazd w pasach instruktorów lub pojazdów. Zaznaczenie tej samej jazdy w obu perspektywach pozostaje jednym wyborem.</p>
+            <div class="weekly-dispatch-bulk-actions-buttons" role="group" aria-label="Operacje na zaznaczonych jazdach tygodnia">
+              <button
+                type="button"
+                data-testid="weekly-dispatch-bulk-reassign"
+                :disabled="weeklyDispatchSelectedLessons.length < 2 || weeklyDispatchSelectedLessons.length > 20 || bulkReassignOpen"
+                @click="openWeeklyDispatchBulkPanel('bulk-reassign', $event)"
+              >Zmień zasoby</button>
+              <button
+                type="button"
+                data-testid="weekly-dispatch-bulk-reschedule"
+                :disabled="weeklyDispatchSelectedLessons.length < 2 || weeklyDispatchSelectedLessons.length > 20 || bulkRescheduleOpen"
+                @click="openWeeklyDispatchBulkPanel('bulk-reschedule', $event)"
+              >Przeplanuj</button>
+              <button
+                type="button"
+                data-testid="weekly-dispatch-bulk-cancel"
+                :disabled="weeklyDispatchSelectedLessons.length < 2 || weeklyDispatchSelectedLessons.length > 20 || bulkCancelOpen"
+                @click="openWeeklyDispatchBulkPanel('bulk-cancel', $event)"
+              >Anuluj wybrane</button>
+              <button
+                type="button"
+                class="dispatch-edit"
+                data-testid="weekly-dispatch-bulk-clear"
+                :disabled="weeklyDispatchBulkSelection.length === 0"
+                @click="weeklyDispatchBulkSelection = []"
+              >Wyczyść wybór</button>
+            </div>
+          </section>
+          <section
             class="weekly-dispatch-queue"
             aria-labelledby="weekly-dispatch-queue-title"
           >
@@ -4061,6 +4115,21 @@ function handleError(caught: unknown): void {
                       v-for="item in person.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
                       :key="item.source_id"
                     >
+                      <label
+                        v-if="isFormalLesson(item) && item.status === 'planned'"
+                        class="weekly-dispatch-lesson-select"
+                      >
+                        <input
+                          v-model="weeklyDispatchBulkSelection"
+                          type="checkbox"
+                          data-testid="weekly-dispatch-lesson-select"
+                          :data-lesson-id="item.source_id"
+                          :value="item.source_id"
+                          :aria-label="'Zaznacz do operacji zbiorczej: ' + eventAccessibleLabel(item)"
+                          :disabled="weeklyDispatchBulkSelection.length >= 20 && !weeklyDispatchBulkSelection.includes(item.source_id)"
+                        >
+                        <span>Wybierz do operacji zbiorczej</span>
+                      </label>
                       <button
                         type="button"
                         class="weekly-dispatch-lesson"
@@ -4225,6 +4294,21 @@ function handleError(caught: unknown): void {
                       v-for="item in vehicle.items.filter(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)"
                       :key="item.source_id"
                     >
+                      <label
+                        v-if="isFormalLesson(item) && item.status === 'planned'"
+                        class="weekly-dispatch-lesson-select"
+                      >
+                        <input
+                          v-model="weeklyDispatchBulkSelection"
+                          type="checkbox"
+                          data-testid="weekly-dispatch-lesson-select"
+                          :data-lesson-id="item.source_id"
+                          :value="item.source_id"
+                          :aria-label="'Zaznacz do operacji zbiorczej: ' + eventAccessibleLabel(item)"
+                          :disabled="weeklyDispatchBulkSelection.length >= 20 && !weeklyDispatchBulkSelection.includes(item.source_id)"
+                        >
+                        <span>Wybierz do operacji zbiorczej</span>
+                      </label>
                       <button
                         type="button"
                         class="weekly-dispatch-lesson"
@@ -6400,6 +6484,13 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-board { display:grid; gap:16px; min-width:0; padding:16px; }
 .weekly-dispatch-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
 .weekly-dispatch-summary > div { display:grid; gap:4px; padding:12px; border:1px solid #e2e8f0; border-radius:10px; background:#fff; }
+.weekly-dispatch-bulk-actions { display:grid; gap:8px; padding:12px; border:1px solid #d6dee8; border-radius:10px; background:#fff; }
+.weekly-dispatch-bulk-actions > header,.weekly-dispatch-bulk-actions-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.weekly-dispatch-bulk-actions h3 { margin:0; font-size:14px; }
+.weekly-dispatch-bulk-actions p { margin:0; color:#475569; font-size:12px; }
+.weekly-dispatch-bulk-actions-buttons button { min-height:40px; }
+.weekly-dispatch-lesson-select { display:flex; align-items:center; gap:6px; min-height:32px; font-size:11px; color:#475569; }
+.weekly-dispatch-lesson-select input { width:18px; height:18px; }
 .weekly-dispatch-summary strong { font-size:22px; font-variant-numeric:tabular-nums; }
 .weekly-dispatch-summary span,.weekly-dispatch-resource header span { color:#64748b; font-size:12px; }
 .weekly-dispatch-queue,.weekly-dispatch-perspectives > section { display:grid; gap:10px; min-width:0; }
