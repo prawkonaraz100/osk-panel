@@ -900,6 +900,70 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         ])->count());
     }
 
+    public function test_bulk_follow_up_task_completion_is_atomic_versioned_and_preserves_unselected_tasks(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $tasks = [];
+        foreach (['Pierwszy', 'Drugi', 'Trzeci'] as $name) {
+            $lead = $service->create($actor['session_id'], [
+                'first_name' => $name,
+                'last_name' => 'Kontakt',
+                'phone' => '+48 500 111 222',
+            ], (string) Str::uuid7());
+            $tasks[] = $service->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Kontakt '.$name,
+                'due_at' => now()->addDay()->toISOString(),
+                'assigned_membership_id' => $actor['membership_id'],
+            ], (string) Str::uuid7());
+        }
+
+        $result = $service->bulkCompleteTasks($actor['session_id'], [
+            ['id' => $tasks[0]['id'], 'expected_version' => 1],
+            ['id' => $tasks[1]['id'], 'expected_version' => 1],
+        ], (string) Str::uuid7());
+
+        $this->assertSame(2, $result['completed_count']);
+        foreach ([$tasks[0], $tasks[1]] as $task) {
+            $this->assertDatabaseHas('sales_lead_tasks', [
+                'id' => $task['id'],
+                'status' => 'completed',
+                'version' => 2,
+            ]);
+            $this->assertNotNull(DB::table('sales_lead_tasks')->where('id', $task['id'])->value('completed_at'));
+        }
+        $this->assertDatabaseHas('sales_lead_tasks', [
+            'id' => $tasks[2]['id'],
+            'status' => 'open',
+            'version' => 1,
+        ]);
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'sales_lead_task.completed')->count());
+        $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('event_type', 'task_completed')->count());
+
+        try {
+            $service->bulkCompleteTasks($actor['session_id'], [
+                ['id' => $tasks[0]['id'], 'expected_version' => 2],
+                ['id' => $tasks[2]['id'], 'expected_version' => 1],
+            ], (string) Str::uuid7());
+            $this->fail('A closed task must reject the entire batch.');
+        } catch (ResourceDomainException $exception) {
+            $this->assertSame(409, $exception->httpStatus);
+        }
+
+        $this->assertDatabaseHas('sales_lead_tasks', [
+            'id' => $tasks[2]['id'],
+            'status' => 'open',
+            'version' => 1,
+        ]);
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'sales_lead_task.completed')->count());
+        $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('event_type', 'task_completed')->count());
+    }
+
     public function test_task_projection_requires_its_own_permission_and_task_mutations_reject_stale_versions(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
