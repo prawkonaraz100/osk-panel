@@ -1792,3 +1792,31 @@ unassigned_bulk_assignment_preflight:
     automatic_retry: false
   permissions_and_scope: existing_training_sessions_edit_and_tenant_resource_claim_authority
   no_new_endpoint_migration_permission_grant_or_persistence: true
+
+weekly_dispatch_bulk_assignment_preflight:
+  entrypoint: weekly_dispatch_unassigned_queue
+  activation: explicit_operator_toggle
+  selection:
+    min_items: 2
+    max_items: 20
+    scope: current_filtered_osk_week_only
+    identity: existing_training_session_source_id
+  per_lesson_assignment:
+    required_resources: [active_instructor, active_vehicle]
+    independent_values_per_lesson: true
+    existing_location_and_lesson_interval_preserved: true
+  preflight:
+    reuse: existing_unassigned_bulk_assignment_preflight
+    checks: [resource_claim_conflicts, instructor_absence, required_resource_documents]
+    all_selected_items_must_be_available: true
+    stale_or_failed_preview_blocks_commit: true
+  commit:
+    command: existing_calendar_driving_lessons_bulk_assign
+    explicit_confirmation: true
+    atomic: true
+    idempotency_key: required
+    server_revalidates_versions_claims_and_conflicts: true
+  integrity:
+    no_mutation_on_open_or_selection: true
+    no_new_endpoint_migration_permission_or_grant: true
+    no_external_provider_calls: true
