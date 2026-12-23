@@ -4024,11 +4024,13 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   await panel.getByTestId('bulk-reschedule-target-' + first.id).fill('2026-09-16T10:00')
   await panel.getByTestId('bulk-reschedule-target-' + second.id).fill('2026-09-16T12:00')
 
+  await panel.getByLabel('Zastępczy instruktor (opcjonalnie)').selectOption(secondInstructor.id)
+  await panel.getByLabel('Zastępczy pojazd (opcjonalnie)').selectOption(blockedVehicle.id)
+  await panel.getByLabel('Zastępcza lokalizacja (opcjonalnie)').selectOption(alternateLocation.id)
   await panel.getByTestId('bulk-reschedule-instructor-' + first.id).selectOption(alternateInstructor.id)
   await panel.getByTestId('bulk-reschedule-vehicle-' + first.id).selectOption(alternateVehicle.id)
-  await panel.getByTestId('bulk-reschedule-location-' + first.id).selectOption(fixture.location.id)
-  await panel.getByTestId('bulk-reschedule-instructor-' + second.id).selectOption(secondInstructor.id)
-  await panel.getByTestId('bulk-reschedule-vehicle-' + second.id).selectOption(blockedVehicle.id)
+  await panel.getByTestId('bulk-reschedule-location-' + first.id).selectOption('__keep__')
+  await panel.getByTestId('bulk-reschedule-instructor-' + second.id).selectOption('__keep__')
   await panel.getByTestId('bulk-reschedule-location-' + second.id).selectOption(alternateLocation.id)
 
   const bulkWrites = []
@@ -4066,7 +4068,8 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
     version: 2,
   })
   expect(body.updated[1]).toMatchObject({
-    instructor_id: secondInstructor.id,
+    // The row-level keep-current choice takes precedence over the shared instructor default.
+    instructor_id: fixture.instructor.id,
     vehicle_id: secondVehicle.id,
     location_id: alternateLocation.id,
     version: 2,
