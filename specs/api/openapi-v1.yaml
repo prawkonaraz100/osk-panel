@@ -222,6 +222,8 @@ paths:
   /calendar/worktime/{entryId}/history: { $ref: './paths/calendar-worktime.yaml#/paths/~1calendar~1worktime~1{entryId}~1history' }
   /organization/settings/calendar-worktime: { $ref: './paths/calendar-worktime.yaml#/paths/~1organization~1settings~1calendar-worktime' }
   /calendar/waitlist: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist' }
+  /calendar/waitlist/settings: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1settings' }
+  /calendar/waitlist/{entryId}/reject: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1reject' }
   /calendar/waitlist/cancelled-lessons/{sessionId}/candidates: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1cancelled-lessons~1{sessionId}~1candidates' }
   /calendar/waitlist/cancelled-lessons/{sessionId}/offers: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1cancelled-lessons~1{sessionId}~1offers' }
   /calendar/waitlist/cancelled-lesson-offers/{offerId}/accept: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1cancelled-lesson-offers~1{offerId}~1accept' }
@@ -230,6 +232,7 @@ paths:
   /calendar/waitlist/{entryId}: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}' }
   /calendar/waitlist/{entryId}/suggestions: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1suggestions' }
   /calendar/waitlist/{entryId}/offer: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1offer' }
+  /calendar/waitlist/{entryId}/reject: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1reject' }
   /calendar/waitlist/{entryId}/accept: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1accept' }
   /calendar/waitlist/{entryId}/close: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1close' }
 
