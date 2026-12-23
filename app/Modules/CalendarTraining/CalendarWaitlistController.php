@@ -824,6 +824,27 @@ final class CalendarWaitlistController
         });
     }
 
+    public function reject(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+
+        return DB::transaction(function () use ($membership, $entryId, $request): JsonResponse {
+            $entry = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                ->where('id', $entryId)->lockForUpdate()->first();
+            if ($entry === null) throw ResourceDomainException::notFound();
+            if ($entry->status !== 'offered') throw ResourceDomainException::conflict('Wpis nie ma aktywnej oferty.');
+            $before = (array) $entry;
+            DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])->where('id', $entryId)
+                ->update(['status' => 'rejected', 'assigned_slot_id' => null, 'assigned_by_membership_id' => null,
+                    'assigned_at' => null, 'offer_expires_at' => null, 'closed_at' => now(), 'updated_at' => now()]);
+            $after = (array) DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                ->where('id', $entryId)->first();
+            $this->event($membership, $entryId, 'rejected', $before, $after, $request);
+
+            return response()->json($after);
+        });
+    }
+
     public function close(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
