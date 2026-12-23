@@ -249,7 +249,7 @@ final class SalesCrmSegmentsService
         }
 
         return [
-            'data' => $this->presentLeadSummaries($organizationId, $rows->all(), $versions),
+            'data' => $this->presentLeadSummaries($organizationId, array_values($rows->all()), $versions),
             'meta' => [
                 'page' => $page,
                 'per_page' => $perPage,
@@ -438,6 +438,7 @@ final class SalesCrmSegmentsService
             || $claims['idempotency_key'] !== $idempotencyKey || $claims['segment_version'] !== (int) $segment->version) {
             throw ResourceDomainException::notFound();
         }
+        /** @var list<string> $leadIds */
         $leadIds = [];
         $versions = [];
         foreach ($claims['lead_versions'] as $entry) {
@@ -745,7 +746,9 @@ final class SalesCrmSegmentsService
         return $result;
     }
 
-    /** @param array<mixed> $leadIds @return list<string> */
+    /** @param array<mixed> $leadIds
+     * @return list<string>
+     */
     private function normalizeLeadIds(array $leadIds): array
     {
         if ($leadIds === [] || count($leadIds) > self::MAX_BATCH) {
@@ -764,7 +767,9 @@ final class SalesCrmSegmentsService
         return $unique;
     }
 
-    /** @param list<string> $leadIds @return Collection<int,\stdClass> */
+    /** @param list<string> $leadIds
+     * @return Collection<int,\stdClass>
+     */
     private function selectedSegmentLeads(string $organizationId, \stdClass $segment, array $leadIds): Collection
     {
         if ($segment->segment_type === 'snapshot') {
@@ -813,7 +818,9 @@ final class SalesCrmSegmentsService
         $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.edit');
     }
 
-    /** @param array<string,mixed> $payload @return array<string,mixed> */
+    /** @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
     private function normalizeActionPayload(string $sessionId, string $organizationId, string $action, array $payload): array
     {
         $rules = match ($action) {
@@ -925,7 +932,9 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
-    /** @param Actor $actor */
+    /** @param Actor $actor
+     * @return array<string,mixed>
+     */
     private function addTag(array $actor, string $leadId, string $label, string $requestId): array
     {
         $organizationId = $actor['organization_id'];
@@ -979,7 +988,9 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
-    /** @param Actor $actor */
+    /** @param Actor $actor
+     * @return array<string,mixed>
+     */
     private function removeTag(array $actor, string $leadId, string $tagId, string $requestId): array
     {
         $organizationId = $actor['organization_id'];
