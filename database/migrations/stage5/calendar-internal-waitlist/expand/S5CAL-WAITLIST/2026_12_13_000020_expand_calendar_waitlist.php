@@ -82,7 +82,7 @@ CREATE TABLE calendar_waitlist_consent_evidence (
     evidence_type varchar(24) NOT NULL,
     evidence_reference varchar(255) NULL,
     text_version varchar(64) NULL,
-    consented_at timestamptz NOT NULL,
+    event_at timestamptz NOT NULL,
     captured_by_membership_id uuid NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     redacted_at timestamptz NULL,
     created_at timestamptz NOT NULL,
