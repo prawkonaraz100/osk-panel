@@ -1140,3 +1140,13 @@ changed_scope:
     authority: suggestion is not a reservation or conflict guarantee; operator may change values; existing server validation and explicit save remain authoritative
     acceptance_test: Chromium verifies earliest common slot when instructor and vehicle are occupied at different intervals, both mobile agenda directions prefill the pair, cancelling creates no write, and no outbound provider calls occur
     status: IMPLEMENTED
+
+  - evidence: docs/562-calendar-daily-dispatch-paired-resource-quick-create.md + specs/screens/calendar.yml#daily_dispatch_paired_resource_quick_create + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: daily dispatch instructor and vehicle lane quick-create actions suggest the earliest 60-minute interval where the selected resource and a visible active counterpart resource are both free, and open the existing lesson form with both resources prefilled
+    domain_data: existing organization-timezone calendar projection, selected daily dispatch lane resource and active counterpart rows in the current daily dispatch filter; no new persistence
+    api_use_case: existing calendar event projection and existing explicit driving-lesson create flow only
+    permission: existing calendar.view and training_sessions.create with unchanged tenant/resource authorization; no new grant
+    ui: instructor lane chooses a visible active vehicle; vehicle lane chooses a visible active instructor; both resource IDs and the OSK-local slot are prefilled; no-common-slot empty state is explicit
+    authority: suggestion is not a reservation or conflict guarantee; operator may change values; existing server validation and explicit save remain authoritative
+    acceptance_test: Chromium verifies earliest common slot when instructor and vehicle are occupied at different intervals, both daily dispatch lane directions prefill the pair, cancelling creates no write, and no outbound provider calls occur
+    status: IMPLEMENTED
