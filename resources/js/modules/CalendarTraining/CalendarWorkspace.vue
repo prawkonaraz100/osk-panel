@@ -1210,6 +1210,58 @@ function openWeeklyDispatchVehicleLesson(date: Date, vehicleId: string): void {
   drawerOpen.value = true
 }
 
+function dispatchInstructorSuggestion(date: Date, instructorId: string): { startTime: string; vehicleId: string } | null {
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+    for (const vehicle of dispatchVehicleRows.value) {
+      if (weeklyDispatchPairIsFreeAt(date, instructorId, vehicle.id, startTime)) return { startTime, vehicleId: vehicle.id }
+    }
+  }
+  return null
+}
+
+function dispatchVehicleSuggestion(date: Date, vehicleId: string): { startTime: string; instructorId: string } | null {
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+    for (const instructor of dispatchInstructorRows.value) {
+      if (weeklyDispatchPairIsFreeAt(date, instructor.id, vehicleId, startTime)) return { startTime, instructorId: instructor.id }
+    }
+  }
+  return null
+}
+
+function openDispatchInstructorLesson(date: Date, instructorId: string): void {
+  const suggestion = dispatchInstructorSuggestion(date, instructorId)
+  if (!suggestion) return
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: suggestion.startTime,
+    instructor_id: instructorId,
+    vehicle_id: suggestion.vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
+function openDispatchVehicleLesson(date: Date, vehicleId: string): void {
+  const suggestion = dispatchVehicleSuggestion(date, vehicleId)
+  if (!suggestion) return
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: suggestion.startTime,
+    instructor_id: suggestion.instructorId,
+    vehicle_id: vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
 function studentStartTime(date: Date, studentId: string): string | null {
   const dayKey = dateKey(date)
   const occupied = (allEventIndexes.value.byDate.get(dayKey) ?? [])
@@ -3823,21 +3875,22 @@ function handleError(caught: unknown): void {
                   Brak jazd
                 </p>
                 <button
-                  v-if="instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id)"
+                  v-if="dispatchInstructorSuggestion(dateFromCalendarKey(dateKey(cursor)), person.id)"
                   type="button"
                   class="weekly-dispatch-quick-create"
                   data-testid="dispatch-instructor-quick-create"
                   :data-date="dateKey(cursor)"
                   :data-resource-id="person.id"
-                  @click="openInstructorLesson(dateFromCalendarKey(dateKey(cursor)), person.id)"
+                  @click="openDispatchInstructorLesson(dateFromCalendarKey(dateKey(cursor)), person.id)"
                 >
-                  + Dodaj jazdę {{ instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id) }}
+                  + Dodaj jazdę {{ dispatchInstructorSuggestion(dateFromCalendarKey(dateKey(cursor)), person.id)?.startTime }}
                 </button>
                 <p
                   v-else-if="person.items.length === 0"
                   class="dispatch-resource-empty"
+                  role="note"
                 >
-                  Brak jazd · brak wolnego czasu 08:00–19:00
+                  Brak wspólnego wolnego terminu instruktora i pojazdu (08:00–19:00).
                 </p>
               </article>
               <p
@@ -3949,21 +4002,22 @@ function handleError(caught: unknown): void {
                   Brak jazd
                 </p>
                 <button
-                  v-if="vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
+                  v-if="dispatchVehicleSuggestion(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
                   type="button"
                   class="weekly-dispatch-quick-create"
                   data-testid="dispatch-vehicle-quick-create"
                   :data-date="dateKey(cursor)"
                   :data-resource-id="vehicle.id"
-                  @click="openVehicleLesson(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
+                  @click="openDispatchVehicleLesson(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
                 >
-                  + Dodaj jazdę {{ vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id) }}
+                  + Dodaj jazdę {{ dispatchVehicleSuggestion(dateFromCalendarKey(dateKey(cursor)), vehicle.id)?.startTime }}
                 </button>
                 <p
                   v-else-if="vehicle.items.length === 0"
                   class="dispatch-resource-empty"
+                  role="note"
                 >
-                  Brak jazd · brak wolnego czasu 08:00–19:00
+                  Brak wspólnego wolnego terminu pojazdu i instruktora (08:00–19:00).
                 </p>
               </article>
               <p
