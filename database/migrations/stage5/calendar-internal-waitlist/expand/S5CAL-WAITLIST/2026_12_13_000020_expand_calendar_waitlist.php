@@ -130,6 +130,7 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist consent evidence may only be redacted after its retention period';
     END IF;
     IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+       OR NEW.redacted_at < OLD.event_at + interval '36 months' OR NEW.redacted_at > now()
        OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_at, NEW.created_at)
           IS DISTINCT FROM
           ROW(OLD.id, OLD.organization_id, OLD.waitlist_entry_id, OLD.event_at, OLD.created_at)
@@ -206,6 +207,7 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event history may not be deleted';
     END IF;
     IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+       OR NEW.redacted_at < OLD.occurred_at + interval '36 months' OR NEW.redacted_at > now()
        OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_type, NEW.request_id, NEW.occurred_at)
           IS DISTINCT FROM
           ROW(OLD.id, OLD.organization_id, OLD.waitlist_entry_id, OLD.event_type, OLD.request_id, OLD.occurred_at)
@@ -236,6 +238,8 @@ SQL);
         DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_entries_tenant_guard() RETURNS trigger
 LANGUAGE plpgsql AS $waitlist_guard$
+DECLARE
+    latest_relationship_end timestamptz;
 BEGIN
     IF NEW.student_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM students
@@ -245,6 +249,34 @@ BEGIN
     END IF;
     IF NEW.student_id IS NULL AND NEW.contact_anonymized_at IS NULL THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist student may be detached only by retention anonymization';
+    END IF;
+    IF TG_OP = 'UPDATE' AND OLD.contact_anonymized_at IS NULL AND NEW.contact_anonymized_at IS NOT NULL THEN
+        IF OLD.student_id IS NULL OR OLD.closed_at IS NULL
+           OR OLD.status NOT IN ('accepted','rejected','fulfilled','cancelled','expired') THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact retention requires a terminal closed entry';
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM course_enrollments
+            WHERE organization_id = OLD.organization_id AND student_id = OLD.student_id
+              AND completed_at IS NULL AND interrupted_at IS NULL AND cancelled_at IS NULL
+        ) OR EXISTS (
+            SELECT 1 FROM calendar_cancelled_lesson_offers
+            WHERE organization_id = OLD.organization_id AND waitlist_entry_id = OLD.id AND status = 'offered'
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'active waitlist relationships block contact retention';
+        END IF;
+        SELECT MAX(GREATEST(
+            COALESCE(completed_at, '-infinity'::timestamptz),
+            COALESCE(interrupted_at, '-infinity'::timestamptz),
+            COALESCE(cancelled_at, '-infinity'::timestamptz)
+        ))
+        INTO latest_relationship_end
+        FROM course_enrollments
+        WHERE organization_id = OLD.organization_id AND student_id = OLD.student_id;
+        IF NEW.contact_anonymized_at > now()
+           OR NEW.contact_anonymized_at < GREATEST(OLD.closed_at, COALESCE(latest_relationship_end, OLD.closed_at)) + interval '30 days' THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact retention requires 30 days after the final relationship end';
+        END IF;
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM organization_memberships
