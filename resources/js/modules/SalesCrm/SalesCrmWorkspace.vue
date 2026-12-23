@@ -1337,7 +1337,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
       />
       <SalesCrmSegmentsPanel
         v-if="segmentsOpen && can('sales_segments.view')"
-        :can-manage="can('sales_segments.manage')"
+        :can-manage="can('sales_segments.manage') || can('sales_segments.manage_all')"
         :can-assign="can('sales_leads.assign')"
         :can-task="can('sales_lead_tasks.manage')"
         :can-tag="can('sales_lead_tags.manage')"
