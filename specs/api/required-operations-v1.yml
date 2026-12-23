@@ -515,6 +515,7 @@ operations:
     - { id: sales.leads.convert, method: POST, path: '/sales/leads/{leadId}/convert' }
     - { id: sales.lead_tasks.list, method: GET, path: '/sales/leads/{leadId}/tasks' }
     - { id: sales.lead_tasks.create, method: POST, path: '/sales/leads/{leadId}/tasks' }
+    - { id: sales.lead_tasks.bulk_complete, method: POST, path: '/sales/lead-tasks/bulk-complete' }
     - { id: sales.leads.duplicate_candidates, method: GET, path: '/sales/leads/{leadId}/duplicate-candidates' }
 
   audit:
@@ -538,10 +539,10 @@ coverage_status:
   frozen_at: 2026-12-21
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 314
-  unique_openapi_path_method_operations_required: 300
+  http_requirement_rows: 315
+  unique_openapi_path_method_operations_required: 301
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 295
+  direct_and_shared_http_requirements_with_operationId_mapping: 296
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true

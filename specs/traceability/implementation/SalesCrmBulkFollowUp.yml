@@ -11,3 +11,13 @@ changed_scope:
     safety: only leads in new/contacted/qualified/offer_sent can receive a task; backend remains authoritative for current status, tenant and active assignee; no owner/status/conversion changes, no bulk messaging, reminders, SMS/email/push, paid providers, payments, production/demo activation or PKK/PWPW changes
     acceptance_test: PostgreSQL/API existing tests verify default-deny, current grants/scopes, tenant isolation, active membership, idempotency and atomic audit/outbox/lifecycle for each task command; Chromium existing positive flow verifies per-lead unique keys and untouched unselected lead; A30 Chromium race test changes one selected lead to lost before submission and verifies exactly two 201 successes, one 422 rejection, no retry and no task for the closed lead
     status: IMPLEMENTED
+
+  - evidence: docs/568-crm-a32-atomic-bulk-follow-up-completion.md + specs/api/paths/sales-crm-leads.yaml + specs/screens/sales-crm-leads.yml + resources/js/modules/SalesCrm/SalesContactQueue.vue + app/Modules/SalesCrm/SalesLeadService.php
+    requirement: authorized operators select 2–20 concrete open follow-up tasks from the currently loaded contact queue page, review the exact selection and explicitly complete all or none using per-task expected versions and one idempotency key
+    domain_data: existing tenant-scoped sales_leads and sales_lead_tasks with existing audit_logs, domain_events, outbox_messages and idempotency_records; no new persistence
+    api_use_case: POST /api/v1/sales/lead-tasks/bulk-complete; contact_queue includes task_version only for concrete task rows
+    permission: sales_lead_tasks.view + sales_lead_tasks.manage, current organization scope, both default-deny and rechecked for every command; no new permission or grant
+    ui: SalesContactQueue selects only concrete task rows on the current page; lead reminders without task_id cannot be selected; explicit review and confirmation precede the atomic command
+    safety: stable lock ordering; all selected task and parent-lead rows revalidated before writes; any stale, closed, archived or foreign item rejects the entire batch; per-task audit and lifecycle writes share the transaction; no lead status, assignment, reminder, or unselected task changes
+    acceptance_test: SalesCrmLeadsApiCoreTest covers atomic success, untouched unselected task, stale/closed rejection without partial writes and audit/outbox rollback; sales-crm.spec.js covers exact current-page selection, reminder exclusion, confirmation, conflict and refresh
+    status: IMPLEMENTED

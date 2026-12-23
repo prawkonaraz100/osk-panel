@@ -43,11 +43,11 @@ final class SalesLeadService
         $tasks = (clone $leads)->join('sales_lead_tasks as t', function ($join): void {
             $join->on('t.organization_id', '=', 'l.organization_id')->on('t.sales_lead_id', '=', 'l.id');
         })->where('t.status', 'open')
-            ->addSelect(['t.id as task_id', 't.title', 't.due_at', 't.assigned_membership_id']);
+            ->addSelect(['t.id as task_id', 't.title', 't.due_at', 't.assigned_membership_id', 't.version as task_version']);
 
         // Suppress a matching lead reminder before narrowing to one employee.
         // A distinct appointment remains visible, even when the lead also has tasks.
-        $reminders = $leads->selectRaw('NULL AS task_id, NULL AS title, l.next_follow_up_at AS due_at, l.assigned_membership_id')
+        $reminders = $leads->selectRaw('NULL AS task_id, NULL AS title, l.next_follow_up_at AS due_at, l.assigned_membership_id, NULL AS task_version')
             ->whereNotExists(function (Builder $other): void {
                 $other->selectRaw('1')->from('sales_lead_tasks as o')
                     ->whereColumn('o.organization_id', 'l.organization_id')
@@ -94,6 +94,7 @@ final class SalesLeadService
                 'last_name' => $item->last_name,
                 'lead_status' => $item->lead_status,
                 'task_id' => $item->task_id,
+                'task_version' => $item->task_version === null ? null : (int) $item->task_version,
                 'title' => $item->title,
                 'due_at' => $due?->toIso8601String(),
                 'overdue' => $due !== null && $due->lt($now),
@@ -765,6 +766,107 @@ final class SalesLeadService
             $this->recordLifecycleEvent($actor['organization_id'], $leadId, 'task_'.$status, $actor['id'], $requestId);
 
             return $this->presentTask(DB::table('sales_lead_tasks')->where('organization_id', $actor['organization_id'])->where('id', $taskId)->firstOrFail());
+        });
+    }
+
+    /**
+     * @param  list<array{id:string,expected_version:int}>  $selection
+     * @return array{completed_count:int,completed_at:string}
+     */
+    public function bulkCompleteTasks(string $sessionId, array $selection, string $requestId): array
+    {
+        $snapshot = $this->tenantAuthorizer->activeMembershipForSession($sessionId);
+        $organizationId = $snapshot['organization_id'];
+        $ids = array_column($selection, 'id');
+        sort($ids, SORT_STRING);
+
+        return DB::transaction(function () use ($sessionId, $snapshot, $selection, $ids, $requestId): array {
+            $actor = $this->tenantAuthorizer->requireOrganizationPermission(
+                $sessionId,
+                $snapshot['organization_id'],
+                'sales_lead_tasks.manage',
+            );
+            $taskReferences = DB::table('sales_lead_tasks')
+                ->where('organization_id', $actor['organization_id'])
+                ->whereIn('id', $ids)
+                ->orderBy('sales_lead_id')
+                ->orderBy('id')
+                ->get(['id', 'sales_lead_id']);
+
+            if ($taskReferences->count() !== count($ids)) {
+                throw ResourceDomainException::notFound();
+            }
+
+            $leadIds = $taskReferences->pluck('sales_lead_id')->unique()->sort()->values()->all();
+            $leads = DB::table('sales_leads')
+                ->where('organization_id', $actor['organization_id'])
+                ->whereIn('id', $leadIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id', 'archived_at']);
+
+            if ($leads->count() !== count($leadIds) || $leads->contains(fn ($lead): bool => $lead->archived_at !== null)) {
+                throw ResourceDomainException::notFound();
+            }
+
+            $tasks = DB::table('sales_lead_tasks')
+                ->where('organization_id', $actor['organization_id'])
+                ->whereIn('id', $ids)
+                ->orderBy('sales_lead_id')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($tasks->count() !== count($ids)) {
+                throw ResourceDomainException::notFound();
+            }
+
+            $expectedVersions = [];
+            foreach ($selection as $item) {
+                $expectedVersions[$item['id']] = $item['expected_version'];
+            }
+
+            foreach ($tasks as $task) {
+                if ($task->status !== 'open' || (int) $task->version !== ($expectedVersions[(string) $task->id] ?? 0)) {
+                    throw ResourceDomainException::conflict('The selected follow-up tasks changed. Refresh the contact queue and review the selection again.');
+                }
+            }
+
+            $now = now();
+            foreach ($tasks as $task) {
+                DB::table('sales_lead_tasks')
+                    ->where('organization_id', $actor['organization_id'])
+                    ->where('id', $task->id)
+                    ->update([
+                        'status' => 'completed',
+                        'completed_at' => $now,
+                        'version' => (int) $task->version + 1,
+                        'updated_at' => $now,
+                    ]);
+                $this->auditOutbox->recordOrganizationEvent(
+                    $actor['organization_id'],
+                    $actor['id'],
+                    $actor['user_id'],
+                    'sales_lead_task.completed',
+                    'sales_lead_task',
+                    (string) $task->id,
+                    $requestId,
+                    ['fields' => ['status' => 'open'], 'state' => 'open', 'archived' => false],
+                    ['fields' => ['status' => 'completed'], 'state' => 'completed', 'archived' => false],
+                );
+                $this->recordLifecycleEvent(
+                    $actor['organization_id'],
+                    (string) $task->sales_lead_id,
+                    'task_completed',
+                    $actor['id'],
+                    $requestId,
+                );
+            }
+
+            return [
+                'completed_count' => $tasks->count(),
+                'completed_at' => CarbonImmutable::parse($now)->toIso8601String(),
+            ];
         });
     }
 

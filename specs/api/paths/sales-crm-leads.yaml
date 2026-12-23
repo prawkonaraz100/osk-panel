@@ -512,6 +512,44 @@ paths:
                   version: { type: integer }
                   contact_id: { type: string, format: uuid }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /sales/lead-tasks/bulk-complete:
+    post:
+      tags: [SalesCRM]
+      operationId: salesLeadTasksBulkComplete
+      summary: Atomically complete explicitly selected follow-up tasks
+      description: Requires current sales_lead_tasks.view and sales_lead_tasks.manage on every request and replay. Accepts 2–20 distinct tenant-owned open tasks with expected versions. All task and parent-lead rows are rechecked under locks; one stale, closed, archived or foreign item rejects the entire batch without writes. Each task receives its own audit and lifecycle event in the same transaction. The command is idempotent and never changes lead status or follow-up dates.
+      x-requirement-id: sales.lead_tasks.bulk_complete
+      x-permission: [sales_lead_tasks.view, sales_lead_tasks.manage]
+      x-runtime-status: implemented
+      parameters:
+        - { $ref: '../openapi-components-v1.yaml#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tasks]
+              properties:
+                tasks:
+                  type: array
+                  minItems: 2
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, expected_version]
+                    properties:
+                      id: { type: string, format: uuid }
+                      expected_version: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: All selected tasks were completed atomically; includes completed_count and completed_at }
+        '403': { description: Current task view or manage permission denied }
+        '404': { description: One or more tasks or parent leads are not visible in the active organization }
+        '409': { description: At least one task is no longer open or its expected version is stale; no task is changed }
+        '422': { description: Invalid selection, including fewer than 2, more than 20 or duplicate task IDs }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /sales/leads/{leadId}/tasks:
     parameters:
       - { name: leadId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -960,13 +998,14 @@ components:
                       contact_on: { type: string }
     SalesContactQueueItem:
       type: object
-      required: [lead_id, first_name, last_name, lead_status, task_id, title, due_at, overdue, assigned_membership_id, mine]
+      required: [lead_id, first_name, last_name, lead_status, task_id, task_version, title, due_at, overdue, assigned_membership_id, mine]
       properties:
         lead_id: { type: string, format: uuid }
         first_name: { type: string }
         last_name: { type: string }
         lead_status: { type: string }
         task_id: { type: [string, 'null'], format: uuid }
+        task_version: { type: [integer, 'null'], minimum: 1, description: Present only for concrete task rows; null for lead reminders without a task }
         title: { type: [string, 'null'] }
         due_at: { type: [string, 'null'], format: date-time }
         overdue: { type: boolean }
