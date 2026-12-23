@@ -40,7 +40,9 @@ allowed_data_classes:
       age_from_policy: 30_days
       all_linked_student_course_enrollments_terminal: true
       student_id_must_be_present: true
-    disposition: anonymize_student_id_and_free_text_note
+    related_table: calendar_cancelled_lesson_offers
+    related_fields: [student_id, course_enrollment_id]
+    disposition: anonymize_student_id_and_free_text_note_and_cancelled_offer_contact_snapshots
     legal_hold_aware: true
     preserve_entry_and_audit_history: true
   calendar_waitlist_consent_evidence:
