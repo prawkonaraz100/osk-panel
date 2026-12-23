@@ -419,7 +419,7 @@ test('learner sees stale-slot feedback after a version conflict and can recover 
   await page.setViewportSize({ width: 320, height: 900 })
   const overflow = await page.evaluate(() => {
     const width = window.innerWidth
-    const offenders = [...document.querySelectorAll<HTMLElement>('*')]
+    const offenders = Array.from(document.querySelectorAll('*'))
       .map(element => ({
         tag: element.tagName.toLowerCase(),
         className: typeof element.className === 'string' ? element.className : '',
