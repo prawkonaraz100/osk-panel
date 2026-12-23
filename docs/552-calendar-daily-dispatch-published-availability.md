@@ -34,3 +34,10 @@ Operator musiał przełączać widoki, aby zweryfikować publikację dostępnoś
 - Test potwierdza komunikat o charakterze podglądowym.
 - Istniejące testy tygodniowej dyspozytorni, mobilnych agend, filtrowania lokalizacji, tenant scope, preflightu i zapisu pozostają aktywne.
 - Pełne Implementation CI oraz API Contract Gate muszą zakończyć się SUCCESS na identycznym finalnym SHA przed squash-merge.
+
+
+## Diagnoza czerwonego CI — 2026-12-23
+
+- Browser E2E początkowo nie znajdował pasa instruktora, ponieważ nowy mock zwracał obiekt `{ data: [...] }`, podczas gdy endpoint `GET /api/v1/availability-slots` i istniejące mocki tego samego klienta zwracają tablicę slotów jako payload. Klient `api()` opakowuje sparsowany payload w `result.data`; błędny mock powodował więc, że `result.data` nie było tablicą, a projekcja kończyła się wyjątkiem przechwyconym przez stan błędu ładowania. Test poprawiono, aby odzwierciedlał rzeczywisty kontrakt endpointu — nie zmieniono asercji ani timeoutów.
+- ESLint wskazał cztery ostrzeżenia formatowania Vue w przycisku ponowienia i informacji o podglądzie. Atrybuty przeniesiono do osobnych linii zgodnie z regułą repozytorium; limit lint pozostaje bez zmian.
+- Test nadal sprawdza widoczność obu pasów, konwersję UTC do czasu Europe/Warsaw oraz disclaimer. Pełne bramki CI są wymagane ponownie na jednym finalnym SHA.
