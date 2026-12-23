@@ -24,3 +24,21 @@ CRM pozostaje **NIE WYDAWAĆ**; A17 **OPEN**; A21 **BLOCKED_EXTERNAL_EVIDENCE**;
 - Chromium: dwie jazdy, jawny dobór zasobów, dwa podglądy dostępności zakończone sukcesem, jawne potwierdzenie i atomowy zapis dokładnie dwóch jazd.
 - Chromium: konflikt jednego zasobu blokuje cały pakiet; pozycja bez konfliktu pozostaje oznaczona jako dostępna; polecenie bulk-assign nie jest wysyłane.
 - Pełne Implementation CI oraz API Contract Gate muszą zakończyć się SUCCESS na identycznym finalnym SHA przed merge.
+
+
+## Korekta regresji testu konfliktu — 2026-12-23
+
+### Dowód nieudanego przebiegu
+
+- PR #558, poprzedni head: c4374bfd0f0e22a0e0072db19a24d7edb4fc289e.
+- Implementation CI run 51251921457: jedyny nieudany job to browser-e2e (2) / 158313318412; pozostałe joby zakończyły się SUCCESS, a release-artifact był SKIPPED.
+- Test: calendar unassigned bulk assignment blocks the whole batch when any selected resource preview conflicts, resources-calendar.spec.js:5691.
+- Przygotowanie blokera (linia 4414) otrzymało CALENDAR_RESOURCE_CONFLICT: Student is already occupied in the requested time range. Odpowiedź nie powstała podczas podglądu konfliktu; serwer odrzucił wcześniejsze utworzenie jazdy.
+
+### Przyczyna źródłowa
+
+Scenariusz tworzył jazdę docelową i jazdę-bloker w tym samym przedziale czasu, przypisując obie do tego samego course_enrollment_id (fixture.courseId). Zmiana instruktora w blokerze izolowała konflikt instruktora, ale nie konflikt kursanta: obie jazdy nadal dotyczyły tej samej osoby. Reguła domenowa poprawnie odrzucała drugą jazdę jako nakładającą się w czasie. To nie był wyścig ani flake — dane testowe naruszały niezmiennik zajętości kursanta, zanim test dotarł do podglądu zasobu pojazdu.
+
+### Naprawa deterministyczna
+
+Test tworzy teraz drugiego kursanta/kurs (calendarFixture(..., true)) i przypisuje jazdę-bloker do fixture.other.courseId. Bloker nadal używa tego samego pojazdu i tego samego przedziału czasu co jazda docelowa, ale innego instruktora i innego kursanta. Dzięki temu jedynym zamierzonym konfliktem pomiędzy tymi jazdami jest pojazd; właściwy preflight musi wykryć konflikt zasobu i zablokować cały batch. Nie zmieniono walidacji produkcyjnej, nie osłabiono asercji ani testów.
