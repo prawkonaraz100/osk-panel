@@ -979,8 +979,8 @@ final class SalesCrmSegmentsService
         $this->audit->recordOrganizationEvent(
             $organizationId, $actor['id'], $actor['user_id'],
             'sales_lead.tag_assigned', 'sales_lead', $leadId, $requestId,
-            ['fields' => ['tag_id' => null], 'version' => (int) $lead->version],
-            ['fields' => ['tag_id' => $tagId, 'tag_label' => trim($label)], 'version' => $version],
+            ['fields' => ['tag_id' => null, 'version' => (int) $lead->version]],
+            ['fields' => ['tag_id' => $tagId, 'tag_label' => trim($label), 'version' => $version]],
         );
         $this->recordTagLifecycleEvent($organizationId, $leadId, 'tag_added', $actor['id'], $requestId);
 
@@ -1013,8 +1013,8 @@ final class SalesCrmSegmentsService
         $this->audit->recordOrganizationEvent(
             $organizationId, $actor['id'], $actor['user_id'],
             'sales_lead.tag_removed', 'sales_lead', $leadId, $requestId,
-            ['fields' => ['tag_id' => $tagId], 'version' => (int) $lead->version],
-            ['fields' => ['tag_id' => null], 'version' => $version],
+            ['fields' => ['tag_id' => $tagId, 'version' => (int) $lead->version]],
+            ['fields' => ['tag_id' => null, 'version' => $version]],
         );
         $this->recordTagLifecycleEvent($organizationId, $leadId, 'tag_removed', $actor['id'], $requestId);
 
