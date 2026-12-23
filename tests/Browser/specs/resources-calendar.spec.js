@@ -8262,3 +8262,65 @@ test('mobile day quick-create pairs the selected resource with a free counterpar
   expect(writes).toEqual([])
   expect(providerCalls).toEqual([])
 })
+
+
+test('daily dispatch quick-create pairs the selected resource with a free counterpart at the earliest common time', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'daily-dispatch-paired-quick-create', true, '2026-09-15T08:00:00+02:00')
+  const otherInstructor = await createInstructor(page, fixture.location, 'daily-dispatch-paired-other-instructor')
+  const otherStudent = await createStudentCourse(page, otherInstructor, 'Dyspozytornia')
+
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Instruktor zajęty o ósmej',
+    starts_at: '2026-09-15T06:00:00Z',
+    ends_at: '2026-09-15T07:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: otherStudent.courseId,
+    name: 'Pojazd zajęty o dziewiątej',
+    starts_at: '2026-09-15T07:00:00Z',
+    ends_at: '2026-09-15T08:00:00Z',
+    instructor_id: otherInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarLoaded).status()).toBe(200)
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons') writes.push(request)
+  })
+
+  const instructorQuickCreate = board.locator('[data-testid="dispatch-instructor-quick-create"][data-resource-id="' + fixture.instructor.id + '"]')
+  await expect(instructorQuickCreate).toContainText('10:00')
+  await instructorQuickCreate.click()
+  let dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  const vehicleQuickCreate = board.locator('[data-testid="dispatch-vehicle-quick-create"][data-resource-id="' + fixture.vehicle.id + '"]')
+  await expect(vehicleQuickCreate).toContainText('10:00')
+  await vehicleQuickCreate.click()
+  dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  expect(writes).toEqual([])
+  expect(providerCalls).toEqual([])
+})
