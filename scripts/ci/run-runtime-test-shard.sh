@@ -84,4 +84,4 @@ mapfile -t shard_files < <(printf '%s\n' "${shard_files[@]}" | LC_ALL=C sort)
 printf 'Running runtime shard %d/%d: %d of %d PHPUnit files.\n' \
     "$((shard_index + 1))" "$shard_count" "${#shard_files[@]}" "${#all_tests[@]}"
 
-vendor/bin/phpunit --fail-on-warning "${shard_files[@]}"
+vendor/bin/phpunit --debug --fail-on-warning "${shard_files[@]}"
