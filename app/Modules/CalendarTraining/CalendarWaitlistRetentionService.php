@@ -130,11 +130,25 @@ final class CalendarWaitlistRetentionService
                     if ($changed !== 1) {
                         throw new LogicException('Waitlist contact retention lost its locked candidate.');
                     }
+                    $offerRows = DB::table('calendar_cancelled_lesson_offers')
+                        ->where('organization_id', $row->organization_id)
+                        ->where('waitlist_entry_id', $row->id)
+                        ->whereNotNull('student_id')->lockForUpdate()->get(['id']);
+                    foreach ($offerRows as $offerRow) {
+                        $offerChanged = DB::table('calendar_cancelled_lesson_offers')
+                            ->where('organization_id', $row->organization_id)->where('id', $offerRow->id)
+                            ->whereNotNull('student_id')->update([
+                                'student_id' => null, 'course_enrollment_id' => null, 'updated_at' => now(),
+                            ]);
+                        if ($offerChanged !== 1) {
+                            throw new LogicException('Cancelled lesson offer contact retention lost its locked candidate.');
+                        }
+                    }
                     $entryId = (string) $row->id;
                     $orgId = (string) $row->organization_id;
                     $eventType = 'contact_anonymized';
-                    $before = ['student_reference_present' => true, 'note_present' => $row->note !== null];
-                    $after = ['student_reference_present' => false, 'note_present' => false, 'contact_anonymized_at' => now()->toIso8601String()];
+                    $before = ['student_reference_present' => true, 'note_present' => $row->note !== null, 'cancelled_offer_contact_rows' => $offerRows->count()];
+                    $after = ['student_reference_present' => false, 'note_present' => false, 'cancelled_offer_contact_rows_redacted' => $offerRows->count(), 'contact_anonymized_at' => now()->toIso8601String()];
                 } else {
                     $changed = DB::table('calendar_waitlist_consent_evidence')
                         ->where('organization_id', $row->organization_id)->where('id', $row->id)
