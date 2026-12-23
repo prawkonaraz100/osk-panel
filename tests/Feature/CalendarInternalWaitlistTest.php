@@ -5,10 +5,10 @@ namespace Tests\Feature;
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
 use App\Modules\CalendarTraining\TrainingSessionService;
-use App\Support\Privacy\RetentionExecutor;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
+use App\Support\Privacy\RetentionExecutor;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -1147,7 +1147,6 @@ final class CalendarInternalWaitlistTest extends TestCase
     }
 
 
-
     public function test_acceptance_wins_a_real_postgres_lock_race_against_background_expiry(): void
     {
         $fixture = $this->fixture();
@@ -1286,6 +1285,4 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->where('actor_system_key', 'calendar_waitlist_expiry')->count());
         $this->assertSame(0, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])->where('event_type', 'accepted')->count());
     }
-
-
 }
