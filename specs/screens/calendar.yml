@@ -1919,4 +1919,6 @@ daily_dispatch_bulk_assignment_preflight:
     no_reservation_on_preview: true
     no_mutation_on_open_or_selection: true
     no_out_of_day_lessons_in_scope: true
+    conflict_or_failed_preview_blocks_the_entire_batch: true
+    no_bulk_assign_request_when_any_selected_preview_conflicts: true
     existing_permissions_and_tenant_scope_only: true
