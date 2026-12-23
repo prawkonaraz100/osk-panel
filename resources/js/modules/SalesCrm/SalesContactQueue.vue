@@ -263,7 +263,7 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
           :key="item.task_id ?? item.lead_id"
         >
           <label v-if="canManageTasks && item.task_id && item.task_version !== null" class="task-select">
-            <input type="checkbox" :checked="selectedTaskIds.includes(item.task_id)" :disabled="bulkBusy || (!selectedTaskIds.includes(item.task_id) && selectedTaskIds.length >= 20)" @change="toggleTask(item.task_id, ($event.target as HTMLInputElement).checked)">
+            <input type="checkbox" :aria-label="'Zaznacz zadanie: ' + item.first_name + ' ' + item.last_name + ' — ' + item.title" :checked="selectedTaskIds.includes(item.task_id)" :disabled="bulkBusy || (!selectedTaskIds.includes(item.task_id) && selectedTaskIds.length >= 20)" @change="toggleTask(item.task_id, ($event.target as HTMLInputElement).checked)">
             Wybierz zadanie
           </label>
           <div>
