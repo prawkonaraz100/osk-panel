@@ -1313,8 +1313,8 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           v-if="can('sales_leads.view') && can('sales_leads.create')"
           type="button"
           class="button secondary"
-          :disabled="busy"
           ref="importTrigger"
+          :disabled="busy"
           @click="openCsvImport"
         >
           Importuj CSV
