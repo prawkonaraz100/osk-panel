@@ -96,6 +96,19 @@ return new class extends Migration
             throw new LogicException('Calendar waitlist tenant and course-category constraints are not installed and validated in the active schema.');
         }
 
+        $eventActorCheck = DB::selectOne(
+            "SELECT pg_get_constraintdef(oid) AS definition
+             FROM pg_constraint
+             WHERE conrelid = 'calendar_waitlist_events'::regclass
+               AND conname = 'calendar_waitlist_events_actor_check'",
+        );
+        $eventActorDefinition = strtolower((string) ($eventActorCheck->definition ?? ''));
+        if (! str_contains($eventActorDefinition, "actor_kind = 'redacted'")
+            || ! str_contains($eventActorDefinition, 'redacted_at is not null')
+            || ! str_contains($eventActorDefinition, "actor_kind = 'system'")) {
+            throw new LogicException('Waitlist audit actor constraint must support only membership, explicit system and one-way redacted actors.');
+        }
+
         $triggers = DB::select(
             "SELECT tr.tgname
              FROM pg_trigger tr
