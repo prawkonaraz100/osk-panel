@@ -123,7 +123,7 @@ return [
             'basis_kind' => 'purpose_based_product_policy',
             'clock' => ['kind' => 'days_after_anchor', 'value' => 30],
             'anchor' => 'waitlist_entry_closed_at_after_all_linked_student_relationships_end',
-            'disposition' => 'anonymize_student_reference_and_free_text_note_without_deleting_waitlist_or_audit_history',
+            'disposition' => 'anonymize_student_reference_free_text_note_and_cancelled_offer_contact_snapshots_without_deleting_waitlist_or_audit_history',
             'legal_hold' => true,
         ],
         'calendar_waitlist_consent_evidence' => [
