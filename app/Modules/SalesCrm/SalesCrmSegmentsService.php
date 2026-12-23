@@ -62,10 +62,10 @@ final class SalesCrmSegmentsService
                 'owner_membership_id' => (string) $row->owner_membership_id,
                 'owner_label' => trim((string) $row->first_name.' '.(string) $row->last_name),
                 'can_manage' => (string) $row->owner_membership_id === (string) $membership['id']
-                    ? $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage')
+                    ? ($this->hasPermission($sessionId, $organizationId, 'sales_segments.manage') || $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage_all'))
                     : $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage_all'),
                 'can_execute' => (string) $row->owner_membership_id === (string) $membership['id']
-                    ? $this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute')
+                    ? ($this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute') || $this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute_all'))
                     : $this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute_all'),
                 'name' => (string) $row->name,
                 'type' => (string) $row->segment_type,
@@ -86,7 +86,10 @@ final class SalesCrmSegmentsService
         $membership = $this->tenant->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
         $actor = $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.view');
-        $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.manage');
+        if (! $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage')
+            && ! $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage_all')) {
+            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_segments.manage');
+        }
         $criteria = $this->normalizeCriteria($organizationId, $criteria);
         $name = trim($name);
         if ($name === '') {
@@ -579,9 +582,15 @@ final class SalesCrmSegmentsService
         }
 
         if ($mode === 'manage') {
-            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, $owns ? 'sales_segments.manage' : 'sales_segments.manage_all');
+            if (! $this->hasPermission($sessionId, $organizationId, $owns ? 'sales_segments.manage' : 'sales_segments.manage_all')
+                && ! ($owns && $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage_all'))) {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, $owns ? 'sales_segments.manage' : 'sales_segments.manage_all');
+            }
         } elseif ($mode === 'execute') {
-            $this->tenant->requireOrganizationPermission($sessionId, $organizationId, $owns ? 'sales_segment_actions.execute' : 'sales_segment_actions.execute_all');
+            if (! $this->hasPermission($sessionId, $organizationId, $owns ? 'sales_segment_actions.execute' : 'sales_segment_actions.execute_all')
+                && ! ($owns && $this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute_all'))) {
+                $this->tenant->requireOrganizationPermission($sessionId, $organizationId, $owns ? 'sales_segment_actions.execute' : 'sales_segment_actions.execute_all');
+            }
         }
 
         return [$membership, $segment];
