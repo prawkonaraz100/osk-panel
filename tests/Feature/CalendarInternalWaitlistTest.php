@@ -591,6 +591,11 @@ final class CalendarInternalWaitlistTest extends TestCase
             'actor_kind' => 'system', 'actor_membership_id' => null,
             'actor_system_key' => 'calendar_waitlist_expiry',
         ]);
+        $expiryEvent = DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'lesson_offer_expired')->first();
+        $expirySnapshot = json_decode((string) $expiryEvent->before_state, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('student_id', $expirySnapshot);
+        $this->assertArrayNotHasKey('course_enrollment_id', $expirySnapshot);
         $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'waiting']);
     }
 
