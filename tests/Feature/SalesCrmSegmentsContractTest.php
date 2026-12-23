@@ -46,8 +46,8 @@ final class SalesCrmSegmentsContractTest extends TestCase
             $this->assertStringContainsString('    - '.$permission, $permissions);
             $this->assertStringContainsString('  '.$permission.': organization_only', $permissions);
         }
-        $this->assertStringContainsString('default_grant: false', $authority);
-        $this->assertStringContainsString('auto_grant: false', $authority);
+        $this->assertStringContainsString('all_permissions_default_deny: true', $authority);
+        $this->assertStringContainsString('no_role_template_auto_grants: true', $authority);
         $this->assertStringContainsString('segment_visibility_defaults_to_owner_only: true', $authority);
         $this->assertStringContainsString('bulk_action_preview_is_required: true', $authority);
         $this->assertStringContainsString('bulk_action_is_one_database_transaction: true', $authority);
