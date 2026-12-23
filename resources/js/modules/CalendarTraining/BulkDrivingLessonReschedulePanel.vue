@@ -389,7 +389,7 @@ async function save(): Promise<void> {
         <button
           class="button ghost"
           type="button"
-          :disabled="busy"
+          :disabled="busy || previewBusy"
           @click="emit('close')"
         >
           Zamknij
@@ -401,7 +401,7 @@ async function save(): Promise<void> {
           Zastępczy instruktor (opcjonalnie)
           <select
             v-model="replacementInstructor"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
             <option value="">
               Bez zmian dla każdej jazdy
@@ -419,7 +419,7 @@ async function save(): Promise<void> {
           Zastępczy pojazd (opcjonalnie)
           <select
             v-model="replacementVehicle"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
             <option value="">
               Bez zmian dla każdej jazdy
@@ -437,7 +437,7 @@ async function save(): Promise<void> {
           Zastępcza lokalizacja (opcjonalnie)
           <select
             v-model="replacementLocation"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
             <option value="">
               Bez zmian dla każdej jazdy
@@ -488,7 +488,7 @@ async function save(): Promise<void> {
           type="search"
           aria-label="Szukaj jazdy po nazwie, dacie, kursancie lub zasobie"
           placeholder="Nazwa, data, kursant, instruktor, pojazd lub lokalizacja"
-          :disabled="busy"
+          :disabled="busy || previewBusy"
         >
       </label>
       <p
@@ -572,7 +572,7 @@ async function save(): Promise<void> {
         <button
           class="button ghost"
           type="button"
-          :disabled="busy"
+          :disabled="busy || previewBusy"
           @click="emit('close')"
         >
           Anuluj
