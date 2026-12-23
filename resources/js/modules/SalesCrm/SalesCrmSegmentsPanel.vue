@@ -42,7 +42,6 @@ type Action = 'assign_owner' | 'create_task' | 'add_tag' | 'remove_tag' | 'appen
 
 const props = defineProps<{
   canManage: boolean
-  canManageAll: boolean
   canAssign: boolean
   canTask: boolean
   canTag: boolean
