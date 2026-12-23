@@ -12,7 +12,7 @@ type Staff = { id: string; first_name: string; last_name: string; archived_at: s
 type Vehicle = { id: string; registration_number: string; make: string; model: string; archived_at: string | null }
 type Location = { id: string; name: string; street_and_number: string; city_name: string; archived_at: string | null }
 type Preview = { state: 'pending' | 'available' | 'conflict' | 'error'; conflicts: Array<{resource:string;source_kind:string;starts_at:string;ends_at:string}>; blockers: Array<{message:string}>; warnings: Array<{message:string}>; error:string }
-const props = defineProps<{events:Lesson[]; instructors:Staff[]; vehicles:Vehicle[]; locations:Location[]; organizationTimezone:string}>()
+const props = defineProps<{events:Lesson[]; instructors:Staff[]; vehicles:Vehicle[]; locations:Location[]; organizationTimezone:string; initialSelectedIds?:string[]; selectionScopeIds?:string[]}>()
 const emit = defineEmits<{close:[]; saved:[count:number]}>()
 const firstInstructorSelect = ref<HTMLSelectElement | null>(null)
 
@@ -20,7 +20,7 @@ onMounted(async () => {
   await nextTick()
   firstInstructorSelect.value?.focus()
 })
-const selected = ref<string[]>([])
+const selected = ref<string[]>(props.initialSelectedIds?.slice(0, 20) ?? [])
 const instructorId = ref('')
 const vehicleId = ref('')
 const locationId = ref('')
@@ -31,7 +31,7 @@ const loading = ref(false)
 const error = ref('')
 const sequence = ref(0)
 const search = ref('')
-const lessons = computed(() => props.events.filter(x => x.event_type === 'driving_lesson' && x.status === 'planned' && x.source_id).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)))
+const lessons = computed(() => props.events.filter(x => x.event_type === 'driving_lesson' && x.status === 'planned' && x.source_id && (!props.selectionScopeIds || props.selectionScopeIds.includes(x.source_id))).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)))
 function normalizeSearch(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pl-PL').trim()
 }
