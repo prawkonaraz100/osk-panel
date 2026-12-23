@@ -138,6 +138,7 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
         Route::post('/sales/leads/{leadId}/assign', [SalesLeadController::class, 'assign'])->whereUuid('leadId');
         Route::get('/sales/leads/{leadId}/contacts', [SalesLeadController::class, 'contacts'])->whereUuid('leadId');
         Route::post('/sales/leads/{leadId}/contacts', [SalesLeadController::class, 'recordContact'])->whereUuid('leadId');
+        Route::post('/sales/lead-tasks/bulk-complete', [SalesLeadController::class, 'bulkCompleteTasks']);
         Route::get('/sales/leads/{leadId}/tasks', [SalesLeadController::class, 'tasksIndex'])->whereUuid('leadId');
         Route::post('/sales/leads/{leadId}/tasks', [SalesLeadController::class, 'tasksStore'])->whereUuid('leadId');
     });
