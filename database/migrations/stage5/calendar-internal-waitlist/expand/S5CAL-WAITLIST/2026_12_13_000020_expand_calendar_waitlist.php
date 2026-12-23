@@ -419,7 +419,7 @@ BEGIN
        OR NEW.student_id IS NOT NULL OR NEW.course_enrollment_id IS NOT NULL OR NOT EXISTS (
         SELECT 1 FROM calendar_waitlist_entries
         WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id
-          AND student_id IS NULL AND contact_anonymized_at IS NOT NULL
+          AND student_id IS NULL AND contact_anonymized_at IS NOT NULL AND retention_legal_hold = false
     ) THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offer contact may be cleared only by waitlist retention';
     END IF;
