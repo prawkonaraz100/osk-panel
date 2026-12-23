@@ -1092,6 +1092,72 @@ function openInstructorLesson(date: Date, instructorId: string): void {
   drawerOpen.value = true
 }
 
+function weeklyDispatchPairIsFreeAt(date: Date, instructorId: string, vehicleId: string, startTime: string): boolean {
+  const dayKey = dateKey(date)
+  const start = buildDateTime(dayKey, startTime)
+  if (!start) return false
+  const end = new Date(start.getTime() + 60 * 60_000)
+  const occupiedStatuses = ['scheduled', 'planned', 'booked', 'booked_unformalized']
+  const overlaps = (items: CalendarItem[]): boolean => items.some(item => occupiedStatuses.includes(item.status)
+    && start.getTime() < new Date(item.ends_at).getTime()
+    && end.getTime() > new Date(item.starts_at).getTime())
+  const instructorItems = allEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(instructorId, dayKey)) ?? []
+  const vehicleItems = (allEventIndexes.value.byDate.get(dayKey) ?? []).filter(item => item.vehicle_id === vehicleId)
+  return !overlaps(instructorItems) && !overlaps(vehicleItems)
+}
+
+function weeklyDispatchInstructorSuggestion(date: Date, instructorId: string): { startTime: string; vehicleId: string } | null {
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+    for (const vehicle of weeklyDispatchVehicleRows.value) {
+      if (weeklyDispatchPairIsFreeAt(date, instructorId, vehicle.id, startTime)) return { startTime, vehicleId: vehicle.id }
+    }
+  }
+  return null
+}
+
+function weeklyDispatchVehicleSuggestion(date: Date, vehicleId: string): { startTime: string; instructorId: string } | null {
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+    for (const instructor of weeklyDispatchInstructorRows.value) {
+      if (weeklyDispatchPairIsFreeAt(date, instructor.id, vehicleId, startTime)) return { startTime, instructorId: instructor.id }
+    }
+  }
+  return null
+}
+
+function openWeeklyDispatchInstructorLesson(date: Date, instructorId: string): void {
+  const suggestion = weeklyDispatchInstructorSuggestion(date, instructorId)
+  if (!suggestion) return
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: suggestion.startTime,
+    instructor_id: instructorId,
+    vehicle_id: suggestion.vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
+function openWeeklyDispatchVehicleLesson(date: Date, vehicleId: string): void {
+  const suggestion = weeklyDispatchVehicleSuggestion(date, vehicleId)
+  if (!suggestion) return
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: suggestion.startTime,
+    instructor_id: suggestion.instructorId,
+    vehicle_id: vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
 function studentStartTime(date: Date, studentId: string): string | null {
   const dayKey = dateKey(date)
   const occupied = (allEventIndexes.value.byDate.get(dayKey) ?? [])
@@ -4281,18 +4347,22 @@ function handleError(caught: unknown): void {
                       </button>
                     </template>
                     <button
-                      v-if="instructorStartTime(dateFromCalendarKey(day.key), person.id)"
+                      v-if="weeklyDispatchInstructorSuggestion(dateFromCalendarKey(day.key), person.id)"
                       type="button"
                       class="weekly-dispatch-quick-create"
                       data-testid="weekly-dispatch-instructor-quick-create"
                       :data-date="day.key"
                       :data-resource-id="person.id"
-                      @click="openInstructorLesson(dateFromCalendarKey(day.key), person.id)"
+                      @click="openWeeklyDispatchInstructorLesson(dateFromCalendarKey(day.key), person.id)"
                     >
-                      + Dodaj jazdę {{ instructorStartTime(dateFromCalendarKey(day.key), person.id) }}
+                      + Dodaj jazdę {{ weeklyDispatchInstructorSuggestion(dateFromCalendarKey(day.key), person.id)?.startTime }}
                     </button>
-                    <p v-else-if="!person.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
-                      Brak jazd · brak wolnego czasu 08:00–19:00
+                    <p
+                      v-else
+                      class="weekly-dispatch-slot-unavailable"
+                      role="note"
+                    >
+                      Brak wspólnego wolnego terminu instruktora i pojazdu (08:00–19:00).
                     </p>
                   </section>
                 </div>
@@ -4460,18 +4530,22 @@ function handleError(caught: unknown): void {
                       </button>
                     </template>
                     <button
-                      v-if="vehicleStartTime(dateFromCalendarKey(day.key), vehicle.id)"
+                      v-if="weeklyDispatchVehicleSuggestion(dateFromCalendarKey(day.key), vehicle.id)"
                       type="button"
                       class="weekly-dispatch-quick-create"
                       data-testid="weekly-dispatch-vehicle-quick-create"
                       :data-date="day.key"
                       :data-resource-id="vehicle.id"
-                      @click="openVehicleLesson(dateFromCalendarKey(day.key), vehicle.id)"
+                      @click="openWeeklyDispatchVehicleLesson(dateFromCalendarKey(day.key), vehicle.id)"
                     >
-                      + Dodaj jazdę {{ vehicleStartTime(dateFromCalendarKey(day.key), vehicle.id) }}
+                      + Dodaj jazdę {{ weeklyDispatchVehicleSuggestion(dateFromCalendarKey(day.key), vehicle.id)?.startTime }}
                     </button>
-                    <p v-else-if="!vehicle.items.some(entry => dateKeyInTimeZone(new Date(entry.starts_at), organizationTimezone) === day.key)">
-                      Brak jazd · brak wolnego czasu 08:00–19:00
+                    <p
+                      v-else
+                      class="weekly-dispatch-slot-unavailable"
+                      role="note"
+                    >
+                      Brak wspólnego wolnego terminu pojazdu i instruktora (08:00–19:00).
                     </p>
                   </section>
                 </div>
@@ -6640,6 +6714,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .weekly-dispatch-lesson span { overflow-wrap:anywhere; }
 .weekly-dispatch-quick-create { min-height:36px; width:100%; margin-top:5px; padding:6px 8px; border:1px dashed #b78d19; border-radius:7px; background:#fffdf5; color:#6c550b; font:inherit; font-size:11px; font-weight:700; cursor:pointer; }
 .weekly-dispatch-quick-create:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+.weekly-dispatch-slot-unavailable { color:#92400e !important; font-size:10px !important; }
 .weekly-dispatch-mobile-switch { display:none; gap:8px; }
 .weekly-dispatch-mobile-switch button { min-height:44px; flex:1; border:1px solid #cbd5e1; border-radius:8px; background:#fff; font:inherit; }
 .weekly-dispatch-mobile-switch button[aria-pressed="true"] { background:#fff8df; border-color:#9a7a18; }
