@@ -118,7 +118,8 @@ final class SalesCrmSegmentsApiTest extends TestCase
         $this->assertSame(array_keys($result), array_keys($replay));
         $this->assertSame($result, $replay);
         $this->assertSame(2, DB::table('sales_lead_tag_assignments')->where('organization_id', $actor['organization_id'])->whereNull('removed_at')->count());
-        $this->assertSame(2, DB::table('sales_crm_segment_action_batches')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertSame(1, DB::table('sales_crm_segment_action_batches')->where('organization_id', $actor['organization_id'])->count());
+        $this->assertSame($result['batch_id'], DB::table('sales_crm_segment_action_batches')->where('organization_id', $actor['organization_id'])->value('id'));
         $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_lead.tag_assigned')->count());
         $this->assertSame(1, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])->where('action', 'sales_segment.bulk_action.executed')->count());
         $this->assertSame(2, DB::table('sales_crm_segment_members')->where('segment_id', $snapshot['id'])->count());
