@@ -3363,6 +3363,12 @@ function handleError(caught: unknown): void {
               Brak zaplanowanych jazd do zakończenia w tym dniu.
             </p>
             <div class="dispatch-bulk-completion-actions">
+              <div class="dispatch-bulk-selected-actions" role="group" aria-label="Operacje na zaznaczonych jazdach">
+                <span>Operacje na zaznaczonych jazdach ({{ bulkCompletionSelection.length }}/20)</span>
+                <button type="button" data-testid="dispatch-bulk-reassign" :disabled="bulkCompletionSelection.length < 2 || bulkCompletionSelection.length > 20 || bulkReassignOpen" @click="rememberCalendarModalTrigger($event); bulkReassignOpen = true">Zmień zasoby</button>
+                <button type="button" data-testid="dispatch-bulk-reschedule" :disabled="bulkCompletionSelection.length < 2 || bulkCompletionSelection.length > 20 || bulkRescheduleOpen" @click="rememberCalendarModalTrigger($event); bulkRescheduleOpen = true">Przeplanuj</button>
+                <button type="button" data-testid="dispatch-bulk-cancel" :disabled="bulkCompletionSelection.length < 2 || bulkCompletionSelection.length > 20 || bulkCancelOpen" @click="rememberCalendarModalTrigger($event); bulkCancelOpen = true">Anuluj wybrane</button>
+              </div>
               <span aria-live="polite">Zaznaczono {{ selectedBulkCompletionLessons.length }} / 20</span>
               <button
                 type="button"
@@ -5223,6 +5229,8 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonReassignPanel
       v-if="bulkReassignOpen"
       :events="events"
+      :initial-selected-ids="bulkCompletionSelection"
+      :selection-scope-ids="bulkCompletionSelection"
       :instructors="staff"
       :vehicles="vehicles"
       :locations="locations"
@@ -5234,6 +5242,8 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonCancelPanel
       v-if="bulkCancelOpen"
       :events="events"
+      :initial-selected-ids="bulkCompletionSelection"
+      :selection-scope-ids="bulkCompletionSelection"
       :organization-timezone="organizationTimezone"
       @close="closeWorkspacePanel('bulk-cancel')"
       @saved="onBulkCancelSaved"
@@ -5242,6 +5252,8 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonReschedulePanel
       v-if="bulkRescheduleOpen"
       :events="events"
+      :initial-selected-ids="bulkCompletionSelection"
+      :selection-scope-ids="bulkCompletionSelection"
       :students="students"
       :instructors="staff"
       :vehicles="vehicles"
