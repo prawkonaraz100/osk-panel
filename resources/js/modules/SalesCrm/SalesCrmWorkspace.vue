@@ -1310,9 +1310,9 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           Dodaj lead
         </button>
         <button
+          ref="importTrigger"
           v-if="can('sales_leads.view') && can('sales_leads.create')"
           type="button"
-          ref="importTrigger"
           class="button secondary"
           :disabled="busy"
           @click="openCsvImport"
