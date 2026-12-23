@@ -3890,36 +3890,55 @@ function handleError(caught: unknown): void {
             aria-labelledby="weekly-dispatch-bulk-actions-title"
           >
             <header>
-              <h3 id="weekly-dispatch-bulk-actions-title">Operacje zbiorcze na jazdach tygodnia</h3>
-              <span aria-live="polite">Zaznaczono {{ weeklyDispatchSelectedLessons.length }} / 20</span>
+              <h3 id="weekly-dispatch-bulk-actions-title">
+                Operacje zbiorcze na jazdach tygodnia
+              </h3>
+              <span aria-live="polite">
+                Zaznaczono {{ weeklyDispatchSelectedLessons.length }} / 20
+              </span>
             </header>
-            <p>Wybierz od 2 do 20 zaplanowanych jazd w pasach instruktorów lub pojazdów. Zaznaczenie tej samej jazdy w obu perspektywach pozostaje jednym wyborem.</p>
-            <div class="weekly-dispatch-bulk-actions-buttons" role="group" aria-label="Operacje na zaznaczonych jazdach tygodnia">
+            <p>
+              Wybierz od 2 do 20 zaplanowanych jazd w pasach instruktorów lub pojazdów.
+              Zaznaczenie tej samej jazdy w obu perspektywach pozostaje jednym wyborem.
+            </p>
+            <div
+              class="weekly-dispatch-bulk-actions-buttons"
+              role="group"
+              aria-label="Operacje na zaznaczonych jazdach tygodnia"
+            >
               <button
                 type="button"
                 data-testid="weekly-dispatch-bulk-reassign"
                 :disabled="weeklyDispatchSelectedLessons.length < 2 || weeklyDispatchSelectedLessons.length > 20 || bulkReassignOpen"
                 @click="openWeeklyDispatchBulkPanel('bulk-reassign', $event)"
-              >Zmień zasoby</button>
+              >
+                Zmień zasoby
+              </button>
               <button
                 type="button"
                 data-testid="weekly-dispatch-bulk-reschedule"
                 :disabled="weeklyDispatchSelectedLessons.length < 2 || weeklyDispatchSelectedLessons.length > 20 || bulkRescheduleOpen"
                 @click="openWeeklyDispatchBulkPanel('bulk-reschedule', $event)"
-              >Przeplanuj</button>
+              >
+                Przeplanuj
+              </button>
               <button
                 type="button"
                 data-testid="weekly-dispatch-bulk-cancel"
                 :disabled="weeklyDispatchSelectedLessons.length < 2 || weeklyDispatchSelectedLessons.length > 20 || bulkCancelOpen"
                 @click="openWeeklyDispatchBulkPanel('bulk-cancel', $event)"
-              >Anuluj wybrane</button>
+              >
+                Anuluj wybrane
+              </button>
               <button
                 type="button"
                 class="dispatch-edit"
                 data-testid="weekly-dispatch-bulk-clear"
                 :disabled="weeklyDispatchBulkSelection.length === 0"
                 @click="weeklyDispatchBulkSelection = []"
-              >Wyczyść wybór</button>
+              >
+                Wyczyść wybór
+              </button>
             </div>
           </section>
           <section
