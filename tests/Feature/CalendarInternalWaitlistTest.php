@@ -1238,13 +1238,16 @@ final class CalendarInternalWaitlistTest extends TestCase
             DB::connection($raceName)->statement("SET lock_timeout = '150ms'");
             DB::setDefaultConnection($raceName);
             try {
+                $this->withoutExceptionHandling();
                 try {
-                    $response = $this->office($fixture['actor']['session_id'])
+                    $this->office($fixture['actor']['session_id'])
                         ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
                         ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
-                    $this->assertSame(500, $response->status(), 'The competing request must be blocked by the row lock until the expiry transaction commits.');
+                    $this->fail('Acceptance must block on the expiry row lock.');
                 } catch (QueryException $exception) {
                     $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
+                } finally {
+                    $this->withExceptionHandling();
                 }
             } finally {
                 DB::setDefaultConnection($primaryName);
