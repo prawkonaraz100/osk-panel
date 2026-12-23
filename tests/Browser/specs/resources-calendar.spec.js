@@ -4891,7 +4891,7 @@ test('weekly dispatch empty resource cells open a prefilled explicit lesson form
   await expect(instructorDialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
   await expect(instructorDialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-14')
   await expect(instructorDialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
-  await expect(instructorDialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue('')
+  await expect(instructorDialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await instructorDialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(instructorDialog).toHaveCount(0)
 
@@ -4902,7 +4902,7 @@ test('weekly dispatch empty resource cells open a prefilled explicit lesson form
   await expect(vehicleDialog).toBeVisible()
   await expect(vehicleDialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
   await expect(vehicleDialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-14')
-  await expect(vehicleDialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue('')
+  await expect(vehicleDialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
   await expect(vehicleDialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await vehicleDialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(vehicleDialog).toHaveCount(0)
@@ -4945,6 +4945,44 @@ test('weekly dispatch offers quick-create in partially occupied instructor and v
   await expect(vehicleDialog).toHaveCount(0)
   expect(writes).toEqual([])
 })
+
+test('weekly dispatch quick-create finds a common slot when instructor and vehicle are occupied at different times', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-paired-resource-availability', true, '2026-09-14T08:00:00+02:00')
+  const otherInstructor = await createInstructor(page, fixture.location, 'weekly-paired-other-instructor')
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Instruktor zajęty o ósmej',
+    starts_at: '2026-09-14T06:00:00Z',
+    ends_at: '2026-09-14T07:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.other.courseId,
+    name: 'Pojazd zajęty o dziewiątej',
+    starts_at: '2026-09-14T07:00:00Z',
+    ends_at: '2026-09-14T08:00:00Z',
+    instructor_id: otherInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const instructorCell = board.locator('[data-testid="weekly-dispatch-instructor-quick-create"][data-resource-id="' + fixture.instructor.id + '"][data-date="2026-09-14"]')
+  await expect(instructorCell).toContainText('10:00')
+  await instructorCell.click()
+  const dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
 
 test('daily dispatch resource lanes quick-create lessons with the first free OSK-local time without saving', async ({ page }) => {
   const fixture = await calendarFixture(page, 'daily-dispatch-quick-create')
