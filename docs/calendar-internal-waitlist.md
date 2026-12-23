@@ -28,3 +28,10 @@ W szczegółach przyszłej, odwołanej jazdy biuro może sprawdzić kandydatów 
 Wybór kandydata nie zapisuje oferty, rezerwacji ani nowej jazdy i nie zmienia kolejki. Otwiera istniejący formularz tworzenia jazdy z kursantem, kursem, czasem, instruktorem, pojazdem i lokalizacją z odwołanej jazdy. Biuro musi sprawdzić podgląd konfliktów i ręcznie zapisać jazdę. Istniejące uprawnienie training_sessions.create, preflight i transakcyjne kontrole zasobów pozostają źródłem prawdy; nie dodano grantów ani automatycznego przypisania. Brak kandydatów jest jawnie komunikowany. Ponieważ projekcja jest tylko odczytem, zmiany grafiku między wyświetleniem kandydatów a zapisem są rozstrzygane przez istniejący preflight i zapis jazdy.
 
 Przepływ nie wysyła SMS, e-mail ani powiadomień push i nie integruje płatnych dostawców.
+
+
+## Retencja i legal hold
+
+Dowód zgody jest przechowywany w osobnej tabeli `calendar_waitlist_consent_evidence`, niezależnie od danych kontaktowych wpisu. Po zakończeniu wpisu i zakończeniu wszystkich aktywnych kursów kursanta powiązanych z wpisem, po 30 dniach uprzywilejowany executor anonimizuje `student_id` i swobodną notatkę, zachowując wpis FIFO/lifecycle i historię audytową. Dowód zgody jest redagowany osobno po 36 miesiącach od `event_at`; ta operacja nie przywraca ani nie usuwa stanu kontaktu. Obie klasy są wyłączone z automatycznego harmonogramu i wymagają jawnego, uprzywilejowanego uruchomienia executora.
+
+Legal hold można jawnie nałożyć z uzasadnieniem i zdjąć przez endpointy `POST/DELETE /api/v1/calendar/waitlist/{entryId}/retention-hold`. Każda zmiana zapisuje aktora będącego członkiem tej samej organizacji i zdarzenie w append-only `calendar_waitlist_events`. Hold blokuje obie klasy retencji. Redakcja dowodu zgody jest jednokierunkowa i chroniona triggerem; wpis waitlisty oraz historia nie są fizycznie usuwane.
