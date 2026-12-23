@@ -1187,6 +1187,7 @@ changed_scope:
     domain_data: calendar_waitlist_entries + calendar_waitlist_consent_evidence + calendar_waitlist_events + course_enrollments + data_retention_execution_runs
     api_use_case: calendar.waitlist.retention_hold.place + calendar.waitlist.retention_hold.release (POST and DELETE /api/v1/calendar/waitlist/{entryId}/retention-hold); privileged retention:run for calendar_waitlist_contact, calendar_waitlist_consent_evidence and calendar_waitlist_audit_evidence
     permission: existing calendar.manage.organization + students.view for hold changes; privileged retention executor remains disabled by default and is not exposed as an HTTP endpoint
+    ui: no new interactive UI surface; the waitlist API projection exposes the legal-hold flag, hold changes use the audited organization-scoped API, and retention execution remains CLI-only
     authority: consent evidence is physically separate from student reference/note; waitlist entries and audit events are never physically deleted; contact, consent and audit evidence have separate 30-day/36-month clocks with one-way redaction; no automatic retention schedule
     acceptance_test: CalendarInternalWaitlistTest covers 30-day boundary, active course relationship, contact/evidence separation, 36-month boundary, legal hold place/release audit, idempotency, and concurrent expiry/acceptance; RetentionExecutorContractTest and PrivacyRetentionPolicyTest cover class allowlist and clocks
     status: IN_PROGRESS
