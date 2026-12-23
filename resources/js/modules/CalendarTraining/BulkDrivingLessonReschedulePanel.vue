@@ -342,6 +342,29 @@ async function save(): Promise<void> {
         </button>
       </header>
 
+      <div class="bulk-reschedule-shift">
+        <label>
+          Przesuń o liczbę dni
+          <input
+            ref="shiftDaysInput"
+            v-model.number="shiftDays"
+            type="number"
+            min="1"
+            max="14"
+            step="1"
+            :disabled="busy || previewBusy"
+          >
+        </label>
+        <button
+          class="button ghost"
+          type="button"
+          data-testid="bulk-reschedule-apply-shift"
+          :disabled="busy || previewBusy || selectedLessons.length < 2 || shiftDays < 1 || shiftDays > 14 || !Number.isInteger(shiftDays)"
+          @click="applyShiftToSelected"
+        >
+          Zastosuj do zaznaczonych
+        </button>
+      </div>
       <div class="bulk-reschedule-controls">
         <label>
           Zastępczy instruktor (opcjonalnie)
@@ -404,29 +427,6 @@ async function save(): Promise<void> {
         czas trwania pozostaje niezmieniony. Wspólny zasób zastępczy jest opcjonalny.
         Podgląd nie rezerwuje terminu, a zapis serwera ponownie sprawdza całą paczkę.
       </p>
-      <div class="bulk-reschedule-shift">
-        <label>
-          Przesuń o liczbę dni
-          <input
-            ref="shiftDaysInput"
-            v-model.number="shiftDays"
-            type="number"
-            min="1"
-            max="14"
-            step="1"
-            :disabled="busy || previewBusy"
-          >
-        </label>
-        <button
-          class="button ghost"
-          type="button"
-          data-testid="bulk-reschedule-apply-shift"
-          :disabled="busy || previewBusy || selectedLessons.length < 2 || shiftDays < 1 || shiftDays > 14 || !Number.isInteger(shiftDays)"
-          @click="applyShiftToSelected"
-        >
-          Zastosuj do zaznaczonych
-        </button>
-      </div>
       <label class="bulk-reschedule-search">
         Szukaj jazdy
         <input
