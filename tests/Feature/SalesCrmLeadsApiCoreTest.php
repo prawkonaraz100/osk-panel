@@ -908,11 +908,11 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
         $service = app(SalesLeadService::class);
         $tasks = [];
-        foreach (['Pierwszy', 'Drugi', 'Trzeci'] as $name) {
+        foreach ([['Pierwszy', '+48 500 111 201'], ['Drugi', '+48 500 111 202'], ['Trzeci', '+48 500 111 203']] as [$name, $phone]) {
             $lead = $service->create($actor['session_id'], [
                 'first_name' => $name,
                 'last_name' => 'Kontakt',
-                'phone' => '+48 500 111 222',
+                'phone' => $phone,
             ], (string) Str::uuid7());
             $tasks[] = $service->createTask($actor['session_id'], $lead['id'], [
                 'title' => 'Kontakt '.$name,
