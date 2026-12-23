@@ -420,7 +420,7 @@ onMounted(async () => {
           <input v-model="criteriaCreatedTo" type="date">
         </label>
       </div>
-      <button type="button" class="button primary" :disabled="busy || !newSegmentName.trim()" @click="createDynamic">
+      <button type="button" class="button primary" :disabled="busy || !newSegmentName.trim()" @click="createDynamicSegment">
         Zapisz kryteria
       </button>
     </div>
