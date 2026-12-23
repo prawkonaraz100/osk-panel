@@ -291,8 +291,8 @@ changed_scope:
     api_use_case: learner.booking_request.list/submit/withdraw + learner.booking_request.office_queue(status, counts, history)/approve/reject
     permission: dedicated learner session for learner-owned course requests; learner_booking_requests.review requires explicit organization scope grant and is excluded from automatic role-template grants
     ui: LearnerBookingWorkspace.vue and LearnerBookingRequestPanel.vue provide request states and office status filters, status counts, decision history and explicit approval confirmation
-    acceptance_test: LearnerBookingScopeCoreTest default-deny and tenant/session scope, learner withdrawal, office rejection with required reason, immutable terminal history, idempotency and concurrent approval/resource conflict coverage; learner-booking.spec.js covers learner request/withdrawal, office approval/rejection, status counts/filter, decision reason, immutable event history and learner receipts
-    status: IN_PROGRESS
+    acceptance_test: LearnerBookingScopeCoreTest default-deny and tenant/session scope, stale publication/version rejection, learner withdrawal, office rejection with required reason, immutable terminal history, idempotency and concurrent approval/resource conflict coverage; learner-booking.spec.js covers learner request/withdrawal, office approval/rejection, status counts/filter, decision reason, immutable event history, learner receipts, stale-version feedback retained after refresh, 320px reflow and keyboard submission with visible focus
+    status: IMPLEMENTED
 
   - evidence: docs/244-learner-booking-office-approval.md
     requirement: large calendar collections are grouped once by date and instructor-day; driving lesson metadata is batch-loaded and document expiry ranges are filtered in PostgreSQL while preserving active-organization IANA all-day overlap and tenant visibility; large-set benchmark runs in frontend CI

@@ -294,6 +294,7 @@ async function submitInstantBooking(): Promise<void> {
 async function submitBookingRequest(): Promise<void> {
   const operation = pendingRequest.value
   if (!operation || booking.value) return
+  let operationError = ''
   booking.value = true
   blocked.value = true
   error.value = ''
@@ -308,14 +309,17 @@ async function submitBookingRequest(): Promise<void> {
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
       pendingRequest.value = null
-      error.value = describeError(caught)
+      operationError = describeError(caught)
     } else {
-      error.value = 'Nie potwierdzono wysłania wniosku. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+      operationError = 'Nie potwierdzono wysłania wniosku. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
     }
   } finally {
     booking.value = false
   }
-  if (!pendingRequest.value) await loadSchedule()
+  if (!pendingRequest.value) {
+    await loadSchedule()
+    if (operationError) error.value = operationError
+  }
 }
 onMounted(() => {
   if (enabled && 'serviceWorker' in navigator) {
@@ -563,7 +567,8 @@ onMounted(() => {
 .learner-workspace h1 { font-size: 28px; margin: 8px 0; }
 .learner-workspace h2 { font-size: 20px; margin: 0 0 12px; }
 .learner-workspace section { padding: 16px; border: 1px solid #dfe3e8; background: white; margin-bottom: 16px; border-radius: 6px; }
-.learner-workspace label { display: grid; gap: 6px; }
+.learner-workspace label { display: grid; min-width: 0; gap: 6px; }
+.learner-workspace select { width: 100%; min-width: 0; box-sizing: border-box; }
 .learner-workspace select, .learner-workspace button { min-height: 44px; padding: 10px; max-width: 100%; border: 1px solid #aeb8c2; background: white; border-radius: 4px; color: inherit; }
 .learner-workspace button { cursor: pointer; margin-top: 8px; }
 .learner-workspace button.primary { background: #efc54f; border-color: #efc54f; font-weight: 600; }
