@@ -392,6 +392,7 @@ final class SalesLeadController
 
     public function bulkCompleteTasks(Request $request): JsonResponse
     {
+        /** @var array{tasks:list<array{id:string,expected_version:int}>} $input */
         $input = $this->validated($request, [
             'tasks' => ['required', 'array', 'min:2', 'max:20'],
             'tasks.*' => ['required', 'array:id,expected_version'],
