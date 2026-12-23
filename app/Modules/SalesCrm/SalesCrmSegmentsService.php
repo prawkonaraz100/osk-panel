@@ -131,7 +131,7 @@ final class SalesCrmSegmentsService
                 $organizationId, $actor['id'], $actor['user_id'],
                 'sales_segment.created', 'sales_crm_segment', $id, $requestId,
                 ['state' => 'absent'],
-                ['state' => 'active', 'fields' => ['name' => $name, 'segment_type' => 'dynamic', 'criteria_hash' => hash('sha256', json_encode($criteria, JSON_THROW_ON_ERROR)), 'criteria_fields' => implode(',', array_keys($criteria))]],
+                ['state' => 'active', 'fields' => ['name' => $name, 'segment_type' => 'dynamic', 'criteria_hash' => substr(hash('sha256', json_encode($criteria, JSON_THROW_ON_ERROR)), 0, 32), 'criteria_fields' => implode(',', array_keys($criteria))]],
             );
 
             return $this->presentSegment(DB::table('sales_crm_segments')->where('organization_id', $organizationId)->where('id', $id)->firstOrFail());
@@ -209,7 +209,7 @@ final class SalesCrmSegmentsService
                 $organizationId, $actor['id'], $actor['user_id'],
                 'sales_segment.snapshot_created', 'sales_crm_segment', $id, $requestId,
                 ['state' => 'absent'],
-                ['state' => 'active', 'fields' => ['source_segment_id' => (string) $source->id, 'member_count' => count($leadIds), 'lead_ids_hash' => hash('sha256', implode(',', $leadIds))]],
+                ['state' => 'active', 'fields' => ['source_segment_id' => (string) $source->id, 'member_count' => count($leadIds), 'lead_ids_hash' => substr(hash('sha256', implode(',', $leadIds)), 0, 32)]],
             );
 
             return $this->presentSegment(DB::table('sales_crm_segments')->where('organization_id', $organizationId)->where('id', $id)->firstOrFail());
@@ -547,7 +547,7 @@ final class SalesCrmSegmentsService
                     'action' => $action,
                     'lead_ids_hash' => hash('sha256', implode(',', $leadIds)),
                     'count' => $confirmedCount,
-                    'payload_hash' => hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR)),
+                    'payload_hash' => substr(hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR)), 0, 32),
                 ]],
             );
 
