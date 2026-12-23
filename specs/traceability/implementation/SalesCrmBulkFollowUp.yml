@@ -1,81 +1,13 @@
-meta:
-  project: osk-panel
-  area: sales_crm
-  requirement: A30_bulk_follow_up_task_planning
-  status: IMPLEMENTED_PENDING_CI
-
-requirement:
-  summary: >-
-    Authorized office operators can create the same manual follow-up task for
-    up to 50 explicitly selected leads on the currently loaded page. Each lead
-    receives an independent idempotent command; ineligible or concurrently
-    closed leads are rejected without preventing other selected leads.
-  evidence:
-    - docs/a30-sales-crm-bulk-follow-up-acceptance.md
-    - docs/394-sales-crm-bulk-follow-up-task-planning.md
-    - resources/js/modules/SalesCrm/SalesCrmWorkspace.vue
-    - app/Modules/SalesCrm/SalesLeadService.php
-    - tests/Browser/specs/sales-crm.spec.js
-    - tests/Feature/SalesCrmLeadsApiCoreTest.php
-  domain_data:
-    - existing sales_leads
-    - existing sales_lead_tasks
-    - existing audit_logs
-    - existing domain_events
-    - existing outbox_messages
-    - existing idempotency_records
-  api_use_case:
-    - POST /api/v1/sales/leads/{leadId}/tasks per selected lead
-    - GET /api/v1/sales/leads/{leadId}/tasks for verification
-  permission:
-    all_of:
-      - sales_lead_tasks.view
-      - sales_lead_tasks.manage
-    default_deny: true
-    scope: organization
-    no_new_permission: true
-    no_auto_grant: true
-    sales_leads.assign_not_required: true
-    backend_rechecks_each_command: true
-  selection:
-    source: currently_loaded_successful_page
-    maximum: 50
-    hidden_or_other_pages_included: false
-    clear_on:
-      - successful_list_refresh
-      - filter_or_page_change
-      - operation_completion
-  qualification:
-    allowed_statuses: [new, contacted, qualified, offer_sent]
-    rejected_statuses: [lost, withdrawn, enrolled]
-    backend_authoritative: true
-  execution:
-    one_command_per_lead: true
-    idempotency_key: unique_per_lead
-    continue_after_individual_failure: true
-    automatic_retry: false
-    operator_confirmation: exact_selected_count_and_payload
-    result: succeeded_count_and_failed_lead_names
-  audit:
-    each_success_uses_existing_task_audit_lifecycle_domain_event_and_outbox: true
-    each_success_is_idempotent: true
-  safety:
-    - no bulk messaging
-    - no SMS email or push
-    - no automatic reminders
-    - no external providers
-    - no lead status or owner changes
-    - no student conversion or course mutation
-    - no production or demo activation
-    - no PKK/PWPW changes
-  acceptance_tests:
-    - tests/Browser/specs/sales-crm.spec.js::sales CRM bulk follow-up planning creates one audited task per selected open lead only
-    - tests/Browser/specs/sales-crm.spec.js::sales CRM bulk follow-up continues after one selected lead becomes ineligible
-    - tests/Feature/SalesCrmLeadsApiCoreTest.php::test_sales_http_operations_and_replays_require_current_grants_scopes_and_active_membership
-    - tests/Feature/SalesCrmLeadsApiCoreTest.php::test_lead_and_task_assignment_reject_revoked_memberships_without_writes
-  ci:
-    implementation_ci_and_api_contract_gate_same_final_sha_required: true
-  release_state:
-    crm: NIE_WYDAWAĆ
-    A17: OPEN
-    A21: BLOCKED_EXTERNAL_EVIDENCE
+module: SalesCrm
+core_traceability_modules:
+  - sales_crm
+changed_scope:
+  - evidence: docs/a30-sales-crm-bulk-follow-up-acceptance.md + docs/394-sales-crm-bulk-follow-up-task-planning.md + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + app/Modules/SalesCrm/SalesLeadService.php + specs/security/permissions.yml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: authorized office operators can create the same manual follow-up task for up to 50 explicitly selected leads on the currently loaded page; each lead receives an independent idempotent command, and a lead concurrently moved to an ineligible lifecycle state is rejected without preventing eligible records from succeeding
+    domain_data: existing tenant-scoped sales_leads and sales_lead_tasks with existing audit_logs, domain_events, outbox_messages and idempotency_records; no new persistence
+    api_use_case: existing POST /api/v1/sales/leads/{leadId}/tasks per lead and GET /api/v1/sales/leads/{leadId}/tasks for verification; no new API operation
+    permission: existing sales_lead_tasks.view + sales_lead_tasks.manage, organization scope, both default-deny and rechecked for every command; no new permission, role, role-template grant or automatic grant; sales_leads.assign is not required
+    ui: SalesCrmWorkspace uses current-page selection, exact operator confirmation, task title, OSK-local due time and one active assignee; reports successful count and failed lead names; selection clears after completion; no automatic retry
+    safety: only leads in new/contacted/qualified/offer_sent can receive a task; backend remains authoritative for current status, tenant and active assignee; no owner/status/conversion changes, no bulk messaging, reminders, SMS/email/push, paid providers, payments, production/demo activation or PKK/PWPW changes
+    acceptance_test: PostgreSQL/API existing tests verify default-deny, current grants/scopes, tenant isolation, active membership, idempotency and atomic audit/outbox/lifecycle for each task command; Chromium existing positive flow verifies per-lead unique keys and untouched unselected lead; A30 Chromium race test changes one selected lead to lost before submission and verifies exactly two 201 successes, one 422 rejection, no retry and no task for the closed lead
+    status: IMPLEMENTED
