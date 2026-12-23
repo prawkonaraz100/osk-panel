@@ -12,6 +12,7 @@ use App\Support\Privacy\RetentionExecutor;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -540,10 +541,12 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->update(['offer_expires_at' => now()->subSecond()]);
 
         $expiry = app(CalendarWaitlistOfferExpiryService::class);
-        $first = $expiry->expire(100);
+        $this->assertSame(0, Artisan::call('calendar:waitlist:expire', ['--limit' => 100]));
+        $commandOutput = Artisan::output();
         $second = $expiry->expire(100);
 
-        $this->assertSame(1, $first['ordinary_expired']);
+        $this->assertStringContainsString('WAITLIST_ORDINARY_EXPIRED=1', $commandOutput);
+        $this->assertStringContainsString('WAITLIST_PROCESSED=1', $commandOutput);
         $this->assertSame(0, $second['processed']);
         $this->assertDatabaseHas('calendar_waitlist_entries', [
             'id' => $entry['id'], 'status' => 'waiting', 'position' => $entry['position'],
