@@ -960,6 +960,7 @@ final class CalendarWaitlistController
         }
     }
 
+    /** @param object{preferred_instructor_id:?string,preferred_vehicle_id:?string} $entry */
     private function applyEntryPreferences(Builder $query, object $entry): Builder
     {
         if ($entry->preferred_instructor_id !== null) {
