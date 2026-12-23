@@ -880,7 +880,7 @@ final class CalendarWaitlistController
                 ->where('id', $entryId)->first();
             $this->event($membership, $entryId, 'rejected', $before, $after, $request);
 
-            return response()->json($after);
+            return response()->json($this->entryWithConsentEvidence($membership['organization_id'], $entryId));
         });
     }
 
@@ -904,7 +904,7 @@ final class CalendarWaitlistController
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
             $this->event($membership, $entryId, 'cancelled', $before, $after, $request);
 
-            return response()->json($after);
+            return response()->json($this->entryWithConsentEvidence($membership['organization_id'], $entryId));
         });
     }
 
