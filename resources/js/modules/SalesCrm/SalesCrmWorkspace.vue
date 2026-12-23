@@ -83,6 +83,46 @@ const failedSelection = ref<LeadSelection | null>(null)
 const failedSelectionFailure = ref<SalesCrmReadFailure | null>(null)
 type CsvImportRow = { line: number; payload: { first_name: string; last_name: string; phone: string | null; email: string | null; preferred_contact_channel: string | null; source_code: string | null }; duplicateNames: string[]; create: boolean; state: 'ready' | 'duplicate' | 'invalid' | 'imported' | 'failed'; error: string; idempotencyKey: string }
 const importOpen = ref(false), importRows = ref<CsvImportRow[]>([])
+const importDialog = ref<HTMLElement | null>(null)
+const importTrigger = ref<HTMLButtonElement | null>(null)
+watch(importOpen, async (open) => {
+  await nextTick()
+  if (open) {
+    importDialog.value?.querySelector<HTMLInputElement>('input[type="file"]')?.focus()
+  } else {
+    importTrigger.value?.focus()
+  }
+})
+function handleImportDialogKeydown(event: KeyboardEvent): void {
+  if (!importOpen.value) return
+  if (event.key === 'Escape') {
+    if (importLoading.value || importCommitting.value) return
+    event.preventDefault()
+    importOpen.value = false
+    return
+  }
+  if (event.key !== 'Tab') return
+  const dialog = importDialog.value
+  if (!dialog) return
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+    'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+  )).filter(element => element.getClientRects().length > 0 && element.getAttribute('aria-hidden') !== 'true')
+  if (focusable.length === 0) {
+    event.preventDefault()
+    dialog.focus()
+    return
+  }
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || !dialog.contains(active))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+    event.preventDefault()
+    first.focus()
+  }
+}
 const importFileName = ref(''), importLoading = ref(false), importCommitting = ref(false)
 const importError = ref(''), importSummary = ref(''), importPreflightFailed = ref(false)
 const importReadyCount = computed(() => importPreflightFailed.value ? 0 : importRows.value.filter(row => row.create && ['ready', 'duplicate', 'failed'].includes(row.state)).length)
@@ -1271,6 +1311,7 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
         </button>
         <button
           v-if="can('sales_leads.view') && can('sales_leads.create')"
+          ref="importTrigger"
           type="button"
           class="button secondary"
           :disabled="busy"
@@ -1285,12 +1326,15 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
       />
       <section
         v-if="importOpen"
+        ref="importDialog"
         class="sales-card"
         role="dialog"
         aria-modal="true"
-        aria-label="Import leadów z CSV"
+        aria-labelledby="sales-crm-import-title"
+        tabindex="-1"
+        @keydown="handleImportDialogKeydown"
       >
-        <h2>
+        <h2 id="sales-crm-import-title">
           Import leadów z CSV
         </h2>
         <p>
