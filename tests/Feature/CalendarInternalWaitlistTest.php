@@ -761,7 +761,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$offer2['id'].'/reject')
             ->assertOk()->assertJsonPath('status', 'rejected');
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer2['id'], 'status' => 'rejected']);
-        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'cancelled']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'rejected']);
     }
 
     public function test_cancelled_lesson_offer_is_tenant_scoped_and_acceptance_is_default_deny(): void
