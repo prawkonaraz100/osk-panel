@@ -11,7 +11,7 @@ return new class extends Migration
     {
         ControlledMigrationContext::assertActive('validate', 'S5CAL-WAITLIST');
 
-        foreach (['calendar_waitlist_entries', 'calendar_waitlist_events', 'calendar_waitlist_settings', 'calendar_waitlist_consent_evidence'] as $table) {
+        foreach (['calendar_waitlist_entries', 'calendar_waitlist_events', 'calendar_waitlist_settings', 'calendar_waitlist_consent_evidence', 'calendar_cancelled_lesson_offers'] as $table) {
             if (! Schema::hasTable($table)) {
                 throw new LogicException("Calendar waitlist validation failed: {$table} is absent.");
             }
@@ -26,7 +26,8 @@ return new class extends Migration
             || ! Schema::hasColumns('calendar_waitlist_consent_evidence', [
                 'evidence_type', 'evidence_reference', 'text_version', 'event_at',
                 'captured_by_membership_id', 'redacted_at',
-            ]) || ! Schema::hasColumns('calendar_waitlist_settings', ['offer_ttl_minutes', 'updated_by_membership_id'])) {
+            ]) || ! Schema::hasColumns('calendar_cancelled_lesson_offers', ['student_id', 'course_enrollment_id'])
+            || ! Schema::hasColumns('calendar_waitlist_settings', ['offer_ttl_minutes', 'updated_by_membership_id'])) {
             throw new LogicException('Calendar waitlist consent evidence, retention and offer TTL schema is incomplete.');
         }
         $ttlConstraint = DB::table('pg_constraint')->where('conname', 'calendar_waitlist_settings_ttl_check')->where('convalidated', true)->exists();
@@ -83,6 +84,7 @@ return new class extends Migration
                  OR (t.relname = 'calendar_waitlist_settings' AND tr.tgname = 'calendar_waitlist_settings_tenant_guard')
                  OR (t.relname = 'calendar_waitlist_consent_evidence' AND tr.tgname = 'calendar_waitlist_consent_evidence_tenant_guard')
                  OR (t.relname = 'calendar_waitlist_consent_evidence' AND tr.tgname = 'calendar_waitlist_consent_evidence_redaction_guard')
+                 OR (t.relname = 'calendar_cancelled_lesson_offers' AND tr.tgname IN ('calendar_cancelled_lesson_offers_tenant_guard', 'calendar_cancelled_lesson_offers_transition_guard'))
                )",
         );
         $names = array_map(static fn (object $row): string => (string) $row->tgname, $triggers);
@@ -95,6 +97,8 @@ return new class extends Migration
             'calendar_waitlist_settings_tenant_guard',
             'calendar_waitlist_consent_evidence_tenant_guard',
             'calendar_waitlist_consent_evidence_redaction_guard',
+            'calendar_cancelled_lesson_offers_tenant_guard',
+            'calendar_cancelled_lesson_offers_transition_guard',
         ]) {
             throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed and enabled in the active schema.');
         }
