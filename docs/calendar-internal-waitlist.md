@@ -4,13 +4,13 @@ The waitlist is an internal office workflow. It is not a learner-facing booking 
 
 ## Data contract
 
-- `calendar_waitlist_entries` stores tenant-scoped requests, FIFO position, time/instructor/vehicle preferences, immutable candidate-consent evidence, lifecycle status and an optional proposed availability slot.
-- `calendar_waitlist_events` stores append-only before/after snapshots with actor membership and request correlation.
+- `calendar_waitlist_entries` stores tenant-scoped requests, FIFO position, time/instructor/vehicle preferences, separately stored candidate-consent evidence (one-way redaction after 36 months), lifecycle status and an optional proposed availability slot.
+- `calendar_waitlist_events` stores append-only before/after snapshots with membership/system actor and request correlation; only 36-month one-way evidence redaction is allowed.
 - Consent evidence type, immutable evidence reference, consent text version, timestamp and capturing membership are mandatory before an entry is inserted; the transaction rolls back without evidence.
 - Office-created offers use an organization TTL (default 120 minutes, configurable from 15 to 1440 minutes). Expiry returns the entry to `waiting` without changing its FIFO position.
 - Instructor and vehicle preferences are tenant/category validated and applied to suggestions and offers.
-- Manual priority changes require a reason and are retained in the append-only event history.
-- Entries are cancelled, never physically deleted. Event rows cannot be updated or deleted.
+- Manual priority changes require a reason and are retained in the audit history; event snapshots are redacted after 36 months.
+- Entries and event rows are never physically deleted. Event rows otherwise remain immutable; after 36 months the privileged executor may perform only one-way redaction of actor and before/after snapshots.
 - A proposed slot is a manually created offer only. A separate, explicit office confirmation must revalidate slot version and resource/course eligibility before any booking is created.
 - No SMS, email, push or paid provider is part of this feature. User-visible notices are internal panel notifications only.
 
@@ -34,7 +34,7 @@ Przepływ nie wysyła SMS, e-mail ani powiadomień push i nie integruje płatnyc
 
 Dowód zgody jest przechowywany w osobnej tabeli `calendar_waitlist_consent_evidence`, niezależnie od danych kontaktowych wpisu. Po zakończeniu wpisu i zakończeniu wszystkich aktywnych kursów kursanta powiązanych z wpisem, po 30 dniach uprzywilejowany executor anonimizuje `student_id`, swobodną notatkę oraz identyfikatory kursanta/kursu w powiązanych ofertach odwołanych jazd, zachowując wpis FIFO/lifecycle i historię audytową. Dowód zgody jest redagowany osobno po 36 miesiącach od `event_at`; ta operacja nie przywraca ani nie usuwa stanu kontaktu. Dowody audytowe są przechowywane oddzielnie w `calendar_waitlist_events`; po 36 miesiącach aktor i migawki zdarzenia są jednokierunkowo anonimizowane, bez fizycznego usuwania zdarzenia. Wszystkie trzy klasy są wyłączone z automatycznego harmonogramu i wymagają jawnego, uprzywilejowanego uruchomienia executora.
 
-Legal hold można jawnie nałożyć z uzasadnieniem i zdjąć przez endpointy `POST/DELETE /api/v1/calendar/waitlist/{entryId}/retention-hold`. Każda zmiana zapisuje aktora będącego członkiem tej samej organizacji i zdarzenie w `calendar_waitlist_events` (bez fizycznego usuwania; po 36 miesiącach wyłącznie jednokierunkowa redakcja). Hold blokuje obie klasy retencji. Redakcja dowodu zgody jest jednokierunkowa i chroniona triggerem; wpis waitlisty oraz historia nie są fizycznie usuwane.
+Legal hold można jawnie nałożyć z uzasadnieniem i zdjąć przez endpointy `POST/DELETE /api/v1/calendar/waitlist/{entryId}/retention-hold`. Każda zmiana zapisuje aktora będącego członkiem tej samej organizacji i zdarzenie w `calendar_waitlist_events` (bez fizycznego usuwania; po 36 miesiącach wyłącznie jednokierunkowa redakcja). Hold blokuje obie klasy retencji. Redakcja dowodu zgody i migawek audytowych jest jednokierunkowa i chroniona triggerami; wpis waitlisty oraz historia nie są fizycznie usuwane.
 
 
 Uwaga zakresu relacji: bieżący model waitlisty ma wyłącznie powiązanie `student_id`; nie ma `lead_id`. Dlatego aktywność relacji jest liczona dla wszystkich `course_enrollments` tego kursanta, a nie dla nieistniejącego bezpośredniego powiązania CRM lead. Jeżeli model otrzyma w przyszłości `lead_id`, jego aktywna relacja musi zostać dodana do kotwicy retencji przed użyciem tej relacji przez waitlistę.
