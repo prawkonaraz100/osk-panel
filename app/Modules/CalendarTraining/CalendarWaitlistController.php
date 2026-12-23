@@ -1111,6 +1111,31 @@ final class CalendarWaitlistController
     }
 
     /** @return array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} */
+    public function placeRetentionLegalHold(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $input = $this->validate($request, [
+            'reason' => ['required', 'string', 'min:3', 'max:1000'],
+        ]);
+
+        app(CalendarWaitlistRetentionService::class)->setLegalHold(
+            $membership['organization_id'], $entryId, $membership['id'], true, $input['reason'],
+        );
+
+        return response()->json(['entry_id' => $entryId, 'legal_hold' => true]);
+    }
+
+    public function releaseRetentionLegalHold(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+
+        app(CalendarWaitlistRetentionService::class)->setLegalHold(
+            $membership['organization_id'], $entryId, $membership['id'], false,
+        );
+
+        return response()->json(['entry_id' => $entryId, 'legal_hold' => false]);
+    }
+
     private function membership(Request $request): array
     {
         $session = $request->session()->get('auth_session_id');
