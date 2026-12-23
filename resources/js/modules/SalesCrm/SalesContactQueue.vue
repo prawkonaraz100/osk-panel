@@ -294,6 +294,14 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
       >
         {{ bulkNotice }}
       </p>
+      <p v-if="!result.data.length">
+        Brak kontaktów w tym zakresie.
+      </p>
+      <ol v-else>
+        <li
+          v-for="item in result.data"
+          :key="item.task_id ?? item.lead_id"
+        >
           <label
             v-if="canManageTasks && item.task_id && item.task_version !== null"
             class="task-select"
