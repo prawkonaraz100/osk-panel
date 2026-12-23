@@ -103,9 +103,12 @@ return new class extends Migration
                AND conname = 'calendar_waitlist_events_actor_check'",
         );
         $eventActorDefinition = strtolower((string) ($eventActorCheck->definition ?? ''));
-        if (! str_contains($eventActorDefinition, "actor_kind = 'redacted'")
-            || ! str_contains($eventActorDefinition, 'redacted_at is not null')
-            || ! str_contains($eventActorDefinition, "actor_kind = 'system'")) {
+        if (! str_contains($eventActorDefinition, 'actor_kind')
+            || ! str_contains($eventActorDefinition, "'organization_membership'")
+            || ! str_contains($eventActorDefinition, "'system'")
+            || ! str_contains($eventActorDefinition, "'redacted'")
+            || ! str_contains($eventActorDefinition, 'redacted_at')
+            || ! str_contains($eventActorDefinition, 'is not null')) {
             throw new LogicException('Waitlist audit actor constraint must support only membership, explicit system and one-way redacted actors.');
         }
 
