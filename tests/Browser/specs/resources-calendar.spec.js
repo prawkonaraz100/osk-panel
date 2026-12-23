@@ -304,7 +304,8 @@ async function dragLessonToTarget(source, targetDay) {
     const safePoint = candidates.find(candidate => {
       const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
       if (!hit || (hit !== element && !element.contains(hit))) return false
-      return !hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+      const interactiveTarget = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+      return !interactiveTarget || interactiveTarget === element
     })
     if (!safePoint) throw new Error('Nie można znaleźć nieinteraktywnej powierzchni upuszczenia wewnątrz pasa zasobu.')
     return safePoint
