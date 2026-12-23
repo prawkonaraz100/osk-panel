@@ -112,6 +112,10 @@ final class SalesCrmSegmentsApiTest extends TestCase
             ->assertOk()->assertJsonPath('count', 2)->assertJsonPath('atomic', true)->json();
         $replay = $this->withSession($session)->postJson('/api/v1/sales/segments/'.$snapshot['id'].'/bulk-actions/execute', $executePayload, $executeHeaders)
             ->assertOk()->json();
+        $this->assertSame([
+            'batch_id', 'segment_id', 'action', 'count', 'results', 'executed_at', 'atomic',
+        ], array_keys($result));
+        $this->assertSame(array_keys($result), array_keys($replay));
         $this->assertSame($result, $replay);
         $this->assertSame(2, DB::table('sales_lead_tag_assignments')->where('organization_id', $actor['organization_id'])->whereNull('removed_at')->count());
         $this->assertSame(2, DB::table('sales_crm_segment_action_batches')->where('organization_id', $actor['organization_id'])->count());
