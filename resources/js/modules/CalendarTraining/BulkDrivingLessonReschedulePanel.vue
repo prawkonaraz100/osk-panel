@@ -306,60 +306,6 @@ async function save(): Promise<void> {
   }
 }
 
-async function save(): Promise<void> {
-  if (busy.value || selectedLessons.value.length < 2 || selectedLessons.value.length > 20) return
-  const confirmation = `Przesunąć ${selectedLessons.value.length} jazdy o ${shiftDays.value} dni? Wszystkie pozycje zostaną sprawdzone i zapisane razem; przy konflikcie żadna nie zostanie zmieniona.`
-  if (!window.confirm(confirmation)) return
-  busy.value = true
-  error.value = ''
-  notice.value = ''
-
-  try {
-    const updates = selectedLessons.value.map((lesson) => {
-      const startsAtLocal = shiftedLocalMinute(lesson.starts_at, shiftDays.value)
-      const endsAtLocal = shiftedLocalMinute(lesson.ends_at, shiftDays.value)
-      const startsAt = zonedInstant(startsAtLocal, props.organizationTimezone)
-      const endsAt = zonedInstant(endsAtLocal, props.organizationTimezone)
-      if (!startsAt || !endsAt) {
-        throw new Error('Przesunięcie trafia w nieistniejącą lub powtórzoną godzinę lokalną. Zmień liczbę dni albo przeplanuj tę jazdę osobno.')
-      }
-      const originalDuration = new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime()
-      if (new Date(endsAt).getTime() - new Date(startsAt).getTime() !== originalDuration) {
-        throw new Error('Przesunięcie zmieniłoby rzeczywisty czas trwania jazdy na granicy zmiany czasu. Przeplanuj tę jazdę osobno.')
-      }
-      if (!lesson.instructor_id && !replacementInstructor.value) {
-        throw new Error('Każda zaznaczona jazda musi mieć przypisanego instruktora.')
-      }
-      return {
-        training_session_id: lesson.source_id,
-        version: lesson.version,
-        starts_at: startsAt,
-        ends_at: endsAt,
-        instructor_id: replacementInstructor.value || lesson.instructor_id as string,
-        vehicle_id: replacementVehicle.value || lesson.vehicle_id,
-        location_id: replacementLocation.value || lesson.location_id,
-      }
-    })
-
-    const result = await api<{ count: number; updated: { id: string; starts_at: string; ends_at: string; version: number; course_enrollment_id: string }[] }>('/api/v1/calendar/driving-lessons/bulk-reschedule', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ updates }),
-    })
-    notice.value = `Przesunięto ${result.data.count} jazdy. Wszystkie zmiany zapisano atomowo.`
-    emit('saved', result.data.count)
-  } catch (caught: unknown) {
-    if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) {
-      error.value = 'Grafik lub wersja jednej z jazd zmieniły się. Żadna jazda nie została przesunięta; odśwież kalendarz i spróbuj ponownie.'
-    } else if (caught instanceof ApiError) {
-      error.value = Object.values(caught.fields).flat()[0] ?? caught.message
-    } else {
-      error.value = caught instanceof Error ? caught.message : 'Nie udało się przesunąć zaznaczonych jazd.'
-    }
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>
