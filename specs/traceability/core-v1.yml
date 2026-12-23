@@ -1214,6 +1214,7 @@ modules:
       - docs/531-crm-a28-notes-and-attachments.md
       - specs/database/crm-record-notes.yml
       - specs/screens/sales-crm-leads.yml
+      - docs/568-crm-a32-atomic-bulk-follow-up-completion.md
     preserved_capabilities:
       - append_only_notes_for_sales_lead_student_and_course_enrollment
       - purpose_bound_attachments_for_sales_lead_student_and_course_enrollment
@@ -1309,11 +1310,13 @@ modules:
       - tenant_scoped_enquiry_register
       - explicit_lead_lifecycle_and_follow_up
       - safe_explicit_conversion_to_student
+      - atomic_explicit_bulk_follow_up_task_completion
     api_requirements:
       - sales.leads.list
       - sales.leads.create
       - sales.leads.get
       - sales.leads.update
+      - sales.lead_tasks.bulk_complete
     database:
       - sales_leads
       - sales_lead_tasks
@@ -1323,6 +1326,8 @@ modules:
       - sales_leads.view
       - sales_leads.create
       - sales_leads.edit
+      - sales_lead_tasks.view
+      - sales_lead_tasks.manage
       - active_membership
     invariants:
       - lead_records_are_tenant_scoped
@@ -1333,6 +1338,7 @@ modules:
       - lead_contact_channel_required
       - lead_list_detail_create_update_tenant_scoping
       - optimistic_concurrency_and_audit_outbox_atomicity
+      - bulk_task_completion_all_or_nothing_with_expected_versions_and_idempotent_replay
 
 cross_layer_gaps_after_scan_4:
   resolved:
