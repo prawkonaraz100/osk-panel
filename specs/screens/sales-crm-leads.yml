@@ -726,3 +726,35 @@ private_segments_and_bulk_actions:
     new_permissions: default_deny
     automatic_role_grants: false
     automatic_school_activation: false
+
+contact_queue_bulk_task_completion:
+  visible_when: sales_lead_tasks.view and sales_lead_tasks.manage are explicitly granted
+  selection:
+    source: currently_loaded_contact_queue_page_only
+    target: concrete_open_task_rows_only
+    excluded: [lead_follow_up_reminders_without_task_id, student_attention_rows, other_pages]
+    minimum: 2
+    maximum: 20
+    version_source: task_version_returned_by_contact_queue
+  review:
+    required_before_mutation: true
+    fields: [lead_name, task_title, organization_local_due_at, exact_selected_count]
+    confirmation: explicit_operator_confirmation
+    conflict_behavior: refresh_required_no_automatic_retry
+  command:
+    endpoint: POST /api/v1/sales/lead-tasks/bulk-complete
+    idempotency_key: required
+    expected_version_per_task: required
+    atomicity: all_or_nothing
+    success: refresh_queue_and_clear_selection
+    failure: preserve_selection_and_show_error
+  permission:
+    view: sales_lead_tasks.view
+    manage: sales_lead_tasks.manage
+    default_deny: true
+    new_permissions_or_grants: false
+  safety:
+    changes_only_selected_task_status_and_completed_at
+    leaves_lead_status_assignee_follow_up_date_and_unselected_tasks_unchanged
+    audit_and_lifecycle_per_task_in_same_transaction
+    external_communications: forbidden
