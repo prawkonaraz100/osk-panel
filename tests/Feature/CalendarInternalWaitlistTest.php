@@ -985,6 +985,18 @@ final class CalendarInternalWaitlistTest extends TestCase
                 'reason' => 'Postępowanie reklamacyjne — zachować dowody',
             ])->assertOk()->assertJsonPath('legal_hold', true);
 
+        $heldContact = $executor->preview(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'waitlist contact retention hold boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $heldContact['candidate_count']);
+        $this->assertSame(1, $heldContact['skipped_hold_count']);
+        $blockedContact = $executor->execute(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'hold must block contact anonymization',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $blockedContact['deleted_or_redacted_count']);
+
         $held = $executor->preview(
             'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
             $fixture['actor']['organization_id'], CarbonImmutable::now(),
@@ -1003,6 +1015,15 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->office($fixture['actor']['session_id'])
             ->deleteJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold')
             ->assertOk()->assertJsonPath('legal_hold', false);
+        $contactRedacted = $executor->execute(
+            'calendar_waitlist_contact', '2026-09-12-v1', 'approved waitlist contact anonymization after hold release',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(1, $contactRedacted['deleted_or_redacted_count']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'student_id' => null]);
+        $this->assertDatabaseHas('calendar_waitlist_consent_evidence', [
+            'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'signed_form', 'redacted_at' => null,
+        ]);
         $this->assertDatabaseHas('calendar_waitlist_events', [
             'waitlist_entry_id' => $entry['id'], 'event_type' => 'retention_hold_placed',
             'actor_kind' => 'organization_membership', 'actor_membership_id' => $fixture['actor']['membership_id'],
@@ -1027,7 +1048,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             'evidence_reference' => null, 'text_version' => null, 'captured_by_membership_id' => null,
         ]);
         $this->assertDatabaseHas('calendar_waitlist_entries', [
-            'id' => $entry['id'], 'student_id' => $fixture['student']['id'],
+            'id' => $entry['id'], 'student_id' => null,
         ]);
         $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
             ->where('event_type', 'consent_evidence_anonymized')->count());
