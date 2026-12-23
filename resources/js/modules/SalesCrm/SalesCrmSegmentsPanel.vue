@@ -353,14 +353,14 @@ onMounted(async () => {
     aria-label="Prywatne segmenty CRM"
     data-testid="crm-private-segments"
   >
-    <header
-      class="segments-header"
-    >
+    <header class="segments-header">
       <div>
-        <h2>
+        <h2
+        >
           Segmenty CRM
         </h2>
-        <p>
+        <p
+        >
           Segmenty są prywatne dla członka OSK. Dostęp innych ról wymaga jawnego uprawnienia w tej samej szkole.
         </p>
       </div>
@@ -396,10 +396,12 @@ onMounted(async () => {
       v-if="props.canManage"
       class="segments-create"
     >
-      <h3>
+      <h3
+      >
         Zapisz dynamiczny segment
       </h3>
-      <p>
+      <p
+      >
         Kryteria są ponownie obliczane przy każdym odczycie. Zapis nie zmienia leadów.
       </p>
       <label>
@@ -410,9 +412,7 @@ onMounted(async () => {
           required
         >
       </label>
-      <div
-        class="segments-filters"
-      >
+      <div class="segments-filters">
         <label>
           Szukaj kontaktu
           <input
@@ -422,9 +422,7 @@ onMounted(async () => {
         </label>
         <label>
           Etap
-          <select
-            v-model="criteriaStatus"
-          >
+          <select v-model="criteriaStatus">
             <option
               value=""
             >
@@ -474,13 +472,9 @@ onMounted(async () => {
             maxlength="40"
           >
         </label>
-        <label
-          v-if="members.length"
-        >
+        <label v-if="members.length">
           Właściciel leadów
-          <select
-            v-model="criteriaAssignee"
-          >
+          <select v-model="criteriaAssignee">
             <option
               value=""
             >
@@ -497,9 +491,7 @@ onMounted(async () => {
         </label>
         <label>
           Follow-up
-          <select
-            v-model="criteriaOverdue"
-          >
+          <select v-model="criteriaOverdue">
             <option
               value="all"
             >
@@ -542,14 +534,13 @@ onMounted(async () => {
       </button>
     </div>
 
-    <div
-      class="segments-layout"
-    >
+    <div class="segments-layout">
       <aside
         class="segments-list"
         aria-label="Lista segmentów"
       >
-        <h3>
+        <h3
+        >
           Zapisane segmenty
         </h3>
         <p
@@ -565,13 +556,16 @@ onMounted(async () => {
           :aria-pressed="selectedSegmentId === segment.id"
           @click="selectedSegmentId = segment.id; page = 1; selectedLeadIds = []; clearPreview(); loadLeads()"
         >
-          <strong>
+          <strong
+          >
             {{ segment.name }}
           </strong>
-          <span>
+          <span
+          >
             {{ segment.type === 'dynamic' ? 'Dynamiczny' : 'Migawka' }} · {{ segment.member_count }} leadów
           </span>
-          <small>
+          <small
+          >
             {{ segment.owner_label }}
           </small>
         </button>
@@ -583,10 +577,12 @@ onMounted(async () => {
       >
         <header>
           <div>
-            <h3>
+            <h3
+            >
               {{ selectedSegment.name }}
             </h3>
-            <p>
+            <p
+            >
               {{ selectedSegment.type === 'dynamic' ? 'Wyniki są obliczane na bieżąco.' : 'Migawka zachowuje niezmienną listę ID i wersji z chwili utworzenia.' }}
             </p>
           </div>
@@ -618,10 +614,9 @@ onMounted(async () => {
           </div>
         </header>
 
-        <div
-          class="segments-inline"
-        >
-          <span>
+        <div class="segments-inline">
+          <span
+          >
             Wybrano: {{ selectedLeadIds.length }} / 50
           </span>
           <button
@@ -650,9 +645,7 @@ onMounted(async () => {
           >
         </div>
 
-        <div
-          class="segments-table-wrap"
-        >
+        <div class="segments-table-wrap">
           <table>
             <thead>
               <tr><th>Wybór</th><th>Lead</th><th>Etap</th><th>Właściciel</th><th>Wersja</th><th>Tagi</th></tr>
@@ -692,10 +685,9 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
-        <div
-          class="segments-inline"
-        >
-          <span>
+        <div class="segments-inline">
+          <span
+          >
             {{ total }} leadów · strona {{ page }} z {{ lastPage }}
           </span>
           <button
@@ -721,17 +713,17 @@ onMounted(async () => {
           class="segments-actions"
           aria-label="Operacje zbiorcze"
         >
-          <h3>
+          <h3
+          >
             Bezpieczna operacja zbiorcza
           </h3>
-          <p>
+          <p
+          >
             Limit 50 leadów. Najpierw zobaczysz dokładny podgląd; zapis jest atomowy. Błąd jednego rekordu wycofuje całą paczkę.
           </p>
           <label>
             Operacja
-            <select
-              v-model="action"
-            >
+            <select v-model="action">
               <option
                 v-for="option in actionOptions"
                 :key="option.value"
@@ -741,13 +733,9 @@ onMounted(async () => {
               </option>
             </select>
           </label>
-          <label
-            v-if="action === 'assign_owner'"
-          >
+          <label v-if="action === 'assign_owner'">
             Nowy właściciel
-            <select
-              v-model="actionAssignee"
-            >
+            <select v-model="actionAssignee">
               <option
                 value=""
               >
@@ -762,9 +750,7 @@ onMounted(async () => {
               </option>
             </select>
           </label>
-          <template
-            v-if="action === 'create_task'"
-          >
+          <template v-if="action === 'create_task'">
             <label>
               Tytuł zadania
               <input
@@ -781,9 +767,7 @@ onMounted(async () => {
             </label>
             <label>
               Przypisz zadanie
-              <select
-                v-model="taskAssignee"
-              >
+              <select v-model="taskAssignee">
                 <option
                   value=""
                 >
