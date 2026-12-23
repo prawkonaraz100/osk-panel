@@ -84,7 +84,7 @@ final class CalendarWaitlistOfferExpiryService
         $expired = 0;
 
         foreach ($entries as $entry) {
-            $before = (array) $entry;
+            $before = array_diff_key((array) $entry, array_flip(['student_id', 'note']));
             $changed = DB::table('calendar_waitlist_entries')
                 ->where('organization_id', $organizationId)->where('id', $entry->id)
                 ->where('status', 'offered')->where('offer_expires_at', '<=', $now)
@@ -97,8 +97,8 @@ final class CalendarWaitlistOfferExpiryService
                 continue;
             }
 
-            $after = (array) DB::table('calendar_waitlist_entries')
-                ->where('organization_id', $organizationId)->where('id', $entry->id)->first();
+            $after = array_diff_key((array) DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $organizationId)->where('id', $entry->id)->first(), array_flip(['student_id', 'note']));
             DB::table('calendar_waitlist_events')->insert([
                 'id' => (string) Str::uuid7(), 'organization_id' => $organizationId,
                 'waitlist_entry_id' => $entry->id, 'actor_kind' => 'system',
