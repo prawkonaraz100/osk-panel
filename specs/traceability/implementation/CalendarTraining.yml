@@ -1150,3 +1150,13 @@ changed_scope:
     authority: suggestion is not a reservation or conflict guarantee; operator may change values; existing server validation and explicit save remain authoritative
     acceptance_test: Chromium verifies earliest common slot when instructor and vehicle are occupied at different intervals, both daily dispatch lane directions prefill the pair, cancelling creates no write, and no outbound provider calls occur
     status: IMPLEMENTED
+
+  - evidence: docs/563-calendar-daily-dispatch-bulk-assignment.md + specs/screens/calendar.yml#daily_dispatch_bulk_assignment_preflight + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CalendarTraining/UnassignedLessonsQueue.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can explicitly assign missing instructor and vehicle resources to 2–20 planned practical lessons from the current daily dispatch day without leaving the day board
+    domain_data: existing current-OSK-day TrainingSession projection, source_id and version; per-lesson proposed assignments are transient UI state only
+    api_use_case: existing per-lesson POST /api/v1/calendar/driving-lessons/{id}/reschedule-preflight followed by existing POST /api/v1/calendar/driving-lessons/bulk-assign
+    permission: existing training_sessions.edit and tenant/resource claim authorization; no new grant
+    ui: explicit daily queue toggle mounts the existing UnassignedLessonsQueue with only current-day dispatch lessons; panel resets when day/view changes; each lesson has independent instructor/vehicle selection and visible preflight
+    authority: every selected lesson must pass fresh preflight; existing atomic bulk-assign revalidates versions, claims and conflicts; explicit confirmation and idempotency remain mandatory; no out-of-day lesson can enter the operation
+    acceptance_test: Chromium verifies two same-day assignments pass preflight and are atomically persisted, a third unassigned lesson on the next day is excluded, versions increment only for the selected day, and no outbound provider calls occur
+    status: IMPLEMENTED
