@@ -20,6 +20,8 @@ The waitlist is an internal office workflow. It is not a learner-facing booking 
 
 Audit snapshots are minimized before they enter the 36-month evidence stream: student identifiers, course-enrollment identifiers and free-text notes are excluded for office actions and both background-expiry paths. The immutable source expiry timestamp on a cancelled-lesson offer is never rewritten to simulate elapsed time; tests advance the application clock past the persisted TTL.
 
+The reverse lock-winner regression is intentionally bound to two explicitly named PostgreSQL connections (`waitlist_expiry_lock` and `waitlist_acceptance_lock`). It asserts distinct `pg_backend_pid()` values, verifies `lock_timeout` on the acceptance session, routes the real HTTP acceptance request through that exact default connection, and requires PostgreSQL's lock-timeout error while expiry holds the entry row. This replaces the earlier implicit-default-session setup, which let the HTTP request complete without proving that the request was waiting on the independently held row lock; the historical failures were in this same regression and did not indicate a separate migration, retention, or Chromium failure.
+
 Regression coverage:
 - `CalendarInternalWaitlistTest::test_background_expiry_returns_ordinary_offer_to_fifo_without_http_and_is_idempotent` verifies no-request expiry, original FIFO position, system actor and safe repeat execution.
 - `CalendarInternalWaitlistTest::test_background_expiry_marks_cancelled_lesson_offer_with_system_actor` verifies cancelled-lesson TTL expiry, immutable source timestamp and minimized system audit snapshot.
