@@ -1,0 +1,173 @@
+meta:
+  id: sales_crm_segments_v1
+  status: ACTIVE_IMPLEMENTATION_AUTHORITY
+  database: PostgreSQL
+  migration_strategy: controlled_additive_expand_backfill_validate
+  no_historical_migration_edits: true
+  tenant_isolation: organization_id_on_every_row_and_composite_foreign_keys
+  source_design: docs/567-sales-crm-a29-private-segments-bulk-actions.md
+
+principles:
+  segment_owner_is_active_same_organization_membership: true
+  segment_visibility_defaults_to_owner_only: true
+  organization_wide_visibility_requires_explicit_permission: true
+  dynamic_criteria_are_server_whitelisted: true
+  static_snapshot_membership_is_immutable: true
+  snapshot_membership_does_not_grant_access_to_archived_or_anonymized_leads: true
+  bulk_action_preview_is_required: true
+  preview_token_is_signed_encrypted_and_short_lived: true
+  bulk_action_size_limit: 50
+  bulk_action_is_one_database_transaction: true
+  batch_idempotency_required: true
+  per_lead_existing_domain_commands_are_reused: true
+  batch_and_per_lead_audit_commit_atomically: true
+  all_permissions_default_deny: true
+  no_role_template_auto_grants: true
+
+tables:
+  sales_crm_segments:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    columns: [id, organization_id, owner_membership_id, created_by_membership_id, name, segment_type, criteria, source_segment_id, version, archived_at, created_at, updated_at]
+    segment_type: [dynamic, snapshot]
+    constraints:
+      - owner_and_creator_are_same_organization_active_memberships
+      - dynamic_requires_whitelisted_criteria_and_no_source_segment
+      - snapshot_requires_source_dynamic_segment_and_no_criteria
+      - source_segment_is_same_organization
+      - case_insensitive_unique_name_per_owner
+      - optimistic_version_positive
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, owner_membership_id, archived_at, updated_at]
+      - [organization_id, segment_type, archived_at]
+
+  sales_crm_segment_members:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    immutable: true
+    columns: [id, organization_id, segment_id, sales_lead_id, lead_version_at_snapshot, position, captured_at]
+    constraints:
+      - segment_and_lead_same_organization
+      - unique_member_per_snapshot
+      - snapshot_version_positive
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, segment_id, position, sales_lead_id]
+
+  sales_lead_tags:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    columns: [id, organization_id, label, normalized_label, created_by_membership_id, archived_at, created_at, updated_at]
+    constraints:
+      - tag_creator_same_organization
+      - case_insensitive_unique_label_per_organization
+      - bounded_nonempty_label
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, archived_at, normalized_label]
+
+  sales_lead_tag_assignments:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    columns: [id, organization_id, sales_lead_id, tag_id, assigned_by_membership_id, created_at, removed_by_membership_id, removed_at]
+    constraints:
+      - lead_and_tag_same_organization
+      - assignment_actor_same_organization
+      - removal_actor_and_timestamp_are_paired
+      - one_active_assignment_per_lead_and_tag
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, sales_lead_id, removed_at, tag_id]
+      - [organization_id, tag_id, removed_at, sales_lead_id]
+
+  sales_crm_segment_action_batches:
+    primary_key: [id]
+    identity: UUIDv7
+    tenant_key: organization_id
+    immutable: true
+    columns: [id, organization_id, segment_id, actor_membership_id, action_type, payload, lead_ids, result, idempotency_key, request_id, executed_at]
+    action_types: [assign_owner, create_task, add_tag, remove_tag, append_note, transition_stage]
+    constraints:
+      - segment_and_actor_same_organization
+      - maximum_50_lead_ids
+      - valid_action_type
+      - idempotency_key_unique_per_organization
+      - tenant_composite_foreign_keys
+    indexes:
+      - [organization_id, segment_id, executed_at, id]
+      - [organization_id, actor_membership_id, executed_at, id]
+
+dynamic_criteria:
+  supported:
+    q: tenant_local_person_search
+    statuses: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn]
+    assigned_membership_id: active_same_organization_membership_or_null
+    source_code: case_insensitive_exact
+    requested_category_id: same_existing_driving_category
+    preferred_contact_channel: [phone, email, sms]
+    created_from: organization_local_inclusive_date
+    created_to: organization_local_inclusive_date
+    overdue: boolean_against_one_captured_utc_instant
+  arbitrary_sql_or_unrecognized_keys: rejected
+  archived_or_anonymized_leads: excluded
+
+snapshots:
+  source: accessible_dynamic_segment
+  selected_members: maximum_50
+  capture: immutable_lead_ids_and_versions_in_one_transaction
+  display: current_safe_lead_projection_with_snapshot_version
+  mutation: forbidden
+  archived_or_anonymized_lead: remains_in_snapshot_but_is_not_actionable
+
+bulk_actions:
+  maximum_leads: 50
+  selection_must_be_current_segment_membership: true
+  preview_returns_count_and_exact_lead_list: true
+  preview_binds_segment_version_action_payload_lead_versions_actor_and_tenant: true
+  preview_expiry_seconds: 300
+  confirmation_count_must_match_preview: true
+  execute_requires_idempotency_key: true
+  execution: one_outer_database_transaction
+  allowed:
+    assign_owner: existing_sales_lead_assign_command
+    create_task: existing_sales_lead_task_command
+    add_tag: tenant_scoped_tag_assignment_with_audit
+    remove_tag: soft_remove_tag_assignment_with_audit
+    append_note: existing_append_only_crm_note_command
+    transition_stage: existing_transition_command_for_nonterminal_open_stages_only
+  stage_targets: [contacted, qualified, offer_sent]
+  stage_transition_reasons: existing_controlled_reason_codes_only
+  stale_or_ineligible_member: reject_entire_batch_without_writes
+  result: immutable_batch_report_with_actor_action_payload_lead_ids_and_result_versions
+
+authorization:
+  sales_segments_view: owner_only
+  sales_segments_manage: owner_only
+  sales_segments_view_all: explicitly_authorized_same_organization_members
+  sales_segments_manage_all: explicitly_authorized_same_organization_members
+  sales_segment_actions_execute: owner_only
+  sales_segment_actions_execute_all: explicitly_authorized_same_organization_members
+  sales_lead_tags_manage: explicitly_authorized_same_organization_members
+  every_action_also_requires_its_existing_domain_permission: true
+  all_permissions_default_deny: true
+  automatic_role_or_membership_grants: forbidden
+
+safety:
+  cross_organization_segment_visibility: forbidden
+  cross_organization_lead_selection: forbidden
+  bulk_delete_or_archive_leads: forbidden
+  bulk_anonymization_or_retention_actions: forbidden
+  bulk_conversion: forbidden
+  bulk_messaging_or_delivery: forbidden
+  automatic_osk_activation: forbidden
+  production_or_demo_deployment: forbidden
+  external_providers_or_paid_services: forbidden
+  pkk_pwpw_finance_or_payment_side_effects: forbidden
+  crm_release_status: NIE_WYDAWAĆ
+  a17_status: OPEN
+  a21_status: BLOCKED_EXTERNAL_EVIDENCE
