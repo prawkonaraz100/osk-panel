@@ -19,17 +19,18 @@ return new class extends Migration
 CREATE TABLE calendar_waitlist_entries (
     id uuid NOT NULL,
     organization_id uuid NOT NULL,
-    student_id uuid NOT NULL,
+    student_id uuid NULL,
     driving_category_id uuid NOT NULL,
     preferred_from timestamptz NULL,
     preferred_until timestamptz NULL,
     preferred_instructor_id uuid NULL REFERENCES staff_profiles (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     preferred_vehicle_id uuid NULL REFERENCES vehicles (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    consent_evidence_type varchar(24) NOT NULL,
-    consent_evidence_reference varchar(255) NOT NULL,
-    consent_text_version varchar(64) NOT NULL,
-    consented_at timestamptz NOT NULL,
-    consent_captured_by_membership_id uuid NOT NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    contact_anonymized_at timestamptz NULL,
+    retention_legal_hold boolean NOT NULL DEFAULT false,
+    retention_legal_hold_reason varchar(1000) NULL,
+    retention_legal_hold_set_at timestamptz NULL,
+    retention_legal_hold_set_by_membership_id uuid NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    retention_legal_hold_cleared_at timestamptz NULL,
     offer_expires_at timestamptz NULL,
     status varchar(16) NOT NULL DEFAULT 'waiting',
     position bigint NOT NULL,
@@ -54,7 +55,10 @@ CREATE TABLE calendar_waitlist_entries (
     CONSTRAINT calendar_waitlist_entries_slot_fk FOREIGN KEY (assigned_slot_id)
         REFERENCES availability_slots (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_status_check CHECK (status IN ('waiting','offered','accepted','rejected','expired','fulfilled','cancelled')),
-    CONSTRAINT calendar_waitlist_entries_consent_check CHECK (length(trim(consent_evidence_reference)) > 0 AND length(trim(consent_text_version)) > 0 AND consent_evidence_type IN ('signed_form','paper_form','recorded_verbal','other')),
+    CONSTRAINT calendar_waitlist_entries_retention_hold_check CHECK (
+        (retention_legal_hold = false AND retention_legal_hold_reason IS NULL AND retention_legal_hold_set_at IS NULL AND retention_legal_hold_set_by_membership_id IS NULL)
+        OR (retention_legal_hold = true AND length(trim(retention_legal_hold_reason)) > 0 AND retention_legal_hold_set_at IS NOT NULL AND retention_legal_hold_set_by_membership_id IS NOT NULL AND retention_legal_hold_cleared_at IS NULL)
+    ),
     CONSTRAINT calendar_waitlist_entries_position_check CHECK (position > 0),
     CONSTRAINT calendar_waitlist_entries_preference_check CHECK (preferred_until IS NULL OR preferred_from IS NULL OR preferred_until > preferred_from),
     CONSTRAINT calendar_waitlist_entries_assignment_check CHECK (
@@ -71,6 +75,48 @@ SQL);
         DB::statement('CREATE UNIQUE INDEX calendar_waitlist_active_student_idx ON calendar_waitlist_entries (organization_id, student_id) WHERE status IN (\'waiting\', \'offered\')');
 
         DB::statement(<<<'SQL'
+CREATE TABLE calendar_waitlist_consent_evidence (
+    id uuid PRIMARY KEY,
+    organization_id uuid NOT NULL,
+    waitlist_entry_id uuid NOT NULL,
+    evidence_type varchar(24) NOT NULL,
+    evidence_reference varchar(255) NULL,
+    text_version varchar(64) NULL,
+    consented_at timestamptz NOT NULL,
+    captured_by_membership_id uuid NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    redacted_at timestamptz NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    CONSTRAINT calendar_waitlist_consent_evidence_entry_fk FOREIGN KEY (organization_id, waitlist_entry_id)
+        REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_consent_evidence_shape_check CHECK (
+        (redacted_at IS NULL AND evidence_type IN ('signed_form','paper_form','recorded_verbal','other') AND length(trim(evidence_reference)) > 0 AND length(trim(text_version)) > 0 AND captured_by_membership_id IS NOT NULL)
+        OR (redacted_at IS NOT NULL AND evidence_type = 'redacted' AND evidence_reference IS NULL AND text_version IS NULL AND captured_by_membership_id IS NULL)
+    )
+)
+SQL);
+        DB::statement('CREATE UNIQUE INDEX calendar_waitlist_consent_evidence_entry_idx ON calendar_waitlist_consent_evidence (organization_id, waitlist_entry_id)');
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_waitlist_consent_evidence_tenant_guard() RETURNS trigger
+LANGUAGE plpgsql AS $consent_guard$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM calendar_waitlist_entries WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist consent evidence must belong to entry organization';
+    END IF;
+    IF NEW.captured_by_membership_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM organization_memberships WHERE id = NEW.captured_by_membership_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist consent evidence actor must belong to organization';
+    END IF;
+    RETURN NEW;
+END;
+$consent_guard$;
+CREATE TRIGGER calendar_waitlist_consent_evidence_tenant_guard
+BEFORE INSERT OR UPDATE ON calendar_waitlist_consent_evidence
+FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_consent_evidence_tenant_guard()
+SQL);
+
+        DB::statement(<<<'SQL'
 CREATE TABLE calendar_waitlist_events (
     id uuid NOT NULL PRIMARY KEY,
     organization_id uuid NOT NULL,
@@ -78,7 +124,7 @@ CREATE TABLE calendar_waitlist_events (
     actor_kind varchar(24) NOT NULL DEFAULT 'organization_membership',
     actor_membership_id uuid NULL,
     actor_system_key varchar(64) NULL,
-    event_type varchar(24) NOT NULL,
+    event_type varchar(32) NOT NULL,
     before_state jsonb NOT NULL,
     after_state jsonb NOT NULL,
     request_id varchar(128) NOT NULL,
@@ -89,9 +135,9 @@ CREATE TABLE calendar_waitlist_events (
         REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_check CHECK (
         (actor_kind = 'organization_membership' AND actor_membership_id IS NOT NULL AND actor_system_key IS NULL)
-        OR (actor_kind = 'system' AND actor_membership_id IS NULL AND actor_system_key = 'calendar_waitlist_expiry')
+        OR (actor_kind = 'system' AND actor_membership_id IS NULL AND actor_system_key IN ('calendar_waitlist_expiry','calendar_waitlist_retention'))
     ),
-    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','accepted','rejected','expired','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired'))
+    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','accepted','rejected','expired','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired','retention_hold_placed','retention_hold_released','contact_anonymized','consent_evidence_anonymized'))
 )
 SQL);
         DB::statement(<<<'SQL'
@@ -333,7 +379,7 @@ BEFORE UPDATE OR DELETE ON calendar_cancelled_lesson_offers
 FOR EACH ROW EXECUTE FUNCTION calendar_cancelled_lesson_offers_transition_guard()
 SQL);
 
-        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events') || ! Schema::hasTable('calendar_cancelled_lesson_offers')) {
+        if (! Schema::hasTable('calendar_waitlist_entries') || ! Schema::hasTable('calendar_waitlist_events') || ! Schema::hasTable('calendar_cancelled_lesson_offers') || ! Schema::hasTable('calendar_waitlist_consent_evidence')) {
             throw new LogicException('Calendar waitlist expand postcondition failed.');
         }
     }
