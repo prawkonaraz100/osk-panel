@@ -555,7 +555,9 @@ function messageFor(caught: unknown, fallback: string): string {
           <header class="dashboard-card office-attention-heading">
             <div>
               <span class="section-kicker">Praca biura · widok wspólny</span>
-              <h2 id="office-attention-title">Kolejka spraw wymagających uwagi</h2>
+              <h2 id="office-attention-title">
+                Kolejka spraw wymagających uwagi
+              </h2>
               <p>Wspólny punkt wejścia do sprzedaży, realizacji szkolenia i dokumentacji. Każdy obszar zachowuje własne uprawnienia, zakres danych i stan dostępności; liczniki mogą się nakładać i nie są sumowane.</p>
             </div>
           </header>
@@ -672,8 +674,8 @@ function messageFor(caught: unknown, fallback: string): string {
                     Kursy z profilem wymogów do przeglądu
                   </span>
                 </a>
-          </div>
-        </section>
+              </div>
+            </section>
 
             <section
               v-if="data.formal_document_freshness"
