@@ -132,7 +132,7 @@ BEGIN
     END IF;
     IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
        OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
-       OR NEW.redacted_at < OLD.event_at + interval '36 months' OR NEW.redacted_at > now()
+       OR NEW.redacted_at < OLD.event_at + interval '36 months' OR NEW.redacted_at > clock_timestamp()
        OR EXISTS (
            SELECT 1 FROM calendar_waitlist_entries
            WHERE id = OLD.waitlist_entry_id AND organization_id = OLD.organization_id AND retention_legal_hold = true
@@ -214,7 +214,7 @@ BEGIN
     END IF;
     IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
        OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
-       OR NEW.redacted_at < OLD.occurred_at + interval '36 months' OR NEW.redacted_at > now()
+       OR NEW.redacted_at < OLD.occurred_at + interval '36 months' OR NEW.redacted_at > clock_timestamp()
        OR EXISTS (
            SELECT 1 FROM calendar_waitlist_entries
            WHERE id = OLD.waitlist_entry_id AND organization_id = OLD.organization_id AND retention_legal_hold = true
@@ -287,7 +287,7 @@ BEGIN
         INTO latest_relationship_end
         FROM course_enrollments
         WHERE organization_id = OLD.organization_id AND student_id = OLD.student_id;
-        IF NEW.contact_anonymized_at > now()
+        IF NEW.contact_anonymized_at > clock_timestamp()
            OR NEW.contact_anonymized_at < GREATEST(OLD.closed_at, COALESCE(latest_relationship_end, OLD.closed_at)) + interval '30 days' THEN
             RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact retention requires 30 days after the final relationship end';
         END IF;
