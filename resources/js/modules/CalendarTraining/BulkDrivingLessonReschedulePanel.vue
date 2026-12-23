@@ -28,10 +28,12 @@ const props = defineProps<{
   vehicles: Vehicle[]
   locations: Location[]
   organizationTimezone: string
+  initialSelectedIds?: string[]
+  selectionScopeIds?: string[]
 }>()
 const emit = defineEmits<{ close: []; saved: [count: number] }>()
 
-const selectedIds = ref<string[]>([])
+const selectedIds = ref<string[]>(props.initialSelectedIds?.slice(0, 20) ?? [])
 const search = ref('')
 const shiftDays = ref(1)
 const replacementInstructor = ref('')
@@ -47,7 +49,7 @@ onMounted(() => {
 })
 
 const lessons = computed(() => props.events
-  .filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned')
+  .filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned' && (!props.selectionScopeIds || props.selectionScopeIds.includes(event.source_id)))
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
 const filteredLessons = computed(() => {
   const query = normalizeSearch(search.value.trim())
