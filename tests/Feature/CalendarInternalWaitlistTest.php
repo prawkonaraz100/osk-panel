@@ -388,7 +388,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         $offered = $this->office($fixture['actor']['session_id'])
             ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/offer', ['slot_id' => $slot['id']])
             ->assertOk()->json();
-        $this->assertSame('2026-09-11T10:00:00+02:00', Carbon::parse($offered['expires_at'])->subMinutes(120)->toIso8601String());
+        $this->assertTrue(Carbon::parse($offered['expires_at'])->equalTo(now()->addMinutes(120)));
 
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update(['offer_expires_at' => now()->subSecond()]);
         $this->office($fixture['actor']['session_id'])->getJson('/api/v1/calendar/waitlist')
