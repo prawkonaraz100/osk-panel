@@ -894,8 +894,6 @@ function messageFor(caught: unknown, fallback: string): string {
                 </a>
               </div>
             </section>
-
-
           </div>
         </section>
 
