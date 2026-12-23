@@ -42,7 +42,7 @@ final class RetentionExecutor
     ): array {
         $now ??= CarbonImmutable::now();
         $cutoff = $this->assertAuthorityAndCutoff($dataClass, $policyVersion, $reason, $organizationId, $now);
-        if (in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'], true)) {
+        if (in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence', 'calendar_waitlist_audit_evidence'], true)) {
             $waitlist = app(\App\Modules\CalendarTraining\CalendarWaitlistRetentionService::class)
                 ->preview($dataClass, $cutoff, $organizationId);
 
