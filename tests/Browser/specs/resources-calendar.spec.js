@@ -3973,7 +3973,9 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   const alternateInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-alternate')
   const alternateVehicle = await createVehicle(page, alternateLocation, 'WZ 54321')
   const secondInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-second')
-  const blockedVehicle = await createVehicle(page, fixture.location, 'WZ 67890')
+  const secondVehicle = await createVehicle(page, alternateLocation, 'WZ 54322')
+  const blockerInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-blocker')
+  const blockedVehicle = await createVehicle(page, alternateLocation, 'WZ 67890')
 
   const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
@@ -3998,9 +4000,9 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
     name: 'Blokada pojazdu drugiego terminu',
     starts_at: '2026-09-16T12:00:00Z',
     ends_at: '2026-09-16T13:00:00Z',
-    instructor_id: fixture.instructor.id,
+    instructor_id: blockerInstructor.id,
     vehicle_id: blockedVehicle.id,
-    location_id: fixture.location.id,
+    location_id: alternateLocation.id,
   })
 
   await page.goto('/kalendarz')
@@ -4032,7 +4034,7 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   expect(await getJson(page, '/api/v1/training-sessions/' + first.id)).toMatchObject({ version: 1, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id })
   expect(await getJson(page, '/api/v1/training-sessions/' + second.id)).toMatchObject({ version: 1, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id })
 
-  await panel.getByTestId('bulk-reschedule-vehicle-' + second.id).selectOption(fixture.vehicle.id)
+  await panel.getByTestId('bulk-reschedule-vehicle-' + second.id).selectOption(secondVehicle.id)
   await panel.getByTestId('bulk-reschedule-preview-button').click()
   await expect(panel.getByTestId('bulk-reschedule-preview-' + first.id)).toContainText('Termin dostępny')
   await expect(panel.getByTestId('bulk-reschedule-preview-' + second.id)).toContainText('Termin dostępny')
@@ -4055,11 +4057,11 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   })
   expect(body.updated[1]).toMatchObject({
     instructor_id: secondInstructor.id,
-    vehicle_id: fixture.vehicle.id,
+    vehicle_id: secondVehicle.id,
     location_id: alternateLocation.id,
     version: 2,
   })
-  expect(await getJson(page, '/api/v1/training-sessions/' + blocker.id)).toMatchObject({ version: 1, vehicle_id: blockedVehicle.id })
+  expect(await getJson(page, '/api/v1/training-sessions/' + blocker.id)).toMatchObject({ version: 1, instructor_id: blockerInstructor.id, vehicle_id: blockedVehicle.id, location_id: alternateLocation.id })
   expect(bulkWrites).toHaveLength(1)
   expect(providerCalls).toEqual([])
 })
