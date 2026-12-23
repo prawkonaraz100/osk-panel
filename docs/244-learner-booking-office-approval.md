@@ -62,3 +62,11 @@ The real-browser suite now exercises both remaining terminal paths in the same i
 - the learner submits a new request for that still-published slot; the authorized office reviewer rejects it through the real queue after supplying the required reason; the queue shows the rejected state, reason and immutable two-event history; the learner sees the same decision.
 
 The browser test verifies the exact withdraw/reject POST routes and successful responses. It adds no booking, claim, training session, permission, grant, activation, notification or provider behavior. The backend feature suite remains responsible for idempotent replay, immutable terminal state and resource/transaction invariants.
+
+## Browser acceptance follow-up — stale publication recovery and mobile keyboard access
+
+The learner request flow now preserves a stale-slot response after it refreshes the schedule projection. A version conflict (409/412/428) clears the pending command, reloads the current offers, and keeps the actionable explanation visible so the learner knows to refresh and choose again; it does not silently retry with a new idempotency key or create a request.
+
+The Chromium acceptance scenario runs at 320 CSS pixels, tabs to the request action, checks its visible focus indicator, submits the request by keyboard, receives a stale-version response, verifies the explanation remains visible after the read refresh, and explicitly refreshes the current offer list. The response is simulated at the browser boundary to exercise the client recovery state; PostgreSQL LearnerBookingScopeCoreTest remains authoritative for stale publication/version rejection, conflict decisions, idempotency, and atomic resource revalidation.
+
+The fixture exposes only synthetic student/instructor identifiers needed by browser acceptance. It remains restricted to the isolated local PostgreSQL browser runtime. No production school is enabled; the per-OSK opt-in remains default-off, the global environment setting remains an emergency kill switch, and office review remains explicit/default-deny. No notification or external provider is introduced.
