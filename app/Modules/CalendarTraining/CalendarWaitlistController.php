@@ -53,7 +53,7 @@ final class CalendarWaitlistController
             })
             ->where('w.organization_id', $membership['organization_id'])
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
-            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.preferred_instructor_id', 'w.preferred_vehicle_id', 'w.offer_expires_at', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
+            ->select(['w.id', 'w.student_id', 's.first_name', 's.last_name', 'w.preferred_from', 'w.preferred_until', 'w.preferred_instructor_id', 'w.preferred_vehicle_id', 'w.offer_expires_at', 'w.consent_evidence_type', 'w.consent_evidence_reference', 'w.consent_text_version', 'w.consented_at', 'w.status', 'w.position', 'w.note', 'w.assigned_slot_id', 'w.created_at', 'w.updated_at', 'w.closed_at', 'clo.id as cancelled_lesson_offer_id', 'clo.expires_at as cancelled_lesson_offer_expires_at']);
         $rows = $query->limit(250)->get();
 
         return response()->json(['data' => $rows, 'meta' => ['limit' => 250]]);
