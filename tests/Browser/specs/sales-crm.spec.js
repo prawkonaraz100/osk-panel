@@ -3167,6 +3167,30 @@ test('student attention queue filters missing next practical lesson and unfinish
 })
 
 
+test('sales CRM CSV import dialog traps keyboard focus, closes on Escape and restores its trigger', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+
+  const trigger = page.getByRole('button', { name: 'Importuj CSV' })
+  await trigger.click()
+  const dialog = page.getByRole('dialog', { name: 'Import leadów z CSV' })
+  const fileInput = dialog.getByLabel('Plik CSV')
+  const close = dialog.getByRole('button', { name: 'Zamknij' })
+
+  await expect(dialog).toBeVisible()
+  await expect(fileInput).toBeFocused()
+
+  await page.keyboard.press('Shift+Tab')
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(fileInput).toBeFocused()
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
 test('sales CRM CSV import previews server duplicates and creates only explicitly selected rows', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
