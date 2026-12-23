@@ -1100,3 +1100,13 @@ changed_scope:
     authority: existing server-side version checks, atomicity, audit, resource claim release and attendance-based training-hour credit remain authoritative
     acceptance_test: resources-calendar.spec.js selects two weekly lessons, marks one present and one absent, verifies the third remains planned, confirms only two are completed, verifies only present attendance credits training time and asserts no PKK/PWPW calls
     status: IMPLEMENTED
+
+  - evidence: docs/558-calendar-unassigned-bulk-assignment-preflight.md + specs/screens/calendar.yml#unassigned_bulk_assignment_preflight + resources/js/modules/CalendarTraining/UnassignedLessonsQueue.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: before atomically assigning 2–20 unassigned formal practical lessons, office operators can review an authoritative per-lesson preview of resource conflicts, instructor absence and required resource documents
+    domain_data: existing planned training_session source_id, version, OSK interval, instructor, vehicle and location; proposed assignment is transient UI state only
+    api_use_case: existing per-lesson POST /api/v1/calendar/driving-lessons/{id}/reschedule-preflight followed by existing POST /api/v1/calendar/driving-lessons/bulk-assign
+    permission: existing training_sessions.edit and existing tenant/resource authorization; no new grant
+    ui: each selected lesson displays pending/available/conflict/error; every selected lesson must be previewed available before explicit confirmation; stale preview responses are ignored; selection/resource changes trigger fresh previews
+    authority: preflight is advisory only; existing atomic bulk-assign command revalidates versions, claims and conflicts before commit
+    acceptance_test: Chromium verifies successful preflight before atomic assignment and verifies one conflicting lesson blocks the entire batch while a non-conflicting lesson is marked available; no automatic retry or external provider calls
+    status: IMPLEMENTED
