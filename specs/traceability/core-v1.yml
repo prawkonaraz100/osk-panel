@@ -505,6 +505,8 @@ modules:
       - calendar.waitlist.offer
       - calendar.waitlist.accept
       - calendar.waitlist.close
+      - calendar.waitlist.retention_hold.place
+      - calendar.waitlist.retention_hold.release
     database:
       - calendar_events
       - training_sessions
@@ -512,6 +514,7 @@ modules:
       - availability_slots
       - calendar_waitlist_entries
       - calendar_waitlist_events
+      - calendar_waitlist_consent_evidence
       - calendar_cancelled_lesson_offers
       - staff_documents
       - vehicle_documents
@@ -545,6 +548,10 @@ modules:
       - cancelled_lesson_offer_acceptance_rechecks_source_candidate_and_resources_transactionally
       - cancelled_lesson_offer_rejection_expiry_and_acceptance_are_audited_state_transitions
       - waitlist_event_history_is_append_only_and_entry_closure_is_not_hard_delete
+      - waitlist_contact_is_anonymized_after_30_days_from_last_relationship_end
+      - waitlist_consent_and_audit_evidence_are_redacted_after_36_months
+      - waitlist_legal_hold_blocks_all_retention_clocks_and_is_audited
+      - waitlist_expiry_scheduler_is_idempotent_and_uses_explicit_system_actor
       - availability_booking_does_not_create_training_session_or_training_credit
       - formalization_transfers_reservation_owner_atomically_to_one_practical_training_session
       - booked_unformalized_slot_projects_once_as_driving_lesson_from_availability_source
