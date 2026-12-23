@@ -702,6 +702,82 @@ final class CalendarWaitlistController
         return response()->json($result['body'], $result['status']);
     }
 
+    public function reprioritize(Request $request, string $entryId): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $input = $this->validate($request, [
+            'position' => ['required', 'integer', 'min:1'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+
+        return DB::transaction(function () use ($membership, $entryId, $input, $request): JsonResponse {
+            DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
+            $entry = DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('id', $entryId)
+                ->lockForUpdate()
+                ->first();
+            if ($entry === null) {
+                throw ResourceDomainException::notFound();
+            }
+            if ($entry->status !== 'waiting') {
+                throw ResourceDomainException::conflict('Priorytet można zmienić wyłącznie dla wpisu oczekującego.');
+            }
+
+            $queue = DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('status', 'waiting')
+                ->orderBy('position')->orderBy('created_at')->orderBy('id')
+                ->lockForUpdate()
+                ->get(['id', 'position']);
+            $count = $queue->count();
+            $target = (int) $input['position'];
+            if ($target > $count) {
+                throw ValidationException::withMessages(['position' => ['Pozycja musi mieścić się w aktualnej kolejce.']]);
+            }
+            $current = $queue->search(static fn ($row): bool => (string) $row->id === $entryId);
+            if ($current === false) {
+                throw ResourceDomainException::conflict('Wpis nie należy już do aktywnej kolejki.');
+            }
+            $currentPosition = (int) $current + 1;
+            if ($target === $currentPosition) {
+                return response()->json(['id' => $entryId, 'position' => $currentPosition, 'changed' => false]);
+            }
+
+            $before = (array) $entry;
+            if ($target < $currentPosition) {
+                DB::table('calendar_waitlist_entries')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('status', 'waiting')
+                    ->where('id', '!=', $entryId)
+                    ->whereBetween('position', [$target, $currentPosition - 1])
+                    ->increment('position');
+            } else {
+                DB::table('calendar_waitlist_entries')
+                    ->where('organization_id', $membership['organization_id'])
+                    ->where('status', 'waiting')
+                    ->where('id', '!=', $entryId)
+                    ->whereBetween('position', [$currentPosition + 1, $target])
+                    ->decrement('position');
+            }
+            DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
+                'position' => $target,
+                'updated_at' => now(),
+            ]);
+            $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
+            $this->event($membership, $entryId, 'updated', $before, [
+                ...$after,
+                'priority_change' => [
+                    'from' => $currentPosition,
+                    'to' => $target,
+                    'reason' => trim((string) $input['reason']),
+                ],
+            ], $request);
+
+            return response()->json(['id' => $entryId, 'position' => $target, 'changed' => true]);
+        });
+    }
+
     public function close(Request $request, string $entryId): JsonResponse
     {
         $membership = $this->membership($request);
