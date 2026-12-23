@@ -124,7 +124,7 @@ return new class extends Migration
             'calendar_waitlist_events_immutable',
             'calendar_waitlist_events_tenant_guard',
             'calendar_waitlist_settings_tenant_guard',
-        ]){
+        ]) {
             throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed and enabled in the active schema.');
         }
     }
