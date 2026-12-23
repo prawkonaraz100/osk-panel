@@ -43,6 +43,7 @@ final class FoundationSchema
         'crm_record_attachments',
         'crm_record_notes',
         'work_time_entries',
+        'calendar_waitlist_settings',
         'calendar_waitlist_events',
         'calendar_waitlist_entries',
         'sales_lead_contacts',
