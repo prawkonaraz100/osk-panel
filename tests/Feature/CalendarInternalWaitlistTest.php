@@ -584,8 +584,8 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
                 'waitlist_entry_id' => $entry['id'],
             ])->assertCreated()->json('offer');
-        DB::table('calendar_cancelled_lesson_offers')->where('id', $offer['id'])
-            ->update(['expires_at' => now()->subSecond()]);
+        // The source expiry timestamp is immutable; advance the test clock past the persisted TTL.
+        Carbon::setTestNow(Carbon::parse((string) $offer['expires_at'])->addSecond());
 
         $result = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
 
@@ -1248,28 +1248,28 @@ final class CalendarInternalWaitlistTest extends TestCase
             $expired = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
             $this->assertSame(1, $expired['ordinary_expired']);
 
-            $raceName = 'waitlist_acceptance_race';
-            config(['database.connections.'.$raceName => config('database.connections.'.$primaryName)]);
-            DB::purge($raceName);
-            DB::connection($raceName)->statement("SET lock_timeout = '150ms'");
-            DB::setDefaultConnection($raceName);
+            // Drop the manager's reference to the transaction connection while keeping
+            // the original PDO alive in $primary. The HTTP request must use a fresh,
+            // independent PostgreSQL session against the still-locked row.
+            DB::purge($primaryName);
+            $secondConnection = DB::connection($primaryName);
+            $secondConnection->statement("SET lock_timeout = '150ms'");
             try {
                 $this->withoutExceptionHandling();
                 try {
                     $this->office($fixture['actor']['session_id'])
                         ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
                         ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
-                    $this->fail('Acceptance must block on the expiry row lock.');
+                    $this->fail('Acceptance must block on the expiry row lock from a second PostgreSQL session.');
                 } catch (QueryException $exception) {
                     $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
                 } finally {
                     $this->withExceptionHandling();
+                    $secondConnection->statement("SET lock_timeout = '0'");
                 }
             } finally {
-                DB::setDefaultConnection($primaryName);
-                DB::purge($raceName);
+                $primary->commit();
             }
-            $primary->commit();
         } catch (\Throwable $exception) {
             if ($primary->transactionLevel() > 0) {
                 $primary->rollBack();
