@@ -1,0 +1,208 @@
+<?php
+
+namespace App\\Modules\\CalendarTraining;
+
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Str;
+use InvalidArgumentException;
+use LogicException;
+
+final class CalendarWaitlistRetentionService
+{
+    private const SYSTEM_ACTOR = 'calendar_waitlist_retention';
+    private const LOCK_KEY = 78136415920427;
+
+    /**
+     * @return array{candidate_count:int,skipped_hold_count:int}
+     */
+    public function preview(string $dataClass, mixed $cutoff, ?string $organizationId): array
+    {
+        $query = $this->candidateQuery($dataClass, $cutoff, $organizationId);
+        $held = $this->heldQuery($dataClass, $cutoff, $organizationId)->count();
+
+        return ['candidate_count' => $query->count(), 'skipped_hold_count' => $held];
+    }
+
+    /**
+     * @return array{candidate_count:int,redacted_count:int,skipped_hold_count:int,result:string}
+     */
+    public function execute(
+        string $dataClass,
+        string $policyVersion,
+        string $reason,
+        ?string $organizationId,
+        mixed $cutoff,
+        mixed $startedAt,
+        int $maxRows,
+    ): array {
+        if (! in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'], true)) {
+            throw new InvalidArgumentException('Unsupported calendar waitlist retention class.');
+        }
+
+        return DB::transaction(function () use ($dataClass, $policyVersion, $reason, $organizationId, $cutoff, $startedAt, $maxRows): array {
+            $lock = DB::selectOne('select pg_try_advisory_xact_lock(?) as acquired', [self::LOCK_KEY]);
+            if (! in_array($lock?->acquired, [true, 1, '1', 't', 'true'], true)) {
+                throw new LogicException('Another calendar waitlist retention executor holds the PostgreSQL advisory lock.');
+            }
+
+            $query = $this->candidateQuery($dataClass, $cutoff, $organizationId);
+            $candidateCount = (clone $query)->count();
+            $skippedHoldCount = $this->heldQuery($dataClass, $cutoff, $organizationId)->count();
+
+            if ($candidateCount > $maxRows) {
+                $this->insertRun($policyVersion, $dataClass, $cutoff, $organizationId, $reason, $candidateCount, 0, $skippedHoldCount, $startedAt, now(), 'partial_requires_review');
+
+                return ['candidate_count' => $candidateCount, 'redacted_count' => 0, 'skipped_hold_count' => $skippedHoldCount, 'result' => 'partial_requires_review'];
+            }
+
+            $rows = $query->orderBy('id')->lockForUpdate()->get();
+            if ($rows->count() !== $candidateCount || $rows->count() > $maxRows) {
+                throw new LogicException('Waitlist retention candidate set changed after row locking.');
+            }
+
+            $redacted = 0;
+            foreach ($rows as $row) {
+                if ($dataClass === 'calendar_waitlist_contact') {
+                    $changed = DB::table('calendar_waitlist_entries')
+                        ->where('organization_id', $row->organization_id)->where('id', $row->id)
+                        ->whereNull('contact_anonymized_at')->where('retention_legal_hold', false)
+                        ->whereNotNull('student_id')
+                        ->update([
+                            'student_id' => null, 'note' => null,
+                            'contact_anonymized_at' => now(), 'updated_at' => now(),
+                        ]);
+                    if ($changed !== 1) {
+                        throw new LogicException('Waitlist contact retention lost its locked candidate.');
+                    }
+                    $entryId = (string) $row->id;
+                    $orgId = (string) $row->organization_id;
+                    $eventType = 'contact_anonymized';
+                    $before = ['student_reference_present' => true, 'note_present' => $row->note !== null];
+                    $after = ['student_reference_present' => false, 'note_present' => false, 'contact_anonymized_at' => now()->toIso8601String()];
+                } else {
+                    $changed = DB::table('calendar_waitlist_consent_evidence')
+                        ->where('organization_id', $row->organization_id)->where('id', $row->id)
+                        ->whereNull('redacted_at')
+                        ->whereExists(function ($entry): void {
+                            $entry->selectRaw('1')->from('calendar_waitlist_entries as w')
+                                ->whereColumn('w.organization_id', 'calendar_waitlist_consent_evidence.organization_id')
+                                ->whereColumn('w.id', 'calendar_waitlist_consent_evidence.waitlist_entry_id')
+                                ->where('w.retention_legal_hold', false);
+                        })
+                        ->update([
+                            'evidence_type' => 'redacted', 'evidence_reference' => null,
+                            'text_version' => null, 'captured_by_membership_id' => null,
+                            'redacted_at' => now(), 'updated_at' => now(),
+                        ]);
+                    if ($changed !== 1) {
+                        throw new LogicException('Waitlist consent evidence retention lost its locked candidate.');
+                    }
+                    $entryId = (string) $row->waitlist_entry_id;
+                    $orgId = (string) $row->organization_id;
+                    $eventType = 'consent_evidence_anonymized';
+                    $before = ['evidence_type' => $row->evidence_type, 'event_at' => (string) $row->event_at];
+                    $after = ['evidence_type' => 'redacted', 'redacted_at' => now()->toIso8601String()];
+                }
+
+                DB::table('calendar_waitlist_events')->insert([
+                    'id' => (string) Str::uuid7(), 'organization_id' => $orgId,
+                    'waitlist_entry_id' => $entryId, 'actor_kind' => 'system',
+                    'actor_membership_id' => null, 'actor_system_key' => self::SYSTEM_ACTOR,
+                    'event_type' => $eventType,
+                    'before_state' => json_encode($before, JSON_THROW_ON_ERROR),
+                    'after_state' => json_encode($after, JSON_THROW_ON_ERROR),
+                    'request_id' => 'retention:calendar-waitlist', 'occurred_at' => now(),
+                ]);
+                $redacted++;
+            }
+
+            $this->insertRun($policyVersion, $dataClass, $cutoff, $organizationId, $reason, $candidateCount, $redacted, $skippedHoldCount, $startedAt, now(), 'completed');
+
+            return ['candidate_count' => $candidateCount, 'redacted_count' => $redacted, 'skipped_hold_count' => $skippedHoldCount, 'result' => 'completed'];
+        }, 1);
+    }
+
+    private function candidateQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\\Database\\Query\\Builder
+    {
+        if ($dataClass === 'calendar_waitlist_contact') {
+            $query = DB::table('calendar_waitlist_entries as w')
+                ->whereIn('w.status', ['accepted', 'rejected', 'fulfilled', 'cancelled', 'expired'])
+                ->whereNotNull('w.closed_at')->where('w.closed_at', '<=', $cutoff)
+                ->whereNotNull('w.student_id')->whereNull('w.contact_anonymized_at')
+                ->where('w.retention_legal_hold', false)
+                ->whereNotExists(function ($active): void {
+                    $active->selectRaw('1')->from('course_enrollments as ce')
+                        ->whereColumn('ce.organization_id', 'w.organization_id')
+                        ->whereColumn('ce.student_id', 'w.student_id')
+                        ->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                });
+            if ($organizationId !== null) {
+                $query->where('w.organization_id', $organizationId);
+            }
+
+            return $query->select(['w.id', 'w.organization_id', 'w.student_id', 'w.note']);
+        }
+
+        if ($dataClass === 'calendar_waitlist_consent_evidence') {
+            $query = DB::table('calendar_waitlist_consent_evidence as ce')
+                ->join('calendar_waitlist_entries as w', function ($join): void {
+                    $join->on('w.organization_id', '=', 'ce.organization_id')->on('w.id', '=', 'ce.waitlist_entry_id');
+                })
+                ->whereNull('ce.redacted_at')->where('ce.event_at', '<=', $cutoff)
+                ->where('w.retention_legal_hold', false);
+            if ($organizationId !== null) {
+                $query->where('ce.organization_id', $organizationId);
+            }
+
+            return $query->select(['ce.id', 'ce.organization_id', 'ce.waitlist_entry_id', 'ce.evidence_type', 'ce.event_at']);
+        }
+
+        throw new InvalidArgumentException('Unsupported calendar waitlist retention class.');
+    }
+
+    private function heldQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\\Database\\Query\\Builder
+    {
+        if ($dataClass === 'calendar_waitlist_contact') {
+            $query = DB::table('calendar_waitlist_entries as w')
+                ->whereIn('w.status', ['accepted', 'rejected', 'fulfilled', 'cancelled', 'expired'])
+                ->whereNotNull('w.closed_at')->where('w.closed_at', '<=', $cutoff)
+                ->whereNotNull('w.student_id')->whereNull('w.contact_anonymized_at')
+                ->where('w.retention_legal_hold', true)
+                ->whereNotExists(function ($active): void {
+                    $active->selectRaw('1')->from('course_enrollments as ce')
+                        ->whereColumn('ce.organization_id', 'w.organization_id')
+                        ->whereColumn('ce.student_id', 'w.student_id')
+                        ->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                });
+            if ($organizationId !== null) {
+                $query->where('w.organization_id', $organizationId);
+            }
+
+            return $query;
+        }
+
+        $query = DB::table('calendar_waitlist_consent_evidence as ce')
+            ->join('calendar_waitlist_entries as w', function ($join): void {
+                $join->on('w.organization_id', '=', 'ce.organization_id')->on('w.id', '=', 'ce.waitlist_entry_id');
+            })
+            ->whereNull('ce.redacted_at')->where('ce.event_at', '<=', $cutoff)
+            ->where('w.retention_legal_hold', true);
+        if ($organizationId !== null) {
+            $query->where('ce.organization_id', $organizationId);
+        }
+
+        return $query;
+    }
+
+    private function insertRun(string $policyVersion, string $dataClass, mixed $cutoff, ?string $organizationId, string $reason, int $candidates, int $redacted, int $held, mixed $startedAt, mixed $completedAt, string $result): void
+    {
+        DB::table('data_retention_execution_runs')->insert([
+            'id' => (string) Str::uuid7(), 'policy_version_reference' => $policyVersion,
+            'data_class' => $dataClass, 'cutoff_at' => $cutoff,
+            'organization_id' => $organizationId, 'initiated_by_user_id' => null,
+            'reason' => trim($reason), 'candidate_count' => $candidates,
+            'deleted_or_redacted_count' => $redacted, 'skipped_hold_count' => $held,
+            'started_at' => $startedAt, 'completed_at' => $completedAt, 'result' => $result,
+        ]);
+    }
+}
