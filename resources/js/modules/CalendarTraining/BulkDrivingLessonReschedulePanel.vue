@@ -51,6 +51,9 @@ const error = ref('')
 const notice = ref('')
 const shiftDaysInput = ref<HTMLInputElement | null>(null)
 const targetStartsAt = ref<Record<string, string>>({})
+const targetInstructors = ref<Record<string, string>>({})
+const targetVehicles = ref<Record<string, string>>({})
+const targetLocations = ref<Record<string, string>>({})
 const previews = ref<Record<string, ReschedulePreview>>({})
 const previewBusy = ref(false)
 const previewSignature = ref('')
@@ -74,9 +77,9 @@ const selectionFingerprint = computed(() => JSON.stringify(selectedLessons.value
   version: lesson.version,
   target: targetStartsAt.value[lesson.source_id] ?? localMinute(lesson.starts_at, props.organizationTimezone),
   duration: new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime(),
-  instructor: replacementInstructor.value || lesson.instructor_id,
-  vehicle: replacementVehicle.value || lesson.vehicle_id,
-  location: replacementLocation.value || lesson.location_id,
+  instructor: targetResource(targetInstructors.value[lesson.source_id], replacementInstructor.value, lesson.instructor_id),
+  vehicle: targetResource(targetVehicles.value[lesson.source_id], replacementVehicle.value, lesson.vehicle_id),
+  location: targetResource(targetLocations.value[lesson.source_id], replacementLocation.value, lesson.location_id),
 }))))
 
 watch(selectionFingerprint, () => {
@@ -132,6 +135,18 @@ function targetFor(lesson: Lesson): string {
   return targetStartsAt.value[lesson.source_id] ?? localMinute(lesson.starts_at, props.organizationTimezone)
 }
 
+function targetResource(override: string | undefined, shared: string, current: string | null): string | null {
+  if (override === '__keep__') return current
+  return override || shared || current
+}
+
+function updateTargetResource(kind: 'instructor' | 'vehicle' | 'location', id: string, value: string): void {
+  const state = kind === 'instructor' ? targetInstructors : kind === 'vehicle' ? targetVehicles : targetLocations
+  state.value = { ...state.value, [id]: value }
+  error.value = ''
+  notice.value = ''
+}
+
 function toggleSelection(id: string, checked: boolean): void {
   if (checked && !selectedIds.value.includes(id) && selectedIds.value.length < 20) {
     const lesson = lessons.value.find((item) => item.source_id === id)
@@ -142,6 +157,9 @@ function toggleSelection(id: string, checked: boolean): void {
     const next = { ...targetStartsAt.value }
     delete next[id]
     targetStartsAt.value = next
+    const instructors = { ...targetInstructors.value }; delete instructors[id]; targetInstructors.value = instructors
+    const vehicles = { ...targetVehicles.value }; delete vehicles[id]; targetVehicles.value = vehicles
+    const locations = { ...targetLocations.value }; delete locations[id]; targetLocations.value = locations
   }
 }
 
@@ -174,15 +192,16 @@ function buildUpdates(): Array<{
     if (!startsAt) throw new Error('Wybrana godzina nie istnieje lub występuje dwukrotnie w strefie czasowej szkoły. Wybierz jednoznaczny czas lokalny.')
     const durationMs = new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime()
     if (!Number.isFinite(durationMs) || durationMs <= 0) throw new Error('Nie można ustalić poprawnego czasu trwania jednej z zaznaczonych jazd.')
-    if (!lesson.instructor_id && !replacementInstructor.value) throw new Error('Każda zaznaczona jazda musi mieć przypisanego instruktora.')
+    const instructorId = targetResource(targetInstructors.value[lesson.source_id], replacementInstructor.value, lesson.instructor_id)
+    if (!instructorId) throw new Error('Każda zaznaczona jazda musi mieć przypisanego instruktora.')
     return {
       training_session_id: lesson.source_id,
       version: lesson.version,
       starts_at: startsAt,
       ends_at: new Date(new Date(startsAt).getTime() + durationMs).toISOString(),
-      instructor_id: replacementInstructor.value || lesson.instructor_id as string,
-      vehicle_id: replacementVehicle.value || lesson.vehicle_id,
-      location_id: replacementLocation.value || lesson.location_id,
+      instructor_id: instructorId,
+      vehicle_id: targetResource(targetVehicles.value[lesson.source_id], replacementVehicle.value, lesson.vehicle_id),
+      location_id: targetResource(targetLocations.value[lesson.source_id], replacementLocation.value, lesson.location_id),
     }
   })
 }
@@ -328,8 +347,8 @@ async function save(): Promise<void> {
             Zbiorcze przeplanowanie jazd
           </h2>
           <p>
-            Przesunięcie zachowuje lokalną godzinę, czas trwania i bieżące
-            przydziały. Strefa szkoły: {{ organizationTimezone }}.
+            Każda jazda może otrzymać własny termin, instruktora, pojazd i lokalizację.
+            Podgląd sprawdza każdą kombinację. Strefa szkoły: {{ organizationTimezone }}.
           </p>
         </div>
         <button
@@ -424,7 +443,7 @@ async function save(): Promise<void> {
 
       <p class="bulk-reschedule-help">
         Zaznacz od 2 do 20 zaplanowanych jazd. Każda może otrzymać inny termin;
-        czas trwania pozostaje niezmieniony. Wspólny zasób zastępczy jest opcjonalny.
+        czas trwania pozostaje niezmieniony. Możesz ustawić wspólne zasoby lub nadpisać je osobno w każdym wierszu.
         Podgląd nie rezerwuje terminu, a zapis serwera ponownie sprawdza całą paczkę.
       </p>
       <label class="bulk-reschedule-search">
@@ -477,6 +496,32 @@ async function save(): Promise<void> {
               @input="updateTarget(lesson.source_id, ($event.target as HTMLInputElement).value)"
             >
           </label>
+          <div v-if="selectedIds.includes(lesson.source_id)" class="bulk-reschedule-row-resources">
+            <label>
+              Instruktor dla tej jazdy
+              <select :data-testid="'bulk-reschedule-instructor-' + lesson.source_id" :value="targetInstructors[lesson.source_id] ?? ''" :disabled="busy || previewBusy" @change="updateTargetResource('instructor', lesson.source_id, ($event.target as HTMLSelectElement).value)">
+                <option value="">Użyj wspólnego wyboru / bez zmian</option>
+                <option value="__keep__">Zachowaj bieżącego instruktora</option>
+                <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+              </select>
+            </label>
+            <label>
+              Pojazd dla tej jazdy
+              <select :data-testid="'bulk-reschedule-vehicle-' + lesson.source_id" :value="targetVehicles[lesson.source_id] ?? ''" :disabled="busy || previewBusy" @change="updateTargetResource('vehicle', lesson.source_id, ($event.target as HTMLSelectElement).value)">
+                <option value="">Użyj wspólnego wyboru / bez zmian</option>
+                <option value="__keep__">Zachowaj bieżący pojazd</option>
+                <option v-for="item in activeVehicles" :key="item.id" :value="item.id">{{ item.registration_number }} · {{ item.make }} {{ item.model }}</option>
+              </select>
+            </label>
+            <label>
+              Lokalizacja dla tej jazdy
+              <select :data-testid="'bulk-reschedule-location-' + lesson.source_id" :value="targetLocations[lesson.source_id] ?? ''" :disabled="busy || previewBusy" @change="updateTargetResource('location', lesson.source_id, ($event.target as HTMLSelectElement).value)">
+                <option value="">Użyj wspólnego wyboru / bez zmian</option>
+                <option value="__keep__">Zachowaj bieżącą lokalizację</option>
+                <option v-for="item in activeLocations" :key="item.id" :value="item.id">{{ item.name }} · {{ item.city_name }}</option>
+              </select>
+            </label>
+          </div>
           <p
             v-if="previews[lesson.source_id]"
             class="bulk-reschedule-preview"
@@ -621,6 +666,9 @@ async function save(): Promise<void> {
 .bulk-reschedule-row small { color: #64748b; }
 .bulk-reschedule-target { display: grid; gap: 4px; font-size: .9rem; font-weight: 650; }
 .bulk-reschedule-target input { min-width: 0; min-height: 40px; padding: 7px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.bulk-reschedule-row-resources { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bulk-reschedule-row-resources label { display: grid; gap: 4px; min-width: 0; font-size: .82rem; font-weight: 650; }
+.bulk-reschedule-row-resources select { min-width: 0; min-height: 38px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
 .bulk-reschedule-preview { grid-column: 1 / -1; margin: 0; font-size: .88rem; }
 .bulk-reschedule-preview.is-available { color: #166534; }
 .bulk-reschedule-preview.is-conflict, .bulk-reschedule-preview.is-error { color: #b91c1c; }
@@ -645,6 +693,7 @@ async function save(): Promise<void> {
 .button:disabled { cursor: wait; opacity: 0.55; }
 @media (max-width: 700px) {
   .bulk-reschedule-controls { grid-template-columns: 1fr; }
+  .bulk-reschedule-row-resources { grid-template-columns: 1fr; }
   .bulk-reschedule-dialog { padding: 14px; }
   .bulk-reschedule-dialog header { align-items: flex-start; }
   .bulk-reschedule-dialog footer { align-items: stretch; flex-direction: column; }
