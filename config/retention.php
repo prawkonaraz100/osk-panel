@@ -14,6 +14,7 @@ return [
             'idempotency_records',
             'calendar_waitlist_contact',
             'calendar_waitlist_consent_evidence',
+            'calendar_waitlist_audit_evidence',
         ],
     ],
 
@@ -132,6 +133,15 @@ return [
             'clock' => ['kind' => 'months_after_anchor', 'value' => 36],
             'anchor' => 'event_at',
             'disposition' => 'anonymize_evidence_reference_text_version_and_captured_actor_while_preserving_minimal_redaction_metadata',
+            'legal_hold' => true,
+        ],
+
+        'calendar_waitlist_audit_evidence' => [
+            'controller_scope' => 'tenant_osk_controller',
+            'basis_kind' => 'purpose_based_audit_evidence_policy',
+            'clock' => ['kind' => 'months_after_anchor', 'value' => 36],
+            'anchor' => 'occurred_at',
+            'disposition' => 'redact_actor_and_event_snapshots_without_deleting_audit_event',
             'legal_hold' => true,
         ],
         'outbox_published' => [
