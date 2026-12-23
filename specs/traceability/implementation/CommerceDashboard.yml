@@ -208,3 +208,13 @@ changed_scope:
     ui: resources/js/modules/CommerceDashboard/DashboardWorkspace.vue
     acceptance_test: tests/Browser/specs/resources-calendar.spec.js A40 dashboard and calendar landmarks reflow without page-level horizontal overflow; tests/Unit/DashboardUiContractTest.php
     status: IMPLEMENTED
+
+  - evidence: docs/569-crm-a21-unified-office-attention-hub.md + specs/screens/main-dashboard.yml#office_attention_hub + resources/js/modules/CommerceDashboard/DashboardWorkspace.vue + tests/Unit/DashboardUiContractTest.php
+    requirement: one read-only office attention hub groups the independently authorized CRM work queue, active-course progress/exam attention and formal-document freshness projections; no domain gains visibility or scope from another domain and non-additive counts are never summed
+    domain_data: existing sales_leads + sales_lead_tasks + course_enrollments + training_sessions + internal_exam_attempts + formal_training_documents; no new persistence
+    api_use_case: existing GET /api/v1/sales/report and GET /api/v1/dashboard projections
+    permission: sales_leads.view + sales_lead_tasks.view; independent intersection of students.view + courses.view + exams.view + training_sessions.view; independent formal_documents.view; all existing scopes and default-deny unchanged
+    ui: DashboardWorkspace groups authorized domain cards in one responsive office-attention hub; each domain retains its own loading, unavailable, error, retry and canonical navigation
+    acceptance_test: DashboardUiContractTest verifies one shared hub contains all three independently authorized domains, preserves non-additive warning and leaves the existing dashboard summary separate; DashboardCoreTest and existing cross-domain browser acceptance retain backend permission/scope and failure-isolation evidence
+    safety: read-only projection; no new endpoints, permissions, grants, role templates, auto-grants, lifecycle mutations, document generation/approval/delivery, CRM activation or external messaging
+    status: IMPLEMENTED
