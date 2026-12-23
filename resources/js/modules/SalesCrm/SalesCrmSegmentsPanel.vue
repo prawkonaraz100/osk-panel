@@ -353,82 +353,215 @@ onMounted(async () => {
     aria-label="Prywatne segmenty CRM"
     data-testid="crm-private-segments"
   >
-    <header class="segments-header">
+    header
+      class="segments-header"
+    >
       <div>
-        <h2>Segmenty CRM</h2>
-        <p>Segmenty są prywatne dla członka OSK. Dostęp innych ról wymaga jawnego uprawnienia w tej samej szkole.</p>
+        h2
+        >
+          Segmenty CRM
+        </h2>
+        p
+        >
+          Segmenty są prywatne dla członka OSK. Dostęp innych ról wymaga jawnego uprawnienia w tej samej szkole.
+        </p>
       </div>
-      <button type="button" class="button ghost" :disabled="busy || loading" @click="loadSegments()">
+      button
+        type="button"
+        class="button ghost"
+        :disabled="busy || loading"
+        @click="loadSegments()"
+      >
         Odśwież
       </button>
     </header>
 
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="loading">Wczytywanie segmentów…</p>
+    p
+      v-if="error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    p
+      v-if="notice"
+      role="status"
+    >
+      {{ notice }}
+    </p>
+    p
+      v-if="loading"
+    >
+      Wczytywanie segmentów…
+    </p>
 
-    <div v-if="props.canManage" class="segments-create">
-      <h3>Zapisz dynamiczny segment</h3>
-      <p>Kryteria są ponownie obliczane przy każdym odczycie. Zapis nie zmienia leadów.</p>
+    div
+      v-if="props.canManage"
+      class="segments-create"
+    >
+      h3
+      >
+        Zapisz dynamiczny segment
+      </h3>
+      p
+      >
+        Kryteria są ponownie obliczane przy każdym odczycie. Zapis nie zmienia leadów.
+      </p>
       <label>
         Nazwa segmentu
-        <input v-model="newSegmentName" maxlength="80" required>
+        input
+          v-model="newSegmentName"
+          maxlength="80"
+          required
+        >
       </label>
-      <div class="segments-filters">
+      div
+        class="segments-filters"
+      >
         <label>
           Szukaj kontaktu
-          <input v-model="criteriaSearch" maxlength="120">
+          input
+            v-model="criteriaSearch"
+            maxlength="120"
+          >
         </label>
         <label>
           Etap
-          <select v-model="criteriaStatus">
-            <option value="">Wszystkie etapy</option>
-            <option value="new">Nowy</option>
-            <option value="contacted">Kontakt</option>
-            <option value="qualified">Zakwalifikowany</option>
-            <option value="offer_sent">Oferta wysłana</option>
-            <option value="enrolled">Zapisany</option>
-            <option value="lost">Utracony</option>
-            <option value="withdrawn">Wycofany</option>
+          select
+            v-model="criteriaStatus"
+          >
+            option
+              value=""
+            >
+              Wszystkie etapy
+            </option>
+            option
+              value="new"
+            >
+              Nowy
+            </option>
+            option
+              value="contacted"
+            >
+              Kontakt
+            </option>
+            option
+              value="qualified"
+            >
+              Zakwalifikowany
+            </option>
+            option
+              value="offer_sent"
+            >
+              Oferta wysłana
+            </option>
+            option
+              value="enrolled"
+            >
+              Zapisany
+            </option>
+            option
+              value="lost"
+            >
+              Utracony
+            </option>
+            option
+              value="withdrawn"
+            >
+              Wycofany
+            </option>
           </select>
         </label>
         <label>
           Źródło
-          <input v-model="criteriaSource" maxlength="40">
+          input
+            v-model="criteriaSource"
+            maxlength="40"
+          >
         </label>
-        <label v-if="members.length">
+        label
+          v-if="members.length"
+        >
           Właściciel leadów
-          <select v-model="criteriaAssignee">
-            <option value="">Wszyscy</option>
-            <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+          select
+            v-model="criteriaAssignee"
+          >
+            option
+              value=""
+            >
+              Wszyscy
+            </option>
+            option
+              v-for="member in members"
+              :key="member.id"
+              :value="member.id"
+            >
+              {{ member.label }}
+            </option>
           </select>
         </label>
         <label>
           Follow-up
-          <select v-model="criteriaOverdue">
-            <option value="all">Dowolny</option>
-            <option value="overdue">Zaległy</option>
-            <option value="upcoming">Niezaległy / bez terminu</option>
+          select
+            v-model="criteriaOverdue"
+          >
+            option
+              value="all"
+            >
+              Dowolny
+            </option>
+            option
+              value="overdue"
+            >
+              Zaległy
+            </option>
+            option
+              value="upcoming"
+            >
+              Niezaległy / bez terminu
+            </option>
           </select>
         </label>
         <label>
           Utworzone od
-          <input v-model="criteriaCreatedFrom" type="date">
+          input
+            v-model="criteriaCreatedFrom"
+            type="date"
+          >
         </label>
         <label>
           Utworzone do
-          <input v-model="criteriaCreatedTo" type="date">
+          input
+            v-model="criteriaCreatedTo"
+            type="date"
+          >
         </label>
       </div>
-      <button type="button" class="button primary" :disabled="busy || !newSegmentName.trim()" @click="createDynamicSegment">
+      button
+        type="button"
+        class="button primary"
+        :disabled="busy || !newSegmentName.trim()"
+        @click="createDynamicSegment"
+      >
         Zapisz kryteria
       </button>
     </div>
 
-    <div class="segments-layout">
-      <aside class="segments-list" aria-label="Lista segmentów">
-        <h3>Zapisane segmenty</h3>
-        <p v-if="segments.length === 0">Brak zapisanych segmentów.</p>
+    div
+      class="segments-layout"
+    >
+      aside
+        class="segments-list"
+        aria-label="Lista segmentów"
+      >
+        h3
+        >
+          Zapisane segmenty
+        </h3>
+        p
+          v-if="segments.length === 0"
+        >
+          Brak zapisanych segmentów.
+        </p>
         <button
           v-for="segment in segments"
           :key="segment.id"
@@ -437,28 +570,77 @@ onMounted(async () => {
           :aria-pressed="selectedSegmentId === segment.id"
           @click="selectedSegmentId = segment.id; page = 1; selectedLeadIds = []; clearPreview(); loadLeads()"
         >
-          <strong>{{ segment.name }}</strong>
-          <span>{{ segment.type === 'dynamic' ? 'Dynamiczny' : 'Migawka' }} · {{ segment.member_count }} leadów</span>
-          <small>{{ segment.owner_label }}</small>
+          strong
+          >
+            {{ segment.name }}
+          </strong>
+          span
+          >
+            {{ segment.type === 'dynamic' ? 'Dynamiczny' : 'Migawka' }} · {{ segment.member_count }} leadów
+          </span>
+          small
+          >
+            {{ segment.owner_label }}
+          </small>
         </button>
       </aside>
 
-      <div v-if="selectedSegment" class="segments-detail">
+      div
+        v-if="selectedSegment"
+        class="segments-detail"
+      >
         <header>
           <div>
-            <h3>{{ selectedSegment.name }}</h3>
-            <p>{{ selectedSegment.type === 'dynamic' ? 'Wyniki są obliczane na bieżąco.' : 'Migawka zachowuje niezmienną listę ID i wersji z chwili utworzenia.' }}</p>
+            h3
+            >
+              {{ selectedSegment.name }}
+            </h3>
+            p
+            >
+              {{ selectedSegment.type === 'dynamic' ? 'Wyniki są obliczane na bieżąco.' : 'Migawka zachowuje niezmienną listę ID i wersji z chwili utworzenia.' }}
+            </p>
           </div>
-          <div v-if="selectedSegment.can_manage" class="segments-inline">
-            <input v-model="renameName" aria-label="Nowa nazwa segmentu" maxlength="80">
-            <button type="button" class="button ghost" :disabled="busy || !renameName.trim()" @click="renameSegment">Zmień nazwę</button>
-            <button type="button" class="button ghost" :disabled="busy" @click="archiveSegment">Archiwizuj segment</button>
+          div
+            v-if="selectedSegment.can_manage"
+            class="segments-inline"
+          >
+            input
+              v-model="renameName"
+              aria-label="Nowa nazwa segmentu"
+              maxlength="80"
+            >
+            button
+              type="button"
+              class="button ghost"
+              :disabled="busy || !renameName.trim()"
+              @click="renameSegment"
+            >
+              Zmień nazwę
+            </button>
+            button
+              type="button"
+              class="button ghost"
+              :disabled="busy"
+              @click="archiveSegment"
+            >
+              Archiwizuj segment
+            </button>
           </div>
         </header>
 
-        <div class="segments-inline">
-          <span>Wybrano: {{ selectedLeadIds.length }} / 50</span>
-          <button type="button" class="button ghost" :disabled="busy || selectedLeadIds.length === 0" @click="selectedLeadIds = []; clearPreview()">
+        div
+          class="segments-inline"
+        >
+          span
+          >
+            Wybrano: {{ selectedLeadIds.length }} / 50
+          </span>
+          button
+            type="button"
+            class="button ghost"
+            :disabled="busy || selectedLeadIds.length === 0"
+            @click="selectedLeadIds = []; clearPreview()"
+          >
             Wyczyść wybór
           </button>
           <button
@@ -479,13 +661,18 @@ onMounted(async () => {
           >
         </div>
 
-        <div class="segments-table-wrap">
+        div
+          class="segments-table-wrap"
+        >
           <table>
             <thead>
               <tr><th>Wybór</th><th>Lead</th><th>Etap</th><th>Właściciel</th><th>Wersja</th><th>Tagi</th></tr>
             </thead>
             <tbody>
-              <tr v-for="lead in rows" :key="lead.id">
+              tr
+                v-for="lead in rows"
+                :key="lead.id"
+              >
                 <td>
                   <input
                     type="checkbox"
@@ -495,51 +682,134 @@ onMounted(async () => {
                     @change="toggleLead(lead.id, ($event.target as HTMLInputElement).checked)"
                   >
                 </td>
-                <td>{{ lead.first_name }} {{ lead.last_name }}</td>
-                <td>{{ lead.status }}</td>
-                <td>{{ lead.assigned_membership_id ?? 'Nieprzypisany' }}</td>
+                td
+                >
+                  {{ lead.first_name }} {{ lead.last_name }}
+                </td>
+                td
+                >
+                  {{ lead.status }}
+                </td>
+                td
+                >
+                  {{ lead.assigned_membership_id ?? 'Nieprzypisany' }}
+                </td>
                 <td>v{{ lead.version }}<small v-if="lead.snapshot_version"> · migawka v{{ lead.snapshot_version }}</small></td>
-                <td>{{ lead.tags.map(tag => tag.label).join(', ') || '—' }}</td>
+                td
+                >
+                  {{ lead.tags.map(tag => tag.label).join(', ') || '—' }}
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div class="segments-inline">
-          <span>{{ total }} leadów · strona {{ page }} z {{ lastPage }}</span>
-          <button type="button" class="button ghost" :disabled="busy || page <= 1" @click="page--; selectedLeadIds = []; loadLeads()">Poprzednia</button>
-          <button type="button" class="button ghost" :disabled="busy || page >= lastPage" @click="page++; selectedLeadIds = []; loadLeads()">Następna</button>
+        div
+          class="segments-inline"
+        >
+          span
+          >
+            {{ total }} leadów · strona {{ page }} z {{ lastPage }}
+          </span>
+          button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page <= 1"
+            @click="page--; selectedLeadIds = []; loadLeads()"
+          >
+            Poprzednia
+          </button>
+          button
+            type="button"
+            class="button ghost"
+            :disabled="busy || page >= lastPage"
+            @click="page++; selectedLeadIds = []; loadLeads()"
+          >
+            Następna
+          </button>
         </div>
 
-        <section v-if="selectedSegment.can_execute" class="segments-actions" aria-label="Operacje zbiorcze">
-          <h3>Bezpieczna operacja zbiorcza</h3>
-          <p>Limit 50 leadów. Najpierw zobaczysz dokładny podgląd; zapis jest atomowy. Błąd jednego rekordu wycofuje całą paczkę.</p>
+        section
+          v-if="selectedSegment.can_execute"
+          class="segments-actions"
+          aria-label="Operacje zbiorcze"
+        >
+          h3
+          >
+            Bezpieczna operacja zbiorcza
+          </h3>
+          p
+          >
+            Limit 50 leadów. Najpierw zobaczysz dokładny podgląd; zapis jest atomowy. Błąd jednego rekordu wycofuje całą paczkę.
+          </p>
           <label>
             Operacja
-            <select v-model="action">
-              <option v-for="option in actionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+            select
+              v-model="action"
+            >
+              option
+                v-for="option in actionOptions"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
             </select>
           </label>
-          <label v-if="action === 'assign_owner'">
+          label
+            v-if="action === 'assign_owner'"
+          >
             Nowy właściciel
-            <select v-model="actionAssignee">
-              <option value="">Wybierz członka OSK</option>
-              <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+            select
+              v-model="actionAssignee"
+            >
+              option
+                value=""
+              >
+                Wybierz członka OSK
+              </option>
+              option
+                v-for="member in members"
+                :key="member.id"
+                :value="member.id"
+              >
+                {{ member.label }}
+              </option>
             </select>
           </label>
-          <template v-if="action === 'create_task'">
+          template
+            v-if="action === 'create_task'"
+          >
             <label>
               Tytuł zadania
-              <input v-model="taskTitle" maxlength="160">
+              input
+                v-model="taskTitle"
+                maxlength="160"
+              >
             </label>
             <label>
               Termin follow-up (czas OSK)
-              <input v-model="taskDueAt" type="datetime-local">
+              input
+                v-model="taskDueAt"
+                type="datetime-local"
+              >
             </label>
             <label>
               Przypisz zadanie
-              <select v-model="taskAssignee">
-                <option value="">Wybierz członka OSK</option>
-                <option v-for="member in members" :key="member.id" :value="member.id">{{ member.label }}</option>
+              select
+                v-model="taskAssignee"
+              >
+                option
+                  value=""
+                >
+                  Wybierz członka OSK
+                </option>
+                option
+                  v-for="member in members"
+                  :key="member.id"
+                  :value="member.id"
+                >
+                  {{ member.label }}
+                </option>
               </select>
             </label>
           </template>
