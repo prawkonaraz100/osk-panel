@@ -227,7 +227,7 @@ final class CalendarWaitlistController
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
             $this->event($membership, $entryId, 'updated', $before, $after, $request);
 
-            return response()->json($after);
+            return response()->json($this->entryWithConsentEvidence($membership['organization_id'], $entryId));
         });
     }
 
@@ -292,7 +292,7 @@ final class CalendarWaitlistController
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
             $this->event($membership, $entryId, 'offered', $before, [...$after, 'slot_version' => (int) $slot->version], $request);
 
-            return response()->json(['entry' => $after, 'slot' => ['id' => $slot->id, 'starts_at' => $slot->starts_at, 'ends_at' => $slot->ends_at], 'expires_at' => $expiresAt, 'booking_created' => false]);
+            return response()->json(['entry' => $this->entryWithConsentEvidence($membership['organization_id'], $entryId), 'slot' => ['id' => $slot->id, 'starts_at' => $slot->starts_at, 'ends_at' => $slot->ends_at], 'expires_at' => $expiresAt, 'booking_created' => false]);
         });
     }
 
@@ -587,7 +587,7 @@ final class CalendarWaitlistController
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entry->id)->first();
             $this->event($membership, (string) $entry->id, 'lesson_offer_accepted', $before, [...$after, 'offer_id' => $offerId, 'training_session_id' => $created['id']], $request);
 
-            return ['expired' => false, 'offer' => ['id' => $offerId, 'status' => 'accepted'], 'entry' => $after, 'training_session' => $created];
+            return ['expired' => false, 'offer' => ['id' => $offerId, 'status' => 'accepted'], 'entry' => $this->entryWithConsentEvidence($membership['organization_id'], (string) $entry->id), 'training_session' => $created];
         });
         if ($result['expired']) {
             return response()->json(['message' => 'Oferta wygasła i nie może zostać zaakceptowana.'], 409);
@@ -770,7 +770,7 @@ final class CalendarWaitlistController
                         'status' => 201,
                         'resource_type' => 'calendar_waitlist_entry',
                         'resource_id' => $entryId,
-                        'body' => ['entry' => $after, 'booking' => $booked],
+                        'body' => ['entry' => $this->entryWithConsentEvidence($membership['organization_id'], $entryId), 'booking' => $booked],
                     ];
                 });
             },
@@ -1170,6 +1170,30 @@ final class CalendarWaitlistController
      * @param  array<string,mixed>  $before
      * @param  array<string,mixed>  $after
      */
+    /**
+     * @return array<string, mixed>
+     */
+    private function entryWithConsentEvidence(string $organizationId, string $entryId): array
+    {
+        $entry = DB::table('calendar_waitlist_entries as w')
+            ->leftJoin('calendar_waitlist_consent_evidence as ce', static function ($join): void {
+                $join->on('ce.organization_id', '=', 'w.organization_id')->on('ce.waitlist_entry_id', '=', 'w.id');
+            })
+            ->where('w.organization_id', $organizationId)->where('w.id', $entryId)
+            ->select([
+                'w.*',
+                'ce.evidence_type as consent_evidence_type',
+                'ce.evidence_reference as consent_evidence_reference',
+                'ce.text_version as consent_text_version',
+                'ce.event_at as consented_at',
+            ])->first();
+        if ($entry === null) {
+            throw new \\LogicException('Waitlist entry disappeared while constructing its API response.');
+        }
+
+        return (array) $entry;
+    }
+
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
         // Contact identifiers and free-text notes are not copied into the 36-month audit stream.
