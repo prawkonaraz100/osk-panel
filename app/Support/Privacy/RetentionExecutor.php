@@ -11,7 +11,7 @@ use Throwable;
 
 final class RetentionExecutor
 {
-    public const EXECUTION_CONFIRMATION = 'DELETE-ELIGIBLE-IDEMPOTENCY-RECORDS';
+    public const EXECUTION_CONFIRMATION = 'EXECUTE-APPROVED-RETENTION-PLAN';
 
     private const LOCK_KEY = 78136415920426;
 
