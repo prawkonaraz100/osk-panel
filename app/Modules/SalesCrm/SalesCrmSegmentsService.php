@@ -319,12 +319,13 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
-    public function preview(string $sessionId, string $segmentId, string $action, array $leadIds, array $payload): array
+    public function preview(string $sessionId, string $segmentId, string $action, array $leadIds, array $payload, string $idempotencyKey): array
     {
         [$actor, $segment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
         $organizationId = $actor['organization_id'];
         $leadIds = $this->normalizeLeadIds($leadIds);
         $payload = $this->normalizeActionPayload($sessionId, $organizationId, $action, $payload);
+        $this->authorizeAction($sessionId, $organizationId, $action);
         $rows = $this->selectedSegmentLeads($organizationId, $segment, $leadIds);
         $byId = [];
         foreach ($rows as $row) {
@@ -364,6 +365,7 @@ final class SalesCrmSegmentsService
             'segment_version' => (int) $segment->version,
             'action' => $action,
             'payload' => $payload,
+            'idempotency_key' => $idempotencyKey,
             'lead_versions' => array_map(static fn (string $id): array => [
                 'lead_id' => $id,
                 'version' => (int) $byId[$id]->version,
@@ -404,6 +406,8 @@ final class SalesCrmSegmentsService
             || ! is_string($claims['action'] ?? null)
             || ! is_array($claims['payload'] ?? null)
             || ! is_array($claims['lead_versions'] ?? null)
+            || ! is_string($claims['idempotency_key'] ?? null)
+            || ! is_int($claims['segment_version'] ?? null)
             || ! is_int($claims['expires_at'] ?? null)
             || $claims['expires_at'] < time()) {
             throw ResourceDomainException::conflict('The bulk-action preview is invalid or expired.');
@@ -411,7 +415,8 @@ final class SalesCrmSegmentsService
 
         [$actor, $segment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
         $organizationId = $actor['organization_id'];
-        if ($claims['organization_id'] !== $organizationId || $claims['actor_membership_id'] !== $actor['id']) {
+        if ($claims['organization_id'] !== $organizationId || $claims['actor_membership_id'] !== $actor['id']
+            || $claims['idempotency_key'] !== $idempotencyKey || $claims['segment_version'] !== (int) $segment->version) {
             throw ResourceDomainException::notFound();
         }
         $leadIds = [];
@@ -434,10 +439,14 @@ final class SalesCrmSegmentsService
             $sessionId, $segmentId, $actor, $segment, $organizationId, $leadIds, $versions,
             $action, $payload, $idempotencyKey, $requestId, $confirmedCount,
         ): array {
+            [$currentActor, $currentSegment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
+            if ($currentActor['id'] !== $actor['id']) {
+                throw ResourceDomainException::notFound();
+            }
             $lockedSegment = DB::table('sales_crm_segments')->where('organization_id', $organizationId)
                 ->where('id', $segmentId)->whereNull('archived_at')->lockForUpdate()->first();
-            if ($lockedSegment === null || (int) $lockedSegment->version !== (int) $segment->version
-                || (int) $lockedSegment->version !== (int) ($segment->version)) {
+            if ($lockedSegment === null || (int) $lockedSegment->version !== (int) $claims['segment_version']
+                || (int) $lockedSegment->version !== (int) $currentSegment->version) {
                 throw ResourceDomainException::conflict('The segment changed after the bulk-action preview.');
             }
 
@@ -635,9 +644,13 @@ final class SalesCrmSegmentsService
         if (is_string($criteria['assigned_membership_id'] ?? null)) {
             $query->where('assigned_membership_id', $criteria['assigned_membership_id']);
         }
-        if (is_bool($criteria['overdue'] ?? null)) {
+        if (($criteria['overdue'] ?? null) === true) {
             $query->where('status', '<>', 'withdrawn')->whereNotNull('next_follow_up_at')
-                ->where('next_follow_up_at', $criteria['overdue'] ? '<' : '>=', $asOf->toIso8601String());
+                ->where('next_follow_up_at', '<', $asOf->toIso8601String());
+        } elseif (($criteria['overdue'] ?? null) === false) {
+            $query->where('status', '<>', 'withdrawn')->where(function (Builder $builder) use ($asOf): void {
+                $builder->whereNull('next_follow_up_at')->orWhere('next_follow_up_at', '>=', $asOf->toIso8601String());
+            });
         }
         if (is_string($criteria['source_code'] ?? null) && trim($criteria['source_code']) !== '') {
             $query->whereRaw("LOWER(COALESCE(source_code, '')) = ?", [mb_strtolower(trim($criteria['source_code']))]);
@@ -784,6 +797,10 @@ final class SalesCrmSegmentsService
             'transition_stage' => ['target_status' => ['required', 'in:contacted,qualified,offer_sent']],
             default => throw ResourceDomainException::rule('Unsupported bulk action.'),
         };
+        $allowed = array_keys($rules);
+        if (array_diff(array_keys($payload), $allowed) !== []) {
+            throw ValidationException::withMessages(['payload' => ['Bulk action payload contains unsupported fields.']]);
+        }
         $input = Validator::make($payload, $rules)->validate();
 
         if (isset($input['assigned_membership_id'])
