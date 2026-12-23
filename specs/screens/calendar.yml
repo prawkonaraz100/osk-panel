@@ -1866,3 +1866,26 @@ mobile_day_paired_resource_quick_create:
     open_or_cancel_performs_no_write: true
     server_authorization_and_conflict_validation_remain_authoritative: true
     no_new_endpoint_migration_permission_grant_or_persistence: true
+
+daily_dispatch_paired_resource_quick_create:
+  entrypoint: daily_dispatch_instructor_or_vehicle_lane
+  counterpart_scope: active_resources_in_current_daily_dispatch_filter
+  suggestion:
+    duration_minutes: 60
+    search_window: ["08:00", "19:00"]
+    candidate_step_minutes: 30
+    timezone: active_organization_iana_timezone
+    instructor_lane: earliest_slot_with_selected_instructor_and_visible_active_vehicle_free
+    vehicle_lane: earliest_slot_with_selected_vehicle_and_visible_active_instructor_free
+    blocking_statuses: [scheduled, planned, booked, booked_unformalized]
+    source: existing_loaded_calendar_event_projection
+    no_common_slot: explanatory_empty_state
+    not_a_reservation_or_conflict_guarantee: true
+  form:
+    prefilled: [organization_local_date, suggested_start_time, instructor_id, vehicle_id]
+    operator_can_change_prefilled_values: true
+    existing_explicit_lesson_form: true
+  integrity:
+    open_or_cancel_performs_no_write: true
+    server_authorization_and_conflict_validation_remain_authoritative: true
+    no_new_endpoint_migration_permission_grant_or_persistence: true
