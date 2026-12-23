@@ -3405,8 +3405,14 @@ test('sales CRM bulk follow-up continues after one selected lead becomes ineligi
   const leads = (await list.json()).data
   const staleLead = leads.find(lead => lead.first_name === 'Celina')
   expect(staleLead?.status).toBe('new')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const transition = await page.request.post('/api/v1/sales/leads/' + staleLead.id + '/transitions', {
-    headers: { 'If-Match': '"v1"', 'Idempotency-Key': randomUUID() },
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken ?? '',
+      'If-Match': '"v1"',
+      'Idempotency-Key': randomUUID(),
+    },
     data: { target_status: 'lost', reason_code: 'price' },
   })
   expect(transition.status()).toBe(200)
