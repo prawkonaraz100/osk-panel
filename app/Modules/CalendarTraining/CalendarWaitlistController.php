@@ -779,7 +779,7 @@ final class CalendarWaitlistController
 
             $queue = DB::table('calendar_waitlist_entries')
                 ->where('organization_id', $membership['organization_id'])
-                ->where('status', 'waiting')
+                ->whereIn('status', ['waiting', 'offered'])
                 ->orderBy('position')->orderBy('created_at')->orderBy('id')
                 ->lockForUpdate()
                 ->get();
