@@ -18,7 +18,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     private const REGISTRY_FILE = 'database/migration-plan/stage5-calendar-internal-waitlist-implementations.json';
 
-    private const REGISTRY_BLOB = '7da0aee614ff4a0a9f48a62d54f15ef2eefc3597';
+    private const REGISTRY_BLOB = 'a42342cdbd7458a5e1f34e818cc38097f94614d5';
 
     private const AUTHORITY_FILE = 'specs/database/calendar-internal-waitlist-migration-extension.yml';
 
