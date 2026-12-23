@@ -1146,7 +1146,6 @@ final class CalendarInternalWaitlistTest extends TestCase
         }
     }
 
-
     public function test_acceptance_wins_a_real_postgres_lock_race_against_background_expiry(): void
     {
         $fixture = $this->fixture();
