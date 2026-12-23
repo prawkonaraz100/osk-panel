@@ -3966,6 +3966,104 @@ test('office bulk reschedule supports different per-lesson targets and blocks th
   expect(providerCalls).toEqual([])
 })
 
+test('office bulk reschedule assigns distinct instructor vehicle and location targets per lesson with atomic conflict preview', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'bulk-reschedule-per-lesson-resources', true)
+  const alternateLocation = await createLocation(page, 'Filia zasobów indywidualnych')
+  const alternateInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-alternate')
+  const alternateVehicle = await createVehicle(page, alternateLocation, 'WZ 54321')
+  const secondInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-second')
+  const blockedVehicle = await createVehicle(page, fixture.location, 'WZ 67890')
+
+  const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Indywidualne zasoby pierwszej jazdy',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.other.courseId,
+    name: 'Indywidualne zasoby drugiej jazdy',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  const blocker = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Blokada pojazdu drugiego terminu',
+    starts_at: '2026-09-16T12:00:00Z',
+    ends_at: '2026-09-16T13:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: blockedVehicle.id,
+    location_id: fixture.location.id,
+  })
+
+  await page.goto('/kalendarz')
+  await page.getByTestId('open-bulk-reschedule').click()
+  const panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  const firstRow = panel.locator('.bulk-reschedule-row[data-lesson-id="' + first.id + '"]')
+  const secondRow = panel.locator('.bulk-reschedule-row[data-lesson-id="' + second.id + '"]')
+  await firstRow.locator('input[type="checkbox"]').check()
+  await secondRow.locator('input[type="checkbox"]').check()
+  await panel.getByTestId('bulk-reschedule-target-' + first.id).fill('2026-09-16T10:00')
+  await panel.getByTestId('bulk-reschedule-target-' + second.id).fill('2026-09-16T12:00')
+
+  await panel.getByTestId('bulk-reschedule-instructor-' + first.id).selectOption(alternateInstructor.id)
+  await panel.getByTestId('bulk-reschedule-vehicle-' + first.id).selectOption(alternateVehicle.id)
+  await panel.getByTestId('bulk-reschedule-location-' + first.id).selectOption(alternateLocation.id)
+  await panel.getByTestId('bulk-reschedule-instructor-' + second.id).selectOption(secondInstructor.id)
+  await panel.getByTestId('bulk-reschedule-vehicle-' + second.id).selectOption(blockedVehicle.id)
+  await panel.getByTestId('bulk-reschedule-location-' + second.id).selectOption(alternateLocation.id)
+
+  const bulkWrites = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-reschedule') bulkWrites.push(request)
+  })
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  await expect(panel.getByTestId('bulk-reschedule-preview-' + first.id)).toContainText('Termin dostępny')
+  await expect(panel.getByTestId('bulk-reschedule-preview-' + second.id)).toContainText('Konflikt')
+  await expect(panel.getByTestId('bulk-reschedule-save')).toBeDisabled()
+  expect(bulkWrites).toEqual([])
+  expect(await getJson(page, '/api/v1/training-sessions/' + first.id)).toMatchObject({ version: 1, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id })
+  expect(await getJson(page, '/api/v1/training-sessions/' + second.id)).toMatchObject({ version: 1, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id })
+
+  await panel.getByTestId('bulk-reschedule-vehicle-' + second.id).selectOption(fixture.vehicle.id)
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  await expect(panel.getByTestId('bulk-reschedule-preview-' + first.id)).toContainText('Termin dostępny')
+  await expect(panel.getByTestId('bulk-reschedule-preview-' + second.id)).toContainText('Termin dostępny')
+  await expect(panel.getByTestId('bulk-reschedule-save')).toBeEnabled()
+
+  page.once('dialog', dialog => dialog.accept())
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByTestId('bulk-reschedule-save').click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([first.id, second.id])
+  expect(body.updated[0]).toMatchObject({
+    instructor_id: alternateInstructor.id,
+    vehicle_id: alternateVehicle.id,
+    location_id: alternateLocation.id,
+    version: 2,
+  })
+  expect(body.updated[1]).toMatchObject({
+    instructor_id: secondInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: alternateLocation.id,
+    version: 2,
+  })
+  expect(await getJson(page, '/api/v1/training-sessions/' + blocker.id)).toMatchObject({ version: 1, vehicle_id: blockedVehicle.id })
+  expect(bulkWrites).toHaveLength(1)
+  expect(providerCalls).toEqual([])
+})
+
 test('office bulk reschedule shifts selected planned lessons by OSK-local days and preserves duration and course', async ({ page }) => {
   const fixture = await calendarFixture(page, 'bulk-driving-lesson-reschedule')
   const first = await createLesson(page, fixture, 'Jazda zbiorcza pierwsza', '10:00')
