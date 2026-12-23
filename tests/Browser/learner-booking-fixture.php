@@ -152,6 +152,8 @@ try {
             'login' => $login,
             'password' => $password,
             'course_id' => (string) $course['id'],
+            'student_id' => (string) $student['id'],
+            'instructor_id' => (string) $instructor['id'],
             'slot_id' => (string) $slot['id'],
             'publication_id' => (string) $publication['id'],
             'slot_starts_at' => (string) $slot['starts_at'],
