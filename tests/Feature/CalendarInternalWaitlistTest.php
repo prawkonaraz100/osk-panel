@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
+use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
@@ -535,7 +536,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])
             ->update(['offer_expires_at' => now()->subSecond()]);
 
-        $expiry = app(\App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService::class);
+        $expiry = app(CalendarWaitlistOfferExpiryService::class);
         $first = $expiry->expire(100);
         $second = $expiry->expire(100);
 
@@ -575,7 +576,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         DB::table('calendar_cancelled_lesson_offers')->where('id', $offer['id'])
             ->update(['expires_at' => now()->subSecond()]);
 
-        $result = app(\App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService::class)->expire(100);
+        $result = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
 
         $this->assertSame(1, $result['cancelled_lesson_expired']);
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', [
