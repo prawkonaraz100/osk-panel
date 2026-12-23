@@ -4068,7 +4068,8 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
     version: 2,
   })
   expect(body.updated[1]).toMatchObject({
-    instructor_id: secondInstructor.id,
+    // The row-level keep-current choice takes precedence over the shared instructor default.
+    instructor_id: fixture.instructor.id,
     vehicle_id: secondVehicle.id,
     location_id: alternateLocation.id,
     version: 2,
