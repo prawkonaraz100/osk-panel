@@ -75,7 +75,9 @@ CREATE TABLE calendar_waitlist_events (
     id uuid NOT NULL PRIMARY KEY,
     organization_id uuid NOT NULL,
     waitlist_entry_id uuid NOT NULL,
-    actor_membership_id uuid NOT NULL,
+    actor_kind varchar(24) NOT NULL DEFAULT 'organization_membership',
+    actor_membership_id uuid NULL,
+    actor_system_key varchar(64) NULL,
     event_type varchar(24) NOT NULL,
     before_state jsonb NOT NULL,
     after_state jsonb NOT NULL,
@@ -85,6 +87,10 @@ CREATE TABLE calendar_waitlist_events (
         REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (actor_membership_id)
         REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT calendar_waitlist_events_actor_check CHECK (
+        (actor_kind = 'organization_membership' AND actor_membership_id IS NOT NULL AND actor_system_key IS NULL)
+        OR (actor_kind = 'system' AND actor_membership_id IS NULL AND actor_system_key = 'calendar_waitlist_expiry')
+    ),
     CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','accepted','rejected','expired','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired'))
 )
 SQL);
@@ -199,11 +205,19 @@ SQL);
 CREATE FUNCTION calendar_waitlist_events_tenant_guard() RETURNS trigger
 LANGUAGE plpgsql AS $waitlist_guard$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM organization_memberships
-        WHERE id = NEW.actor_membership_id AND organization_id = NEW.organization_id
-    ) THEN
-        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist event actor must belong to event organization';
+    IF NEW.actor_kind = 'organization_membership' THEN
+        IF NEW.actor_membership_id IS NULL OR NEW.actor_system_key IS NOT NULL OR NOT EXISTS (
+            SELECT 1 FROM organization_memberships
+            WHERE id = NEW.actor_membership_id AND organization_id = NEW.organization_id
+        ) THEN
+            RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist membership actor must belong to event organization';
+        END IF;
+    ELSIF NEW.actor_kind = 'system' THEN
+        IF NEW.actor_membership_id IS NOT NULL OR NEW.actor_system_key <> 'calendar_waitlist_expiry' THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist system actor is not authorized';
+        END IF;
+    ELSE
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event actor kind is invalid';
     END IF;
 
     RETURN NEW;
@@ -233,6 +247,8 @@ CREATE TABLE calendar_cancelled_lesson_offers (
     offered_at timestamptz NOT NULL,
     expires_at timestamptz NOT NULL,
     responded_by_membership_id uuid NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    responded_actor_kind varchar(24) NOT NULL DEFAULT 'organization_membership',
+    responded_system_key varchar(64) NULL,
     responded_at timestamptz NULL,
     created_at timestamptz NOT NULL,
     updated_at timestamptz NOT NULL,
@@ -242,8 +258,11 @@ CREATE TABLE calendar_cancelled_lesson_offers (
     CONSTRAINT calendar_cancelled_lesson_offers_interval_check CHECK (ends_at > starts_at),
     CONSTRAINT calendar_cancelled_lesson_offers_expiry_check CHECK (expires_at > offered_at),
     CONSTRAINT calendar_cancelled_lesson_offers_response_check CHECK (
-      (status = 'offered' AND responded_by_membership_id IS NULL AND responded_at IS NULL)
-      OR (status <> 'offered' AND responded_by_membership_id IS NOT NULL AND responded_at IS NOT NULL)
+      (status = 'offered' AND responded_by_membership_id IS NULL AND responded_actor_kind = 'organization_membership' AND responded_system_key IS NULL AND responded_at IS NULL)
+      OR (status <> 'offered' AND responded_at IS NOT NULL AND (
+          (responded_actor_kind = 'organization_membership' AND responded_by_membership_id IS NOT NULL AND responded_system_key IS NULL)
+          OR (responded_actor_kind = 'system' AND responded_by_membership_id IS NULL AND responded_system_key = 'calendar_waitlist_expiry')
+      ))
     )
 )
 SQL);
@@ -266,10 +285,18 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM organization_memberships WHERE id = NEW.offered_by_membership_id AND organization_id = NEW.organization_id) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'offer actor must belong to offer organization';
     END IF;
-    IF NEW.responded_by_membership_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM organization_memberships WHERE id = NEW.responded_by_membership_id AND organization_id = NEW.organization_id
-    ) THEN
-        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'offer responder must belong to offer organization';
+    IF NEW.responded_actor_kind = 'organization_membership' THEN
+        IF NEW.responded_system_key IS NOT NULL OR (NEW.responded_by_membership_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM organization_memberships WHERE id = NEW.responded_by_membership_id AND organization_id = NEW.organization_id
+        )) THEN
+            RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'offer responder must belong to offer organization';
+        END IF;
+    ELSIF NEW.responded_actor_kind = 'system' THEN
+        IF NEW.responded_by_membership_id IS NOT NULL OR NEW.responded_system_key <> 'calendar_waitlist_expiry' THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offer system responder is not authorized';
+        END IF;
+    ELSE
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offer responder kind is invalid';
     END IF;
     RETURN NEW;
 END;
