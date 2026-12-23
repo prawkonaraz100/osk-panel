@@ -777,11 +777,11 @@ onMounted(async () => {
             <select v-model="removeTagId">
               <option value="">Wybierz tag przypisany do zaznaczonych leadów</option>
               <option
-                  v-for="tag in availableTags"
-                  :key="tag.id"
-                  :value="tag.id"
-                >
-                  {{ tag.label }}
+                v-for="tag in availableTags"
+                :key="tag.id"
+                :value="tag.id"
+              >
+                {{ tag.label }}
                 </option>
             </select>
           </label>
@@ -824,9 +824,9 @@ onMounted(async () => {
             </p>
             <ul>
               <li
-                  v-for="item in preview.items"
-                  :key="item.id"
-                >
+                v-for="item in preview.items"
+                :key="item.id"
+              >
                 {{ item.name ?? item.id }} · {{ item.status ?? 'brak dostępu' }} ·
                 {{ item.eligible ? 'gotowy' : 'blokada: ' + item.reason }}
               </li>
