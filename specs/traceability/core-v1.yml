@@ -547,7 +547,7 @@ modules:
       - cancelled_lesson_offer_snapshots_source_session_version_and_expires_after_30_minutes
       - cancelled_lesson_offer_acceptance_rechecks_source_candidate_and_resources_transactionally
       - cancelled_lesson_offer_rejection_expiry_and_acceptance_are_audited_state_transitions
-      - waitlist_event_history_is_append_only_and_entry_closure_is_not_hard_delete
+      - waitlist_event_history_is_never_deleted_and_allows_only_one_way_36_month_redaction
       - waitlist_contact_is_anonymized_after_30_days_from_last_relationship_end
       - waitlist_consent_and_audit_evidence_are_redacted_after_36_months
       - waitlist_legal_hold_blocks_all_retention_clocks_and_is_audited
