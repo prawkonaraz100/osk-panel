@@ -960,14 +960,17 @@ final class CalendarWaitlistController
         }
     }
 
-    /** @param object{preferred_instructor_id:?string,preferred_vehicle_id:?string} $entry */
     private function applyEntryPreferences(Builder $query, object $entry): Builder
     {
-        if ($entry->preferred_instructor_id !== null) {
-            $query->where('availability_slots.instructor_id', $entry->preferred_instructor_id);
+        $preferences = (array) $entry;
+        $instructorId = $preferences['preferred_instructor_id'] ?? null;
+        $vehicleId = $preferences['preferred_vehicle_id'] ?? null;
+
+        if ($instructorId !== null) {
+            $query->where('availability_slots.instructor_id', $instructorId);
         }
-        if ($entry->preferred_vehicle_id !== null) {
-            $query->where('availability_slots.vehicle_id', $entry->preferred_vehicle_id);
+        if ($vehicleId !== null) {
+            $query->where('availability_slots.vehicle_id', $vehicleId);
         }
 
         return $query;
