@@ -2282,7 +2282,7 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ data: [
+      body: JSON.stringify([
         {
           id: 'dispatch-instructor-slot',
           status: 'available',
@@ -2301,7 +2301,7 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
           starts_at: '2026-09-15T12:00:00.000Z',
           ends_at: '2026-09-15T13:00:00.000Z',
         },
-      ] }),
+      ]),
     })
   })
 
