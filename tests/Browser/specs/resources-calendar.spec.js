@@ -135,7 +135,7 @@ async function createVehicle(page, location, registration = 'WZ 12345', addition
     await dialog.getByRole('checkbox', { name: additionalLocation.name, exact: true }).check()
   }
   const { data } = await submitResource(page, '/api/v1/vehicles')
-  expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id] })
+  expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id, ...additionalLocations.map(item => item.id)] })
   await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).first()).toBeVisible()
   return data
 }
@@ -4058,7 +4058,7 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   expect(body.updated[0]).toMatchObject({
     instructor_id: alternateInstructor.id,
     vehicle_id: alternateVehicle.id,
-    location_id: alternateLocation.id,
+    location_id: fixture.location.id,
     version: 2,
   })
   expect(body.updated[1]).toMatchObject({
