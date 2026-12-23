@@ -782,7 +782,7 @@ onMounted(async () => {
                 :value="tag.id"
               >
                 {{ tag.label }}
-                </option>
+              </option>
             </select>
           </label>
           <label v-if="action === 'append_note'">
