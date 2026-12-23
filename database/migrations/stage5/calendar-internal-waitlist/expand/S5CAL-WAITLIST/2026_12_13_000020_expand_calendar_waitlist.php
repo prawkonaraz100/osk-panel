@@ -56,7 +56,10 @@ CREATE TABLE calendar_waitlist_entries (
         REFERENCES availability_slots (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_status_check CHECK (status IN ('waiting','offered','accepted','rejected','expired','fulfilled','cancelled')),
     CONSTRAINT calendar_waitlist_entries_retention_hold_check CHECK (
-        (retention_legal_hold = false AND retention_legal_hold_reason IS NULL AND retention_legal_hold_set_at IS NULL AND retention_legal_hold_set_by_membership_id IS NULL)
+        (retention_legal_hold = false AND (
+            (retention_legal_hold_reason IS NULL AND retention_legal_hold_set_at IS NULL AND retention_legal_hold_set_by_membership_id IS NULL AND retention_legal_hold_cleared_at IS NULL)
+            OR (length(trim(retention_legal_hold_reason)) > 0 AND retention_legal_hold_set_at IS NOT NULL AND retention_legal_hold_set_by_membership_id IS NOT NULL AND retention_legal_hold_cleared_at IS NOT NULL)
+        ))
         OR (retention_legal_hold = true AND length(trim(retention_legal_hold_reason)) > 0 AND retention_legal_hold_set_at IS NOT NULL AND retention_legal_hold_set_by_membership_id IS NOT NULL AND retention_legal_hold_cleared_at IS NULL)
     ),
     CONSTRAINT calendar_waitlist_entries_position_check CHECK (position > 0),
