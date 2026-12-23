@@ -308,8 +308,8 @@ CREATE TABLE calendar_cancelled_lesson_offers (
     organization_id uuid NOT NULL,
     waitlist_entry_id uuid NOT NULL,
     training_session_id uuid NOT NULL REFERENCES training_sessions (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    course_enrollment_id uuid NOT NULL,
-    student_id uuid NOT NULL,
+    course_enrollment_id uuid NULL,
+    student_id uuid NULL,
     source_session_version bigint NOT NULL,
     starts_at timestamptz NOT NULL,
     ends_at timestamptz NOT NULL,
@@ -350,11 +350,19 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM training_sessions WHERE id = NEW.training_session_id AND organization_id = NEW.organization_id) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'cancelled lesson source must belong to offer organization';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM calendar_waitlist_entries WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
-        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist entry must belong to offer organization and student';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM course_enrollments WHERE id = NEW.course_enrollment_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
-        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'candidate course must belong to offer organization and student';
+    IF NEW.student_id IS NOT NULL AND NEW.course_enrollment_id IS NOT NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM calendar_waitlist_entries WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
+            RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist entry must belong to offer organization and student';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM course_enrollments WHERE id = NEW.course_enrollment_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
+            RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'candidate course must belong to offer organization and student';
+        END IF;
+    ELSIF NEW.student_id IS NOT NULL OR NEW.course_enrollment_id IS NOT NULL OR NOT EXISTS (
+        SELECT 1 FROM calendar_waitlist_entries
+        WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id
+          AND student_id IS NULL AND contact_anonymized_at IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offer contact may be cleared only by waitlist retention';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM organization_memberships WHERE id = NEW.offered_by_membership_id AND organization_id = NEW.organization_id) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'offer actor must belong to offer organization';
@@ -386,6 +394,23 @@ LANGUAGE plpgsql AS $offer_transition$
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offers are retained as immutable lifecycle records';
+    END IF;
+    IF OLD.status IN ('accepted','rejected','expired')
+       AND OLD.student_id IS NOT NULL AND NEW.student_id IS NULL
+       AND OLD.course_enrollment_id IS NOT NULL AND NEW.course_enrollment_id IS NULL
+       AND ROW(NEW.organization_id, NEW.waitlist_entry_id, NEW.training_session_id, NEW.source_session_version,
+               NEW.starts_at, NEW.ends_at, NEW.instructor_id, NEW.vehicle_id, NEW.location_id,
+               NEW.offered_by_membership_id, NEW.offered_at, NEW.expires_at, NEW.created_at)
+           IS NOT DISTINCT FROM
+           ROW(OLD.organization_id, OLD.waitlist_entry_id, OLD.training_session_id, OLD.source_session_version,
+               OLD.starts_at, OLD.ends_at, OLD.instructor_id, OLD.vehicle_id, OLD.location_id,
+               OLD.offered_by_membership_id, OLD.offered_at, OLD.expires_at, OLD.created_at)
+       AND EXISTS (
+           SELECT 1 FROM calendar_waitlist_entries
+           WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id
+             AND student_id IS NULL AND contact_anonymized_at IS NOT NULL
+       ) THEN
+        RETURN NEW;
     END IF;
     IF ROW(NEW.organization_id, NEW.waitlist_entry_id, NEW.training_session_id, NEW.course_enrollment_id,
            NEW.student_id, NEW.source_session_version, NEW.starts_at, NEW.ends_at, NEW.instructor_id,
