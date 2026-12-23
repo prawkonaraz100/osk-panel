@@ -138,23 +138,22 @@ final class SalesCrmSegmentsService
         $organizationId = $actor['organization_id'];
         $criteria = json_decode((string) $source->criteria, true, 512, JSON_THROW_ON_ERROR);
         $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
-        $asOf = CarbonImmutable::now('UTC');
-        $members = $this->dynamicQuery($organizationId, $criteria, $timezone, $asOf)
-            ->whereIn('id', $leadIds)->get(['id', 'version']);
-        if ($members->count() !== count($leadIds)) {
-            throw ResourceDomainException::conflict('Selected leads no longer belong to the dynamic segment.');
-        }
-        $byId = [];
-        foreach ($members as $member) {
-            $byId[(string) $member->id] = (int) $member->version;
-        }
 
-        return DB::transaction(function () use ($actor, $source, $organizationId, $name, $leadIds, $byId, $requestId): array {
+        return DB::transaction(function () use ($actor, $source, $organizationId, $name, $leadIds, $requestId, $criteria, $timezone): array {
             DB::table('organizations')->where('id', $organizationId)->lockForUpdate()->firstOrFail();
             $lockedSource = DB::table('sales_crm_segments')->where('organization_id', $organizationId)
                 ->where('id', $source->id)->whereNull('archived_at')->lockForUpdate()->first();
             if ($lockedSource === null || (int) $lockedSource->version !== (int) $source->version) {
                 throw ResourceDomainException::conflict('The source segment changed before the snapshot was captured.');
+            }
+            $members = $this->dynamicQuery($organizationId, $criteria, $timezone, CarbonImmutable::now('UTC'))
+                ->whereIn('id', $leadIds)->orderBy('id')->lockForUpdate()->get(['id', 'version']);
+            if ($members->count() !== count($leadIds)) {
+                throw ResourceDomainException::conflict('Selected leads no longer belong to the dynamic segment.');
+            }
+            $byId = [];
+            foreach ($members as $member) {
+                $byId[(string) $member->id] = (int) $member->version;
             }
             if (DB::table('sales_crm_segments')->where('organization_id', $organizationId)
                 ->where('owner_membership_id', $actor['id'])->whereNull('archived_at')
