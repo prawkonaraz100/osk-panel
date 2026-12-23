@@ -1271,7 +1271,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 $primary->statement("SET lock_timeout = '0'");
             }
             $expiryConnection->commit();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             if ($expiryConnection->transactionLevel() > 0) {
                 $expiryConnection->rollBack();
             }
