@@ -11,6 +11,7 @@ use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -1011,6 +1012,142 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
         $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
             ->where('event_type', 'consent_evidence_anonymized')->count());
+    }
+
+
+
+    public function test_acceptance_wins_a_real_postgres_lock_race_against_background_expiry(): void
+    {
+        $fixture = $this->fixture();
+        $slot = app(AvailabilitySlotService::class)->create($fixture['actor']['session_id'], [
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+            'starts_at' => '2026-09-11T10:00:00+02:00', 'ends_at' => '2026-09-11T11:00:00+02:00',
+        ], (string) Str::uuid7());
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
+            ->assertCreated()->json();
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/offer', ['slot_id' => $slot['id']])
+            ->assertOk();
+
+        Carbon::setTestNow('2026-09-10T09:59:59+02:00');
+        $primary = DB::connection();
+        $primaryName = $primary->getName();
+        $primary->beginTransaction();
+        try {
+            $accepted = $this->office($fixture['actor']['session_id'])
+                ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
+                ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept')
+                ->assertCreated();
+            $this->assertSame('accepted', $accepted->json('entry.status'));
+
+            Carbon::setTestNow('2026-09-10T10:00:01+02:00');
+            $raceName = 'waitlist_expiry_race';
+            config(['database.connections.'.$raceName => config('database.connections.'.$primaryName)]);
+            DB::purge($raceName);
+            DB::connection($raceName)->statement("SET lock_timeout = '150ms'");
+            DB::setDefaultConnection($raceName);
+            try {
+                try {
+                    app(CalendarWaitlistOfferExpiryService::class)->expire(100);
+                    $this->fail('Background expiry must serialize behind the uncommitted accepted transition.');
+                } catch (QueryException $exception) {
+                    $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
+                }
+            } finally {
+                DB::setDefaultConnection($primaryName);
+                DB::purge($raceName);
+            }
+            $primary->commit();
+        } catch (\\Throwable $exception) {
+            if ($primary->transactionLevel() > 0) {
+                $primary->rollBack();
+            }
+            DB::setDefaultConnection($primaryName);
+            throw $exception;
+        }
+
+        $afterCommit = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
+        $this->assertSame(0, $afterCommit['processed']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'], 'status' => 'accepted', 'position' => $entry['position'],
+        ]);
+        $this->assertDatabaseHas('availability_slots', [
+            'id' => $slot['id'], 'status' => 'booked', 'booked_student_id' => $fixture['student']['id'],
+            'version' => 2,
+        ]);
+        $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])->where('event_type', 'accepted')->count());
+        $this->assertSame(0, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])->where('event_type', 'expired')->count());
+    }
+
+    public function test_background_expiry_wins_a_real_postgres_lock_race_and_acceptance_cannot_book_twice(): void
+    {
+        $fixture = $this->fixture();
+        $slot = app(AvailabilitySlotService::class)->create($fixture['actor']['session_id'], [
+            'instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+            'starts_at' => '2026-09-11T10:00:00+02:00', 'ends_at' => '2026-09-11T11:00:00+02:00',
+        ], (string) Str::uuid7());
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
+            ->assertCreated()->json();
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/offer', ['slot_id' => $slot['id']])
+            ->assertOk();
+
+        Carbon::setTestNow('2026-09-10T10:00:01+02:00');
+        DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update(['offer_expires_at' => now()->subSecond()]);
+        $primary = DB::connection();
+        $primaryName = $primary->getName();
+        $primary->beginTransaction();
+        try {
+            $expired = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
+            $this->assertSame(1, $expired['ordinary_expired']);
+
+            $raceName = 'waitlist_acceptance_race';
+            config(['database.connections.'.$raceName => config('database.connections.'.$primaryName)]);
+            DB::purge($raceName);
+            DB::connection($raceName)->statement("SET lock_timeout = '150ms'");
+            DB::setDefaultConnection($raceName);
+            try {
+                try {
+                    $this->office($fixture['actor']['session_id'])
+                        ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
+                        ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
+                    $this->fail('Acceptance must serialize behind the uncommitted expired transition.');
+                } catch (QueryException $exception) {
+                    $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
+                }
+            } finally {
+                DB::setDefaultConnection($primaryName);
+                DB::purge($raceName);
+            }
+            $primary->commit();
+        } catch (\\Throwable $exception) {
+            if ($primary->transactionLevel() > 0) {
+                $primary->rollBack();
+            }
+            DB::setDefaultConnection($primaryName);
+            throw $exception;
+        }
+
+        $this->office($fixture['actor']['session_id'])
+            ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
+            ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept')
+            ->assertStatus(409);
+        $again = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
+
+        $this->assertSame(0, $again['processed']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'], 'status' => 'waiting', 'position' => $entry['position'],
+            'assigned_slot_id' => null,
+        ]);
+        $this->assertDatabaseHas('availability_slots', [
+            'id' => $slot['id'], 'status' => 'available', 'booked_student_id' => null, 'version' => 1,
+        ]);
+        $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'expired')->where('actor_kind', 'system')
+            ->where('actor_system_key', 'calendar_waitlist_expiry')->count());
+        $this->assertSame(0, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])->where('event_type', 'accepted')->count());
     }
 
 
