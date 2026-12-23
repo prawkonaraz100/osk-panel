@@ -767,18 +767,31 @@ onMounted(async () => {
           </template>
           <label v-if="action === 'add_tag'">
             Tag
-            <input v-model="tagLabel" maxlength="40">
+            <input
+              v-model="tagLabel"
+              maxlength="40"
+            >
           </label>
           <label v-if="action === 'remove_tag'">
             Tag do usunięcia
             <select v-model="removeTagId">
               <option value="">Wybierz tag przypisany do zaznaczonych leadów</option>
-              <option v-for="tag in availableTags" :key="tag.id" :value="tag.id">{{ tag.label }}</option>
+              <option
+                  v-for="tag in availableTags"
+                  :key="tag.id"
+                  :value="tag.id"
+                >
+                  {{ tag.label }}
+                </option>
             </select>
           </label>
           <label v-if="action === 'append_note'">
             Notatka do dopisania
-            <textarea v-model="noteBody" maxlength="5000" rows="3" />
+            <textarea
+              v-model="noteBody"
+              maxlength="5000"
+              rows="3"
+            />
           </label>
           <label v-if="action === 'transition_stage'">
             Nowy etap
@@ -797,32 +810,57 @@ onMounted(async () => {
             Przygotuj podgląd operacji
           </button>
 
-          <div v-if="preview" class="segments-preview" aria-live="polite">
+          <div
+            v-if="preview"
+            class="segments-preview"
+            aria-live="polite"
+          >
             <h4>Podgląd: {{ preview.count }} leadów</h4>
-            <p v-if="!preview.can_execute" role="alert">
+            <p
+              v-if="!preview.can_execute"
+              role="alert"
+            >
               {{ preview.blocked.length }} rekordów jest niekwalifikowanych. Zmień zaznaczenie i przygotuj nowy podgląd.
             </p>
             <ul>
-              <li v-for="item in preview.items" :key="item.id">
+              <li
+                  v-for="item in preview.items"
+                  :key="item.id"
+                >
                 {{ item.name ?? item.id }} · {{ item.status ?? 'brak dostępu' }} ·
                 {{ item.eligible ? 'gotowy' : 'blokada: ' + item.reason }}
               </li>
             </ul>
-            <div v-if="preview.can_execute && preview.preview_token" class="segments-confirm">
+            <div
+              v-if="preview.can_execute && preview.preview_token"
+              class="segments-confirm"
+            >
               <label>
-                <input v-model="confirmed" type="checkbox">
+                <input
+                  v-model="confirmed"
+                  type="checkbox"
+                >
                 Potwierdzam operację dla dokładnie {{ preview.count }} leadów.
               </label>
-              <button type="button" class="button primary" :disabled="busy || !confirmed" @click="executeAction">
+              <button
+                type="button"
+                class="button primary"
+                :disabled="busy || !confirmed"
+                @click="executeAction"
+              >
                 Potwierdź i wykonaj atomowo
               </button>
               <small>Podgląd wygasa za {{ preview.expires_in_seconds }} sekund. Zmiana wersji lub kryteriów unieważni zapis.</small>
             </div>
           </div>
         </section>
-        <p v-else>Operacje zbiorcze są niedostępne dla tej roli lub właściciela segmentu.</p>
+        <p v-else>
+          Operacje zbiorcze są niedostępne dla tej roli lub właściciela segmentu.
+        </p>
       </div>
-      <p v-else-if="!loading">Wybierz segment albo utwórz nowy.</p>
+      <p v-else-if="!loading">
+        Wybierz segment albo utwórz nowy.
+      </p>
     </div>
   </section>
 </template>
