@@ -55,6 +55,10 @@ CREATE TABLE calendar_waitlist_entries (
     CONSTRAINT calendar_waitlist_entries_slot_fk FOREIGN KEY (assigned_slot_id)
         REFERENCES availability_slots (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_status_check CHECK (status IN ('waiting','offered','accepted','rejected','expired','fulfilled','cancelled')),
+    CONSTRAINT calendar_waitlist_entries_contact_anonymization_check CHECK (
+        (student_id IS NOT NULL AND contact_anonymized_at IS NULL)
+        OR (student_id IS NULL AND contact_anonymized_at IS NOT NULL AND note IS NULL AND status IN ('accepted','rejected','fulfilled','cancelled','expired'))
+    ),
     CONSTRAINT calendar_waitlist_entries_retention_hold_check CHECK (
         (retention_legal_hold = false AND (
             (retention_legal_hold_reason IS NULL AND retention_legal_hold_set_at IS NULL AND retention_legal_hold_set_by_membership_id IS NULL AND retention_legal_hold_cleared_at IS NULL)
