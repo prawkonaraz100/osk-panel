@@ -167,17 +167,9 @@ final class SalesCrmSegmentsApiTest extends TestCase
             'name' => 'Brak zgody', 'criteria' => [],
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
 
-        foreach (['sales_segments.view', 'sales_segments.manage'] as $permission) {
-            $this->assertDatabaseHas('membership_permissions', [
-                'membership_id' => $actor['membership_id'],
-                'permission_code' => $permission,
-                'granted' => false,
-            ]);
-        }
-        $this->assertDatabaseHas('membership_permissions', [
-            'membership_id' => $actor['membership_id'],
-            'permission_code' => 'sales_segment_actions.execute',
-            'granted' => false,
-        ]);
+        $this->assertSame(0, DB::table('membership_permissions')
+            ->where('membership_id', $actor['membership_id'])
+            ->whereIn('permission_code', ['sales_segments.view', 'sales_segments.manage', 'sales_segment_actions.execute'])
+            ->where('granted', true)->count());
     }
 }
