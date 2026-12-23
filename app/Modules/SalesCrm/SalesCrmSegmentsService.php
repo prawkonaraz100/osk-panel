@@ -802,10 +802,14 @@ final class SalesCrmSegmentsService
             'assign_owner' => ['assigned_membership_id' => ['required', 'uuid']],
             'create_task' => [
                 'title' => ['required', 'string', 'min:1', 'max:160'],
-                'due_at' => ['required', 'date'],
+                'due_at' => ['sometimes', 'date'],
+                'due_at_utc' => ['sometimes', 'date'],
                 'assigned_membership_id' => ['required', 'uuid'],
             ],
-            'add_tag' => ['label' => ['required', 'string', 'min:1', 'max:40']],
+            'add_tag' => [
+                'label' => ['required', 'string', 'min:1', 'max:40'],
+                'normalized_label' => ['sometimes', 'string', 'min:1', 'max:40'],
+            ],
             'remove_tag' => ['tag_id' => ['required', 'uuid']],
             'append_note' => ['body' => ['required', 'string', 'min:1', 'max:5000', 'not_regex:/^\s*$/u']],
             'transition_stage' => ['target_status' => ['required', 'in:contacted,qualified,offer_sent']],
@@ -823,8 +827,15 @@ final class SalesCrmSegmentsService
             throw ValidationException::withMessages(['assigned_membership_id' => ['Choose an active member of this OSK.']]);
         }
         if ($action === 'create_task') {
-            $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
-            $input['due_at_utc'] = OrganizationLocalDateTime::toUtc((string) $input['due_at'], $timezone);
+            if (is_string($input['due_at_utc'] ?? null)) {
+                if (isset($input['due_at'])) {
+                    throw ValidationException::withMessages(['due_at' => ['Provide one task deadline representation only.']]);
+                }
+                $input['due_at_utc'] = CarbonImmutable::parse($input['due_at_utc'])->utc()->toIso8601String();
+            } else {
+                $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
+                $input['due_at_utc'] = OrganizationLocalDateTime::toUtc((string) ($input['due_at'] ?? ''), $timezone);
+            }
             if ($input['due_at_utc'] === null || CarbonImmutable::parse($input['due_at_utc'])->lessThanOrEqualTo(CarbonImmutable::now('UTC'))) {
                 throw ValidationException::withMessages(['due_at' => ['Choose a future OSK-local task deadline.']]);
             }
@@ -835,7 +846,11 @@ final class SalesCrmSegmentsService
             if ($input['label'] === '') {
                 throw ValidationException::withMessages(['label' => ['Tag label is required.']]);
             }
-            $input['normalized_label'] = mb_strtolower($input['label']);
+            $normalized = mb_strtolower($input['label']);
+            if (isset($input['normalized_label']) && $input['normalized_label'] !== $normalized) {
+                throw ValidationException::withMessages(['label' => ['Tag normalization does not match the label.']]);
+            }
+            $input['normalized_label'] = $normalized;
         }
         if ($action === 'append_note') {
             $input['body'] = trim($input['body']);
