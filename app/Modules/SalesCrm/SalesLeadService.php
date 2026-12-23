@@ -43,7 +43,7 @@ final class SalesLeadService
         $tasks = (clone $leads)->join('sales_lead_tasks as t', function ($join): void {
             $join->on('t.organization_id', '=', 'l.organization_id')->on('t.sales_lead_id', '=', 'l.id');
         })->where('t.status', 'open')
-            ->addSelect(['t.id as task_id', 't.title', 't.due_at', 't.assigned_membership_id']);
+            ->addSelect(['t.id as task_id', 't.title', 't.due_at', 't.assigned_membership_id', 't.version as task_version']);
 
         // Suppress a matching lead reminder before narrowing to one employee.
         // A distinct appointment remains visible, even when the lead also has tasks.
@@ -94,6 +94,7 @@ final class SalesLeadService
                 'last_name' => $item->last_name,
                 'lead_status' => $item->lead_status,
                 'task_id' => $item->task_id,
+                'task_version' => $item->task_version === null ? null : (int) $item->task_version,
                 'title' => $item->title,
                 'due_at' => $due?->toIso8601String(),
                 'overdue' => $due !== null && $due->lt($now),
