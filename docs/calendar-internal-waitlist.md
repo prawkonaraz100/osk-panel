@@ -14,6 +14,10 @@ The waitlist is an internal office workflow. It is not a learner-facing booking 
 - A proposed slot is a manually created offer only. A separate, explicit office confirmation must revalidate slot version and resource/course eligibility before any booking is created.
 - No SMS, email, push or paid provider is part of this feature. User-visible notices are internal panel notifications only.
 
+## Background offer expiry
+
+`calendar:waitlist:expire --limit=100` runs every minute through the application scheduler and does not depend on an HTTP request. Each batch is bounded (1–500), locks candidate rows inside tenant-scoped transactions, and transitions only offers that remain `offered` and whose TTL has elapsed. Ordinary offers return to the same FIFO position; cancelled-lesson offers are marked expired while their waitlist entry remains in its existing queue state. Repeated or overlapping runs are safe. Audit events use the explicit `calendar_waitlist_expiry` system actor with no staff membership attribution.
+
 ## Controlled Stage 5
 
 The package is registered independently under `database/migration-plan/stage5-calendar-internal-waitlist-*`. It requires the shared PostgreSQL migration lock and explicit `preflight`, `expand` and `validate` phases. Default Laravel migration discovery remains disabled. Automatic destructive rollback is forbidden.
