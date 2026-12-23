@@ -976,6 +976,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $lead = $service->create($actor['session_id'], [
                 'first_name' => $name,
                 'last_name' => 'Kontakt',
+                'phone' => $name === 'RollbackA' ? '+48 500 111 301' : '+48 500 111 302',
             ], (string) Str::uuid7());
             $tasks[] = $service->createTask($actor['session_id'], $lead['id'], [
                 'title' => 'Kontakt '.$name,
@@ -1029,6 +1030,7 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
             $lead = $service->create($actor['session_id'], [
                 'first_name' => $name,
                 'last_name' => 'Kontakt',
+                'phone' => $name === 'ReplayA' ? '+48 500 111 401' : '+48 500 111 402',
             ], (string) Str::uuid7());
             $task = $service->createTask($actor['session_id'], $lead['id'], [
                 'title' => 'Kontakt '.$name,
