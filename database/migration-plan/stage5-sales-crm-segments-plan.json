@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "extension_id": "sales_crm_segments_v1",
+  "source": {
+    "authority_path": "specs/database/sales-crm-segments.yml",
+    "authority_git_blob": "2db046f5bad9de3894fa9e25713bbb0d64141858"
+  },
+  "phase_order": ["preflight", "expand", "validate"],
+  "execution_control": {
+    "single_executor": "shared_postgres_advisory_lock",
+    "blind_retry": false,
+    "automatic_destructive_down": false,
+    "default_laravel_migrate_discovery": false
+  },
+  "nodes": [
+    {
+      "node_id": "S5CRM-SEGMENTS",
+      "type": "tenant_private_segments_snapshots_tags_and_bulk_actions",
+      "object_name": "sales_crm_segments,sales_crm_segment_members,sales_lead_tags,sales_lead_tag_assignments,sales_crm_segment_action_batches",
+      "phases": ["preflight", "expand", "validate"],
+      "restart_classification": "manual_review"
+    }
+  ]
+}
