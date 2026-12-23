@@ -48,7 +48,10 @@ final class CalendarWaitlistRetentionService
                     'updated_at' => $now,
                 ] : [
                     'retention_legal_hold' => false,
-                    'retention_legal_hold_cleared_at' => $now,
+                    'retention_legal_hold_reason' => null,
+                    'retention_legal_hold_set_at' => null,
+                    'retention_legal_hold_set_by_membership_id' => null,
+                    'retention_legal_hold_cleared_at' => null,
                     'updated_at' => $now,
                 ]);
 
