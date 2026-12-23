@@ -90,16 +90,16 @@ return new class extends Migration
         $names = array_map(static fn (object $row): string => (string) $row->tgname, $triggers);
         sort($names);
         if ($names !== [
+            'calendar_cancelled_lesson_offers_tenant_guard',
+            'calendar_cancelled_lesson_offers_transition_guard',
+            'calendar_waitlist_consent_evidence_redaction_guard',
+            'calendar_waitlist_consent_evidence_tenant_guard',
             'calendar_waitlist_entries_no_delete',
             'calendar_waitlist_entries_tenant_guard',
             'calendar_waitlist_events_immutable',
             'calendar_waitlist_events_tenant_guard',
             'calendar_waitlist_settings_tenant_guard',
-            'calendar_waitlist_consent_evidence_tenant_guard',
-            'calendar_waitlist_consent_evidence_redaction_guard',
-            'calendar_cancelled_lesson_offers_tenant_guard',
-            'calendar_cancelled_lesson_offers_transition_guard',
-        ]) {
+        ]){
             throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed and enabled in the active schema.');
         }
     }
