@@ -42,3 +42,22 @@ Scenariusz tworzył jazdę docelową i jazdę-bloker w tym samym przedziale czas
 ### Naprawa deterministyczna
 
 Test tworzy teraz drugiego kursanta/kurs (calendarFixture(..., true)) i przypisuje jazdę-bloker do fixture.other.courseId. Bloker nadal używa tego samego pojazdu i tego samego przedziału czasu co jazda docelowa, ale innego instruktora i innego kursanta. Dzięki temu jedynym zamierzonym konfliktem pomiędzy tymi jazdami jest pojazd; właściwy preflight musi wykryć konflikt zasobu i zablokować cały batch. Nie zmieniono walidacji produkcyjnej, nie osłabiono asercji ani testów.
+
+
+## Druga korekta regresji Chromium — 2026-12-23
+
+### Dowód nieudanego przebiegu na head 7833fdfa29a5c62026bdb3cff265fd648beafe65
+
+- Implementation CI run 51254339844, job browser-e2e (2) / 158321206623: 1 failed, 75 passed; pozostałe joby wymagane zakończyły się SUCCESS, API Contract Gate 51254339543 był SUCCESS na tym samym SHA.
+- Test: calendar unassigned bulk assignment blocks the whole batch when any selected resource preview conflicts.
+- Dokładny błąd: Test timeout of 45000ms exceeded; page.waitForResponse nie otrzymał GET /api/v1/calendar/events, wskazany w resources-calendar.spec.js:4429.
+- Artefakt Playwright error-context.md pokazuje, że strona w chwili awarii była na widoku Pracownicy, z wpisem utworzonego instruktora unassigned-conflict-other.
+- Log Laravel potwierdza, że endpoint /api/v1/calendar/events działał i zwracał HTTP 200 w trakcie fixture setup; nie ma dowodu awarii endpointu.
+
+### Przyczyna źródłowa
+
+Scenariusz startuje na /kalendarz (calendarFixture), ale później tworzy dodatkowego instruktora przez helper createInstructor. Ten helper jawnie wykonuje page.goto('/pracownicy') i pozostawia przeglądarkę na stronie Pracownicy. Test wykonywał następnie page.reload() i oczekiwał GET /api/v1/calendar/events. Reload odświeżał jednak /pracownicy, który nie pobiera zdarzeń kalendarza; dlatego oczekiwane żądanie nigdy nie następowało. To deterministyczny błąd przepływu nawigacji w scenariuszu, nie timeout endpointu, problem backendu ani race.
+
+### Naprawa deterministyczna
+
+W tym teście page.reload() zastąpiono jawnym page.goto('/kalendarz'), a waiter na GET /api/v1/calendar/events nadal jest rejestrowany przed nawigacją. Dzięki temu strona przechodzi z widoku Pracownicy do właściwego kalendarza, wykonuje rzeczywisty fetch danych, a dalsze asercje testują kolejkę i preflight. Bez zmian limitu czasu, bez modyfikacji produkcyjnej walidacji, bez usuwania lub osłabiania testów.
