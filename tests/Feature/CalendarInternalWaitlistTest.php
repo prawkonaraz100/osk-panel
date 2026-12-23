@@ -992,6 +992,8 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->update(['completed_at' => now()->subDays(35)]);
         DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
             ->update(['event_at' => now()->subMonths(35)]);
+        DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'created')->update(['occurred_at' => now()->subMonths(35)]);
 
         $executor = app(RetentionExecutor::class);
         $beforeThirtySixMonths = $executor->preview(
@@ -999,9 +1001,16 @@ final class CalendarInternalWaitlistTest extends TestCase
             $fixture['actor']['organization_id'], CarbonImmutable::now(),
         );
         $this->assertSame(0, $beforeThirtySixMonths['candidate_count']);
+        $auditBeforeThirtySixMonths = $executor->preview(
+            'calendar_waitlist_audit_evidence', '2026-09-12-v1', 'waitlist audit evidence retention boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $auditBeforeThirtySixMonths['candidate_count']);
 
         DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
             ->update(['event_at' => now()->subMonths(36)->subSecond()]);
+        DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'created')->update(['occurred_at' => now()->subMonths(36)->subSecond()]);
         $this->office($fixture['actor']['session_id'])
             ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold', [
                 'reason' => 'Postępowanie reklamacyjne — zachować dowody',
@@ -1018,6 +1027,18 @@ final class CalendarInternalWaitlistTest extends TestCase
             RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
         );
         $this->assertSame(0, $blockedContact['deleted_or_redacted_count']);
+
+        $heldAudit = $executor->preview(
+            'calendar_waitlist_audit_evidence', '2026-09-12-v1', 'waitlist audit evidence retention hold boundary',
+            $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $heldAudit['candidate_count']);
+        $this->assertSame(1, $heldAudit['skipped_hold_count']);
+        $blockedAudit = $executor->execute(
+            'calendar_waitlist_audit_evidence', '2026-09-12-v1', 'hold must block audit evidence redaction',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(0, $blockedAudit['deleted_or_redacted_count']);
 
         $held = $executor->preview(
             'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
@@ -1091,6 +1112,21 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
         $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
             ->where('event_type', 'consent_evidence_anonymized')->count());
+
+        $auditRedacted = $executor->execute(
+            'calendar_waitlist_audit_evidence', '2026-09-12-v1', 'approved 36-month waitlist audit evidence redaction',
+            RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
+        );
+        $this->assertSame(1, $auditRedacted['deleted_or_redacted_count']);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'], 'event_type' => 'created',
+            'actor_kind' => 'redacted', 'actor_membership_id' => null, 'actor_system_key' => null,
+        ]);
+        $redactedAudit = DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'created')->first();
+        $this->assertNotNull($redactedAudit->redacted_at);
+        $this->assertSame(['redacted' => true], json_decode((string) $redactedAudit->before_state, true, 512, JSON_THROW_ON_ERROR));
+        $this->assertSame(['redacted' => true], json_decode((string) $redactedAudit->after_state, true, 512, JSON_THROW_ON_ERROR));
     }
 
 
