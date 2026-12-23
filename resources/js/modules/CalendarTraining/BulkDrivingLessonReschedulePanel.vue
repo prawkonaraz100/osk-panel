@@ -496,29 +496,65 @@ async function save(): Promise<void> {
               @input="updateTarget(lesson.source_id, ($event.target as HTMLInputElement).value)"
             >
           </label>
-          <div v-if="selectedIds.includes(lesson.source_id)" class="bulk-reschedule-row-resources">
+          <div
+            v-if="selectedIds.includes(lesson.source_id)"
+            class="bulk-reschedule-row-resources"
+          >
             <label>
               Instruktor dla tej jazdy
-              <select :data-testid="'bulk-reschedule-instructor-' + lesson.source_id" :value="targetInstructors[lesson.source_id] ?? ''" :disabled="busy || previewBusy" @change="updateTargetResource('instructor', lesson.source_id, ($event.target as HTMLSelectElement).value)">
+              <select
+                :data-testid="'bulk-reschedule-instructor-' + lesson.source_id"
+                :value="targetInstructors[lesson.source_id] ?? ''"
+                :disabled="busy || previewBusy"
+                @change="updateTargetResource('instructor', lesson.source_id, ($event.target as HTMLSelectElement).value)"
+              >
                 <option value="">Użyj wspólnego wyboru / bez zmian</option>
                 <option value="__keep__">Zachowaj bieżącego instruktora</option>
-                <option v-for="item in activeInstructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option>
+                <option
+                  v-for="item in activeInstructors"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.first_name }} {{ item.last_name }}
+                </option>
               </select>
             </label>
             <label>
               Pojazd dla tej jazdy
-              <select :data-testid="'bulk-reschedule-vehicle-' + lesson.source_id" :value="targetVehicles[lesson.source_id] ?? ''" :disabled="busy || previewBusy" @change="updateTargetResource('vehicle', lesson.source_id, ($event.target as HTMLSelectElement).value)">
+              <select
+                :data-testid="'bulk-reschedule-vehicle-' + lesson.source_id"
+                :value="targetVehicles[lesson.source_id] ?? ''"
+                :disabled="busy || previewBusy"
+                @change="updateTargetResource('vehicle', lesson.source_id, ($event.target as HTMLSelectElement).value)"
+              >
                 <option value="">Użyj wspólnego wyboru / bez zmian</option>
                 <option value="__keep__">Zachowaj bieżący pojazd</option>
-                <option v-for="item in activeVehicles" :key="item.id" :value="item.id">{{ item.registration_number }} · {{ item.make }} {{ item.model }}</option>
+                <option
+                  v-for="item in activeVehicles"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.registration_number }} · {{ item.make }} {{ item.model }}
+                </option>
               </select>
             </label>
             <label>
               Lokalizacja dla tej jazdy
-              <select :data-testid="'bulk-reschedule-location-' + lesson.source_id" :value="targetLocations[lesson.source_id] ?? ''" :disabled="busy || previewBusy" @change="updateTargetResource('location', lesson.source_id, ($event.target as HTMLSelectElement).value)">
+              <select
+                :data-testid="'bulk-reschedule-location-' + lesson.source_id"
+                :value="targetLocations[lesson.source_id] ?? ''"
+                :disabled="busy || previewBusy"
+                @change="updateTargetResource('location', lesson.source_id, ($event.target as HTMLSelectElement).value)"
+              >
                 <option value="">Użyj wspólnego wyboru / bez zmian</option>
                 <option value="__keep__">Zachowaj bieżącą lokalizację</option>
-                <option v-for="item in activeLocations" :key="item.id" :value="item.id">{{ item.name }} · {{ item.city_name }}</option>
+                <option
+                  v-for="item in activeLocations"
+                  :key="item.id"
+                  :value="item.id"
+                >
+                  {{ item.name }} · {{ item.city_name }}
+                </option>
               </select>
             </label>
           </div>
