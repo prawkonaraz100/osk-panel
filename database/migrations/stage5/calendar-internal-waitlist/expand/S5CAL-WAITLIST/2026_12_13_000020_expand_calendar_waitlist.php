@@ -23,6 +23,14 @@ CREATE TABLE calendar_waitlist_entries (
     driving_category_id uuid NOT NULL,
     preferred_from timestamptz NULL,
     preferred_until timestamptz NULL,
+    preferred_instructor_id uuid NULL REFERENCES staff_profiles (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    preferred_vehicle_id uuid NULL REFERENCES vehicles (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    consent_evidence_type varchar(24) NOT NULL,
+    consent_evidence_reference varchar(255) NOT NULL,
+    consent_text_version varchar(64) NOT NULL,
+    consented_at timestamptz NOT NULL,
+    consent_captured_by_membership_id uuid NOT NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    offer_expires_at timestamptz NULL,
     status varchar(16) NOT NULL DEFAULT 'waiting',
     position bigint NOT NULL,
     note varchar(1000) NULL,
@@ -45,16 +53,17 @@ CREATE TABLE calendar_waitlist_entries (
         REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_entries_slot_fk FOREIGN KEY (assigned_slot_id)
         REFERENCES availability_slots (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_entries_status_check CHECK (status IN ('waiting','offered','fulfilled','cancelled')),
+    CONSTRAINT calendar_waitlist_entries_status_check CHECK (status IN ('waiting','offered','accepted','rejected','expired','fulfilled','cancelled')),
+    CONSTRAINT calendar_waitlist_entries_consent_check CHECK (length(trim(consent_evidence_reference)) > 0 AND length(trim(consent_text_version)) > 0 AND consent_evidence_type IN ('signed_form','paper_form','recorded_verbal','other')),
     CONSTRAINT calendar_waitlist_entries_position_check CHECK (position > 0),
     CONSTRAINT calendar_waitlist_entries_preference_check CHECK (preferred_until IS NULL OR preferred_from IS NULL OR preferred_until > preferred_from),
     CONSTRAINT calendar_waitlist_entries_assignment_check CHECK (
-      (status = 'offered' AND assigned_slot_id IS NOT NULL AND assigned_by_membership_id IS NOT NULL AND assigned_at IS NOT NULL)
-      OR (status <> 'offered' AND assigned_slot_id IS NULL AND assigned_by_membership_id IS NULL AND assigned_at IS NULL)
+      (status = 'offered' AND assigned_slot_id IS NOT NULL AND assigned_by_membership_id IS NOT NULL AND assigned_at IS NOT NULL AND offer_expires_at IS NOT NULL)
+      OR (status <> 'offered' AND assigned_slot_id IS NULL AND assigned_by_membership_id IS NULL AND assigned_at IS NULL AND offer_expires_at IS NULL)
     ),
     CONSTRAINT calendar_waitlist_entries_closed_check CHECK (
-      (status IN ('fulfilled','cancelled') AND closed_at IS NOT NULL)
-      OR (status IN ('waiting','offered') AND closed_at IS NULL)
+      (status IN ('accepted','rejected','fulfilled','cancelled') AND closed_at IS NOT NULL)
+      OR (status IN ('waiting','offered','expired') AND closed_at IS NULL)
     )
 )
 SQL);
@@ -76,9 +85,34 @@ CREATE TABLE calendar_waitlist_events (
         REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (actor_membership_id)
         REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired'))
+    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','accepted','rejected','expired','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired'))
 )
 SQL);
+        DB::statement(<<<'SQL'
+CREATE TABLE calendar_waitlist_settings (
+    organization_id uuid NOT NULL PRIMARY KEY REFERENCES organizations (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    offer_ttl_minutes integer NOT NULL DEFAULT 120,
+    updated_by_membership_id uuid NOT NULL REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    CONSTRAINT calendar_waitlist_settings_ttl_check CHECK (offer_ttl_minutes BETWEEN 15 AND 1440)
+)
+SQL);
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_waitlist_settings_tenant_guard() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM organization_memberships WHERE id = NEW.updated_by_membership_id AND organization_id = NEW.organization_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist setting actor must belong to organization';
+    END IF;
+    RETURN NEW;
+END;
+$;
+CREATE TRIGGER calendar_waitlist_settings_tenant_guard
+BEFORE INSERT OR UPDATE ON calendar_waitlist_settings
+FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_settings_tenant_guard()
+SQL);
+
         DB::statement('CREATE INDEX calendar_waitlist_events_history_idx ON calendar_waitlist_events (organization_id, waitlist_entry_id, occurred_at, id)');
 
         DB::unprepared(<<<'SQL'
@@ -120,6 +154,25 @@ BEGIN
         WHERE id = NEW.created_by_membership_id AND organization_id = NEW.organization_id
     ) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist creator must belong to entry organization';
+    END IF;
+    IF NEW.preferred_instructor_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM staff_profiles WHERE id = NEW.preferred_instructor_id AND organization_id = NEW.organization_id AND archived_at IS NULL
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'preferred instructor must belong to entry organization';
+    END IF;
+    IF NEW.preferred_vehicle_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM vehicles WHERE id = NEW.preferred_vehicle_id AND organization_id = NEW.organization_id AND archived_at IS NULL
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'preferred vehicle must belong to entry organization';
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM organization_memberships WHERE id = NEW.consent_captured_by_membership_id AND organization_id = NEW.organization_id
+    ) THEN
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'consent evidence actor must belong to entry organization';
+    END IF;
+    IF TG_OP = 'UPDATE' AND ROW(NEW.consent_evidence_type, NEW.consent_evidence_reference, NEW.consent_text_version, NEW.consented_at, NEW.consent_captured_by_membership_id)
+       IS DISTINCT FROM ROW(OLD.consent_evidence_type, OLD.consent_evidence_reference, OLD.consent_text_version, OLD.consented_at, OLD.consent_captured_by_membership_id) THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist consent evidence is immutable';
     END IF;
     IF NEW.assigned_by_membership_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM organization_memberships
