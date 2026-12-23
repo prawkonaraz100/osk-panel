@@ -20,6 +20,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
     {
         $owner = FoundationSchema::actorWithSalesCrm();
         FoundationSchema::grant($owner['membership_id'], 'sales_leads.view', ['organization']);
+        FoundationSchema::grant($owner['membership_id'], 'sales_leads.create', ['organization']);
         $ownerSession = ['auth_session_id' => $owner['session_id']];
 
         $this->withSession($ownerSession)->getJson('/api/v1/sales/segments')->assertForbidden();
@@ -164,7 +165,7 @@ final class SalesCrmSegmentsApiTest extends TestCase
 
         $this->withSession($session)->getJson('/api/v1/sales/segments')->assertForbidden();
         $this->withSession($session)->postJson('/api/v1/sales/segments', [
-            'name' => 'Brak zgody', 'criteria' => [],
+            'name' => 'Brak zgody', 'criteria' => ['source_code' => 'web'],
         ], ['Idempotency-Key' => (string) Str::uuid7()])->assertForbidden();
 
         $this->assertSame(0, DB::table('membership_permissions')
