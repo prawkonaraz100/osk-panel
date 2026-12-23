@@ -60,6 +60,11 @@ onMounted(() => {
   shiftDaysInput.value?.focus()
 })
 
+watch(selectionFingerprint, () => {
+  previewSignature.value = ''
+  previews.value = {}
+})
+
 const lessons = computed(() => props.events
   .filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned' && (!props.selectionScopeIds || props.selectionScopeIds.includes(event.source_id)))
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
