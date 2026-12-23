@@ -129,7 +129,9 @@ final class Stage5SalesCrmSegmentsMigrationPlan
         }
 
         $index = array_search($phase, self::PHASES, true);
-        $this->assert($index !== false, 'Unknown Sales CRM segments migration phase.');
+        if (! is_int($index)) {
+            throw new \InvalidArgumentException('Unknown Sales CRM segments migration phase.');
+        }
         foreach (array_slice(self::PHASES, 0, $index) as $priorPhase) {
             foreach ($this->phaseSteps($priorPhase) as $step) {
                 $this->assert(in_array($step['migration_name'], $appliedMigrations, true), 'Earlier Sales CRM segments phase is incomplete.');
