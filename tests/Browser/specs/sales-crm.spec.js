@@ -3421,7 +3421,7 @@ test('sales CRM bulk follow-up continues after one selected lead becomes ineligi
 
   const taskResponses = []
   page.on('response', response => {
-    if (/\\/api\\/v1\\/sales\\/leads\\/[0-9a-f-]+\\/tasks$/.test(new URL(response.url()).pathname)
+    if (/\/api\/v1\/sales\/leads\/[0-9a-f-]+\/tasks$/.test(new URL(response.url()).pathname)
       && response.request().method() === 'POST') taskResponses.push(response)
   })
   page.on('dialog', dialog => dialog.accept())
