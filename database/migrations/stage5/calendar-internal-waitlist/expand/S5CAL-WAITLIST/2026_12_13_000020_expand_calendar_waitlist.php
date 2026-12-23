@@ -118,6 +118,28 @@ CREATE TRIGGER calendar_waitlist_consent_evidence_tenant_guard
 BEFORE INSERT OR UPDATE ON calendar_waitlist_consent_evidence
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_consent_evidence_tenant_guard()
 SQL);
+        DB::unprepared(<<<'SQL'
+CREATE FUNCTION calendar_waitlist_consent_evidence_redaction_guard() RETURNS trigger
+LANGUAGE plpgsql AS $consent_redaction$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist consent evidence may only be redacted after its retention period';
+    END IF;
+    IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+       OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_at, NEW.created_at)
+          IS DISTINCT FROM
+          ROW(OLD.id, OLD.organization_id, OLD.waitlist_entry_id, OLD.event_at, OLD.created_at)
+       OR NEW.evidence_type <> 'redacted' OR NEW.evidence_reference IS NOT NULL
+       OR NEW.text_version IS NOT NULL OR NEW.captured_by_membership_id IS NOT NULL THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist consent evidence permits one-way retention redaction only';
+    END IF;
+    RETURN NEW;
+END;
+$consent_redaction$;
+CREATE TRIGGER calendar_waitlist_consent_evidence_redaction_guard
+BEFORE UPDATE OR DELETE ON calendar_waitlist_consent_evidence
+FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_consent_evidence_redaction_guard()
+SQL);
 
         DB::statement(<<<'SQL'
 CREATE TABLE calendar_waitlist_events (
