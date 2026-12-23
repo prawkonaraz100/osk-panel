@@ -4400,6 +4400,50 @@ test('calendar unassigned lesson queue exposes missing vehicle and saves assignm
   expect(providerCalls).toEqual([])
 })
 
+test('calendar unassigned bulk assignment blocks the whole batch when any selected resource preview conflicts', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'unassigned-bulk-assignment-conflict', true)
+  const target = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda do przydzielenia z konfliktem',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+  })
+  const otherInstructor = await createInstructor(page, fixture.location, 'unassigned-conflict-other')
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.other.courseId,
+    name: 'Zajęty zasób w tym samym czasie',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: otherInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+  })
+  const secondTarget = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Druga jazda do przydzielenia',
+    starts_at: '2026-09-15T12:00:00Z',
+    ends_at: '2026-09-15T13:00:00Z',
+    instructor_id: fixture.instructor.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-unassigned-view-button').click()
+  const refreshedQueue = page.getByTestId('unassigned-lesson-queue')
+  const firstCard = refreshedQueue.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + target.id + '"]')
+  const secondCard = refreshedQueue.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + secondTarget.id + '"]')
+  await firstCard.getByRole('checkbox').check()
+  await secondCard.getByRole('checkbox').check()
+  await firstCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await secondCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await expect(firstCard.locator('[data-preview-state="conflict"]')).toBeVisible()
+  await expect(secondCard.locator('[data-preview-state="available"]')).toBeVisible()
+  await expect(refreshedQueue.getByRole('button', { name: 'Zapisz przydziały (2/20)' })).toBeDisabled()
+  await expect(firstCard.getByRole('alert')).toContainText('Nie można przydzielić tej jazdy')
+  expect(providerCalls).toEqual([])
+})
+
 test('calendar dispatch board assigns individual resources to selected lessons atomically', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'unassigned-bulk-assignment')
@@ -4431,6 +4475,8 @@ test('calendar dispatch board assigns individual resources to selected lessons a
   for (const card of await queue.locator('[data-testid="unassigned-lesson-card"]').all()) {
     await card.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
   }
+  await expect(queue.locator('[data-preview-state="available"]')).toHaveCount(2)
+  await expect(queue.getByRole('button', { name: 'Zapisz przydziały (2/20)' })).toBeEnabled()
   page.on('dialog', dialog => dialog.accept())
 
   const assignment = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-assign', 'POST')

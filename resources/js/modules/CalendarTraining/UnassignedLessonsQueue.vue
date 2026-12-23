@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 
 type Lesson = {
@@ -26,6 +26,13 @@ type Lesson = {
 type Student = { id: string; first_name: string; last_name: string }
 type Instructor = { id: string; first_name: string; last_name: string }
 type Vehicle = { id: string; registration_number: string; make: string; model: string }
+type AssignmentPreview = {
+  state: 'pending' | 'available' | 'conflict' | 'error'
+  conflicts: Array<{ resource: string; starts_at: string; ends_at: string }>
+  blockers: Array<{ message: string }>
+  warnings: Array<{ message: string }>
+  error: string
+}
 
 const props = defineProps<{
   events: Lesson[]
@@ -40,6 +47,9 @@ const emit = defineEmits<{ edit: [lesson: Lesson]; saved: [count: number] }>()
 const selectedIds = ref<string[]>([])
 const lessonAssignments = ref<Record<string, { instructor_id: string; vehicle_id: string }>>({})
 const busy = ref(false)
+const previewLoading = ref(false)
+const previewSequence = ref(0)
+const previews = ref<Record<string, AssignmentPreview>>({})
 const assignmentError = ref('')
 const assignmentNotice = ref('')
 
@@ -116,7 +126,73 @@ const selectedLessons = computed(() => lessons.value.filter(lesson => selectedId
 const assignmentReady = computed(() => selectedLessons.value.length >= 2
   && selectedLessons.value.length <= 20
   && selectedLessons.value.every(lesson => Boolean(assignmentFor(lesson).instructor_id)
-    && Boolean(assignmentFor(lesson).vehicle_id)))
+    && Boolean(assignmentFor(lesson).vehicle_id)
+    && previews.value[lesson.source_id]?.state === 'available'))
+
+watch([selectedIds, lessonAssignments], () => { void refreshPreviews() }, { deep: true })
+
+async function refreshPreviews(): Promise<void> {
+  const sequence = ++previewSequence.value
+  previews.value = {}
+  assignmentError.value = ''
+  const snapshot = selectedLessons.value.map(lesson => ({
+    lesson,
+    assignment: assignmentFor(lesson),
+  }))
+  if (snapshot.length < 2 || snapshot.some(item => !item.assignment.instructor_id || !item.assignment.vehicle_id)) {
+    previewLoading.value = false
+    return
+  }
+  previewLoading.value = true
+  previews.value = Object.fromEntries(snapshot.map(({ lesson }) => [lesson.source_id, {
+    state: 'pending', conflicts: [], blockers: [], warnings: [], error: '',
+  }]))
+  await Promise.all(snapshot.map(async ({ lesson, assignment }) => {
+    try {
+      const result = await api<{
+        available: boolean
+        conflicts: AssignmentPreview['conflicts']
+        document_checks: { blockers: AssignmentPreview['blockers']; warnings: AssignmentPreview['warnings'] }
+      }>('/api/v1/calendar/driving-lessons/' + encodeURIComponent(lesson.source_id) + '/reschedule-preflight', {
+        method: 'POST',
+        body: JSON.stringify({
+          starts_at: lesson.starts_at,
+          ends_at: lesson.ends_at,
+          instructor_id: assignment.instructor_id,
+          vehicle_id: assignment.vehicle_id,
+          location_id: lesson.location_id,
+        }),
+      })
+      if (sequence !== previewSequence.value) return
+      const blocked = result.data.conflicts.length > 0
+        || result.data.document_checks.blockers.length > 0
+        || !result.data.available
+      previews.value = {
+        ...previews.value,
+        [lesson.source_id]: {
+          state: blocked ? 'conflict' : 'available',
+          conflicts: result.data.conflicts,
+          blockers: result.data.document_checks.blockers,
+          warnings: result.data.document_checks.warnings,
+          error: '',
+        },
+      }
+    } catch (caught) {
+      if (sequence !== previewSequence.value) return
+      previews.value = {
+        ...previews.value,
+        [lesson.source_id]: {
+          state: 'error',
+          conflicts: [],
+          blockers: [],
+          warnings: [],
+          error: caught instanceof ApiError ? caught.message : 'Nie udało się sprawdzić dostępności.',
+        },
+      }
+    }
+  }))
+  if (sequence === previewSequence.value) previewLoading.value = false
+}
 
 async function assignSelected(): Promise<void> {
   if (busy.value || !assignmentReady.value) return
@@ -195,14 +271,14 @@ async function assignSelected(): Promise<void> {
       data-testid="unassigned-bulk-assignment"
     >
       <div class="unassigned-bulk-controls">
-        <p>Wybierz 2–20 jazd i ustaw instruktora oraz pojazd osobno w każdym wierszu. Serwer sprawdzi wszystkie konflikty przed wspólnym zapisem.</p>
+        <p>Wybierz 2–20 jazd i ustaw instruktora oraz pojazd osobno w każdym wierszu. Najpierw zobaczysz podgląd dostępności i dokumentów dla każdej jazdy; serwer ponownie sprawdzi cały pakiet przed atomowym zapisem.</p>
         <button
           class="button primary"
           type="button"
-          :disabled="busy || !assignmentReady"
+          :disabled="busy || previewLoading || !assignmentReady"
           @click="assignSelected"
         >
-          {{ busy ? 'Przydzielanie…' : `Zapisz przydziały (${selectedIds.length}/20)` }}
+          {{ busy ? 'Przydzielanie…' : previewLoading ? 'Sprawdzanie dostępności…' : `Zapisz przydziały (${selectedIds.length}/20)` }}
         </button>
       </div>
       <p
@@ -284,6 +360,54 @@ async function assignSelected(): Promise<void> {
             </select>
           </label>
         </div>
+        <div
+          v-if="selectedIds.includes(lesson.source_id)"
+          class="unassigned-assignment-preview"
+          :data-preview-state="previews[lesson.source_id]?.state ?? 'not-started'"
+        >
+          <p
+            v-if="previews[lesson.source_id]?.state === 'pending'"
+            role="status"
+          >
+            Sprawdzanie dostępności zasobów i dokumentów…
+          </p>
+          <p
+            v-else-if="previews[lesson.source_id]?.state === 'available'"
+            role="status"
+          >
+            Dostępność potwierdzona. Brak konfliktów i blokad dokumentów.
+          </p>
+          <div
+            v-else-if="previews[lesson.source_id]?.state === 'conflict'"
+            role="alert"
+          >
+            <strong>Nie można przydzielić tej jazdy w wybranym zestawie.</strong>
+            <p
+              v-for="(conflict, index) in previews[lesson.source_id].conflicts"
+              :key="'conflict-' + index"
+            >
+              Konflikt: {{ conflict.resource }} · {{ localDateTime(conflict.starts_at) }}–{{ localDateTime(conflict.ends_at) }}
+            </p>
+            <p
+              v-for="(blocker, index) in previews[lesson.source_id].blockers"
+              :key="'blocker-' + index"
+            >
+              {{ blocker.message }}
+            </p>
+            <p
+              v-for="(warning, index) in previews[lesson.source_id].warnings"
+              :key="'warning-' + index"
+            >
+              {{ warning.message }}
+            </p>
+          </div>
+          <p
+            v-else-if="previews[lesson.source_id]?.state === 'error'"
+            role="alert"
+          >
+            {{ previews[lesson.source_id].error }} Nie można zatwierdzić pakietu bez udanego podglądu.
+          </p>
+        </div>
         <div class="unassigned-lesson-action">
           <span class="unassigned-missing-label">{{ missingLabel(lesson) }}</span>
           <button
@@ -331,6 +455,10 @@ async function assignSelected(): Promise<void> {
 .unassigned-bulk-controls select { min-height: 40px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 9px; background: #fff; font: inherit; }
 .unassigned-select { display: flex; align-items: center; gap: 6px; color: #475569; font-size: 12px; white-space: nowrap; }
 .unassigned-lesson-time, .unassigned-lesson-details, .unassigned-lesson-action { display: grid; gap: 4px; min-width: 0; }
+.unassigned-assignment-preview { grid-column: 2 / -1; padding: 9px 12px; border-radius: 8px; background: #f8fafc; font-size: 12px; }
+.unassigned-assignment-preview p { margin: 3px 0; }
+.unassigned-assignment-preview [role="alert"] { color: #b91c1c; }
+.unassigned-assignment-preview [data-preview-state="available"] { color: #166534; }
 .unassigned-lesson-details label { display: grid; gap: 3px; color: #475569; font-size: 11px; font-weight: 700; }
 .unassigned-lesson-details select { width: 100%; min-height: 36px; border: 1px solid #cbd5e1; border-radius: 7px; padding: 0 7px; background: #fff; font: inherit; }
 .unassigned-lesson-time strong, .unassigned-lesson-details strong { color: #1f2937; font-size: 13px; }

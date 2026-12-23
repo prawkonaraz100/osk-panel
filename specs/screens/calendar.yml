@@ -1760,3 +1760,35 @@ weekly_dispatch_selected_bulk_completion:
     attendance_absent_credits_training_hours: false
     no_new_endpoint_migration_permission_or_grant: true
     clear_selection_resets_attendance_and_confirmation: true
+
+unassigned_bulk_assignment_preflight:
+  entrypoint: /kalendarz?view=unassigned
+  selection:
+    min_items: 2
+    max_items: 20
+    scope: currently_loaded_visible_week_unassigned_formal_planned_lessons
+    exact_source_identity: source_id
+  per_lesson_assignment:
+    required_resources: [active_instructor, active_vehicle]
+    independent_values_per_lesson: true
+    existing_resource_and_location_preserved: true
+  preflight:
+    endpoint: POST /api/v1/calendar/driving-lessons/{id}/reschedule-preflight
+    request: unchanged_osklocal_interval_plus_selected_instructor_vehicle_and_existing_location
+    checks: [resource_claim_conflicts, instructor_absence, required_resource_documents]
+    all_selected_items_must_return_available: true
+    conflict_or_document_blocker_blocks_entire_batch: true
+    failed_or_unknown_preview_blocks_save: true
+    refresh_on: [selection_change, instructor_change, vehicle_change]
+    stale_responses_ignored_by_sequence: true
+    no_reservation_or_write: true
+  commit:
+    endpoint: existing POST /api/v1/calendar/driving-lessons/bulk-assign
+    explicit_operator_confirmation: true
+    atomic: true
+    idempotency_key: required
+    versions: existing_per_lesson_version
+    server_revalidates_all_resources: true
+    automatic_retry: false
+  permissions_and_scope: existing_training_sessions_edit_and_tenant_resource_claim_authority
+  no_new_endpoint_migration_permission_grant_or_persistence: true
