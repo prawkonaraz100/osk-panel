@@ -56,15 +56,16 @@ return new class extends Migration
              WHERE n.nspname = current_schema()
                AND t.relname = 'calendar_waitlist_entries'
                AND c.convalidated
-               AND c.conname IN ('calendar_waitlist_entries_org_id_id_unique', 'calendar_waitlist_entries_category_fk')",
+               AND c.conname IN ('calendar_waitlist_entries_org_id_id_unique', 'calendar_waitlist_entries_category_fk', 'calendar_waitlist_entries_contact_anonymization_check')",
         );
         $definitions = [];
         foreach ($constraints as $constraint) {
             $definitions[(string) $constraint->conname] = (string) $constraint->definition;
         }
-        if (count($definitions) !== 2
+        if (count($definitions) !== 3
             || ! str_contains($definitions['calendar_waitlist_entries_org_id_id_unique'] ?? '', 'unique (organization_id, id)')
-            || ! str_contains($definitions['calendar_waitlist_entries_category_fk'] ?? '', 'foreign key (driving_category_id) references driving_categories(id)')) {
+            || ! str_contains($definitions['calendar_waitlist_entries_category_fk'] ?? '', 'foreign key (driving_category_id) references driving_categories(id)')
+            || ! str_contains($definitions['calendar_waitlist_entries_contact_anonymization_check'] ?? '', 'contact_anonymized_at is not null')) {
             throw new LogicException('Calendar waitlist tenant and course-category constraints are not installed and validated in the active schema.');
         }
 
