@@ -230,11 +230,22 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
 
-  // Keep the draggable card in view before the gesture. The dispatch board
-  // can place the unassigned queue and resource lanes far apart vertically;
-  // Playwright's dragTo action must perform the target-side scrolling rather
-  // than requiring two distant elements to fit in one viewport.
-  await source.scrollIntoViewIfNeeded()
+  // The weekly board contains distant drag endpoints (the unassigned queue
+  // precedes the resource lanes, while day cells may also be horizontally
+  // scrollable). Give Chromium a viewport large enough to expose both ends
+  // before the native gesture starts. Scrolling after mouse-down can cancel
+  // the browser's active HTML drag session.
+  await page.setViewportSize({ width: 2560, height: 2400 })
+  await source.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'center',
+    behavior: 'instant',
+  }))
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'center',
+    behavior: 'instant',
+  }))
   await page.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
@@ -244,6 +255,15 @@ async function dragLessonToTarget(source, targetDay) {
   expect(sourceBounds).not.toBeNull()
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
+
+  const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  const fullyVisible = bounds => bounds.x >= 0
+    && bounds.y >= 0
+    && bounds.x + bounds.width <= viewport.width
+    && bounds.y + bounds.height <= viewport.height
+  if (!fullyVisible(sourceBounds) || !fullyVisible(targetBounds)) {
+    throw new Error('Źródło i cel przeciągania muszą być jednocześnie widoczne przed rozpoczęciem gestu.')
+  }
 
   // Queue cards contain nested edit controls. Start from the draggable
   // element's own surface, not from an embedded action.
@@ -279,9 +299,17 @@ async function dragLessonToTarget(source, targetDay) {
     }) ?? candidates[0]
   })
 
-  // Locator.dragTo performs Chromium's native drag lifecycle, including
-  // bringing the distant drop target into view, then waits for dragover.
-  await source.dragTo(targetDay, { sourcePosition, targetPosition })
+  // Use fixed viewport coordinates for a real Chromium dragstart/dragover/drop
+  // lifecycle. Do not let Playwright scroll either endpoint during the drag.
+  const sourceX = sourceBounds.x + sourcePosition.x
+  const sourceY = sourceBounds.y + sourcePosition.y
+  const targetX = targetBounds.x + targetPosition.x
+  const targetY = targetBounds.y + targetPosition.y
+  await page.mouse.move(sourceX, sourceY)
+  await page.mouse.down()
+  await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
+  await page.mouse.move(targetX, targetY, { steps: 12 })
+  await page.mouse.up()
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
