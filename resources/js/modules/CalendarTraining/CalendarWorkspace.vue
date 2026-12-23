@@ -3886,7 +3886,7 @@ function handleError(caught: unknown): void {
                   + Dodaj jazdę {{ dispatchInstructorSuggestion(dateFromCalendarKey(dateKey(cursor)), person.id)?.startTime }}
                 </button>
                 <p
-                  v-else-if="person.items.length === 0"
+                  v-else
                   class="dispatch-resource-empty"
                   role="note"
                 >
@@ -4013,7 +4013,7 @@ function handleError(caught: unknown): void {
                   + Dodaj jazdę {{ dispatchVehicleSuggestion(dateFromCalendarKey(dateKey(cursor)), vehicle.id)?.startTime }}
                 </button>
                 <p
-                  v-else-if="vehicle.items.length === 0"
+                  v-else
                   class="dispatch-resource-empty"
                   role="note"
                 >
