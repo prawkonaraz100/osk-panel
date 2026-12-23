@@ -132,6 +132,10 @@ BEGIN
     IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
        OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
        OR NEW.redacted_at < OLD.event_at + interval '36 months' OR NEW.redacted_at > now()
+       OR EXISTS (
+           SELECT 1 FROM calendar_waitlist_entries
+           WHERE id = OLD.waitlist_entry_id AND organization_id = OLD.organization_id AND retention_legal_hold = true
+       )
        OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_at, NEW.created_at)
           IS DISTINCT FROM
           ROW(OLD.id, OLD.organization_id, OLD.waitlist_entry_id, OLD.event_at, OLD.created_at)
@@ -210,6 +214,10 @@ BEGIN
     IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
        OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
        OR NEW.redacted_at < OLD.occurred_at + interval '36 months' OR NEW.redacted_at > now()
+       OR EXISTS (
+           SELECT 1 FROM calendar_waitlist_entries
+           WHERE id = OLD.waitlist_entry_id AND organization_id = OLD.organization_id AND retention_legal_hold = true
+       )
        OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_type, NEW.request_id, NEW.occurred_at)
           IS DISTINCT FROM
           ROW(OLD.id, OLD.organization_id, OLD.waitlist_entry_id, OLD.event_type, OLD.request_id, OLD.occurred_at)
@@ -253,8 +261,8 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist student may be detached only by retention anonymization';
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.contact_anonymized_at IS NULL AND NEW.contact_anonymized_at IS NOT NULL THEN
-        IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on' THEN
-            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact anonymization requires the privileged retention executor';
+        IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on' OR OLD.retention_legal_hold THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact anonymization requires privileged executor and no legal hold';
         END IF;
         IF OLD.student_id IS NULL OR OLD.closed_at IS NULL
            OR OLD.status NOT IN ('accepted','rejected','fulfilled','cancelled','expired') THEN
