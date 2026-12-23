@@ -41,9 +41,31 @@ entry_contract:
   expired_manual_offer: return_to_waiting_without_position_change
 
 event_contract:
-  fields: [id, organization_id, waitlist_entry_id, actor_membership_id, event_type, before_state, after_state, request_id, occurred_at]
+  fields: [id, organization_id, waitlist_entry_id, actor_kind, actor_membership_id, actor_system_key, event_type, before_state, after_state, request_id, occurred_at]
   update_delete: forbidden
   foreign_key_delete: restrict
+
+actor_contract:
+  organization_membership_actor:
+    requires_tenant_membership: true
+    system_key: null
+  system_actor:
+    allowed_key: calendar_waitlist_expiry
+    membership_id: null
+    attribution_to_human_membership: forbidden
+  cancelled_lesson_offer_response:
+    system_expiry_actor_key: calendar_waitlist_expiry
+    human_response_requires_membership: true
+
+background_expiry:
+  command: calendar:waitlist:expire
+  schedule: every_minute
+  without_overlapping_minutes: 10
+  idempotent: true
+  ordinary_offer_expiry: return_to_original_fifo_position
+  cancelled_lesson_offer_expiry: retain_waitlist_entry_in_waiting_state
+  transaction_row_locking: required
+  audit_actor: explicit_system_actor
 
 non_scope:
   public_routes: false
