@@ -1070,4 +1070,4 @@ changed_scope:
     permission: existing calendar.view and resource/training session scopes unchanged
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue wraps resource identity/count, availability text and retains 44px explicit edit target
     acceptance_test: A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths
-    status: IMPLEMENTED_PENDING_CI
+    status: IMPLEMENTED
