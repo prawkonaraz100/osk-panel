@@ -102,7 +102,7 @@ final class RetentionExecutor
         $now ??= CarbonImmutable::now();
         $cutoff = $this->assertAuthorityAndCutoff($dataClass, $policyVersion, $reason, $organizationId, $now);
         $startedAt = $now;
-        if (in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'], true)) {
+        if (in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence', 'calendar_waitlist_audit_evidence'], true)) {
             $waitlist = app(\App\Modules\CalendarTraining\CalendarWaitlistRetentionService::class)
                 ->execute($dataClass, $policyVersion, $reason, $organizationId, $cutoff, $startedAt, $this->maxRows());
 
@@ -249,7 +249,7 @@ final class RetentionExecutor
         if (! is_array($allowed) || ! in_array($dataClass, $allowed, true)) {
             throw new LogicException("Retention data class {$dataClass} is not executable by this privileged gate.");
         }
-        $waitlistClasses = ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'];
+        $waitlistClasses = ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence', 'calendar_waitlist_audit_evidence'];
         if (! in_array($dataClass, ['idempotency_records', ...$waitlistClasses], true)) {
             throw new LogicException('This retention gate does not authorize the requested data class.');
         }
