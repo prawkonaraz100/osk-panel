@@ -1180,3 +1180,13 @@ changed_scope:
     authority: server revalidates versions, tenant, scope, active course, resource claims, instructor absence and required documents; one conflict rolls back the complete batch
     acceptance_test: Chromium proves shared instructor/vehicle/location defaults, explicit per-row instructor and vehicle overrides, explicit keep-current instructor and location behavior, a shared vehicle conflict blocking the batch, fresh preflight after correction, exact final per-lesson resources, one idempotent atomic write, unchanged blocker and no provider calls; PostgreSQL tests retain claims, rollback and idempotency coverage
     status: IMPLEMENTED
+
+
+  - evidence: docs/calendar-internal-waitlist.md + app/Modules/CalendarTraining/CalendarWaitlistRetentionService.php + app/Support/Privacy/RetentionExecutor.php + database/migrations/stage5/calendar-internal-waitlist/expand/S5CAL-WAITLIST/2026_12_13_000020_expand_calendar_waitlist.php
+    requirement: waitlist contact references and free-text notes are anonymized 30 days after terminal entry closure only when no active linked student course enrollment remains; separately stored consent evidence is redacted after 36 months from event_at; an explicit tenant-attributed legal hold blocks both clocks and every hold transition is audited
+    domain_data: calendar_waitlist_entries + calendar_waitlist_consent_evidence + calendar_waitlist_events + course_enrollments + data_retention_execution_runs
+    api_use_case: POST and DELETE /api/v1/calendar/waitlist/{entryId}/retention-hold; privileged retention:run for calendar_waitlist_contact and calendar_waitlist_consent_evidence
+    permission: existing calendar.manage.organization + students.view for hold changes; privileged retention executor remains disabled by default and is not exposed as an HTTP endpoint
+    authority: consent evidence is physically separate from student reference/note; waitlist entries and append-only events are never deleted; evidence redaction is one-way; no automatic retention schedule
+    acceptance_test: CalendarInternalWaitlistTest covers 30-day boundary, active course relationship, contact/evidence separation, 36-month boundary, legal hold place/release audit, idempotency, and concurrent expiry/acceptance; RetentionExecutorContractTest and PrivacyRetentionPolicyTest cover class allowlist and clocks
+    status: IN_PROGRESS
