@@ -684,3 +684,45 @@ record_notes_and_attachments:
   states: [loading, empty, error, ready, upload_pending, upload_rejected]
   responsive: true
   keyboard_accessible: true
+
+
+private_segments_and_bulk_actions:
+  entrypoint: Segmenty CRM in the authenticated sales workspace
+  visible_when: sales_segments.view and sales_leads.view are explicitly granted
+  segment_ownership:
+    default_visibility: active_membership_only
+    organization_wide_visibility: explicit_sales_segments.view_all
+    create_permission: sales_segments.manage or sales_segments.manage_all
+    rename_archive_permission: owner_manage or explicit_organization_manage_all
+  dynamic_segments:
+    filters: [person_search, lead_status, source_code, assignee, follow_up_overdue, created_date_range]
+    evaluation: server_side_whitelist_against_current_organization_leads
+    unsupported_criteria: rejected
+    no_lead_mutation: true
+  snapshots:
+    source: accessible_dynamic_segment
+    maximum_selected_leads: 50
+    persisted_membership: immutable_lead_ids_and_versions
+    capture: one_transaction_with_source_and_lead_locks
+    archived_or_anonymized_members: visible_as_non_actionable
+  bulk_actions:
+    permission: sales_segment_actions.execute or explicit sales_segment_actions.execute_all
+    maximum_selected_leads: 50
+    required_flow: [select, preview, inspect_exact_eligibility, confirm_exact_count, execute]
+    preview_binding: tenant_actor_segment_version_idempotency_key_and_lead_versions
+    preview_expiry_seconds: 300
+    allowed: [assign_owner, create_task, add_tag, remove_tag, append_note, transition_stage]
+    forbidden: [bulk_delete, bulk_send, sms_send, email_send, push_send]
+    execution: single_transaction_all_or_nothing
+    idempotency: required
+    audit: immutable_batch_and_per_lead_events_in_same_transaction
+    stale_or_ineligible_selection: reject_entire_batch_without_writes
+  states: [loading, empty, ready, preview_blocked, preview_ready, executing, success, error]
+  acceptance_test:
+    feature: Tests\\Feature\\SalesCrmSegmentsApiTest
+    browser: no external communication or destructive bulk action control is rendered
+  activation:
+    crm_feature_access: existing explicit organization setting remains required
+    new_permissions: default_deny
+    automatic_role_grants: false
+    automatic_school_activation: false
