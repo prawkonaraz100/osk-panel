@@ -1738,3 +1738,25 @@ weekly_dispatch_selected_bulk_actions:
     no_mutation_on_selection_or_open: true
     explicit_confirmation_required: true
     existing_authorization_if_match_idempotency_audit_and_atomicity_unchanged: true
+
+weekly_dispatch_selected_bulk_completion:
+  selection:
+    source: existing_weekly_dispatch_selected_planned_formal_lessons
+    min_items: 2
+    max_items: 20
+    scope: exact_selected_source_ids_in_current_osk_week
+    selection_identity: shared_with_instructor_and_vehicle_perspectives
+  attendance:
+    required_for_each_selected_lesson: true
+    allowed_values: [present, absent]
+    empty_value_blocks_confirmation: true
+  action:
+    command: existing_calendar_driving_lessons_bulk_complete
+    explicit_review_and_confirmation: true
+    only_selected_lessons_mutated: true
+  integrity:
+    existing_server_version_checks_idempotency_atomicity_audit_and_resource_release: unchanged
+    attendance_present_credits_training_hours: true
+    attendance_absent_credits_training_hours: false
+    no_new_endpoint_migration_permission_or_grant: true
+    clear_selection_resets_attendance_and_confirmation: true
