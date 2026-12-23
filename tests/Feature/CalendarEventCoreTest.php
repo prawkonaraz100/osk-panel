@@ -58,6 +58,9 @@ final class CalendarEventCoreTest extends TestCase
         $fixture = $this->fixture();
         $sessionId = $fixture['actor']['session_id'];
         $organizationId = $fixture['actor']['organization_id'];
+        // Updating the organization timezone is guarded by organization.edit;
+        // the calendar fixture intentionally grants calendar permissions only.
+        FoundationSchema::grant($fixture['actor']['membership_id'], 'organization.edit', ['organization']);
 
         // Organization settings projection requires a primary e-mail login
         // identifier; keep the synthetic actor complete like a real account.
