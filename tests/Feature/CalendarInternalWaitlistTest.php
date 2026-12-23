@@ -1244,20 +1244,35 @@ final class CalendarInternalWaitlistTest extends TestCase
         $primary = DB::connection();
         $primaryName = $primary->getName();
         $expiryConnectionName = 'waitlist_expiry_lock';
-        config(['database.connections.'.$expiryConnectionName => config('database.connections.'.$primaryName)]);
+        $acceptanceConnectionName = 'waitlist_acceptance_lock';
+        $connectionConfig = config('database.connections.'.$primaryName);
+        config([
+            'database.connections.'.$expiryConnectionName => $connectionConfig,
+            'database.connections.'.$acceptanceConnectionName => $connectionConfig,
+        ]);
         DB::purge($expiryConnectionName);
+        DB::purge($acceptanceConnectionName);
         $expiryConnection = DB::connection($expiryConnectionName);
+        $acceptanceConnection = DB::connection($acceptanceConnectionName);
+        $expiryBackendPid = (int) $expiryConnection->selectOne('SELECT pg_backend_pid() AS pid')->pid;
+        $acceptanceBackendPid = (int) $acceptanceConnection->selectOne('SELECT pg_backend_pid() AS pid')->pid;
+        $this->assertNotSame(
+            $expiryBackendPid,
+            $acceptanceBackendPid,
+            'Expiry and acceptance must use distinct PostgreSQL backend sessions.',
+        );
         $expiryConnection->beginTransaction();
         try {
             DB::setDefaultConnection($expiryConnectionName);
             $expired = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
             $this->assertSame(1, $expired['ordinary_expired']);
-            DB::setDefaultConnection($primaryName);
 
-            // The expiry transaction holds the entry row lock on its own PostgreSQL
-            // session. The acceptance HTTP request remains on the independent default
-            // session and must wait for that lock rather than seeing the uncommitted FIFO state.
-            $primary->statement("SET lock_timeout = '150ms'");
+            // Route the actual HTTP request through an explicitly named second
+            // PostgreSQL connection. A lock timeout on that exact session proves
+            // acceptance reached and waited on the entry row held by the expiry tx.
+            $acceptanceConnection->statement("SET lock_timeout = '150ms'");
+            $this->assertSame('150ms', $acceptanceConnection->selectOne('SHOW lock_timeout')->lock_timeout);
+            DB::setDefaultConnection($acceptanceConnectionName);
             $this->withoutExceptionHandling();
             try {
                 $this->office($fixture['actor']['session_id'])
@@ -1268,19 +1283,22 @@ final class CalendarInternalWaitlistTest extends TestCase
                 $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
             } finally {
                 $this->withExceptionHandling();
-                $primary->statement("SET lock_timeout = '0'");
+                $acceptanceConnection->statement("SET lock_timeout = '0'");
             }
+            DB::setDefaultConnection($primaryName);
             $expiryConnection->commit();
-        } catch (\Throwable $exception) {
+        } catch (\\Throwable $exception) {
             if ($expiryConnection->transactionLevel() > 0) {
                 $expiryConnection->rollBack();
             }
             DB::setDefaultConnection($primaryName);
             DB::purge($expiryConnectionName);
+            DB::purge($acceptanceConnectionName);
             throw $exception;
         }
         DB::setDefaultConnection($primaryName);
         DB::purge($expiryConnectionName);
+        DB::purge($acceptanceConnectionName);
 
         $this->office($fixture['actor']['session_id'])
             ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
