@@ -23,7 +23,7 @@ Audit snapshots are minimized before they enter the 36-month evidence stream: st
 Regression coverage:
 - `CalendarInternalWaitlistTest::test_background_expiry_returns_ordinary_offer_to_fifo_without_http_and_is_idempotent` verifies no-request expiry, original FIFO position, system actor and safe repeat execution.
 - `CalendarInternalWaitlistTest::test_background_expiry_marks_cancelled_lesson_offer_with_system_actor` verifies cancelled-lesson TTL expiry, immutable source timestamp and minimized system audit snapshot.
-- `CalendarInternalWaitlistTest::test_acceptance_wins_a_real_postgres_lock_race_against_background_expiry` and `::test_background_expiry_wins_a_real_postgres_lock_race_and_acceptance_cannot_book_twice` exercise both lock winners on separate PostgreSQL sessions. When expiry wins, acceptance waits for the entry-row lock, then receives 409 after expiry commits; the original FIFO position remains, the slot remains available/version 1, exactly one system-expiry event exists and no acceptance event is written.
+- `CalendarInternalWaitlistTest::test_acceptance_wins_a_real_postgres_lock_race_against_background_expiry` and `::test_background_expiry_wins_a_real_postgres_lock_race_and_acceptance_cannot_book_twice` exercise both lock winners on separate PostgreSQL sessions. When expiry wins, the acceptance request on the other PostgreSQL session is proven blocked by the entry-row lock (bounded by a 150 ms lock-timeout assertion); after expiry commits, a fresh acceptance attempt receives 409. The original FIFO position remains, the slot remains available/version 1, exactly one system-expiry event exists and no acceptance event is written.
 
 
 ## Controlled Stage 5
