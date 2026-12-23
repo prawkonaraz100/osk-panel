@@ -4,11 +4,14 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
+use App\Modules\CalendarTraining\CalendarWaitlistRetentionService;
+use App\Support\Privacy\RetentionExecutor;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
@@ -958,11 +961,10 @@ final class CalendarInternalWaitlistTest extends TestCase
 
         DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
             ->update(['event_at' => now()->subMonths(36)->subSecond()]);
-        $service = app(CalendarWaitlistRetentionService::class);
-        $service->setLegalHold(
-            $fixture['actor']['organization_id'], $entry['id'], $fixture['actor']['membership_id'], true,
-            'Postępowanie reklamacyjne — zachować dowody',
-        );
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold', [
+                'reason' => 'Postępowanie reklamacyjne — zachować dowody',
+            ])->assertOk()->assertJsonPath('legal_hold', true);
 
         $held = $executor->preview(
             'calendar_waitlist_consent_evidence', '2026-09-12-v1', 'waitlist consent evidence retention boundary',
@@ -979,7 +981,9 @@ final class CalendarInternalWaitlistTest extends TestCase
             'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'signed_form', 'redacted_at' => null,
         ]);
 
-        $service->setLegalHold($fixture['actor']['organization_id'], $entry['id'], $fixture['actor']['membership_id'], false);
+        $this->office($fixture['actor']['session_id'])
+            ->deleteJson('/api/v1/calendar/waitlist/'.$entry['id'].'/retention-hold')
+            ->assertOk()->assertJsonPath('legal_hold', false);
         $this->assertDatabaseHas('calendar_waitlist_events', [
             'waitlist_entry_id' => $entry['id'], 'event_type' => 'retention_hold_placed',
             'actor_kind' => 'organization_membership', 'actor_membership_id' => $fixture['actor']['membership_id'],
