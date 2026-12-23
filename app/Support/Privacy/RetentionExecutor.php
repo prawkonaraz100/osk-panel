@@ -42,6 +42,18 @@ final class RetentionExecutor
     ): array {
         $now ??= CarbonImmutable::now();
         $cutoff = $this->assertAuthorityAndCutoff($dataClass, $policyVersion, $reason, $organizationId, $now);
+        if (in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'], true)) {
+            $waitlist = app(\\App\\Modules\\CalendarTraining\\CalendarWaitlistRetentionService::class)
+                ->preview($dataClass, $cutoff, $organizationId);
+
+            return [
+                'mode' => 'dry_run', 'result' => 'completed', 'policy_version' => $this->policy->version(),
+                'data_class' => $dataClass, 'cutoff_at' => $cutoff->toIso8601String(),
+                'organization_id' => $organizationId, 'candidate_count' => $waitlist['candidate_count'],
+                'deleted_or_redacted_count' => 0, 'skipped_hold_count' => $waitlist['skipped_hold_count'],
+                'max_rows_per_execution' => $this->maxRows(),
+            ];
+        }
         $candidateCount = $this->candidateQuery($dataClass, $cutoff, $organizationId)->count();
 
         return [
@@ -90,6 +102,18 @@ final class RetentionExecutor
         $now ??= CarbonImmutable::now();
         $cutoff = $this->assertAuthorityAndCutoff($dataClass, $policyVersion, $reason, $organizationId, $now);
         $startedAt = $now;
+        if (in_array($dataClass, ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'], true)) {
+            $waitlist = app(\\App\\Modules\\CalendarTraining\\CalendarWaitlistRetentionService::class)
+                ->execute($dataClass, $policyVersion, $reason, $organizationId, $cutoff, $startedAt, $this->maxRows());
+
+            return [
+                'mode' => 'execute', 'result' => $waitlist['result'], 'policy_version' => $this->policy->version(),
+                'data_class' => $dataClass, 'cutoff_at' => $cutoff->toIso8601String(),
+                'organization_id' => $organizationId, 'candidate_count' => $waitlist['candidate_count'],
+                'deleted_or_redacted_count' => $waitlist['redacted_count'], 'skipped_hold_count' => $waitlist['skipped_hold_count'],
+                'max_rows_per_execution' => $this->maxRows(),
+            ];
+        }
         $candidateCount = $this->candidateQuery($dataClass, $cutoff, $organizationId)->count();
 
         try {
@@ -225,13 +249,14 @@ final class RetentionExecutor
         if (! is_array($allowed) || ! in_array($dataClass, $allowed, true)) {
             throw new LogicException("Retention data class {$dataClass} is not executable by this privileged gate.");
         }
-        if ($dataClass !== 'idempotency_records') {
-            throw new LogicException('This retention gate is restricted to idempotency_records.');
+        $waitlistClasses = ['calendar_waitlist_contact', 'calendar_waitlist_consent_evidence'];
+        if (! in_array($dataClass, ['idempotency_records', ...$waitlistClasses], true)) {
+            throw new LogicException('This retention gate does not authorize the requested data class.');
         }
 
         $definition = $this->policy->definition($dataClass);
-        if (($definition['legal_hold'] ?? true) !== false) {
-            throw new LogicException('This executor gate may not process a legal-hold-aware data class.');
+        if (($definition['legal_hold'] ?? true) !== false && ! in_array($dataClass, $waitlistClasses, true)) {
+            throw new LogicException('This executor gate may not process an unimplemented legal-hold-aware data class.');
         }
 
         $cutoff = $this->policy->cutoffAt($dataClass, $now);
