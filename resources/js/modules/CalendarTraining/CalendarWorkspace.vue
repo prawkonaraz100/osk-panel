@@ -757,6 +757,7 @@ const weeklyDispatchDays = computed(() => buildWeeklyDispatchDays(
 
 const weeklyDispatchLessons = computed(() => weeklyDispatchDays.value.flatMap(day => day.items))
 const weeklyDispatchPlannedLessons = computed(() => weeklyDispatchLessons.value.filter(item => isFormalLesson(item) && item.status === 'planned'))
+const weeklyDispatchAssignmentEvents = computed(() => weeklyDispatchLessons.value.filter(item => item.event_type === 'driving_lesson'))
 const weeklyDispatchSelectedLessons = computed(() => weeklyDispatchPlannedLessons.value.filter(item => weeklyDispatchBulkSelection.value.includes(item.source_id)))
 watch(() => weeklyDispatchLessons.value.map(item => item.source_id).sort().join('|'), () => {
   weeklyDispatchBulkSelection.value = []
@@ -4133,7 +4134,7 @@ function handleError(caught: unknown): void {
             data-testid="weekly-dispatch-bulk-assignment"
           >
             <UnassignedLessonsQueue
-              :events="weeklyDispatchLessons"
+              :events="weeklyDispatchAssignmentEvents"
               :students="students"
               :instructors="activeStaff"
               :vehicles="activeVehicles"
