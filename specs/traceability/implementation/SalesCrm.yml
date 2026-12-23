@@ -900,3 +900,14 @@ changed_scope:
     ui: SalesCrmWorkspace dialog focuses file input on open, wraps keyboard focus, prevents Escape close while import/preflight is active, and restores focus to the opening Importuj CSV button
     acceptance_test: Chromium sales CRM CSV import dialog traps keyboard focus, closes on Escape and restores its trigger; existing CSV import duplicate-preflight and explicit-selection E2E remains active
     status: IMPLEMENTED
+
+
+  - evidence: docs/567-crm-a29-private-segments-bulk-actions.md + specs/database/sales-crm-segments.yml + specs/api/paths/sales-crm-segments.yaml + specs/security/permissions.yml + app/Modules/SalesCrm/SalesCrmSegmentsService.php + resources/js/modules/SalesCrm/SalesCrmSegmentsPanel.vue + tests/Feature/SalesCrmSegmentsApiTest.php
+    requirement: authorized CRM members can create private dynamic lead segments, capture immutable snapshots of up to 50 current members, and perform previewed, explicitly confirmed, atomic and idempotent audited bulk actions without cross-tenant access
+    domain_data: controlled Stage-5 sales_crm_segments + immutable sales_crm_segment_members + sales_lead_tags + soft-removable sales_lead_tag_assignments + immutable sales_crm_segment_action_batches
+    api_use_case: GET/POST /sales/segments + POST /sales/segments/{segmentId}/snapshots + GET /sales/segments/{segmentId}/leads + PATCH /sales/segments/{segmentId} + POST /sales/segments/{segmentId}/archive + POST bulk-actions/preview and bulk-actions/execute
+    permission: sales_segments.view/manage/view_all/manage_all and sales_segment_actions.execute/execute_all are separate organization-scoped default-deny grants; existing sales_leads.view and per-action grants are independently required; no role template or OSK receives automatic grants
+    ui: permission-gated private segment workspace with whitelisted filters, immutable snapshot selection, 50-lead cap, exact eligibility preview, explicit confirmation and batch report
+    safety: only assign_owner, create_task, add_tag, remove_tag, append_note and transition_stage; bulk delete and bulk send are not implemented; no SMS, email, push, external provider or payment integration; archived/anonymized leads are non-actionable; no production/demo activation
+    acceptance_test: Tests\\Feature\\SalesCrmSegmentsApiTest verifies default-deny grants, owner-only visibility, cross-tenant denial, dynamic filters, immutable snapshots, atomic audited tag batch, idempotent replay, stale preview rejection and zero writes for blocked selections
+    status: IMPLEMENTED

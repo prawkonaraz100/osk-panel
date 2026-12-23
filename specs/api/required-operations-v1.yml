@@ -458,6 +458,16 @@ operations:
     - { id: notifications.list, method: GET, path: /notifications }
     - { id: notifications.mark_read, method: POST, path: '/notifications/{notificationId}/read' }
 
+  sales_crm_segments:
+    - { id: sales.segments.list, method: GET, path: /sales/segments }
+    - { id: sales.segments.create, method: POST, path: /sales/segments }
+    - { id: sales.segments.snapshot.create, method: POST, path: '/sales/segments/{segmentId}/snapshots' }
+    - { id: sales.segments.leads.list, method: GET, path: '/sales/segments/{segmentId}/leads' }
+    - { id: sales.segments.rename, method: PATCH, path: '/sales/segments/{segmentId}' }
+    - { id: sales.segments.archive, method: POST, path: '/sales/segments/{segmentId}/archive' }
+    - { id: sales.segments.bulk_action.preview, method: POST, path: '/sales/segments/{segmentId}/bulk-actions/preview' }
+    - { id: sales.segments.bulk_action.execute, method: POST, path: '/sales/segments/{segmentId}/bulk-actions/execute' }
+
   sales_crm:
     - { id: public_inquiries.submit, method: POST, path: /public/inquiries }
     - { id: public_inquiries.settings.get, method: GET, path: /organization/settings/public-inquiries }
@@ -528,10 +538,10 @@ coverage_status:
   frozen_at: 2026-12-21
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 306
-  unique_openapi_path_method_operations_required: 292
+  http_requirement_rows: 314
+  unique_openapi_path_method_operations_required: 300
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 287
+  direct_and_shared_http_requirements_with_operationId_mapping: 295
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true

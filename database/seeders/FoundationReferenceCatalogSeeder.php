@@ -55,6 +55,13 @@ final class FoundationReferenceCatalogSeeder extends Seeder
         'crm.communication_template.created' => 'resources.lifecycle.v1',
         'crm.communication_template.updated' => 'resources.lifecycle.v1',
         'crm.communication_template.archived' => 'resources.lifecycle.v1',
+        'sales_segment.created' => 'resources.lifecycle.v1',
+        'sales_segment.renamed' => 'resources.lifecycle.v1',
+        'sales_segment.snapshot_created' => 'resources.lifecycle.v1',
+        'sales_segment.archived' => 'resources.lifecycle.v1',
+        'sales_segment.bulk_action.executed' => 'resources.lifecycle.v1',
+        'sales_lead.tag_assigned' => 'resources.lifecycle.v1',
+        'sales_lead.tag_removed' => 'resources.lifecycle.v1',
     ];
 
     public function run(): void

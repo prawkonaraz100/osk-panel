@@ -4432,9 +4432,9 @@ function handleError(caught: unknown): void {
                     :data-resource-id="person.id"
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
-                    @dragenter.prevent
-                    @dragover.capture="allowLessonDrop"
-                    @drop.capture="dropLesson($event, day.key, person.id)"
+                    @dragenter.capture.prevent="allowLessonDrop"
+                    @dragover.capture.prevent="allowLessonDrop"
+                    @drop.capture.prevent="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <small
@@ -4600,9 +4600,9 @@ function handleError(caught: unknown): void {
                     :data-resource-id="vehicle.id"
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
-                    @dragenter.prevent
-                    @dragover.capture="allowLessonDrop"
-                    @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
+                    @dragenter.capture.prevent="allowLessonDrop"
+                    @dragover.capture.prevent="allowLessonDrop"
+                    @drop.capture.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span

@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "plan_git_blob": "e2a0cc158b1afae5cc18aabf91527923272ace69",
+  "helper_git_blob": "7052eeeba9ae0f7a68e3a5c372724304c8bb4be6",
+  "stage5_root": "database/migrations/stage5/sales-crm-segments",
+  "implemented_steps": [
+    {
+      "node_id": "S5CRM-SEGMENTS",
+      "phase": "preflight",
+      "migration_file": "database/migrations/stage5/sales-crm-segments/preflight/S5CRM-SEGMENTS/2026_12_23_000010_preflight_sales_crm_segments.php",
+      "migration_name": "2026_12_23_000010_preflight_sales_crm_segments",
+      "file_git_blob": "10066a459eb8c9545782aaa5ff9671a8e15c2efc",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-SEGMENTS",
+      "phase": "expand",
+      "migration_file": "database/migrations/stage5/sales-crm-segments/expand/S5CRM-SEGMENTS/2026_12_23_000020_expand_sales_crm_segments.php",
+      "migration_name": "2026_12_23_000020_expand_sales_crm_segments",
+      "file_git_blob": "30d570ea4b249a0af2788fc0211784664e506558",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    },
+    {
+      "node_id": "S5CRM-SEGMENTS",
+      "phase": "validate",
+      "migration_file": "database/migrations/stage5/sales-crm-segments/validate/S5CRM-SEGMENTS/2026_12_23_000030_validate_sales_crm_segments.php",
+      "migration_name": "2026_12_23_000030_validate_sales_crm_segments",
+      "file_git_blob": "1bf9c117cd9f8e158e8e4f2d8d9edba64d05d641",
+      "restart_classification": "manual_review",
+      "safe_down": false
+    }
+  ],
+  "claim_any_DDL_implemented": true
+}

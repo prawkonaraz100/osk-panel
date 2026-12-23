@@ -30,6 +30,8 @@ type PrivacyHoldProjection = { active: PrivacyHold | null; history: PrivacyHoldE
 const permissions = new Set((document.querySelector<HTMLMetaElement>('meta[name="sales-permissions"]')?.content ?? '').split(','))
 const templatesOpen = ref(false)
 const CommunicationTemplatesPanel = defineAsyncComponent(() => import('./CommunicationTemplatesPanel.vue'))
+const segmentsOpen = ref(false)
+const SalesCrmSegmentsPanel = defineAsyncComponent(() => import('./SalesCrmSegmentsPanel.vue'))
 const can = (permission: string) => permissions.has(permission)
 const labels: Record<string, string> = { new: 'Nowy', contacted: 'Kontakt', qualified: 'Zakwalifikowany', offer_sent: 'Oferta wysłana', enrolled: 'Zapisany', lost: 'Utracony', withdrawn: 'Wycofany' }
 const graph: Record<string, string[]> = { new: ['contacted', 'qualified', 'lost', 'withdrawn'], contacted: ['qualified', 'offer_sent', 'lost', 'withdrawn'], qualified: ['contacted', 'offer_sent', 'lost', 'withdrawn'], offer_sent: ['qualified', 'lost', 'withdrawn'], lost: ['new'], withdrawn: ['new'], enrolled: [] }
@@ -1301,6 +1303,15 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
           Szablony komunikacji
         </button>
         <button
+          v-if="can('sales_segments.view')"
+          type="button"
+          class="button secondary"
+          :disabled="busy"
+          @click="segmentsOpen = !segmentsOpen"
+        >
+          Segmenty CRM
+        </button>
+        <button
           v-if="can('sales_leads.view') && can('sales_leads.create')"
           type="button"
           class="button primary"
@@ -1323,6 +1334,15 @@ function restoreView(value: { filter: typeof filter.value; followUpFilter: typeo
       <CommunicationTemplatesPanel
         v-if="templatesOpen && can('crm_communication_templates.view')"
         :can-manage="can('crm_communication_templates.manage')"
+      />
+      <SalesCrmSegmentsPanel
+        v-if="segmentsOpen && can('sales_segments.view')"
+        :can-manage="can('sales_segments.manage') || can('sales_segments.manage_all')"
+        :can-assign="can('sales_leads.assign')"
+        :can-task="can('sales_lead_tasks.manage')"
+        :can-tag="can('sales_lead_tags.manage')"
+        :can-note="can('crm_notes.manage')"
+        :can-transition="can('sales_leads.transition')"
       />
       <section
         v-if="importOpen"

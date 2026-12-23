@@ -15,6 +15,7 @@ use App\Support\Migrations\Stage5SalesCrmAccessMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmContactsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmLeadsMigrationPlan;
 use App\Support\Migrations\Stage5SalesCrmPrivacyMigrationPlan;
+use App\Support\Migrations\Stage5SalesCrmSegmentsMigrationPlan;
 use App\Support\Migrations\Stage5SocialIdentityMigrationPlan;
 use App\Support\Migrations\Stage5StudentProgressMigrationPlan;
 use Database\Seeders\FoundationReferenceCatalogSeeder;
@@ -29,6 +30,11 @@ final class FoundationSchema
 {
     /** @var list<string> */
     private const TABLES = [
+        'sales_crm_segment_action_batches',
+        'sales_crm_segment_members',
+        'sales_lead_tag_assignments',
+        'sales_lead_tags',
+        'sales_crm_segments',
         'public_inquiry_events',
         'public_inquiries',
         'public_inquiry_access',
@@ -559,6 +565,34 @@ final class FoundationSchema
         }
     }
 
+    public static function ensureSalesCrmSegmentsMigrated(): void
+    {
+        self::ensureCrmCommunicationTemplatesMigrated();
+        $plan = app(Stage5SalesCrmSegmentsMigrationPlan::class);
+        $plan->validate();
+
+        foreach (['preflight', 'expand', 'validate'] as $phase) {
+            $steps = $plan->phaseSteps($phase);
+            $missing = array_filter(
+                $steps,
+                static fn (array $step): bool => ! DB::table('migrations')->where('migration', $step['migration_name'])->exists(),
+            );
+            if ($missing === []) {
+                continue;
+            }
+
+            $exit = Artisan::call('migration:stage5:sales-crm-segments:controlled', [
+                '--plan' => $plan->identity(),
+                '--execution' => $plan->executionIdentity(),
+                '--phase' => $phase,
+                '--force' => true,
+            ]);
+            if ($exit !== 0) {
+                throw new LogicException('Stage-5 Sales CRM segments controlled migration failed: '.Artisan::output());
+            }
+        }
+    }
+
     public static function ensurePublicInquiriesMigrated(): void
     {
         self::ensureCrmCommunicationTemplatesMigrated();
@@ -591,6 +625,7 @@ final class FoundationSchema
     {
         self::ensureMigrated();
         self::ensurePublicInquiriesMigrated();
+        self::ensureSalesCrmSegmentsMigrated();
         if (Schema::hasTable('sales_lead_privacy_hold_events')) {
             DB::statement('TRUNCATE TABLE sales_lead_privacy_hold_events, sales_lead_privacy_holds, sales_crm_privacy_policies');
         }
@@ -610,7 +645,7 @@ final class FoundationSchema
             // These evidence tables deliberately reject row-level DELETE through
             // PostgreSQL append-only triggers. TRUNCATE is reserved for this
             // isolated synthetic-test reset and leaves the production guards intact.
-            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
+            if (in_array($table, ['calendar_waitlist_events', 'calendar_waitlist_entries', 'sales_lead_contacts', 'sales_lead_contact_consents', 'sales_lead_lifecycle_events', 'sales_lead_privacy_hold_events', 'sales_crm_segment_members', 'sales_crm_segment_action_batches', 'sales_crm_segments', 'group_training_attendance_events', 'public_inquiry_events', 'crm_record_note_events', 'crm_record_attachment_events', 'crm_record_attachments', 'crm_record_notes'], true)) {
                 DB::table($table)->truncate();
 
                 continue;
