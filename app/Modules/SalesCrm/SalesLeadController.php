@@ -404,7 +404,7 @@ final class SalesLeadController
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.view');
         $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
 
-        $selection = array_values($input['tasks']);
+        $selection = $input['tasks'];
         usort($selection, static fn (array $left, array $right): int => strcmp($left['id'], $right['id']));
         $result = $this->idempotency->execute(
             $organizationId,
