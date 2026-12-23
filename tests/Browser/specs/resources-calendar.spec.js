@@ -265,38 +265,43 @@ async function dragLessonToTarget(source, targetDay) {
     throw new Error('Źródło i cel przeciągania muszą być jednocześnie widoczne przed rozpoczęciem gestu.')
   }
 
-  // Queue cards contain nested edit controls. Start from the draggable
-  // element's own surface, not from an embedded action.
+  // Pick a point that hit-tests back to the draggable element. A button's
+  // geometric center is not necessarily its painted surface when dispatch
+  // cards and their edit affordances overlap at narrow planner widths.
   const sourcePosition = await source.evaluate(element => {
     const bounds = element.getBoundingClientRect()
-    if (element.matches('button, a, input, select, textarea')) {
-      return { x: bounds.width / 2, y: bounds.height / 2 }
-    }
     const candidates = [0.2, 0.35, 0.5, 0.65, 0.8, 0.1, 0.9]
-      .flatMap(yRatio => [0.25, 0.5, 0.75].map(xRatio => ({
+      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
+        x: bounds.width * xRatio,
+        y: bounds.height * yRatio,
+      })))
+    const isDraggableSurface = candidate => {
+      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
+      if (!hit || !(hit === element || element.contains(hit))) return false
+      if (element.matches('button, a, input, select, textarea')) return true
+      return !hit.closest('button, a, input, select, textarea')
+    }
+    const safePoint = candidates.find(isDraggableSurface)
+    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni przeciągania wewnątrz karty jazdy.')
+    return safePoint
+  })
+
+  // Drop events bubble from descendants, so the target may safely be a
+  // heading, lesson chip or other child as long as hit-testing stays inside
+  // the actual resource-day drop zone.
+  const targetPosition = await targetDay.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8]
+      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
         x: bounds.width * xRatio,
         y: bounds.height * yRatio,
       })))
     const safePoint = candidates.find(candidate => {
       const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
+      return Boolean(hit && (hit === element || element.contains(hit)))
     })
-    if (!safePoint) throw new Error('Karta jazdy nie ma bezpiecznego punktu rozpoczęcia przeciągania poza kontrolkami.')
+    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni upuszczenia wewnątrz pasa zasobu.')
     return safePoint
-  })
-
-  const targetPosition = await targetDay.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    const x = bounds.width / 2
-    if (element.matches('button, a, input, select, textarea')) {
-      return { x, y: bounds.height / 2 }
-    }
-    const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
-      .map(ratio => ({ x, y: bounds.height * ratio }))
-    return candidates.find(candidate => {
-      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
-    }) ?? candidates[0]
   })
 
   // Record the browser's native drag lifecycle while keeping the actual
@@ -334,6 +339,8 @@ async function dragLessonToTarget(source, targetDay) {
     return window.__oskDragLifecycle
   })
   console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
+  expect(lifecycle.map(event => event.type)).toContain('dragstart')
+  expect(lifecycle.map(event => event.type)).toContain('drop')
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
