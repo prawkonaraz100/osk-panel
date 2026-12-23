@@ -5018,7 +5018,7 @@ test('daily dispatch resource lanes quick-create lessons with the first free OSK
   await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue(fixture.day)
   await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
   await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
-  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue('')
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
@@ -5027,7 +5027,7 @@ test('daily dispatch resource lanes quick-create lessons with the first free OSK
   dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
   await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue(fixture.day)
   await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
-  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue('')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
   await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
@@ -5041,6 +5041,7 @@ test('daily dispatch resource lanes quick-create lessons with the first free OSK
   dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
   await expect(dialog.getByLabel('Godzina *')).toHaveValue('09:00')
   await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
 
@@ -5048,6 +5049,7 @@ test('daily dispatch resource lanes quick-create lessons with the first free OSK
   await vehicleQuickCreate.click()
   dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
   await expect(dialog.getByLabel('Godzina *')).toHaveValue('09:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
   await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(dialog).toHaveCount(0)
