@@ -158,15 +158,17 @@ CREATE TABLE calendar_waitlist_events (
     after_state jsonb NOT NULL,
     request_id varchar(128) NOT NULL,
     occurred_at timestamptz NOT NULL,
+    redacted_at timestamptz NULL,
     CONSTRAINT calendar_waitlist_events_entry_fk FOREIGN KEY (organization_id, waitlist_entry_id)
         REFERENCES calendar_waitlist_entries (organization_id, id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_fk FOREIGN KEY (actor_membership_id)
         REFERENCES organization_memberships (id) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT calendar_waitlist_events_actor_check CHECK (
-        (actor_kind = 'organization_membership' AND actor_membership_id IS NOT NULL AND actor_system_key IS NULL)
-        OR (actor_kind = 'system' AND actor_membership_id IS NULL AND actor_system_key IN ('calendar_waitlist_expiry','calendar_waitlist_retention'))
+        (actor_kind = 'organization_membership' AND actor_membership_id IS NOT NULL AND actor_system_key IS NULL AND redacted_at IS NULL)
+        OR (actor_kind = 'system' AND actor_membership_id IS NULL AND actor_system_key IN ('calendar_waitlist_expiry','calendar_waitlist_retention') AND redacted_at IS NULL)
+        OR (actor_kind = 'redacted' AND actor_membership_id IS NULL AND actor_system_key IS NULL AND redacted_at IS NOT NULL)
     ),
-    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','accepted','rejected','expired','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired','retention_hold_placed','retention_hold_released','contact_anonymized','consent_evidence_anonymized'))
+    CONSTRAINT calendar_waitlist_events_type_check CHECK (event_type IN ('created','updated','offered','accepted','rejected','expired','fulfilled','cancelled','reopened','lesson_offer_created','lesson_offer_accepted','lesson_offer_rejected','lesson_offer_expired','retention_hold_placed','retention_hold_released','contact_anonymized','consent_evidence_anonymized','audit_evidence_redacted'))
 )
 SQL);
         DB::statement(<<<'SQL'
@@ -198,11 +200,22 @@ SQL);
 
         DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_events_immutable_guard() RETURNS trigger
-LANGUAGE plpgsql AS $$
+LANGUAGE plpgsql AS $
 BEGIN
-    RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event history is append-only';
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event history may not be deleted';
+    END IF;
+    IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+       OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_type, NEW.request_id, NEW.occurred_at)
+          IS DISTINCT FROM
+          ROW(OLD.id, OLD.organization_id, OLD.waitlist_entry_id, OLD.event_type, OLD.request_id, OLD.occurred_at)
+       OR NEW.actor_kind <> 'redacted' OR NEW.actor_membership_id IS NOT NULL OR NEW.actor_system_key IS NOT NULL
+       OR NEW.before_state <> '{"redacted":true}'::jsonb OR NEW.after_state <> '{"redacted":true}'::jsonb THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event history permits one-way 36-month redaction only';
+    END IF;
+    RETURN NEW;
 END;
-$$;
+$;
 CREATE TRIGGER calendar_waitlist_events_immutable
 BEFORE UPDATE OR DELETE ON calendar_waitlist_events
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_immutable_guard()
