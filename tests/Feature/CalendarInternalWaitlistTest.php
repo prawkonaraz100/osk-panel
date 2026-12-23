@@ -358,6 +358,46 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
     }
 
+    public function test_waitlist_creation_requires_candidate_consent_evidence_before_any_entry_is_written(): void
+    {
+        $fixture = $this->fixture();
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertUnprocessable();
+
+        $this->assertSame(0, DB::table('calendar_waitlist_entries')
+            ->where('organization_id', $fixture['actor']['organization_id'])->count());
+    }
+
+    public function test_waitlist_offer_uses_configured_120_minute_ttl_and_expiry_restores_fifo_position(): void
+    {
+        $fixture = $this->fixture();
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            ['instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+                'starts_at' => '2026-09-11T10:00:00+02:00', 'ends_at' => '2026-09-11T11:00:00+02:00'],
+            (string) Str::uuid7(),
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
+            ->assertCreated()->json();
+
+        $this->office($fixture['actor']['session_id'])->putJson('/api/v1/calendar/waitlist/settings', ['offer_ttl_minutes' => 120])
+            ->assertOk()->assertJsonPath('offer_ttl_minutes', 120);
+        $offered = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/offer', ['slot_id' => $slot['id']])
+            ->assertOk()->json();
+        $this->assertSame('2026-09-11T10:00:00+02:00', Carbon::parse($offered['expires_at'])->subMinutes(120)->toIso8601String());
+
+        DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update(['offer_expires_at' => now()->subSecond()]);
+        $this->office($fixture['actor']['session_id'])->getJson('/api/v1/calendar/waitlist')
+            ->assertOk()->assertJsonPath('data.0.status', 'waiting')->assertJsonPath('data.0.position', 1);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'], 'event_type' => 'expired',
+        ]);
+    }
+
     public function test_office_can_manually_reprioritize_waiting_entries_with_reason_in_append_only_audit(): void
     {
         $fixture = $this->fixture();
