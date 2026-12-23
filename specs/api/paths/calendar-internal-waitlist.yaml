@@ -39,7 +39,7 @@ paths:
               additionalProperties: false
               required: [student_id, consent_given, consent_evidence_type, consent_evidence_reference, consent_text_version, consented_at]
               properties:
-                student_id: { type: string, format: uuid }
+                student_id: { type: string, format: uuid, nullable: true }
                 consent_given: { type: boolean, const: true }
                 consent_evidence_type: { type: string, enum: [signed_form, paper_form, recorded_verbal, other] }
                 consent_evidence_reference: { type: string, minLength: 3, maxLength: 255 }
@@ -441,6 +441,56 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WaitlistEntry' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/retention-hold:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistPlaceRetentionHold
+      x-requirement-id: calendar.waitlist.retention_hold.place
+      x-permission: calendar.manage.organization
+      description: Requires students.view. Place an explicit, reasoned legal hold on a waitlist entry; the actor and reason are written to append-only waitlist audit history.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Legal hold placed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, legal_hold]
+                properties:
+                  entry_id: { type: string, format: uuid }
+                  legal_hold: { type: boolean, const: true }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    delete:
+      tags: [Calendar]
+      operationId: calendarWaitlistReleaseRetentionHold
+      x-requirement-id: calendar.waitlist.retention_hold.release
+      x-permission: calendar.manage.organization
+      description: Requires students.view. Release an existing legal hold; the actor and release are written to append-only waitlist audit history.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Legal hold released
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, legal_hold]
+                properties:
+                  entry_id: { type: string, format: uuid }
+                  legal_hold: { type: boolean, const: false }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
 components:
   schemas:
@@ -456,9 +506,9 @@ components:
         preferred_instructor_id: { type: string, format: uuid, nullable: true }
         preferred_vehicle_id: { type: string, format: uuid, nullable: true }
         offer_expires_at: { type: string, format: date-time, nullable: true }
-        consent_evidence_type: { type: string }
-        consent_evidence_reference: { type: string }
-        consent_text_version: { type: string }
+        consent_evidence_type: { type: string, enum: [signed_form, paper_form, recorded_verbal, other, redacted] }
+        consent_evidence_reference: { type: string, nullable: true }
+        consent_text_version: { type: string, nullable: true }
         consented_at: { type: string, format: date-time }
         status: { type: string, enum: [waiting, offered, accepted, rejected, expired, fulfilled, cancelled] }
         position: { type: integer, minimum: 1 }
@@ -467,3 +517,5 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         closed_at: { type: string, format: date-time, nullable: true }
+        contact_anonymized_at: { type: string, format: date-time, nullable: true }
+        retention_legal_hold: { type: boolean }
