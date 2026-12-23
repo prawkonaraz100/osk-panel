@@ -195,11 +195,14 @@ SQL);
 CREATE FUNCTION calendar_waitlist_entries_tenant_guard() RETURNS trigger
 LANGUAGE plpgsql AS $waitlist_guard$
 BEGIN
-    IF NOT EXISTS (
+    IF NEW.student_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM students
         WHERE id = NEW.student_id AND organization_id = NEW.organization_id
     ) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist student must belong to entry organization';
+    END IF;
+    IF NEW.student_id IS NULL AND NEW.contact_anonymized_at IS NULL THEN
+        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist student may be detached only by retention anonymization';
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM organization_memberships
@@ -217,14 +220,10 @@ BEGIN
     ) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'preferred vehicle must belong to entry organization';
     END IF;
-    IF NOT EXISTS (
-        SELECT 1 FROM organization_memberships WHERE id = NEW.consent_captured_by_membership_id AND organization_id = NEW.organization_id
+    IF NEW.retention_legal_hold_set_by_membership_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM organization_memberships WHERE id = NEW.retention_legal_hold_set_by_membership_id AND organization_id = NEW.organization_id
     ) THEN
-        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'consent evidence actor must belong to entry organization';
-    END IF;
-    IF TG_OP = 'UPDATE' AND ROW(NEW.consent_evidence_type, NEW.consent_evidence_reference, NEW.consent_text_version, NEW.consented_at, NEW.consent_captured_by_membership_id)
-       IS DISTINCT FROM ROW(OLD.consent_evidence_type, OLD.consent_evidence_reference, OLD.consent_text_version, OLD.consented_at, OLD.consent_captured_by_membership_id) THEN
-        RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist consent evidence is immutable';
+        RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist legal hold actor must belong to entry organization';
     END IF;
     IF NEW.assigned_by_membership_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM organization_memberships
@@ -259,7 +258,7 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'calendar waitlist membership actor must belong to event organization';
         END IF;
     ELSIF NEW.actor_kind = 'system' THEN
-        IF NEW.actor_membership_id IS NOT NULL OR NEW.actor_system_key <> 'calendar_waitlist_expiry' THEN
+        IF NEW.actor_membership_id IS NOT NULL OR NEW.actor_system_key NOT IN ('calendar_waitlist_expiry','calendar_waitlist_retention') THEN
             RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist system actor is not authorized';
         END IF;
     ELSE
