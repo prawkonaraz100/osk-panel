@@ -1284,6 +1284,45 @@ function messageFor(caught: unknown, fallback: string): string {
 </template>
 
 <style scoped>
+.office-attention-hub {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.office-attention-heading {
+  padding: 20px 24px;
+}
+
+.office-attention-heading h2 {
+  margin: 5px 0 0;
+  font-size: 23px;
+  letter-spacing: -0.03em;
+}
+
+.office-attention-heading p {
+  max-width: 1000px;
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+
+.office-attention-domains {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.office-attention-domains > .dashboard-card {
+  padding: 20px;
+}
+
+@media (max-width: 900px) {
+  .office-attention-domains {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .dashboard-workspace {
   width: min(1540px, 100%);
   min-width: 0;
