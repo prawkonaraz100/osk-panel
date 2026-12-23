@@ -20,6 +20,10 @@ final class PrivacyRetentionPolicyTest extends TestCase
         $this->assertSame('2036-09-12T12:00:00+02:00', $policy->eligibleAt('formal_training_register', $anchor)?->toIso8601String());
         $this->assertSame('2028-09-12T12:00:00+02:00', $policy->eligibleAt('lesson_card_detail', $anchor)?->toIso8601String());
         $this->assertSame('2026-10-12T12:00:00+02:00', $policy->eligibleAt('student_contact_operational', $anchor)?->toIso8601String());
+        $this->assertSame('2026-10-12T12:00:00+02:00', $policy->eligibleAt('calendar_waitlist_contact', $anchor)?->toIso8601String());
+        $this->assertSame('2029-09-12T12:00:00+02:00', $policy->eligibleAt('calendar_waitlist_consent_evidence', $anchor)?->toIso8601String());
+        $this->assertNull($policy->eligibleAt('calendar_waitlist_contact', $anchor, true));
+        $this->assertNull($policy->eligibleAt('calendar_waitlist_consent_evidence', $anchor, true));
         $this->assertSame('2026-10-12T12:00:00+02:00', $policy->eligibleAt('outbox_published', $anchor)?->toIso8601String());
     }
 
