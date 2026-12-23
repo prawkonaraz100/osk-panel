@@ -23,6 +23,7 @@ final class RetentionExecutorContractTest extends TestCase
         self::assertStringContainsString("'idempotency_records'", $config);
         self::assertStringContainsString("'calendar_waitlist_contact'", $config);
         self::assertStringContainsString("'calendar_waitlist_consent_evidence'", $config);
+        self::assertStringContainsString("'calendar_waitlist_audit_evidence'", $config);
         self::assertStringNotContainsString("'outbox_published',", $config);
 
         self::assertStringContainsString('retention:run', $command);
@@ -33,6 +34,7 @@ final class RetentionExecutorContractTest extends TestCase
 
         self::assertStringContainsString('calendar_waitlist_contact:', $spec);
         self::assertStringContainsString('calendar_waitlist_consent_evidence:', $spec);
+        self::assertStringContainsString('calendar_waitlist_audit_evidence:', $spec);
         self::assertStringContainsString('legal_hold_changes_audited: true', $spec);
         self::assertStringContainsString('ordinary_application_role_access: forbidden', $spec);
         self::assertStringContainsString('outbox_trigger_bypass: forbidden', $spec);
