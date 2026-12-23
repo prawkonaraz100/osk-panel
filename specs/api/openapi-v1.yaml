@@ -232,7 +232,6 @@ paths:
   /calendar/waitlist/{entryId}: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}' }
   /calendar/waitlist/{entryId}/suggestions: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1suggestions' }
   /calendar/waitlist/{entryId}/offer: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1offer' }
-  /calendar/waitlist/{entryId}/reject: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1reject' }
   /calendar/waitlist/{entryId}/accept: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1accept' }
   /calendar/waitlist/{entryId}/close: { $ref: './paths/calendar-internal-waitlist.yaml#/paths/~1calendar~1waitlist~1{entryId}~1close' }
 
