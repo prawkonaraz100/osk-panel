@@ -1243,40 +1243,44 @@ final class CalendarInternalWaitlistTest extends TestCase
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update(['offer_expires_at' => now()->subSecond()]);
         $primary = DB::connection();
         $primaryName = $primary->getName();
-        $primary->beginTransaction();
+        $expiryConnectionName = 'waitlist_expiry_lock';
+        config(['database.connections.'.$expiryConnectionName => config('database.connections.'.$primaryName)]);
+        DB::purge($expiryConnectionName);
+        $expiryConnection = DB::connection($expiryConnectionName);
+        $expiryConnection->beginTransaction();
         try {
+            DB::setDefaultConnection($expiryConnectionName);
             $expired = app(CalendarWaitlistOfferExpiryService::class)->expire(100);
             $this->assertSame(1, $expired['ordinary_expired']);
+            DB::setDefaultConnection($primaryName);
 
-            // Drop the manager's reference to the transaction connection while keeping
-            // the original PDO alive in $primary. The HTTP request must use a fresh,
-            // independent PostgreSQL session against the still-locked row.
-            DB::purge($primaryName);
-            $secondConnection = DB::connection($primaryName);
-            $secondConnection->statement("SET lock_timeout = '150ms'");
+            // The expiry transaction holds the entry row lock on its own PostgreSQL
+            // session. The acceptance HTTP request remains on the independent default
+            // session and must wait for that lock rather than seeing the uncommitted FIFO state.
+            $primary->statement("SET lock_timeout = '150ms'");
+            $this->withoutExceptionHandling();
             try {
-                $this->withoutExceptionHandling();
-                try {
-                    $this->office($fixture['actor']['session_id'])
-                        ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
-                        ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
-                    $this->fail('Acceptance must block on the expiry row lock from a second PostgreSQL session.');
-                } catch (QueryException $exception) {
-                    $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
-                } finally {
-                    $this->withExceptionHandling();
-                    $secondConnection->statement("SET lock_timeout = '0'");
-                }
+                $this->office($fixture['actor']['session_id'])
+                    ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
+                    ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
+                $this->fail('Acceptance must block on the expiry row lock from a second PostgreSQL session.');
+            } catch (QueryException $exception) {
+                $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
             } finally {
-                $primary->commit();
+                $this->withExceptionHandling();
+                $primary->statement("SET lock_timeout = '0'");
             }
-        } catch (\Throwable $exception) {
-            if ($primary->transactionLevel() > 0) {
-                $primary->rollBack();
+            $expiryConnection->commit();
+        } catch (\\Throwable $exception) {
+            if ($expiryConnection->transactionLevel() > 0) {
+                $expiryConnection->rollBack();
             }
             DB::setDefaultConnection($primaryName);
+            DB::purge($expiryConnectionName);
             throw $exception;
         }
+        DB::setDefaultConnection($primaryName);
+        DB::purge($expiryConnectionName);
 
         $this->office($fixture['actor']['session_id'])
             ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
