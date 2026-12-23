@@ -1889,3 +1889,34 @@ daily_dispatch_paired_resource_quick_create:
     open_or_cancel_performs_no_write: true
     server_authorization_and_conflict_validation_remain_authoritative: true
     no_new_endpoint_migration_permission_grant_or_persistence: true
+
+daily_dispatch_bulk_assignment_preflight:
+  entrypoint: daily_dispatch_unassigned_queue
+  activation: explicit_operator_toggle
+  selection:
+    min_items: 2
+    max_items: 20
+    scope: current_osk_local_day_only
+    identity: existing_training_session_source_id
+    reset_on_day_or_view_change: true
+  per_lesson_assignment:
+    required_resources: [active_instructor, active_vehicle]
+    independent_values_per_lesson: true
+    existing_location_and_lesson_interval_preserved: true
+  preflight:
+    reuse: existing_unassigned_bulk_assignment_preflight
+    checks: [resource_claim_conflicts, instructor_absence, required_resource_documents]
+    all_selected_items_must_be_available: true
+    stale_or_failed_preview_blocks_commit: true
+  commit:
+    endpoint: POST /api/v1/calendar/driving-lessons/bulk-assign
+    explicit_operator_confirmation: true
+    idempotency_key: required
+    atomicity: all_or_nothing
+    server_revalidates_versions_claims_and_conflicts: true
+  authority:
+    no_auto_assignment: true
+    no_reservation_on_preview: true
+    no_mutation_on_open_or_selection: true
+    no_out_of_day_lessons_in_scope: true
+    existing_permissions_and_tenant_scope_only: true
