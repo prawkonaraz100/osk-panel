@@ -425,6 +425,7 @@ const locations = ref<LocationResource[]>([])
 const selectedTypes = ref<CalendarEventType[]>(['general_event', 'driving_lesson', 'individual_theory_session', 'group_theory_session', 'important_date'])
 const selectedStaff = ref<string[]>([])
 const weeklyDispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
+const weeklyDispatchBulkAssignmentOpen = ref(false)
 const dispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
 const weeklyDispatchInstructorSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
 const weeklyDispatchVehicleSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
@@ -756,6 +757,7 @@ const weeklyDispatchDays = computed(() => buildWeeklyDispatchDays(
 
 const weeklyDispatchLessons = computed(() => weeklyDispatchDays.value.flatMap(day => day.items))
 const weeklyDispatchPlannedLessons = computed(() => weeklyDispatchLessons.value.filter(item => isFormalLesson(item) && item.status === 'planned'))
+const weeklyDispatchAssignmentEvents = computed(() => weeklyDispatchLessons.value.filter(item => item.event_type === 'driving_lesson'))
 const weeklyDispatchSelectedLessons = computed(() => weeklyDispatchPlannedLessons.value.filter(item => weeklyDispatchBulkSelection.value.includes(item.source_id)))
 watch(() => weeklyDispatchLessons.value.map(item => item.source_id).sort().join('|'), () => {
   weeklyDispatchBulkSelection.value = []
@@ -4030,6 +4032,16 @@ function handleError(caught: unknown): void {
                 Wymaga przydziału — cały tydzień
               </h3>
               <span>{{ weeklyDispatchUnassignedFiltered.length }} z {{ weeklyDispatchUnassigned.length }} jazd</span>
+              <button
+                type="button"
+                class="button primary"
+                data-testid="weekly-dispatch-open-bulk-assignment"
+                :aria-expanded="weeklyDispatchBulkAssignmentOpen"
+                aria-controls="weekly-dispatch-bulk-assignment"
+                @click="weeklyDispatchBulkAssignmentOpen = !weeklyDispatchBulkAssignmentOpen"
+              >
+                {{ weeklyDispatchBulkAssignmentOpen ? 'Zamknij zbiorcze przydzielanie' : 'Zbiorczo przydziel zasoby' }}
+              </button>
             </header>
             <div
               class="weekly-dispatch-queue-filters"
@@ -4113,6 +4125,23 @@ function handleError(caught: unknown): void {
                 </button>
               </article>
             </section>
+          </section>
+          <section
+            v-if="weeklyDispatchBulkAssignmentOpen"
+            id="weekly-dispatch-bulk-assignment"
+            class="weekly-dispatch-bulk-assignment"
+            aria-label="Zbiorcze przydzielanie zasobów w tygodniu"
+            data-testid="weekly-dispatch-bulk-assignment"
+          >
+            <UnassignedLessonsQueue
+              :events="weeklyDispatchAssignmentEvents"
+              :students="students"
+              :instructors="activeStaff"
+              :vehicles="activeVehicles"
+              :organization-timezone="organizationTimezone"
+              @edit="openLessonEditor($event)"
+              @saved="onBulkAssignmentSaved"
+            />
           </section>
           <div
             class="weekly-dispatch-mobile-switch"

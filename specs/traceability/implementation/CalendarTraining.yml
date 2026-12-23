@@ -1110,3 +1110,13 @@ changed_scope:
     authority: preflight is advisory only; existing atomic bulk-assign command revalidates versions, claims and conflicts before commit
     acceptance_test: Chromium verifies successful preflight before atomic assignment and verifies one conflicting lesson blocks the entire batch while a non-conflicting lesson is marked available; no automatic retry or external provider calls
     status: IMPLEMENTED
+
+  - evidence: docs/559-calendar-weekly-dispatch-bulk-assignment-preflight.md + specs/screens/calendar.yml#weekly_dispatch_bulk_assignment_preflight + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CalendarTraining/UnassignedLessonsQueue.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can bulk-assign missing instructor and vehicle resources to 2–20 planned practical lessons from the weekly dispatch board without leaving the week view
+    domain_data: existing filtered weekly dispatch event projection, training_session source_id and version; proposed assignments are transient UI state only
+    api_use_case: existing per-lesson POST /api/v1/calendar/driving-lessons/{id}/reschedule-preflight followed by existing POST /api/v1/calendar/driving-lessons/bulk-assign
+    permission: existing training_sessions.edit and tenant/resource claim authorization; no new grant
+    ui: explicit weekly queue action opens the existing bulk assignment workbench scoped to weeklyDispatchLessons; per-lesson instructor/vehicle selection and preflight are reused
+    authority: every selected lesson must pass fresh preflight; existing atomic bulk-assign revalidates versions, resource claims and conflicts; explicit confirmation and idempotency remain mandatory
+    acceptance_test: Chromium verifies weekly success with two persisted assignments and one idempotent atomic request; a conflicting lesson blocks the whole batch and leaves both selected lessons unchanged; external provider calls remain absent
+    status: IMPLEMENTED

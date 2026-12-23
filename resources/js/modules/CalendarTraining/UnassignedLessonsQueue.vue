@@ -7,7 +7,7 @@ type Lesson = {
   source_id: string
   source_kind: string
   course_enrollment_id: string | null
-  event_type: 'general_event' | 'driving_lesson' | 'important_date'
+  event_type: 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
   name: string | null
   starts_at: string
   ends_at: string

@@ -8041,3 +8041,103 @@ test('calendar bulk resource and copy panels close on Escape and restore their t
     await expect(trigger).toBeFocused()
   }
 })
+
+
+test('weekly dispatch bulk assignment preflights every selected lesson before one atomic save', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'weekly-dispatch-bulk-assignment')
+  const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Tygodniowa jazda bez pojazdu A',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Tygodniowa jazda bez pojazdu B',
+    starts_at: '2026-09-16T10:00:00Z',
+    ends_at: '2026-09-16T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  await board.getByTestId('weekly-dispatch-open-bulk-assignment').click()
+  const bulk = board.getByTestId('weekly-dispatch-bulk-assignment')
+  const firstCard = bulk.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + first.id + '"]')
+  const secondCard = bulk.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + second.id + '"]')
+  await firstCard.getByRole('checkbox').check()
+  await secondCard.getByRole('checkbox').check()
+  await firstCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await secondCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await expect(firstCard.locator('[data-preview-state="available"]')).toBeVisible()
+  await expect(secondCard.locator('[data-preview-state="available"]')).toBeVisible()
+  await expect(bulk.getByRole('button', { name: 'Zapisz przydziały (2/20)' })).toBeEnabled()
+  page.on('dialog', dialog => dialog.accept())
+  const assignment = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-assign', 'POST')
+  await bulk.getByRole('button', { name: 'Zapisz przydziały (2/20)' }).click()
+  const response = await assignment
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await response.json()).toMatchObject({ count: 2 })
+  await expect(bulk.getByRole('status')).toContainText('Przydzielono zasoby do 2 jazd')
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + first.id)).toMatchObject({ version: 2, vehicle_id: fixture.vehicle.id })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + second.id)).toMatchObject({ version: 2, vehicle_id: fixture.vehicle.id })
+  expect(providerCalls).toEqual([])
+})
+
+test('weekly dispatch bulk assignment keeps the whole batch blocked when one lesson conflicts', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'weekly-dispatch-bulk-assignment-conflict', true)
+  const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Tygodniowa jazda z konfliktem',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const conflictLocation = await createLocation(page, 'Filia kolizyjna tygodnia')
+  const otherInstructor = await createInstructor(page, conflictLocation, 'weekly-bulk-conflict-instructor')
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.other.courseId,
+    name: 'Zajęty pojazd tygodnia',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: otherInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: conflictLocation.id,
+  })
+  const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Tygodniowa jazda bez konfliktu',
+    starts_at: '2026-09-16T12:00:00Z',
+    ends_at: '2026-09-16T13:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await loaded).status()).toBe(200)
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  await board.getByTestId('weekly-dispatch-open-bulk-assignment').click()
+  const bulk = board.getByTestId('weekly-dispatch-bulk-assignment')
+  const firstCard = bulk.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + first.id + '"]')
+  const secondCard = bulk.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + second.id + '"]')
+  await firstCard.getByRole('checkbox').check()
+  await secondCard.getByRole('checkbox').check()
+  await firstCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await secondCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await expect(firstCard.locator('[data-preview-state="conflict"]')).toBeVisible()
+  await expect(secondCard.locator('[data-preview-state="available"]')).toBeVisible()
+  await expect(bulk.getByRole('button', { name: 'Zapisz przydziały (2/20)' })).toBeDisabled()
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + first.id)).toMatchObject({ version: 1, vehicle_id: null })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + second.id)).toMatchObject({ version: 1, vehicle_id: null })
+  expect(providerCalls).toEqual([])
+})
