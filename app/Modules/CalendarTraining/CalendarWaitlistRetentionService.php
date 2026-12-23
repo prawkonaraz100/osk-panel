@@ -1,9 +1,9 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 
@@ -11,6 +11,61 @@ final class CalendarWaitlistRetentionService
 {
     private const SYSTEM_ACTOR = 'calendar_waitlist_retention';
     private const LOCK_KEY = 78136415920427;
+
+    public function setLegalHold(string $organizationId, string $entryId, string $membershipId, bool $enabled, ?string $reason = null): void
+    {
+        if ($enabled && (trim((string) $reason) === '' || mb_strlen((string) $reason) > 1000)) {
+            throw new InvalidArgumentException('A nonblank legal-hold reason of at most 1000 characters is required.');
+        }
+
+        DB::transaction(function () use ($organizationId, $entryId, $membershipId, $enabled, $reason): void {
+            $actor = DB::table('organization_memberships')
+                ->where('id', $membershipId)->where('organization_id', $organizationId)->exists();
+            if (! $actor) {
+                throw new LogicException('Legal hold actor must be a membership of the entry organization.');
+            }
+
+            $entry = DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $organizationId)->where('id', $entryId)
+                ->lockForUpdate()->first();
+            if ($entry === null) {
+                throw new LogicException('Waitlist entry is not available in the requested organization.');
+            }
+            if ((bool) $entry->retention_legal_hold === $enabled) {
+                return;
+            }
+
+            $now = now();
+            DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $organizationId)->where('id', $entryId)
+                ->update($enabled ? [
+                    'retention_legal_hold' => true,
+                    'retention_legal_hold_reason' => trim((string) $reason),
+                    'retention_legal_hold_set_at' => $now,
+                    'retention_legal_hold_set_by_membership_id' => $membershipId,
+                    'retention_legal_hold_cleared_at' => null,
+                    'updated_at' => $now,
+                ] : [
+                    'retention_legal_hold' => false,
+                    'retention_legal_hold_cleared_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+            DB::table('calendar_waitlist_events')->insert([
+                'id' => (string) Str::uuid7(), 'organization_id' => $organizationId,
+                'waitlist_entry_id' => $entryId, 'actor_kind' => 'organization_membership',
+                'actor_membership_id' => $membershipId, 'actor_system_key' => null,
+                'event_type' => $enabled ? 'retention_hold_placed' : 'retention_hold_released',
+                'before_state' => json_encode(['legal_hold' => (bool) $entry->retention_legal_hold], JSON_THROW_ON_ERROR),
+                'after_state' => json_encode([
+                    'legal_hold' => $enabled,
+                    'reason' => $enabled ? trim((string) $reason) : $entry->retention_legal_hold_reason,
+                    'changed_at' => $now->toIso8601String(),
+                ], JSON_THROW_ON_ERROR),
+                'request_id' => 'retention:legal-hold:'.Str::uuid7(), 'occurred_at' => $now,
+            ]);
+        }, 1);
+    }
 
     /**
      * @return array{candidate_count:int,skipped_hold_count:int}
@@ -122,7 +177,7 @@ final class CalendarWaitlistRetentionService
         }, 1);
     }
 
-    private function candidateQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\\Database\\Query\\Builder
+    private function candidateQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\Database\Query\Builder
     {
         if ($dataClass === 'calendar_waitlist_contact') {
             $query = DB::table('calendar_waitlist_entries as w')
@@ -160,7 +215,7 @@ final class CalendarWaitlistRetentionService
         throw new InvalidArgumentException('Unsupported calendar waitlist retention class.');
     }
 
-    private function heldQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\\Database\\Query\\Builder
+    private function heldQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\Database\Query\Builder
     {
         if ($dataClass === 'calendar_waitlist_contact') {
             $query = DB::table('calendar_waitlist_entries as w')
