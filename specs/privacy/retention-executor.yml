@@ -56,6 +56,17 @@ allowed_data_classes:
     disposition: redact_reference_text_version_and_captured_actor
     legal_hold_aware: true
     preserve_minimal_redaction_metadata: true
+  calendar_waitlist_audit_evidence:
+    executable: true
+    table: calendar_waitlist_events
+    eligibility:
+      anchor: occurred_at
+      age_from_policy: 36_months
+      parent_entry_legal_hold: false
+      redacted_at_must_be_null: true
+    disposition: redact_actor_and_event_snapshots_without_deleting_event
+    legal_hold_aware: true
+    preserve_event_identity_and_timestamp: true
 
 explicitly_not_executable:
   - formal_training_register
@@ -91,6 +102,8 @@ safety:
 evidence:
   waitlist_audit_table: calendar_waitlist_events
   waitlist_audit_actor: calendar_waitlist_retention
+  audit_history_redaction_after_months: 36
+  audit_history_physical_delete: forbidden
   legal_hold_changes_audited: true
   contact_and_consent_evidence_are_separate_tables: true
   contact_retention_does_not_remove_consent_evidence: true
