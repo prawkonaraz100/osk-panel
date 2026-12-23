@@ -1,7 +1,7 @@
 meta:
   id: privileged_retention_executor_v1
   gate: PROD-RETENTION-EXECUTOR-001
-  status: EXTENDED_WAITLIST_CLASSES_PENDING_CI
+  status: WAITLIST_CONTACT_CONSENT_AND_AUDIT_RETENTION_PENDING_CI
   policy_version: 2026-09-12-v1
   follows: PROD-READINESS-RUNTIME-001
 
@@ -104,6 +104,8 @@ evidence:
   waitlist_audit_actor: calendar_waitlist_retention
   audit_history_redaction_after_months: 36
   audit_history_physical_delete: forbidden
+  audit_evidence_redaction_is_one_way: true
+  audit_evidence_redaction_requires_privileged_executor: true
   legal_hold_changes_audited: true
   contact_and_consent_evidence_are_separate_tables: true
   contact_retention_does_not_remove_consent_evidence: true
