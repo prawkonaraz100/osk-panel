@@ -21,7 +21,7 @@ execution_control:
 nodes:
   - node_id: S5CAL-WAITLIST
     object_type: tables
-    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers, calendar_waitlist_settings]
+    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers, calendar_waitlist_settings, calendar_waitlist_consent_evidence]
     phases: [preflight, expand, validate]
 
 entry_contract:
@@ -50,7 +50,7 @@ actor_contract:
     requires_tenant_membership: true
     system_key: null
   system_actor:
-    allowed_key: calendar_waitlist_expiry
+    allowed_keys: [calendar_waitlist_expiry, calendar_waitlist_retention]
     membership_id: null
     attribution_to_human_membership: forbidden
   cancelled_lesson_offer_response:
@@ -66,6 +66,33 @@ background_expiry:
   cancelled_lesson_offer_expiry: retain_waitlist_entry_in_waiting_state
   transaction_row_locking: required
   audit_actor: explicit_system_actor
+
+waitlist_retention:
+  contact_class:
+    retention_class: calendar_waitlist_contact
+    clock: 30_days_after_closed_at_and_no_active_student_course_enrollment
+    terminal_statuses: [accepted, rejected, fulfilled, cancelled, expired]
+    active_student_relationship_blocks_anonymization: true
+    anonymize_fields: [student_id, note]
+    preserve_entry_and_audit_history: true
+  consent_evidence_class:
+    retention_class: calendar_waitlist_consent_evidence
+    table: calendar_waitlist_consent_evidence
+    clock: 36_months_after_event_at
+    contact_retention_is_independent: true
+    redaction_fields: [evidence_reference, text_version, captured_by_membership_id]
+    one_way_redaction_guard: required
+    preserve_redaction_timestamp: true
+  legal_hold:
+    explicit_reason_required: true
+    tenant_membership_actor_required: true
+    place_and_release_audited: true
+    blocks_contact_and_consent_redaction: true
+  execution:
+    privileged_retention_executor_only: true
+    enabled_by_default: false
+    automatic_schedule: none
+    bounded_batch_and_transaction_locking: required
 
 non_scope:
   public_routes: false
