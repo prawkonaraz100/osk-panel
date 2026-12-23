@@ -919,6 +919,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->assertOk();
 
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update([
+            'created_at' => now()->subDays(40),
             'status' => 'cancelled', 'closed_at' => now()->subDays(30)->addSecond(),
         ]);
 
