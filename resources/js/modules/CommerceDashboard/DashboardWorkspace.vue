@@ -560,118 +560,118 @@ function messageFor(caught: unknown, fallback: string): string {
             </div>
           </header>
           <div class="office-attention-domains">
-        <section
-          v-if="data.course_attention"
-          class="dashboard-card course-attention-card"
-          aria-label="Kursy wymagające uwagi"
-          data-testid="course-attention"
-        >
-          <div
-            class="dashboard-card-head"
-          >
-            <div>
-              <span
-                class="section-kicker"
+            <section
+              v-if="data.course_attention"
+              class="dashboard-card course-attention-card"
+              aria-label="Kursy wymagające uwagi"
+              data-testid="course-attention"
+            >
+              <div
+                class="dashboard-card-head"
               >
-                Praca biura · Postęp szkolenia
-              </span>
-              <h2>
-                Kursy wymagające uwagi
-              </h2>
-              <p>
-                Stan na {{ courseAttentionDate(data.course_attention.as_of) }} ({{ data.course_attention.timezone }}). Kategorie mogą się nakładać.
+                <div>
+                  <span
+                    class="section-kicker"
+                  >
+                    Praca biura · Postęp szkolenia
+                  </span>
+                  <h2>
+                    Kursy wymagające uwagi
+                  </h2>
+                  <p>
+                    Stan na {{ courseAttentionDate(data.course_attention.as_of) }} ({{ data.course_attention.timezone }}). Kategorie mogą się nakładać.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="button ghost"
+                  :disabled="courseAttentionLoading"
+                  @click="retryCourseAttention"
+                >
+                  {{ courseAttentionLoading ? 'Odświeżanie…' : 'Odśwież' }}
+                </button>
+              </div>
+              <p
+                v-if="courseAttentionError"
+                role="alert"
+                class="notice error"
+              >
+                {{ courseAttentionError }}
               </p>
-            </div>
-            <button
-              type="button"
-              class="button ghost"
-              :disabled="courseAttentionLoading"
-              @click="retryCourseAttention"
-            >
-              {{ courseAttentionLoading ? 'Odświeżanie…' : 'Odśwież' }}
-            </button>
-          </div>
-          <p
-            v-if="courseAttentionError"
-            role="alert"
-            class="notice error"
-          >
-            {{ courseAttentionError }}
-          </p>
-          <p
-            v-if="!data.course_attention.available"
-            role="status"
-          >
-            Dane kursów wymagających uwagi są obecnie niedostępne. Nie zastępujemy braku danych zerem.
-          </p>
-          <div
-            class="sales-work-queue-grid"
-          >
-            <a
-              class="sales-work-queue-metric"
-              href="/kursanci"
-            >
-              <strong data-testid="attention-no-upcoming">
-                {{ attentionCount(data.course_attention.metrics.no_upcoming_practical_lesson) }}
-              </strong>
-              <span>
-                Aktywne kursy bez nadchodzącej jazdy praktycznej
-              </span>
-            </a>
-            <a
-              class="sales-work-queue-metric"
-              href="/kalendarz"
-            >
-              <strong data-testid="attention-unfinished">
-                {{ attentionCount(data.course_attention.metrics.unfinished_past_sessions) }}
-              </strong>
-              <span>
-                Kursy z niedokończonymi przeszłymi sesjami
-              </span>
-            </a>
-            <a
-              class="sales-work-queue-metric"
-              href="/kursanci"
-            >
-              <strong data-testid="attention-no-attendance">
-                {{ attentionCount(data.course_attention.metrics.no_confirmed_attendance) }}
-              </strong>
-              <span>
-                Kursy bez potwierdzonej obecności
-              </span>
-            </a>
-            <a
-              class="sales-work-queue-metric"
-              href="/kursanci"
-            >
-              <strong data-testid="attention-exams-outstanding">
-                {{ attentionCount(data.course_attention.metrics.exam_requirements_outstanding) }}
-              </strong>
-              <span>
-                Kursy z zaległymi wymaganymi egzaminami
-              </span>
-            </a>
-            <div
-              class="sales-work-queue-metric"
-            >
-              <strong data-testid="attention-exam-evidence-unavailable">
-                {{ attentionCount(data.course_attention.metrics.exam_evidence_unavailable) }}
-              </strong>
-              <span>
-                Kursy z niedostępnymi lub niespójnymi dowodami egzaminu
-              </span>
-            </div>
-            <a
-              class="sales-work-queue-metric"
-              href="/kursanci"
-            >
-              <strong data-testid="attention-profile-review">
-                {{ attentionCount(data.course_attention.metrics.requirements_profile_needs_review) }}
-              </strong>
-              <span>
-                Kursy z profilem wymogów do przeglądu
-              </span>
-            </a>
+              <p
+                v-if="!data.course_attention.available"
+                role="status"
+              >
+                Dane kursów wymagających uwagi są obecnie niedostępne. Nie zastępujemy braku danych zerem.
+              </p>
+              <div
+                class="sales-work-queue-grid"
+              >
+                <a
+                  class="sales-work-queue-metric"
+                  href="/kursanci"
+                >
+                  <strong data-testid="attention-no-upcoming">
+                    {{ attentionCount(data.course_attention.metrics.no_upcoming_practical_lesson) }}
+                  </strong>
+                  <span>
+                    Aktywne kursy bez nadchodzącej jazdy praktycznej
+                  </span>
+                </a>
+                <a
+                  class="sales-work-queue-metric"
+                  href="/kalendarz"
+                >
+                  <strong data-testid="attention-unfinished">
+                    {{ attentionCount(data.course_attention.metrics.unfinished_past_sessions) }}
+                  </strong>
+                  <span>
+                    Kursy z niedokończonymi przeszłymi sesjami
+                  </span>
+                </a>
+                <a
+                  class="sales-work-queue-metric"
+                  href="/kursanci"
+                >
+                  <strong data-testid="attention-no-attendance">
+                    {{ attentionCount(data.course_attention.metrics.no_confirmed_attendance) }}
+                  </strong>
+                  <span>
+                    Kursy bez potwierdzonej obecności
+                  </span>
+                </a>
+                <a
+                  class="sales-work-queue-metric"
+                  href="/kursanci"
+                >
+                  <strong data-testid="attention-exams-outstanding">
+                    {{ attentionCount(data.course_attention.metrics.exam_requirements_outstanding) }}
+                  </strong>
+                  <span>
+                    Kursy z zaległymi wymaganymi egzaminami
+                  </span>
+                </a>
+                <div
+                  class="sales-work-queue-metric"
+                >
+                  <strong data-testid="attention-exam-evidence-unavailable">
+                    {{ attentionCount(data.course_attention.metrics.exam_evidence_unavailable) }}
+                  </strong>
+                  <span>
+                    Kursy z niedostępnymi lub niespójnymi dowodami egzaminu
+                  </span>
+                </div>
+                <a
+                  class="sales-work-queue-metric"
+                  href="/kursanci"
+                >
+                  <strong data-testid="attention-profile-review">
+                    {{ attentionCount(data.course_attention.metrics.requirements_profile_needs_review) }}
+                  </strong>
+                  <span>
+                    Kursy z profilem wymogów do przeglądu
+                  </span>
+                </a>
           </div>
         </section>
 
