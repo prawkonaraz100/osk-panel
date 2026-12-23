@@ -1109,7 +1109,9 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/offer', ['slot_id' => $slot['id']])
             ->assertOk();
 
-        Carbon::setTestNow('2026-09-10T09:59:59+02:00');
+        $offerExpiresAt = Carbon::parse((string) DB::table('calendar_waitlist_entries')
+            ->where('id', $entry['id'])->value('offer_expires_at'));
+        Carbon::setTestNow($offerExpiresAt->copy()->subSecond());
         $primary = DB::connection();
         $primaryName = $primary->getName();
         $primary->beginTransaction();
@@ -1120,7 +1122,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 ->assertCreated();
             $this->assertSame('accepted', $accepted->json('entry.status'));
 
-            Carbon::setTestNow('2026-09-10T10:00:01+02:00');
+            Carbon::setTestNow($offerExpiresAt->copy()->addSecond());
             $raceName = 'waitlist_expiry_race';
             config(['database.connections.'.$raceName => config('database.connections.'.$primaryName)]);
             DB::purge($raceName);
