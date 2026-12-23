@@ -334,8 +334,8 @@ final class SalesCrmSegmentsService
         });
     }
 
-    /** @param list<string> $leadIds
-     * @param array<string,mixed> $payload
+    /** @param  list<string>  $leadIds
+     * @param  array<string,mixed>  $payload
      * @return array<string,mixed>
      */
     public function preview(string $sessionId, string $segmentId, string $action, array $leadIds, array $payload, string $idempotencyKey): array
@@ -702,8 +702,8 @@ final class SalesCrmSegmentsService
     }
 
     /**
-     * @param list<\stdClass> $rows
-     * @param array<string,int|null> $snapshotVersions
+     * @param  list<\stdClass>  $rows
+     * @param  array<string,int|null>  $snapshotVersions
      * @return list<array<string,mixed>>
      */
     private function presentLeadSummaries(string $organizationId, array $rows, array $snapshotVersions): array
