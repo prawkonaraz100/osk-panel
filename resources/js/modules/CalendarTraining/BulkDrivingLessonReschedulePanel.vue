@@ -406,7 +406,7 @@ async function save(): Promise<void> {
       </p>
       <div class="bulk-reschedule-shift">
         <label>
-          Wypełnij zaznaczone terminy przesunięciem o dni
+          Przesuń o liczbę dni
           <input
             ref="shiftDaysInput"
             v-model.number="shiftDays"
