@@ -545,7 +545,7 @@ final class SalesCrmSegmentsService
                 ['state' => 'completed', 'fields' => [
                     'segment_id' => $segmentId,
                     'action' => $action,
-                    'lead_ids_hash' => hash('sha256', implode(',', $leadIds)),
+                    'lead_ids_hash' => substr(hash('sha256', implode(',', $leadIds)), 0, 32),
                     'count' => $confirmedCount,
                     'payload_hash' => substr(hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR)), 0, 32),
                 ]],
