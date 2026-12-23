@@ -874,6 +874,87 @@ final class CalendarWaitlistController
         });
     }
 
+    public function settings(Request $request): JsonResponse
+    {
+        $membership = $this->membership($request);
+
+        return response()->json(['offer_ttl_minutes' => $this->offerTtlMinutes($membership['organization_id'])]);
+    }
+
+    public function updateSettings(Request $request): JsonResponse
+    {
+        $membership = $this->membership($request);
+        $input = $this->validate($request, ['offer_ttl_minutes' => ['required', 'integer', 'min:15', 'max:1440']]);
+        $now = now();
+        DB::table('calendar_waitlist_settings')->updateOrInsert(
+            ['organization_id' => $membership['organization_id']],
+            ['offer_ttl_minutes' => (int) $input['offer_ttl_minutes'], 'updated_by_membership_id' => $membership['id'],
+                'created_at' => $now, 'updated_at' => $now],
+        );
+
+        return response()->json(['offer_ttl_minutes' => (int) $input['offer_ttl_minutes']]);
+    }
+
+    private function offerTtlMinutes(string $organizationId): int
+    {
+        $ttl = DB::table('calendar_waitlist_settings')->where('organization_id', $organizationId)->value('offer_ttl_minutes');
+
+        return $ttl === null ? 120 : (int) $ttl;
+    }
+
+    private function validatePreferences(string $organizationId, string $categoryId, ?string $instructorId, ?string $vehicleId): void
+    {
+        if ($instructorId !== null && ! DB::table('staff_profiles as staff')
+            ->join('staff_type_assignments as st', 'st.staff_profile_id', '=', 'staff.id')
+            ->join('staff_category_assignments as sc', 'sc.staff_profile_id', '=', 'staff.id')
+            ->where('staff.organization_id', $organizationId)->where('staff.id', $instructorId)
+            ->whereNull('staff.archived_at')->where('st.staff_type_code', 'Instructor')
+            ->where('sc.driving_category_id', $categoryId)->exists()) {
+            throw ValidationException::withMessages(['preferred_instructor_id' => ['Wybrany instruktor nie prowadzi aktywnej kategorii kursu w tej organizacji.']]);
+        }
+        if ($vehicleId !== null && ! DB::table('vehicles as v')
+            ->join('vehicle_category_assignments as vc', 'vc.vehicle_id', '=', 'v.id')
+            ->where('v.organization_id', $organizationId)->where('v.id', $vehicleId)
+            ->whereNull('v.archived_at')->where('vc.driving_category_id', $categoryId)->exists()) {
+            throw ValidationException::withMessages(['preferred_vehicle_id' => ['Wybrany pojazd nie obsługuje aktywnej kategorii kursu w tej organizacji.']]);
+        }
+    }
+
+    private function applyEntryPreferences(Builder $query, object $entry): Builder
+    {
+        if ($entry->preferred_instructor_id !== null) {
+            $query->where('availability_slots.instructor_id', $entry->preferred_instructor_id);
+        }
+        if ($entry->preferred_vehicle_id !== null) {
+            $query->where('availability_slots.vehicle_id', $entry->preferred_vehicle_id);
+        }
+
+        return $query;
+    }
+
+    /** @param array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} $membership */
+    private function expireWaitlistOffers(array $membership, Request $request): void
+    {
+        DB::transaction(function () use ($membership, $request): void {
+            $entries = DB::table('calendar_waitlist_entries')
+                ->where('organization_id', $membership['organization_id'])
+                ->where('status', 'offered')
+                ->where('offer_expires_at', '<=', now())
+                ->lockForUpdate()->get();
+            foreach ($entries as $entry) {
+                $before = (array) $entry;
+                DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $entry->id)->update([
+                        'status' => 'waiting', 'assigned_slot_id' => null, 'assigned_by_membership_id' => null,
+                        'assigned_at' => null, 'offer_expires_at' => null, 'updated_at' => now(),
+                    ]);
+                $after = (array) DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $entry->id)->first();
+                $this->event($membership, (string) $entry->id, 'expired', $before, [...$after, 'expired_offer_at' => $entry->offer_expires_at], $request);
+            }
+        });
+    }
+
     private function activeCourseCategory(string $organizationId, string $studentId): string
     {
         $courses = DB::table('course_enrollments')
