@@ -729,50 +729,54 @@ final class CalendarWaitlistController
                 ->where('status', 'waiting')
                 ->orderBy('position')->orderBy('created_at')->orderBy('id')
                 ->lockForUpdate()
-                ->get(['id', 'position']);
+                ->get();
             $count = $queue->count();
             $target = (int) $input['position'];
             if ($target > $count) {
                 throw ValidationException::withMessages(['position' => ['Pozycja musi mieścić się w aktualnej kolejce.']]);
             }
-            $current = $queue->search(static fn ($row): bool => (string) $row->id === $entryId);
-            if ($current === false) {
+            $ordered = $queue->all();
+            $currentIndex = null;
+            foreach ($ordered as $index => $row) {
+                if ((string) $row->id === $entryId) {
+                    $currentIndex = $index;
+                    break;
+                }
+            }
+            if ($currentIndex === null) {
                 throw ResourceDomainException::conflict('Wpis nie należy już do aktywnej kolejki.');
             }
-            $currentPosition = (int) $current + 1;
+            $currentPosition = $currentIndex + 1;
             if ($target === $currentPosition) {
                 return response()->json(['id' => $entryId, 'position' => $currentPosition, 'changed' => false]);
             }
 
-            $before = (array) $entry;
-            if ($target < $currentPosition) {
-                DB::table('calendar_waitlist_entries')
-                    ->where('organization_id', $membership['organization_id'])
-                    ->where('status', 'waiting')
-                    ->where('id', '!=', $entryId)
-                    ->whereBetween('position', [$target, $currentPosition - 1])
-                    ->increment('position');
-            } else {
-                DB::table('calendar_waitlist_entries')
-                    ->where('organization_id', $membership['organization_id'])
-                    ->where('status', 'waiting')
-                    ->where('id', '!=', $entryId)
-                    ->whereBetween('position', [$currentPosition + 1, $target])
-                    ->decrement('position');
+            $moving = array_splice($ordered, $currentIndex, 1)[0];
+            array_splice($ordered, $target - 1, 0, [$moving]);
+            $now = now();
+            foreach ($ordered as $index => $row) {
+                $newPosition = $index + 1;
+                $oldPosition = $currentIndex === $index && (string) $row->id === $entryId
+                    ? $currentPosition
+                    : (int) $row->position;
+                if ($oldPosition === $newPosition) {
+                    continue;
+                }
+                $before = (array) $row;
+                DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $row->id)->update(['position' => $newPosition, 'updated_at' => $now]);
+                $after = (array) DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
+                    ->where('id', $row->id)->first();
+                $this->event($membership, (string) $row->id, 'updated', $before, [
+                    ...$after,
+                    'priority_change' => [
+                        'from' => $oldPosition,
+                        'to' => $newPosition,
+                        'reason' => trim((string) $input['reason']),
+                        'requested_entry_id' => $entryId,
+                    ],
+                ], $request);
             }
-            DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
-                'position' => $target,
-                'updated_at' => now(),
-            ]);
-            $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
-            $this->event($membership, $entryId, 'updated', $before, [
-                ...$after,
-                'priority_change' => [
-                    'from' => $currentPosition,
-                    'to' => $target,
-                    'reason' => trim((string) $input['reason']),
-                ],
-            ], $request);
 
             return response()->json(['id' => $entryId, 'position' => $target, 'changed' => true]);
         });
