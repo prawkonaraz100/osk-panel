@@ -1188,7 +1188,7 @@ final class CalendarWaitlistController
                 'ce.event_at as consented_at',
             ])->first();
         if ($entry === null) {
-            throw new \\LogicException('Waitlist entry disappeared while constructing its API response.');
+            throw new \LogicException('Waitlist entry disappeared while constructing its API response.');
         }
 
         return (array) $entry;
