@@ -891,3 +891,12 @@ changed_scope:
     authority: server-side tenant predicate and archive permission remain authoritative; search is read-only and restore is never automatic
     acceptance_test: PostgreSQL verifies page boundaries, name search and cross-tenant exclusion; Chromium archives 11 synthetic leads, searches the last record and navigates to page 2 without truncation
     status: IMPLEMENTED
+
+  - evidence: docs/556-crm-csv-import-dialog-keyboard-accessibility.md + specs/screens/sales-crm-leads.yml#csv_import.keyboard_dialog + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + tests/Browser/specs/sales-crm.spec.js
+    requirement: CSV import dialog has an accessible heading, initial focus, contained Tab/Shift+Tab navigation, safe Escape behavior and exact trigger focus restoration
+    domain_data: existing CSV import draft state only; no persisted data changes
+    api_use_case: none; existing server preflight and per-row POST /sales/leads commands remain unchanged
+    permission: existing sales_leads.view + sales_leads.create; default-deny and tenant scope unchanged
+    ui: SalesCrmWorkspace dialog focuses file input on open, wraps keyboard focus, prevents Escape close while import/preflight is active, and restores focus to the opening Importuj CSV button
+    acceptance_test: Chromium sales CRM CSV import dialog traps keyboard focus, closes on Escape and restores its trigger; existing CSV import duplicate-preflight and explicit-selection E2E remains active
+    status: IMPLEMENTED
