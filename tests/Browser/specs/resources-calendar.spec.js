@@ -119,7 +119,7 @@ async function createInstructor(page, location, name) {
   return data
 }
 
-async function createVehicle(page, location, registration = 'WZ 12345') {
+async function createVehicle(page, location, registration = 'WZ 12345', additionalLocations = []) {
   await page.goto('/pojazdy')
   await page.getByRole('button', { name: 'Dodaj pojazd' }).click()
   const dialog = page.getByRole('dialog')
@@ -131,6 +131,9 @@ async function createVehicle(page, location, registration = 'WZ 12345') {
   await category.check()
   const categoryId = await category.getAttribute('value')
   await dialog.getByRole('checkbox', { name: location.name, exact: true }).check()
+  for (const additionalLocation of additionalLocations) {
+    await dialog.getByRole('checkbox', { name: additionalLocation.name, exact: true }).check()
+  }
   const { data } = await submitResource(page, '/api/v1/vehicles')
   expect(data).toMatchObject({ make: 'Toyota', model: 'Yaris', production_year: 2024, category_ids: [categoryId], location_ids: [location.id] })
   await expect(page.getByRole('row').filter({ hasText: 'Toyota Yaris' }).first()).toBeVisible()
@@ -3970,12 +3973,13 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'bulk-reschedule-per-lesson-resources', true)
   const alternateLocation = await createLocation(page, 'Filia zasobów indywidualnych')
-  const alternateInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-alternate')
-  const alternateVehicle = await createVehicle(page, alternateLocation, 'WZ 54321')
+  const alternateInstructor = await createInstructor(page, fixture.location, 'bulk-reschedule-alternate')
+  const alternateVehicle = await createVehicle(page, fixture.location, 'WZ 54321')
   const secondInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-second')
   const secondVehicle = await createVehicle(page, alternateLocation, 'WZ 54322')
-  const blockerInstructor = await createInstructor(page, alternateLocation, 'bulk-reschedule-blocker')
-  const blockedVehicle = await createVehicle(page, alternateLocation, 'WZ 67890')
+  const blockerInstructor = await createInstructor(page, fixture.location, 'bulk-reschedule-blocker')
+  // The blocker shares the second lesson's vehicle, but is assigned to the other location.
+  const blockedVehicle = await createVehicle(page, alternateLocation, 'WZ 67890', [fixture.location])
 
   const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
@@ -4003,7 +4007,7 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
     ends_at: '2026-09-16T11:00:00Z',
     instructor_id: blockerInstructor.id,
     vehicle_id: blockedVehicle.id,
-    location_id: alternateLocation.id,
+    location_id: fixture.location.id,
   })
 
   await page.goto('/kalendarz')
@@ -4018,7 +4022,7 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
 
   await panel.getByTestId('bulk-reschedule-instructor-' + first.id).selectOption(alternateInstructor.id)
   await panel.getByTestId('bulk-reschedule-vehicle-' + first.id).selectOption(alternateVehicle.id)
-  await panel.getByTestId('bulk-reschedule-location-' + first.id).selectOption(alternateLocation.id)
+  await panel.getByTestId('bulk-reschedule-location-' + first.id).selectOption(fixture.location.id)
   await panel.getByTestId('bulk-reschedule-instructor-' + second.id).selectOption(secondInstructor.id)
   await panel.getByTestId('bulk-reschedule-vehicle-' + second.id).selectOption(blockedVehicle.id)
   await panel.getByTestId('bulk-reschedule-location-' + second.id).selectOption(alternateLocation.id)
@@ -4029,7 +4033,8 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
   })
   await panel.getByTestId('bulk-reschedule-preview-button').click()
   await expect(panel.getByTestId('bulk-reschedule-preview-' + first.id)).toContainText('Termin dostępny')
-  await expect(panel.getByTestId('bulk-reschedule-preview-' + second.id)).toContainText('Konflikt')
+  await expect(panel.getByTestId('bulk-reschedule-preview-' + second.id)).toContainText('Konflikt: vehicle')
+  await expect(panel.getByTestId('bulk-reschedule-preview-' + second.id)).not.toContainText('location')
   await expect(panel.getByTestId('bulk-reschedule-save')).toBeDisabled()
   expect(bulkWrites).toEqual([])
   expect(await getJson(page, '/api/v1/training-sessions/' + first.id)).toMatchObject({ version: 1, instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id })
@@ -4062,7 +4067,7 @@ test('office bulk reschedule assigns distinct instructor vehicle and location ta
     location_id: alternateLocation.id,
     version: 2,
   })
-  expect(await getJson(page, '/api/v1/training-sessions/' + blocker.id)).toMatchObject({ version: 1, instructor_id: blockerInstructor.id, vehicle_id: blockedVehicle.id, location_id: alternateLocation.id })
+  expect(await getJson(page, '/api/v1/training-sessions/' + blocker.id)).toMatchObject({ version: 1, instructor_id: blockerInstructor.id, vehicle_id: blockedVehicle.id, location_id: fixture.location.id })
   expect(bulkWrites).toHaveLength(1)
   expect(providerCalls).toEqual([])
 })
