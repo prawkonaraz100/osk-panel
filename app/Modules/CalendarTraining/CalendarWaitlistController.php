@@ -508,7 +508,7 @@ final class CalendarWaitlistController
             if ($offer->status !== 'offered') {
                 throw ResourceDomainException::conflict('Oferta nie jest już aktywna.');
             }
-            if ($offer->expires_at <= now()) {
+            if (Carbon::parse((string) $offer->expires_at)->lessThanOrEqualTo(now())) {
                 DB::table('calendar_cancelled_lesson_offers')->where('id', $offerId)->update([
                     'status' => 'expired', 'responded_by_membership_id' => $membership['id'], 'responded_at' => now(), 'updated_at' => now(),
                 ]);
