@@ -628,6 +628,16 @@ contact_history_timezone:
       no_automatic_merge_or_student_conversion: true
       no_marketing_consent: true
     states: [loading, validation_error, duplicate_review, ready, imported, row_error]
+    keyboard_dialog:
+      role: dialog
+      accessible_name: aria_labelledby_visible_heading
+      initial_focus: file_input
+      tab_order: visible_enabled_controls
+      tab_and_shift_tab: wrap_within_dialog
+      escape: close_only_when_not_loading_or_committing
+      close_focus_restoration: exact_opening_trigger
+      disabled_controls_in_tab_order: false
+      acceptance_test: tests/Browser/specs/sales-crm.spec.js CSV import dialog keyboard focus lifecycle
 
 
 csv_export:
