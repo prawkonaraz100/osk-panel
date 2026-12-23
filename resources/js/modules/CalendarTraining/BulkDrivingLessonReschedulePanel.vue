@@ -60,11 +60,6 @@ onMounted(() => {
   shiftDaysInput.value?.focus()
 })
 
-watch(selectionFingerprint, () => {
-  previewSignature.value = ''
-  previews.value = {}
-})
-
 const lessons = computed(() => props.events
   .filter((event) => event.event_type === 'driving_lesson' && event.status === 'planned' && (!props.selectionScopeIds || props.selectionScopeIds.includes(event.source_id)))
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
@@ -83,6 +78,11 @@ const selectionFingerprint = computed(() => JSON.stringify(selectedLessons.value
   vehicle: replacementVehicle.value || lesson.vehicle_id,
   location: replacementLocation.value || lesson.location_id,
 }))))
+
+watch(selectionFingerprint, () => {
+  previewSignature.value = ''
+  previews.value = {}
+})
 const activeInstructors = computed(() => props.instructors.filter((item) => item.archived_at === null))
 const activeVehicles = computed(() => props.vehicles.filter((item) => item.archived_at === null))
 const activeLocations = computed(() => props.locations.filter((item) => item.archived_at === null))
