@@ -14,15 +14,15 @@ type Lesson = {
   version: number
   student_id: string | null
 }
-const props = defineProps<{ events: Lesson[]; organizationTimezone: string }>()
+const props = defineProps<{ events: Lesson[]; organizationTimezone: string; initialSelectedIds?: string[]; selectionScopeIds?: string[] }>()
 const emit = defineEmits<{ close: []; saved: [count: number] }>()
-const selectedIds = ref<string[]>([])
+const selectedIds = ref<string[]>(props.initialSelectedIds?.slice(0, 20) ?? [])
 const reason = ref('')
 const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const lessons = computed(() => props.events
-  .filter(item => item.source_kind === 'training_session' && item.event_type === 'driving_lesson' && item.status === 'planned')
+  .filter(item => item.source_kind === 'training_session' && item.event_type === 'driving_lesson' && item.status === 'planned' && (!props.selectionScopeIds || props.selectionScopeIds.includes(item.source_id)))
   .sort((left, right) => left.starts_at.localeCompare(right.starts_at)))
 const selected = computed(() => lessons.value.filter(item => selectedIds.value.includes(item.source_id)))
 const validReason = computed(() => reason.value.trim().length > 0 && reason.value.trim().length <= 1000)
