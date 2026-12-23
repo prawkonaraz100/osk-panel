@@ -1,7 +1,7 @@
 meta:
   id: privileged_retention_executor_v1
   gate: PROD-RETENTION-EXECUTOR-001
-  status: PASS
+  status: EXTENDED_WAITLIST_CLASSES_PENDING_CI
   policy_version: 2026-09-12-v1
   follows: PROD-READINESS-RUNTIME-001
 
@@ -31,6 +31,29 @@ allowed_data_classes:
     organization_scope_optional: true
     legal_hold_aware: false
     delete_business_authority: false
+  calendar_waitlist_contact:
+    executable: true
+    table: calendar_waitlist_entries
+    eligibility:
+      terminal_statuses: [accepted, rejected, fulfilled, cancelled, expired]
+      anchor: closed_at
+      age_from_policy: 30_days
+      all_linked_student_course_enrollments_terminal: true
+      student_id_must_be_present: true
+    disposition: anonymize_student_id_and_free_text_note
+    legal_hold_aware: true
+    preserve_entry_and_audit_history: true
+  calendar_waitlist_consent_evidence:
+    executable: true
+    table: calendar_waitlist_consent_evidence
+    eligibility:
+      anchor: event_at
+      age_from_policy: 36_months
+      parent_entry_legal_hold: false
+      redacted_at_must_be_null: true
+    disposition: redact_reference_text_version_and_captured_actor
+    legal_hold_aware: true
+    preserve_minimal_redaction_metadata: true
 
 explicitly_not_executable:
   - formal_training_register
@@ -64,6 +87,12 @@ safety:
   failed_transaction_partial_delete: forbidden
 
 evidence:
+  waitlist_audit_table: calendar_waitlist_events
+  waitlist_audit_actor: calendar_waitlist_retention
+  legal_hold_changes_audited: true
+  contact_and_consent_evidence_are_separate_tables: true
+  contact_retention_does_not_remove_consent_evidence: true
+  consent_evidence_retention_does_not_restore_contact_identifiers: true
   table: data_retention_execution_runs
   write_shape: final_append_only_row
   update_existing_evidence: forbidden
