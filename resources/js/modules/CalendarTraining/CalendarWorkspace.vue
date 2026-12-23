@@ -3956,7 +3956,9 @@ function handleError(caught: unknown): void {
             aria-labelledby="weekly-dispatch-bulk-completion-heading"
           >
             <header>
-              <h3 id="weekly-dispatch-bulk-completion-heading">Rozlicz obecność i zakończ wybrane jazdy</h3>
+              <h3 id="weekly-dispatch-bulk-completion-heading">
+                Rozlicz obecność i zakończ wybrane jazdy
+              </h3>
               <span>{{ weeklyDispatchSelectedLessons.length }} wybranych jazd</span>
             </header>
             <p>Wskaż obecność lub nieobecność kursanta dla każdej zaznaczonej jazdy. Tylko obecność nalicza godziny szkolenia. Zakończenie obejmie wyłącznie zaznaczone jazdy tygodnia.</p>
@@ -4000,7 +4002,13 @@ function handleError(caught: unknown): void {
                 aria-label="Potwierdzenie zbiorczego zakończenia jazd"
               >
                 <p>Potwierdzasz zakończenie {{ selectedBulkCompletionLessons.length }} jazd. Zapis obejmie obecność, formalne godziny dla obecnych kursantów, historię audytową i zwolnienie zasobów. Operacja jest atomowa — błąd jednej jazdy wycofa całą grupę.</p>
-                <button type="button" :disabled="bulkCompletionBusy" @click="clearBulkCompletionSelection">Anuluj</button>
+                <button
+                  type="button"
+                  :disabled="bulkCompletionBusy"
+                  @click="clearBulkCompletionSelection"
+                >
+                  Anuluj
+                </button>
                 <button
                   type="button"
                   class="button primary"
