@@ -398,18 +398,6 @@ async function save(): Promise<void> {
 
       <div class="bulk-reschedule-controls">
         <label>
-          Przesuń o liczbę dni
-          <input
-            ref="shiftDaysInput"
-            v-model.number="shiftDays"
-            type="number"
-            min="1"
-            max="14"
-            step="1"
-            :disabled="busy"
-          >
-        </label>
-        <label>
           Zastępczy instruktor (opcjonalnie)
           <select
             v-model="replacementInstructor"
