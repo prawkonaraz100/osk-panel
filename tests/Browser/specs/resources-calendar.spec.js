@@ -3896,6 +3896,76 @@ test('office bulk resource reassignment previews location conflicts and requires
   expect(events.find(item => item.source_id === conflicted.source_id).location_id).toBe(fixture.location.id)
 })
 
+test('office bulk reschedule supports different per-lesson targets and blocks the whole batch on a conflict', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'bulk-reschedule-per-lesson-targets')
+  const first = await createLesson(page, fixture, 'Indywidualny termin pierwszy', '10:00')
+  const second = await createLesson(page, fixture, 'Indywidualny termin drugi', '12:00')
+  const blocker = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Blokada indywidualnego terminu',
+    starts_at: '2026-09-16T12:00:00Z',
+    ends_at: '2026-09-16T13:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+
+  await page.getByTestId('open-bulk-reschedule').click()
+  const panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  const firstCheck = panel.locator('.bulk-reschedule-row[data-lesson-id="' + first.source_id + '"] input[type="checkbox"]')
+  const secondCheck = panel.locator('.bulk-reschedule-row[data-lesson-id="' + second.source_id + '"] input[type="checkbox"]')
+  await firstCheck.check()
+  await secondCheck.check()
+  await panel.getByTestId('bulk-reschedule-target-' + first.source_id).fill('2026-09-16T09:00')
+  await panel.getByTestId('bulk-reschedule-target-' + second.source_id).fill('2026-09-16T14:00')
+
+  const bulkWrites = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons/bulk-reschedule') {
+      bulkWrites.push(request)
+    }
+  })
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  const firstPreview = panel.getByTestId('bulk-reschedule-preview-' + first.source_id)
+  const secondPreview = panel.getByTestId('bulk-reschedule-preview-' + second.source_id)
+  await expect(firstPreview).toContainText('Termin dostępny')
+  await expect(secondPreview).toContainText('Konflikt')
+  await expect(panel.getByTestId('bulk-reschedule-save')).toBeDisabled()
+  expect(bulkWrites).toEqual([])
+  expect(await getJson(page, '/api/v1/training-sessions/' + first.source_id)).toMatchObject({ version: 1, status: 'planned' })
+  expect(await getJson(page, '/api/v1/training-sessions/' + second.source_id)).toMatchObject({ version: 1, status: 'planned' })
+
+  await panel.getByTestId('bulk-reschedule-target-' + second.source_id).fill('2026-09-16T15:00')
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  await expect(firstPreview).toContainText('Termin dostępny')
+  await expect(secondPreview).toContainText('Termin dostępny')
+  await expect(panel.getByTestId('bulk-reschedule-save')).toBeEnabled()
+
+  let confirmation = ''
+  page.once('dialog', async dialog => {
+    confirmation = dialog.message()
+    await dialog.accept()
+  })
+  const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
+  await panel.getByTestId('bulk-reschedule-save').click()
+  const response = await pending
+  expect(response.status()).toBe(200)
+  expect(confirmation).toContain('Zapisać indywidualne terminy dla 2 jazd?')
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  const body = await response.json()
+  expect(body.count).toBe(2)
+  expect(body.updated.map(item => item.id)).toEqual([first.source_id, second.source_id])
+  expect(body.updated.map(item => item.starts_at)).toEqual([
+    '2026-09-16T07:00:00+00:00',
+    '2026-09-16T13:00:00+00:00',
+  ])
+  expect(body.updated.every(item => item.version === 2 && item.course_enrollment_id === fixture.courseId)).toBeTruthy()
+  expect(await getJson(page, '/api/v1/training-sessions/' + blocker.id)).toMatchObject({ version: 1, status: 'planned' })
+  expect(bulkWrites).toHaveLength(1)
+  expect(providerCalls).toEqual([])
+})
+
 test('office bulk reschedule shifts selected planned lessons by OSK-local days and preserves duration and course', async ({ page }) => {
   const fixture = await calendarFixture(page, 'bulk-driving-lesson-reschedule')
   const first = await createLesson(page, fixture, 'Jazda zbiorcza pierwsza', '10:00')
@@ -3906,6 +3976,9 @@ test('office bulk reschedule shifts selected planned lessons by OSK-local days a
   await panel.getByRole('checkbox').nth(0).check()
   await panel.getByRole('checkbox').nth(1).check()
   await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+  await panel.getByTestId('bulk-reschedule-apply-shift').click()
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  await expect(panel.locator('.bulk-reschedule-preview.is-available')).toHaveCount(2)
   let confirmation = ''
   page.once('dialog', async dialog => {
     confirmation = dialog.message()
@@ -3913,10 +3986,10 @@ test('office bulk reschedule shifts selected planned lessons by OSK-local days a
   })
 
   const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
-  await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+  await panel.getByTestId('bulk-reschedule-save').click()
   const response = await pending
   expect(response.status()).toBe(200)
-  expect(confirmation).toContain('Przesunąć 2 jazdy o 1 dni?')
+  expect(confirmation).toContain('Zapisać indywidualne terminy dla 2 jazd?')
   expect(response.request().headers()['idempotency-key']).toBeTruthy()
   const body = await response.json()
   expect(body.count).toBe(2)
@@ -3983,9 +4056,12 @@ test('office searches bulk reschedule lessons by OSK context and preserves hidde
   await expect(panel.locator(`.bulk-reschedule-row[data-lesson-id="${third.source_id}"] input[type="checkbox"]`)).not.toBeChecked()
 
   await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+  await panel.getByTestId('bulk-reschedule-apply-shift').click()
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  await expect(panel.locator('.bulk-reschedule-preview.is-available')).toHaveCount(2)
   page.once('dialog', dialog => dialog.accept())
   const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
-  await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+  await panel.getByTestId('bulk-reschedule-save').click()
   const response = await pending
   expect(response.status()).toBe(200)
   const body = await response.json()
@@ -6740,6 +6816,9 @@ test.describe('A17 bulk lesson rescheduling uses OSK wall time outside the organ
     await panel.getByRole('checkbox').nth(0).check()
     await panel.getByRole('checkbox').nth(1).check()
     await panel.getByLabel('Przesuń o liczbę dni').fill('1')
+  await panel.getByTestId('bulk-reschedule-apply-shift').click()
+  await panel.getByTestId('bulk-reschedule-preview-button').click()
+  await expect(panel.locator('.bulk-reschedule-preview.is-available')).toHaveCount(2)
 
     let confirmation = ''
     page.once('dialog', async dialog => {
@@ -6747,10 +6826,10 @@ test.describe('A17 bulk lesson rescheduling uses OSK wall time outside the organ
       await dialog.accept()
     })
     const pending = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-reschedule', 'POST')
-    await panel.getByRole('button', { name: 'Przesuń zaznaczone jazdy' }).click()
+    await panel.getByTestId('bulk-reschedule-save').click()
     const response = await pending
     expect(response.status()).toBe(200)
-    expect(confirmation).toContain('Przesunąć 2 jazdy o 1 dni?')
+    expect(confirmation).toContain('Zapisać indywidualne terminy dla 2 jazd?')
     expect(response.request().headers()['idempotency-key']).toBeTruthy()
 
     const body = await response.json()

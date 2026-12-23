@@ -1922,3 +1922,33 @@ daily_dispatch_bulk_assignment_preflight:
     conflict_or_failed_preview_blocks_the_entire_batch: true
     no_bulk_assign_request_when_any_selected_preview_conflicts: true
     existing_permissions_and_tenant_scope_only: true
+
+bulk_reschedule_per_lesson_targets:
+  entrypoint: existing_calendar_bulk_reschedule_panel
+  selection: 2_to_20_planned_practical_lessons_from_loaded_authorized_projection
+  target:
+    per_lesson_organization_local_start: editable_for_each_selected_lesson
+    elapsed_duration: preserve_each_original_duration
+    helper: common_day_shift_only_prefills_each_individual_target
+    timezone: active_organization_iana_timezone
+    ambiguous_or_nonexistent_local_minute: reject
+  resources:
+    optional_shared_replacement: [instructor, vehicle, location]
+    blank: preserve_each_lesson_current_resource
+  preflight:
+    endpoint: existing_per_session_reschedule_preflight
+    all_selected_items_must_be_available: true
+    checks: [student_instructor_vehicle_location_claims, instructor_absence, required_resource_documents]
+    pending_conflict_error_or_unavailable_preview: block_entire_batch
+    selection_target_resource_or_version_change: invalidate_preview
+    read_only_no_booking_or_claims: true
+  commit:
+    endpoint: existing_bulk_reschedule
+    explicit_confirmation: true
+    idempotency_key: required
+    atomicity: all_or_nothing
+    server_revalidates_all_versions_resources_and_claims: true
+  accessibility:
+    per_lesson_target: labelled_datetime_local_input
+    selection: native_keyboard_operable_checkbox
+    preview_status: announced_as_status

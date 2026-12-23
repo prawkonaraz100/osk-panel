@@ -1,6 +1,6 @@
 id: calendar_bulk_reschedule
 screen: CalendarWorkspace
-title: Wyszukiwanie i kontekst zbiorczego przeplanowania jazd
+title: Indywidualne terminy i podgląd konfliktów w zbiorczym przeplanowaniu jazd
 entry: Przycisk „Zbiorczo przeplanuj jazdy” w kalendarzu
 access:
   permission: training_sessions.edit
@@ -36,3 +36,27 @@ accessibility:
   counts: polite live status
   selection: native keyboard-operable checkboxes
 out_of_scope: [new endpoint, schema, permission, grant, auto-reschedule, auto-skip, notifications, payments, external providers, production deployment, demo deployment]
+
+per_lesson_target:
+  target: one explicit organization-local datetime-local value per selected lesson
+  default: current lesson start, editable only while selected
+  duration: preserve each lesson's elapsed duration in minutes
+  helper: optional common day shift fills targets but does not replace per-lesson editing
+  timezone: active_organization_iana_timezone
+  ambiguous_or_nonexistent_local_minute: reject_before_preflight
+  resources: optional shared replacement instructor/vehicle/location; blank preserves each lesson's current resource
+preflight:
+  endpoint: existing POST /api/v1/calendar/driving-lessons/{sessionId}/reschedule-preflight
+  one_request_per_selected_lesson: true
+  checks: [tenant_and_existing_scope, active_course, student_instructor_vehicle_location_claims, instructor_absence, required_resource_documents]
+  commit_allowed_only_when_every_selected_preview_is_available: true
+  pending_conflict_error_or_unavailable_preview: blocks_entire_batch
+  any_selection_target_resource_or_version_change: invalidates_all_previews
+  preview_side_effects: [no_booking, no_claims, no_write, no_notification]
+commit:
+  request: existing idempotent POST /api/v1/calendar/driving-lessons/bulk-reschedule
+  payload: one independently calculated starts_at/ends_at/resources/version per selected lesson
+  confirmation: explicit_operator_confirmation_after_all_previews_available
+  atomicity: all_selected_updates_succeed_or_all_roll_back
+  server_revalidation: required
+  stale_version_or_new_conflict: reject_entire_batch

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ApiError, api } from '../ResourcesCore/api'
 import { localMinute, zonedInstant } from './warsawTime'
 
@@ -20,6 +20,13 @@ type Staff = { id: string; first_name: string; last_name: string; archived_at: s
 type Vehicle = { id: string; registration_number: string; make: string; model: string; archived_at: string | null }
 type Location = { id: string; name: string; city_name: string; archived_at: string | null }
 type Student = { id: string; first_name: string; last_name: string }
+type ReschedulePreview = {
+  state: 'available' | 'conflict' | 'error'
+  available: boolean
+  conflicts: Array<{ resource: string; source_kind: string; starts_at: string; ends_at: string }>
+  document_checks: { blocked: boolean; blockers: Array<{ message: string }>; warnings: Array<{ message: string }> }
+  message?: string
+}
 
 const props = defineProps<{
   events: Lesson[]
@@ -43,6 +50,11 @@ const busy = ref(false)
 const error = ref('')
 const notice = ref('')
 const shiftDaysInput = ref<HTMLInputElement | null>(null)
+const targetStartsAt = ref<Record<string, string>>({})
+const previews = ref<Record<string, ReschedulePreview>>({})
+const previewBusy = ref(false)
+const previewSignature = ref('')
+let previewSequence = 0
 
 onMounted(() => {
   shiftDaysInput.value?.focus()
@@ -57,6 +69,20 @@ const filteredLessons = computed(() => {
   return lessons.value.filter((lesson) => searchableLessonText(lesson).includes(query))
 })
 const selectedLessons = computed(() => lessons.value.filter((lesson) => selectedIds.value.includes(lesson.source_id)))
+const selectionFingerprint = computed(() => JSON.stringify(selectedLessons.value.map((lesson) => ({
+  id: lesson.source_id,
+  version: lesson.version,
+  target: targetStartsAt.value[lesson.source_id] ?? localMinute(lesson.starts_at, props.organizationTimezone),
+  duration: new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime(),
+  instructor: replacementInstructor.value || lesson.instructor_id,
+  vehicle: replacementVehicle.value || lesson.vehicle_id,
+  location: replacementLocation.value || lesson.location_id,
+}))))
+
+watch(selectionFingerprint, () => {
+  previewSignature.value = ''
+  previews.value = {}
+})
 const activeInstructors = computed(() => props.instructors.filter((item) => item.archived_at === null))
 const activeVehicles = computed(() => props.vehicles.filter((item) => item.archived_at === null))
 const activeLocations = computed(() => props.locations.filter((item) => item.archived_at === null))
@@ -102,59 +128,174 @@ function searchableLessonText(lesson: Lesson): string {
   ].join(' '))
 }
 
+function targetFor(lesson: Lesson): string {
+  return targetStartsAt.value[lesson.source_id] ?? localMinute(lesson.starts_at, props.organizationTimezone)
+}
+
 function toggleSelection(id: string, checked: boolean): void {
   if (checked && !selectedIds.value.includes(id) && selectedIds.value.length < 20) {
+    const lesson = lessons.value.find((item) => item.source_id === id)
+    if (lesson) targetStartsAt.value = { ...targetStartsAt.value, [id]: localMinute(lesson.starts_at, props.organizationTimezone) }
     selectedIds.value = [...selectedIds.value, id]
   } else if (!checked) {
     selectedIds.value = selectedIds.value.filter((value) => value !== id)
+    const next = { ...targetStartsAt.value }
+    delete next[id]
+    targetStartsAt.value = next
   }
 }
 
+function updateTarget(id: string, value: string): void {
+  targetStartsAt.value = { ...targetStartsAt.value, [id]: value }
+  error.value = ''
+  notice.value = ''
+}
+
+function applyShiftToSelected(): void {
+  if (shiftDays.value < 1 || shiftDays.value > 14 || !Number.isInteger(shiftDays.value)) return
+  const next = { ...targetStartsAt.value }
+  for (const lesson of selectedLessons.value) next[lesson.source_id] = shiftedLocalMinute(lesson.starts_at, shiftDays.value)
+  targetStartsAt.value = next
+  error.value = ''
+  notice.value = 'Wypełniono indywidualne terminy. Możesz jeszcze skorygować każdy wiersz.'
+}
+
+function buildUpdates(): Array<{
+  training_session_id: string
+  version: number
+  starts_at: string
+  ends_at: string
+  instructor_id: string
+  vehicle_id: string | null
+  location_id: string | null
+}> {
+  return selectedLessons.value.map((lesson) => {
+    const startsAt = zonedInstant(targetFor(lesson), props.organizationTimezone)
+    if (!startsAt) throw new Error('Wybrana godzina nie istnieje lub występuje dwukrotnie w strefie czasowej szkoły. Wybierz jednoznaczny czas lokalny.')
+    const durationMs = new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime()
+    if (!Number.isFinite(durationMs) || durationMs <= 0) throw new Error('Nie można ustalić poprawnego czasu trwania jednej z zaznaczonych jazd.')
+    if (!lesson.instructor_id && !replacementInstructor.value) throw new Error('Każda zaznaczona jazda musi mieć przypisanego instruktora.')
+    return {
+      training_session_id: lesson.source_id,
+      version: lesson.version,
+      starts_at: startsAt,
+      ends_at: new Date(new Date(startsAt).getTime() + durationMs).toISOString(),
+      instructor_id: replacementInstructor.value || lesson.instructor_id as string,
+      vehicle_id: replacementVehicle.value || lesson.vehicle_id,
+      location_id: replacementLocation.value || lesson.location_id,
+    }
+  })
+}
+
+async function preview(): Promise<void> {
+  if (previewBusy.value || busy.value || selectedLessons.value.length < 2 || selectedLessons.value.length > 20) return
+  error.value = ''
+  notice.value = ''
+  previews.value = {}
+  previewSignature.value = ''
+  let updates: ReturnType<typeof buildUpdates>
+  try { updates = buildUpdates() } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : 'Nie można przygotować terminów.'
+    return
+  }
+  const signature = selectionFingerprint.value
+  const sequence = ++previewSequence
+  previewBusy.value = true
+  const results = await Promise.all(updates.map(async (update) => {
+    try {
+      const result = await api<{
+        available: boolean
+        conflicts: ReschedulePreview['conflicts']
+        document_checks: ReschedulePreview['document_checks']
+      }>('/api/v1/calendar/driving-lessons/' + update.training_session_id + '/reschedule-preflight', {
+        method: 'POST',
+        body: JSON.stringify({
+          starts_at: update.starts_at,
+          ends_at: update.ends_at,
+          instructor_id: update.instructor_id,
+          vehicle_id: update.vehicle_id,
+          location_id: update.location_id,
+        }),
+      })
+      return {
+        id: update.training_session_id,
+        preview: {
+          state: result.data.available ? 'available' as const : 'conflict' as const,
+          available: result.data.available,
+          conflicts: result.data.conflicts ?? [],
+          document_checks: result.data.document_checks ?? { blocked: false, blockers: [], warnings: [] },
+        },
+      }
+    } catch (caught) {
+      return {
+        id: update.training_session_id,
+        preview: {
+          state: 'error' as const,
+          available: false,
+          conflicts: [],
+          document_checks: { blocked: false, blockers: [], warnings: [] },
+          message: caught instanceof ApiError ? caught.message : 'Nie udało się sprawdzić dostępności tej jazdy.',
+        },
+      }
+    }
+  }))
+  if (sequence !== previewSequence || signature !== selectionFingerprint.value) {
+    previewBusy.value = false
+    return
+  }
+  previews.value = Object.fromEntries(results.map((item) => [item.id, item.preview]))
+  if (results.every((item) => item.preview.available)) {
+    previewSignature.value = signature
+    notice.value = 'Wszystkie ' + results.length + ' jazdy przeszły podgląd konfliktów. Zapis nadal ponownie sprawdzi cały pakiet.'
+  } else {
+    error.value = 'Co najmniej jedna jazda ma konflikt lub nie udało się sprawdzić dostępności. Cały zapis pozostaje zablokowany.'
+  }
+  previewBusy.value = false
+}
+
+function previewMessage(lesson: Lesson): string {
+  const item = previews.value[lesson.source_id]
+  if (!item) return ''
+  if (item.state === 'error') return item.message ?? 'Błąd podglądu.'
+  if (item.state === 'available') {
+    return item.document_checks.warnings.length
+      ? 'Termin dostępny · ostrzeżenia: ' + item.document_checks.warnings.map((warning) => warning.message).join('; ')
+      : 'Termin dostępny'
+  }
+  const conflicts = item.conflicts.map((conflict) => conflict.resource).filter(Boolean)
+  const blockers = item.document_checks.blockers.map((blocker) => blocker.message)
+  return ['Konflikt: ' + conflicts.join(', '), ...blockers].filter(Boolean).join(' · ') || 'Termin niedostępny.'
+}
+
 async function save(): Promise<void> {
-  if (busy.value || selectedLessons.value.length < 2 || selectedLessons.value.length > 20) return
-  const confirmation = `Przesunąć ${selectedLessons.value.length} jazdy o ${shiftDays.value} dni? Wszystkie pozycje zostaną sprawdzone i zapisane razem; przy konflikcie żadna nie zostanie zmieniona.`
+  if (busy.value || previewBusy.value || selectedLessons.value.length < 2 || selectedLessons.value.length > 20) return
+  if (previewSignature.value !== selectionFingerprint.value || selectedLessons.value.some((lesson) => previews.value[lesson.source_id]?.available !== true)) {
+    error.value = 'Najpierw sprawdź wszystkie zaznaczone terminy. Zmiana dowolnego pola unieważnia poprzedni podgląd.'
+    return
+  }
+  let updates: ReturnType<typeof buildUpdates>
+  try { updates = buildUpdates() } catch (caught) {
+    error.value = caught instanceof Error ? caught.message : 'Nie można przygotować terminów.'
+    return
+  }
+  const confirmation = 'Zapisać indywidualne terminy dla ' + updates.length + ' jazd? Każdy termin został sprawdzony; serwer ponownie zweryfikuje całą paczkę. Przy konflikcie żadna jazda nie zostanie zmieniona.'
   if (!window.confirm(confirmation)) return
   busy.value = true
   error.value = ''
   notice.value = ''
-
   try {
-    const updates = selectedLessons.value.map((lesson) => {
-      const startsAtLocal = shiftedLocalMinute(lesson.starts_at, shiftDays.value)
-      const endsAtLocal = shiftedLocalMinute(lesson.ends_at, shiftDays.value)
-      const startsAt = zonedInstant(startsAtLocal, props.organizationTimezone)
-      const endsAt = zonedInstant(endsAtLocal, props.organizationTimezone)
-      if (!startsAt || !endsAt) {
-        throw new Error('Przesunięcie trafia w nieistniejącą lub powtórzoną godzinę lokalną. Zmień liczbę dni albo przeplanuj tę jazdę osobno.')
-      }
-      const originalDuration = new Date(lesson.ends_at).getTime() - new Date(lesson.starts_at).getTime()
-      if (new Date(endsAt).getTime() - new Date(startsAt).getTime() !== originalDuration) {
-        throw new Error('Przesunięcie zmieniłoby rzeczywisty czas trwania jazdy na granicy zmiany czasu. Przeplanuj tę jazdę osobno.')
-      }
-      if (!lesson.instructor_id && !replacementInstructor.value) {
-        throw new Error('Każda zaznaczona jazda musi mieć przypisanego instruktora.')
-      }
-      return {
-        training_session_id: lesson.source_id,
-        version: lesson.version,
-        starts_at: startsAt,
-        ends_at: endsAt,
-        instructor_id: replacementInstructor.value || lesson.instructor_id as string,
-        vehicle_id: replacementVehicle.value || lesson.vehicle_id,
-        location_id: replacementLocation.value || lesson.location_id,
-      }
-    })
-
     const result = await api<{ count: number; updated: { id: string; starts_at: string; ends_at: string; version: number; course_enrollment_id: string }[] }>('/api/v1/calendar/driving-lessons/bulk-reschedule', {
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ updates }),
     })
-    notice.value = `Przesunięto ${result.data.count} jazdy. Wszystkie zmiany zapisano atomowo.`
+    notice.value = 'Przesunięto ' + result.data.count + ' jazdy. Wszystkie zmiany zapisano atomowo.'
     emit('saved', result.data.count)
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [409, 412, 428].includes(caught.status)) {
-      error.value = 'Grafik lub wersja jednej z jazd zmieniły się. Żadna jazda nie została przesunięta; odśwież kalendarz i spróbuj ponownie.'
+      error.value = 'Grafik lub wersja jednej z jazd zmieniły się. Żadna jazda nie została przesunięta; odśwież kalendarz i sprawdź ponownie.'
+      previewSignature.value = ''
+      previews.value = {}
     } else if (caught instanceof ApiError) {
       error.value = Object.values(caught.fields).flat()[0] ?? caught.message
     } else {
@@ -164,6 +305,7 @@ async function save(): Promise<void> {
     busy.value = false
   }
 }
+
 </script>
 
 <template>
@@ -193,14 +335,14 @@ async function save(): Promise<void> {
         <button
           class="button ghost"
           type="button"
-          :disabled="busy"
+          :disabled="busy || previewBusy"
           @click="emit('close')"
         >
           Zamknij
         </button>
       </header>
 
-      <div class="bulk-reschedule-controls">
+      <div class="bulk-reschedule-shift">
         <label>
           Przesuń o liczbę dni
           <input
@@ -210,14 +352,25 @@ async function save(): Promise<void> {
             min="1"
             max="14"
             step="1"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
         </label>
+        <button
+          class="button ghost"
+          type="button"
+          data-testid="bulk-reschedule-apply-shift"
+          :disabled="busy || previewBusy || selectedLessons.length < 2 || shiftDays < 1 || shiftDays > 14 || !Number.isInteger(shiftDays)"
+          @click="applyShiftToSelected"
+        >
+          Zastosuj do zaznaczonych
+        </button>
+      </div>
+      <div class="bulk-reschedule-controls">
         <label>
           Zastępczy instruktor (opcjonalnie)
           <select
             v-model="replacementInstructor"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
             <option value="">
               Bez zmian dla każdej jazdy
@@ -235,7 +388,7 @@ async function save(): Promise<void> {
           Zastępczy pojazd (opcjonalnie)
           <select
             v-model="replacementVehicle"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
             <option value="">
               Bez zmian dla każdej jazdy
@@ -253,7 +406,7 @@ async function save(): Promise<void> {
           Zastępcza lokalizacja (opcjonalnie)
           <select
             v-model="replacementLocation"
-            :disabled="busy"
+            :disabled="busy || previewBusy"
           >
             <option value="">
               Bez zmian dla każdej jazdy
@@ -270,9 +423,9 @@ async function save(): Promise<void> {
       </div>
 
       <p class="bulk-reschedule-help">
-        Zaznacz od 2 do 20 zaplanowanych jazd z aktualnie załadowanego okresu.
-        Możesz wskazać wspólny zasób zastępczy; puste pole zachowuje przydział
-        każdej jazdy.
+        Zaznacz od 2 do 20 zaplanowanych jazd. Każda może otrzymać inny termin;
+        czas trwania pozostaje niezmieniony. Wspólny zasób zastępczy jest opcjonalny.
+        Podgląd nie rezerwuje terminu, a zapis serwera ponownie sprawdza całą paczkę.
       </p>
       <label class="bulk-reschedule-search">
         Szukaj jazdy
@@ -281,7 +434,7 @@ async function save(): Promise<void> {
           type="search"
           aria-label="Szukaj jazdy po nazwie, dacie, kursancie lub zasobie"
           placeholder="Nazwa, data, kursant, instruktor, pojazd lub lokalizacja"
-          :disabled="busy"
+          :disabled="busy || previewBusy"
         >
       </label>
       <p
@@ -292,27 +445,48 @@ async function save(): Promise<void> {
         Widoczne: {{ filteredLessons.length }} z {{ lessons.length }} · Zaznaczone: {{ selectedLessons.length }}
       </p>
       <div class="bulk-reschedule-list">
-        <label
+        <article
           v-for="lesson in filteredLessons"
           :key="lesson.source_id"
           class="bulk-reschedule-row"
           :data-lesson-id="lesson.source_id"
         >
-          <input
-            type="checkbox"
-            :value="lesson.source_id"
-            :checked="selectedIds.includes(lesson.source_id)"
-            :disabled="busy || (selectedIds.length >= 20 && !selectedIds.includes(lesson.source_id))"
-            @change="toggleSelection(lesson.source_id, ($event.target as HTMLInputElement).checked)"
+          <label class="bulk-reschedule-select">
+            <input
+              type="checkbox"
+              :value="lesson.source_id"
+              :checked="selectedIds.includes(lesson.source_id)"
+              :disabled="busy || previewBusy || (selectedIds.length >= 20 && !selectedIds.includes(lesson.source_id))"
+              @change="toggleSelection(lesson.source_id, ($event.target as HTMLInputElement).checked)"
+            >
+            <span>
+              <strong>{{ lesson.name || 'Jazda praktyczna' }}</strong>
+              <small>
+                {{ localMinute(lesson.starts_at, organizationTimezone) }}–{{ localMinute(lesson.ends_at, organizationTimezone) }}
+                · {{ resourceLabel(lesson) }}
+              </small>
+            </span>
+          </label>
+          <label class="bulk-reschedule-target">
+            Nowy termin (czas szkoły)
+            <input
+              :data-testid="'bulk-reschedule-target-' + lesson.source_id"
+              type="datetime-local"
+              :value="targetFor(lesson)"
+              :disabled="busy || previewBusy || !selectedIds.includes(lesson.source_id)"
+              @input="updateTarget(lesson.source_id, ($event.target as HTMLInputElement).value)"
+            >
+          </label>
+          <p
+            v-if="previews[lesson.source_id]"
+            class="bulk-reschedule-preview"
+            :class="'is-' + previews[lesson.source_id].state"
+            :data-testid="'bulk-reschedule-preview-' + lesson.source_id"
+            role="status"
           >
-          <span>
-            <strong>{{ lesson.name || 'Jazda praktyczna' }}</strong>
-            <small>
-              {{ localMinute(lesson.starts_at, organizationTimezone) }}–{{ localMinute(lesson.ends_at, organizationTimezone) }}
-              · {{ resourceLabel(lesson) }}
-            </small>
-          </span>
-        </label>
+            {{ previewMessage(lesson) }}
+          </p>
+        </article>
         <p v-if="lessons.length === 0">
           W aktualnie załadowanym okresie nie ma zaplanowanych jazd.
         </p>
@@ -344,18 +518,28 @@ async function save(): Promise<void> {
         <button
           class="button ghost"
           type="button"
-          :disabled="busy"
+          :disabled="busy || previewBusy"
           @click="emit('close')"
         >
           Anuluj
         </button>
         <button
+          class="button ghost"
+          type="button"
+          data-testid="bulk-reschedule-preview-button"
+          :disabled="busy || previewBusy || selectedLessons.length < 2 || selectedLessons.length > 20"
+          @click="preview"
+        >
+          {{ previewBusy ? 'Sprawdzanie…' : 'Sprawdź konflikty i dostępność' }}
+        </button>
+        <button
           class="button primary"
           type="button"
-          :disabled="busy || selectedLessons.length < 2 || selectedLessons.length > 20 || shiftDays < 1 || shiftDays > 14 || !Number.isInteger(shiftDays)"
+          data-testid="bulk-reschedule-save"
+          :disabled="busy || previewBusy || selectedLessons.length < 2 || selectedLessons.length > 20 || previewSignature !== selectionFingerprint || selectedLessons.some(lesson => previews[lesson.source_id]?.available !== true)"
           @click="save"
         >
-          {{ busy ? 'Zapisywanie…' : 'Przesuń zaznaczone jazdy' }}
+          {{ busy ? 'Zapisywanie…' : 'Zapisz indywidualne terminy' }}
         </button>
       </footer>
     </div>
@@ -424,15 +608,25 @@ async function save(): Promise<void> {
   border: 1px solid #e5e7eb;
   border-radius: 10px;
 }
-.bulk-reschedule-row {
-  display: flex;
-  align-items: flex-start;
+ .bulk-reschedule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 280px);
+  align-items: center;
   gap: 10px;
   padding: 8px;
   border-bottom: 1px solid #f1f5f9;
 }
-.bulk-reschedule-row span { display: grid; gap: 3px; }
+.bulk-reschedule-select { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.bulk-reschedule-select span { display: grid; gap: 3px; }
 .bulk-reschedule-row small { color: #64748b; }
+.bulk-reschedule-target { display: grid; gap: 4px; font-size: .9rem; font-weight: 650; }
+.bulk-reschedule-target input { min-width: 0; min-height: 40px; padding: 7px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+.bulk-reschedule-preview { grid-column: 1 / -1; margin: 0; font-size: .88rem; }
+.bulk-reschedule-preview.is-available { color: #166534; }
+.bulk-reschedule-preview.is-conflict, .bulk-reschedule-preview.is-error { color: #b91c1c; }
+.bulk-reschedule-shift { display: flex; align-items: end; gap: 10px; margin: 12px 0; }
+.bulk-reschedule-shift label { display: grid; gap: 6px; font-weight: 650; }
+.bulk-reschedule-shift input { min-height: 40px; width: 120px; padding: 7px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
 .bulk-reschedule-error { color: #b91c1c !important; }
 .bulk-reschedule-notice { color: #166534 !important; }
 .bulk-reschedule-dialog footer { justify-content: flex-end; padding-top: 16px; }
