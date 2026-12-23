@@ -135,6 +135,41 @@ final class CalendarWaitlistOfferExpiryService
 
                 $left = $remaining - $ordinaryCount - $cancelledCount;
                 if ($left > 0) {
+                    $extraOffers = DB::table('calendar_cancelled_lesson_offers')
+                        ->where('organization_id', $organizationId)
+                        ->where('status', 'offered')->where('expires_at', '<=', $now)
+                        ->orderBy('expires_at')->orderBy('id')
+                        ->limit($left)->lockForUpdate()->get();
+                    foreach ($extraOffers as $offer) {
+                        $changed = DB::table('calendar_cancelled_lesson_offers')
+                            ->where('organization_id', $organizationId)->where('id', $offer->id)
+                            ->where('status', 'offered')->where('expires_at', '<=', $now)
+                            ->update([
+                                'status' => 'expired', 'responded_by_membership_id' => null,
+                                'responded_actor_kind' => 'system', 'responded_system_key' => self::SYSTEM_ACTOR,
+                                'responded_at' => $now, 'updated_at' => $now,
+                            ]);
+                        if ($changed !== 1) {
+                            continue;
+                        }
+                        DB::table('calendar_waitlist_events')->insert([
+                            'id' => (string) Str::uuid7(), 'organization_id' => $organizationId,
+                            'waitlist_entry_id' => $offer->waitlist_entry_id, 'actor_kind' => 'system',
+                            'actor_membership_id' => null, 'actor_system_key' => self::SYSTEM_ACTOR,
+                            'event_type' => 'lesson_offer_expired',
+                            'before_state' => json_encode((array) $offer, JSON_THROW_ON_ERROR),
+                            'after_state' => json_encode([
+                                'id' => $offer->id, 'status' => 'expired',
+                                'responded_at' => $now->toIso8601String(),
+                                'responded_actor_kind' => 'system', 'responded_system_key' => self::SYSTEM_ACTOR,
+                            ], JSON_THROW_ON_ERROR),
+                            'request_id' => 'scheduler:calendar-waitlist-expiry', 'occurred_at' => $now,
+                        ]);
+                        $cancelledCount++;
+                    }
+                }
+
+                if ($left > 0) {
                     $extraEntries = DB::table('calendar_waitlist_entries')
                         ->where('organization_id', $organizationId)
                         ->where('status', 'offered')->where('offer_expires_at', '<=', $now)
