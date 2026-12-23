@@ -397,3 +397,68 @@ test('learner withdraws a pending request and office rejects another with a requ
   await expect(learnerRejectedCard).toContainText('Odrzucony')
   await expect(learnerRejectedCard).toContainText('Brak możliwości obsługi w wybranym terminie.')
 })
+
+
+test('learner sees stale-slot feedback after a version conflict and can recover by keyboard on mobile', async ({ page }) => {
+  const owner = await registerOwner(page)
+  await page.goto('/ustawienia')
+  page.once('dialog', dialog => dialog.accept())
+  const enabled = responseFor(page, '/api/v1/organization/settings', 'PATCH')
+  await page.getByRole('button', { name: 'Włącz rezerwacje kursantów' }).click()
+  expect((await enabled).status()).toBe(200)
+
+  const fixture = createLearnerFixture(owner.email)
+  await page.goto('/login?return_url=%2Fmoje-jazdy')
+  await page.getByLabel('Login lub e-mail').fill(fixture.login)
+  await page.getByLabel('Hasło', { exact: true }).fill(fixture.password)
+  const login = responseFor(page, '/api/v1/auth/login', 'POST')
+  await page.getByRole('button', { name: 'Zaloguj się' }).click()
+  expect((await login).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Moje jazdy' })).toBeVisible()
+
+  await page.setViewportSize({ width: 320, height: 900 })
+  const overflow = await page.evaluate(() =>
+    Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth,
+  )
+  expect(overflow, 'Learner booking must reflow at 320 CSS pixels').toBeLessThanOrEqual(1)
+
+  const offer = page.getByTestId('learner-offer')
+  const submit = offer.getByRole('button', { name: 'Wyślij wniosek do OSK' })
+  await expect(submit).toBeEnabled()
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  for (let index = 0; index < 60; index++) {
+    await page.keyboard.press('Tab')
+    if (await submit.evaluate(element => document.activeElement === element)) break
+  }
+  await expect(submit).toBeFocused()
+  const focusIndicator = await submit.evaluate(element => {
+    const style = window.getComputedStyle(element)
+    return (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0)
+      || (style.boxShadow !== 'none' && style.boxShadow !== '')
+  })
+  expect(focusIndicator, 'The learner request action must expose visible keyboard focus').toBe(true)
+
+  const requestPath = '/api/v1/learner/courses/' + fixture.course_id + '/slots/' + fixture.slot_id + '/booking-requests'
+  await page.route('**' + requestPath, async route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'The published slot version is no longer current.' }),
+    })
+  })
+  page.once('dialog', dialog => dialog.accept())
+  const staleSubmission = responseFor(page, requestPath, 'POST')
+  await submit.press('Enter')
+  expect((await staleSubmission).status()).toBe(409)
+  await expect(page.getByRole('alert')).toContainText('Termin uległ zmianie. Odśwież dostępne terminy.')
+  await expect(page.getByTestId('learner-offer')).toHaveCount(1)
+
+  const refresh = page.getByRole('button', { name: 'Odśwież terminy' })
+  await expect(refresh).toBeEnabled()
+  await refresh.click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByTestId('learner-offer')).toHaveCount(1)
+})
