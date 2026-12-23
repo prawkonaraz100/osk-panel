@@ -26,7 +26,7 @@ Po #565 biuro może nadać 2–20 zaznaczonym jazdom różne terminy, ale wybór
 ## Testy akceptacyjne
 
 - Chromium: dwie jazdy otrzymują różne pary instruktora/pojazdu i lokalizację w jednej paczce; API zapisuje dokładnie indywidualne wartości.
-- Chromium: konflikt pojazdu w jednym wierszu blokuje cały zapis, nawet gdy druga jazda ma dostępny cel; wersje i zasoby obu jazd pozostają niezmienione.
+- Chromium: konflikt wyłącznie pojazdu w jednym wierszu (blokada używa tego samego pojazdu w tym samym czasie, ale innej lokalizacji) blokuje cały zapis; lokalizacja nie jest przypadkowym drugim konfliktem. Po zmianie pojazdu podgląd jest czysty, a indywidualne lokalizacje obu jazd pozostają różne.
 - Chromium: po poprawieniu konfliktowego zasobu cały podgląd jest wykonywany ponownie, jedna jawna operacja zapisuje wszystkie cele, a jazda blokująca pozostaje niezmieniona.
 - Istniejące testy indywidualnych terminów, DST, atomowości, idempotencji, tenant scope, claims, audytu i dostępności pozostają aktywne.
 - Pełne Implementation CI oraz API Contract Gate muszą zakończyć się SUCCESS na identycznym finalnym SHA przed squash-merge.
