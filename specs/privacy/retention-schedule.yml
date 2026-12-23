@@ -58,7 +58,8 @@ product_policy_classes:
   calendar_waitlist_contact:
     days_after_terminal_entry_and_no_active_student_relationship: 30
     anonymize_fields: [calendar_waitlist_entries.student_id, calendar_waitlist_entries.note, calendar_cancelled_lesson_offers.student_id, calendar_cancelled_lesson_offers.course_enrollment_id]
-    preserve_waitlist_lifecycle_and_audit: true
+    preserve_waitlist_lifecycle: true
+    audit_evidence_redaction_after_months: 36
     legal_hold_overrides: true
   calendar_waitlist_consent_evidence:
     months_after_event_at: 36
