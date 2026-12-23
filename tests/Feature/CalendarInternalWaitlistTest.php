@@ -888,6 +888,21 @@ final class CalendarInternalWaitlistTest extends TestCase
             'student_id' => $fixture['student']['id'],
             'note' => 'Kontakt do kursanta',
         ]))->assertCreated()->json();
+        $training = app(TrainingSessionService::class);
+        $lesson = $training->create($fixture['actor']['session_id'], $fixture['course']['id'], [
+            'session_type' => 'practical', 'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => null, 'location_id' => null,
+        ], (string) Str::uuid7());
+        $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolniony termin', (string) Str::uuid7(), true);
+        $cancelledOffer = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
+                'waitlist_entry_id' => $entry['id'],
+            ])->assertCreated()->json('offer');
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$cancelledOffer['id'].'/reject')
+            ->assertOk();
+
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])->update([
             'status' => 'cancelled', 'closed_at' => now()->subDays(30)->addSecond(),
         ]);
@@ -932,6 +947,10 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->assertDatabaseHas('calendar_waitlist_consent_evidence', [
             'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'signed_form',
             'evidence_reference' => $entry['consent_evidence_reference'], 'redacted_at' => null,
+        ]);
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', [
+            'id' => $cancelledOffer['id'], 'student_id' => null, 'course_enrollment_id' => null,
+            'status' => 'rejected',
         ]);
         $this->assertSame(1, DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
             ->where('event_type', 'contact_anonymized')->count());
