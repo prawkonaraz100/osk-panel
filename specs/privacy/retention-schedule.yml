@@ -65,6 +65,12 @@ product_policy_classes:
     redact_fields: [evidence_reference, text_version, captured_by_membership_id]
     preserve_redaction_timestamp: true
     legal_hold_overrides: true
+  calendar_waitlist_audit_evidence:
+    months_after_occurred_at: 36
+    redact_fields: [actor_membership_id, actor_system_key, before_state, after_state]
+    preserve_event_id_type_and_timestamp: true
+    physical_delete: forbidden
+    legal_hold_overrides: true
   auth_sessions:
     days_after_terminal_session_state: 90
   activity_notifications:
@@ -103,6 +109,7 @@ executor_boundary:
     - idempotency_records
     - calendar_waitlist_contact
     - calendar_waitlist_consent_evidence
+    - calendar_waitlist_audit_evidence
   ordinary_application_role_hard_delete: false
   current_gate_authorizes_automatic_hard_delete: false
   waitlist_retention_execution: explicit_privileged_command_only
