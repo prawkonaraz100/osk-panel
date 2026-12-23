@@ -17,6 +17,9 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * @phpstan-type Actor array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int}
+ */
 final class SalesCrmSegmentsService
 {
     private const MAX_BATCH = 50;
@@ -82,6 +85,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
+    /** @param array<string,mixed> $criteria */
     public function createDynamic(string $sessionId, string $name, array $criteria, string $requestId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -134,6 +138,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
+    /** @param list<string> $leadIds */
     public function createSnapshot(string $sessionId, string $sourceSegmentId, string $name, array $leadIds, string $requestId): array
     {
         [$actor, $source] = $this->segmentAccess($sessionId, $sourceSegmentId, 'manage');
@@ -328,6 +333,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
+    /** @param list<string> $leadIds @param array<string,mixed> $payload */
     public function preview(string $sessionId, string $segmentId, string $action, array $leadIds, array $payload, string $idempotencyKey): array
     {
         [$actor, $segment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
@@ -445,7 +451,7 @@ final class SalesCrmSegmentsService
         $payload = $this->normalizeActionPayload($sessionId, $organizationId, $action, $claims['payload']);
 
         return DB::transaction(function () use (
-            $sessionId, $segmentId, $actor, $organizationId, $leadIds, $versions,
+            $sessionId, $segmentId, $actor, $organizationId, $leadIds, $versions, $claims,
             $action, $payload, $idempotencyKey, $requestId, $confirmedCount,
         ): array {
             [$currentActor, $currentSegment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
@@ -545,7 +551,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
-    private function presentSegment(object $row): array
+    private function presentSegment(\stdClass $row): array
     {
         return [
             'id' => (string) $row->id,
@@ -561,7 +567,7 @@ final class SalesCrmSegmentsService
         ];
     }
 
-    /** @return array{0:array<string,mixed>,1:object} */
+    /** @return array{0:Actor,1:\stdClass} */
     private function segmentAccess(string $sessionId, string $segmentId, string $mode): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -609,6 +615,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
+    /** @param array<string,mixed> $criteria */
     private function normalizeCriteria(string $organizationId, array $criteria): array
     {
         $allowed = ['q', 'statuses', 'assigned_membership_id', 'overdue', 'source_code', 'created_from', 'created_to', 'requested_category_id', 'preferred_contact_channel'];
@@ -646,6 +653,7 @@ final class SalesCrmSegmentsService
         return array_filter($data, static fn ($value): bool => $value !== null && $value !== '' && $value !== []);
     }
 
+    /** @param array<string,mixed> $criteria */
     private function dynamicQuery(string $organizationId, array $criteria, string $timezone, CarbonImmutable $asOf): Builder
     {
         $query = DB::table('sales_leads')->where('organization_id', $organizationId)
@@ -688,7 +696,11 @@ final class SalesCrmSegmentsService
         return $query;
     }
 
-    /** @return list<array<string,mixed>> */
+    /**
+     * @param list<\stdClass> $rows
+     * @param array<string,int|null> $snapshotVersions
+     * @return list<array<string,mixed>>
+     */
     private function presentLeadSummaries(string $organizationId, array $rows, array $snapshotVersions): array
     {
         $ids = array_map(static fn ($row): string => (string) $row->id, $rows);
@@ -728,7 +740,7 @@ final class SalesCrmSegmentsService
         return $result;
     }
 
-    /** @return list<string> */
+    /** @param array<mixed> $leadIds @return list<string> */
     private function normalizeLeadIds(array $leadIds): array
     {
         if ($leadIds === [] || count($leadIds) > self::MAX_BATCH) {
@@ -747,8 +759,8 @@ final class SalesCrmSegmentsService
         return $unique;
     }
 
-    /** @return Collection<int,object> */
-    private function selectedSegmentLeads(string $organizationId, object $segment, array $leadIds): Collection
+    /** @param list<string> $leadIds @return Collection<int,\stdClass> */
+    private function selectedSegmentLeads(string $organizationId, \stdClass $segment, array $leadIds): Collection
     {
         if ($segment->segment_type === 'snapshot') {
             return DB::table('sales_crm_segment_members as sm')
@@ -796,7 +808,7 @@ final class SalesCrmSegmentsService
         $this->tenant->requireOrganizationPermission($sessionId, $organizationId, 'sales_leads.edit');
     }
 
-    /** @return array<string,mixed> */
+    /** @param array<string,mixed> $payload @return array<string,mixed> */
     private function normalizeActionPayload(string $sessionId, string $organizationId, string $action, array $payload): array
     {
         $rules = match ($action) {
@@ -865,7 +877,8 @@ final class SalesCrmSegmentsService
         return $input;
     }
 
-    private function actionBlockReason(string $organizationId, object $lead, string $action, array $payload): ?string
+    /** @param array<string,mixed> $payload */
+    private function actionBlockReason(string $organizationId, \stdClass $lead, string $action, array $payload): ?string
     {
         if ($lead->archived_at !== null || $lead->anonymized_at !== null) {
             return 'lead_archived_or_anonymized';
@@ -894,7 +907,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
-    private function previewItem(object $row, bool $eligible, ?string $reason): array
+    private function previewItem(\stdClass $row, bool $eligible, ?string $reason): array
     {
         return [
             'id' => (string) $row->id,
@@ -907,6 +920,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
+    /** @param Actor $actor */
     private function addTag(array $actor, string $leadId, string $label, string $requestId): array
     {
         $organizationId = $actor['organization_id'];
@@ -960,6 +974,7 @@ final class SalesCrmSegmentsService
     }
 
     /** @return array<string,mixed> */
+    /** @param Actor $actor */
     private function removeTag(array $actor, string $leadId, string $tagId, string $requestId): array
     {
         $organizationId = $actor['organization_id'];
