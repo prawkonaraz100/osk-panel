@@ -61,6 +61,12 @@ final class SalesCrmSegmentsService
                 'id' => (string) $row->id,
                 'owner_membership_id' => (string) $row->owner_membership_id,
                 'owner_label' => trim((string) $row->first_name.' '.(string) $row->last_name),
+                'can_manage' => (string) $row->owner_membership_id === (string) $membership['id']
+                    ? $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage')
+                    : $this->hasPermission($sessionId, $organizationId, 'sales_segments.manage_all'),
+                'can_execute' => (string) $row->owner_membership_id === (string) $membership['id']
+                    ? $this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute')
+                    : $this->hasPermission($sessionId, $organizationId, 'sales_segment_actions.execute_all'),
                 'name' => (string) $row->name,
                 'type' => (string) $row->segment_type,
                 'criteria' => $row->criteria === null ? null : json_decode((string) $row->criteria, true, 512, JSON_THROW_ON_ERROR),
