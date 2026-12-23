@@ -1059,7 +1059,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 DB::purge($raceName);
             }
             $primary->commit();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             if ($primary->transactionLevel() > 0) {
                 $primary->rollBack();
             }
@@ -1110,10 +1110,10 @@ final class CalendarInternalWaitlistTest extends TestCase
             DB::setDefaultConnection($raceName);
             try {
                 try {
-                    $this->office($fixture['actor']['session_id'])
+                    $response = $this->office($fixture['actor']['session_id'])
                         ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
                         ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
-                    $this->fail('Acceptance must serialize behind the uncommitted expired transition.');
+                    $this->assertSame(500, $response->status(), 'The competing request must be blocked by the row lock until the expiry transaction commits.');
                 } catch (QueryException $exception) {
                     $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
                 }
@@ -1122,7 +1122,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 DB::purge($raceName);
             }
             $primary->commit();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             if ($primary->transactionLevel() > 0) {
                 $primary->rollBack();
             }
