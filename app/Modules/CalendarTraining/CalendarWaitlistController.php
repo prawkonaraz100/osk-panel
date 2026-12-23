@@ -1202,8 +1202,8 @@ final class CalendarWaitlistController
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
         // Contact identifiers and free-text notes are not copied into the 36-month audit stream.
-        $before = array_diff_key($before, array_flip(['student_id', 'note']));
-        $after = array_diff_key($after, array_flip(['student_id', 'note']));
+        $before = array_diff_key($before, array_flip(['student_id', 'course_enrollment_id', 'note']));
+        $after = array_diff_key($after, array_flip(['student_id', 'course_enrollment_id', 'note']));
         DB::table('calendar_waitlist_events')->insert([
             'id' => (string) Str::uuid7(), 'organization_id' => $membership['organization_id'],
             'waitlist_entry_id' => $entryId, 'actor_membership_id' => $membership['id'],
