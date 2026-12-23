@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PrivateViews from '../ResourcesCore/PrivateViews.vue'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../ResourcesCore/api'
 import { salesCrmReadFailure, type SalesCrmReadFailure } from './salesCrmErrors'
 
@@ -9,6 +9,7 @@ type Item = {
   first_name: string
   last_name: string
   task_id: string | null
+  task_version: number | null
   title: string | null
   due_at: string | null
   overdue: boolean
@@ -24,13 +25,19 @@ type Result = {
   data: Item[]
   meta: { page: number; last_page: number; total: number; timezone: string; as_of: string }
 }
-const props = defineProps<{ members: { id: string; label: string }[]; busy: boolean; revision: number }>()
+const props = defineProps<{ members: { id: string; label: string }[]; busy: boolean; revision: number; canManageTasks: boolean }>()
 const emit = defineEmits<{ open: [lead: { id: string; first_name: string; last_name: string }] }>()
 const period = ref('all')
 const owner = ref('team')
 const date = ref('')
 const result = ref<Result | null>(null)
 const loading = ref(false)
+const selectedTaskIds = ref<string[]>([])
+const confirmBulkComplete = ref(false)
+const bulkBusy = ref(false)
+const bulkError = ref('')
+const bulkNotice = ref('')
+const selectedTasks = computed(() => (result.value?.data ?? []).filter(item => item.task_id !== null && selectedTaskIds.value.includes(item.task_id)))
 const error = ref<SalesCrmReadFailure | null>(null)
 let sequence = 0
 let failedPage = 1
@@ -46,6 +53,9 @@ function format(value: string, timeZone: string): string {
 async function load(page = 1): Promise<void> {
   const request = ++sequence
   error.value = null
+  selectedTaskIds.value = []
+  confirmBulkComplete.value = false
+  bulkError.value = ''
   failedPage = page
   result.value = null
   loading.value = false
@@ -68,6 +78,40 @@ async function load(page = 1): Promise<void> {
 watch([period, owner, date], () => { void load() })
 watch(() => props.revision, () => { void load(result.value?.meta.page ?? 1) })
 onMounted(() => { void load() })
+
+function toggleTask(taskId: string, checked: boolean): void {
+  if (checked) {
+    if (selectedTaskIds.value.length < 20 && !selectedTaskIds.value.includes(taskId)) selectedTaskIds.value = [...selectedTaskIds.value, taskId]
+  } else {
+    selectedTaskIds.value = selectedTaskIds.value.filter(id => id !== taskId)
+  }
+  confirmBulkComplete.value = false
+  bulkError.value = ''
+  bulkNotice.value = ''
+}
+
+async function completeSelectedTasks(): Promise<void> {
+  if (bulkBusy.value || selectedTasks.value.length < 2 || selectedTasks.value.length > 20) return
+  bulkBusy.value = true
+  bulkError.value = ''
+  bulkNotice.value = ''
+  try {
+    const response = await api<{ completed_count: number }>('/api/v1/sales/lead-tasks/bulk-complete', {
+      method: 'POST',
+      idempotent: true,
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      body: JSON.stringify({ tasks: selectedTasks.value.map(item => ({ id: item.task_id, expected_version: item.task_version })) }),
+    })
+    bulkNotice.value = 'Zakończono ' + response.data.completed_count + ' zadań. Kolejka została odświeżona.'
+    selectedTaskIds.value = []
+    confirmBulkComplete.value = false
+    await load(result.value?.meta.page ?? 1)
+  } catch (caught: unknown) {
+    bulkError.value = caught instanceof Error ? caught.message : 'Nie udało się zakończyć wybranych zadań. Odśwież kolejkę przed ponowieniem.'
+  } finally {
+    bulkBusy.value = false
+  }
+}
 
 function restoreView(value: { period: typeof period.value; owner: typeof owner.value; date: typeof date.value }) {
   const unchanged = period.value === value.period && owner.value === value.owner && date.value === value.date
@@ -187,6 +231,29 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
       <p aria-live="polite">
         Pozycje: {{ result.meta.total }} · stan na {{ format(result.meta.as_of, result.meta.timezone) }} · {{ result.meta.timezone }}
       </p>
+      <div v-if="canManageTasks && selectedTasks.length" class="bulk-task-review" aria-live="polite">
+        <strong>Wybrane zadania: {{ selectedTasks.length }} / 20</strong>
+        <ul>
+          <li v-for="task in selectedTasks" :key="task.task_id">
+            {{ task.first_name }} {{ task.last_name }} — {{ task.title }} — {{ task.due_at ? format(task.due_at, result.meta.timezone) : 'bez terminu' }}
+          </li>
+        </ul>
+        <p v-if="selectedTasks.length < 2">Wybierz co najmniej dwa zadania.</p>
+        <button type="button" class="button" :disabled="selectedTasks.length < 2 || bulkBusy" @click="confirmBulkComplete = true">
+          Przygotuj zakończenie
+        </button>
+        <div v-if="confirmBulkComplete" class="bulk-task-confirm">
+          <p>Potwierdź zakończenie dokładnie {{ selectedTasks.length }} wybranych zadań. Operacja jest atomowa — konflikt dowolnej pozycji odrzuci całość.</p>
+          <button type="button" class="button" :disabled="bulkBusy" @click="completeSelectedTasks">
+            {{ bulkBusy ? 'Zapisywanie…' : 'Potwierdź zakończenie' }}
+          </button>
+          <button type="button" class="button ghost" :disabled="bulkBusy" @click="confirmBulkComplete = false">
+            Wróć
+          </button>
+        </div>
+      </div>
+      <p v-if="bulkError" role="alert" class="notice error">{{ bulkError }}</p>
+      <p v-if="bulkNotice" role="status" aria-live="polite">{{ bulkNotice }}</p>
       <p v-if="!result.data.length">
         Brak kontaktów w tym zakresie.
       </p>
@@ -195,6 +262,10 @@ function restoreView(value: { period: typeof period.value; owner: typeof owner.v
           v-for="item in result.data"
           :key="item.task_id ?? item.lead_id"
         >
+          <label v-if="canManageTasks && item.task_id && item.task_version !== null" class="task-select">
+            <input type="checkbox" :checked="selectedTaskIds.includes(item.task_id)" :disabled="bulkBusy || (!selectedTaskIds.includes(item.task_id) && selectedTaskIds.length >= 20)" @change="toggleTask(item.task_id, ($event.target as HTMLInputElement).checked)">
+            Wybierz zadanie
+          </label>
           <div>
             <strong>{{ period === 'needs_schedule' ? 'Do zaplanowania' : (item.due_at ? format(item.due_at, result.meta.timezone) : 'Bez planu') }}</strong>
             <span v-if="item.overdue"> · Po terminie</span>
@@ -255,4 +326,8 @@ select, input { padding: .5rem; border: 1px solid #aebac8; border-radius: .4rem;
 ol { padding: 0; }
 li { padding: .75rem 0; border-top: 1px solid #dae2eb; justify-content: space-between; overflow-wrap: anywhere; }
 li > div { flex: 1 1 16rem; }
+.task-select { display: flex; align-items: center; gap: .4rem; }
+.bulk-task-review { margin: 1rem 0; padding: .75rem; border: 1px solid #aebac8; border-radius: .5rem; }
+.bulk-task-review ul { margin: .5rem 0; }
+.bulk-task-confirm { margin-top: .75rem; }
 </style>
