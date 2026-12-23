@@ -137,7 +137,7 @@ final class CalendarWaitlistRetentionService
                         ->whereNotNull('student_id')
                         ->update([
                             'student_id' => null, 'note' => null,
-                            'contact_anonymized_at' => now(), 'updated_at' => now(),
+                            'contact_anonymized_at' => DB::raw('clock_timestamp()'), 'updated_at' => now(),
                         ]);
                     if ($changed !== 1) {
                         throw new LogicException('Waitlist contact retention lost its locked candidate.');
@@ -174,7 +174,7 @@ final class CalendarWaitlistRetentionService
                         ->update([
                             'evidence_type' => 'redacted', 'evidence_reference' => null,
                             'text_version' => null, 'captured_by_membership_id' => null,
-                            'redacted_at' => now(), 'updated_at' => now(),
+                            'redacted_at' => DB::raw('clock_timestamp()'), 'updated_at' => now(),
                         ]);
                     if ($changed !== 1) {
                         throw new LogicException('Waitlist consent evidence retention lost its locked candidate.');
@@ -198,7 +198,7 @@ final class CalendarWaitlistRetentionService
                             'actor_kind' => 'redacted', 'actor_membership_id' => null, 'actor_system_key' => null,
                             'before_state' => json_encode(['redacted' => true], JSON_THROW_ON_ERROR),
                             'after_state' => json_encode(['redacted' => true], JSON_THROW_ON_ERROR),
-                            'redacted_at' => now(),
+                            'redacted_at' => DB::raw('clock_timestamp()'),
                         ]);
                     if ($changed !== 1) {
                         throw new LogicException('Waitlist audit evidence retention lost its locked candidate.');
