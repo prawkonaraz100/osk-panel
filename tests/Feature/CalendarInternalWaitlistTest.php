@@ -1287,7 +1287,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             }
             DB::setDefaultConnection($primaryName);
             $expiryConnection->commit();
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             if ($expiryConnection->transactionLevel() > 0) {
                 $expiryConnection->rollBack();
             }
