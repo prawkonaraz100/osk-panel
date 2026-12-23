@@ -36,7 +36,7 @@ allowed_data_classes:
     table: calendar_waitlist_entries
     eligibility:
       terminal_statuses: [accepted, rejected, fulfilled, cancelled, expired]
-      anchor: closed_at
+      anchor: greatest_of_closed_at_and_last_linked_course_relationship_end
       age_from_policy: 30_days
       all_linked_student_course_enrollments_terminal: true
       student_id_must_be_present: true
@@ -167,5 +167,6 @@ future_gates:
     trigger_bypass: forbidden
     requires_separate_reviewed_privileged_DB_procedure_or_equivalent: true
   legal_hold_aware_business_classes:
-    status: NOT_AUTHORIZED
-    requires_explicit_hold_model_and_domain_specific_minimization: true
+    status: PARTIALLY_AUTHORIZED_WAITLIST_ONLY
+    authorized_classes: [calendar_waitlist_contact, calendar_waitlist_consent_evidence, calendar_waitlist_audit_evidence]
+    all_other_business_classes_require_separate_hold_model_and_domain_specific_minimization: true
