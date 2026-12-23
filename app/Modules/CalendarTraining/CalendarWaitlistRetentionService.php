@@ -112,7 +112,13 @@ final class CalendarWaitlistRetentionService
                 return ['candidate_count' => $candidateCount, 'redacted_count' => 0, 'skipped_hold_count' => $skippedHoldCount, 'result' => 'partial_requires_review'];
             }
 
-            $rows = $query->orderBy('id')->lockForUpdate()->get();
+            $orderColumn = match ($dataClass) {
+                'calendar_waitlist_contact' => 'w.id',
+                'calendar_waitlist_consent_evidence' => 'ce.id',
+                'calendar_waitlist_audit_evidence' => 'e.id',
+                default => throw new InvalidArgumentException('Unsupported calendar waitlist retention class.'),
+            };
+            $rows = $query->orderBy($orderColumn)->lockForUpdate()->get();
             if ($rows->count() !== $candidateCount || $rows->count() > $maxRows) {
                 throw new LogicException('Waitlist retention candidate set changed after row locking.');
             }
