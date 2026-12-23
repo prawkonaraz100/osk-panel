@@ -31,3 +31,17 @@ Po #565 biuro może nadać 2–20 zaznaczonym jazdom różne terminy, ale wybór
 - Chromium: tygodniowa dyspozytornia przeciąga jazdę najpierw do neutralnej powierzchni dnia instruktora, a następnie dnia pojazdu; helper omija przyciski szybkiego tworzenia, fixture izoluje kursanta/instruktora/pojazd/lokalizację i potwierdza czas 10:00 Europe/Warsaw. Oba przesunięcia wymagają jawnych zapisów z kolejnymi wersjami ETag.
 - Istniejące testy indywidualnych terminów, DST, atomowości, idempotencji, tenant scope, claims, audytu i dostępności pozostają aktywne.
 - Pełne Implementation CI oraz API Contract Gate muszą zakończyć się SUCCESS na identycznym finalnym SHA przed squash-merge.
+
+
+## Domknięcie kontraktu i traceability — A31
+
+A31 formalizuje precedencję wspólnych wartości i indywidualnych zasobów wiersza:
+
+1. jawne „Zachowaj bieżący zasób” (__keep__) ma pierwszeństwo i zachowuje wartość jazdy sprzed operacji;
+2. indywidualny identyfikator zasobu nadpisuje wspólny wybór;
+3. pusty wybór wiersza dziedziczy wspólny wybór;
+4. jeśli nie wybrano wartości wspólnej, zasób pozostaje bez zmian.
+
+Zmiana dowolnej wartości wspólnej lub indywidualnej unieważnia wszystkie podglądy. Każdy podgląd otrzymuje pełną, już rozstrzygniętą kombinację czasu i zasobów konkretnej jazdy. Zapis nadal jest jednym jawnym, idempotentnym i atomowym poleceniem; backend ponownie waliduje całą paczkę.
+
+Test Chromium rozszerzony w A31 łączy wspólne domyślne zasoby, indywidualne nadpisania i jawne zachowanie bieżących zasobów. Weryfikuje konflikt wynikający wyłącznie ze wspólnego pojazdu, blokadę całej paczki, ponowny podgląd po korekcie i dokładne wartości końcowe dla każdej jazdy. Bez zmian endpointów, schematu, migracji, uprawnień, grantów lub ról.
