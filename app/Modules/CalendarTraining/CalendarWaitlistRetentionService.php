@@ -2,6 +2,7 @@
 
 namespace App\Modules\CalendarTraining;
 
+use Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -177,7 +178,7 @@ final class CalendarWaitlistRetentionService
         }, 1);
     }
 
-    private function candidateQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\Database\Query\Builder
+    private function candidateQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Builder
     {
         if ($dataClass === 'calendar_waitlist_contact') {
             $query = DB::table('calendar_waitlist_entries as w')
@@ -215,7 +216,7 @@ final class CalendarWaitlistRetentionService
         throw new InvalidArgumentException('Unsupported calendar waitlist retention class.');
     }
 
-    private function heldQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Illuminate\Database\Query\Builder
+    private function heldQuery(string $dataClass, mixed $cutoff, ?string $organizationId): Builder
     {
         if ($dataClass === 'calendar_waitlist_contact') {
             $query = DB::table('calendar_waitlist_entries as w')
