@@ -1106,6 +1106,58 @@ function weeklyDispatchPairIsFreeAt(date: Date, instructorId: string, vehicleId:
   return !overlaps(instructorItems) && !overlaps(vehicleItems)
 }
 
+function mobileInstructorSuggestion(date: Date, instructorId: string): { startTime: string; vehicleId: string } | null {
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+    for (const vehicle of mobileVehicleOptions.value) {
+      if (weeklyDispatchPairIsFreeAt(date, instructorId, vehicle.id, startTime)) return { startTime, vehicleId: vehicle.id }
+    }
+  }
+  return null
+}
+
+function mobileVehicleSuggestion(date: Date, vehicleId: string): { startTime: string; instructorId: string } | null {
+  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
+    const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
+    for (const instructor of mobileInstructorOptions.value) {
+      if (weeklyDispatchPairIsFreeAt(date, instructor.id, vehicleId, startTime)) return { startTime, instructorId: instructor.id }
+    }
+  }
+  return null
+}
+
+function openMobileInstructorLesson(date: Date, instructorId: string): void {
+  const suggestion = mobileInstructorSuggestion(date, instructorId)
+  if (!suggestion) return
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: suggestion.startTime,
+    instructor_id: instructorId,
+    vehicle_id: suggestion.vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
+function openMobileVehicleLesson(date: Date, vehicleId: string): void {
+  const suggestion = mobileVehicleSuggestion(date, vehicleId)
+  if (!suggestion) return
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKey(date),
+    start_time: suggestion.startTime,
+    instructor_id: suggestion.instructorId,
+    vehicle_id: vehicleId,
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  drawerOpen.value = true
+}
+
 function weeklyDispatchInstructorSuggestion(date: Date, instructorId: string): { startTime: string; vehicleId: string } | null {
   for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
     const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
@@ -4664,13 +4716,13 @@ function handleError(caught: unknown): void {
               type="button"
               class="quick-lesson mobile-day-quick-create"
               data-testid="mobile-vehicle-quick-create"
-              :disabled="!mobileVehicleId || !vehicleStartTime(cursor, mobileVehicleId)"
+              :disabled="!mobileVehicleId || !mobileVehicleSuggestion(cursor, mobileVehicleId)"
               :aria-label="'Dodaj jazdę pojazdem na ' + mobileInstructorDayLabel"
-              @click="mobileVehicleId && openVehicleLesson(cursor, mobileVehicleId)"
+              @click="mobileVehicleId && openMobileVehicleLesson(cursor, mobileVehicleId)"
             >
-              {{ mobileVehicleId && vehicleStartTime(cursor, mobileVehicleId)
-                ? '＋ Dodaj jazdę ' + vehicleStartTime(cursor, mobileVehicleId)
-                : 'Brak wolnego okna' }}
+              {{ mobileVehicleId && mobileVehicleSuggestion(cursor, mobileVehicleId)
+                ? '＋ Dodaj jazdę ' + (mobileVehicleSuggestion(cursor, mobileVehicleId)?.startTime ?? '')
+                : 'Brak wspólnego wolnego terminu' }}
             </button>
             <div
               v-if="mobileVehicleId && mobileVehicleAvailabilitySlots.length"
@@ -5087,13 +5139,13 @@ function handleError(caught: unknown): void {
               type="button"
               class="quick-lesson mobile-day-quick-create"
               data-testid="mobile-instructor-quick-create"
-              :disabled="!mobileInstructorId || !instructorStartTime(cursor, mobileInstructorId)"
+              :disabled="!mobileInstructorId || !mobileInstructorSuggestion(cursor, mobileInstructorId)"
               :aria-label="'Dodaj jazdę instruktorowi na ' + mobileInstructorDayLabel"
-              @click="mobileInstructorId && openInstructorLesson(cursor, mobileInstructorId)"
+              @click="mobileInstructorId && openMobileInstructorLesson(cursor, mobileInstructorId)"
             >
-              {{ mobileInstructorId && instructorStartTime(cursor, mobileInstructorId)
-                ? '＋ Dodaj jazdę ' + instructorStartTime(cursor, mobileInstructorId)
-                : 'Brak wolnego okna' }}
+              {{ mobileInstructorId && mobileInstructorSuggestion(cursor, mobileInstructorId)
+                ? '＋ Dodaj jazdę ' + (mobileInstructorSuggestion(cursor, mobileInstructorId)?.startTime ?? '')
+                : 'Brak wspólnego wolnego terminu' }}
             </button>
             <InstructorAvailabilityOverlay
               v-if="mobileInstructorViewport && mobileInstructorId"

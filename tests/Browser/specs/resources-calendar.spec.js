@@ -8196,3 +8196,69 @@ test('weekly dispatch bulk assignment keeps the whole batch blocked when one les
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + second.id)).toMatchObject({ version: 1, vehicle_id: null })
   expect(providerCalls).toEqual([])
 })
+
+
+test('mobile day quick-create pairs the selected resource with a free counterpart resource', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'mobile-day-paired-quick-create', true, '2026-09-15T08:00:00+02:00')
+  const otherInstructor = await createInstructor(page, fixture.location, 'mobile-paired-other-instructor')
+  const otherStudent = await createStudentCourse(page, otherInstructor, 'Mobilny')
+
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Instruktor zajęty o ósmej',
+    starts_at: '2026-09-15T06:00:00Z',
+    ends_at: '2026-09-15T07:00:00Z',
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+  await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: otherStudent.courseId,
+    name: 'Pojazd zajęty o dziewiątej',
+    starts_at: '2026-09-15T07:00:00Z',
+    ends_at: '2026-09-15T08:00:00Z',
+    instructor_id: otherInstructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons') writes.push(request)
+  })
+
+  await page.goto('/kalendarz?view=instructors')
+  const instructorAgenda = page.getByTestId('instructor-mobile-day')
+  await expect(instructorAgenda).toBeVisible()
+  await instructorAgenda.getByLabel('Instruktor dnia').selectOption(fixture.instructor.id)
+  const instructorQuickCreate = instructorAgenda.getByTestId('mobile-instructor-quick-create')
+  await expect(instructorQuickCreate).toContainText('10:00')
+  await instructorQuickCreate.click()
+  let dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await page.goto('/kalendarz?view=vehicles')
+  const vehicleAgenda = page.getByTestId('vehicle-mobile-day')
+  await expect(vehicleAgenda).toBeVisible()
+  await vehicleAgenda.getByLabel('Pojazd dnia').selectOption(fixture.vehicle.id)
+  const vehicleQuickCreate = vehicleAgenda.getByTestId('mobile-vehicle-quick-create')
+  await expect(vehicleQuickCreate).toContainText('10:00')
+  await vehicleQuickCreate.click()
+  dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  expect(writes).toEqual([])
+  expect(providerCalls).toEqual([])
+})

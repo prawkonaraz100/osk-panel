@@ -1130,3 +1130,13 @@ changed_scope:
     authority: suggestion is not a reservation or conflict guarantee; operator may change values; existing server validation and explicit save remain authoritative
     acceptance_test: Chromium verifies earliest common slot when instructor and vehicle are occupied at different intervals, both lane directions prefill the pair, cancelling creates no write, and no outbound provider calls occur
     status: IMPLEMENTED
+
+  - evidence: docs/561-calendar-mobile-paired-resource-quick-create.md + specs/screens/calendar.yml#mobile_day_paired_resource_quick_create + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: mobile instructor and vehicle day quick-create actions suggest the earliest 60-minute interval where the selected resource and a visible active counterpart resource are both free, and open the existing lesson form with both resources prefilled
+    domain_data: existing organization-timezone calendar projection, selected mobile day resource and visible active counterpart resource options; no new persistence
+    api_use_case: existing calendar event projection and existing explicit driving-lesson create flow only
+    permission: existing calendar.view and training_sessions.create with unchanged tenant/resource authorization; no new grant
+    ui: instructor agenda chooses a visible active vehicle; vehicle agenda chooses a visible active instructor; both resource IDs and the OSK-local slot are prefilled; no-common-slot action is disabled with explanatory text
+    authority: suggestion is not a reservation or conflict guarantee; operator may change values; existing server validation and explicit save remain authoritative
+    acceptance_test: Chromium verifies earliest common slot when instructor and vehicle are occupied at different intervals, both mobile agenda directions prefill the pair, cancelling creates no write, and no outbound provider calls occur
+    status: IMPLEMENTED
