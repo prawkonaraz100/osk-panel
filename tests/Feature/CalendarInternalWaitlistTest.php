@@ -535,7 +535,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         DB::table('calendar_waitlist_entries')->where('id', $entry['id'])
             ->update(['offer_expires_at' => now()->subSecond()]);
 
-        $expiry = app(\\App\\Modules\\CalendarTraining\\CalendarWaitlistOfferExpiryService::class);
+        $expiry = app(\App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService::class);
         $first = $expiry->expire(100);
         $second = $expiry->expire(100);
 
@@ -575,7 +575,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         DB::table('calendar_cancelled_lesson_offers')->where('id', $offer['id'])
             ->update(['expires_at' => now()->subSecond()]);
 
-        $result = app(\\App\\Modules\\CalendarTraining\\CalendarWaitlistOfferExpiryService::class)->expire(100);
+        $result = app(\App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService::class)->expire(100);
 
         $this->assertSame(1, $result['cancelled_lesson_expired']);
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', [
