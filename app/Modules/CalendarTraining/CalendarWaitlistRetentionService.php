@@ -100,6 +100,7 @@ final class CalendarWaitlistRetentionService
             if (! in_array($lock?->acquired, [true, 1, '1', 't', 'true'], true)) {
                 throw new LogicException('Another calendar waitlist retention executor holds the PostgreSQL advisory lock.');
             }
+            DB::statement("SET LOCAL app.retention_executor = 'on'");
 
             $query = $this->candidateQuery($dataClass, $cutoff, $organizationId);
             $candidateCount = (clone $query)->count();
