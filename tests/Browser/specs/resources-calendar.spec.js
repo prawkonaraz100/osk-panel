@@ -342,8 +342,13 @@ async function dragLessonToTarget(source, targetDay) {
     return window.__oskDragLifecycle
   })
   console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
-  expect(lifecycle.map(event => event.type)).toContain('dragstart')
-  expect(lifecycle.map(event => event.type)).toContain('drop')
+  const eventTypes = lifecycle.map(event => event.type)
+  let previousIndex = -1
+  for (const requiredType of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+    const currentIndex = eventTypes.findIndex((type, index) => index > previousIndex && type === requiredType)
+    expect(currentIndex, 'native Chromium drag lifecycle must include ordered '+requiredType).toBeGreaterThan(previousIndex)
+    previousIndex = currentIndex
+  }
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
