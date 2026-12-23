@@ -4335,6 +4335,71 @@ test('daily dispatch unassigned queue filters supported missing vehicle state an
   expect(mutations).toEqual([])
 })
 
+test('daily dispatch bulk assignment preflights and atomically assigns only the selected OSK-local day', async ({ page }) => {
+  const providerCalls = watchProviderCalls(page)
+  const fixture = await calendarFixture(page, 'daily-dispatch-bulk-assignment')
+  const first = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna jazda bez pojazdu A',
+    starts_at: '2026-09-15T08:00:00Z',
+    ends_at: '2026-09-15T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Dzienna jazda bez pojazdu B',
+    starts_at: '2026-09-15T10:00:00Z',
+    ends_at: '2026-09-15T11:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  const outsideDay = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda spoza dnia dyspozytorni',
+    starts_at: '2026-09-16T08:00:00Z',
+    ends_at: '2026-09-16T09:00:00Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+
+  const loaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz?view=dispatch')
+  expect((await loaded).status()).toBe(200)
+  const board = page.getByTestId('calendar-dispatch-board')
+  await board.getByTestId('dispatch-open-bulk-assignment').click()
+  const bulk = board.getByTestId('dispatch-bulk-assignment')
+  const firstCard = bulk.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + first.id + '"]')
+  const secondCard = bulk.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + second.id + '"]')
+  await expect(firstCard).toHaveCount(1)
+  await expect(secondCard).toHaveCount(1)
+  await expect(bulk.getByTestId('unassigned-lesson-card')).toHaveCount(2)
+  await expect(bulk.locator('[data-lesson-id="' + outsideDay.id + '"]')).toHaveCount(0)
+
+  await firstCard.getByRole('checkbox').check()
+  await secondCard.getByRole('checkbox').check()
+  await firstCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await secondCard.getByLabel('Przydziel pojazd').selectOption(fixture.vehicle.id)
+  await expect(firstCard.locator('[data-preview-state="available"]')).toBeVisible()
+  await expect(secondCard.locator('[data-preview-state="available"]')).toBeVisible()
+  await expect(bulk.getByRole('button', { name: 'Zapisz przydziały (2/20)' })).toBeEnabled()
+
+  page.on('dialog', dialog => dialog.accept())
+  const assignment = responseFor(page, '/api/v1/calendar/driving-lessons/bulk-assign', 'POST')
+  await bulk.getByRole('button', { name: 'Zapisz przydziały (2/20)' }).click()
+  const response = await assignment
+  expect(response.status()).toBe(200)
+  expect(response.request().headers()['idempotency-key']).toBeTruthy()
+  expect(await response.json()).toMatchObject({ count: 2 })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + first.id))
+    .toMatchObject({ version: 2, vehicle_id: fixture.vehicle.id })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + second.id))
+    .toMatchObject({ version: 2, vehicle_id: fixture.vehicle.id })
+  expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + outsideDay.id))
+    .toMatchObject({ version: 1, vehicle_id: null })
+  expect(providerCalls).toEqual([])
+})
+
 test('calendar unassigned lesson queue exposes missing vehicle and saves assignment only after explicit confirmation', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'unassigned-lesson-queue')
