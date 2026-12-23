@@ -1,0 +1,13 @@
+module: SalesCrm
+core_traceability_modules:
+  - sales_crm
+changed_scope:
+  - evidence: docs/a30-sales-crm-bulk-follow-up-acceptance.md + docs/394-sales-crm-bulk-follow-up-task-planning.md + resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + app/Modules/SalesCrm/SalesLeadService.php + specs/security/permissions.yml + tests/Feature/SalesCrmLeadsApiCoreTest.php + tests/Browser/specs/sales-crm.spec.js
+    requirement: authorized office operators can create the same manual follow-up task for up to 50 explicitly selected leads on the currently loaded page; each lead receives an independent idempotent command, and a lead concurrently moved to an ineligible lifecycle state is rejected without preventing eligible records from succeeding
+    domain_data: existing tenant-scoped sales_leads and sales_lead_tasks with existing audit_logs, domain_events, outbox_messages and idempotency_records; no new persistence
+    api_use_case: existing POST /api/v1/sales/leads/{leadId}/tasks per lead and GET /api/v1/sales/leads/{leadId}/tasks for verification; no new API operation
+    permission: existing sales_lead_tasks.view + sales_lead_tasks.manage, organization scope, both default-deny and rechecked for every command; no new permission, role, role-template grant or automatic grant; sales_leads.assign is not required
+    ui: SalesCrmWorkspace uses current-page selection, exact operator confirmation, task title, OSK-local due time and one active assignee; reports successful count and failed lead names; selection clears after completion; no automatic retry
+    safety: only leads in new/contacted/qualified/offer_sent can receive a task; backend remains authoritative for current status, tenant and active assignee; no owner/status/conversion changes, no bulk messaging, reminders, SMS/email/push, paid providers, payments, production/demo activation or PKK/PWPW changes
+    acceptance_test: PostgreSQL/API existing tests verify default-deny, current grants/scopes, tenant isolation, active membership, idempotency and atomic audit/outbox/lifecycle for each task command; Chromium existing positive flow verifies per-lead unique keys and untouched unselected lead; A30 Chromium race test changes one selected lead to lost before submission and verifies exactly two 201 successes, one 422 rejection, no retry and no task for the closed lead
+    status: IMPLEMENTED
