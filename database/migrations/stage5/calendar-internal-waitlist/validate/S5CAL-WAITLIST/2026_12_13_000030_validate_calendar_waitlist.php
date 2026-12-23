@@ -81,6 +81,7 @@ return new class extends Migration
                  OR (t.relname = 'calendar_waitlist_events' AND tr.tgname IN ('calendar_waitlist_events_immutable', 'calendar_waitlist_events_tenant_guard'))
                  OR (t.relname = 'calendar_waitlist_settings' AND tr.tgname = 'calendar_waitlist_settings_tenant_guard')
                  OR (t.relname = 'calendar_waitlist_consent_evidence' AND tr.tgname = 'calendar_waitlist_consent_evidence_tenant_guard')
+                 OR (t.relname = 'calendar_waitlist_consent_evidence' AND tr.tgname = 'calendar_waitlist_consent_evidence_redaction_guard')
                )",
         );
         $names = array_map(static fn (object $row): string => (string) $row->tgname, $triggers);
@@ -92,6 +93,7 @@ return new class extends Migration
             'calendar_waitlist_events_tenant_guard',
             'calendar_waitlist_settings_tenant_guard',
             'calendar_waitlist_consent_evidence_tenant_guard',
+            'calendar_waitlist_consent_evidence_redaction_guard',
         ]) {
             throw new LogicException('Calendar waitlist tenant isolation and immutable audit triggers are not installed and enabled in the active schema.');
         }
