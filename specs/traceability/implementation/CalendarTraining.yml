@@ -1090,3 +1090,13 @@ changed_scope:
     authority: existing server preflight, explicit confirmation, If-Match, Idempotency-Key, atomicity, resource claims and audit remain authoritative; out-of-scope lessons cannot be added
     acceptance_test: resources-calendar.spec.js verifies mirrored checkbox state, de-duplicated selected count, exact two-item scope in all three panels, exclusion of a third lesson, no mutation on open and disabled actions after clearing selection
     status: IMPLEMENTED
+
+  - evidence: docs/557-calendar-weekly-dispatch-bulk-completion.md + specs/screens/calendar.yml#weekly_dispatch_selected_bulk_completion + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can explicitly record attendance and atomically complete 2–20 selected planned practical lessons directly from weekly dispatch without changing to the daily view
+    domain_data: existing weekly dispatch selected formal lesson projection and source_id; per-lesson attendance is transient operator input only
+    api_use_case: existing POST /api/v1/calendar/driving-lessons/bulk-complete with existing versioned updates and idempotency handling
+    permission: existing training_sessions.edit and existing tenant/resource authorization; no new grants
+    ui: weekly mirrored instructor/vehicle selection feeds per-lesson attendance controls and review/confirmation; only selected IDs are submitted; clearing selection clears attendance and confirmation
+    authority: existing server-side version checks, atomicity, audit, resource claim release and attendance-based training-hour credit remain authoritative
+    acceptance_test: resources-calendar.spec.js selects two weekly lessons, marks one present and one absent, verifies the third remains planned, confirms only two are completed, verifies only present attendance credits training time and asserts no PKK/PWPW calls
+    status: IMPLEMENTED

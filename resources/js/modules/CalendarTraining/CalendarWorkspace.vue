@@ -284,6 +284,7 @@ function onBulkAssignmentSaved(count: number): void {
 
 function clearBulkCompletionSelection(): void {
   bulkCompletionSelection.value = []
+  weeklyDispatchBulkSelection.value = []
   bulkCompletionAttendance.value = {}
   bulkCompletionConfirmOpen.value = false
 }
@@ -837,8 +838,15 @@ const dispatchLessons = computed(() => dayEvents.value
 const dispatchPlannedLessons = computed(() => dispatchLessons.value
   .filter((item) => item.status === 'planned'))
 
-const selectedBulkCompletionLessons = computed(() => dispatchPlannedLessons.value
-  .filter(item => bulkCompletionSelection.value.includes(item.source_id)))
+const selectedBulkCompletionLessons = computed(() => {
+  const selectedIds = view.value === 'weekly-dispatch'
+    ? weeklyDispatchBulkSelection.value
+    : bulkCompletionSelection.value
+  const candidates = view.value === 'weekly-dispatch'
+    ? weeklyDispatchSelectedLessons.value
+    : dispatchPlannedLessons.value
+  return candidates.filter(item => selectedIds.includes(item.source_id))
+})
 const canConfirmBulkCompletion = computed(() => selectedBulkCompletionLessons.value.length >= 2
   && selectedBulkCompletionLessons.value.length <= 20
   && selectedBulkCompletionLessons.value.every(item => bulkCompletionAttendance.value[item.source_id] === 'present'
@@ -3935,10 +3943,82 @@ function handleError(caught: unknown): void {
                 class="dispatch-edit"
                 data-testid="weekly-dispatch-bulk-clear"
                 :disabled="weeklyDispatchBulkSelection.length === 0"
-                @click="weeklyDispatchBulkSelection = []"
+                @click="clearBulkCompletionSelection"
               >
                 Wyczyść wybór
               </button>
+            </div>
+          </section>
+          <section
+            v-if="weeklyDispatchSelectedLessons.length > 0"
+            class="dispatch-bulk-completion"
+            data-testid="weekly-dispatch-bulk-completion"
+            aria-labelledby="weekly-dispatch-bulk-completion-heading"
+          >
+            <header>
+              <h3 id="weekly-dispatch-bulk-completion-heading">
+                Rozlicz obecność i zakończ wybrane jazdy
+              </h3>
+              <span>{{ weeklyDispatchSelectedLessons.length }} wybranych jazd</span>
+            </header>
+            <p>Wskaż obecność lub nieobecność kursanta dla każdej zaznaczonej jazdy. Tylko obecność nalicza godziny szkolenia. Zakończenie obejmie wyłącznie zaznaczone jazdy tygodnia.</p>
+            <div class="dispatch-bulk-completion-list">
+              <div
+                v-for="item in weeklyDispatchSelectedLessons"
+                :key="'weekly-bulk-complete-' + item.source_id"
+                class="dispatch-bulk-completion-row"
+                :data-lesson-id="item.source_id"
+              >
+                <span>{{ eventMeta(item) }} · {{ eventLabel(item) }} <small>{{ eventDetails(item) }}</small></span>
+                <label>
+                  Obecność
+                  <select
+                    v-model="bulkCompletionAttendance[item.source_id]"
+                    :aria-label="'Obecność dla jazdy: ' + eventLabel(item)"
+                    :disabled="bulkCompletionBusy"
+                  >
+                    <option value="">Wybierz</option>
+                    <option value="present">Obecny</option>
+                    <option value="absent">Nieobecny</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="dispatch-bulk-completion-actions">
+              <span aria-live="polite">Zaznaczono {{ selectedBulkCompletionLessons.length }} / 20</span>
+              <button
+                type="button"
+                class="dispatch-edit"
+                data-testid="weekly-dispatch-bulk-completion-review"
+                :disabled="!canConfirmBulkCompletion || bulkCompletionBusy"
+                @click="bulkCompletionConfirmOpen = true"
+              >
+                Sprawdź i potwierdź zakończenie
+              </button>
+              <div
+                v-if="bulkCompletionConfirmOpen"
+                class="dispatch-bulk-completion-confirm"
+                role="group"
+                aria-label="Potwierdzenie zbiorczego zakończenia jazd"
+              >
+                <p>Potwierdzasz zakończenie {{ selectedBulkCompletionLessons.length }} jazd. Zapis obejmie obecność, formalne godziny dla obecnych kursantów, historię audytową i zwolnienie zasobów. Operacja jest atomowa — błąd jednej jazdy wycofa całą grupę.</p>
+                <button
+                  type="button"
+                  :disabled="bulkCompletionBusy"
+                  @click="clearBulkCompletionSelection"
+                >
+                  Anuluj
+                </button>
+                <button
+                  type="button"
+                  class="button primary"
+                  data-testid="weekly-dispatch-bulk-completion-confirm"
+                  :disabled="!canConfirmBulkCompletion || bulkCompletionBusy"
+                  @click="completeBulkLessons"
+                >
+                  {{ bulkCompletionBusy ? 'Zapisywanie…' : 'Potwierdź zakończenie ' + selectedBulkCompletionLessons.length + ' jazd' }}
+                </button>
+              </div>
             </div>
           </section>
           <section
