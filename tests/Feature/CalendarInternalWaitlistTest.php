@@ -60,11 +60,11 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->assertJsonPath('meta.booking_created', false);
 
         $entry = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', [
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent([
                 'student_id' => $fixture['student']['id'],
                 'preferred_from' => '2026-09-11T09:00:00+02:00',
                 'preferred_until' => '2026-09-11T12:00:00+02:00',
-            ])->assertCreated();
+            ]))->assertCreated();
 
         $this->office($fixture['actor']['session_id'])
             ->getJson($path)
@@ -101,7 +101,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             (string) Str::uuid7(),
         );
         $entry = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
             ->assertCreated();
 
         $this->office($fixture['actor']['session_id'])
@@ -127,12 +127,12 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
 
         $created = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', [
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent([
                 'student_id' => $fixture['student']['id'],
                 'preferred_from' => '2026-09-11T09:00:00+02:00',
                 'preferred_until' => '2026-09-11T12:00:00+02:00',
                 'note' => 'Poranny termin',
-            ]);
+            ]));
         $created->assertCreated()->assertJsonPath('status', 'waiting');
         $entryId = (string) $created->json('id');
 
@@ -219,10 +219,10 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
 
         $first = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
             ->assertCreated()->json();
         $second = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $secondStudent['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $secondStudent['id']]))
             ->assertCreated()->json();
 
         $this->office($fixture['actor']['session_id'])
@@ -258,11 +258,11 @@ final class CalendarInternalWaitlistTest extends TestCase
     {
         $fixture = $this->fixture();
         $entry = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', [
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent([
                 'student_id' => $fixture['student']['id'],
                 'preferred_from' => '2026-09-11T09:00:00+02:00',
                 'preferred_until' => '2026-09-11T12:00:00+02:00',
-            ])
+            ]))
             ->assertCreated()
             ->json();
 
@@ -307,7 +307,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             (string) Str::uuid7(),
         );
         $entry = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
             ->assertCreated()
             ->json();
 
@@ -325,7 +325,7 @@ final class CalendarInternalWaitlistTest extends TestCase
     {
         $fixture = $this->fixture();
         $entry = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
             ->assertCreated()
             ->json();
 
@@ -385,10 +385,10 @@ final class CalendarInternalWaitlistTest extends TestCase
         );
 
         $first = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
             ->assertCreated()->json();
         $second = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $secondStudent['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $secondStudent['id']]))
             ->assertCreated()->json();
 
         $this->office($fixture['actor']['session_id'])
@@ -446,7 +446,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             (string) Str::uuid7(),
         );
         $entry = $this->office($fixture['actor']['session_id'])
-            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
             ->assertCreated()
             ->json();
         $entryId = (string) $entry['id'];
@@ -473,6 +473,18 @@ final class CalendarInternalWaitlistTest extends TestCase
             'status' => 'offered',
             'assigned_slot_id' => $slot['id'],
         ]);
+    }
+
+    /** @param array<string,mixed> $payload @return array<string,mixed> */
+    private function withConsent(array $payload): array
+    {
+        return $payload + [
+            'consent_given' => true,
+            'consent_evidence_type' => 'signed_form',
+            'consent_evidence_reference' => 'synthetic-evidence-'.(string) Str::uuid7(),
+            'consent_text_version' => 'waitlist-v1',
+            'consented_at' => now()->toIso8601String(),
+        ];
     }
 
     private function office(string $sessionId): static
@@ -551,17 +563,17 @@ final class CalendarInternalWaitlistTest extends TestCase
             'timezone' => 'America/Los_Angeles',
         ]);
 
-        $gap = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', [
+        $gap = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
             'student_id' => $fixture['student']['id'],
             'preferred_from' => '2027-03-14T02:30',
-        ]);
+        ]));
         $gap->assertUnprocessable();
         $this->assertSame(0, DB::table('calendar_waitlist_entries')->count());
 
-        $repeated = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', [
+        $repeated = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
             'student_id' => $fixture['student']['id'],
             'preferred_from' => '2026-11-01T01:30',
-        ]);
+        ]));
         $repeated->assertUnprocessable();
         $this->assertSame(0, DB::table('calendar_waitlist_entries')->count());
 
@@ -571,11 +583,11 @@ final class CalendarInternalWaitlistTest extends TestCase
             'ends_at' => '2026-11-08T19:00:00+00:00',
         ], (string) Str::uuid7());
 
-        $created = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', [
+        $created = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
             'student_id' => $fixture['student']['id'],
             'preferred_from' => '2026-11-08T09:00',
             'preferred_until' => '2026-11-08T11:00',
-        ])->assertCreated();
+        ]))->assertCreated();
         $this->assertSame('2026-11-08T17:00:00+00:00', Carbon::parse($created->json('preferred_from'))->utc()->toIso8601String());
         $this->assertSame('2026-11-08T19:00:00+00:00', Carbon::parse($created->json('preferred_until'))->utc()->toIso8601String());
 
@@ -594,11 +606,11 @@ final class CalendarInternalWaitlistTest extends TestCase
             'starts_at' => '2026-09-11T10:00',
             'ends_at' => '2026-09-11T11:00',
         ], (string) Str::uuid7());
-        $created = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', [
+        $created = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent([
             'student_id' => $fixture['student']['id'],
             'preferred_from' => '2026-09-11T09:00',
             'preferred_until' => '2026-09-11T12:00',
-        ])->assertCreated();
+        ]))->assertCreated();
         $this->assertSame('2026-09-11T16:00:00+00:00', Carbon::parse($created->json('preferred_from'))->utc()->toIso8601String());
         $this->assertSame('2026-09-11T19:00:00+00:00', Carbon::parse($created->json('preferred_until'))->utc()->toIso8601String());
         $suggestions = $this->office($fixture['actor']['session_id'])
@@ -625,7 +637,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             'vehicle_id' => null, 'location_id' => null,
         ], (string) Str::uuid7());
         $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true);
-        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])->assertCreated()->json();
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))->assertCreated()->json();
         $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
             'waitlist_entry_id' => $entry['id'],
         ])->assertCreated()->assertJsonPath('booking_created', false)->json('offer');
@@ -659,7 +671,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             'vehicle_id' => null, 'location_id' => null,
         ], (string) Str::uuid7());
         $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true);
-        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])->assertCreated()->json();
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))->assertCreated()->json();
         $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
             'waitlist_entry_id' => $entry['id'],
         ])->assertCreated()->json('offer');
@@ -722,7 +734,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             'vehicle_id' => null, 'location_id' => null,
         ], (string) Str::uuid7());
         $training->cancel($fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true);
-        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])->assertCreated()->json();
+        $entry = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))->assertCreated()->json();
         $offer = $this->office($fixture['actor']['session_id'])->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
             'waitlist_entry_id' => $entry['id'],
         ])->assertCreated()->json('offer');
