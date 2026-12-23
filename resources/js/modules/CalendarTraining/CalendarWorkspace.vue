@@ -1092,33 +1092,25 @@ function openInstructorLesson(date: Date, instructorId: string): void {
   drawerOpen.value = true
 }
 
-function weeklyDispatchPairStartTime(date: Date, instructorId: string, vehicleId: string): string | null {
+function weeklyDispatchPairIsFreeAt(date: Date, instructorId: string, vehicleId: string, startTime: string): boolean {
   const dayKey = dateKey(date)
+  const start = buildDateTime(dayKey, startTime)
+  if (!start) return false
+  const end = new Date(start.getTime() + 60 * 60_000)
+  const occupiedStatuses = ['scheduled', 'planned', 'booked', 'booked_unformalized']
+  const overlaps = (items: CalendarItem[]): boolean => items.some(item => occupiedStatuses.includes(item.status)
+    && start.getTime() < new Date(item.ends_at).getTime()
+    && end.getTime() > new Date(item.starts_at).getTime())
   const instructorItems = allEventIndexes.value.byInstructorDate.get(calendarInstructorDateKey(instructorId, dayKey)) ?? []
   const vehicleItems = (allEventIndexes.value.byDate.get(dayKey) ?? []).filter(item => item.vehicle_id === vehicleId)
-  const occupiedStatuses = ['scheduled', 'planned', 'booked', 'booked_unformalized']
-
-  for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
-    const time = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
-    const start = buildDateTime(dayKey, time)
-    if (!start) continue
-    const end = new Date(start.getTime() + 60 * 60_000)
-    const overlaps = (items: CalendarItem[]): boolean => items.some(item => occupiedStatuses.includes(item.status)
-      && start.getTime() < new Date(item.ends_at).getTime()
-      && end.getTime() > new Date(item.starts_at).getTime())
-    if (!overlaps(instructorItems) && !overlaps(vehicleItems)) return time
-  }
-
-  return null
+  return !overlaps(instructorItems) && !overlaps(vehicleItems)
 }
 
 function weeklyDispatchInstructorSuggestion(date: Date, instructorId: string): { startTime: string; vehicleId: string } | null {
   for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
     const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
     for (const vehicle of weeklyDispatchVehicleRows.value) {
-      if (weeklyDispatchPairStartTime(date, instructorId, vehicle.id) === startTime) {
-        return { startTime, vehicleId: vehicle.id }
-      }
+      if (weeklyDispatchPairIsFreeAt(date, instructorId, vehicle.id, startTime)) return { startTime, vehicleId: vehicle.id }
     }
   }
   return null
@@ -1128,9 +1120,7 @@ function weeklyDispatchVehicleSuggestion(date: Date, vehicleId: string): { start
   for (let minute = 8 * 60; minute <= 19 * 60; minute += 30) {
     const startTime = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
     for (const instructor of weeklyDispatchInstructorRows.value) {
-      if (weeklyDispatchPairStartTime(date, instructor.id, vehicleId) === startTime) {
-        return { startTime, instructorId: instructor.id }
-      }
+      if (weeklyDispatchPairIsFreeAt(date, instructor.id, vehicleId, startTime)) return { startTime, instructorId: instructor.id }
     }
   }
   return null
