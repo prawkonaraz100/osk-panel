@@ -21,19 +21,24 @@ execution_control:
 nodes:
   - node_id: S5CAL-WAITLIST
     object_type: tables
-    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers]
+    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers, calendar_waitlist_settings]
     phases: [preflight, expand, validate]
 
 entry_contract:
   tenant_key: organization_id
   ordering: [position, created_at, id]
-  statuses: [waiting, offered, fulfilled, cancelled]\n  cancelled_lesson_offer_statuses: [offered, accepted, rejected, expired]\n  cancelled_lesson_offer_expiry_minutes: 30\n  cancelled_lesson_offer_source: training_sessions
+  statuses: [waiting, offered, accepted, rejected, expired, fulfilled, cancelled]\n  cancelled_lesson_offer_statuses: [offered, accepted, rejected, expired]\n  manual_offer_ttl_default_minutes: 120
+  manual_offer_ttl_bounds_minutes: [15, 1440]
+  cancelled_lesson_offer_expiry_uses_organization_ttl: true\n  cancelled_lesson_offer_source: training_sessions
   active_student_unique: one_waiting_or_offered_per_student_and_organization
   slot_assignment: office_proposal_only_until_explicit_booking_confirmation
   physical_delete: forbidden
   audit: append_only_events
   notifications: internal_panel_only
   paid_providers: forbidden
+  consent: mandatory_before_entry_with_immutable_evidence
+  preferences: [instructor, vehicle]
+  expired_manual_offer: return_to_waiting_without_position_change
 
 event_contract:
   fields: [id, organization_id, waitlist_entry_id, actor_membership_id, event_type, before_state, after_state, request_id, occurred_at]

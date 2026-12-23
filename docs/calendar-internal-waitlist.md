@@ -4,10 +4,14 @@ The waitlist is an internal office workflow. It is not a learner-facing booking 
 
 ## Data contract
 
-- `calendar_waitlist_entries` stores tenant-scoped requests, FIFO position, preference window, status and an optional proposed availability slot.
+- `calendar_waitlist_entries` stores tenant-scoped requests, FIFO position, time/instructor/vehicle preferences, immutable candidate-consent evidence, lifecycle status and an optional proposed availability slot.
 - `calendar_waitlist_events` stores append-only before/after snapshots with actor membership and request correlation.
+- Consent evidence type, immutable evidence reference, consent text version, timestamp and capturing membership are mandatory before an entry is inserted; the transaction rolls back without evidence.
+- Office-created offers use an organization TTL (default 120 minutes, configurable from 15 to 1440 minutes). Expiry returns the entry to `waiting` without changing its FIFO position.
+- Instructor and vehicle preferences are tenant/category validated and applied to suggestions and offers.
+- Manual priority changes require a reason and are retained in the append-only event history.
 - Entries are cancelled, never physically deleted. Event rows cannot be updated or deleted.
-- A proposed slot is an offer only. A separate, explicit office confirmation must revalidate slot version and resource/course eligibility before any booking is created.
+- A proposed slot is a manually created offer only. A separate, explicit office confirmation must revalidate slot version and resource/course eligibility before any booking is created.
 - No SMS, email, push or paid provider is part of this feature. User-visible notices are internal panel notifications only.
 
 ## Controlled Stage 5
