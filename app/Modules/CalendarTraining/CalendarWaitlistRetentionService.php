@@ -2,7 +2,7 @@
 
 namespace App\Modules\CalendarTraining;
 
-use Builder;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
