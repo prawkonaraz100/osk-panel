@@ -426,6 +426,7 @@ const selectedTypes = ref<CalendarEventType[]>(['general_event', 'driving_lesson
 const selectedStaff = ref<string[]>([])
 const weeklyDispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
 const weeklyDispatchBulkAssignmentOpen = ref(false)
+const dispatchBulkAssignmentOpen = ref(false)
 const dispatchUnassignedFilter = ref<'all' | 'instructor' | 'vehicle'>('all')
 const weeklyDispatchInstructorSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
 const weeklyDispatchVehicleSort = ref<'default' | 'least-loaded' | 'most-loaded'>('default')
@@ -856,6 +857,9 @@ const canConfirmBulkCompletion = computed(() => selectedBulkCompletionLessons.va
 
 const dispatchUnassigned = computed(() => dispatchPlannedLessons.value
   .filter((item) => !item.instructor_id || !item.vehicle_id))
+watch(() => [dateKey(cursor.value), view.value], () => {
+  dispatchBulkAssignmentOpen.value = false
+})
 const dispatchUnassignedFiltered = computed(() => dispatchUnassigned.value.filter(item => {
   if (dispatchUnassignedFilter.value === 'instructor') return !item.instructor_id
   if (dispatchUnassignedFilter.value === 'vehicle') return !item.vehicle_id
@@ -3645,7 +3649,35 @@ function handleError(caught: unknown): void {
                 Wymaga przydziału
               </h3>
               <span>{{ dispatchUnassignedFiltered.length }} z {{ dispatchUnassigned.length }} jazd</span>
+              <button
+                type="button"
+                class="button primary"
+                data-testid="dispatch-open-bulk-assignment"
+                :aria-expanded="dispatchBulkAssignmentOpen"
+                aria-controls="dispatch-bulk-assignment"
+                @click="dispatchBulkAssignmentOpen = !dispatchBulkAssignmentOpen"
+              >
+                {{ dispatchBulkAssignmentOpen ? 'Zamknij zbiorcze przydzielanie' : 'Zbiorczo przydziel zasoby' }}
+              </button>
             </header>
+            <section
+              v-if="dispatchBulkAssignmentOpen"
+              id="dispatch-bulk-assignment"
+              class="dispatch-bulk-assignment"
+              aria-label="Zbiorcze przydzielanie zasobów w dyspozytorni dnia"
+              data-testid="dispatch-bulk-assignment"
+            >
+              <UnassignedLessonsQueue
+                :key="dateKey(cursor)"
+                :events="dispatchLessons"
+                :students="students"
+                :instructors="activeStaff"
+                :vehicles="activeVehicles"
+                :organization-timezone="organizationTimezone"
+                @edit="openLessonEditor($event)"
+                @saved="onBulkAssignmentSaved"
+              />
+            </section>
             <div
               class="dispatch-unassigned-filters"
               role="group"
