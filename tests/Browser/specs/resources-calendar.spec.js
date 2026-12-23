@@ -8102,7 +8102,8 @@ test('weekly dispatch bulk assignment keeps the whole batch blocked when one les
     instructor_id: fixture.instructor.id,
     location_id: fixture.location.id,
   })
-  const otherInstructor = await createInstructor(page, fixture.location, 'weekly-bulk-conflict-instructor')
+  const conflictLocation = await createLocation(page, 'Filia kolizyjna tygodnia')
+  const otherInstructor = await createInstructor(page, conflictLocation, 'weekly-bulk-conflict-instructor')
   await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.other.courseId,
     name: 'Zajęty pojazd tygodnia',
@@ -8110,7 +8111,7 @@ test('weekly dispatch bulk assignment keeps the whole batch blocked when one les
     ends_at: '2026-09-15T11:00:00Z',
     instructor_id: otherInstructor.id,
     vehicle_id: fixture.vehicle.id,
-    location_id: fixture.location.id,
+    location_id: conflictLocation.id,
   })
   const second = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
