@@ -15,7 +15,7 @@ if ! [[ "$shard_count" =~ ^[1-9][0-9]*$ ]]; then
     exit 2
 fi
 
-if [[ "$mode" != "--verify-only" ]] && ! [[ "$shard_index" =~ ^[0-9]+$ ]] ; then
+if [[ "$mode" != "--verify-only" ]] && ! [[ "$shard_index" =~ ^[0-9]+$ ]]; then
     echo "A non-negative shard index is required." >&2
     exit 2
 fi
@@ -27,7 +27,7 @@ fi
 
 mapfile -t test_entries < <(
     find tests/Unit tests/Feature -type f -name '*Test.php' -printf '%s\t%p\n' |
-        LC_ALL=C sort -rn -k1,1
+        LC_ALL=C sort -rn -k1,1 -k2
 )
 
 if (( ${#test_entries[@]} == 0 )); then
@@ -44,81 +44,10 @@ for ((shard = 0; shard < shard_count; shard++)); do
     shard_sizes[$shard]=0
 done
 
-# Deterministic largest-first bin packing keeps large test files distributed
-# across the available runners instead of allowing one shard to accumulate
-# the slowest files by their position in a round-robin sequence.
+# Deterministic largest-first bin packing distributes the heaviest test files
+# across runners instead of relying on round-robin positions.
 for entry in "${test_entries[@]}"; do
-    file_size="${entry%%
-
-if (( ${#assigned[@]} != ${#all_tests[@]} )); then
-    echo "Shard plan does not cover every PHPUnit test file exactly once." >&2
-    exit 1
-fi
-
-for ((shard = 0; shard < shard_count; shard++)); do
-    if (( shard_counts[$shard] == 0 )); then
-        echo "Runtime test shard $shard is empty." >&2
-        exit 1
-    fi
-done
-
-if [[ "$mode" == "--verify-only" ]]; then
-    printf 'Verified %d PHPUnit files across %d non-empty shards: ' "${#all_tests[@]}" "$shard_count"
-    printf '%s ' "${shard_counts[@]}"
-    printf '\n'
-    exit 0
-fi
-
-shard_files=()
-for ((index = 0; index < ${#all_tests[@]}; index++)); do
-    file="${all_tests[$index]}"
-    if [[ "${assigned[$file]}" == "$shard_index" ]]; then
-        shard_files+=("$file")
-    fi
-done
-
-mapfile -t shard_files < <(printf '%s\n' "${shard_files[@]}" | LC_ALL=C sort)
-
-printf 'Running runtime shard %d/%d: %d of %d PHPUnit files.\n' \
-    "$((shard_index + 1))" "$shard_count" "${#shard_files[@]}" "${#all_tests[@]}"
-
-vendor/bin/phpunit --fail-on-warning "${shard_files[@]}"
-\t'*}"
-    file="${entry#*
-
-if (( ${#assigned[@]} != ${#all_tests[@]} )); then
-    echo "Shard plan does not cover every PHPUnit test file exactly once." >&2
-    exit 1
-fi
-
-for ((shard = 0; shard < shard_count; shard++)); do
-    if (( shard_counts[$shard] == 0 )); then
-        echo "Runtime test shard $shard is empty." >&2
-        exit 1
-    fi
-done
-
-if [[ "$mode" == "--verify-only" ]]; then
-    printf 'Verified %d PHPUnit files across %d non-empty shards: ' "${#all_tests[@]}" "$shard_count"
-    printf '%s ' "${shard_counts[@]}"
-    printf '\n'
-    exit 0
-fi
-
-shard_files=()
-for ((index = 0; index < ${#all_tests[@]}; index++)); do
-    if (( index % shard_count == shard_index )); then
-        shard_files+=("${all_tests[$index]}")
-    fi
-done
-
-mapfile -t shard_files < <(printf '%s\n' "${shard_files[@]}" | LC_ALL=C sort)
-
-printf 'Running runtime shard %d/%d: %d of %d PHPUnit files.\n' \
-    "$((shard_index + 1))" "$shard_count" "${#shard_files[@]}" "${#all_tests[@]}"
-
-vendor/bin/phpunit --fail-on-warning "${shard_files[@]}"
-\t'}"
+    IFS=$'\t' read -r file_size file <<< "$entry"
     shard=0
     for ((candidate = 1; candidate < shard_count; candidate++)); do
         if (( shard_sizes[candidate] < shard_sizes[shard] )); then
@@ -150,22 +79,25 @@ for ((shard = 0; shard < shard_count; shard++)); do
 done
 
 if [[ "$mode" == "--verify-only" ]]; then
-    printf 'Verified %d PHPUnit files across %d non-empty shards: ' "${#all_tests[@]}" "$shard_count"
+    printf 'Verified %d PHPUnit files across %d non-empty shards.\n' "${#all_tests[@]}" "$shard_count"
+    printf 'Files per shard: '
     printf '%s ' "${shard_counts[@]}"
+    printf '\nSource bytes per shard: '
+    printf '%s ' "${shard_sizes[@]}"
     printf '\n'
     exit 0
 fi
 
 shard_files=()
-for ((index = 0; index < ${#all_tests[@]}; index++)); do
-    if (( index % shard_count == shard_index )); then
-        shard_files+=("${all_tests[$index]}")
+for file in "${all_tests[@]}"; do
+    if [[ "${assigned[$file]}" == "$shard_index" ]]; then
+        shard_files+=("$file")
     fi
 done
 
 mapfile -t shard_files < <(printf '%s\n' "${shard_files[@]}" | LC_ALL=C sort)
 
-printf 'Running runtime shard %d/%d: %d of %d PHPUnit files.\n' \
-    "$((shard_index + 1))" "$shard_count" "${#shard_files[@]}" "${#all_tests[@]}"
+printf 'Running runtime shard %d/%d: %d of %d PHPUnit files (%d source bytes).\n' \
+    "$((shard_index + 1))" "$shard_count" "${#shard_files[@]}" "${#all_tests[@]}" "${shard_sizes[$shard_index]}"
 
 vendor/bin/phpunit --fail-on-warning "${shard_files[@]}"
