@@ -3,6 +3,14 @@ core_traceability_modules:
   - course_enrollment_training
   - calendar
 changed_scope:
+  - evidence: docs/554-calendar-daily-dispatch-selected-bulk-actions.md + specs/screens/calendar.yml#daily_dispatch_selected_bulk_actions + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator can launch bulk resource reassignment, reschedule or cancellation from an explicit 2–20 lesson selection in the daily dispatch board, and each panel is constrained to exactly that selection
+    domain_data: existing planned TrainingSession projections and current daily dispatch selection; no new persistence
+    api_use_case: existing per-lesson reschedule-preflight and bulk-reschedule, bulk-cancel, and bulk-resource-reassignment commands
+    permission: existing training_sessions.edit and training_sessions.cancel scopes; no new grants
+    ui: CalendarWorkspace.vue passes exact selected IDs to existing bulk panels; panels initialize and constrain selection to the provided IDs
+    acceptance_test: Chromium verifies all three panels receive only the two selected lessons and opening panels performs no mutation
+    status: IMPLEMENTED
   - evidence: docs/273-calendar-shareable-operator-views.md + specs/screens/calendar.yml#shareable_operator_view_state
     requirement: operator calendar resource, student, event type, status, search, view and local date selections survive reload and can be shared as a URL without granting access
     domain_data: existing same-tenant reference projections + calendar route query state; no persisted preference record

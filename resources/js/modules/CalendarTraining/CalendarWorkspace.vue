@@ -163,6 +163,7 @@ const vehicleMonthCopyOpen = ref(false)
 const vehicleDayCopyOpen = ref(false)
 const vehicleWeekCopyOpen = ref(false)
 const bulkCompletionSelection = ref<string[]>([])
+const dispatchBulkSelectionScope = ref<string[] | null>(null)
 const bulkCompletionAttendance = ref<Record<string, 'present' | 'absent' | ''>>({})
 const bulkCompletionConfirmOpen = ref(false)
 const bulkCompletionBusy = ref(false)
@@ -178,6 +179,14 @@ function rememberCalendarModalTrigger(event: MouseEvent): void {
 
 type WorkspacePanel = 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel' | 'day-copy' | 'instructor-week-copy' | 'instructor-month-copy' | 'vehicle-day-copy' | 'vehicle-week-copy' | 'vehicle-month-copy'
 
+function openDispatchBulkPanel(panel: 'bulk-reschedule' | 'bulk-reassign' | 'bulk-cancel', event: MouseEvent): void {
+  rememberCalendarModalTrigger(event)
+  dispatchBulkSelectionScope.value = [...bulkCompletionSelection.value]
+  if (panel === 'bulk-reschedule') bulkRescheduleOpen.value = true
+  else if (panel === 'bulk-reassign') bulkReassignOpen.value = true
+  else bulkCancelOpen.value = true
+}
+
 function closeWorkspacePanel(panel: WorkspacePanel): void {
   switch (panel) {
     case 'bulk-reschedule': bulkRescheduleOpen.value = false; break
@@ -190,6 +199,8 @@ function closeWorkspacePanel(panel: WorkspacePanel): void {
     case 'vehicle-week-copy': vehicleWeekCopyOpen.value = false; break
     case 'vehicle-month-copy': vehicleMonthCopyOpen.value = false; break
   }
+
+  if (panel === 'bulk-reschedule' || panel === 'bulk-reassign' || panel === 'bulk-cancel') dispatchBulkSelectionScope.value = null
 
   const trigger = lastWorkspacePanelTrigger.value
   lastWorkspacePanelTrigger.value = null
@@ -2278,7 +2289,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading || !referencesLoaded"
           data-testid="open-bulk-reschedule"
-          @click="rememberCalendarModalTrigger($event); bulkRescheduleOpen = true"
+          @click="dispatchBulkSelectionScope = null; rememberCalendarModalTrigger($event); bulkRescheduleOpen = true"
         >
           Zbiorczo przeplanuj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
@@ -2287,7 +2298,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkReassignOpen || loading || !referencesLoaded"
           data-testid="open-bulk-resource-reassign"
-          @click="rememberCalendarModalTrigger($event); bulkReassignOpen = true"
+          @click="dispatchBulkSelectionScope = null; rememberCalendarModalTrigger($event); bulkReassignOpen = true"
         >
           Zbiorczo zmień instruktora / pojazd / lokalizację
         </button>
@@ -2296,7 +2307,7 @@ function handleError(caught: unknown): void {
           type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkCancelOpen || loading || !referencesLoaded"
           data-testid="open-bulk-cancel"
-          @click="rememberCalendarModalTrigger($event); bulkCancelOpen = true"
+          @click="dispatchBulkSelectionScope = null; rememberCalendarModalTrigger($event); bulkCancelOpen = true"
         >
           Zbiorczo anuluj jazdy ({{ bulkRescheduleEligibleCount }})
         </button>
@@ -3363,6 +3374,37 @@ function handleError(caught: unknown): void {
               Brak zaplanowanych jazd do zakończenia w tym dniu.
             </p>
             <div class="dispatch-bulk-completion-actions">
+              <div
+                class="dispatch-bulk-selected-actions"
+                role="group"
+                aria-label="Operacje na zaznaczonych jazdach"
+              >
+                <span>Operacje na zaznaczonych jazdach ({{ bulkCompletionSelection.length }}/20)</span>
+                <button
+                  type="button"
+                  data-testid="dispatch-bulk-reassign"
+                  :disabled="bulkCompletionSelection.length < 2 || bulkCompletionSelection.length > 20 || bulkReassignOpen"
+                  @click="openDispatchBulkPanel('bulk-reassign', $event)"
+                >
+                  Zmień zasoby
+                </button>
+                <button
+                  type="button"
+                  data-testid="dispatch-bulk-reschedule"
+                  :disabled="bulkCompletionSelection.length < 2 || bulkCompletionSelection.length > 20 || bulkRescheduleOpen"
+                  @click="openDispatchBulkPanel('bulk-reschedule', $event)"
+                >
+                  Przeplanuj
+                </button>
+                <button
+                  type="button"
+                  data-testid="dispatch-bulk-cancel"
+                  :disabled="bulkCompletionSelection.length < 2 || bulkCompletionSelection.length > 20 || bulkCancelOpen"
+                  @click="openDispatchBulkPanel('bulk-cancel', $event)"
+                >
+                  Anuluj wybrane
+                </button>
+              </div>
               <span aria-live="polite">Zaznaczono {{ selectedBulkCompletionLessons.length }} / 20</span>
               <button
                 type="button"
@@ -5223,6 +5265,8 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonReassignPanel
       v-if="bulkReassignOpen"
       :events="events"
+      :initial-selected-ids="dispatchBulkSelectionScope ?? undefined"
+      :selection-scope-ids="dispatchBulkSelectionScope ?? undefined"
       :instructors="staff"
       :vehicles="vehicles"
       :locations="locations"
@@ -5234,6 +5278,8 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonCancelPanel
       v-if="bulkCancelOpen"
       :events="events"
+      :initial-selected-ids="dispatchBulkSelectionScope ?? undefined"
+      :selection-scope-ids="dispatchBulkSelectionScope ?? undefined"
       :organization-timezone="organizationTimezone"
       @close="closeWorkspacePanel('bulk-cancel')"
       @saved="onBulkCancelSaved"
@@ -5242,6 +5288,8 @@ function handleError(caught: unknown): void {
     <BulkDrivingLessonReschedulePanel
       v-if="bulkRescheduleOpen"
       :events="events"
+      :initial-selected-ids="dispatchBulkSelectionScope ?? undefined"
+      :selection-scope-ids="dispatchBulkSelectionScope ?? undefined"
       :students="students"
       :instructors="staff"
       :vehicles="vehicles"

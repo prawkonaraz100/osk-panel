@@ -1692,3 +1692,24 @@ daily_dispatch_a40_narrow_layout:
   resource_group_horizontal_overflow: forbidden
   preserves: [osk_local_day, instructor_vehicle_perspective_switch, availability_projection, explicit_lesson_editor]
   no_api_or_domain_mutation_from_layout: true
+
+daily_dispatch_selected_bulk_actions:
+  selection:
+    source: existing_daily_dispatch_bulk_completion_lesson_list
+    min_items: 2
+    max_items: 20
+    scope: selected_planned_lessons_in_current_osk_day
+  actions:
+    - bulk_resource_reassignment
+    - bulk_reschedule
+    - bulk_cancel
+  panel_selection:
+    preselected_ids: exact_dispatch_selection
+    available_ids: exact_dispatch_selection_only
+    deselection_allowed: true
+    adding_out_of_scope_lessons: forbidden
+  integrity:
+    reuse_existing_panels_and_commands: true
+    no_mutation_on_open: true
+    explicit_confirmation_required: true
+    existing_authorization_if_match_idempotency_audit_and_atomicity_unchanged: true

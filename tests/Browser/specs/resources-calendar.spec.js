@@ -2522,6 +2522,48 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
   expect(mutations).toEqual([])
 })
 
+test('daily dispatch selected lessons scope bulk reassign, reschedule and cancel actions', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'dispatch-selected-bulk-actions')
+  const first = await createLesson(page, fixture, 'Dyspozytornia operacja zbiorcza A', '08:00')
+  const second = await createLesson(page, fixture, 'Dyspozytornia operacja zbiorcza B', '09:00')
+  await createLesson(page, fixture, 'Dyspozytornia operacja poza wyborem', '10:00')
+
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  const completion = board.getByTestId('dispatch-bulk-completion')
+  await completion.locator('[data-lesson-id="' + first.id + '"] input[type="checkbox"]').check()
+  await completion.locator('[data-lesson-id="' + second.id + '"] input[type="checkbox"]').check()
+  await expect(board.getByTestId('dispatch-bulk-reassign')).toBeEnabled()
+  await expect(board.getByTestId('dispatch-bulk-reschedule')).toBeEnabled()
+  await expect(board.getByTestId('dispatch-bulk-cancel')).toBeEnabled()
+
+  await board.getByTestId('dispatch-bulk-reassign').click()
+  let panel = page.getByTestId('bulk-resource-reassign')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(panel.locator('input[type="checkbox"]').nth(0)).toBeChecked()
+  await expect(panel.locator('input[type="checkbox"]').nth(1)).toBeChecked()
+  await panel.getByRole('button', { name: 'Zamknij' }).click()
+
+  await board.getByTestId('dispatch-bulk-reschedule').click()
+  panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(panel.locator('input[type="checkbox"]').nth(0)).toBeChecked()
+  await expect(panel.locator('input[type="checkbox"]').nth(1)).toBeChecked()
+  await panel.getByRole('button', { name: 'Zamknij' }).click()
+
+  await board.getByTestId('dispatch-bulk-cancel').click()
+  panel = page.getByTestId('bulk-driving-lesson-cancel')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(panel.locator('input[type="checkbox"]').nth(0)).toBeChecked()
+  await expect(panel.locator('input[type="checkbox"]').nth(1)).toBeChecked()
+  await expect(panel).not.toContainText('Dyspozytornia operacja poza wyborem')
+  expect(await getJson(page, '/api/v1/training-sessions/' + first.id)).toMatchObject({ status: 'planned' })
+  expect(await getJson(page, '/api/v1/training-sessions/' + second.id)).toMatchObject({ status: 'planned' })
+})
+
 test('daily dispatch board explicitly records attendance and atomically completes selected practical lessons', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'dispatch-bulk-completion')
