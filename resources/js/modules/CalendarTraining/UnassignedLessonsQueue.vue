@@ -365,17 +365,46 @@ async function assignSelected(): Promise<void> {
           class="unassigned-assignment-preview"
           :data-preview-state="previews[lesson.source_id]?.state ?? 'not-started'"
         >
-          <p v-if="previews[lesson.source_id]?.state === 'pending'" role="status">Sprawdzanie dostępności zasobów i dokumentów…</p>
-          <p v-else-if="previews[lesson.source_id]?.state === 'available'" role="status">Dostępność potwierdzona. Brak konfliktów i blokad dokumentów.</p>
-          <div v-else-if="previews[lesson.source_id]?.state === 'conflict'" role="alert">
+          <p
+            v-if="previews[lesson.source_id]?.state === 'pending'"
+            role="status"
+          >
+            Sprawdzanie dostępności zasobów i dokumentów…
+          </p>
+          <p
+            v-else-if="previews[lesson.source_id]?.state === 'available'"
+            role="status"
+          >
+            Dostępność potwierdzona. Brak konfliktów i blokad dokumentów.
+          </p>
+          <div
+            v-else-if="previews[lesson.source_id]?.state === 'conflict'"
+            role="alert"
+          >
             <strong>Nie można przydzielić tej jazdy w wybranym zestawie.</strong>
-            <p v-for="(conflict, index) in previews[lesson.source_id].conflicts" :key="'conflict-' + index">
+            <p
+              v-for="(conflict, index) in previews[lesson.source_id].conflicts"
+              :key="'conflict-' + index"
+            >
               Konflikt: {{ conflict.resource }} · {{ localDateTime(conflict.starts_at) }}–{{ localDateTime(conflict.ends_at) }}
             </p>
-            <p v-for="(blocker, index) in previews[lesson.source_id].blockers" :key="'blocker-' + index">{{ blocker.message }}</p>
-            <p v-for="(warning, index) in previews[lesson.source_id].warnings" :key="'warning-' + index">{{ warning.message }}</p>
+            <p
+              v-for="(blocker, index) in previews[lesson.source_id].blockers"
+              :key="'blocker-' + index"
+            >
+              {{ blocker.message }}
+            </p>
+            <p
+              v-for="(warning, index) in previews[lesson.source_id].warnings"
+              :key="'warning-' + index"
+            >
+              {{ warning.message }}
+            </p>
           </div>
-          <p v-else-if="previews[lesson.source_id]?.state === 'error'" role="alert">
+          <p
+            v-else-if="previews[lesson.source_id]?.state === 'error'"
+            role="alert"
+          >
             {{ previews[lesson.source_id].error }} Nie można zatwierdzić pakietu bez udanego podglądu.
           </p>
         </div>
