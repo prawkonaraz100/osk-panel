@@ -92,6 +92,7 @@ operations:
     - { id: calendar.waitlist.cancelled_lesson_offer.create, method: POST, path: '/calendar/waitlist/cancelled-lessons/{sessionId}/offers' }
     - { id: calendar.waitlist.cancelled_lesson_offer.accept, method: POST, path: '/calendar/waitlist/cancelled-lesson-offers/{offerId}/accept' }
     - { id: calendar.waitlist.cancelled_lesson_offer.reject, method: POST, path: '/calendar/waitlist/cancelled-lesson-offers/{offerId}/reject' }
+    - { id: calendar.waitlist.priority.update, method: POST, path: '/calendar/waitlist/{entryId}/priority' }
     - { id: calendar.waitlist.update, method: PUT, path: '/calendar/waitlist/{entryId}' }
     - { id: calendar.waitlist.suggestions, method: GET, path: '/calendar/waitlist/{entryId}/suggestions' }
     - { id: calendar.waitlist.offer, method: POST, path: '/calendar/waitlist/{entryId}/offer' }
@@ -539,10 +540,10 @@ coverage_status:
   frozen_at: 2026-12-21
   validator_command: python scripts/contract-validation/validate_openapi_contract.py
   ci_workflow: .github/workflows/api-contract-gate.yml
-  http_requirement_rows: 315
-  unique_openapi_path_method_operations_required: 301
+  http_requirement_rows: 316
+  unique_openapi_path_method_operations_required: 302
   shared_capability_rows_reusing_existing_operationId: 14
-  direct_and_shared_http_requirements_with_operationId_mapping: 296
+  direct_and_shared_http_requirements_with_operationId_mapping: 297
   direct_and_shared_http_requirements_without_operationId_mapping: 0
   openapi_complete_against_this_inventory: true
   operationIds_present_for_all_http_requirements: true
