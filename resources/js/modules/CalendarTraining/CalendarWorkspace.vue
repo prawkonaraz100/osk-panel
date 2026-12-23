@@ -3519,11 +3519,19 @@ function handleError(caught: unknown): void {
             data-testid="dispatch-availability-error"
           >
             {{ vehicleAvailabilityError || instructorAvailabilityError }}
-            <button type="button" class="button ghost" @click="loadVehicleAvailability(); loadInstructorAvailability()">
+            <button
+              type="button"
+              class="button ghost"
+              @click="loadVehicleAvailability(); loadInstructorAvailability()"
+            >
               Ponów
             </button>
           </div>
-          <p v-else class="vehicle-availability-state" role="note">
+          <p
+            v-else
+            class="vehicle-availability-state"
+            role="note"
+          >
             Opublikowane okna „Dostępny” są podglądem planu, nie rezerwacją ani gwarancją braku konfliktu. Zapis jazdy nadal wymaga serwerowego sprawdzenia.
           </p>
           <div class="dispatch-resource-columns">
