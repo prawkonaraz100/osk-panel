@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
-use App\Modules\CalendarTraining\CalendarWaitlistRetentionService;
 use App\Support\Privacy\RetentionExecutor;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\StaffService;
