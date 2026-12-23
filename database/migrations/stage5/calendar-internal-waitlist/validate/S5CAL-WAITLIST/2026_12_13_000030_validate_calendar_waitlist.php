@@ -35,6 +35,31 @@ return new class extends Migration
             throw new LogicException('Calendar waitlist offer TTL must have a validated bounded constraint.');
         }
 
+        $contactColumns = DB::select(
+            "SELECT t.relname, a.attname, a.attnotnull::text AS attnotnull
+             FROM pg_attribute a
+             JOIN pg_class t ON t.oid = a.attrelid
+             JOIN pg_namespace n ON n.oid = t.relnamespace
+             WHERE n.nspname = current_schema()
+               AND ((t.relname = 'calendar_waitlist_entries' AND a.attname = 'student_id')
+                 OR (t.relname = 'calendar_cancelled_lesson_offers' AND a.attname IN ('student_id', 'course_enrollment_id')))
+               AND NOT a.attisdropped",
+        );
+        $nullableContactColumns = [];
+        foreach ($contactColumns as $column) {
+            if ($column->attnotnull === 'false') {
+                $nullableContactColumns[] = (string) $column->relname.'.'.(string) $column->attname;
+            }
+        }
+        sort($nullableContactColumns);
+        if ($nullableContactColumns !== [
+            'calendar_cancelled_lesson_offers.course_enrollment_id',
+            'calendar_cancelled_lesson_offers.student_id',
+            'calendar_waitlist_entries.student_id',
+        ]) {
+            throw new LogicException('Waitlist and cancelled-offer contact references must be nullable for controlled anonymization.');
+        }
+
         $categoryColumn = DB::selectOne(
             "SELECT a.attnotnull::text AS attnotnull
              FROM pg_attribute a
