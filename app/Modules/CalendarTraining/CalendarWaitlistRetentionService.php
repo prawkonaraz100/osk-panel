@@ -192,6 +192,11 @@ final class CalendarWaitlistRetentionService
                     if ($changed !== 1) {
                         throw new LogicException('Waitlist audit evidence retention lost its locked candidate.');
                     }
+                    $entryId = (string) $row->waitlist_entry_id;
+                    $orgId = (string) $row->organization_id;
+                    $eventType = 'audit_evidence_redacted';
+                    $before = ['redacted_event_id' => $row->id, 'event_type' => $row->event_type];
+                    $after = ['redacted' => true];
                 }
 
                 if ($dataClass !== 'calendar_waitlist_audit_evidence') {
