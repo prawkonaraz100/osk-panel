@@ -994,7 +994,7 @@ changed_scope:
     permission: existing calendar.view and training_sessions.edit with existing tenant/resource scope; no new grants
     ui: weekly unassigned cards are draggable and reuse existing instructor/vehicle day drop handlers; the editor preserves the other resource and all lesson facts, and the edit/assign button remains available
     authority: drop only prepares the versioned editor; existing If-Match, server authorization, conflict preflight and transactional claims remain authoritative
-    acceptance_test: Chromium uses valid vehicle-missing formal lessons (instructor is required by the existing create contract), drags one to another instructor day and one to a vehicle day, proves no PATCH before confirmation, preserves nullable vehicle on the instructor-lane case, and verifies If-Match v1 to v2 on each explicit save
+    acceptance_test: Chromium uses valid vehicle-missing formal lessons (instructor is required by the existing create contract), drags one to another instructor day and one to a vehicle day, proves no PATCH before confirmation, preserves nullable vehicle on the instructor-lane case, and verifies If-Match v1 to v2 on each explicit save; the native Chromium helper records and asserts dragstart → dragenter → dragover → drop → dragend in order; historical cause of the earlier missing dragstart remains unestablished, with no test skip or timeout increase
     status: IMPLEMENTED
 
   - evidence: docs/540-calendar-weekly-dispatch-unassigned-filters.md + specs/screens/calendar.yml#weekly_dispatch_unassigned_filters + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
