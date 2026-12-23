@@ -2714,6 +2714,42 @@ test('sales CRM archived register searches and paginates beyond the first ten re
   await expect(archive).toContainText('Strona 2 z 2')
 })
 
+test('sales CRM distinguishes successful empty projections from populated results', async ({ page }) => {
+  const owner = await registerOwner(page)
+  execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
+  await page.goto('/sprzedaz')
+
+  const list = page.getByRole('region', { name: 'Lista leadów' })
+  await expect(list).toContainText('Brak leadów.')
+  await expect(list.getByTestId('lead-list-initial-error')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Kolejka kontaktów' }).click()
+  const queue = page.getByRole('region', { name: 'Kolejka kontaktów' })
+  await expect(queue).toContainText('Brak kontaktów w tym zakresie.')
+  await expect(queue.getByRole('alert')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Pokaż raport sprzedaży' }).click()
+  const report = page.getByRole('region', { name: 'Raport sprzedaży' })
+  await expect(report).toContainText('Brak leadów do zestawienia.')
+  await expect(report.getByRole('alert')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Dodaj lead' }).click()
+  await page.getByLabel('Imię', { exact: true }).fill('Ewa')
+  await page.getByLabel('Nazwisko', { exact: true }).fill('Wynik')
+  await page.getByLabel('E-mail', { exact: true }).fill('empty-to-populated@example.test')
+  const created = responseFor(page, '/api/v1/sales/leads', 'POST')
+  await page.getByRole('button', { name: 'Zapisz lead' }).click()
+  expect((await created).status()).toBe(201)
+
+  await expect(list).toContainText('Ewa Wynik')
+  const queueRefresh = queue.getByRole('button', { name: 'Odśwież kolejkę' })
+  await queueRefresh.click()
+  await expect(queue).toContainText('Ewa Wynik')
+  await report.getByRole('button', { name: 'Odśwież raport' }).click()
+  await expect(report.getByTestId('sales-report-total')).toHaveText('1')
+  await expect(report).not.toContainText('Brak leadów do zestawienia.')
+})
+
 test('sales CRM ignores a late consent projection from a previously selected lead', async ({ page }) => {
   const owner = await registerOwner(page)
   execFileSync('php', ['tests/Browser/sales-crm-fixture.php', owner.email], { cwd: root, env: process.env })
