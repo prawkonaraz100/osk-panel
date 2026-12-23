@@ -2314,6 +2314,65 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
   await expect(board).toContainText('podglądem planu, nie rezerwacją')
 })
 
+test('A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'a40-populated-daily-dispatch-reflow')
+  await createLesson(page, fixture, 'Jazda z bardzo długim opisem operacyjnym do sprawdzenia zawijania treści', '10:00')
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname !== '/api/v1/availability-slots') return route.continue()
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'a40-dispatch-instructor-slot',
+          status: 'available',
+          instructor_id: fixture.instructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T08:00:00.000Z',
+          ends_at: '2026-09-15T09:00:00.000Z',
+        },
+        {
+          id: 'a40-dispatch-vehicle-slot',
+          status: 'available',
+          instructor_id: null,
+          vehicle_id: fixture.vehicle.id,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T10:00:00.000Z',
+          ends_at: '2026-09-15T11:00:00.000Z',
+        },
+      ]),
+    })
+  })
+
+  await page.goto('/kalendarz?view=dispatch')
+  const board = page.getByTestId('calendar-dispatch-board')
+  const switcher = board.getByTestId('dispatch-mobile-resource-switch')
+
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(switcher).toBeVisible()
+    const instructorGroup = board.getByTestId('dispatch-instructor-group')
+    const vehicleGroup = board.getByTestId('dispatch-vehicle-group')
+    await switcher.getByRole('button', { name: /Instruktorzy/ }).click()
+    await expect(instructorGroup).toBeVisible()
+    await expect(instructorGroup).toContainText('Opublikowane okno')
+    await expect(instructorGroup).toContainText('Jazda z bardzo długim opisem operacyjnym')
+    const instructorEdit = instructorGroup.getByRole('button', { name: /Edytuj \/ przypisz jazdę:/ }).first()
+    await expect(instructorEdit).toBeVisible()
+    expect(await instructorEdit.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
+    expect(await instructorGroup.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+    await switcher.getByRole('button', { name: /Pojazdy/ }).click()
+    await expect(vehicleGroup).toBeVisible()
+    await expect(vehicleGroup).toContainText('Opublikowane okno')
+    expect(await vehicleGroup.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+})
+
 test('mobile daily dispatch board switches between instructor and vehicle resource lanes without losing assignment queue', async ({ page }) => {
   const fixture = await calendarFixture(page, 'mobile-dispatch-resource-focus')
   await createLesson(page, fixture, 'Mobilna dyspozytornia kompletna', '10:00')
