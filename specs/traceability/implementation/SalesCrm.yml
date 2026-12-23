@@ -676,8 +676,8 @@ changed_scope:
     api_use_case: existing tenant-scoped lead detail, task and duplicate-candidate reads and existing lead/task commands
     permission: existing sales_leads and sales_lead_tasks grants; 401/403 remain non-retryable and no permission defaults change
     ui: resources/js/modules/SalesCrm/SalesCrmWorkspace.vue + SalesContactQueue.vue + SalesReportPanel.vue + ContactHistory.vue
-    acceptance_test: tests/Browser/specs/sales-crm.spec.js covers initial list failure/retry, detail failure/retry, HTTP 401 and 403 non-retryable states, confirmed write with failed projection refresh and read-only retry, task-draft/duplicate-decision isolation between enquiries, and rejection of a delayed consent projection after selection changes
-    status: IN_PROGRESS
+    acceptance_test: tests/Browser/specs/sales-crm.spec.js covers initial list failure/retry, detail failure/retry, HTTP 401 and 403 non-retryable states, confirmed write with failed projection refresh and read-only retry, task-draft/duplicate-decision isolation between enquiries, rejection of a delayed consent projection after selection changes, and successful empty-to-populated transitions for the lead list, contact queue and sales report
+    status: IMPLEMENTED
 
   - evidence: docs/crm-release-acceptance.md + docs/runbooks/crm-operations.md + tests/Browser/specs/crm-cross-domain-acceptance.spec.js
     requirement: A19-A21 cross-domain CRM acceptance documents the student, course, progress, training, exam, formal-document, finance and permission journeys; verifies keyboard focus and responsive operator navigation; and defines isolated test-only incident and restore procedures without authorizing release
