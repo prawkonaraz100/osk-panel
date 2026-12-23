@@ -4540,7 +4540,11 @@ function handleError(caught: unknown): void {
                     >
                       + Dodaj jazdę {{ weeklyDispatchVehicleSuggestion(dateFromCalendarKey(day.key), vehicle.id)?.startTime }}
                     </button>
-                    <p v-else class="weekly-dispatch-slot-unavailable" role="note">
+                    <p
+                      v-else
+                      class="weekly-dispatch-slot-unavailable"
+                      role="note"
+                    >
                       Brak wspólnego wolnego terminu pojazdu i instruktora (08:00–19:00).
                     </p>
                   </section>
