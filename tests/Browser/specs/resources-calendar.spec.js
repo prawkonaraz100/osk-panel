@@ -290,9 +290,10 @@ async function dragLessonToTarget(source, targetDay) {
     return safePoint
   })
 
-  // Drop events bubble from descendants, so the target may safely be a
-  // heading, lesson chip or other child as long as hit-testing stays inside
-  // the actual resource-day drop zone.
+  // Drop events bubble from descendants, but interactive descendants such as
+  // quick-create buttons must never become the pointer-up endpoint. If Chromium
+  // does not accept a native drop on such a control, pointer-up can activate its
+  // click handler and open a creation form instead of rescheduling the lesson.
   const targetPosition = await targetDay.evaluate(element => {
     const bounds = element.getBoundingClientRect()
     const candidates = [0.2, 0.35, 0.5, 0.65, 0.8]
@@ -302,9 +303,10 @@ async function dragLessonToTarget(source, targetDay) {
       })))
     const safePoint = candidates.find(candidate => {
       const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      return Boolean(hit && (hit === element || element.contains(hit)))
+      if (!hit || (hit !== element && !element.contains(hit))) return false
+      return !hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
     })
-    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni upuszczenia wewnątrz pasa zasobu.')
+    if (!safePoint) throw new Error('Nie można znaleźć nieinteraktywnej powierzchni upuszczenia wewnątrz pasa zasobu.')
     return safePoint
   })
 
@@ -4956,12 +4958,18 @@ test('weekly dispatch sorts instructor and vehicle lanes independently by actual
 test('weekly dispatch drag-reschedules planned lessons through explicit versioned editor saves', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-drag-reschedule')
   const lesson = await createLesson(page, fixture, 'Jazda do przesunięcia w dyspozytorni', '10:00')
+  expect(new Date(lesson.starts_at).toISOString()).toBe('2026-09-15T08:00:00.000Z')
+  expect(new Date(lesson.ends_at).toISOString()).toBe('2026-09-15T09:00:00.000Z')
+  expect(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe('Europe/Warsaw')
+  expect((await getJson(page, '/api/v1/calendar/context')).timezone).toBe('Europe/Warsaw')
   await page.getByTestId('calendar-weekly-dispatch-view-button').click()
   const board = page.getByTestId('calendar-weekly-dispatch')
   const instructorSourceDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"][data-resource-id="' + fixture.instructor.id + '"]')
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(source).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
+  await expect(instructorTargetDay.getByTestId('weekly-dispatch-resource-day-summary')).toContainText('0 jazd')
+  await expect(instructorTargetDay.locator('.weekly-dispatch-lesson')).toHaveCount(0)
   await dragLessonToTarget(source, instructorTargetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
@@ -4983,7 +4991,14 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(firstResponse.status()).toBe(200)
   expect(firstResponse.request().headers()['if-match']).toBe('"v1"')
   expect(firstResponse.headers()['etag']).toBe('"v2"')
-  expect(await firstResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 2 })
+  expect(await firstResponse.json()).toMatchObject({
+    id: lesson.id,
+    status: 'planned',
+    version: 2,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
   page.off('request', observeWrites)
   await expect(editor.getByRole('button', { name: 'Cofnij ostatnią zmianę' })).toBeEnabled()
   await editor.getByLabel('Zamknij').click()
@@ -4993,9 +5008,12 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(movedSource).toHaveAttribute('draggable', 'true')
   const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
+  await expect(vehicleTargetDay.getByTestId('weekly-dispatch-resource-day-summary')).toContainText('0 jazd')
+  await expect(vehicleTargetDay.locator('.weekly-dispatch-lesson')).toHaveCount(0)
   await dragLessonToTarget(movedSource, vehicleTargetDay)
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
+  await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
   const secondUpdate = responseFor(page, '/api/v1/training-sessions/' + lesson.id, 'PATCH')
   await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
@@ -5003,7 +5021,14 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   expect(secondResponse.status()).toBe(200)
   expect(secondResponse.request().headers()['if-match']).toBe('"v2"')
   expect(secondResponse.headers()['etag']).toBe('"v3"')
-  expect(await secondResponse.json()).toMatchObject({ id: lesson.id, status: 'planned', version: 3 })
+  expect(await secondResponse.json()).toMatchObject({
+    id: lesson.id,
+    status: 'planned',
+    version: 3,
+    instructor_id: fixture.instructor.id,
+    vehicle_id: fixture.vehicle.id,
+    location_id: fixture.location.id,
+  })
 })
 test('weekly dispatch groups unassigned lessons by OSK-local day and keeps day counts aligned with filters', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-day-groups')
