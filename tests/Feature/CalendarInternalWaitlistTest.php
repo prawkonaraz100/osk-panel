@@ -909,6 +909,11 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
                 'waitlist_entry_id' => $entry['id'],
             ])->assertCreated()->json('offer');
+        $offerCreatedEvent = DB::table('calendar_waitlist_events')->where('waitlist_entry_id', $entry['id'])
+            ->where('event_type', 'lesson_offer_created')->first();
+        $offerSnapshot = json_decode((string) $offerCreatedEvent->after_state, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertArrayNotHasKey('student_id', $offerSnapshot);
+        $this->assertArrayNotHasKey('course_enrollment_id', $offerSnapshot);
         $this->office($fixture['actor']['session_id'])
             ->postJson('/api/v1/calendar/waitlist/cancelled-lesson-offers/'.$cancelledOffer['id'].'/reject')
             ->assertOk();
