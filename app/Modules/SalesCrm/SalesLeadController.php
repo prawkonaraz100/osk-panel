@@ -390,6 +390,41 @@ final class SalesLeadController
         return response()->json($result['body'], $result['status'])->header('ETag', $this->leads->etag($result['body']));
     }
 
+    public function bulkCompleteTasks(Request $request): JsonResponse
+    {
+        $input = $this->validated($request, [
+            'tasks' => ['required', 'array', 'min:2', 'max:20'],
+            'tasks.*' => ['required', 'array:id,expected_version'],
+            'tasks.*.id' => ['required', 'uuid', 'distinct'],
+            'tasks.*.expected_version' => ['required', 'integer', 'min:1'],
+        ]);
+        $sessionId = $this->sessionId($request);
+        $organizationId = $this->tenantAuthorizer->activeMembershipForSession($sessionId)['organization_id'];
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.view');
+        $this->tenantAuthorizer->requireOrganizationPermission($sessionId, $organizationId, 'sales_lead_tasks.manage');
+
+        $selection = array_values($input['tasks']);
+        usort($selection, static fn (array $left, array $right): int => strcmp($left['id'], $right['id']));
+        $result = $this->idempotency->execute(
+            $organizationId,
+            'sales_lead_tasks.bulk_complete',
+            $this->idempotencyKey($request),
+            ['tasks' => $selection],
+            function () use ($sessionId, $selection, $request): array {
+                $body = $this->leads->bulkCompleteTasks($sessionId, $selection, $this->requestId($request));
+
+                return [
+                    'status' => 200,
+                    'resource_type' => 'sales_lead_tasks_batch',
+                    'resource_id' => hash('sha256', implode(',', array_column($selection, 'id'))),
+                    'body' => $body,
+                ];
+            },
+        );
+
+        return response()->json($result['body'], $result['status'])->header('Cache-Control', 'no-store');
+    }
+
     /**
      * @param  array<string, mixed>  $input
      * @param  list<string>  $fields
