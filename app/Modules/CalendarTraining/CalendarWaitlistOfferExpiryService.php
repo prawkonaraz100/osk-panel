@@ -145,7 +145,7 @@ final class CalendarWaitlistOfferExpiryService
                 'waitlist_entry_id' => $offer->waitlist_entry_id, 'actor_kind' => 'system',
                 'actor_membership_id' => null, 'actor_system_key' => self::SYSTEM_ACTOR,
                 'event_type' => 'lesson_offer_expired',
-                'before_state' => json_encode((array) $offer, JSON_THROW_ON_ERROR),
+                'before_state' => json_encode(array_diff_key((array) $offer, array_flip(['student_id', 'course_enrollment_id'])), JSON_THROW_ON_ERROR),
                 'after_state' => json_encode([
                     'id' => $offer->id, 'status' => 'expired',
                     'responded_at' => $now->toIso8601String(),
