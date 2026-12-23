@@ -73,7 +73,7 @@ waitlist_retention:
     clock: 30_days_after_closed_at_and_no_active_student_course_enrollment
     terminal_statuses: [accepted, rejected, fulfilled, cancelled, expired]
     active_student_relationship_blocks_anonymization: true
-    anonymize_fields: [student_id, note]
+    anonymize_fields: [calendar_waitlist_entries.student_id, calendar_waitlist_entries.note, calendar_cancelled_lesson_offers.student_id, calendar_cancelled_lesson_offers.course_enrollment_id]
     preserve_entry_and_audit_history: true
   consent_evidence_class:
     retention_class: calendar_waitlist_consent_evidence
