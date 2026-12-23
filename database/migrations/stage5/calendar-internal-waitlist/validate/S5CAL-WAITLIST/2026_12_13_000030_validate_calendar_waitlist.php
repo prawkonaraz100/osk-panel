@@ -26,7 +26,8 @@ return new class extends Migration
             || ! Schema::hasColumns('calendar_waitlist_consent_evidence', [
                 'evidence_type', 'evidence_reference', 'text_version', 'event_at',
                 'captured_by_membership_id', 'redacted_at',
-            ]) || ! Schema::hasColumns('calendar_cancelled_lesson_offers', ['student_id', 'course_enrollment_id'])
+            ]) || ! Schema::hasColumns('calendar_waitlist_events', ['redacted_at'])
+            || ! Schema::hasColumns('calendar_cancelled_lesson_offers', ['student_id', 'course_enrollment_id'])
             || ! Schema::hasColumns('calendar_waitlist_settings', ['offer_ttl_minutes', 'updated_by_membership_id'])) {
             throw new LogicException('Calendar waitlist consent evidence, retention and offer TTL schema is incomplete.');
         }
