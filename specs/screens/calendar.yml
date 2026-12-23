@@ -1713,3 +1713,28 @@ daily_dispatch_selected_bulk_actions:
     no_mutation_on_open: true
     explicit_confirmation_required: true
     existing_authorization_if_match_idempotency_audit_and_atomicity_unchanged: true
+
+
+weekly_dispatch_selected_bulk_actions:
+  selection:
+    source: existing_weekly_dispatch_planned_formal_lesson_projection
+    controls: instructor_and_vehicle_resource_lesson_cards
+    mirrored_cards_share_one_selected_source_id: true
+    min_items: 2
+    max_items: 20
+    scope: selected_planned_lessons_in_current_filtered_osk_week
+    clear_when_week_projection_or_filter_changes: true
+  actions:
+    - bulk_resource_reassignment
+    - bulk_reschedule
+    - bulk_cancel
+  panel_selection:
+    preselected_ids: exact_weekly_dispatch_selection
+    available_ids: exact_weekly_dispatch_selection_only
+    deselection_allowed: true
+    adding_out_of_scope_lessons: forbidden
+  integrity:
+    reuse_existing_panels_and_commands: true
+    no_mutation_on_selection_or_open: true
+    explicit_confirmation_required: true
+    existing_authorization_if_match_idempotency_audit_and_atomicity_unchanged: true

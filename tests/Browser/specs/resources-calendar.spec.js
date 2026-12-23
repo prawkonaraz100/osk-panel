@@ -2522,6 +2522,68 @@ test('daily dispatch sorts instructor and vehicle lanes independently by actual 
   expect(mutations).toEqual([])
 })
 
+test('weekly dispatch selected lessons scope bulk reassign, reschedule and cancel actions across the whole week', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-selected-bulk-actions')
+  const first = await createLesson(page, fixture, 'Tygodniowa operacja zbiorcza A', '08:00')
+  const second = await createLesson(page, fixture, 'Tygodniowa operacja zbiorcza B', '09:00')
+  const outside = await createLesson(page, fixture, 'Tygodniowa operacja poza wyborem', '10:00')
+
+  await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-weekly-dispatch')
+  const firstChecks = board.locator('[data-testid="weekly-dispatch-lesson-select"][data-lesson-id="' + first.id + '"]')
+  const secondChecks = board.locator('[data-testid="weekly-dispatch-lesson-select"][data-lesson-id="' + second.id + '"]')
+  const outsideChecks = board.locator('[data-testid="weekly-dispatch-lesson-select"][data-lesson-id="' + outside.id + '"]')
+  await expect(firstChecks).toHaveCount(2)
+  await expect(secondChecks).toHaveCount(2)
+  await expect(outsideChecks).toHaveCount(2)
+
+  await firstChecks.first().check()
+  await secondChecks.first().check()
+  await expect(firstChecks.nth(1)).toBeChecked()
+  await expect(secondChecks.nth(1)).toBeChecked()
+  await expect(outsideChecks.first()).not.toBeChecked()
+  await expect(board.getByTestId('weekly-dispatch-bulk-actions')).toContainText('Zaznaczono 2 / 20')
+  await expect(board.getByTestId('weekly-dispatch-bulk-reassign')).toBeEnabled()
+  await expect(board.getByTestId('weekly-dispatch-bulk-reschedule')).toBeEnabled()
+  await expect(board.getByTestId('weekly-dispatch-bulk-cancel')).toBeEnabled()
+
+  await board.getByTestId('weekly-dispatch-bulk-reassign').click()
+  let panel = page.getByTestId('bulk-resource-reassign')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(panel.locator('input[type="checkbox"]').nth(0)).toBeChecked()
+  await expect(panel.locator('input[type="checkbox"]').nth(1)).toBeChecked()
+  await panel.getByRole('button', { name: 'Zamknij' }).click()
+
+  await board.getByTestId('weekly-dispatch-bulk-reschedule').click()
+  panel = page.getByTestId('bulk-driving-lesson-reschedule')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(panel.locator('input[type="checkbox"]').nth(0)).toBeChecked()
+  await expect(panel.locator('input[type="checkbox"]').nth(1)).toBeChecked()
+  await panel.getByRole('button', { name: 'Zamknij' }).click()
+
+  await board.getByTestId('weekly-dispatch-bulk-cancel').click()
+  panel = page.getByTestId('bulk-driving-lesson-cancel')
+  await expect(panel).toBeVisible()
+  await expect(panel.locator('input[type="checkbox"]')).toHaveCount(2)
+  await expect(panel.locator('input[type="checkbox"]').nth(0)).toBeChecked()
+  await expect(panel.locator('input[type="checkbox"]').nth(1)).toBeChecked()
+  await expect(panel).not.toContainText('Tygodniowa operacja poza wyborem')
+  expect(await getJson(page, '/api/v1/training-sessions/' + first.id)).toMatchObject({ status: 'planned' })
+  expect(await getJson(page, '/api/v1/training-sessions/' + second.id)).toMatchObject({ status: 'planned' })
+  expect(await getJson(page, '/api/v1/training-sessions/' + outside.id)).toMatchObject({ status: 'planned' })
+
+  // This part verifies the cancel panel's scoped preview only; no cancellation is submitted.
+  // Close the modal explicitly before interacting with the weekly dispatch behind its backdrop.
+  await panel.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(panel).toBeHidden()
+
+  await board.getByTestId('weekly-dispatch-bulk-clear').click()
+  await expect(board.getByTestId('weekly-dispatch-bulk-actions')).toContainText('Zaznaczono 0 / 20')
+  await expect(board.getByTestId('weekly-dispatch-bulk-reassign')).toBeDisabled()
+})
+
 test('daily dispatch selected lessons scope bulk reassign, reschedule and cancel actions', async ({ page }) => {
   const fixture = await calendarFixture(page, 'dispatch-selected-bulk-actions')
   const first = await createLesson(page, fixture, 'Dyspozytornia operacja zbiorcza A', '08:00')

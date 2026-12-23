@@ -1079,3 +1079,14 @@ changed_scope:
     ui: resources/js/modules/CalendarTraining/CalendarWorkspace.vue wraps resource identity/count, availability text and retains 44px explicit edit target
     acceptance_test: A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths
     status: IMPLEMENTED
+
+
+  - evidence: docs/555-calendar-weekly-dispatch-selected-bulk-actions.md + specs/screens/calendar.yml#weekly_dispatch_selected_bulk_actions + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can select 2–20 planned formal lessons directly in weekly dispatch instructor or vehicle lanes and launch existing bulk resource reassignment, reschedule or cancellation panels limited to exactly the selected lessons
+    domain_data: existing filtered weekly calendar event projection and source_id; mirrored instructor/vehicle cards share one selected identity; no new persistence
+    api_use_case: existing GET calendar event projection and existing bulk command endpoints only; selection and panel opening perform no mutation
+    permission: existing training_sessions.edit and tenant/resource scope authorization; no new grants
+    ui: synchronized checkboxes in both weekly resource perspectives, independent weekly action bar, exact initial selection and selection scope passed to existing panels; selection clears when the filtered weekly projection changes
+    authority: existing server preflight, explicit confirmation, If-Match, Idempotency-Key, atomicity, resource claims and audit remain authoritative; out-of-scope lessons cannot be added
+    acceptance_test: resources-calendar.spec.js verifies mirrored checkbox state, de-duplicated selected count, exact two-item scope in all three panels, exclusion of a third lesson, no mutation on open and disabled actions after clearing selection
+    status: IMPLEMENTED
