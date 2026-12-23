@@ -200,11 +200,17 @@ final class CalendarWaitlistRetentionService
                 ->whereNotNull('w.closed_at')->where('w.closed_at', '<=', $cutoff)
                 ->whereNotNull('w.student_id')->whereNull('w.contact_anonymized_at')
                 ->where('w.retention_legal_hold', false)
-                ->whereNotExists(function ($active): void {
-                    $active->selectRaw('1')->from('course_enrollments as ce')
+                ->whereNotExists(function ($relationship) use ($cutoff): void {
+                    $relationship->selectRaw('1')->from('course_enrollments as ce')
                         ->whereColumn('ce.organization_id', 'w.organization_id')
                         ->whereColumn('ce.student_id', 'w.student_id')
-                        ->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                        ->where(function ($terminal) use ($cutoff): void {
+                            $terminal->where(function ($active): void {
+                                $active->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                            })->orWhere('ce.completed_at', '>', $cutoff)
+                                ->orWhere('ce.interrupted_at', '>', $cutoff)
+                                ->orWhere('ce.cancelled_at', '>', $cutoff);
+                        });
                 })
                 ->whereNotExists(function ($offer): void {
                     $offer->selectRaw('1')->from('calendar_cancelled_lesson_offers as clo')
@@ -243,11 +249,17 @@ final class CalendarWaitlistRetentionService
                 ->whereNotNull('w.closed_at')->where('w.closed_at', '<=', $cutoff)
                 ->whereNotNull('w.student_id')->whereNull('w.contact_anonymized_at')
                 ->where('w.retention_legal_hold', true)
-                ->whereNotExists(function ($active): void {
-                    $active->selectRaw('1')->from('course_enrollments as ce')
+                ->whereNotExists(function ($relationship) use ($cutoff): void {
+                    $relationship->selectRaw('1')->from('course_enrollments as ce')
                         ->whereColumn('ce.organization_id', 'w.organization_id')
                         ->whereColumn('ce.student_id', 'w.student_id')
-                        ->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                        ->where(function ($terminal) use ($cutoff): void {
+                            $terminal->where(function ($active): void {
+                                $active->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                            })->orWhere('ce.completed_at', '>', $cutoff)
+                                ->orWhere('ce.interrupted_at', '>', $cutoff)
+                                ->orWhere('ce.cancelled_at', '>', $cutoff);
+                        });
                 })
                 ->whereNotExists(function ($offer): void {
                     $offer->selectRaw('1')->from('calendar_cancelled_lesson_offers as clo')
