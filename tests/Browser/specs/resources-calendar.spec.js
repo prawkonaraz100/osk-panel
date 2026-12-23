@@ -227,36 +227,25 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
   return lesson
 }
 
-async function dragLessonToTarget(source, targetDay, options = {}) {
+async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
-  // Keep both endpoints in view before starting the native drag. Centering the
-  // target after scrolling the source can move the source card outside the
-  // viewport; a subsequent mouse-down then selects page text instead of
-  // initiating Chromium's HTML drag operation.
-  if (options.scrollTargetDuringDrag === false) {
-    // Weekly dispatch uses adjacent day cells in a horizontally scrollable
-    // board. Center both endpoints before measuring them so a target near the
-    // viewport edge cannot trigger Chromium's drag auto-scroll and cancel
-    // the native drop.
-    await source.evaluate(element => element.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: 'instant',
-    }))
-    await targetDay.evaluate(element => element.scrollIntoView({
-      block: 'center',
-      inline: 'nearest',
-      behavior: 'instant',
-    }))
-  } else {
-    await source.scrollIntoViewIfNeeded()
-    await targetDay.evaluate(element => element.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-      behavior: 'instant',
-    }))
-    await source.scrollIntoViewIfNeeded()
-  }
+
+  // The weekly board contains distant drag endpoints (the unassigned queue
+  // precedes the resource lanes, while day cells may also be horizontally
+  // scrollable). Give Chromium a viewport large enough to expose both ends
+  // before the native gesture starts. Scrolling after mouse-down can cancel
+  // the browser's active HTML drag session.
+  await page.setViewportSize({ width: 2560, height: 2400 })
+  await source.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'center',
+    behavior: 'instant',
+  }))
+  await targetDay.evaluate(element => element.scrollIntoView({
+    block: 'center',
+    inline: 'center',
+    behavior: 'instant',
+  }))
   await page.evaluate(() => new Promise(resolve => {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   }))
@@ -267,82 +256,127 @@ async function dragLessonToTarget(source, targetDay, options = {}) {
   expect(targetBounds).not.toBeNull()
   if (!sourceBounds || !targetBounds) throw new Error('Nie można ustalić geometrii przeciągania jazdy.')
 
-  // Queue cards contain an interactive "Edytuj / przypisz" button. Starting
-  // the drag at the card center can hit that nested button instead of the
-  // draggable article, so choose a point owned by the draggable element and
-  // outside every nested interactive control.
+  const viewport = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
+  const fullyVisible = bounds => bounds.x >= 0
+    && bounds.y >= 0
+    && bounds.x + bounds.width <= viewport.width
+    && bounds.y + bounds.height <= viewport.height
+  if (!fullyVisible(sourceBounds) || !fullyVisible(targetBounds)) {
+    throw new Error('Źródło i cel przeciągania muszą być jednocześnie widoczne przed rozpoczęciem gestu.')
+  }
+
+  // Pick a point that hit-tests back to the draggable element. A button's
+  // geometric center is not necessarily its painted surface when dispatch
+  // cards and their edit affordances overlap at narrow planner widths.
   const sourcePosition = await source.evaluate(element => {
     const bounds = element.getBoundingClientRect()
-    if (element.matches('button, a, input, select, textarea')) {
-      return { x: bounds.width / 2, y: bounds.height / 2 }
-    }
     const candidates = [0.2, 0.35, 0.5, 0.65, 0.8, 0.1, 0.9]
-      .flatMap(yRatio => [0.25, 0.5, 0.75].map(xRatio => ({
+      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
+        x: bounds.width * xRatio,
+        y: bounds.height * yRatio,
+      })))
+    const isDraggableSurface = candidate => {
+      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
+      if (!hit || !(hit === element || element.contains(hit))) return false
+      if (element.matches('button, a, input, select, textarea')) return true
+      return !hit.closest('button, a, input, select, textarea')
+    }
+    const safePoint = candidates.find(isDraggableSurface)
+    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni przeciągania wewnątrz karty jazdy.')
+    return safePoint
+  })
+
+  // Drop events bubble from descendants, so the target may safely be a
+  // heading, lesson chip or other child as long as hit-testing stays inside
+  // the actual resource-day drop zone.
+  const targetPosition = await targetDay.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8]
+      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
         x: bounds.width * xRatio,
         y: bounds.height * yRatio,
       })))
     const safePoint = candidates.find(candidate => {
       const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
+      return Boolean(hit && (hit === element || element.contains(hit)))
     })
-    if (!safePoint) throw new Error('Karta jazdy nie ma bezpiecznego punktu rozpoczęcia przeciągania poza kontrolkami.')
+    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni upuszczenia wewnątrz pasa zasobu.')
     return safePoint
   })
 
-  const targetPosition = await targetDay.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    const x = bounds.width / 2
-    if (element.matches('button, a, input, select, textarea')) {
-      return { x, y: bounds.height / 2 }
+  // Record the browser's native drag lifecycle while keeping the actual
+  // pointer gesture unchanged. This distinguishes a missing native drop from
+  // an application drop-handler regression in Chromium.
+  await page.evaluate(() => {
+    window.__oskDragLifecycle = []
+    window.__oskDragLifecycleListener = event => {
+      window.__oskDragLifecycle.push({
+        type: event.type,
+        target: event.target instanceof Element ? event.target.className.toString() : event.target?.nodeName,
+        phase: event.eventPhase,
+      })
     }
-    const candidates = [0.5, 0.65, 0.8, 0.35, 0.2]
-      .map(ratio => ({ x, y: bounds.height * ratio }))
-    return candidates.find(candidate => {
-      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      return Boolean(hit && element.contains(hit) && !hit.closest('button, a, input, select, textarea'))
-    }) ?? candidates[0]
+    for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+      document.addEventListener(type, window.__oskDragLifecycleListener, true)
+    }
   })
 
-  // Some planner layouts need the target scrolled into view after the drag
-  // starts. Weekly dispatch cells are already simultaneously visible after
-  // the preparation above; scrolling their target during an active native
-  // drag can cancel Chromium's drag session and turn the gesture into text
-  // selection. Keep the viewport stable for that layout.
-  if (options.scrollTargetDuringDrag === false) {
-    const viewportHeight = await page.evaluate(() => window.innerHeight)
-    const sourceVisible = sourceBounds.y >= 0 && sourceBounds.y + sourceBounds.height <= viewportHeight
-    const targetVisible = targetBounds.y >= 0 && targetBounds.y + targetBounds.height <= viewportHeight
-    if (!sourceVisible || !targetVisible) {
-      throw new Error('Źródło i cel tygodniowej dyspozytorni muszą być widoczne przed rozpoczęciem przeciągania.')
-    }
-
-    // Playwright's native dragTo performs the full HTML drag gesture (including
-    // the browser drag threshold and drag lifecycle) without an intermediate
-    // scroll that can cancel Chromium's active drag session.
-    await source.dragTo(targetDay, { sourcePosition, targetPosition })
-    return
-  }
-
+  // Use fixed viewport coordinates for a real Chromium dragstart/dragover/drop
+  // lifecycle. Do not let Playwright scroll either endpoint during the drag.
   const sourceX = sourceBounds.x + sourcePosition.x
   const sourceY = sourceBounds.y + sourcePosition.y
+  const targetX = targetBounds.x + targetPosition.x
+  const targetY = targetBounds.y + targetPosition.y
   await page.mouse.move(sourceX, sourceY)
   await page.mouse.down()
   await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
-  await targetDay.evaluate(element => element.scrollIntoView({
-    block: 'center',
-    inline: 'nearest',
-    behavior: 'instant',
-  }))
-  const visibleTargetBounds = await targetDay.boundingBox()
-  expect(visibleTargetBounds).not.toBeNull()
-  if (!visibleTargetBounds) {
-    await page.mouse.up()
-    throw new Error('Nie można ustalić położenia celu przeciągania.')
+  // Move directly to the target after the drag threshold. Intermediate
+  // pointer steps can trigger Chromium's native autoscroll over the long
+  // queue-to-resource path and move the drop zone away from the release point.
+  await page.mouse.move(targetX, targetY, { steps: 1 })
+  let finalTargetHit = await targetDay.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    return {
+      inside: Boolean(hit && (hit === element || element.contains(hit))),
+      target: hit instanceof Element ? hit.className.toString() : hit?.nodeName,
+    }
+  }, { x: targetX, y: targetY })
+  if (!finalTargetHit.inside) {
+    const refreshedPoint = await targetDay.evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      const candidates = [0.35, 0.5, 0.65]
+        .flatMap(yRatio => [0.3, 0.5, 0.7].map(xRatio => ({
+          x: bounds.x + bounds.width * xRatio,
+          y: bounds.y + bounds.height * yRatio,
+        })))
+      return candidates.find(point => {
+        const hit = document.elementFromPoint(point.x, point.y)
+        return Boolean(hit && (hit === element || element.contains(hit)))
+      }) ?? null
+    })
+    if (refreshedPoint) {
+      await page.mouse.move(refreshedPoint.x, refreshedPoint.y, { steps: 1 })
+      finalTargetHit = await targetDay.evaluate((element, point) => {
+        const hit = document.elementFromPoint(point.x, point.y)
+        return {
+          inside: Boolean(hit && (hit === element || element.contains(hit))),
+          target: hit instanceof Element ? hit.className.toString() : hit?.nodeName,
+        }
+      }, refreshedPoint)
+    }
   }
-  const dropX = visibleTargetBounds.x + targetPosition.x
-  const dropY = visibleTargetBounds.y + targetPosition.y
-  await page.mouse.move(dropX, dropY, { steps: 10 })
+  console.log('OSK_DROP_TARGET_HIT=' + JSON.stringify(finalTargetHit))
+  expect(finalTargetHit.inside).toBe(true)
   await page.mouse.up()
+  const lifecycle = await page.evaluate(() => {
+    for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+      document.removeEventListener(type, window.__oskDragLifecycleListener, true)
+    }
+    return window.__oskDragLifecycle
+  })
+  console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
+  expect(lifecycle.map(event => event.type)).toContain('dragstart')
+  expect(lifecycle.map(event => event.type)).toContain('drop')
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
@@ -4365,7 +4399,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const source = instructorSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(source).toHaveAttribute('draggable', 'true')
   const instructorTargetDay = board.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-16"][data-resource-id="' + fixture.instructor.id + '"]')
-  await dragLessonToTarget(source, instructorTargetDay, { scrollTargetDuringDrag: false })
+  await dragLessonToTarget(source, instructorTargetDay)
 
   const editor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(editor).toBeVisible()
@@ -4396,7 +4430,7 @@ test('weekly dispatch drag-reschedules planned lessons through explicit versione
   const movedSource = vehicleSourceDay.locator('.weekly-dispatch-lesson').filter({ hasText: 'Jazda do przesunięcia w dyspozytorni' })
   await expect(movedSource).toHaveAttribute('draggable', 'true')
   const vehicleTargetDay = board.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-17"][data-resource-id="' + fixture.vehicle.id + '"]')
-  await dragLessonToTarget(movedSource, vehicleTargetDay, { scrollTargetDuringDrag: false })
+  await dragLessonToTarget(movedSource, vehicleTargetDay)
   await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-17T10:00')
   await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-17T11:00')
   await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
@@ -4657,6 +4691,59 @@ test('weekly dispatch offers quick-create in partially occupied instructor and v
   await expect(vehicleDialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
   await vehicleDialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
   await expect(vehicleDialog).toHaveCount(0)
+  expect(writes).toEqual([])
+})
+
+test('daily dispatch resource lanes quick-create lessons with the first free OSK-local time without saving', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'daily-dispatch-quick-create')
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  const instructorQuickCreate = board.locator('[data-testid="dispatch-instructor-quick-create"][data-resource-id="' + fixture.instructor.id + '"]')
+  const vehicleQuickCreate = board.locator('[data-testid="dispatch-vehicle-quick-create"][data-resource-id="' + fixture.vehicle.id + '"]')
+  const writes = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/calendar/driving-lessons') writes.push(request)
+  })
+
+  await expect(instructorQuickCreate).toContainText('08:00')
+  await instructorQuickCreate.click()
+  let dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue(fixture.day)
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue('')
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await expect(vehicleQuickCreate).toContainText('08:00')
+  await vehicleQuickCreate.click()
+  dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue(fixture.day)
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('08:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue('')
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  expect(writes).toEqual([])
+  const occupiedLesson = await createLesson(page, fixture, 'Jazda zajmująca zasoby dziennej dyspozytorni', '08:00', fixture.studentId, false)
+  writes.length = 0
+  await expect(board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + occupiedLesson.id + '"]')).toHaveCount(2)
+  await expect(instructorQuickCreate).toContainText('09:00')
+  await instructorQuickCreate.click()
+  dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('09:00')
+  await expect(dialog.getByLabel('Instruktor (opcjonalnie)')).toHaveValue(fixture.instructor.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await expect(vehicleQuickCreate).toContainText('09:00')
+  await vehicleQuickCreate.click()
+  dialog = page.getByRole('dialog', { name: 'Dodaj wydarzenie' })
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('09:00')
+  await expect(dialog.getByLabel('Pojazd (opcjonalnie)')).toHaveValue(fixture.vehicle.id)
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
   expect(writes).toEqual([])
 })
 

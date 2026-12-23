@@ -1640,6 +1640,28 @@ weekly_dispatch_resource_workload_sort:
   constraints: { no_new_endpoint_persistence_permission_or_grant: true, no_auto_assignment: true }
 
 
+daily_dispatch_resource_quick_create:
+  entrypoint: existing_daily_dispatch_board
+  instructor_lane:
+    action: open_existing_lesson_form
+    prefilled: [driving_lesson_type, selected_OSK_local_date, instructor_id, first_free_60_minute_start]
+  vehicle_lane:
+    action: open_existing_lesson_form
+    prefilled: [driving_lesson_type, selected_OSK_local_date, vehicle_id, first_free_60_minute_start]
+  suggestion:
+    search_window: ["08:00", "19:00"]
+    candidate_step_minutes: 30
+    duration_minutes: 60
+    excludes_existing_resource_commitments: true
+    no_available_slot: show_explanatory_empty_state
+    source: existing_local_calendar_projection
+    not_a_reservation_or_conflict_guarantee: true
+  save:
+    requires_existing_form_explicit_confirmation: true
+    server_preflight_and_versioned_write_remain_authoritative: true
+  no_api_write_on_open_or_cancel: true
+  no_new_endpoint_or_persistence: true
+
 daily_dispatch_resource_workload_sort:
   visibility: dispatch_board
   independent_controls: [instructors, vehicles]

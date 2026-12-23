@@ -3155,7 +3155,7 @@ function handleError(caught: unknown): void {
               <div
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
-                @dragover.prevent="allowLessonDrop"
+                @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
               >
                 <div
@@ -3174,7 +3174,7 @@ function handleError(caught: unknown): void {
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
-                    @dragover.prevent="allowLessonDrop"
+                    @dragover.capture.prevent="allowLessonDrop"
                   />
                 </div>
                 <div class="day-timeline-events">
@@ -3538,8 +3538,8 @@ function handleError(caught: unknown): void {
                 data-testid="dispatch-resource-lane"
                 data-resource-kind="instructor"
                 :data-resource-id="person.id"
-                @dragover="allowLessonDrop"
-                @drop="dropLesson($event, dateKey(cursor), person.id)"
+                @dragover.capture="allowLessonDrop"
+                @drop.capture="dropLesson($event, dateKey(cursor), person.id)"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -3586,6 +3586,23 @@ function handleError(caught: unknown): void {
                 >
                   Brak jazd
                 </p>
+                <button
+                  v-if="instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id)"
+                  type="button"
+                  class="weekly-dispatch-quick-create"
+                  data-testid="dispatch-instructor-quick-create"
+                  :data-date="dateKey(cursor)"
+                  :data-resource-id="person.id"
+                  @click="openInstructorLesson(dateFromCalendarKey(dateKey(cursor)), person.id)"
+                >
+                  + Dodaj jazdę {{ instructorStartTime(dateFromCalendarKey(dateKey(cursor)), person.id) }}
+                </button>
+                <p
+                  v-else-if="person.items.length === 0"
+                  class="dispatch-resource-empty"
+                >
+                  Brak jazd · brak wolnego czasu 08:00–19:00
+                </p>
               </article>
               <p
                 v-if="dispatchInstructorRows.length === 0"
@@ -3627,8 +3644,8 @@ function handleError(caught: unknown): void {
                 data-testid="dispatch-resource-lane"
                 data-resource-kind="vehicle"
                 :data-resource-id="vehicle.id"
-                @dragover="allowLessonDrop"
-                @drop="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
+                @dragover.capture="allowLessonDrop"
+                @drop.capture="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
@@ -3674,6 +3691,23 @@ function handleError(caught: unknown): void {
                   class="dispatch-resource-empty"
                 >
                   Brak jazd
+                </p>
+                <button
+                  v-if="vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
+                  type="button"
+                  class="weekly-dispatch-quick-create"
+                  data-testid="dispatch-vehicle-quick-create"
+                  :data-date="dateKey(cursor)"
+                  :data-resource-id="vehicle.id"
+                  @click="openVehicleLesson(dateFromCalendarKey(dateKey(cursor)), vehicle.id)"
+                >
+                  + Dodaj jazdę {{ vehicleStartTime(dateFromCalendarKey(dateKey(cursor)), vehicle.id) }}
+                </button>
+                <p
+                  v-else-if="vehicle.items.length === 0"
+                  class="dispatch-resource-empty"
+                >
+                  Brak jazd · brak wolnego czasu 08:00–19:00
                 </p>
               </article>
               <p
@@ -3901,8 +3935,8 @@ function handleError(caught: unknown): void {
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(person.items, day.key, 'instructor')}`"
                     @dragenter.prevent
-                    @dragover="allowLessonDrop"
-                    @drop="dropLesson($event, day.key, person.id)"
+                    @dragover.capture="allowLessonDrop"
+                    @drop.capture="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <small
@@ -4050,8 +4084,8 @@ function handleError(caught: unknown): void {
                     role="group"
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.prevent
-                    @dragover="allowLessonDrop"
-                    @drop="dropVehicleLesson($event, day.key, vehicle.id)"
+                    @dragover.capture="allowLessonDrop"
+                    @drop.capture="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span
@@ -4321,7 +4355,7 @@ function handleError(caught: unknown): void {
             class="instructor-week-column"
             data-testid="vehicle-week-column"
             :data-vehicle-id="vehicle.id"
-            @dragover.prevent="allowLessonDrop"
+            @dragover.capture.prevent="allowLessonDrop"
             @drop.capture="dropVehicleLessonAtPosition($event, vehicle.id)"
           >
             <header class="instructor-week-heading">
@@ -4356,7 +4390,7 @@ function handleError(caught: unknown): void {
               :class="{ today: day.today }"
               :data-work-date="day.key"
               @dragenter.prevent
-              @dragover.prevent="allowLessonDrop"
+              @dragover.capture.prevent="allowLessonDrop"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
@@ -4806,8 +4840,8 @@ function handleError(caught: unknown): void {
               class="instructor-week-day"
               :class="{ today: day.today }"
               @dragenter.prevent
-              @dragover="allowLessonDrop"
-              @drop="dropLesson($event, day.key, person.id)"
+              @dragover.capture="allowLessonDrop"
+              @drop.capture="dropLesson($event, day.key, person.id)"
             >
               <div class="instructor-week-day-heading">
                 <strong>{{ WEEKDAY_LABELS[(day.date.getUTCDay() + 6) % 7] }} · {{ formatDayNumber(day.date) }}</strong>
