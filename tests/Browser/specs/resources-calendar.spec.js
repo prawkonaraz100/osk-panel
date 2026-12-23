@@ -4402,7 +4402,7 @@ test('calendar unassigned lesson queue exposes missing vehicle and saves assignm
 
 test('calendar unassigned bulk assignment blocks the whole batch when any selected resource preview conflicts', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
-  const fixture = await calendarFixture(page, 'unassigned-bulk-assignment-conflict')
+  const fixture = await calendarFixture(page, 'unassigned-bulk-assignment-conflict', true)
   const target = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
     name: 'Jazda do przydzielenia z konfliktem',
@@ -4412,7 +4412,7 @@ test('calendar unassigned bulk assignment blocks the whole batch when any select
   })
   const otherInstructor = await createInstructor(page, fixture.location, 'unassigned-conflict-other')
   await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
-    course_enrollment_id: fixture.courseId,
+    course_enrollment_id: fixture.other.courseId,
     name: 'Zajęty zasób w tym samym czasie',
     starts_at: '2026-09-15T10:00:00Z',
     ends_at: '2026-09-15T11:00:00Z',
