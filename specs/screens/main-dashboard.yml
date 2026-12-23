@@ -9,11 +9,39 @@ screen:
 
 layout:
   desktop_cards:
+    - office_attention_hub
     - licenses
     - internal_exams
-    - sales_work_queue
     - notifications
     - calendar
+
+office_attention_hub:
+  title: Kolejka spraw wymagających uwagi
+  purpose: one read-only entry point for sales, active-course progress, scheduling and formal-document review
+  visible_when: at_least_one_independently_authorized_domain
+  domains:
+    sales_work_queue:
+      source: GET /api/v1/sales/report
+      visible_when: [sales_leads.view, sales_lead_tasks.view]
+      scope: existing_sales_report_scope
+    course_attention:
+      source: GET /api/v1/dashboard.course_attention
+      visible_when: [students.view, courses.view, exams.view, training_sessions.view]
+      scope: intersection_of_existing_student_course_exam_and_training_scopes
+    formal_document_freshness:
+      source: GET /api/v1/dashboard.formal_document_freshness
+      visible_when: [formal_documents.view]
+      scope: existing_formal_document_student_scope
+  invariants:
+    - each_domain_is_independently_authorized_and_failure_isolated
+    - no_cross_domain_scope_union_or_permission_bypass
+    - counts_are_not_added_because_course_metrics_overlap
+    - unavailable_data_is_not_rendered_as_zero
+    - read_only_no_lifecycle_mutation_generation_approval_or_delivery
+    - no_new_permissions_grants_roles_or_persistence
+  responsive_layout:
+    desktop_columns: 2
+    narrow_viewport_columns: 1
 
 licenses_card:
   metrics:

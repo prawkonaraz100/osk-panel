@@ -6,6 +6,32 @@ use PHPUnit\Framework\TestCase;
 
 final class DashboardUiContractTest extends TestCase
 {
+    public function test_office_attention_domains_share_one_hub_without_merging_authorization_or_counts(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $dashboard = file_get_contents($root.'/resources/js/modules/CommerceDashboard/DashboardWorkspace.vue');
+
+        $this->assertIsString($dashboard);
+        $hub = strpos($dashboard, 'data-testid="office-attention-hub"');
+        $course = strpos($dashboard, 'data-testid="course-attention"');
+        $documents = strpos($dashboard, 'data-testid="formal-document-freshness"');
+        $sales = strpos($dashboard, 'data-testid="sales-work-queue"');
+        $summary = strpos($dashboard, 'class="dashboard-top-grid"');
+
+        $this->assertNotFalse($hub);
+        $this->assertNotFalse($course);
+        $this->assertNotFalse($documents);
+        $this->assertNotFalse($sales);
+        $this->assertNotFalse($summary);
+        $this->assertGreaterThan($hub, $course);
+        $this->assertGreaterThan($hub, $documents);
+        $this->assertGreaterThan($hub, $sales);
+        $this->assertLessThan($summary, $sales);
+        $this->assertStringContainsString('liczniki mogą się nakładać i nie są sumowane', $dashboard);
+        $this->assertStringContainsString('v-if="data.course_attention || data.formal_document_freshness || salesWorkQueueVisible"', $dashboard);
+        $this->assertStringContainsString('office-attention-domains', $dashboard);
+    }
+
     public function test_main_dashboard_uses_real_projection_and_confirmed_navigation_contract(): void
     {
         $root = dirname(__DIR__, 2);
