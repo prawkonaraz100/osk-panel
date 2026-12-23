@@ -47,7 +47,7 @@ final class SalesLeadService
 
         // Suppress a matching lead reminder before narrowing to one employee.
         // A distinct appointment remains visible, even when the lead also has tasks.
-        $reminders = $leads->selectRaw('NULL AS task_id, NULL AS title, l.next_follow_up_at AS due_at, l.assigned_membership_id')
+        $reminders = $leads->selectRaw('NULL AS task_id, NULL AS title, l.next_follow_up_at AS due_at, l.assigned_membership_id, NULL AS task_version')
             ->whereNotExists(function (Builder $other): void {
                 $other->selectRaw('1')->from('sales_lead_tasks as o')
                     ->whereColumn('o.organization_id', 'l.organization_id')
