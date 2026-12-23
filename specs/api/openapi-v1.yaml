@@ -350,6 +350,7 @@ x-contract-files:
     - ./paths/calendar-internal-waitlist.yaml
     - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
+    - ./paths/sales-crm-segments.yaml
     - ./paths/public-inquiries.yaml
     - ./paths/sales-crm-privacy.yaml
     - ./paths/resources.yaml
