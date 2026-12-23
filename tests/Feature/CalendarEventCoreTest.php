@@ -53,6 +53,64 @@ final class CalendarEventCoreTest extends TestCase
             ->assertJsonPath('timezone', 'Europe/Warsaw');
     }
 
+    public function test_organization_timezone_rejects_unknown_iana_zone_and_calendar_context_tracks_valid_changes(): void
+    {
+        $fixture = $this->fixture();
+        $sessionId = $fixture['actor']['session_id'];
+        $organizationId = $fixture['actor']['organization_id'];
+        // Updating the organization timezone is guarded by organization.edit;
+        // the calendar fixture intentionally grants calendar permissions only.
+        FoundationSchema::grant($fixture['actor']['membership_id'], 'organization.edit', ['organization']);
+
+        // Organization settings projection requires a primary e-mail login
+        // identifier; keep the synthetic actor complete like a real account.
+        DB::table('auth_login_identifiers')->insert([
+            'id' => (string) Str::uuid7(),
+            'user_id' => $fixture['actor']['user_id'],
+            'identifier_type' => 'email',
+            'identifier_normalized' => 'calendar-owner-'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'is_primary_for_type' => true,
+            'verified_at' => now(),
+            'created_at' => now(),
+            'revoked_at' => null,
+        ]);
+
+        $settings = $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/organization/settings')
+            ->assertOk();
+        $version = (int) $settings->json('version');
+
+        $invalid = $this->withSession(['auth_session_id' => $sessionId])
+            ->withHeaders([
+                'If-Match' => '"v'.$version.'"',
+                'Idempotency-Key' => (string) Str::uuid7(),
+            ])
+            ->patchJson('/api/v1/organization', ['timezone' => 'Mars/Olympus']);
+
+        $invalid->assertUnprocessable();
+        $this->assertSame(
+            'Europe/Warsaw',
+            DB::table('organizations')->where('id', $organizationId)->value('timezone'),
+        );
+
+        $valid = $this->withSession(['auth_session_id' => $sessionId])
+            ->withHeaders([
+                'If-Match' => '"v'.$version.'"',
+                'Idempotency-Key' => (string) Str::uuid7(),
+            ])
+            ->patchJson('/api/v1/organization', ['timezone' => 'America/Los_Angeles']);
+
+        $valid->assertOk()->assertJsonPath('timezone', 'America/Los_Angeles');
+        $this->withSession(['auth_session_id' => $sessionId])
+            ->getJson('/api/v1/calendar/context')
+            ->assertOk()
+            ->assertJsonPath('timezone', 'America/Los_Angeles');
+        $this->assertSame(
+            'America/Los_Angeles',
+            DB::table('organizations')->where('id', $organizationId)->value('timezone'),
+        );
+    }
+
     public function test_daily_plan_pdf_uses_organization_local_day_scope_and_performs_no_writes(): void
     {
         $fixture = $this->fixture();

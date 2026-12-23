@@ -321,53 +321,13 @@ async function dragLessonToTarget(source, targetDay) {
     }
   })
 
-  // Use fixed viewport coordinates for a real Chromium dragstart/dragover/drop
-  // lifecycle. Do not let Playwright scroll either endpoint during the drag.
-  const sourceX = sourceBounds.x + sourcePosition.x
-  const sourceY = sourceBounds.y + sourcePosition.y
-  const targetX = targetBounds.x + targetPosition.x
-  const targetY = targetBounds.y + targetPosition.y
-  await page.mouse.move(sourceX, sourceY)
-  await page.mouse.down()
-  await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
-  // Move directly to the target after the drag threshold. Intermediate
-  // pointer steps can trigger Chromium's native autoscroll over the long
-  // queue-to-resource path and move the drop zone away from the release point.
-  await page.mouse.move(targetX, targetY, { steps: 1 })
-  let finalTargetHit = await targetDay.evaluate((element, point) => {
-    const hit = document.elementFromPoint(point.x, point.y)
-    return {
-      inside: Boolean(hit && (hit === element || element.contains(hit))),
-      target: hit instanceof Element ? hit.className.toString() : hit?.nodeName,
-    }
-  }, { x: targetX, y: targetY })
-  if (!finalTargetHit.inside) {
-    const refreshedPoint = await targetDay.evaluate(element => {
-      const bounds = element.getBoundingClientRect()
-      const candidates = [0.35, 0.5, 0.65]
-        .flatMap(yRatio => [0.3, 0.5, 0.7].map(xRatio => ({
-          x: bounds.x + bounds.width * xRatio,
-          y: bounds.y + bounds.height * yRatio,
-        })))
-      return candidates.find(point => {
-        const hit = document.elementFromPoint(point.x, point.y)
-        return Boolean(hit && (hit === element || element.contains(hit)))
-      }) ?? null
-    })
-    if (refreshedPoint) {
-      await page.mouse.move(refreshedPoint.x, refreshedPoint.y, { steps: 1 })
-      finalTargetHit = await targetDay.evaluate((element, point) => {
-        const hit = document.elementFromPoint(point.x, point.y)
-        return {
-          inside: Boolean(hit && (hit === element || element.contains(hit))),
-          target: hit instanceof Element ? hit.className.toString() : hit?.nodeName,
-        }
-      }, refreshedPoint)
-    }
-  }
-  console.log('OSK_DROP_TARGET_HIT=' + JSON.stringify(finalTargetHit))
-  expect(finalTargetHit.inside).toBe(true)
-  await page.mouse.up()
+  // Use Playwright's native HTML drag primitive rather than synthesizing a
+  // raw mouse-down/move/up sequence. The latter can cross Chromium's pointer
+  // threshold without starting the browser drag operation on draggable buttons.
+  await source.dragTo(targetDay, {
+    sourcePosition,
+    targetPosition,
+  })
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
       document.removeEventListener(type, window.__oskDragLifecycleListener, true)
