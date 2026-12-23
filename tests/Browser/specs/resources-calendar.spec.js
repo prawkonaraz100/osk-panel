@@ -2274,6 +2274,46 @@ test('daily dispatch board reconciles instructor and vehicle lanes and surfaces 
   await expect(page.getByRole('dialog', { name: /Jazda bez pojazdu/ })).toBeVisible()
 })
 
+test('daily dispatch shows published instructor and vehicle availability in OSK local time', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'daily-dispatch-published-availability')
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname !== '/api/v1/availability-slots') return route.continue()
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data: [
+        {
+          id: 'dispatch-instructor-slot',
+          status: 'available',
+          instructor_id: fixture.instructor.id,
+          vehicle_id: null,
+          location_id: null,
+          starts_at: '2026-09-15T10:00:00.000Z',
+          ends_at: '2026-09-15T11:00:00.000Z',
+        },
+        {
+          id: 'dispatch-vehicle-slot',
+          status: 'available',
+          instructor_id: null,
+          vehicle_id: fixture.vehicle.id,
+          location_id: null,
+          starts_at: '2026-09-15T12:00:00.000Z',
+          ends_at: '2026-09-15T13:00:00.000Z',
+        },
+      ] }),
+    })
+  })
+
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  const instructorWindows = board.getByTestId('dispatch-instructor-availability-' + fixture.instructor.id)
+  const vehicleWindows = board.getByTestId('dispatch-vehicle-availability-' + fixture.vehicle.id)
+  await expect(instructorWindows).toContainText('12:00–13:00')
+  await expect(vehicleWindows).toContainText('14:00–15:00')
+  await expect(board).toContainText('podglądem planu, nie rezerwacją')
+})
+
 test('mobile daily dispatch board switches between instructor and vehicle resource lanes without losing assignment queue', async ({ page }) => {
   const fixture = await calendarFixture(page, 'mobile-dispatch-resource-focus')
   await createLesson(page, fixture, 'Mobilna dyspozytornia kompletna', '10:00')
