@@ -1126,6 +1126,11 @@ final class CalendarInternalWaitlistTest extends TestCase
             RetentionExecutor::EXECUTION_CONFIRMATION, $fixture['actor']['organization_id'], CarbonImmutable::now(),
         );
         $this->assertSame(0, $auditRedactedAgain['deleted_or_redacted_count']);
+        $this->assertDatabaseHas('data_retention_execution_runs', [
+            'data_class' => 'calendar_waitlist_audit_evidence',
+            'deleted_or_redacted_count' => 1,
+            'result' => 'completed',
+        ]);
         $this->assertDatabaseHas('calendar_waitlist_events', [
             'waitlist_entry_id' => $entry['id'], 'event_type' => 'created',
             'actor_kind' => 'redacted', 'actor_membership_id' => null, 'actor_system_key' => null,
