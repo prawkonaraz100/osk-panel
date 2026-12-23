@@ -93,7 +93,7 @@ waitlist_retention:
     explicit_reason_required: true
     tenant_membership_actor_required: true
     place_and_release_audited: true
-    blocks_contact_and_consent_redaction: true
+    blocks_contact_consent_and_audit_redaction: true
   execution:
     privileged_retention_executor_only: true
     enabled_by_default: false
