@@ -84,8 +84,9 @@ final class SalesCrmSegmentsService
         return ['data' => $data];
     }
 
-    /** @return array<string,mixed> */
-    /** @param array<string,mixed> $criteria */
+    /** @param array<string,mixed> $criteria
+     * @return array<string,mixed>
+     */
     public function createDynamic(string $sessionId, string $name, array $criteria, string $requestId): array
     {
         $membership = $this->tenant->activeMembershipForSession($sessionId);
@@ -137,8 +138,9 @@ final class SalesCrmSegmentsService
         });
     }
 
-    /** @return array<string,mixed> */
-    /** @param list<string> $leadIds */
+    /** @param list<string> $leadIds
+     * @return array<string,mixed>
+     */
     public function createSnapshot(string $sessionId, string $sourceSegmentId, string $name, array $leadIds, string $requestId): array
     {
         [$actor, $source] = $this->segmentAccess($sessionId, $sourceSegmentId, 'manage');
@@ -332,8 +334,10 @@ final class SalesCrmSegmentsService
         });
     }
 
-    /** @return array<string,mixed> */
-    /** @param list<string> $leadIds @param array<string,mixed> $payload */
+    /** @param list<string> $leadIds
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
     public function preview(string $sessionId, string $segmentId, string $action, array $leadIds, array $payload, string $idempotencyKey): array
     {
         [$actor, $segment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
@@ -476,7 +480,7 @@ final class SalesCrmSegmentsService
 
             foreach ($leadIds as $leadId) {
                 $row = $rows->get($leadId);
-                if (! isset($memberIds[$leadId]) || (int) $row->version !== $versions[$leadId]) {
+                if ($row === null || ! isset($memberIds[$leadId]) || (int) $row->version !== $versions[$leadId]) {
                     throw ResourceDomainException::conflict('A selected lead changed or no longer belongs to this segment. No records were changed.');
                 }
                 $reason = $this->actionBlockReason($organizationId, $row, $action, $payload);
@@ -614,8 +618,9 @@ final class SalesCrmSegmentsService
         }
     }
 
-    /** @return array<string,mixed> */
-    /** @param array<string,mixed> $criteria */
+    /** @param array<string,mixed> $criteria
+     * @return array<string,mixed>
+     */
     private function normalizeCriteria(string $organizationId, array $criteria): array
     {
         $allowed = ['q', 'statuses', 'assigned_membership_id', 'overdue', 'source_code', 'created_from', 'created_to', 'requested_category_id', 'preferred_contact_channel'];
