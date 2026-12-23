@@ -11,6 +11,7 @@ use LogicException;
 final class CalendarWaitlistRetentionService
 {
     private const SYSTEM_ACTOR = 'calendar_waitlist_retention';
+
     private const LOCK_KEY = 78136415920427;
 
     public function setLegalHold(string $organizationId, string $entryId, string $membershipId, bool $enabled, ?string $reason = null): void
