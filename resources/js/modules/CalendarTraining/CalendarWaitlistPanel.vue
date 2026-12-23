@@ -234,6 +234,21 @@ async function accept(entry: Entry): Promise<void> {
 }
 
 
+async function rejectOffer(entry: Entry): Promise<void> {
+  if (saving.value || !window.confirm('Odrzucić ofertę terminu?')) return
+  saving.value = true
+  error.value = ''
+  try {
+    await api(`/api/v1/calendar/waitlist/${entry.id}/reject`, { method: 'POST', idempotent: true })
+    notice.value = 'Oferta została odrzucona, a zgłoszenie zamknięte.'
+    await loadEntries()
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.message : 'Nie udało się odrzucić oferty.'
+  } finally {
+    saving.value = false
+  }
+}
+
 async function rejectCancelledOffer(entry: Entry): Promise<void> {
   if (!entry.cancelled_lesson_offer_id || saving.value || !window.confirm('Odrzucić ofertę zwolnionej jazdy?')) return
   saving.value = true
@@ -505,6 +520,15 @@ function statusLabel(status: Entry['status']): string {
             type="button"
             :disabled="saving"
             @click="rejectCancelledOffer(entry)"
+          >
+            Odrzuć ofertę
+          </button>
+          <button
+            v-if="entry.status === 'offered'"
+            class="waitlist-button danger"
+            type="button"
+            :disabled="saving"
+            @click="rejectOffer(entry)"
           >
             Odrzuć ofertę
           </button>
