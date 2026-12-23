@@ -1069,6 +1069,23 @@ final class CalendarInternalWaitlistTest extends TestCase
             'waitlist_entry_id' => $entry['id'], 'evidence_type' => 'redacted',
             'evidence_reference' => null, 'text_version' => null, 'captured_by_membership_id' => null,
         ]);
+        try {
+            DB::transaction(function () use ($entry): void {
+                DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])->delete();
+            });
+            $this->fail('Consent evidence must not be physically deleted after redaction.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('may only be redacted', strtolower($exception->getMessage()));
+        }
+        try {
+            DB::transaction(function () use ($entry): void {
+                DB::table('calendar_waitlist_consent_evidence')->where('waitlist_entry_id', $entry['id'])
+                    ->update(['evidence_type' => 'signed_form']);
+            });
+            $this->fail('Consent evidence redaction must be one-way.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('one-way retention redaction', strtolower($exception->getMessage()));
+        }
         $this->assertDatabaseHas('calendar_waitlist_entries', [
             'id' => $entry['id'], 'student_id' => null,
         ]);
