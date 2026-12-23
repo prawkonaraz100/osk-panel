@@ -357,12 +357,10 @@ onMounted(async () => {
       class="segments-header"
     >
       <div>
-        <h2
-        >
+        <h2>
           Segmenty CRM
         </h2>
-        <p
-        >
+        <p>
           Segmenty są prywatne dla członka OSK. Dostęp innych ról wymaga jawnego uprawnienia w tej samej szkole.
         </p>
       </div>
@@ -398,12 +396,10 @@ onMounted(async () => {
       v-if="props.canManage"
       class="segments-create"
     >
-      <h3
-      >
+      <h3>
         Zapisz dynamiczny segment
       </h3>
-      <p
-      >
+      <p>
         Kryteria są ponownie obliczane przy każdym odczycie. Zapis nie zmienia leadów.
       </p>
       <label>
@@ -553,8 +549,7 @@ onMounted(async () => {
         class="segments-list"
         aria-label="Lista segmentów"
       >
-        <h3
-        >
+        <h3>
           Zapisane segmenty
         </h3>
         <p
@@ -570,16 +565,13 @@ onMounted(async () => {
           :aria-pressed="selectedSegmentId === segment.id"
           @click="selectedSegmentId = segment.id; page = 1; selectedLeadIds = []; clearPreview(); loadLeads()"
         >
-          <strong
-          >
+          <strong>
             {{ segment.name }}
           </strong>
-          <span
-          >
+          <span>
             {{ segment.type === 'dynamic' ? 'Dynamiczny' : 'Migawka' }} · {{ segment.member_count }} leadów
           </span>
-          <small
-          >
+          <small>
             {{ segment.owner_label }}
           </small>
         </button>
@@ -591,12 +583,10 @@ onMounted(async () => {
       >
         <header>
           <div>
-            <h3
-            >
+            <h3>
               {{ selectedSegment.name }}
             </h3>
-            <p
-            >
+            <p>
               {{ selectedSegment.type === 'dynamic' ? 'Wyniki są obliczane na bieżąco.' : 'Migawka zachowuje niezmienną listę ID i wersji z chwili utworzenia.' }}
             </p>
           </div>
@@ -631,8 +621,7 @@ onMounted(async () => {
         <div
           class="segments-inline"
         >
-          <span
-          >
+          <span>
             Wybrano: {{ selectedLeadIds.length }} / 50
           </span>
           <button
@@ -706,8 +695,7 @@ onMounted(async () => {
         <div
           class="segments-inline"
         >
-          <span
-          >
+          <span>
             {{ total }} leadów · strona {{ page }} z {{ lastPage }}
           </span>
           <button
@@ -733,12 +721,10 @@ onMounted(async () => {
           class="segments-actions"
           aria-label="Operacje zbiorcze"
         >
-          <h3
-          >
+          <h3>
             Bezpieczna operacja zbiorcza
           </h3>
-          <p
-          >
+          <p>
             Limit 50 leadów. Najpierw zobaczysz dokładny podgląd; zapis jest atomowy. Błąd jednego rekordu wycofuje całą paczkę.
           </p>
           <label>
