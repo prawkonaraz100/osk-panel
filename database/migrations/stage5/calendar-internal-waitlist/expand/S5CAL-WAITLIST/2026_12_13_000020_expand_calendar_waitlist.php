@@ -129,7 +129,8 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist consent evidence may only be redacted after its retention period';
     END IF;
-    IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+    IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
+       OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
        OR NEW.redacted_at < OLD.event_at + interval '36 months' OR NEW.redacted_at > now()
        OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_at, NEW.created_at)
           IS DISTINCT FROM
@@ -206,7 +207,8 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event history may not be deleted';
     END IF;
-    IF OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
+    IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
+       OR OLD.redacted_at IS NOT NULL OR NEW.redacted_at IS NULL
        OR NEW.redacted_at < OLD.occurred_at + interval '36 months' OR NEW.redacted_at > now()
        OR ROW(NEW.id, NEW.organization_id, NEW.waitlist_entry_id, NEW.event_type, NEW.request_id, NEW.occurred_at)
           IS DISTINCT FROM
@@ -251,6 +253,9 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist student may be detached only by retention anonymization';
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.contact_anonymized_at IS NULL AND NEW.contact_anonymized_at IS NOT NULL THEN
+        IF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on' THEN
+            RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact anonymization requires the privileged retention executor';
+        END IF;
         IF OLD.student_id IS NULL OR OLD.closed_at IS NULL
            OR OLD.status NOT IN ('accepted','rejected','fulfilled','cancelled','expired') THEN
             RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'waitlist contact retention requires a terminal closed entry';
@@ -402,7 +407,8 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM course_enrollments WHERE id = NEW.course_enrollment_id AND organization_id = NEW.organization_id AND student_id = NEW.student_id) THEN
             RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'candidate course must belong to offer organization and student';
         END IF;
-    ELSIF NEW.student_id IS NOT NULL OR NEW.course_enrollment_id IS NOT NULL OR NOT EXISTS (
+    ELSIF current_setting('app.retention_executor', true) IS DISTINCT FROM 'on'
+       OR NEW.student_id IS NOT NULL OR NEW.course_enrollment_id IS NOT NULL OR NOT EXISTS (
         SELECT 1 FROM calendar_waitlist_entries
         WHERE id = NEW.waitlist_entry_id AND organization_id = NEW.organization_id
           AND student_id IS NULL AND contact_anonymized_at IS NOT NULL
@@ -440,7 +446,8 @@ BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'cancelled lesson offers are retained as immutable lifecycle records';
     END IF;
-    IF OLD.status IN ('accepted','rejected','expired')
+    IF current_setting('app.retention_executor', true) = 'on'
+       AND OLD.status IN ('accepted','rejected','expired')
        AND OLD.student_id IS NOT NULL AND NEW.student_id IS NULL
        AND OLD.course_enrollment_id IS NOT NULL AND NEW.course_enrollment_id IS NULL
        AND ROW(NEW.organization_id, NEW.waitlist_entry_id, NEW.training_session_id, NEW.source_session_version,
