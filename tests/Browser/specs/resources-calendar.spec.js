@@ -299,6 +299,23 @@ async function dragLessonToTarget(source, targetDay) {
     }) ?? candidates[0]
   })
 
+  // Record the browser's native drag lifecycle while keeping the actual
+  // pointer gesture unchanged. This distinguishes a missing native drop from
+  // an application drop-handler regression in Chromium.
+  await page.evaluate(() => {
+    window.__oskDragLifecycle = []
+    window.__oskDragLifecycleListener = event => {
+      window.__oskDragLifecycle.push({
+        type: event.type,
+        target: event.target instanceof Element ? event.target.className.toString() : event.target?.nodeName,
+        phase: event.eventPhase,
+      })
+    }
+    for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+      document.addEventListener(type, window.__oskDragLifecycleListener, true)
+    }
+  })
+
   // Use fixed viewport coordinates for a real Chromium dragstart/dragover/drop
   // lifecycle. Do not let Playwright scroll either endpoint during the drag.
   const sourceX = sourceBounds.x + sourcePosition.x
@@ -310,6 +327,13 @@ async function dragLessonToTarget(source, targetDay) {
   await page.mouse.move(sourceX + 8, sourceY + 4, { steps: 2 })
   await page.mouse.move(targetX, targetY, { steps: 12 })
   await page.mouse.up()
+  const lifecycle = await page.evaluate(() => {
+    for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+      document.removeEventListener(type, window.__oskDragLifecycleListener, true)
+    }
+    return window.__oskDragLifecycle
+  })
+  console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
