@@ -516,6 +516,80 @@ final class CalendarInternalWaitlistTest extends TestCase
     }
 
     /** @param array<string,mixed> $payload @return array<string,mixed> */
+    public function test_background_expiry_returns_ordinary_offer_to_fifo_without_http_and_is_idempotent(): void
+    {
+        $fixture = $this->fixture();
+        $slot = app(AvailabilitySlotService::class)->create(
+            $fixture['actor']['session_id'],
+            ['instructor_id' => $fixture['instructor']['id'], 'vehicle_id' => null, 'location_id' => null,
+                'starts_at' => '2026-09-11T10:00:00+02:00', 'ends_at' => '2026-09-11T11:00:00+02:00'],
+            (string) Str::uuid7(),
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
+            ->assertCreated()->json();
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/offer', ['slot_id' => $slot['id']])
+            ->assertOk();
+
+        DB::table('calendar_waitlist_entries')->where('id', $entry['id'])
+            ->update(['offer_expires_at' => now()->subSecond()]);
+
+        $expiry = app(\\App\\Modules\\CalendarTraining\\CalendarWaitlistOfferExpiryService::class);
+        $first = $expiry->expire(100);
+        $second = $expiry->expire(100);
+
+        $this->assertSame(1, $first['ordinary_expired']);
+        $this->assertSame(0, $second['processed']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', [
+            'id' => $entry['id'], 'status' => 'waiting', 'position' => $entry['position'],
+            'assigned_slot_id' => null, 'offer_expires_at' => null,
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'], 'event_type' => 'expired',
+            'actor_kind' => 'system', 'actor_membership_id' => null,
+            'actor_system_key' => 'calendar_waitlist_expiry',
+        ]);
+    }
+
+    public function test_background_expiry_marks_cancelled_lesson_offer_with_system_actor(): void
+    {
+        $fixture = $this->fixture();
+        $lesson = app(TrainingSessionService::class)->create(
+            $fixture['actor']['session_id'], $fixture['course']['id'],
+            ['session_type' => 'practical', 'starts_at' => '2026-09-11T10:00:00+02:00',
+                'ends_at' => '2026-09-11T11:00:00+02:00', 'instructor_id' => $fixture['instructor']['id'],
+                'vehicle_id' => null, 'location_id' => null],
+            (string) Str::uuid7(),
+        );
+        app(TrainingSessionService::class)->cancel(
+            $fixture['actor']['session_id'], $lesson['id'], 'Zwolnienie terminu', (string) Str::uuid7(), true,
+        );
+        $entry = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', $this->withConsent(['student_id' => $fixture['student']['id']]))
+            ->assertCreated()->json();
+        $offer = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/cancelled-lessons/'.$lesson['id'].'/offers', [
+                'waitlist_entry_id' => $entry['id'],
+            ])->assertCreated()->json('offer');
+        DB::table('calendar_cancelled_lesson_offers')->where('id', $offer['id'])
+            ->update(['expires_at' => now()->subSecond()]);
+
+        $result = app(\\App\\Modules\\CalendarTraining\\CalendarWaitlistOfferExpiryService::class)->expire(100);
+
+        $this->assertSame(1, $result['cancelled_lesson_expired']);
+        $this->assertDatabaseHas('calendar_cancelled_lesson_offers', [
+            'id' => $offer['id'], 'status' => 'expired', 'responded_by_membership_id' => null,
+            'responded_actor_kind' => 'system', 'responded_system_key' => 'calendar_waitlist_expiry',
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_events', [
+            'waitlist_entry_id' => $entry['id'], 'event_type' => 'lesson_offer_expired',
+            'actor_kind' => 'system', 'actor_membership_id' => null,
+            'actor_system_key' => 'calendar_waitlist_expiry',
+        ]);
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'waiting']);
+    }
+
     private function withConsent(array $payload): array
     {
         return $payload + [
