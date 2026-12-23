@@ -3466,6 +3466,9 @@ test('sales CRM atomically completes only explicitly selected contact queue task
     'X-CSRF-TOKEN': csrfToken ?? '',
     'Idempotency-Key': randomUUID(),
   })
+  const membersResponse = await page.request.get('/api/v1/sales/members')
+  expect(membersResponse.status()).toBe(200)
+  const assigneeId = (await membersResponse.json()).data[0].id
   const createdTasks = []
   for (const [firstName, lastName, phone] of [
     ['Alicja', 'DoZamkniecia', '+48 500 555 101'],
@@ -3482,9 +3485,7 @@ test('sales CRM atomically completes only explicitly selected contact queue task
       data: {
         title: 'Oddzwonić — ' + firstName,
         due_at: '2026-12-24T10:00:00+01:00',
-        assigned_membership_id: (await page.request.get('/api/v1/sales/members')).ok()
-          ? (await page.request.get('/api/v1/sales/members')).json().then(data => data.data[0].id)
-          : null,
+        assigned_membership_id: assigneeId,
       },
     })
     expect(taskResponse.status()).toBe(201)
