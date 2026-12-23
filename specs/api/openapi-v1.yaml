@@ -112,6 +112,7 @@ paths:
   /sales/segments/{segmentId}/archive: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1archive' }
   /sales/segments/{segmentId}/bulk-actions/preview: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1bulk-actions~1preview' }
   /sales/segments/{segmentId}/bulk-actions/execute: { $ref: './paths/sales-crm-segments.yaml#/paths/~1sales~1segments~1{segmentId}~1bulk-actions~1execute' }
+  /sales/lead-tasks/bulk-complete: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1lead-tasks~1bulk-complete' }
   /sales/leads: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads' }
   /sales/leads/{leadId}: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}' }
   /sales/leads/{leadId}/assign: { $ref: './paths/sales-crm-leads.yaml#/paths/~1sales~1leads~1{leadId}~1assign' }
