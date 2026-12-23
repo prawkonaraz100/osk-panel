@@ -206,7 +206,7 @@ SQL);
 
         DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_events_immutable_guard() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $waitlist_event_redaction$
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION USING ERRCODE = '23514', MESSAGE = 'calendar waitlist event history may not be deleted';
@@ -227,7 +227,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$;
+$waitlist_event_redaction$;
 CREATE TRIGGER calendar_waitlist_events_immutable
 BEFORE UPDATE OR DELETE ON calendar_waitlist_events
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_events_immutable_guard()
