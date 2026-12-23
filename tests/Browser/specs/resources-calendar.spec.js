@@ -2574,6 +2574,11 @@ test('weekly dispatch selected lessons scope bulk reassign, reschedule and cance
   expect(await getJson(page, '/api/v1/training-sessions/' + second.id)).toMatchObject({ status: 'planned' })
   expect(await getJson(page, '/api/v1/training-sessions/' + outside.id)).toMatchObject({ status: 'planned' })
 
+  // This part verifies the cancel panel's scoped preview only; no cancellation is submitted.
+  // Close the modal explicitly before interacting with the weekly dispatch behind its backdrop.
+  await panel.getByRole('button', { name: 'Zamknij' }).click()
+  await expect(panel).toBeHidden()
+
   await board.getByTestId('weekly-dispatch-bulk-clear').click()
   await expect(board.getByTestId('weekly-dispatch-bulk-actions')).toContainText('Zaznaczono 0 / 20')
   await expect(board.getByTestId('weekly-dispatch-bulk-reassign')).toBeDisabled()
