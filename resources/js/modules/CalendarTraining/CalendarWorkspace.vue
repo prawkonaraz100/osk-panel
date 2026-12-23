@@ -1312,7 +1312,7 @@ watch([view, () => dateKey(cursor.value), organizationTimezone, initialCalendarS
 
 async function loadVehicleAvailability(): Promise<void> {
   const sequence = ++vehicleAvailabilitySequence
-  if (view.value !== 'vehicles' && view.value !== 'weekly-dispatch') {
+  if (view.value !== 'vehicles' && view.value !== 'weekly-dispatch' && view.value !== 'dispatch') {
     vehicleAvailabilitySlots.value = []
     vehicleAvailabilityLoading.value = false
     vehicleAvailabilityError.value = ''
@@ -1340,7 +1340,7 @@ async function loadVehicleAvailability(): Promise<void> {
 
 async function loadInstructorAvailability(): Promise<void> {
   const sequence = ++instructorAvailabilitySequence
-  if (view.value !== 'instructors') {
+  if (view.value !== 'instructors' && view.value !== 'dispatch') {
     instructorAvailabilitySlots.value = []
     instructorAvailabilityLoading.value = false
     instructorAvailabilityError.value = ''
@@ -3504,6 +3504,28 @@ function handleError(caught: unknown): void {
               Pojazdy ({{ dispatchVehicleRows.length }})
             </button>
           </div>
+          <p
+            v-if="vehicleAvailabilityLoading || instructorAvailabilityLoading"
+            class="vehicle-availability-state"
+            role="status"
+            data-testid="dispatch-availability-loading"
+          >
+            Ładowanie opublikowanych okien dostępności zasobów…
+          </p>
+          <div
+            v-else-if="vehicleAvailabilityError || instructorAvailabilityError"
+            class="vehicle-availability-state calendar-form-error"
+            role="alert"
+            data-testid="dispatch-availability-error"
+          >
+            {{ vehicleAvailabilityError || instructorAvailabilityError }}
+            <button type="button" class="button ghost" @click="loadVehicleAvailability(); loadInstructorAvailability()">
+              Ponów
+            </button>
+          </div>
+          <p v-else class="vehicle-availability-state" role="note">
+            Opublikowane okna „Dostępny” są podglądem planu, nie rezerwacją ani gwarancją braku konfliktu. Zapis jazdy nadal wymaga serwerowego sprawdzenia.
+          </p>
           <div class="dispatch-resource-columns">
             <section
               id="dispatch-instructor-group"
@@ -3545,6 +3567,26 @@ function handleError(caught: unknown): void {
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
                   <span>{{ person.items.length }} jazd</span>
                 </header>
+                <div
+                  v-if="instructorAvailabilityForDay(person.id, dateKey(cursor)).length"
+                  class="vehicle-availability-windows"
+                  :data-testid="'dispatch-instructor-availability-' + person.id"
+                >
+                  <span
+                    v-for="slot in instructorAvailabilityForDay(person.id, dateKey(cursor))"
+                    :key="slot.id"
+                    class="vehicle-availability-window"
+                  >
+                    Opublikowane okno · {{ instructorAvailabilityTimeRange(slot) }}
+                  </span>
+                </div>
+                <p
+                  v-else-if="!instructorAvailabilityLoading && !instructorAvailabilityError"
+                  class="instructor-week-empty"
+                  role="status"
+                >
+                  Brak opublikowanych okien dostępności tego instruktora w tym dniu.
+                </p>
                 <div
                   v-if="person.items.length"
                   class="dispatch-resource-list"
@@ -3651,6 +3693,26 @@ function handleError(caught: unknown): void {
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
                   <span>{{ vehicle.items.length }} jazd</span>
                 </header>
+                <div
+                  v-if="vehicleAvailabilityForDay(vehicle.id, dateKey(cursor)).length"
+                  class="vehicle-availability-windows"
+                  :data-testid="'dispatch-vehicle-availability-' + vehicle.id"
+                >
+                  <span
+                    v-for="slot in vehicleAvailabilityForDay(vehicle.id, dateKey(cursor))"
+                    :key="slot.id"
+                    class="vehicle-availability-window"
+                  >
+                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+                  </span>
+                </div>
+                <p
+                  v-else-if="!vehicleAvailabilityLoading && !vehicleAvailabilityError"
+                  class="instructor-week-empty"
+                  role="status"
+                >
+                  Brak opublikowanych okien dostępności tego pojazdu w tym dniu.
+                </p>
                 <div
                   v-if="vehicle.items.length"
                   class="dispatch-resource-list"
