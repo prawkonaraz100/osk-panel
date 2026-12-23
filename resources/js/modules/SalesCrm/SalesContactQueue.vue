@@ -37,7 +37,7 @@ const confirmBulkComplete = ref(false)
 const bulkBusy = ref(false)
 const bulkError = ref('')
 const bulkNotice = ref('')
-const selectedTasks = computed(() => (result.value?.data ?? []).filter(item => item.task_id !== null && selectedTaskIds.value.includes(item.task_id)))
+const selectedTasks = computed(() => (result.value?.data ?? []).filter((item): item is Item & { task_id: string; task_version: number } => item.task_id !== null && item.task_version !== null && selectedTaskIds.value.includes(item.task_id)))
 const error = ref<SalesCrmReadFailure | null>(null)
 let sequence = 0
 let failedPage = 1
@@ -99,7 +99,6 @@ async function completeSelectedTasks(): Promise<void> {
     const response = await api<{ completed_count: number }>('/api/v1/sales/lead-tasks/bulk-complete', {
       method: 'POST',
       idempotent: true,
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
       body: JSON.stringify({ tasks: selectedTasks.value.map(item => ({ id: item.task_id, expected_version: item.task_version })) }),
     })
     bulkNotice.value = 'Zakończono ' + response.data.completed_count + ' zadań. Kolejka została odświeżona.'
