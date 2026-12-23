@@ -294,6 +294,7 @@ async function submitInstantBooking(): Promise<void> {
 async function submitBookingRequest(): Promise<void> {
   const operation = pendingRequest.value
   if (!operation || booking.value) return
+  let operationError = ''
   booking.value = true
   blocked.value = true
   error.value = ''
@@ -308,14 +309,17 @@ async function submitBookingRequest(): Promise<void> {
   } catch (caught: unknown) {
     if (caught instanceof ApiError && [401, 403, 404, 409, 422, 428].includes(caught.status)) {
       pendingRequest.value = null
-      error.value = describeError(caught)
+      operationError = describeError(caught)
     } else {
-      error.value = 'Nie potwierdzono wysłania wniosku. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
+      operationError = 'Nie potwierdzono wysłania wniosku. Ponów tę samą operację, aby bezpiecznie sprawdzić wynik.'
     }
   } finally {
     booking.value = false
   }
-  if (!pendingRequest.value) await loadSchedule()
+  if (!pendingRequest.value) {
+    await loadSchedule()
+    if (operationError) error.value = operationError
+  }
 }
 onMounted(() => {
   if (enabled && 'serviceWorker' in navigator) {
