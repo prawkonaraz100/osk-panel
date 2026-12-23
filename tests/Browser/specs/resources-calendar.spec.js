@@ -4410,18 +4410,15 @@ test('calendar unassigned bulk assignment blocks the whole batch when any select
     ends_at: '2026-09-15T11:00:00Z',
     instructor_id: fixture.instructor.id,
   })
+  const otherInstructor = await createInstructor(page, fixture.location, 'unassigned-conflict-other')
   await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
     name: 'Zajęty zasób w tym samym czasie',
     starts_at: '2026-09-15T10:00:00Z',
     ends_at: '2026-09-15T11:00:00Z',
-    instructor_id: fixture.instructor.id,
+    instructor_id: otherInstructor.id,
     vehicle_id: fixture.vehicle.id,
   })
-  const loaded = responseFor(page, '/api/v1/calendar/events')
-  await page.reload()
-  expect((await loaded).status()).toBe(200)
-  await page.getByTestId('calendar-unassigned-view-button').click()
   const secondTarget = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
     name: 'Druga jazda do przydzielenia',
@@ -4429,9 +4426,9 @@ test('calendar unassigned bulk assignment blocks the whole batch when any select
     ends_at: '2026-09-15T13:00:00Z',
     instructor_id: fixture.instructor.id,
   })
-  const refresh = responseFor(page, '/api/v1/calendar/events')
+  const loaded = responseFor(page, '/api/v1/calendar/events')
   await page.reload()
-  expect((await refresh).status()).toBe(200)
+  expect((await loaded).status()).toBe(200)
   await page.getByTestId('calendar-unassigned-view-button').click()
   const refreshedQueue = page.getByTestId('unassigned-lesson-queue')
   const firstCard = refreshedQueue.locator('[data-testid="unassigned-lesson-card"][data-lesson-id="' + target.id + '"]')
