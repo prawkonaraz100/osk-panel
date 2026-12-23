@@ -3256,6 +3256,8 @@ test.describe('A17 waitlist preferences use unambiguous OSK wall time', () => {
     const panel = page.getByTestId('calendar-waitlist')
     await expect(panel).toBeVisible()
     await panel.getByLabel('Kursant').selectOption(fixture.studentId)
+    await panel.getByLabel('Kandydat wyraził zgodę na wpisanie do kolejki').check()
+    await panel.getByLabel('Identyfikator dowodu zgody').fill('A17-DST-CONSENT')
 
     let waitlistPosts = 0
     page.on('request', request => {
@@ -7867,6 +7869,11 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
   })
   const entry = await dashboardMutation(page, '/api/v1/calendar/waitlist', {
     student_id: fixture.studentId,
+    consent_given: true,
+    consent_evidence_type: 'signed_form',
+    consent_evidence_reference: 'BROWSER-CANCELLED-WAITLIST-CONSENT',
+    consent_text_version: 'waitlist-v1',
+    consented_at: new Date().toISOString(),
     preferred_from: targetDay + 'T09:00:00+01:00',
     preferred_until: targetDay + 'T12:00:00+01:00',
   })
