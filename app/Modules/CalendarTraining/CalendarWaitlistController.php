@@ -277,6 +277,7 @@ final class CalendarWaitlistController
     {
         $membership = $this->membership($request);
         $this->expireCancelledLessonOffers($membership, $request);
+        $this->expireWaitlistOffers($membership, $request);
         $cancelled = DB::table('training_sessions')
             ->where('organization_id', $membership['organization_id'])
             ->where('id', $sessionId)
@@ -351,6 +352,12 @@ final class CalendarWaitlistController
             ->where(static function ($preferences) use ($cancelled): void {
                 $preferences->whereNull('w.preferred_until')->orWhere('w.preferred_until', '>=', $cancelled->starts_at);
             })
+            ->where(static function ($preferences) use ($cancelled): void {
+                $preferences->whereNull('w.preferred_instructor_id')->orWhere('w.preferred_instructor_id', $cancelled->instructor_id);
+            })
+            ->where(static function ($preferences) use ($cancelled): void {
+                $preferences->whereNull('w.preferred_vehicle_id')->orWhere('w.preferred_vehicle_id', $cancelled->vehicle_id);
+            })
             ->whereNotExists(static function ($duplicates) use ($cancelled): void {
                 $duplicates->selectRaw('1')->from('training_sessions as existing')
                     ->whereColumn('existing.organization_id', 'w.organization_id')
@@ -360,7 +367,7 @@ final class CalendarWaitlistController
             })
             ->orderBy('w.position')->orderBy('w.created_at')->orderBy('w.id')
             ->limit(100)
-            ->get(['w.id as waitlist_entry_id', 'w.position', 'w.preferred_from', 'w.preferred_until', 'w.note',
+            ->get(['w.id as waitlist_entry_id', 'w.position', 'w.preferred_from', 'w.preferred_until', 'w.preferred_instructor_id', 'w.preferred_vehicle_id', 'w.note',
                 's.id as student_id', 's.first_name', 's.last_name', 'c.id as course_enrollment_id']);
 
         return response()->json([
@@ -398,12 +405,14 @@ final class CalendarWaitlistController
                 throw ResourceDomainException::conflict('Kandydat nie oczekuje już w kolejce.');
             }
             if (($entry->preferred_from !== null && $entry->preferred_from > $lesson->starts_at)
-                || ($entry->preferred_until !== null && $entry->preferred_until < $lesson->ends_at)) {
+                || ($entry->preferred_until !== null && $entry->preferred_until < $lesson->ends_at)
+                || ($entry->preferred_instructor_id !== null && $entry->preferred_instructor_id !== $lesson->instructor_id)
+                || ($entry->preferred_vehicle_id !== null && $entry->preferred_vehicle_id !== $lesson->vehicle_id)) {
                 throw ResourceDomainException::conflict('Zwolniony termin nie mieści się już w preferowanym oknie kandydata.');
             }
             DB::select('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [$membership['organization_id'], 'calendar_waitlist_fifo']);
             $earlier = DB::table('calendar_waitlist_entries')->where('organization_id', $membership['organization_id'])
-                ->where('status', 'waiting')->where('id', '!=', $entry->id)
+                ->whereIn('status', ['waiting', 'offered'])->where('id', '!=', $entry->id)
                 ->where(static function ($q) use ($entry): void {
                     $q->where('position', '<', $entry->position)
                         ->orWhere(static function ($t) use ($entry): void {
@@ -519,6 +528,8 @@ final class CalendarWaitlistController
             if ($entry === null || $entry->status !== 'waiting' || $course === null || $entry->student_id !== $offer->student_id
                 || ($entry->preferred_from !== null && $entry->preferred_from > $offer->starts_at)
                 || ($entry->preferred_until !== null && $entry->preferred_until < $offer->ends_at)
+                || ($entry->preferred_instructor_id !== null && $entry->preferred_instructor_id !== $offer->instructor_id)
+                || ($entry->preferred_vehicle_id !== null && $entry->preferred_vehicle_id !== $offer->vehicle_id)
                 || $entry->driving_category_id !== $course->driving_category_id
                 || $this->activeCourseCategory($membership['organization_id'], (string) $offer->student_id) !== (string) $entry->driving_category_id) {
                 throw ResourceDomainException::conflict('Kandydat nie spełnia już warunków oferty.');
