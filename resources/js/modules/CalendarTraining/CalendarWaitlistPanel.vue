@@ -479,8 +479,8 @@ function statusLabel(status: Entry['status']): string {
           <small>
             {{ formatDate(entry.preferred_from) }} – {{ formatDate(entry.preferred_until) }}
           </small>
-          <small v-if="entry.cancelled_lesson_offer_expires_at">
-            Oferta wygasa: {{ formatDate(entry.cancelled_lesson_offer_expires_at) }}
+          <small v-if="entry.offer_expires_at || entry.cancelled_lesson_offer_expires_at">
+            Oferta wygasa: {{ formatDate(entry.offer_expires_at ?? entry.cancelled_lesson_offer_expires_at) }}
           </small>
           <small v-if="entry.note">
             {{ entry.note }}

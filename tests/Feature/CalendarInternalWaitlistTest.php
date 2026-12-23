@@ -165,7 +165,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
             ->postJson("/api/v1/calendar/waitlist/{$entryId}/accept");
         $accepted->assertCreated()
-            ->assertJsonPath('entry.status', 'fulfilled')
+            ->assertJsonPath('entry.status', 'accepted')
             ->assertJsonPath('booking.status', 'booked')
             ->assertJsonPath('booking.booked_student_id', $fixture['student']['id']);
 
@@ -177,7 +177,7 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
         $this->assertDatabaseHas('calendar_waitlist_events', [
             'waitlist_entry_id' => $entryId,
-            'event_type' => 'fulfilled',
+            'event_type' => 'accepted',
         ]);
     }
 
@@ -691,7 +691,7 @@ final class CalendarInternalWaitlistTest extends TestCase
             ->assertCreated()->assertJsonPath('offer.status', 'accepted')
             ->assertJsonPath('entry.status', 'fulfilled')->assertJsonPath('training_session.status', 'planned');
         $this->assertDatabaseHas('calendar_cancelled_lesson_offers', ['id' => $offer['id'], 'status' => 'accepted']);
-        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'fulfilled']);
+        $this->assertDatabaseHas('calendar_waitlist_entries', ['id' => $entry['id'], 'status' => 'accepted']);
         $this->assertDatabaseHas('training_sessions', [
             'id' => $accepted->json('training_session.id'), 'organization_id' => $fixture['actor']['organization_id'],
             'course_enrollment_id' => $fixture['course']['id'], 'status' => 'planned',

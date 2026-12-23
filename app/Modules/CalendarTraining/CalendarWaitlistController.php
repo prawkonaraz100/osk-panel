@@ -549,7 +549,7 @@ final class CalendarWaitlistController
                 'status' => 'accepted', 'responded_by_membership_id' => $membership['id'], 'responded_at' => $now, 'updated_at' => $now,
             ]);
             $before = (array) $entry;
-            DB::table('calendar_waitlist_entries')->where('id', $entry->id)->update(['status' => 'fulfilled', 'closed_at' => $now, 'updated_at' => $now]);
+            DB::table('calendar_waitlist_entries')->where('id', $entry->id)->update(['status' => 'accepted', 'closed_at' => $now, 'updated_at' => $now]);
             $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entry->id)->first();
             $this->event($membership, (string) $entry->id, 'lesson_offer_accepted', $before, [...$after, 'offer_id' => $offerId, 'training_session_id' => $created['id']], $request);
 
@@ -720,8 +720,8 @@ final class CalendarWaitlistController
 
                     $before = (array) $entry;
                     DB::table('calendar_waitlist_entries')->where('id', $entryId)->update([
-                        'status' => 'fulfilled',
-                        'assigned_slot_id' => null,
+                        'status' => 'accepted',
+                        'assigned_slot_id => null,
                         'assigned_by_membership_id' => null,
                         'assigned_at' => null,
                         'offer_expires_at' => null,
@@ -729,7 +729,7 @@ final class CalendarWaitlistController
                         'updated_at' => now(),
                     ]);
                     $after = (array) DB::table('calendar_waitlist_entries')->where('id', $entryId)->first();
-                    $this->event($membership, $entryId, 'fulfilled', $before, [...$after, 'booked_slot_id' => (string) $slot->id], request());
+                    $this->event($membership, $entryId, 'accepted', $before, [...$after, 'booked_slot_id' => (string) $slot->id], request());
 
                     return [
                         'status' => 201,

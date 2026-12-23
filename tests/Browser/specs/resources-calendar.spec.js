@@ -3410,7 +3410,7 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const accept = responseFor(page, '/api/v1/calendar/waitlist/' + waitlistEntry.id + '/accept', 'POST')
   await entry.getByRole('button', { name: 'Akceptuj i zarezerwuj' }).click()
   expect((await accept).status()).toBe(201)
-  await expect(panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })).toContainText('Zrealizowano')
+  await expect(panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })).toContainText('Zaakceptowano')
 
   const slotsAfter = await getJson(page, root)
   expect(slotsAfter).toEqual(expect.arrayContaining([
