@@ -302,6 +302,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::post('/calendar/waitlist/cancelled-lesson-offers/{offerId}/reject', [CalendarWaitlistController::class, 'rejectCancelledLessonOffer'])->whereUuid('offerId');
     Route::post('/calendar/waitlist/{entryId}/accept', [CalendarWaitlistController::class, 'accept'])->whereUuid('entryId');
     Route::post('/calendar/waitlist/{entryId}/close', [CalendarWaitlistController::class, 'close'])->whereUuid('entryId');
+    Route::post('/calendar/waitlist/{entryId}/retention-hold', [CalendarWaitlistController::class, 'placeRetentionLegalHold'])->whereUuid('entryId');
+    Route::delete('/calendar/waitlist/{entryId}/retention-hold', [CalendarWaitlistController::class, 'releaseRetentionLegalHold'])->whereUuid('entryId');
 
     Route::get('/availability-slots', [AvailabilitySlotController::class, 'list']);
     Route::get('/instructors/{instructorId}/absences', [AvailabilitySlotController::class, 'instructorAbsences'])->whereUuid('instructorId');
