@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\CalendarTraining\LearnerBookingReminderService;
+use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
 use App\Modules\StudentFinance\FinanceReminderService;
 use App\Modules\UploadsAssets\UploadReservationCleanupService;
 use App\Support\Migrations\ControlledMigrationContext;
@@ -2265,6 +2266,29 @@ Artisan::command(
         return $result['failed'] === 0 ? Command::SUCCESS : Command::FAILURE;
     },
 )->purpose('Expire abandoned purpose-bound upload reservations and remove their temporary objects safely.');
+
+Artisan::command(
+    'calendar:waitlist:expire {--limit=100 : Maximum expired offers to process (1-500)}',
+    function (CalendarWaitlistOfferExpiryService $expiry): int {
+        $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT);
+        if (! is_int($limit) || $limit < 1 || $limit > 500) {
+            $this->error('Calendar waitlist expiry limit must be an integer from 1 to 500.');
+
+            return Command::FAILURE;
+        }
+
+        $result = $expiry->expire($limit);
+        $this->line('WAITLIST_ORDINARY_EXPIRED='.$result['ordinary_expired']);
+        $this->line('WAITLIST_CANCELLED_LESSON_EXPIRED='.$result['cancelled_lesson_expired']);
+        $this->line('WAITLIST_EXPIRY_PROCESSED='.$result['processed']);
+
+        return Command::SUCCESS;
+    },
+)->purpose('Expire waitlist offers independently of HTTP requests and return ordinary offers to their FIFO position.');
+
+Schedule::command('calendar:waitlist:expire --limit=100')
+    ->everyMinute()
+    ->withoutOverlapping(10);
 
 Schedule::command('uploads:reservations:expire --limit=100')
     ->everyFifteenMinutes()
