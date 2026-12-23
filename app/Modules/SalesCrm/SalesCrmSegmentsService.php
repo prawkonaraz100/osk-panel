@@ -445,7 +445,7 @@ final class SalesCrmSegmentsService
         $payload = $this->normalizeActionPayload($sessionId, $organizationId, $action, $claims['payload']);
 
         return DB::transaction(function () use (
-            $sessionId, $segmentId, $actor, $segment, $organizationId, $leadIds, $versions,
+            $sessionId, $segmentId, $actor, $organizationId, $leadIds, $versions,
             $action, $payload, $idempotencyKey, $requestId, $confirmedCount,
         ): array {
             [$currentActor, $currentSegment] = $this->segmentAccess($sessionId, $segmentId, 'execute');
