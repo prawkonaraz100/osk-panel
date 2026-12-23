@@ -75,6 +75,12 @@ waitlist_retention:
     active_student_relationship_blocks_anonymization: true
     anonymize_fields: [calendar_waitlist_entries.student_id, calendar_waitlist_entries.note, calendar_cancelled_lesson_offers.student_id, calendar_cancelled_lesson_offers.course_enrollment_id]
     preserve_entry_and_audit_history: true
+  audit_evidence_class:
+    retention_class: calendar_waitlist_audit_evidence
+    clock: 36_months_after_occurred_at
+    redaction_fields: [actor_membership_id, actor_system_key, before_state, after_state]
+    physical_delete: forbidden
+    parent_legal_hold_blocks_redaction: true
   consent_evidence_class:
     retention_class: calendar_waitlist_consent_evidence
     table: calendar_waitlist_consent_evidence
