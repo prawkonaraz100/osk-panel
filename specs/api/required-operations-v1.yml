@@ -101,8 +101,8 @@ operations:
     - { id: calendar.waitlist.reject, method: POST, path: '/calendar/waitlist/{entryId}/reject' }
     - { id: calendar.waitlist.accept, method: POST, path: '/calendar/waitlist/{entryId}/accept' }
     - { id: calendar.waitlist.close, method: POST, path: '/calendar/waitlist/{entryId}/close' }
-    - { id: calendarWaitlistPlaceRetentionHold, method: POST, path: '/calendar/waitlist/{entryId}/retention-hold' }
-    - { id: calendarWaitlistReleaseRetentionHold, method: DELETE, path: '/calendar/waitlist/{entryId}/retention-hold' }
+    - { id: calendar.waitlist.retention_hold.place, method: POST, path: '/calendar/waitlist/{entryId}/retention-hold' }
+    - { id: calendar.waitlist.retention_hold.release, method: DELETE, path: '/calendar/waitlist/{entryId}/retention-hold' }
 
   students:
     - { id: students.list, method: GET, path: /students }
