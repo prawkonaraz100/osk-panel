@@ -22,7 +22,7 @@ final class Stage5CalendarInternalWaitlistMigrationPlan
 
     private const AUTHORITY_FILE = 'specs/database/calendar-internal-waitlist-migration-extension.yml';
 
-    private const AUTHORITY_BLOB = '44b4e3c85136ece4536cccfbe60197d255c1a4de';
+    private const AUTHORITY_BLOB = 'f51c96f06900e1d710a41eac4e00882c8c797244';
 
     private const ROOT = 'database/migrations/stage5/calendar-internal-waitlist';
 
