@@ -1170,3 +1170,13 @@ changed_scope:
     authority: every preview is read-only and advisory; any selection/target/resource/version change invalidates all previews; bulk command revalidates every version and claim in one transaction and rolls back all lessons on any conflict
     acceptance_test: Chromium moves two selected lessons to different dates/times, proves a conflict on one blocks the entire save with no bulk request, then changes that target, previews both as available, confirms one atomic write and verifies the unselected blocker is unchanged; PostgreSQL bulk-reschedule rollback/idempotency tests remain active
     status: IMPLEMENTED
+
+  - evidence: docs/566-calendar-bulk-reschedule-per-lesson-resources.md + specs/screens/calendar-bulk-reschedule.yml#per_lesson_resources + resources/js/modules/CalendarTraining/BulkDrivingLessonReschedulePanel.vue + app/Modules/CalendarTraining/BulkDrivingLessonRescheduleService.php + tests/Feature/CalendarBulkRescheduleTest.php + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office operators can combine shared replacement defaults with independent per-lesson instructor, vehicle and location overrides, explicitly preserve a lesson current resource despite a shared default, review preflight for each resolved target and atomically reschedule the exact selected lessons
+    domain_data: existing planned TrainingSession rows, versions and resource claims; shared defaults, row overrides and previews are transient UI state only
+    api_use_case: existing per-lesson POST /api/v1/calendar/driving-lessons/{sessionId}/reschedule-preflight followed by existing idempotent POST /api/v1/calendar/driving-lessons/bulk-reschedule; no new API operation
+    permission: existing training_sessions.edit and exact tenant/resource scopes for each lesson; no new permission or grant
+    ui: each resource resolves by row keep sentinel, row-specific resource ID, shared default, then current resource; changing any resolved target invalidates every preview
+    authority: server revalidates versions, tenant, scope, active course, resource claims, instructor absence and required documents; one conflict rolls back the complete batch
+    acceptance_test: Chromium proves shared instructor/vehicle/location defaults, explicit per-row instructor and vehicle overrides, explicit keep-current instructor and location behavior, a shared vehicle conflict blocking the batch, fresh preflight after correction, exact final per-lesson resources, one idempotent atomic write, unchanged blocker and no provider calls; PostgreSQL tests retain claims, rollback and idempotency coverage
+    status: IMPLEMENTED
