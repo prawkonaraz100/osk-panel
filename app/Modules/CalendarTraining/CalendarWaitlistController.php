@@ -996,7 +996,7 @@ final class CalendarWaitlistController
         return $query;
     }
 
-    /** @param array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} $membership */
+    /** @param  array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int}  $membership */
     private function expireWaitlistOffers(array $membership, Request $request): void
     {
         DB::transaction(function () use ($membership, $request): void {
@@ -1196,8 +1196,8 @@ final class CalendarWaitlistController
 
     /**
      * @param array{id:string,organization_id:string,user_id:string,status:string,is_owner:bool,version:int,authorization_version:int} $membership
-     * @param array<string,mixed> $before
-     * @param array<string,mixed> $after
+     * @param  array<string,mixed>  $before
+     * @param  array<string,mixed>  $after
      */
     private function event(array $membership, string $entryId, string $type, array $before, array $after, Request $request): void
     {
