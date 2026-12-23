@@ -358,6 +358,69 @@ final class CalendarInternalWaitlistTest extends TestCase
         ]);
     }
 
+    public function test_office_can_manually_reprioritize_waiting_entries_with_reason_in_append_only_audit(): void
+    {
+        $fixture = $this->fixture();
+        $secondStudent = app(StudentService::class)->create(
+            $fixture['actor']['session_id'],
+            ['first_name' => 'Anna', 'last_name' => 'Kowalska', 'pesel' => '03070812344', 'no_pesel' => false],
+            (string) Str::uuid7(),
+        );
+        app(CourseEnrollmentService::class)->create(
+            $fixture['actor']['session_id'],
+            $secondStudent['id'],
+            [
+                'training_type' => 'basic',
+                'driving_category_code' => 'B',
+                'pkk_number' => 'WAITLIST-'.str_replace('-', '', (string) Str::uuid7()),
+                'started_at' => '2026-09-10T08:00:00+02:00',
+                'declared_theory_minutes' => 0,
+                'declared_practical_minutes' => 0,
+                'recognized_external_theory_minutes' => 0,
+                'recognized_external_practical_minutes' => 0,
+                'lead_instructor_id' => $fixture['instructor']['id'],
+                'location_id' => null,
+            ],
+            (string) Str::uuid7(),
+        );
+
+        $first = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $fixture['student']['id']])
+            ->assertCreated()->json();
+        $second = $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist', ['student_id' => $secondStudent['id']])
+            ->assertCreated()->json();
+
+        $this->office($fixture['actor']['session_id'])
+            ->postJson('/api/v1/calendar/waitlist/'.$second['id'].'/priority', [
+                'position' => 1,
+                'reason' => 'Kursant ma pilny termin egzaminu.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('id', $second['id'])
+            ->assertJsonPath('position', 1)
+            ->assertJsonPath('changed', true);
+
+        $this->office($fixture['actor']['session_id'])
+            ->getJson('/api/v1/calendar/waitlist')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $second['id'])
+            ->assertJsonPath('data.1.id', $first['id']);
+
+        $events = DB::table('calendar_waitlist_events')
+            ->where('waitlist_entry_id', $second['id'])
+            ->where('event_type', 'updated')
+            ->orderByDesc('occurred_at')
+            ->get();
+        $event = $events->first();
+        $this->assertNotNull($event);
+        $after = json_decode((string) $event->after_state, true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame(2, $after['priority_change']['from']);
+        $this->assertSame(1, $after['priority_change']['to']);
+        $this->assertSame('Kursant ma pilny termin egzaminu.', $after['priority_change']['reason']);
+        $this->assertSame($fixture['actor']['membership_id'], $event->actor_membership_id);
+    }
+
     public function test_waitlist_routes_are_default_deny_without_calendar_management_grant(): void
     {
         $actor = FoundationSchema::actor();
