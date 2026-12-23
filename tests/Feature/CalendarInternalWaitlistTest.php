@@ -1122,6 +1122,23 @@ final class CalendarInternalWaitlistTest extends TestCase
         $this->assertNotNull($redactedAudit->redacted_at);
         $this->assertSame(['redacted' => true], json_decode((string) $redactedAudit->before_state, true, 512, JSON_THROW_ON_ERROR));
         $this->assertSame(['redacted' => true], json_decode((string) $redactedAudit->after_state, true, 512, JSON_THROW_ON_ERROR));
+        try {
+            DB::transaction(function () use ($redactedAudit): void {
+                DB::table('calendar_waitlist_events')->where('id', $redactedAudit->id)->delete();
+            });
+            $this->fail('Waitlist audit events must never be physically deleted.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('may not be deleted', strtolower($exception->getMessage()));
+        }
+        try {
+            DB::transaction(function () use ($redactedAudit): void {
+                DB::table('calendar_waitlist_events')->where('id', $redactedAudit->id)
+                    ->update(['actor_kind' => 'organization_membership']);
+            });
+            $this->fail('Waitlist audit evidence redaction must be one-way.');
+        } catch (QueryException $exception) {
+            $this->assertStringContainsString('one-way 36-month redaction', strtolower($exception->getMessage()));
+        }
     }
 
 
