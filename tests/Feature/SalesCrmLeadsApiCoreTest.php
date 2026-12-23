@@ -1017,6 +1017,47 @@ final class SalesCrmLeadsApiCoreTest extends TestCase
         }
     }
 
+    public function test_bulk_follow_up_task_completion_endpoint_replays_same_idempotency_key_without_duplicate_effects(): void
+    {
+        $actor = FoundationSchema::actorWithSalesCrm();
+        foreach (['sales_leads.view', 'sales_leads.create', 'sales_lead_tasks.view', 'sales_lead_tasks.manage'] as $permission) {
+            FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+        }
+        $service = app(SalesLeadService::class);
+        $selection = [];
+        foreach (['ReplayA', 'ReplayB'] as $name) {
+            $lead = $service->create($actor['session_id'], [
+                'first_name' => $name,
+                'last_name' => 'Kontakt',
+            ], (string) Str::uuid7());
+            $task = $service->createTask($actor['session_id'], $lead['id'], [
+                'title' => 'Kontakt '.$name,
+                'due_at' => now()->addDay()->toISOString(),
+                'assigned_membership_id' => $actor['membership_id'],
+            ], (string) Str::uuid7());
+            $selection[] = ['id' => $task['id'], 'expected_version' => 1];
+        }
+
+        $key = (string) Str::uuid7();
+        $session = ['auth_session_id' => $actor['session_id']];
+        $first = $this->withSession($session)->postJson('/api/v1/sales/lead-tasks/bulk-complete', [
+            'tasks' => $selection,
+        ], ['Idempotency-Key' => $key])->assertOk()->assertJsonPath('completed_count', 2)->json();
+        $second = $this->withSession($session)->postJson('/api/v1/sales/lead-tasks/bulk-complete', [
+            'tasks' => $selection,
+        ], ['Idempotency-Key' => $key])->assertOk()->assertExactJson($first);
+
+        $this->assertSame(2, DB::table('audit_logs')->where('organization_id', $actor['organization_id'])
+            ->where('action', 'sales_lead_task.completed')->count());
+        $this->assertSame(2, DB::table('sales_lead_lifecycle_events')->where('event_type', 'task_completed')->count());
+
+        $changed = $selection;
+        $changed[0]['expected_version'] = 2;
+        $this->withSession($session)->postJson('/api/v1/sales/lead-tasks/bulk-complete', [
+            'tasks' => $changed,
+        ], ['Idempotency-Key' => $key])->assertStatus(409);
+    }
+
     public function test_task_projection_requires_its_own_permission_and_task_mutations_reject_stale_versions(): void
     {
         $actor = FoundationSchema::actorWithSalesCrm();
