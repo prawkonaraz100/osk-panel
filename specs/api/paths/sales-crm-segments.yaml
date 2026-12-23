@@ -1,0 +1,214 @@
+paths:
+  /sales/segments:
+    get:
+      tags: [SalesCRM]
+      operationId: salesSegmentsList
+      x-requirement-id: sales.segments.list
+      x-permission: [sales_leads.view, sales_segments.view]
+      x-runtime-status: implemented
+      description: Lists only the active membership's private segments unless an explicit same-organization sales_segments.view_all grant allows organization-wide visibility.
+      responses:
+        '200': { description: Tenant-scoped segment list and current member counts }
+        '403': { description: Missing explicit lead or segment visibility grant }
+    post:
+      tags: [SalesCRM]
+      operationId: salesSegmentsCreate
+      x-requirement-id: sales.segments.create
+      x-permission: [sales_leads.view, sales_segments.manage]
+      x-runtime-status: implemented
+      description: Creates a dynamic segment owned by the active membership. Criteria are restricted to the server-side whitelist and are evaluated only within the active organization.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, criteria]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                criteria:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    q: { type: string, maxLength: 120 }
+                    statuses:
+                      type: array
+                      maxItems: 7
+                      uniqueItems: true
+                      items: { type: string, enum: [new, contacted, qualified, offer_sent, enrolled, lost, withdrawn] }
+                    assigned_membership_id: { type: [string, 'null'], format: uuid }
+                    overdue: { type: [boolean, 'null'] }
+                    source_code: { type: [string, 'null'], maxLength: 40 }
+                    created_from: { type: [string, 'null'], format: date }
+                    created_to: { type: [string, 'null'], format: date }
+                    requested_category_id: { type: [string, 'null'], format: uuid }
+                    preferred_contact_channel: { type: [string, 'null'], enum: [phone, email, sms] }
+      responses:
+        '201': { description: Dynamic segment created with version ETag }
+        '403': { description: Missing explicit management grant }
+        '409': { description: Name conflict or idempotency key conflict }
+        '422': { description: Invalid criteria or unsupported filter field }
+
+  /sales/segments/{segmentId}/snapshots:
+    post:
+      tags: [SalesCRM]
+      operationId: salesSegmentsSnapshotCreate
+      x-requirement-id: sales.segments.snapshot.create
+      x-permission: [sales_leads.view, sales_segments.manage]
+      x-runtime-status: implemented
+      description: Captures up to 50 current members of an accessible dynamic segment into an immutable snapshot of lead IDs and versions in one transaction.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, lead_ids]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                lead_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+      responses:
+        '201': { description: Immutable snapshot created }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Source segment is not visible }
+        '409': { description: Selected lead membership or source version changed }
+        '422': { description: Invalid snapshot selection }
+
+  /sales/segments/{segmentId}/leads:
+    get:
+      tags: [SalesCRM]
+      operationId: salesSegmentsLeadsList
+      x-requirement-id: sales.segments.leads.list
+      x-permission: [sales_leads.view, sales_segments.view]
+      x-runtime-status: implemented
+      description: Returns a paginated safe lead projection. Dynamic segments recompute whitelisted criteria; static snapshots retain exact member IDs and snapshot versions. Archived or anonymized members remain non-actionable.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 25 } }
+      responses:
+        '200': { description: Tenant-scoped segment members and pagination metadata }
+        '403': { description: Missing explicit visibility grant }
+        '404': { description: Segment is not visible }
+
+  /sales/segments/{segmentId}:
+    patch:
+      tags: [SalesCRM]
+      operationId: salesSegmentsRename
+      x-requirement-id: sales.segments.rename
+      x-permission: [sales_leads.view, sales_segments.manage]
+      x-runtime-status: implemented
+      description: Renames an owned or explicitly organization-manageable segment using optimistic versioning.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, pattern: '^"v[1-9][0-9]*"$' } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200': { description: Segment renamed and version incremented }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Segment is not visible }
+        '409': { description: Stale version or name conflict }
+        '422': { description: Invalid name }
+
+  /sales/segments/{segmentId}/archive:
+    post:
+      tags: [SalesCRM]
+      operationId: salesSegmentsArchive
+      x-requirement-id: sales.segments.archive
+      x-permission: [sales_leads.view, sales_segments.manage]
+      x-runtime-status: implemented
+      description: Archives only the saved segment definition. It never deletes, archives or otherwise changes any lead.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-Match, in: header, required: true, schema: { type: string, pattern: '^"v[1-9][0-9]*"$' } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Segment archived; lead records remain unchanged }
+        '403': { description: Missing explicit management grant }
+        '404': { description: Segment is not visible }
+        '409': { description: Stale segment version }
+
+  /sales/segments/{segmentId}/bulk-actions/preview:
+    post:
+      tags: [SalesCRM]
+      operationId: salesSegmentsBulkActionPreview
+      x-requirement-id: sales.segments.bulk_action.preview
+      x-permission: [sales_leads.view, sales_segments.view, sales_segment_actions.execute]
+      x-runtime-status: implemented
+      description: Previews an exact selection of up to 50 current segment members and allowed action payload. Returns a short-lived encrypted token bound to tenant, actor, segment version, idempotency key and lead versions only when all selected leads are eligible. Bulk delete and bulk send are not supported.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, lead_ids, payload]
+              properties:
+                action: { type: string, enum: [assign_owner, create_task, add_tag, remove_tag, append_note, transition_stage] }
+                lead_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  uniqueItems: true
+                  items: { type: string, format: uuid }
+                payload: { type: object }
+      responses:
+        '200': { description: Exact eligibility preview and encrypted token when the entire selection is eligible }
+        '403': { description: Missing explicit segment or action permission }
+        '404': { description: Segment is not visible }
+        '422': { description: Invalid selection or action payload }
+
+  /sales/segments/{segmentId}/bulk-actions/execute:
+    post:
+      tags: [SalesCRM]
+      operationId: salesSegmentsBulkActionExecute
+      x-requirement-id: sales.segments.bulk_action.execute
+      x-permission: [sales_leads.view, sales_segments.view, sales_segment_actions.execute]
+      x-runtime-status: implemented
+      description: Executes only a previously previewed and explicitly confirmed action for the exact count. Revalidates current tenant, actor, grants, segment membership, eligibility and lead versions, then commits the entire batch and immutable audit evidence atomically. No bulk delete or send action exists.
+      parameters:
+        - { name: segmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preview_token, confirm_count]
+              properties:
+                preview_token: { type: string, maxLength: 20000 }
+                confirm_count: { type: integer, minimum: 1, maximum: 50 }
+      responses:
+        '200': { description: Immutable batch report; repeated idempotency key replays the original result }
+        '403': { description: Missing explicit permission }
+        '404': { description: Segment is not visible }
+        '409': { description: Expired or mismatched preview, stale versions, changed membership or idempotency conflict }
+        '422': { description: Invalid confirmation }
