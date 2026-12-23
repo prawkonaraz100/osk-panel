@@ -192,22 +192,19 @@ final class CalendarWaitlistRetentionService
                     if ($changed !== 1) {
                         throw new LogicException('Waitlist audit evidence retention lost its locked candidate.');
                     }
-                    $entryId = (string) $row->waitlist_entry_id;
-                    $orgId = (string) $row->organization_id;
-                    $eventType = 'audit_evidence_redacted';
-                    $before = ['redacted_event_id' => $row->id, 'event_type' => $row->event_type];
-                    $after = ['redacted' => true];
                 }
 
-                DB::table('calendar_waitlist_events')->insert([
-                    'id' => (string) Str::uuid7(), 'organization_id' => $orgId,
-                    'waitlist_entry_id' => $entryId, 'actor_kind' => 'system',
-                    'actor_membership_id' => null, 'actor_system_key' => self::SYSTEM_ACTOR,
-                    'event_type' => $eventType,
-                    'before_state' => json_encode($before, JSON_THROW_ON_ERROR),
-                    'after_state' => json_encode($after, JSON_THROW_ON_ERROR),
-                    'request_id' => 'retention:calendar-waitlist', 'occurred_at' => now(),
-                ]);
+                if ($dataClass !== 'calendar_waitlist_audit_evidence') {
+                    DB::table('calendar_waitlist_events')->insert([
+                        'id' => (string) Str::uuid7(), 'organization_id' => $orgId,
+                        'waitlist_entry_id' => $entryId, 'actor_kind' => 'system',
+                        'actor_membership_id' => null, 'actor_system_key' => self::SYSTEM_ACTOR,
+                        'event_type' => $eventType,
+                        'before_state' => json_encode($before, JSON_THROW_ON_ERROR),
+                        'after_state' => json_encode($after, JSON_THROW_ON_ERROR),
+                        'request_id' => 'retention:calendar-waitlist', 'occurred_at' => now(),
+                    ]);
+                }
                 $redacted++;
             }
 
