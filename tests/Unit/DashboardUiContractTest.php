@@ -6,7 +6,6 @@ use PHPUnit\Framework\TestCase;
 
 final class DashboardUiContractTest extends TestCase
 {
-
     public function test_office_attention_domains_share_one_hub_without_merging_authorization_or_counts(): void
     {
         $root = dirname(__DIR__, 2);
