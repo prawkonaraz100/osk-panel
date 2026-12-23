@@ -18,6 +18,14 @@ The waitlist is an internal office workflow. It is not a learner-facing booking 
 
 `calendar:waitlist:expire --limit=100` runs every minute through the application scheduler and does not depend on an HTTP request. Each batch is bounded (1–500), locks candidate rows inside tenant-scoped transactions, and transitions only offers that remain `offered` and whose TTL has elapsed. Ordinary offers return to the same FIFO position; cancelled-lesson offers are marked expired while their waitlist entry remains in its existing queue state. Repeated or overlapping runs are safe. Audit events use the explicit `calendar_waitlist_expiry` system actor with no staff membership attribution.
 
+Audit snapshots are minimized before they enter the 36-month evidence stream: student identifiers, course-enrollment identifiers and free-text notes are excluded for office actions and both background-expiry paths. The immutable source expiry timestamp on a cancelled-lesson offer is never rewritten to simulate elapsed time; tests advance the application clock past the persisted TTL.
+
+Regression coverage:
+- `CalendarInternalWaitlistTest::test_background_expiry_returns_ordinary_offer_to_fifo_without_http_and_is_idempotent` verifies no-request expiry, original FIFO position, system actor and safe repeat execution.
+- `CalendarInternalWaitlistTest::test_background_expiry_marks_cancelled_lesson_offer_with_system_actor` verifies cancelled-lesson TTL expiry, immutable source timestamp and minimized system audit snapshot.
+- `CalendarInternalWaitlistTest::test_acceptance_wins_a_real_postgres_lock_race_against_background_expiry` and `::test_background_expiry_wins_a_real_postgres_lock_race_and_acceptance_cannot_book_twice` exercise both lock winners on separate PostgreSQL sessions. When expiry wins, acceptance waits for the entry-row lock, then receives 409 after expiry commits; the original FIFO position remains, the slot remains available/version 1, exactly one system-expiry event exists and no acceptance event is written.
+
+
 ## Controlled Stage 5
 
 The package is registered independently under `database/migration-plan/stage5-calendar-internal-waitlist-*`. It requires the shared PostgreSQL migration lock and explicit `preflight`, `expand` and `validate` phases. Default Laravel migration discovery remains disabled. Automatic destructive rollback is forbidden.
