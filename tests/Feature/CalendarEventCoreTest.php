@@ -59,6 +59,19 @@ final class CalendarEventCoreTest extends TestCase
         $sessionId = $fixture['actor']['session_id'];
         $organizationId = $fixture['actor']['organization_id'];
 
+        // Organization settings projection requires a primary e-mail login
+        // identifier; keep the synthetic actor complete like a real account.
+        DB::table('auth_login_identifiers')->insert([
+            'id' => (string) Str::uuid7(),
+            'user_id' => $fixture['actor']['user_id'],
+            'identifier_type' => 'email',
+            'identifier_normalized' => 'calendar-owner-'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'is_primary_for_type' => true,
+            'verified_at' => now(),
+            'created_at' => now(),
+            'revoked_at' => null,
+        ]);
+
         $settings = $this->withSession(['auth_session_id' => $sessionId])
             ->getJson('/api/v1/organization/settings')
             ->assertOk();
