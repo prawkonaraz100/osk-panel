@@ -205,6 +205,11 @@ final class CalendarWaitlistRetentionService
                         ->whereColumn('ce.organization_id', 'w.organization_id')
                         ->whereColumn('ce.student_id', 'w.student_id')
                         ->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                })
+                ->whereNotExists(function ($offer): void {
+                    $offer->selectRaw('1')->from('calendar_cancelled_lesson_offers as clo')
+                        ->whereColumn('clo.organization_id', 'w.organization_id')
+                        ->whereColumn('clo.waitlist_entry_id', 'w.id')->where('clo.status', 'offered');
                 });
             if ($organizationId !== null) {
                 $query->where('w.organization_id', $organizationId);
@@ -243,6 +248,11 @@ final class CalendarWaitlistRetentionService
                         ->whereColumn('ce.organization_id', 'w.organization_id')
                         ->whereColumn('ce.student_id', 'w.student_id')
                         ->whereNull('ce.completed_at')->whereNull('ce.interrupted_at')->whereNull('ce.cancelled_at');
+                })
+                ->whereNotExists(function ($offer): void {
+                    $offer->selectRaw('1')->from('calendar_cancelled_lesson_offers as clo')
+                        ->whereColumn('clo.organization_id', 'w.organization_id')
+                        ->whereColumn('clo.waitlist_entry_id', 'w.id')->where('clo.status', 'offered');
                 });
             if ($organizationId !== null) {
                 $query->where('w.organization_id', $organizationId);
