@@ -11,7 +11,7 @@ return new class extends Migration
     {
         ControlledMigrationContext::assertActive('expand', 'S5CAL-WAITLIST');
 
-        if (DB::connection()->getDriverName() !== 'pgsql' || Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events')) {
+        if (DB::connection()->getDriverName() !== 'pgsql' || Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events') || Schema::hasTable('calendar_waitlist_settings')) {
             throw new LogicException('Calendar waitlist expand requires PostgreSQL and absent target tables.');
         }
 
@@ -100,14 +100,14 @@ CREATE TABLE calendar_waitlist_settings (
 SQL);
         DB::unprepared(<<<'SQL'
 CREATE FUNCTION calendar_waitlist_settings_tenant_guard() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $waitlist_settings_guard$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM organization_memberships WHERE id = NEW.updated_by_membership_id AND organization_id = NEW.organization_id) THEN
         RAISE EXCEPTION USING ERRCODE = '23503', MESSAGE = 'waitlist setting actor must belong to organization';
     END IF;
     RETURN NEW;
 END;
-$;
+$waitlist_settings_guard$;
 CREATE TRIGGER calendar_waitlist_settings_tenant_guard
 BEFORE INSERT OR UPDATE ON calendar_waitlist_settings
 FOR EACH ROW EXECUTE FUNCTION calendar_waitlist_settings_tenant_guard()
