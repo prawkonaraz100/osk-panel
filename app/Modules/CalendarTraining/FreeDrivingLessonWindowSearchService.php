@@ -156,10 +156,22 @@ final class FreeDrivingLessonWindowSearchService
                         if ($absent) {
                             $reasons[] = 'instructor_absence';
                         }
+                        $publishedWindow = DB::table('availability_slots')
+                            ->where('organization_id', $organizationId)
+                            ->where('instructor_id', (string) $instructor->id)
+                            ->where('status', 'available')
+                            ->whereNull('booked_student_id')
+                            ->whereNull('training_session_id')
+                            ->where('starts_at', '<=', $fromIso)
+                            ->where('ends_at', '>=', $toIso)
+                            ->when($vehicleId !== null, fn ($query) => $query->where('vehicle_id', $vehicleId))
+                            ->when($locationId !== null, fn ($query) => $query->where('location_id', $locationId))
+                            ->exists();
                         $window = [
                             'starts_at' => $fromIso, 'ends_at' => $toIso, 'timezone' => $timezone,
                             'instructor_id' => (string) $instructor->id, 'vehicle_id' => $vehicleId,
                             'location_id' => $locationId, 'duration_minutes' => $duration,
+                            'published_window' => $publishedWindow,
                         ];
                         if ($reasons !== []) {
                             $blockedWindows[] = [...$window, 'kind' => 'blocked_window', 'reasons' => array_values(array_unique($reasons))];
