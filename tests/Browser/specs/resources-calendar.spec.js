@@ -9012,6 +9012,17 @@ test('free driving window search projects instructor template, excludes current 
     data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
   })
   expect(template.status()).toBe(200)
+  const published = await page.request.post('/api/v1/availability-slots', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+    data: {
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+      starts_at: '2026-09-15T09:00:00+00:00',
+      ends_at: '2026-09-15T10:00:00+00:00',
+    },
+  })
+  expect(published.status()).toBe(201)
   const query = '/api/v1/calendar/free-driving-windows?from=2026-09-15&to=2026-09-15&duration_minutes=60&instructor_id=' + fixture.instructor.id + '&vehicle_id=' + fixture.vehicle.id + '&location_id=' + fixture.location.id + '&student_id=' + fixture.studentId
   await page.getByTestId('open-free-window-search').click()
   const panel = page.getByTestId('free-window-search-panel')
@@ -9029,6 +9040,8 @@ test('free driving window search projects instructor template, excludes current 
   const beforeData = await before.json()
   expect(beforeData).toMatchObject({ timezone: 'Europe/Warsaw', read_only: true, truncated: false })
   expect(beforeData.candidates).toHaveLength(2)
+  expect(beforeData.candidates[0].published_window).toBe(false)
+  expect(beforeData.candidates[1].published_window).toBe(true)
   expect(beforeData.candidates[0]).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id, duration_minutes: 60, kind: 'suggested_free_window' })
 
   const created = await page.request.post('/api/v1/calendar/driving-lessons', {
@@ -9052,6 +9065,7 @@ test('free driving window search projects instructor template, excludes current 
   expect(afterData.blocked_windows[0].reasons).toContain('instructor_busy')
   expect(afterData.candidates[0].starts_at).toBe('2026-09-15T09:00:00+00:00')
   expect(afterData.candidates[0].ends_at).toBe('2026-09-15T10:00:00+00:00')
+  expect(afterData.candidates[0].published_window).toBe(true)
   expect(afterData.read_only).toBe(true)
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results li')).toHaveCount(1)
