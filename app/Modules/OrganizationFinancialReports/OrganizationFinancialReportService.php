@@ -90,7 +90,7 @@ final class OrganizationFinancialReportService
             ->where('p.organization_id', $organizationId)
             ->whereNull('p.reversed_at')
             ->whereNull('c.cancelled_at')
-            ->whereRaw("(p.paid_at AT TIME ZONE ?)::date >= ?", [$from])
+            ->whereRaw('(p.paid_at AT TIME ZONE ?)::date >= ?', [$timezone, $from])
             ->whereRaw('(p.paid_at AT TIME ZONE ?)::date <= ?', [$timezone, $to]);
 
         $received = (int) (clone $payments)->sum('p.amount_minor');
