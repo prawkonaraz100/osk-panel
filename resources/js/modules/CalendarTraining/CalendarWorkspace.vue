@@ -1905,6 +1905,7 @@ function openLessonEditor(item: CalendarItem, target: { date: string; time: stri
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   if (!isFormalLesson(item) || item.status !== 'planned') return
+  // Keep the active item authoritative even if a browser omits DataTransfer.
   draggedLessonSourceId.value = item.source_id
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
