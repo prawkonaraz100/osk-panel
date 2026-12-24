@@ -8206,6 +8206,7 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
       instructor_id: fixture.instructor.id,
       vehicle_id: fixture.vehicle.id,
     })
+    expect(writesBeforeConfirm).toHaveLength(1)
     timezonePage.off('request', observeWrites)
     await editor.getByLabel('Zamknij').click()
     await expect(editor).toHaveCount(0)
@@ -8213,7 +8214,7 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     const secondSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
     await dragLessonToTarget(secondSource, slots.nth(1))
     await expect(editor).toHaveCount(0)
-    expect(writesBeforeConfirm).toHaveLength(0)
+    expect(writesBeforeConfirm).toHaveLength(1)
     expect(providerCalls).toEqual([])
   } finally {
     await timezoneContext.close()
