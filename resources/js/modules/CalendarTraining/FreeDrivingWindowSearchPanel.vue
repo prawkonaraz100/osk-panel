@@ -80,16 +80,16 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', { timeZon
         </select>
       </label>
       <label>Instruktor
-        <select v-model="instructorId"><option value="">Wszyscy dostępni</option><option v-for="item in instructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option></select>
+        <select v-model="instructorId" data-testid="free-window-instructor"><option value="">Wszyscy dostępni</option><option v-for="item in instructors" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option></select>
       </label>
       <label>Pojazd
-        <select v-model="vehicleId"><option value="">Dowolny</option><option v-for="item in vehicles" :key="item.id" :value="item.id">{{ item.registration_number }} · {{ item.make }} {{ item.model }}</option></select>
+        <select v-model="vehicleId" data-testid="free-window-vehicle"><option value="">Dowolny</option><option v-for="item in vehicles" :key="item.id" :value="item.id">{{ item.registration_number }} · {{ item.make }} {{ item.model }}</option></select>
       </label>
       <label>Lokalizacja
-        <select v-model="locationId"><option value="">Dowolna</option><option v-for="item in locations" :key="item.id" :value="item.id">{{ item.name }}</option></select>
+        <select v-model="locationId" data-testid="free-window-location"><option value="">Dowolna</option><option v-for="item in locations" :key="item.id" :value="item.id">{{ item.name }}</option></select>
       </label>
       <label>Kursant
-        <select v-model="studentId"><option value="">Bez filtra kursanta</option><option v-for="item in students" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option></select>
+        <select v-model="studentId" data-testid="free-window-student"><option value="">Bez filtra kursanta</option><option v-for="item in students" :key="item.id" :value="item.id">{{ item.first_name }} {{ item.last_name }}</option></select>
       </label>
       <button class="button primary" type="button" :disabled="!canSearch || loading" data-testid="free-window-search-submit" @click="search">{{ loading ? 'Szukam…' : 'Szukaj wolnych okien' }}</button>
     </div>

@@ -10,6 +10,7 @@ use App\Modules\CalendarTraining\CalendarWaitlistController;
 use App\Modules\CalendarTraining\CalendarWorktimeController;
 use App\Modules\CalendarTraining\CalendarWorktimeSettingsController;
 use App\Modules\CalendarTraining\DrivingScheduleProposalController;
+use App\Modules\CalendarTraining\FreeDrivingLessonWindowSearchController;
 use App\Modules\CalendarTraining\GroupTrainingSessionController;
 use App\Modules\CalendarTraining\LearnerBookingController;
 use App\Modules\CalendarTraining\LearnerBookingFeatureAccess;
@@ -346,7 +347,8 @@ Route::middleware(ResourceApiMiddleware::class)->prefix('api/v1')->group(functio
     Route::get('/calendar/worktime/{entryId}/history', [CalendarWorktimeController::class, 'history'])->whereUuid('entryId');
 
     Route::get('/calendar/resource-utilization/access', [CalendarResourceUtilizationController::class, 'access']);
-    Route::get('/calendar/resource-utilization', [CalendarResourceUtilizationController::class, 'index']);\n    Route::get('/calendar/free-driving-windows', FreeDrivingLessonWindowSearchController::class);
+    Route::get('/calendar/resource-utilization', [CalendarResourceUtilizationController::class, 'index']);
+    Route::get('/calendar/free-driving-windows', FreeDrivingLessonWindowSearchController::class);
     Route::get('/calendar/context', [CalendarEventController::class, 'context']);
     Route::get('/calendar/events', [CalendarEventController::class, 'list']);
     Route::post('/calendar/events', [CalendarEventController::class, 'create']);
