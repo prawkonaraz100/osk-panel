@@ -11,14 +11,30 @@ final class FinanceReminderService
 
     public function run(): int
     {
-        $today = now('Europe/Warsaw')->toDateString();
-        $until = now('Europe/Warsaw')->addDays(3)->toDateString();
         $created = 0;
-        $candidates = DB::table('student_charges')->whereNull('cancelled_at')
-            ->whereNotNull('due_at')->where('due_at', '<=', $until)
-            ->where('amount_minor', '>', 0)->select(['id', 'organization_id'])->orderBy('id')->cursor();
+        $organizations = DB::table('organizations')
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->cursor(['id', 'timezone']);
 
-        foreach ($candidates as $candidate) {
+        foreach ($organizations as $organization) {
+            $organizationId = (string) $organization->id;
+            $timezone = (string) $organization->timezone;
+            $asOfUtc = \\Carbon\\CarbonImmutable::now('UTC');
+            $localNow = $asOfUtc->setTimezone($timezone);
+            $today = $localNow->toDateString();
+            $until = $localNow->addDays(3)->toDateString();
+            $candidates = DB::table('student_charges')
+                ->where('organization_id', $organizationId)
+                ->whereNull('cancelled_at')
+                ->whereNotNull('due_at')
+                ->where('due_at', '<=', $until)
+                ->where('amount_minor', '>', 0)
+                ->select(['id', 'organization_id'])
+                ->orderBy('id')
+                ->cursor();
+
+            foreach ($candidates as $candidate) {
             $created += DB::transaction(function () use ($candidate, $today, $until): int {
                 $organizationId = (string) $candidate->organization_id;
                 $organization = DB::table('organizations')->where('id', $organizationId)
@@ -109,7 +125,8 @@ final class FinanceReminderService
                 }
 
                 return $count;
-            });
+                });
+            }
         }
 
         return $created;
