@@ -51,3 +51,6 @@ Weryfikacja PostgreSQL rozdziela konflikty instruktora, pojazdu, lokalizacji i k
 Wynik wyszukiwarki obejmuje także ograniczoną projekcję terminów zajętych/niedostępnych (blocked_windows). Dla każdego okna serwer zwraca kody przyczyn: zajęty instruktor, pojazd, lokalizacja, kursant lub nieobecność instruktora. To diagnostyka oparta o tenant-scoped claims i konfigurację nieobecności, a nie rezerwacja ani gwarancja dostępności. UI rozdziela propozycje wolne od zajętych i pokazuje przyczyny. Błąd pobrania ma jawny przycisk „Ponów”; stan pusty rozróżnia brak okien od listy samych terminów zajętych.
 
 Nie zmienia się zapis jazdy: istniejący command nadal ponownie sprawdza konflikty w transakcji i pozostaje źródłem prawdy. Nie dodano uprawnień, automatycznego przypisywania ani nowych tabel.
+
+
+Wynik diagnostyczny odróżnia także okno wynikające wyłącznie z tygodniowego szablonu od przedziału w całości pokrytego aktywnym, opublikowanym AvailabilitySlot. Flaga published_window jest tylko informacją o publikacji; nie zmienia statusu rezerwacji ani nie omija ponownej walidacji przy zapisie.
