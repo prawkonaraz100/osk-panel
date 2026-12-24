@@ -6852,6 +6852,16 @@ button.instructor-mobile-day-open { cursor: pointer; }
   border-left: 4px solid #d3a51f;
 }
 
+.dispatch-lesson-warning[draggable="true"] {
+  -webkit-user-drag: element;
+  user-select: none;
+  cursor: grab;
+}
+
+.dispatch-lesson-warning[draggable="true"]:active {
+  cursor: grabbing;
+}
+
 .dispatch-lesson-open {
   display: grid;
   gap: 4px;
