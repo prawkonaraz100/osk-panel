@@ -17,6 +17,7 @@ final class OrganizationFinancialReportService
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
+        $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'student_finance.view');
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
 
@@ -47,7 +48,7 @@ final class OrganizationFinancialReportService
 
         return [
             'course' => ['id' => (string) $course->id, 'started_at' => (string) $course->started_at],
-            'period' => ['from' => $from, 'to' => $to, 'timezone' => 'Europe/Warsaw'],
+            'period' => ['from' => $from, 'to' => $to, 'timezone' => $timezone],
             'currency' => 'PLN',
             'direct_expenses' => [
                 'amount_minor' => (int) (clone $direct)->sum('amount_minor'),
@@ -70,6 +71,7 @@ final class OrganizationFinancialReportService
     {
         $membership = $this->authorizer->activeMembershipForSession($sessionId);
         $organizationId = $membership['organization_id'];
+        $timezone = (string) DB::table('organizations')->where('id', $organizationId)->value('timezone');
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'student_finance.view');
         $this->authorizer->requireOrganizationPermission($sessionId, $organizationId, 'organization_expenses.view');
 
@@ -88,8 +90,8 @@ final class OrganizationFinancialReportService
             ->where('p.organization_id', $organizationId)
             ->whereNull('p.reversed_at')
             ->whereNull('c.cancelled_at')
-            ->whereRaw("(p.paid_at AT TIME ZONE 'Europe/Warsaw')::date >= ?", [$from])
-            ->whereRaw("(p.paid_at AT TIME ZONE 'Europe/Warsaw')::date <= ?", [$to]);
+            ->whereRaw('(p.paid_at AT TIME ZONE ?)::date >= ?', [$timezone, $from])
+            ->whereRaw('(p.paid_at AT TIME ZONE ?)::date <= ?', [$timezone, $to]);
 
         $received = (int) (clone $payments)->sum('p.amount_minor');
 
@@ -132,8 +134,8 @@ final class OrganizationFinancialReportService
             ])->all();
 
         $receivedByMonth = (clone $payments)
-            ->selectRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor")
-            ->groupByRaw("to_char(p.paid_at AT TIME ZONE 'Europe/Warsaw', 'YYYY-MM')")
+            ->selectRaw("to_char(p.paid_at AT TIME ZONE ?, 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor", [$timezone])
+            ->groupBy('month')
             ->pluck('amount_minor', 'month');
 
         $expensesByMonth = (clone $expenses)
@@ -169,7 +171,7 @@ final class OrganizationFinancialReportService
         }
 
         return [
-            'period' => ['from' => $from, 'to' => $to, 'timezone' => 'Europe/Warsaw'],
+            'period' => ['from' => $from, 'to' => $to, 'timezone' => $timezone],
             'currency' => 'PLN',
             'received' => ['amount_minor' => $received],
             'expenses' => ['amount_minor' => $spent],

@@ -9,4 +9,6 @@ changed_scope:
     permission: student_finance.view and organization_expenses.view with organization scope
     ui: deferred to a separate presentation increment
     acceptance_test: Tests\\Feature\\OrganizationFinancialReportTest
+    timezone_authority: organizations.timezone (validated IANA)
+    date_boundary_test: OrganizationFinancialReportTest::test_report_groups_receipts_in_the_active_organization_timezone
     status: IMPLEMENTED

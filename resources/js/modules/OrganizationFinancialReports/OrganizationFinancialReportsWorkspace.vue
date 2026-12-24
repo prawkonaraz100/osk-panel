@@ -6,9 +6,9 @@ type MonthlyRow = { month: string; received_minor: number; expenses_minor: numbe
 type CategoryRow = { category: string; amount_minor: number; entries: number }
 type CourseExpenseRow = { course_enrollment_id: string; course_label: string; amount_minor: number; entries: number }
 type CourseOption = { id: string; label: string }
-type CourseExpenseReport = { course: { id: string; started_at: string }; period: { from: string; to: string; timezone: 'Europe/Warsaw' }; currency: 'PLN'; direct_expenses: { amount_minor: number; entries: number }; shared_expenses: { amount_minor: number; entries: number }; allocation: 'forbidden'; definitions: { direct_expenses: string; shared_expenses: string } }
+type CourseExpenseReport = { course: { id: string; started_at: string }; period: { from: string; to: string; timezone: string }; currency: 'PLN'; direct_expenses: { amount_minor: number; entries: number }; shared_expenses: { amount_minor: number; entries: number }; allocation: 'forbidden'; definitions: { direct_expenses: string; shared_expenses: string } }
 type Report = {
-  period: { from: string; to: string; timezone: 'Europe/Warsaw' }
+  period: { from: string; to: string; timezone: string }
   currency: 'PLN'
   received: { amount_minor: number }
   expenses: { amount_minor: number }
