@@ -9317,6 +9317,115 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
   }
 })
 
+test('weekly dispatch drops an unassigned queue lesson onto instructor availability in the school timezone without saving until confirmed', async ({ page }) => {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  try {
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-unassigned-instructor-window-drop')
+    const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-unassigned-target-instructor')
+    const settings = await getJson(timezonePage, '/api/v1/organization/settings')
+    const csrfToken = await timezonePage.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await timezonePage.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'Europe/Warsaw' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
+
+    const unassigned = await dashboardMutation(timezonePage, '/api/v1/calendar/driving-lessons', {
+      course_enrollment_id: fixture.courseId,
+      name: 'Nieprzypisana jazda do okna instruktora',
+      starts_at: '2026-09-15T08:00:00Z',
+      ends_at: '2026-09-15T09:00:00Z',
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    })
+    expect(unassigned).toMatchObject({
+      status: 'planned',
+      instructor_id: null,
+      vehicle_id: fixture.vehicle.id,
+      version: 1,
+    })
+
+    await timezonePage.route('**/api/v1/availability-slots?*', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{
+        id: 'weekly-unassigned-instructor-window',
+        instructor_id: targetInstructor.id,
+        vehicle_id: null,
+        location_id: fixture.location.id,
+        starts_at: '2026-09-15T07:00:00Z',
+        ends_at: '2026-09-15T08:30:00Z',
+        status: 'available',
+      }]),
+    }))
+
+    const loaded = responseFor(timezonePage, '/api/v1/calendar/events')
+    await timezonePage.goto('/kalendarz')
+    expect((await loaded).status()).toBe(200)
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const queueCard = board.locator('[data-testid="weekly-dispatch-unassigned"][data-lesson-id="' + unassigned.id + '"]')
+    const resource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const slot = tuesday.getByTestId('weekly-dispatch-instructor-availability')
+    await expect(queueCard).toHaveAttribute('draggable', 'true')
+    await expect(slot).toHaveCount(1)
+    await expect(slot).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
+
+    const writes = []
+    const observeWrites = request => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
+    }
+    timezonePage.on('request', observeWrites)
+    await dragLessonToTarget(queueCard, slot)
+
+    const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    expect(writes).toHaveLength(0)
+    expect(await getJson(timezonePage, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({
+      instructor_id: null,
+      vehicle_id: fixture.vehicle.id,
+      version: 1,
+    })
+
+    const update = responseFor(timezonePage, '/api/v1/training-sessions/' + unassigned.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const saved = await update
+    expect(saved.status()).toBe(200)
+    expect(saved.request().headers()['if-match']).toBe('"v1"')
+    expect(saved.headers()['etag']).toBe('"v2"')
+    expect(await saved.json()).toMatchObject({
+      id: unassigned.id,
+      instructor_id: targetInstructor.id,
+      vehicle_id: fixture.vehicle.id,
+      status: 'planned',
+      version: 2,
+    })
+    expect(writes).toHaveLength(1)
+    expect(watchProviderCalls(timezonePage)).toEqual([])
+    timezonePage.off('request', observeWrites)
+  } finally {
+    await timezoneContext.close()
+  }
+})
+
 test('weekly dispatch exposes instructor availability loading and retry states', async ({ page }) => {
   const fixture = await calendarFixture(page, 'weekly-dispatch-instructor-availability-retry')
   let releaseFirstResponse
