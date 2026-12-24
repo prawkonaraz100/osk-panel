@@ -1948,6 +1948,10 @@ function allowLessonDrop(event: DragEvent): void {
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
+  // Availability spans own their drop and carry an exact start/end window.
+  // The instructor day listens in capture phase, so it must not consume the
+  // drag before the nested availability target receives the same event.
+  if (event.target instanceof Element && event.target.closest('.weekly-dispatch-availability-drop-target')) return
   event.preventDefault()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
