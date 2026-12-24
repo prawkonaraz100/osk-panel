@@ -1166,6 +1166,19 @@ accessibility:
     drag_and_drop:
       optional_pointer_convenience: true
       keyboard_equivalent: explicit_edit_or_assign_action
+    availability_window_drop:
+      targets: [published_instructor_window, published_vehicle_window]
+      action: open_existing_lesson_editor_with_osk_local_window_start
+      instructor_target: set_instructor_and_preserve_other_lesson_fields
+      vehicle_target: set_vehicle_and_preserve_instructor_and_other_lesson_fields
+      minimum_window_duration: dragged_lesson_elapsed_duration
+      timezone: active_organization_iana_timezone
+      short_window: reject_drop_without_opening_editor
+      write: existing_explicit_versioned_lesson_patch_only_after_operator_confirmation
+      preflight_and_conflict_authority: existing_server_resource_preflight_and_patch_validation
+      no_mutation_on_drop: true
+      no_new_endpoint_or_persistence: true
+      keyboard_equivalent: existing_explicit_edit_or_assign_action
     resource_order:
       independent_controls: [instructors, vehicles]
       modes:
