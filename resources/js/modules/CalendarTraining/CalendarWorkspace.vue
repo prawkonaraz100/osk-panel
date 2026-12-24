@@ -1913,14 +1913,12 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   event.dataTransfer.setData('text/plain', item.source_id)
 }
 
-// The active in-app drag state is authoritative. Chromium can expose stale
-// DataTransfer text from a preceding native drag during consecutive drops;
-// preferring it can open the editor for a different lesson than the dragged card.
+// Only the active in-app drag state is authoritative. Chromium can retain
+// stale DataTransfer text from a preceding native drag; falling back to it
+// after dragend cleared the active state can open the editor for another lesson.
 function consumeDraggedLessonId(event: DragEvent): string | null {
+  if (event.type !== 'drop') return null
   const id = draggedLessonSourceId.value
-    || event.dataTransfer?.getData('application/x-osk-training-session')
-    || event.dataTransfer?.getData('text/plain')
-    || null
   draggedLessonSourceId.value = null
   return id
 }

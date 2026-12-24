@@ -5295,6 +5295,8 @@ test('weekly dispatch unassigned queue drag assigns available resources through 
     instructor_id: fixture.instructor.id,
     location_id: fixture.location.id,
   })
+  expect(Date.parse(missingVehicleForInstructorLane.starts_at)).toBe(Date.parse('2026-09-15T08:00:00Z'))
+  expect(Date.parse(missingVehicleForInstructorLane.ends_at)).toBe(Date.parse('2026-09-15T09:00:00Z'))
   const loaded = responseFor(page, '/api/v1/calendar/events')
   await page.goto('/kalendarz')
   expect((await loaded).status()).toBe(200)
@@ -8935,4 +8937,38 @@ test('free driving window search projects instructor template, excludes current 
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results li')).toHaveCount(1)
   await expect(panel).toContainText('przed zapisem system ponownie sprawdzi dostępność')
+})
+
+test('free driving window search presents bounded results and a clear empty state', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'free-windows-bounds')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const template = await page.request.put('/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    data: {
+      intervals: [1, 2, 3, 4, 5, 6, 7].map(day => ({ day, start: '08:00', end: '10:00' })),
+    },
+  })
+  expect(template.status()).toBe(200)
+
+  await page.getByTestId('open-free-window-search').click()
+  const panel = page.getByTestId('free-window-search-panel')
+  await panel.getByTestId('free-window-from').fill('2026-09-01')
+  await panel.getByTestId('free-window-to').fill('2026-11-29')
+  await panel.getByTestId('free-window-duration').selectOption('30')
+  await panel.getByTestId('free-window-instructor').selectOption(fixture.instructor.id)
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 100 (lista ograniczona do 100)')
+  await expect(panel.locator('.free-window-results li')).toHaveCount(100)
+
+  const emptyTemplate = await page.request.put('/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    data: { intervals: [] },
+  })
+  expect(emptyTemplate.status()).toBe(200)
+  await panel.getByTestId('free-window-from').fill('2026-09-15')
+  await panel.getByTestId('free-window-to').fill('2026-09-15')
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 0')
+  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono wolnych okien dla podanych filtrów.')
+  await expect(panel.locator('.free-window-results li')).toHaveCount(0)
 })
