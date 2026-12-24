@@ -2329,9 +2329,11 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
   await expect(board).toContainText('podglądem planu, nie rezerwacją')
 })
 
-test('daily dispatch availability-window drop prepares OSK-local lesson draft without saving before confirmation', async ({ page }) => {
+test.describe('daily dispatch availability-window handoff uses a non-OSK browser timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('daily dispatch availability-window drop prepares OSK-local lesson draft without saving before confirmation', async ({ page }) => {
   const fixture = await calendarFixture(page, 'daily-dispatch-availability-drop')
-  await page.emulateTimezone('America/Los_Angeles')
   const targetInstructor = await createInstructor(page, fixture.location, 'daily-dispatch-slot-instructor')
   const lessonPatchRequests = []
   page.on('request', request => {
@@ -2463,6 +2465,8 @@ test('daily dispatch availability-window drop prepares OSK-local lesson draft wi
   await thirdCard.dragTo(shortSlot, { steps: 8 })
   await expect(page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
   expect(lessonPatchRequests).toHaveLength(2)
+})
+  })
 })
 
 test('A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths', async ({ page }) => {
