@@ -2107,6 +2107,9 @@ function dailyPlanStatus(item: CalendarItem): string {
 }
 
 function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
+  // A new pointer sequence supersedes any click suppression left by a drag
+  // whose browser did not synthesize a click (for example, release outside the grid).
+  suppressWeekTimelineSlotClick = false
   if (event.button !== 0 || slot.disabled) return
 
   const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
@@ -2133,7 +2136,15 @@ function cancelWeekTimelineRange(): void {
 function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void {
   const anchor = weekTimelineRangeAnchor.value
   if (!anchor) return
-  suppressWeekTimelineSlotClick = true
+
+  // Pointer capture retargets pointerup to the origin slot even for a normal
+  // click. Suppress the synthesized click only when release is not on that
+  // same free slot; otherwise the established single-slot click must open
+  // the editor normally.
+  const releaseSlot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
+  suppressWeekTimelineSlotClick = !releaseSlot
+    || Number(releaseSlot.dataset.elapsedMinutes) !== anchor.elapsedMinutes
+
   finishWeekTimelineRange(event, dayKey)
 }
 
