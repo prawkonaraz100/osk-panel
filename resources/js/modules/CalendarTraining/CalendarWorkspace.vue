@@ -33,8 +33,8 @@ import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'weekly-dispatch'
-type LessonDropTarget = { date: string; time: string; startsAt?: string; instructorId?: string; vehicleId?: string } | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'weekly-dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
+type LessonDropTarget = { date: string; time: string; startsAt?: string; instructorId?: string; vehicleId?: string }
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
