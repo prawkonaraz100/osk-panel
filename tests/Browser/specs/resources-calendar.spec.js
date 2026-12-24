@@ -4602,7 +4602,7 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
 
 test('calendar week time grid drag-selects an exact lesson duration without saving', async ({ page }) => {
   await calendarFixture(page, 'calendar-week-timeline-range-draft')
-  const mutations: string[] = []
+  const mutations = []
   page.on('request', request => {
     const path = new URL(request.url()).pathname
     if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
@@ -4613,7 +4613,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
 
   await page.getByTestId('calendar-week-timeline-button').click()
   const day = page.getByTestId('calendar-week-timeline').locator('[data-day-key="2026-09-15"]')
-  const dragRange = async (from: string, to: string) => {
+  const dragRange = async (from, to) => {
     const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
     const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
     await end.scrollIntoViewIfNeeded()
