@@ -1956,7 +1956,11 @@ function allowLessonDrop(event: DragEvent): void {
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
-function dropWeeklyDispatchResourceAtPosition(event: DragEvent, instructorId: string): void {
+function dropWeeklyDispatchResourceAtPosition(
+  event: DragEvent,
+  resourceId: string,
+  resourceKind: 'instructor' | 'vehicle',
+): void {
   const resource = event.currentTarget
   if (!(resource instanceof HTMLElement)) return
   const daysContainer = resource.querySelector<HTMLElement>('.weekly-dispatch-days')
@@ -1977,7 +1981,8 @@ function dropWeeklyDispatchResourceAtPosition(event: DragEvent, instructorId: st
   // the final drag event from a day cell to the containing resource article.
   event.preventDefault()
   event.stopPropagation()
-  dropLesson(event, date, instructorId)
+  if (resourceKind === 'instructor') dropLesson(event, date, resourceId)
+  else dropVehicleLesson(event, date, resourceId)
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
@@ -4716,7 +4721,7 @@ function handleError(caught: unknown): void {
                 :aria-label="`Instruktor ${person.first_name} ${person.last_name}, ${person.workload.total} jazd, ${formatResourceWorkloadMinutes(person.workload.minutes)}`"
                 @dragenter.capture.prevent="allowLessonDrop"
                 @dragover.capture.prevent="allowLessonDrop"
-                @drop.capture="dropWeeklyDispatchResourceAtPosition($event, person.id)"
+                @drop.capture="dropWeeklyDispatchResourceAtPosition($event, person.id, 'instructor')"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -4912,6 +4917,9 @@ function handleError(caught: unknown): void {
                 role="group"
                 :data-resource-id="vehicle.id"
                 :aria-label="`Pojazd ${vehicle.make} ${vehicle.model}, ${vehicle.registration_number}, ${vehicle.workload.total} jazd, ${formatResourceWorkloadMinutes(vehicle.workload.minutes)}`"
+                @dragenter.capture.prevent="allowLessonDrop"
+                @dragover.capture.prevent="allowLessonDrop"
+                @drop.capture="dropWeeklyDispatchResourceAtPosition($event, vehicle.id, 'vehicle')"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
