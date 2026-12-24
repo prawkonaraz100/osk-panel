@@ -38,4 +38,9 @@ The availability workspace can filter and compare already-published slots, but i
 
 The branch now contains a read-only server projection, authenticated GET route, OpenAPI/required-operations registration, tenant-scoped office panel, operator documentation, PostgreSQL feature tests and Chromium workflow coverage. The service reads weekly instructor templates, instructor absences and active resource claims; it does not persist schedule data.
 
-This PR remains Draft until CI validates the final SHA. Remaining acceptance review includes DST boundary coverage, assigned-scope/tenant isolation assertions and confirmation from both required CI gates. Search results are suggestions only; every scheduling write remains subject to the existing transactional claim boundary.
+The acceptance suite now includes DST boundary coverage in America/Los_Angeles, assigned-student and assigned-location scope assertions, and cross-tenant rejection for instructor/student filters. The assigned-scope tests prove that a staff member sees only candidates derived from the students or locations linked to that staff profile; unassigned and foreign-tenant identifiers fail closed. Search results are suggestions only; every scheduling write remains subject to the existing transactional claim boundary. The remaining acceptance step is confirmation from both required CI gates on the same final SHA.
+
+
+## Odbiór zakresów i konfliktów
+
+Weryfikacja PostgreSQL rozdziela konflikty instruktora, pojazdu, lokalizacji i kursanta, tak aby konflikt instruktora nie maskował zajętości pozostałych zasobów. Osobny przypadek potwierdza wykluczanie nieobecności instruktora bez tworzenia `training_sessions` ani `calendar_resource_claims`. Testy uprawnień obejmują `calendar.view:own`, `calendar.view:assigned_students` i `calendar.view:assigned_locations`; filtry dla nieprzypisanych i obcych tenantowo identyfikatorów kończą się not-found. Są to wyłącznie testy syntetyczne; endpoint pozostaje projekcją tylko do odczytu.
