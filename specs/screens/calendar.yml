@@ -2022,3 +2022,16 @@ weekly_dispatch_instructor_availability_window_drop:
     if_match: required
   authorization: existing_calendar_view_and_training_sessions_edit_scopes
   acceptance: chromium_weekly_instructor_window_drop_osktime_preserved_vehicle_short_window_rejected_no_patch_before_explicit_save
+
+weekly_dispatch_instructor_availability_retry:
+  evidence: docs/608-calendar-weekly-dispatch-instructor-availability-retry.md
+  entrypoint: weekly_dispatch_instructor_perspective
+  source: existing_shared_GET_availability_slots_projection
+  states:
+    loading: visible_status_message_in_instructor_perspective
+    failure: visible_error_and_retry_action_in_instructor_perspective
+    retry: repeat_existing_availability_projection_request
+    success: clear_error_and_render_published_instructor_windows
+  authority: availability_projection_is_read_only_and_not_a_conflict_free_guarantee
+  mutation: none
+  acceptance: chromium_weekly_dispatch_instructor_loading_failure_retry_success_with_OSK_local_window_render
