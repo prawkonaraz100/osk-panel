@@ -2163,13 +2163,19 @@ function dailyPlanStatus(item: CalendarItem): string {
   // Do not turn a press on a lesson card into a range selection.
   if (pointTarget instanceof Element && pointTarget.closest('.day-timeline-event')) return null
 
-  const slots = Array.from(day.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
-  return slots.find((slot) => {
-    if (slot.disabled) return false
-    const rect = slot.getBoundingClientRect()
-    return clientX >= rect.left && clientX <= rect.right
-      && clientY >= rect.top && clientY <= rect.bottom
-  }) ?? null
+  const rows = Array.from(day.querySelectorAll<HTMLElement>('.day-timeline-row'))
+  const row = rows.reduce<HTMLElement | null>((nearest, candidate) => {
+    const rect = candidate.getBoundingClientRect()
+    if (clientX < rect.left || clientX > rect.right) return nearest
+    if (!nearest) return candidate
+    const nearestRect = nearest.getBoundingClientRect()
+    return Math.abs(clientY - (rect.top + rect.height / 2))
+      < Math.abs(clientY - (nearestRect.top + nearestRect.height / 2))
+      ? candidate
+      : nearest
+  }, null)
+  const slot = row?.querySelector<HTMLButtonElement>('.day-timeline-slot')
+  return slot && !slot.disabled ? slot : null
 }
 
 function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
