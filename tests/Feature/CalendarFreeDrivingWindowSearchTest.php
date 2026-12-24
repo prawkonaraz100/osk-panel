@@ -73,6 +73,7 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
     private function fixture(): array
     {
         $actor = FoundationSchema::actor();
+        DB::table('organizations')->where('id', $actor['organization_id'])->update(['timezone' => 'Europe/Warsaw']);
         foreach ([
             'calendar.view', 'calendar.manage.organization',
             'students.view', 'students.create', 'courses.view', 'courses.create',
