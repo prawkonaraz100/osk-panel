@@ -2083,20 +2083,7 @@ function dailyPlanStatus(item: CalendarItem): string {
   } as Record<string, string>)[item.status] ?? item.status
 }
 
-onMounted(() => {
-  // Pointer-up is global so a drag can finish anywhere in the viewport.
-  // Pointer-down is bound to the actual slot button in the template: its
-  // currentTarget is the authoritative start slot, not a second hit-test.
-  document.addEventListener('pointerup', handleWeekTimelinePointerUp, true)
-  document.addEventListener('pointercancel', cancelWeekTimelineRange, true)
-})
-
-onBeforeUnmount(() => {
-  document.removeEventListener('pointerup', handleWeekTimelinePointerUp, true)
-  document.removeEventListener('pointercancel', cancelWeekTimelineRange, true)
-})
-
-function weekTimelineSlotAtPoint(clientX: number, clientY: number, dayKey: string): HTMLButtonElement | null {
+ function weekTimelineSlotAtPoint(clientX: number, clientY: number, dayKey: string): HTMLButtonElement | null {
   const day = Array.from(document.querySelectorAll<HTMLElement>('.week-timeline-day'))
     .find((candidate) => candidate.dataset.dayKey === dayKey)
   const canvas = day?.querySelector<HTMLElement>('.week-timeline-canvas')
@@ -2134,27 +2121,17 @@ function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLB
     time,
     pointerId: event.pointerId,
   }
-  console.info('[calendar-week-range] pointerdown', {
-    dayKey, elapsedMinutes, time, pointerId: event.pointerId,
-    target: event.target instanceof Element ? event.target.className : String(event.target),
-    slotRect: slot.getBoundingClientRect().toJSON(),
-  })
+  // Capture the pointer so release is delivered to the originating slot.
+  slot.setPointerCapture(event.pointerId)
 }
 
 function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
 }
 
-function handleWeekTimelinePointerUp(event: PointerEvent): void {
+function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void {
   const anchor = weekTimelineRangeAnchor.value
-  console.info('[calendar-week-range] pointerup', {
-    anchor: anchor ? { ...anchor } : null,
-    pointerId: event.pointerId,
-    clientX: event.clientX,
-    clientY: event.clientY,
-    target: event.target instanceof Element ? event.target.className : String(event.target),
-  })
-  if (anchor) finishWeekTimelineRange(event, anchor.dayKey)
+  if (anchor) finishWeekTimelineRange(event, dayKey)
 }
 
 function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
@@ -2165,12 +2142,7 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   // Resolve the release coordinate for mouse, touch and pen alike. Event
   // targets are not a reliable destination after pointer capture or overlay hit-testing.
   const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
-  console.info('[calendar-week-range] finish-hit', {
-    dayKey, anchor: { ...anchor }, pointerId, targetTime: target?.dataset.time ?? null,
-    targetElapsedMinutes: target?.dataset.elapsedMinutes ?? null,
-    targetRect: target?.getBoundingClientRect().toJSON() ?? null,
-  })
-  if (!target || target.disabled) return
+   if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
   if (!Number.isFinite(endElapsedMinutes) || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
@@ -2192,6 +2164,7 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
 }
 
 function openWeekTimelineSlot(dayKey: string, tick: { time: string; ambiguous: boolean }): void {
+  if (weekTimelineRangeAnchor.value) return
   if (tick.ambiguous || !buildDateTime(dayKey, tick.time)) return
   openCreate(dateFromCalendarKey(dayKey))
   form.value.start_time = tick.time
@@ -3627,6 +3600,8 @@ function handleError(caught: unknown): void {
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @pointerdown.stop="startWeekTimelineRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
+                    @pointerup.stop="handleWeekTimelinePointerUp($event, day.key)"
+                    @pointercancel.stop="cancelWeekTimelineRange"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
