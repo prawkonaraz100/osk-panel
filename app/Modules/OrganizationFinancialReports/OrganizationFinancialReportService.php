@@ -135,7 +135,7 @@ final class OrganizationFinancialReportService
 
         $receivedByMonth = (clone $payments)
             ->selectRaw("to_char(p.paid_at AT TIME ZONE ?, 'YYYY-MM') AS month, SUM(p.amount_minor) AS amount_minor", [$timezone])
-            ->groupByRaw("to_char(p.paid_at AT TIME ZONE ?, 'YYYY-MM')", [$timezone])
+            ->groupBy('month')
             ->pluck('amount_minor', 'month');
 
         $expensesByMonth = (clone $expenses)
