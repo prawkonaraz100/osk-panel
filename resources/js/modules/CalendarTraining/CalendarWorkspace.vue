@@ -2084,19 +2084,15 @@ function dailyPlanStatus(item: CalendarItem): string {
 }
 
 onMounted(() => {
-  // Mouse input is handled through native mouse events: unlike Pointer Events,
-  // their target follows the actual hit-tested element during a drag rather
-  // than the implicitly captured starting button. Touch/pen keep Pointer Events.
-  document.addEventListener('mousedown', handleWeekTimelineMouseDown, true)
-  document.addEventListener('mouseup', handleWeekTimelineMouseUp, true)
+  // Use one Pointer Events lifecycle for mouse, touch and pen. Mixing pointer
+  // and compatibility mouse events can split a single drag across two state
+  // machines (or discard its start when pointerType is mouse).
   document.addEventListener('pointerdown', handleWeekTimelinePointerDown, true)
   document.addEventListener('pointerup', handleWeekTimelinePointerUp, true)
   document.addEventListener('pointercancel', cancelWeekTimelineRange, true)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', handleWeekTimelineMouseDown, true)
-  document.removeEventListener('mouseup', handleWeekTimelineMouseUp, true)
   document.removeEventListener('pointerdown', handleWeekTimelinePointerDown, true)
   document.removeEventListener('pointerup', handleWeekTimelinePointerUp, true)
   document.removeEventListener('pointercancel', cancelWeekTimelineRange, true)
@@ -2147,21 +2143,7 @@ function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
 }
 
-function handleWeekTimelineMouseDown(event: MouseEvent): void {
-  const day = event.target instanceof Element
-    ? event.target.closest<HTMLElement>('.week-timeline-day')
-    : null
-  const dayKey = day?.dataset.dayKey
-  if (dayKey) startWeekTimelineRange(event, dayKey)
-}
-
-function handleWeekTimelineMouseUp(event: MouseEvent): void {
-  const anchor = weekTimelineRangeAnchor.value
-  if (anchor?.pointerId === -1) finishWeekTimelineRange(event, anchor.dayKey)
-}
-
 function handleWeekTimelinePointerDown(event: PointerEvent): void {
-  if (event.pointerType === 'mouse') return
   const day = event.target instanceof Element
     ? event.target.closest<HTMLElement>('.week-timeline-day')
     : null
@@ -2170,7 +2152,6 @@ function handleWeekTimelinePointerDown(event: PointerEvent): void {
 }
 
 function handleWeekTimelinePointerUp(event: PointerEvent): void {
-  if (event.pointerType === 'mouse') return
   const anchor = weekTimelineRangeAnchor.value
   if (anchor) finishWeekTimelineRange(event, anchor.dayKey)
 }
