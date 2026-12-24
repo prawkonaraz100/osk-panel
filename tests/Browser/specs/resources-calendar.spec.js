@@ -9326,6 +9326,7 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     timezoneId: 'Pacific/Auckland',
   })
   const timezonePage = await timezoneContext.newPage()
+  const providerCalls = watchProviderCalls(timezonePage)
   try {
     const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-unassigned-instructor-window-drop')
     const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-unassigned-target-instructor')
@@ -9419,7 +9420,7 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
       version: 2,
     })
     expect(writes).toHaveLength(1)
-    expect(watchProviderCalls(timezonePage)).toEqual([])
+    expect(providerCalls).toEqual([])
     timezonePage.off('request', observeWrites)
   } finally {
     await timezoneContext.close()
