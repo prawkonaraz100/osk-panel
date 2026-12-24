@@ -2360,6 +2360,15 @@ test('daily dispatch availability-window drop prepares OSK-local lesson draft wi
           starts_at: '2026-09-15T12:00:00.000Z',
           ends_at: '2026-09-15T13:30:00.000Z',
         },
+        {
+          id: 'daily-dispatch-short-instructor-slot',
+          status: 'available',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T14:00:00.000Z',
+          ends_at: '2026-09-15T14:30:00.000Z',
+        },
       ]),
     })
   })
@@ -2432,6 +2441,23 @@ test('daily dispatch availability-window drop prepares OSK-local lesson draft wi
   await secondEditor.getByRole('button', { name: 'Zapisz zmianę' }).click()
   expect((await secondSave).status()).toBe(200)
   await expect(secondEditor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
+  expect(lessonPatchRequests).toHaveLength(2)
+
+  const thirdLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda dłuższa niż okno',
+    starts_at: '2026-09-15T13:00:00.000Z',
+    ends_at: '2026-09-15T14:00:00.000Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  await page.reload()
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const thirdCard = board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + thirdLesson.id + '"]').first()
+  const shortSlot = board.getByTestId('dispatch-instructor-slot-daily-dispatch-short-instructor-slot')
+  await expect(thirdCard).toBeVisible()
+  await thirdCard.dragTo(shortSlot, { steps: 8 })
+  await expect(page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
   expect(lessonPatchRequests).toHaveLength(2)
 })
 
