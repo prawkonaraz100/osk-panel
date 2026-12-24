@@ -13,7 +13,7 @@ final class FreeDrivingLessonWindowSearchService
     public function __construct(private readonly CalendarEventScopeAuthorizer $scope) {}
 
     /** @param array{from:string,to:string,duration_minutes:int,instructor_id?:?string,vehicle_id?:?string,location_id?:?string,student_id?:?string} $filters
-     *  @return array{timezone:string,range:array{from:string,to:string},duration_minutes:int,candidates:list<array<string,mixed>>,truncated:bool,limit:int,read_only:bool}
+     * @return array{timezone:string,range:array{from:string,to:string},duration_minutes:int,candidates:list<array<string,mixed>>,truncated:bool,limit:int,read_only:bool}
      */
     public function search(string $sessionId, array $filters): array
     {
