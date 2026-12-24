@@ -1280,7 +1280,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 }
             });
             $reportedLockTimeout = false;
-            $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
+            $this->app->make(\Illuminate\Foundation\Exceptions\Handler::class)
                 ->reportable(function (QueryException $exception) use (&$reportedLockTimeout): void {
                     $reportedLockTimeout = str_contains(strtolower($exception->getMessage()), 'lock timeout');
                 });
