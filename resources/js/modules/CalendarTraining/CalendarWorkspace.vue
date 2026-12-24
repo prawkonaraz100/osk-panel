@@ -2134,6 +2134,11 @@ function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLB
     time,
     pointerId: event.pointerId,
   }
+  console.info('[calendar-week-range] pointerdown', {
+    dayKey, elapsedMinutes, time, pointerId: event.pointerId,
+    target: event.target instanceof Element ? event.target.className : String(event.target),
+    slotRect: slot.getBoundingClientRect().toJSON(),
+  })
 }
 
 function cancelWeekTimelineRange(): void {
@@ -2142,6 +2147,13 @@ function cancelWeekTimelineRange(): void {
 
 function handleWeekTimelinePointerUp(event: PointerEvent): void {
   const anchor = weekTimelineRangeAnchor.value
+  console.info('[calendar-week-range] pointerup', {
+    anchor: anchor ? { ...anchor } : null,
+    pointerId: event.pointerId,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    target: event.target instanceof Element ? event.target.className : String(event.target),
+  })
   if (anchor) finishWeekTimelineRange(event, anchor.dayKey)
 }
 
@@ -2153,6 +2165,11 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   // Resolve the release coordinate for mouse, touch and pen alike. Event
   // targets are not a reliable destination after pointer capture or overlay hit-testing.
   const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
+  console.info('[calendar-week-range] finish-hit', {
+    dayKey, anchor: { ...anchor }, pointerId, targetTime: target?.dataset.time ?? null,
+    targetElapsedMinutes: target?.dataset.elapsedMinutes ?? null,
+    targetRect: target?.getBoundingClientRect().toJSON() ?? null,
+  })
   if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
