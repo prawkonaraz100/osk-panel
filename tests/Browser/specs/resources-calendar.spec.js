@@ -4629,8 +4629,8 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
 
   await page.getByTestId('calendar-week-timeline-button').click()
   const day = page.getByTestId('calendar-week-timeline').locator('[data-day-key="2026-09-15"]')
-  // Exercise the real pointer lifecycle: production completes the captured
-  // gesture at document level, not on the original slot button.
+  // Exercise the real pointer lifecycle: production resolves document-level
+  // release coordinates against the physical slot, without pointer capture.
   const dragRange = async (from, to) => {
     const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
     const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
