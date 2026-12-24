@@ -2102,20 +2102,35 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointercancel', cancelWeekTimelineRange, true)
 })
 
+function weekTimelineSlotAtPoint(clientX: number, clientY: number, dayKey: string): HTMLButtonElement | null {
+  const day = Array.from(document.querySelectorAll<HTMLElement>('.week-timeline-day'))
+    .find((candidate) => candidate.dataset.dayKey === dayKey)
+  const canvas = day?.querySelector<HTMLElement>('.week-timeline-canvas')
+  const canvasRect = canvas?.getBoundingClientRect()
+  if (!day || !canvasRect
+    || clientX < canvasRect.left || clientX > canvasRect.right
+    || clientY < canvasRect.top || clientY > canvasRect.bottom) return null
+
+  const pointTarget = document.elementFromPoint(clientX, clientY)
+  // Do not turn a press on a lesson card into a range selection.
+  if (pointTarget instanceof Element && pointTarget.closest('.day-timeline-event')) return null
+
+  const slots = Array.from(day.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
+  return slots.find((slot) => {
+    if (slot.disabled) return false
+    const rect = slot.getBoundingClientRect()
+    return clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom
+  }) ?? null
+}
+
 function startWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
   if (event.button !== 0) return
 
-  // For mouse input, use the native mouse event target: Pointer Events are
-  // implicitly captured by the pressed slot in Chromium, which can keep their
-  // target on the origin throughout the drag. Touch/pen use point hit-testing.
-  const eventTarget = event.target instanceof Element
-    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
-    : null
-  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const hitTarget = event instanceof PointerEvent
-    ? pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null
-    : eventTarget ?? (pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null)
-  const slot = hitTarget
+  // Resolve by the pointer's viewport coordinates, not event.target:
+  // Chromium may retarget compatibility mouse events during a captured drag,
+  // and event overlays can sit above the underlying slot buttons.
+  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
   if (!slot || slot.disabled) return
 
   const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
@@ -2133,10 +2148,10 @@ function cancelWeekTimelineRange(): void {
 }
 
 function handleWeekTimelineMouseDown(event: MouseEvent): void {
-  const target = event.target instanceof Element
-    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
+  const day = event.target instanceof Element
+    ? event.target.closest<HTMLElement>('.week-timeline-day')
     : null
-  const dayKey = target?.closest<HTMLElement>('[data-day-key]')?.dataset.dayKey
+  const dayKey = day?.dataset.dayKey
   if (dayKey) startWeekTimelineRange(event, dayKey)
 }
 
@@ -2147,11 +2162,10 @@ function handleWeekTimelineMouseUp(event: MouseEvent): void {
 
 function handleWeekTimelinePointerDown(event: PointerEvent): void {
   if (event.pointerType === 'mouse') return
-  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const slot = pointTarget instanceof Element
-    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+  const day = event.target instanceof Element
+    ? event.target.closest<HTMLElement>('.week-timeline-day')
     : null
-  const dayKey = slot?.closest<HTMLElement>('[data-day-key]')?.dataset.dayKey
+  const dayKey = day?.dataset.dayKey
   if (dayKey) startWeekTimelineRange(event, dayKey)
 }
 
@@ -2166,15 +2180,9 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
   weekTimelineRangeAnchor.value = null
   const pointerId = event instanceof PointerEvent ? event.pointerId : -1
   if (!anchor || anchor.dayKey !== dayKey || anchor.pointerId !== pointerId) return
-  // Mouseup is targeted at the element actually under the cursor. For
-  // touch/pen, resolve the release point because pointer capture retargets it.
-  const eventTarget = event.target instanceof Element
-    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
-    : null
-  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const target = event instanceof PointerEvent
-    ? pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null
-    : eventTarget ?? (pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null)
+  // Resolve the release coordinate for mouse, touch and pen alike. Event
+  // targets are not a reliable destination after pointer capture or overlay hit-testing.
+  const target = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
   if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
