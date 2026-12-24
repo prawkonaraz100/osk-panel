@@ -9292,3 +9292,47 @@ test('weekly dispatch exposes instructor availability loading and retry states',
   }
 })
 
+
+
+test('free driving window diagnostics expose an explicit retry and a distinct empty state', async ({ page }) => {
+  await calendarFixture(page, 'free-window-diagnostics-retry')
+  let attempts = 0
+  await page.route('**/api/v1/calendar/free-driving-windows?*', async route => {
+    attempts += 1
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Temporary availability preflight failure' }),
+      })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        timezone: 'Europe/Warsaw',
+        range: { from: '2026-09-15', to: '2026-09-15' },
+        duration_minutes: 60,
+        candidates: [],
+        blocked_windows: [],
+        blocked_truncated: false,
+        truncated: false,
+        limit: 100,
+        read_only: true,
+      }),
+    })
+  })
+
+  await page.getByTestId('open-free-window-search').click()
+  const panel = page.getByTestId('free-window-search-panel')
+  await panel.getByTestId('free-window-from').fill('2026-09-15')
+  await panel.getByTestId('free-window-to').fill('2026-09-15')
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.getByTestId('free-window-retry')).toBeVisible()
+  await panel.getByTestId('free-window-retry').click()
+  await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 0')
+  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono okien w grafiku')
+  expect(attempts).toBe(2)
+  await page.unroute('**/api/v1/calendar/free-driving-windows?*')
+})
