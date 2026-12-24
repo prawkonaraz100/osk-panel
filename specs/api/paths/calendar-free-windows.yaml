@@ -59,7 +59,7 @@ paths:
                     maxItems: 100
                     items:
                       type: object
-                      required: [starts_at, ends_at, timezone, instructor_id, duration_minutes, kind]
+                      required: [starts_at, ends_at, timezone, instructor_id, duration_minutes, published_window, kind]
                       properties:
                         starts_at: { type: string, format: date-time }
                         ends_at: { type: string, format: date-time }
@@ -68,13 +68,14 @@ paths:
                         vehicle_id: { type: [string, 'null'], format: uuid }
                         location_id: { type: [string, 'null'], format: uuid }
                         duration_minutes: { type: integer }
+                        published_window: { type: boolean, description: True when a currently available published slot covers the complete candidate interval }
                         kind: { type: string, const: suggested_free_window }
                   blocked_windows:
                     type: array
                     maxItems: 100
                     items:
                       type: object
-                      required: [starts_at, ends_at, timezone, instructor_id, duration_minutes, kind, reasons]
+                      required: [starts_at, ends_at, timezone, instructor_id, duration_minutes, published_window, kind, reasons]
                       properties:
                         starts_at: { type: string, format: date-time }
                         ends_at: { type: string, format: date-time }
@@ -83,6 +84,7 @@ paths:
                         vehicle_id: { type: [string, 'null'], format: uuid }
                         location_id: { type: [string, 'null'], format: uuid }
                         duration_minutes: { type: integer }
+                        published_window: { type: boolean }
                         kind: { type: string, const: blocked_window }
                         reasons:
                           type: array
