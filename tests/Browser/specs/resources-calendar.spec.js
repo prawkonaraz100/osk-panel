@@ -9065,3 +9065,97 @@ test('free driving window search presents bounded results and a clear empty stat
   await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono wolnych okien dla podanych filtrów.')
   await expect(panel.locator('.free-window-results li')).toHaveCount(0)
 })
+
+test('weekly dispatch drops a planned lesson onto a concrete instructor availability window without saving until confirmed', async ({ page }) => {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  try {
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-instructor-window-drop')
+    const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-target-instructor')
+    const first = await createLesson(timezonePage, fixture, 'Jazda do okna instruktora', '10:00')
+    const second = await createLesson(timezonePage, fixture, 'Jazda do krótkiego okna instruktora', '14:00')
+    const providerCalls = watchProviderCalls(timezonePage)
+    const writesBeforeConfirm = []
+    const observeWrites = request => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writesBeforeConfirm.push(request)
+    }
+    timezonePage.on('request', observeWrites)
+    await timezonePage.route('**/api/v1/availability-slots?*', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'weekly-instructor-long-window',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T07:00:00Z',
+          ends_at: '2026-09-15T08:30:00Z',
+          status: 'available',
+        },
+        {
+          id: 'weekly-instructor-short-window',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T10:00:00Z',
+          ends_at: '2026-09-15T10:30:00Z',
+          status: 'available',
+        },
+      ]),
+    }))
+
+    const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    expect((await loaded).status()).toBe(200)
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const instructorGroup = board.locator('#weekly-instructors-group')
+    const resource = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const slots = tuesday.getByTestId('weekly-dispatch-instructor-availability')
+    await expect(slots).toHaveCount(2)
+    await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
+    await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*12:00–12:30/)
+
+    const firstSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
+    await dragLessonToTarget(firstSource, slots.nth(0))
+    const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    expect(writesBeforeConfirm).toHaveLength(0)
+    const update = responseFor(timezonePage, '/api/v1/training-sessions/' + first.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const response = await update
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe('"v1"')
+    expect(response.headers()['etag']).toBe('"v2"')
+    expect(await response.json()).toMatchObject({
+      id: first.id,
+      version: 2,
+      status: 'planned',
+      instructor_id: targetInstructor.id,
+      vehicle_id: fixture.vehicle.id,
+    })
+    expect(writesBeforeConfirm).toHaveLength(1)
+    await editor.getByLabel('Zamknij').click()
+    await expect(editor).toHaveCount(0)
+
+    const secondSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
+    await dragLessonToTarget(secondSource, slots.nth(1))
+    await expect(editor).toHaveCount(0)
+    expect(writesBeforeConfirm).toHaveLength(1)
+    expect(providerCalls).toEqual([])
+    timezonePage.off('request', observeWrites)
+  } finally {
+    await timezoneContext.close()
+  }
+})
