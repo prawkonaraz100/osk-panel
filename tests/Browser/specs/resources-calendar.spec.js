@@ -9087,6 +9087,24 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-instructor-window-drop')
     const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-target-instructor')
 
+    // This regression asserts Warsaw wall-clock values. Pin the organization
+    // timezone instead of inheriting the registration default, which may be
+    // different (the source instant 08:00Z is 12:00 in a UTC+04 organization).
+    const settings = await getJson(timezonePage, '/api/v1/organization/settings')
+    const csrfToken = await timezonePage.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await timezonePage.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'Europe/Warsaw' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
+    expect((await getJson(timezonePage, '/api/v1/calendar/context')).timezone).toBe('Europe/Warsaw')
+
     // createInstructor leaves the browser on /pracownicy. Restore the calendar
     // explicitly and wait for its authoritative event projection before using
     // fillLesson's calendar-only "Dodaj wydarzenie" control.
