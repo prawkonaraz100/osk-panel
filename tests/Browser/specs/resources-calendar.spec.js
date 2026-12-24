@@ -8788,5 +8788,5 @@ test('free driving window search projects instructor template, excludes current 
   expect(afterData.read_only).toBe(true)
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results li')).toHaveCount(1)
-  await expect(panel).toContainText('przed rezerwacją system ponownie sprawdzi dostępność')
+  await expect(panel).toContainText('przed zapisem system ponownie sprawdzi dostępność')
 })

@@ -1904,8 +1904,9 @@ function openLessonEditor(item: CalendarItem, target: { date: string; time: stri
 }
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
-  if (!isFormalLesson(item) || item.status !== 'planned' || !event.dataTransfer) return
+  if (!isFormalLesson(item) || item.status !== 'planned') return
   draggedLessonSourceId.value = item.source_id
+  if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('application/x-osk-training-session', item.source_id)
   event.dataTransfer.setData('text/plain', item.source_id)
