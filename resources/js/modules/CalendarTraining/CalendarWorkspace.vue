@@ -7493,6 +7493,10 @@ button.instructor-mobile-day-open { cursor: pointer; }
   line-height: 1.35;
 }
 
+.dispatch-availability-drop-target {
+  cursor: copy;
+}
+
 @media (max-width: 1000px) {
   .calendar-layout {
     grid-template-columns: 1fr;
