@@ -12,7 +12,7 @@ final class FreeDrivingLessonWindowSearchService
 
     public function __construct(private readonly CalendarEventScopeAuthorizer $scope) {}
 
-    /** @param array{from:string,to:string,duration_minutes:int,instructor_id?:?string,vehicle_id?:?string,location_id?:?string,student_id?:?string} $filters
+    /** @param array{from:string,to:string,duration_minutes:int|string,instructor_id?:?string,vehicle_id?:?string,location_id?:?string,student_id?:?string} $filters
      * @return array{timezone:string,range:array{from:string,to:string},duration_minutes:int,candidates:list<array<string,mixed>>,truncated:bool,limit:int,read_only:bool}
      */
     public function search(string $sessionId, array $filters): array
@@ -22,7 +22,7 @@ final class FreeDrivingLessonWindowSearchService
         $timezone = CalendarOrganizationTimezone::forOrganization($organizationId);
         $from = CarbonImmutable::createFromFormat('!Y-m-d', $filters['from'], $timezone);
         $to = CarbonImmutable::createFromFormat('!Y-m-d', $filters['to'], $timezone);
-        if ($from === false || $to === false || $from->toDateString() !== $filters['from']
+        if ($from === null || $to === null || $from->toDateString() !== $filters['from']
             || $to->toDateString() !== $filters['to'] || $to->lessThan($from)
             || $from->diffInDays($to) > 89) {
             throw ResourceDomainException::rule('Select an ordered OSK-local date range of at most 90 inclusive days.');
@@ -109,7 +109,7 @@ final class FreeDrivingLessonWindowSearchService
                     }
                     $start = CarbonImmutable::createFromFormat('!Y-m-d H:i', $day->toDateString().' '.$interval['start'], $timezone);
                     $end = CarbonImmutable::createFromFormat('!Y-m-d H:i', $day->toDateString().' '.$interval['end'], $timezone);
-                    if ($start === false || $end === false || $start->format('H:i') !== $interval['start']
+                    if ($start === null || $end === null || $start->format('H:i') !== $interval['start']
                         || $end->format('H:i') !== $interval['end'] || $end <= $start) {
                         continue;
                     }

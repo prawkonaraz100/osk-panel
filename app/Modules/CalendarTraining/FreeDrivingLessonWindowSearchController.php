@@ -19,6 +19,7 @@ final class FreeDrivingLessonWindowSearchController
             throw ValidationException::withMessages(['request' => ['Unknown query fields are not supported.']]);
         }
 
+        /** @var array{from:string,to:string,duration_minutes:string|int,instructor_id?:?string,vehicle_id?:?string,location_id?:?string,student_id?:?string} $input */
         $input = Validator::make($request->query(), [
             'from' => ['required', 'date_format:Y-m-d'],
             'to' => ['required', 'date_format:Y-m-d'],
