@@ -1968,6 +1968,29 @@ function dropWeeklyDispatchResourceAtPosition(
   if (!bounds || event.clientX < bounds.left || event.clientX > bounds.right
     || event.clientY < bounds.top || event.clientY > bounds.bottom) return
 
+  // Resolve a published availability window from the actual pointer location
+  // before falling back to a day-level assignment. The resource article is a
+  // capture boundary, so Chromium may retarget drop away from the nested slot.
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const availabilityTarget = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+    : null
+  const slotId = availabilityTarget?.dataset.slotId
+  if (slotId) {
+    event.preventDefault()
+    event.stopPropagation()
+    if (resourceKind === 'instructor') {
+      const slot = instructorAvailabilitySlots.value.find(candidate =>
+        candidate.id === slotId && candidate.instructor_id === resourceId)
+      if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: resourceId })
+    } else {
+      const slot = vehicleAvailabilitySlots.value.find(candidate =>
+        candidate.id === slotId && candidate.vehicle_id === resourceId)
+      if (slot) dropLessonAtAvailability(event, slot, { kind: 'vehicle', id: resourceId })
+    }
+    return
+  }
+
   const targetDay = Array.from(resource.querySelectorAll<HTMLElement>('.weekly-dispatch-day'))
     .find(day => {
       const rect = day.getBoundingClientRect()
