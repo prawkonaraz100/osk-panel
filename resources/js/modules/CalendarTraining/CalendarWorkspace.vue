@@ -2167,18 +2167,26 @@ function weekTimelineSlotAtPoint(
   // Without pointer capture, pointerup's target is the physical release target.
   // Prefer it to geometric reconstruction, which is ambiguous because timeline
   // row separators have zero height while their slot buttons extend 30px below.
-  const eventElement = eventTarget instanceof Element ? eventTarget : null
-  const pointTarget = eventElement ?? document.elementFromPoint(clientX, clientY)
-  // Do not turn a release on a lesson card into a range selection.
-  if (pointTarget instanceof Element && pointTarget.closest('.day-timeline-event')) return null
+  const physicalTarget = document.elementFromPoint(clientX, clientY)
+  // The physical release point, not a possibly captured/retargeted event target,
+  // decides whether the operator released over an event card or a free slot.
+  if (physicalTarget instanceof Element && physicalTarget.closest('.day-timeline-event')) return null
 
-  const eventSlot = pointTarget instanceof Element
-    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+  const eventElement = eventTarget instanceof Element ? eventTarget : null
+  const eventSlot = eventElement?.closest<HTMLButtonElement>('.day-timeline-slot')
+  if (eventSlot && day.contains(eventSlot) && !eventSlot.disabled) {
+    const rect = eventSlot.getBoundingClientRect()
+    if (clientX >= rect.left && clientX <= rect.right
+      && clientY >= rect.top && clientY <= rect.bottom) return eventSlot
+  }
+
+  const physicalSlot = physicalTarget instanceof Element
+    ? physicalTarget.closest<HTMLButtonElement>('.day-timeline-slot')
     : null
-  if (eventSlot && day.contains(eventSlot) && !eventSlot.disabled) return eventSlot
+  if (physicalSlot && day.contains(physicalSlot) && !physicalSlot.disabled) return physicalSlot
 
   // Fallback for browser events whose target is retargeted to a container:
-  // resolve against the actual slot button rectangles, not zero-height row lines.
+  // resolve against actual slot button rectangles, not zero-height row separators.
   const slots = Array.from(day.querySelectorAll<HTMLButtonElement>('.day-timeline-slot'))
   return slots.find((slot) => {
     if (slot.disabled) return false
