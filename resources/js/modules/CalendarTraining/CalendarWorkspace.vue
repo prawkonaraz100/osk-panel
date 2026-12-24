@@ -2112,9 +2112,9 @@ function startWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string
     ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
     : null
   const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const hitTarget = event instanceof MouseEvent
-    ? eventTarget ?? (pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null)
-    : pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null
+  const hitTarget = event instanceof PointerEvent
+    ? pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null
+    : eventTarget ?? (pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null)
   const slot = hitTarget
   if (!slot || slot.disabled) return
 
@@ -2172,9 +2172,9 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
     ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
     : null
   const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
-  const target = event instanceof MouseEvent
-    ? eventTarget ?? (pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null)
-    : pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null
+  const target = event instanceof PointerEvent
+    ? pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null
+    : eventTarget ?? (pointTarget instanceof Element ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot') : null)
   if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
   const endTime = target.dataset.time
