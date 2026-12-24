@@ -9439,11 +9439,16 @@ test('weekly dispatch assigns an unassigned vehicle from the queue through a con
     expect((await loaded).status()).toBe(200)
 
     const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    await board.getByTestId('weekly-dispatch-vehicles-switch').click()
     const vehicleDay = board.locator('#weekly-vehicles-group .weekly-dispatch-resource[data-resource-id="' + fixture.vehicle.id + '"] [data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
-    const shortVehicleWindow = vehicleDay.locator('[data-testid="weekly-dispatch-vehicle-availability"][aria-label*="08:00–08:30"]')
-    const vehicleWindow = vehicleDay.locator('[data-testid="weekly-dispatch-vehicle-availability"][aria-label*="12:00–13:30"]')
-    await expect(shortVehicleWindow).toBeVisible()
-    await expect(vehicleWindow).toBeVisible()
+    const vehicleWindows = vehicleDay.getByTestId('weekly-dispatch-vehicle-availability')
+    await expect(vehicleDay).toBeVisible()
+    await expect(vehicleWindows).toHaveCount(2)
+    // The slot timestamps are UTC; Europe/Warsaw displays 08:00Z as 10:00.
+    const shortVehicleWindow = vehicleWindows.nth(0)
+    const vehicleWindow = vehicleWindows.nth(1)
+    await expect(shortVehicleWindow).toHaveAttribute('aria-label', /10:00–10:30/)
+    await expect(vehicleWindow).toHaveAttribute('aria-label', /12:00–13:30/)
 
     const queueCard = board.getByTestId('weekly-dispatch-unassigned').filter({ hasText: 'Jazda bez pojazdu do okna' })
     await expect(queueCard).toBeVisible()
