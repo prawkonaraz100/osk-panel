@@ -2329,6 +2329,12 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
 test('daily dispatch availability-window drop prepares OSK-local lesson draft without saving before confirmation', async ({ page }) => {
   const fixture = await calendarFixture(page, 'daily-dispatch-availability-drop')
   const targetInstructor = await createInstructor(page, fixture.location, 'daily-dispatch-slot-instructor')
+  const lessonPatchRequests = []
+  page.on('request', request => {
+    if (request.method() === 'PATCH' && new URL(request.url()).pathname.startsWith('/api/v1/training-sessions/')) {
+      lessonPatchRequests.push(request.url())
+    }
+  })
   await page.route('**/api/v1/availability-slots?*', async route => {
     const url = new URL(route.request().url())
     if (url.pathname !== '/api/v1/availability-slots') return route.continue()
@@ -2381,14 +2387,14 @@ test('daily dispatch availability-window drop prepares OSK-local lesson draft wi
   const firstEditor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(firstEditor).toBeVisible()
   expect((await firstEditorLoaded).status()).toBe(200)
-  await expect(firstEditor.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
-  await expect(firstEditor.getByLabel('Godzina *')).toHaveValue('12:00')
+  await expect(firstEditor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
   await expect(firstEditor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + firstLesson.id)).toMatchObject({
     starts_at: '2026-09-15T08:00:00.000Z',
     instructor_id: fixture.instructor.id,
     version: 1,
   })
+  expect(lessonPatchRequests).toHaveLength(0)
   const firstSave = responseFor(page, '/api/v1/training-sessions/' + firstLesson.id, 'PATCH')
   await firstEditor.getByRole('button', { name: 'Zapisz zmianę' }).click()
   expect((await firstSave).status()).toBe(200)
@@ -2413,8 +2419,7 @@ test('daily dispatch availability-window drop prepares OSK-local lesson draft wi
   const secondEditor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
   await expect(secondEditor).toBeVisible()
   expect((await secondEditorLoaded).status()).toBe(200)
-  await expect(secondEditor.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
-  await expect(secondEditor.getByLabel('Godzina *')).toHaveValue('14:00')
+  await expect(secondEditor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T14:00')
   await expect(secondEditor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
   await expect(secondEditor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
   expect(await getJson(page, '/api/v1/calendar/driving-lessons/' + secondLesson.id)).toMatchObject({
@@ -2422,10 +2427,12 @@ test('daily dispatch availability-window drop prepares OSK-local lesson draft wi
     vehicle_id: null,
     version: 1,
   })
+  expect(lessonPatchRequests).toHaveLength(1)
   const secondSave = responseFor(page, '/api/v1/training-sessions/' + secondLesson.id, 'PATCH')
   await secondEditor.getByRole('button', { name: 'Zapisz zmianę' }).click()
   expect((await secondSave).status()).toBe(200)
   await expect(secondEditor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
+  expect(lessonPatchRequests).toHaveLength(2)
 })
 
 test('A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths', async ({ page }) => {
