@@ -9078,6 +9078,14 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
   try {
     const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-instructor-window-drop')
     const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-target-instructor')
+
+    // createInstructor leaves the browser on /pracownicy. Restore the calendar
+    // explicitly and wait for its authoritative event projection before using
+    // fillLesson's calendar-only "Dodaj wydarzenie" control.
+    const calendarEvents = responseFor(timezonePage, '/api/v1/calendar/events')
+    await timezonePage.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
+
     const first = await createLesson(timezonePage, fixture, 'Jazda do okna instruktora', '10:00')
     const second = await createLesson(timezonePage, fixture, 'Jazda do krótkiego okna instruktora', '14:00')
     const providerCalls = watchProviderCalls(timezonePage)
