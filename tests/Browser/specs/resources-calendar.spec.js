@@ -8691,6 +8691,52 @@ test('daily dispatch quick-create pairs the selected resource with a free counte
 })
 
 
+test('free driving window suggestion opens a prefilled lesson draft without creating a schedule mutation', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'free-window-draft')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const template = await page.request.put('/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
+  })
+  expect(template.status()).toBe(200)
+
+  await page.getByTestId('open-free-window-search').click()
+  const panel = page.getByTestId('free-window-search-panel')
+  await panel.getByTestId('free-window-from').fill('2026-09-15')
+  await panel.getByTestId('free-window-to').fill('2026-09-15')
+  await panel.getByTestId('free-window-duration').selectOption('60')
+  await panel.getByTestId('free-window-instructor').selectOption(fixture.instructor.id)
+  await panel.getByTestId('free-window-vehicle').selectOption(fixture.vehicle.id)
+  await panel.getByTestId('free-window-location').selectOption(fixture.location.id)
+  await panel.getByTestId('free-window-student').selectOption(fixture.studentId)
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.locator('.free-window-results li')).toHaveCount(2)
+
+  const mutations: string[] = []
+  page.on('request', request => {
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())
+      && /\/api\/v1\/calendar\/driving-lessons(?:$|\?)/.test(new URL(request.url()).pathname)) {
+      mutations.push(request.method() + ' ' + new URL(request.url()).pathname)
+    }
+  })
+
+  await panel.getByTestId('free-window-create-lesson').first().click()
+  const drawer = page.locator('.event-drawer')
+  await expect(drawer).toBeVisible()
+  await expect(drawer.locator('select').nth(0)).toHaveValue('driving_lesson')
+  await expect(drawer.locator('input[type="date"]')).toHaveValue('2026-09-15')
+  await expect(drawer.locator('input[type="time"]')).toHaveValue('10:00')
+  await expect(drawer.locator('input[placeholder="01:00"]')).toHaveValue('01:00')
+  await expect(drawer.locator('select').nth(1)).toHaveValue(fixture.studentId)
+  await expect(drawer.locator('select').nth(3)).toHaveValue(fixture.instructor.id)
+  await expect(drawer.locator('select').nth(4)).toHaveValue(fixture.vehicle.id)
+  await expect(drawer.locator('select').nth(5)).toHaveValue(fixture.location.id)
+  await expect(drawer).toContainText('Zapis nastąpi dopiero po ręcznym potwierdzeniu')
+  await expect(drawer.getByTestId('calendar-resource-preflight')).toContainText('Wybierz aktywny kurs')
+  expect(mutations).toEqual([])
+})
+
+
 test('free driving window search projects instructor template, excludes current claims and never writes schedule state', async ({ page }) => {
   const fixture = await calendarFixture(page, 'free-windows')
   const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
