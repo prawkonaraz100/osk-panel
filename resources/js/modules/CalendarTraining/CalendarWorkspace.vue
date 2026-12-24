@@ -33,7 +33,8 @@ import { formatResourceWorkloadMinutes, summarizeResourceWeek } from './calendar
 import { formatResourceDocumentWarning, formatStaffDocumentWarning, formatVehicleDocumentWarning, summarizeStaffDocumentReadiness, summarizeVehicleDocumentReadiness } from './calendar-resource-readiness.js'
 import type { ResourceDocumentWarning } from './calendar-resource-readiness.js'
 
-type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'weekly-dispatch' | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
+type CalendarView = 'month' | 'week' | 'week-timeline' | 'day' | 'dispatch' | 'weekly-dispatch'
+type LessonDropTarget = { date: string; time: string; startsAt?: string; instructorId?: string; vehicleId?: string } | 'instructors' | 'vehicles' | 'student' | 'unassigned' | 'worktime' | 'utilization'
 type CalendarEventType = 'general_event' | 'driving_lesson' | 'individual_theory_session' | 'group_theory_session' | 'important_date'
 
 type CalendarItem = {
@@ -258,7 +259,7 @@ const editingGeneralEvent = ref<CalendarItem | null>(null)
 const quickNextStudentId = ref<string | null>(null)
 const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
-const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
+const lessonDropTarget = ref<LessonDropTarget | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const weekTimelineRangeAnchor = ref<{ dayKey: string; elapsedMinutes: number; time: string; pointerId: number } | null>(null)
 let suppressWeekTimelineSlotClick = false
@@ -397,6 +398,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleWorkspacePanelEscape, true)
   document.removeEventListener('keydown', handleCalendarDialogTab, true)
   document.removeEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
+  document.removeEventListener('mouseup', handleWeekTimelineDocumentMouseUp, true)
   document.removeEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
   mobileInstructorViewportQuery?.removeEventListener('change', updateMobileInstructorViewport)
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
@@ -1325,6 +1327,7 @@ async function loadCalendarContext(): Promise<boolean> {
 onMounted(async () => {
   mobileInstructorViewportQuery?.addEventListener('change', updateMobileInstructorViewport)
   document.addEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
+  document.addEventListener('mouseup', handleWeekTimelineDocumentMouseUp, true)
   document.addEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
   if (!await loadCalendarContext()) return
   try {
@@ -1921,7 +1924,7 @@ function editGeneralEvent(item: CalendarItem): void {
   drawerOpen.value = true
 }
 
-function openLessonEditor(item: CalendarItem, target: { date: string; time: string; instructorId?: string; vehicleId?: string } | null = null): void {
+function openLessonEditor(item: CalendarItem, target: LessonDropTarget | null = null): void {
   if (!isFormalLesson(item) || item.status !== 'planned') return
   selectedLesson.value = null
   editingLesson.value = item
@@ -2182,8 +2185,9 @@ function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLB
     time,
     pointerId: event.pointerId,
   }
-  // Capture the pointer so release is delivered to the originating slot.
-  slot.setPointerCapture(event.pointerId)
+  // Document-level release handlers observe the real destination coordinates.
+  // Avoid pointer capture: it retargets pointerup to the origin and can hide
+  // the release hit target from the timeline's geometric slot resolver.
 }
 
 function cancelWeekTimelineRange(): void {
@@ -2208,6 +2212,12 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
 function handleWeekTimelineDocumentPointerUp(event: PointerEvent): void {
   const anchor = weekTimelineRangeAnchor.value
   if (!anchor || anchor.pointerId !== event.pointerId) return
+  handleWeekTimelineRangeRelease(event, anchor.dayKey)
+}
+
+function handleWeekTimelineDocumentMouseUp(event: MouseEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor) return
   handleWeekTimelineRangeRelease(event, anchor.dayKey)
 }
 
