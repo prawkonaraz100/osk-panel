@@ -8187,7 +8187,7 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     // The lesson starts on the fixture instructor's lane; the target lane
     // belongs to the separately-created instructor. Locate the source across
     // the board, then drop it onto the target instructor's published window.
-    const firstSource = board.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
+    const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
     await dragLessonToTarget(firstSource, slots.nth(0))
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
@@ -9139,7 +9139,7 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
     await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*12:00–12:30/)
 
-    const firstSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
+    const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
     await dragLessonToTarget(firstSource, slots.nth(0))
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
