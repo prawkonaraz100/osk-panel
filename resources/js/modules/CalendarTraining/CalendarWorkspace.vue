@@ -2059,11 +2059,11 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
   dropWeekTimelineLesson(event, date, time)
 }
 
-function finishLessonDrag(): void {
+function finishLessonDrag(event: DragEvent): void {
   // A drop handler consumes the lesson ID before dragend. Always clear any
   // remaining state so a cancelled or rejected drag cannot leak into the
   // next drag session.
-  draggedLessonSourceId.value = null
+  if (event.type === 'dragend') draggedLessonSourceId.value = null
 }
 
 function lessonStatus(item: CalendarItem): string {
