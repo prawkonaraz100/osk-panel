@@ -288,7 +288,11 @@ async function dragLessonToTarget(source, targetDay) {
   // actions while others have only a narrow drop surface. Probe the interior
   // and reject nested interactive controls without weakening the native drop
   // lifecycle assertion below.
-  const targetPoint = await targetDay.evaluate(element => {
+  // Resolve the point and both hit-test invariants in one browser task.
+  // Separate evaluate() calls create a time-of-check/time-of-use gap: Vue can
+  // patch the dispatch row between them after a confirmed lesson reassignment,
+  // making elementFromPoint() observe a different control at the same point.
+  const targetProbe = await targetDay.evaluate(element => {
     const bounds = element.getBoundingClientRect()
     const fractions = [0.2, 0.35, 0.5, 0.65, 0.8]
     const interactiveSelector = 'button, a, input, select, textarea, [role="button"], [role="link"]'
@@ -300,32 +304,26 @@ async function dragLessonToTarget(source, targetDay) {
           y: bounds.top + bounds.height * yFraction,
         }
         const hit = document.elementFromPoint(point.x, point.y)
-        if (!hit || (hit !== element && !element.contains(hit))) continue
+        const insideBoundary = Boolean(hit && (hit === element || element.contains(hit)))
+        if (!insideBoundary) continue
 
         const interactive = hit.closest(interactiveSelector)
         // If the requested drop boundary is itself a native control, it is
         // still the intended target. Descendant controls remain excluded.
-        if (interactive && interactive !== element) continue
+        const overlapsInteractiveChild = Boolean(interactive && interactive !== element)
+        if (overlapsInteractiveChild) continue
 
-        return point
+        return { ...point, insideBoundary, overlapsInteractiveChild }
       }
     }
 
     return null
   })
-  expect(targetPoint, 'native drop target must expose a hit-testable non-interactive point inside its boundary').not.toBeNull()
-  if (!targetPoint) throw new Error('Nie znaleziono bezpiecznego punktu upuszczenia wewnątrz celu.')
-  const targetIsInsideBoundary = await targetDay.evaluate((element, point) => {
-    const hit = document.elementFromPoint(point.x, point.y)
-    return Boolean(hit && (hit === element || element.contains(hit)))
-  }, targetPoint)
-  expect(targetIsInsideBoundary, 'native drop point must remain inside the requested day/availability target').toBe(true)
-  const targetIsInteractive = await targetDay.evaluate((element, point) => {
-    const hit = document.elementFromPoint(point.x, point.y)
-    const interactive = hit?.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-    return Boolean(interactive && interactive !== element)
-  }, targetPoint)
-  expect(targetIsInteractive, 'native drop point must not overlap an interactive child control').toBe(false)
+  expect(targetProbe, 'native drop target must expose a hit-testable non-interactive point inside its boundary').not.toBeNull()
+  if (!targetProbe) throw new Error('Nie znaleziono bezpiecznego punktu upuszczenia wewnątrz celu.')
+  const targetPoint = { x: targetProbe.x, y: targetProbe.y }
+  expect(targetProbe.insideBoundary, 'native drop point must remain inside the requested day/availability target').toBe(true)
+  expect(targetProbe.overlapsInteractiveChild, 'native drop point must not overlap an interactive child control').toBe(false)
 
   // Record the real browser lifecycle. A missing dragstart is a source/gesture
   // failure; a missing drop is a target/gesture failure, not a reason to weaken
@@ -9231,6 +9229,9 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     expect(writesBeforeConfirm).toHaveLength(1)
     await editor.getByLabel('Zamknij').click()
     await expect(editor).toHaveCount(0)
+    // The confirmed reassignment must reach the weekly board projection before
+    // the second native drag measures the same day column's drop geometry.
+    await expect(tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })).toBeVisible()
 
     const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
     const secondSource = sourceInstructorDay.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
