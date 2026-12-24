@@ -100,6 +100,8 @@ final class FreeDrivingLessonWindowSearchService
         $raw = DB::table('organization_settings')->where('organization_id', $organizationId)->value('preferences');
         $preferences = json_decode((string) ($raw ?? '{}'), true, 512, JSON_THROW_ON_ERROR);
         $candidates = [];
+        $blockedWindows = [];
+        $blockedTruncated = false;
         $truncated = false;
         foreach ($instructors as $instructor) {
             $template = $preferences['instructor_weekly_templates'][(string) $instructor->id] ?? [];
@@ -150,17 +152,23 @@ final class FreeDrivingLessonWindowSearchService
                                 break;
                             }
                         }
-                        if ($absent || $this->hasConflictingClaim($organizationId, (string) $instructor->id, $vehicleId, $locationId, $studentId, $fromIso, $toIso)) {
+                        $reasons = $this->conflictReasons($organizationId, (string) $instructor->id, $vehicleId, $locationId, $studentId, $fromIso, $toIso);
+                        if ($absent) $reasons[] = 'instructor_absence';
+                        $window = [
+                            'starts_at' => $fromIso, 'ends_at' => $toIso, 'timezone' => $timezone,
+                            'instructor_id' => (string) $instructor->id, 'vehicle_id' => $vehicleId,
+                            'location_id' => $locationId, 'duration_minutes' => $duration,
+                        ];
+                        if ($reasons !== []) {
+                            $blockedWindows[] = [...$window, 'kind' => 'blocked_window', 'reasons' => array_values(array_unique($reasons))];
+                            if (count($blockedWindows) > 100) {
+                                $blockedTruncated = true;
+                                $blockedWindows = array_slice($blockedWindows, 0, 100);
+                            }
                             continue;
                         }
                         $candidates[] = [
-                            'starts_at' => $fromIso,
-                            'ends_at' => $toIso,
-                            'timezone' => $timezone,
-                            'instructor_id' => (string) $instructor->id,
-                            'vehicle_id' => $vehicleId,
-                            'location_id' => $locationId,
-                            'duration_minutes' => $duration,
+                            ...$window,
                             'kind' => 'suggested_free_window',
                         ];
                         if (count($candidates) > 100) {
@@ -179,30 +187,32 @@ final class FreeDrivingLessonWindowSearchService
             'range' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'duration_minutes' => $duration,
             'candidates' => array_slice($candidates, 0, 100),
+            'blocked_windows' => array_slice($blockedWindows, 0, 100),
+            'blocked_truncated' => $blockedTruncated,
             'truncated' => $truncated,
             'limit' => 100,
             'read_only' => true,
         ];
     }
 
-    private function hasConflictingClaim(string $organizationId, string $instructorId, ?string $vehicleId, ?string $locationId, ?string $studentId, string $from, string $to): bool
+    /** @return list<string> */
+    private function conflictReasons(string $organizationId, string $instructorId, ?string $vehicleId, ?string $locationId, ?string $studentId, string $from, string $to): array
     {
-        return DB::table('calendar_resource_claims')
-            ->where('organization_id', $organizationId)
-            ->where('starts_at', '<', $to)
-            ->where('ends_at', '>', $from)
+        $claims = DB::table('calendar_resource_claims')
+            ->where('organization_id', $organizationId)->where('starts_at', '<', $to)->where('ends_at', '>', $from)
             ->where(function ($query) use ($instructorId, $vehicleId, $locationId, $studentId): void {
                 $query->where('instructor_id', $instructorId);
-                if ($vehicleId !== null) {
-                    $query->orWhere('vehicle_id', $vehicleId);
-                }
-                if ($locationId !== null) {
-                    $query->orWhere('location_id', $locationId);
-                }
-                if ($studentId !== null) {
-                    $query->orWhere('student_id', $studentId);
-                }
-            })
-            ->exists();
+                if ($vehicleId !== null) $query->orWhere('vehicle_id', $vehicleId);
+                if ($locationId !== null) $query->orWhere('location_id', $locationId);
+                if ($studentId !== null) $query->orWhere('student_id', $studentId);
+            })->get(['instructor_id', 'vehicle_id', 'location_id', 'student_id']);
+        $reasons = [];
+        foreach ($claims as $claim) {
+            if ((string) $claim->instructor_id === $instructorId) $reasons[] = 'instructor_busy';
+            if ($vehicleId !== null && (string) $claim->vehicle_id === $vehicleId) $reasons[] = 'vehicle_busy';
+            if ($locationId !== null && (string) $claim->location_id === $locationId) $reasons[] = 'location_busy';
+            if ($studentId !== null && (string) $claim->student_id === $studentId) $reasons[] = 'student_busy';
+        }
+        return array_values(array_unique($reasons));
     }
 }
