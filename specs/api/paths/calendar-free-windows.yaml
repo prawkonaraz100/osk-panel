@@ -5,10 +5,10 @@ paths:
       operationId: calendarFreeDrivingWindowsSearch
       x-requirement-id: calendar.free_windows.search
       x-permission: calendar.view
-      summary: Search read-only suggestions for free driving lesson windows
+      summary: Search read-only free and blocked driving lesson windows with server-side reasons
       description: >
         Generates candidate intervals from an instructor's OSK-local weekly template and excludes
-        overlapping instructor, vehicle, location and optional student resource claims. Suggestions
+        overlapping instructor, vehicle, location and optional student resource claims. Returns blocked windows with resource-specific reasons and instructor absences as well as free suggestions. Suggestions
         are read-only and can become stale. An operator may use a result to prefill the existing
         formal lesson form; this operation itself never creates a lesson or reservation. The normal
         scheduling command remains authoritative.
@@ -44,7 +44,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [timezone, range, duration_minutes, candidates, truncated, limit, read_only]
+                required: [timezone, range, duration_minutes, candidates, blocked_windows, blocked_truncated, truncated, limit, read_only]
                 properties:
                   timezone: { type: string, description: IANA timezone configured on the organization }
                   range:
@@ -69,6 +69,28 @@ paths:
                         location_id: { type: [string, 'null'], format: uuid }
                         duration_minutes: { type: integer }
                         kind: { type: string, const: suggested_free_window }
+                  blocked_windows:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [starts_at, ends_at, timezone, instructor_id, duration_minutes, kind, reasons]
+                      properties:
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+                        timezone: { type: string }
+                        instructor_id: { type: string, format: uuid }
+                        vehicle_id: { type: [string, 'null'], format: uuid }
+                        location_id: { type: [string, 'null'], format: uuid }
+                        duration_minutes: { type: integer }
+                        kind: { type: string, const: blocked_window }
+                        reasons:
+                          type: array
+                          uniqueItems: true
+                          items:
+                            type: string
+                            enum: [instructor_busy, vehicle_busy, location_busy, student_busy, instructor_absence]
+                  blocked_truncated: { type: boolean }
                   truncated: { type: boolean }
                   limit: { type: integer, const: 100 }
                   read_only: { type: boolean, const: true }
