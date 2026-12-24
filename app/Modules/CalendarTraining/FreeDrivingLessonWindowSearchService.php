@@ -153,7 +153,9 @@ final class FreeDrivingLessonWindowSearchService
                             }
                         }
                         $reasons = $this->conflictReasons($organizationId, (string) $instructor->id, $vehicleId, $locationId, $studentId, $fromIso, $toIso);
-                        if ($absent) $reasons[] = 'instructor_absence';
+                        if ($absent) {
+                            $reasons[] = 'instructor_absence';
+                        }
                         $window = [
                             'starts_at' => $fromIso, 'ends_at' => $toIso, 'timezone' => $timezone,
                             'instructor_id' => (string) $instructor->id, 'vehicle_id' => $vehicleId,
@@ -202,16 +204,30 @@ final class FreeDrivingLessonWindowSearchService
             ->where('organization_id', $organizationId)->where('starts_at', '<', $to)->where('ends_at', '>', $from)
             ->where(function ($query) use ($instructorId, $vehicleId, $locationId, $studentId): void {
                 $query->where('instructor_id', $instructorId);
-                if ($vehicleId !== null) $query->orWhere('vehicle_id', $vehicleId);
-                if ($locationId !== null) $query->orWhere('location_id', $locationId);
-                if ($studentId !== null) $query->orWhere('student_id', $studentId);
+                if ($vehicleId !== null) {
+                    $query->orWhere('vehicle_id', $vehicleId);
+                }
+                if ($locationId !== null) {
+                    $query->orWhere('location_id', $locationId);
+                }
+                if ($studentId !== null) {
+                    $query->orWhere('student_id', $studentId);
+                }
             })->get(['instructor_id', 'vehicle_id', 'location_id', 'student_id']);
         $reasons = [];
         foreach ($claims as $claim) {
-            if ((string) $claim->instructor_id === $instructorId) $reasons[] = 'instructor_busy';
-            if ($vehicleId !== null && (string) $claim->vehicle_id === $vehicleId) $reasons[] = 'vehicle_busy';
-            if ($locationId !== null && (string) $claim->location_id === $locationId) $reasons[] = 'location_busy';
-            if ($studentId !== null && (string) $claim->student_id === $studentId) $reasons[] = 'student_busy';
+            if ((string) $claim->instructor_id === $instructorId) {
+                $reasons[] = 'instructor_busy';
+            }
+            if ($vehicleId !== null && (string) $claim->vehicle_id === $vehicleId) {
+                $reasons[] = 'vehicle_busy';
+            }
+            if ($locationId !== null && (string) $claim->location_id === $locationId) {
+                $reasons[] = 'location_busy';
+            }
+            if ($studentId !== null && (string) $claim->student_id === $studentId) {
+                $reasons[] = 'student_busy';
+            }
         }
         return array_values(array_unique($reasons));
     }
