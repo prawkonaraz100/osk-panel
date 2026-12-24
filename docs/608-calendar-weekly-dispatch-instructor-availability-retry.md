@@ -29,14 +29,16 @@ Dyspozytornia tygodnia pobiera okna dostępności instruktorów i pojazdów jedn
 
 ## Diagnostyka regresji Chromium
 
-W pierwszym przebiegu PR #586 shard 2/3 wykazał dwa błędy w istniejących scenariuszach natywnego przeciągania. Artefakt GitHub Actions (run 51596893506, job 159475737271) zawiera trace i screenshoty:
-- przesunięcie jazdy: brak jakiegokolwiek zdarzenia drag lifecycle; screenshot pokazał zaznaczanie tekstu;
-- kolejka nieprzydzielonych jazd: dragstart/dragenter/dragover wystąpiły, ale gest zakończył się nad przyciskiem „ghost”, bez zdarzenia drop.
+Pierwsza korekta helpera usunęła zaznaczanie tekstu, ale CI run 51600321887 ujawnił pełny zakres regresji:
+- shard 2/3: trzy istniejące scenariusze przeciągania zakończyły się przed gestem albo w jego trakcie; dwa jawnie odrzuciły wybrany punkt, bo trafiał w zagnieżdżony przycisk, a scenariusz instruktora nie uzyskał pełnej sekwencji drop;
+- shard 3/3: nowy scenariusz upuszczenia na konkretne opublikowane okno instruktora zarejestrował dragstart, dragenter i dragover, następnie dragleave i dragend bez drop.
 
-W obu przypadkach aplikacyjny handler drop nie otrzymał zdarzenia. To błąd koordynacji gestu w helperze testowym, nie błąd walidacji ani zapisu produktu. Naprawa helpera:
+To wskazuje na wspólny problem wyboru punktu docelowego w helperze, który wcześniej zakładał nagłówek dnia lub środek prostokąta. Dyspozytornia ma różne powierzchnie docelowe: dni, pasy zasobów i węższe opublikowane okna. Punkt geometryczny nie gwarantuje, że Chromium trafi w faktyczną powierzchnię ani ominie zagnieżdżone kontrolki.
+
+Korekta helpera na gałęzi PR:
 - rozpoczyna gest na widocznym tekście karty będącym potomkiem elementu draggable;
-- jawnie przekracza natywny próg drag przed ruchem do celu i potwierdza dragstart;
-- dla komórek dni wybiera nieinteraktywny nagłówek dnia jako punkt upuszczenia, tak aby zdarzenie bąbelkowało do istniejącego handlera dnia;
-- zachowuje pełną asercję kolejności dragstart → dragenter → dragover → drop → dragend.
+- jawnie przekracza natywny próg drag i potwierdza dragstart przed ruchem do celu;
+- próbuje hit-testować siatkę punktów wewnątrz rzeczywistego elementu docelowego, wybierając punkt należący do tego elementu i niepokrywający się z jego zagnieżdżonymi kontrolkami interaktywnymi;
+- zachowuje weryfikację, że punkt leży wewnątrz żądanego celu oraz pełną asercję kolejności dragstart → dragenter → dragover → drop → dragend.
 
-Nie zmieniono asercji biznesowych, handlerów produktu, timeoutów ani konfiguracji retry.
+Wszystkie cztery padające przypadki pozostają aktywnymi testami. Nie zmieniono asercji biznesowych, handlerów produktu, timeoutów ani konfiguracji retry. Klasyfikacja jako problem helpera jest hipotezą techniczną do potwierdzenia przez następny pełny przebieg CI; brak drop nie jest traktowany jako dowód, że handler aplikacji działa poprawnie.
