@@ -8693,7 +8693,9 @@ test('daily dispatch quick-create pairs the selected resource with a free counte
 
 test('free driving window search projects instructor template, excludes current claims and never writes schedule state', async ({ page }) => {
   const fixture = await calendarFixture(page, 'free-windows')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
   const template = await page.request.put('/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
     data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
   })
   expect(template.status()).toBe(200)
