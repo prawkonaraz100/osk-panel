@@ -304,6 +304,10 @@ async function dragLessonToTarget(source, targetDay) {
     const safePoint = candidates.find(candidate => {
       const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
       if (!hit || (hit !== element && !element.contains(hit))) return false
+      // The instructor-hours overlay is a sibling surface above the weekly
+      // dispatch day, not a drop target for lesson reassignment. Avoid choosing
+      // a point visually inside that overlay when the intended target is the day.
+      if (hit.closest('.instructor-availability-overlay')) return false
       const interactiveTarget = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
       return !interactiveTarget || interactiveTarget === element
     })
@@ -328,16 +332,17 @@ async function dragLessonToTarget(source, targetDay) {
     }
   })
 
-  // Use Playwright's native HTML drag primitive rather than synthesizing a
-  // raw mouse-down/move/up sequence. The latter can cross Chromium's pointer
-  // threshold without starting the browser drag operation on draggable buttons.
-  await source.dragTo(targetDay, {
-    sourcePosition,
-    targetPosition,
-    // A long queue-to-resource drag needs intermediate native pointer moves;
-    // a single endpoint jump can start HTML drag without entering the drop lane.
-    steps: 12,
-  })
+  // Locator.dragTo does not accept a "steps" option: passing it here silently
+  // left long queue-to-resource gestures as a single endpoint jump. Move the
+  // native pointer in explicit increments so Chromium dispatches the complete
+  // HTML drag lifecycle before the pointer reaches the selected drop surface.
+  await page.mouse.move(sourceBounds.x + sourcePosition.x, sourceBounds.y + sourcePosition.y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(targetBounds.x + targetPosition.x, targetBounds.y + targetPosition.y, { steps: 12 })
+  } finally {
+    await page.mouse.up()
+  }
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
       document.removeEventListener(type, window.__oskDragLifecycleListener, true)
@@ -352,6 +357,7 @@ async function dragLessonToTarget(source, targetDay) {
     expect(currentIndex, 'native Chromium drag lifecycle must include ordered '+requiredType).toBeGreaterThan(previousIndex)
     previousIndex = currentIndex
   }
+  return lifecycle
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
@@ -2991,7 +2997,6 @@ test('mobile vehicle day agenda filters by vehicle and supports day navigation a
   await mobile.getByRole('button', { name: 'Następny dzień' }).click()
   await expect(mobile).toContainText('Mobilna jazda drugim pojazdem')
   await expect(mobile).not.toContainText('Mobilna jazda pierwszym pojazdem')
-
   const edit = mobile.getByRole('button', { name: 'Edytuj jazdę: Mobilna jazda drugim pojazdem' })
   await expect(edit).toBeVisible()
   const bounds = await edit.boundingBox()
@@ -8179,8 +8184,13 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno pojazdu.*09:00–10:30/)
     await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno pojazdu.*12:00–12:30/)
 
-    const firstSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
-    await dragLessonToTarget(firstSource, slots.nth(0))
+    // The lesson starts on the fixture instructor's lane; the target lane
+    // belongs to the separately-created instructor. Locate the source across
+    // the board, then drop it onto the target instructor's published window.
+    const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
+    const dragLifecycle = await dragLessonToTarget(firstSource, slots.nth(0))
+    const instructorDrop = dragLifecycle.find(event => event.type === 'drop')
+    expect(instructorDrop?.target).toContain('weekly-dispatch-availability-drop-target')
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
@@ -8987,7 +8997,6 @@ test('free driving window search projects instructor template, excludes current 
     data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
   })
   expect(template.status()).toBe(200)
-
   const query = '/api/v1/calendar/free-driving-windows?from=2026-09-15&to=2026-09-15&duration_minutes=60&instructor_id=' + fixture.instructor.id + '&vehicle_id=' + fixture.vehicle.id + '&location_id=' + fixture.location.id + '&student_id=' + fixture.studentId
   await page.getByTestId('open-free-window-search').click()
   const panel = page.getByTestId('free-window-search-panel')
@@ -9064,4 +9073,125 @@ test('free driving window search presents bounded results and a clear empty stat
   await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 0')
   await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono wolnych okien dla podanych filtrów.')
   await expect(panel.locator('.free-window-results li')).toHaveCount(0)
+})
+
+test('weekly dispatch drops a planned lesson onto a concrete instructor availability window without saving until confirmed', async ({ page }) => {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  try {
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-instructor-window-drop')
+    const targetInstructor = await createInstructor(timezonePage, fixture.location, 'weekly-dispatch-target-instructor')
+
+    // This regression asserts Warsaw wall-clock values. Pin the organization
+    // timezone instead of inheriting the registration default, which may be
+    // different (the source instant 08:00Z is 12:00 in a UTC+04 organization).
+    const settings = await getJson(timezonePage, '/api/v1/organization/settings')
+    const csrfToken = await timezonePage.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await timezonePage.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'Europe/Warsaw' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
+    expect((await getJson(timezonePage, '/api/v1/calendar/context')).timezone).toBe('Europe/Warsaw')
+
+    // createInstructor leaves the browser on /pracownicy. Restore the calendar
+    // explicitly and wait for its authoritative event projection before using
+    // fillLesson's calendar-only "Dodaj wydarzenie" control.
+    const calendarEvents = responseFor(timezonePage, '/api/v1/calendar/events')
+    await timezonePage.goto('/kalendarz')
+    expect((await calendarEvents).status()).toBe(200)
+
+    const first = await createLesson(timezonePage, fixture, 'Jazda do okna instruktora', '10:00')
+    const second = await createLesson(timezonePage, fixture, 'Jazda do krótkiego okna instruktora', '14:00')
+    const providerCalls = watchProviderCalls(timezonePage)
+    const writesBeforeConfirm = []
+    const observeWrites = request => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writesBeforeConfirm.push(request)
+    }
+    timezonePage.on('request', observeWrites)
+    await timezonePage.route('**/api/v1/availability-slots?*', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'weekly-instructor-long-window',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T07:00:00Z',
+          ends_at: '2026-09-15T08:30:00Z',
+          status: 'available',
+        },
+        {
+          id: 'weekly-instructor-short-window',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T10:00:00Z',
+          ends_at: '2026-09-15T10:30:00Z',
+          status: 'available',
+        },
+      ]),
+    }))
+
+    const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    expect((await loaded).status()).toBe(200)
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const instructorGroup = board.locator('#weekly-instructors-group')
+    const resource = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + targetInstructor.id + '"]')
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const slots = tuesday.getByTestId('weekly-dispatch-instructor-availability')
+    await expect(slots).toHaveCount(2)
+    await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*09:00–10:30/)
+    await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno instruktora.*12:00–12:30/)
+
+    const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
+    await dragLessonToTarget(firstSource, slots.nth(0))
+    const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    expect(writesBeforeConfirm).toHaveLength(0)
+    const update = responseFor(timezonePage, '/api/v1/training-sessions/' + first.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const response = await update
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe('"v1"')
+    expect(response.headers()['etag']).toBe('"v2"')
+    expect(await response.json()).toMatchObject({
+      id: first.id,
+      version: 2,
+      status: 'planned',
+      instructor_id: targetInstructor.id,
+      vehicle_id: fixture.vehicle.id,
+    })
+    expect(writesBeforeConfirm).toHaveLength(1)
+    await editor.getByLabel('Zamknij').click()
+    await expect(editor).toHaveCount(0)
+
+    const sourceInstructorDay = instructorGroup.locator('.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const secondSource = sourceInstructorDay.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
+    await dragLessonToTarget(secondSource, slots.nth(1))
+    await expect(editor).toHaveCount(0)
+    expect(writesBeforeConfirm).toHaveLength(1)
+    expect(providerCalls).toEqual([])
+    timezonePage.off('request', observeWrites)
+  } finally {
+    await timezoneContext.close()
+  }
 })

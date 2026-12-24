@@ -132,13 +132,20 @@ watch(
 </template>
 
 <style scoped>
-.instructor-availability-overlay { margin: 0 0 10px; padding: 8px; border: 1px solid #dfe3e8; border-radius: 7px; background: #fff; }
+.instructor-availability-overlay { margin: 0 0 10px; padding: 8px; border: 1px solid #dfe3e8; border-radius: 7px; background: #fff; pointer-events: none; }
+/* The overlay is a visual sibling layered over the planner. Its action controls remain interactive, but the rest must never become the native drag hit target. */
+.instructor-availability-overlay .overlay-actions,
+.instructor-availability-overlay .overlay-actions button { pointer-events: auto; }
 .overlay-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 7px; font-size: 11px; }
 .overlay-heading span { color: #6b7280; }
 .overlay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .overlay-actions button { min-height: 36px; }
 .overlay-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .overlay-day { display: flex; min-width: 0; min-height: 48px; flex-direction: column; gap: 3px; padding: 5px; border-radius: 5px; background: #f8fafc; font-size: 10px; }
+/* The overlay is a read-only visual projection above the weekly lanes.
+   Let native drag hit-testing pass through it to the real day/slot targets. */
+.overlay-days,
+.overlay-days * { pointer-events: none; }
 .overlay-day > strong { color: #374151; }
 .overlay-availability { padding: 2px 3px; border-left: 3px solid #16835d; background: #eaf6f0; color: #14583f; overflow-wrap: anywhere; }
 .overlay-absence { padding: 2px 3px; border-left: 3px solid #b45309; background: #fff2df; color: #854d0e; overflow-wrap: anywhere; }

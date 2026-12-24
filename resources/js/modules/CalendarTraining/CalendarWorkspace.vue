@@ -1544,10 +1544,22 @@ async function loadVehicleAvailability(): Promise<void> {
     vehicleAvailabilitySlots.value = result.data
       .filter((slot): slot is AvailabilitySlotResponse & { vehicle_id: string } => slot.status === 'available' && typeof slot.vehicle_id === 'string')
       .map(slot => ({ id: slot.id, vehicle_id: slot.vehicle_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+    if (view.value === 'weekly-dispatch') {
+      instructorAvailabilitySlots.value = result.data
+        .filter((slot): slot is AvailabilitySlotResponse & { instructor_id: string } => slot.status === 'available' && typeof slot.instructor_id === 'string')
+        .map(slot => ({ id: slot.id, instructor_id: slot.instructor_id, location_id: slot.location_id, starts_at: slot.starts_at, ends_at: slot.ends_at }))
+      instructorAvailabilityError.value = ''
+      instructorAvailabilityLoading.value = false
+    }
   } catch {
     if (sequence !== vehicleAvailabilitySequence) return
     vehicleAvailabilitySlots.value = []
     vehicleAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności pojazdów.'
+    if (view.value === 'weekly-dispatch') {
+      instructorAvailabilitySlots.value = []
+      instructorAvailabilityError.value = 'Nie udało się pobrać opublikowanych okien dostępności instruktorów.'
+      instructorAvailabilityLoading.value = false
+    }
   } finally {
     if (sequence === vehicleAvailabilitySequence) vehicleAvailabilityLoading.value = false
   }
@@ -1555,6 +1567,13 @@ async function loadVehicleAvailability(): Promise<void> {
 
 async function loadInstructorAvailability(): Promise<void> {
   const sequence = ++instructorAvailabilitySequence
+  // Weekly dispatch consumes both resource kinds from the single availability
+  // projection loaded by loadVehicleAvailability. A second request here would
+  // duplicate reads and make the two projections race independently.
+  if (view.value === 'weekly-dispatch') {
+    instructorAvailabilityLoading.value = false
+    return
+  }
   if (view.value !== 'instructors' && view.value !== 'dispatch') {
     instructorAvailabilitySlots.value = []
     instructorAvailabilityLoading.value = false
@@ -1929,6 +1948,22 @@ function allowLessonDrop(event: DragEvent): void {
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
+  const availabilityTarget = event.target instanceof Element
+    ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+    : null
+  if (availabilityTarget) {
+    // The instructor day is the stable capture boundary for this nested
+    // target. Resolve the published slot here rather than relying on a second
+    // capture listener on the child after the parent has already handled the
+    // same native drop.
+    event.preventDefault()
+    event.stopPropagation()
+    const slotId = availabilityTarget.dataset.slotId
+    const slot = instructorAvailabilitySlots.value.find(candidate =>
+      candidate.id === slotId && candidate.instructor_id === instructorId)
+    if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: instructorId })
+    return
+  }
   event.preventDefault()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
@@ -4532,6 +4567,26 @@ function handleError(caught: unknown): void {
                     @drop.capture.prevent="dropLesson($event, day.key, person.id)"
                   >
                     <h4>{{ day.label }}</h4>
+                    <span
+                      v-for="slot in instructorAvailabilityForDay(person.id, day.key)"
+                      :key="'availability-' + slot.id"
+                      class="vehicle-availability-window weekly-dispatch-availability-drop-target"
+                      role="group"
+                      :aria-label="'Opublikowane okno instruktora ' + person.first_name + ' ' + person.last_name + ': ' + instructorAvailabilityTimeRange(slot) + '. Upuść jazdę, aby przygotować zmianę.'"
+                      data-testid="weekly-dispatch-instructor-availability"
+                      :data-slot-id="slot.id"
+                      @dragover.capture="allowLessonDrop"
+                      @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'instructor', id: person.id })"
+                    >
+                      Opublikowane okno · {{ instructorAvailabilityTimeRange(slot) }}
+                    </span>
+                    <small
+                      v-if="!instructorAvailabilityLoading && !instructorAvailabilityError && instructorAvailabilityForDay(person.id, day.key).length === 0"
+                      class="vehicle-availability-state"
+                      role="note"
+                    >
+                      Brak opublikowanych okien.
+                    </small>
                     <small
                       class="weekly-dispatch-day-summary"
                       data-testid="weekly-dispatch-resource-day-summary"
