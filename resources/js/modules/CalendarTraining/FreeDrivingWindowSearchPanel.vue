@@ -38,7 +38,7 @@ const props = defineProps<{
   locations: Option[]
   students: Option[]
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; select: [selection: { candidate: Candidate; studentId: string }] }>()
 
 function todayInTimezone(timezone: string): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -275,8 +275,16 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
             {{ instructorLabel(candidate.instructor_id) }} · {{ vehicleLabel(candidate.vehicle_id) }} · {{ locationLabel(candidate.location_id) }}
           </span>
           <small>
-            Propozycja — przed rezerwacją system ponownie sprawdzi dostępność.
+            Propozycja — przed zapisem system ponownie sprawdzi dostępność.
           </small>
+          <button
+            class="button primary"
+            type="button"
+            data-testid="free-window-create-lesson"
+            @click="emit('select', { candidate, studentId })"
+          >
+            Utwórz jazdę z tej propozycji
+          </button>
         </li>
       </ol>
     </div>

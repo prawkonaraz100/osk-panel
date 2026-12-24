@@ -25,3 +25,10 @@ Endpoint używa istniejącego `calendar.view` i ograniczeń widoczności tenant/
 Parametry: `from`, `to`, `duration_minutes`, opcjonalnie `instructor_id`, `vehicle_id`, `location_id`, `student_id`.
 
 OpenAPI: `specs/api/paths/calendar-free-windows.yaml`.
+
+
+## Utworzenie jazdy z propozycji
+
+Przy wybranym wyniku kliknij **Utwórz jazdę z tej propozycji**. Otworzy się istniejący formularz formalnej jazdy z uzupełnioną datą i godziną OSK, długością, instruktorem oraz wybranym pojazdem i lokalizacją. Jeśli podczas wyszukiwania wskazano kursanta, zostanie on wstępnie wybrany. Formularz pobiera jego aktywne kursy zgodnie z dotychczasową zasadą: pojedynczy kwalifikujący się kurs może zostać wybrany, a przy wielu kursach operator musi wskazać właściwy kurs jawnie.
+
+Przed zapisem sprawdź dane i serwerowy podgląd dostępności. Możesz zmienić wszystkie uzupełnione pola. Samo wybranie propozycji nie tworzy jazdy ani rezerwacji; dopiero ręczne zatwierdzenie formularza uruchamia istniejący zapis transakcyjny, który ponownie sprawdza uprawnienia, kurs i konflikty zasobów. Jeżeli w międzyczasie propozycja stała się nieaktualna, zapis zostanie odrzucony przez istniejącą kontrolę konfliktów.

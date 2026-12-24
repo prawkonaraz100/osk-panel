@@ -1904,8 +1904,10 @@ function openLessonEditor(item: CalendarItem, target: { date: string; time: stri
 }
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
-  if (!isFormalLesson(item) || item.status !== 'planned' || !event.dataTransfer) return
+  if (!isFormalLesson(item) || item.status !== 'planned') return
+  // Keep the active item authoritative even if a browser omits DataTransfer.
   draggedLessonSourceId.value = item.source_id
+  if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
   event.dataTransfer.setData('application/x-osk-training-session', item.source_id)
   event.dataTransfer.setData('text/plain', item.source_id)
@@ -2031,6 +2033,42 @@ function openCreate(date?: Date): void {
   }
   customMeetingPlaceMode.value = false
   error.value = ''
+  drawerOpen.value = true
+}
+
+function openLessonFromFreeWindow(selection: { candidate: { starts_at: string; ends_at: string; timezone: string; instructor_id: string; vehicle_id: string | null; location_id: string | null; duration_minutes: number }; studentId: string }): void {
+  const candidate = selection.candidate
+  const start = new Date(candidate.starts_at)
+  if (!Number.isFinite(start.getTime()) || candidate.timezone !== organizationTimezone.value) {
+    error.value = 'Propozycja ma nieprawidłową strefę lub czas. Wyszukaj wolne okna ponownie.'
+    return
+  }
+
+  const localTime = new Intl.DateTimeFormat('en-GB', {
+    timeZone: organizationTimezone.value,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(start)
+  const hours = Math.floor(candidate.duration_minutes / 60)
+  const minutes = candidate.duration_minutes % 60
+
+  editingGeneralEvent.value = null
+  form.value = {
+    ...emptyForm(),
+    event_type: 'driving_lesson',
+    start_date: dateKeyInTimeZone(start, organizationTimezone.value),
+    start_time: localTime,
+    duration: String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0'),
+    student_id: selection.studentId,
+    instructor_id: candidate.instructor_id,
+    vehicle_id: candidate.vehicle_id ?? '',
+    location_id: candidate.location_id ?? '',
+  }
+  customMeetingPlaceMode.value = false
+  error.value = ''
+  notice.value = 'Wstępnie uzupełniono formularz z propozycji. Wybierz lub potwierdź kurs i sprawdź podgląd konfliktów. Zapis nastąpi dopiero po ręcznym potwierdzeniu; serwer ponownie zweryfikuje zasoby.'
+  freeWindowSearchOpen.value = false
   drawerOpen.value = true
 }
 
@@ -2635,6 +2673,7 @@ function handleError(caught: unknown): void {
       :locations="activeLocations"
       :students="activeStudents"
       @close="freeWindowSearchOpen = false"
+      @select="openLessonFromFreeWindow"
     />
     <LearnerBookingRequestPanel :organization-timezone="organizationTimezone" />
     <CalendarWaitlistPanel :organization-timezone="organizationTimezone" />
