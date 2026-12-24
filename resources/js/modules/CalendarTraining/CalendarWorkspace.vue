@@ -3599,6 +3599,8 @@ function handleError(caught: unknown): void {
               <div
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
+                @pointerup.capture="handleWeekTimelinePointerUp($event, day.key)"
+                @pointercancel.capture="cancelWeekTimelineRange"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
               >
@@ -3618,8 +3620,6 @@ function handleError(caught: unknown): void {
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @pointerdown.stop="startWeekTimelineRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
-                    @pointerup.stop="handleWeekTimelinePointerUp($event, day.key)"
-                    @pointercancel.stop="cancelWeekTimelineRange"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
