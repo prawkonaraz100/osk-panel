@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -1272,17 +1273,34 @@ final class CalendarInternalWaitlistTest extends TestCase
             // acceptance reached and waited on the entry row held by the expiry tx.
             $acceptanceConnection->statement("SET lock_timeout = '150ms'");
             $this->assertSame('150ms', $acceptanceConnection->selectOne('SHOW lock_timeout')->lock_timeout);
+            $attemptedEntryLockQueries = [];
+            $acceptanceConnection->beforeExecuting(function (string $query) use (&$attemptedEntryLockQueries): void {
+                $normalized = strtolower($query);
+                if (str_contains($normalized, 'calendar_waitlist_entries') && str_contains($normalized, 'for update')) {
+                    $attemptedEntryLockQueries[] = $query;
+                }
+            });
+            $reportedLockTimeout = false;
+            $this->app->make(\\Illuminate\\Contracts\\Debug\\ExceptionHandler::class)
+                ->reportable(function (QueryException $exception) use (&$reportedLockTimeout): void {
+                    $reportedLockTimeout = str_contains(strtolower($exception->getMessage()), 'lock timeout');
+                });
+            Log::spy();
             DB::setDefaultConnection($acceptanceConnectionName);
-            $this->withoutExceptionHandling();
             try {
-                $this->office($fixture['actor']['session_id'])
+                $response = $this->office($fixture['actor']['session_id'])
                     ->withHeaders(['Idempotency-Key' => (string) Str::uuid7()])
                     ->postJson('/api/v1/calendar/waitlist/'.$entry['id'].'/accept');
-                $this->fail('Acceptance must block on the expiry row lock from a second PostgreSQL session.');
-            } catch (QueryException $exception) {
-                $this->assertStringContainsString('lock timeout', strtolower($exception->getMessage()));
+                $response->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL_ERROR');
+                $this->assertNotEmpty(
+                    $attemptedEntryLockQueries,
+                    'The HTTP acceptance request must attempt SELECT FOR UPDATE on the named acceptance session.',
+                );
+                $this->assertTrue(
+                    $reportedLockTimeout,
+                    'The API middleware must report the PostgreSQL lock-timeout QueryException it translates to HTTP 500.',
+                );
             } finally {
-                $this->withExceptionHandling();
                 $acceptanceConnection->statement("SET lock_timeout = '0'");
             }
             DB::setDefaultConnection($primaryName);
