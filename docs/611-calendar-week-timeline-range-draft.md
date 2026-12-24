@@ -35,3 +35,11 @@ Tygodniowa oś czasu pozwala kliknąć pojedynczy slot i otworzyć formularz z g
 ## Status
 
 IN_PROGRESS — oczekuje na pełne testy Chromium, traceability i obie bramki CI.
+
+
+## Klasyfikacja regresji CI i korekta
+
+- Regresja drag-select: zakończenie gestu było nasłuchiwane na lokalnej osi, mimo że setPointerCapture retargetuje pointerup do elementu przechwytującego. Końcowy handler jest teraz rejestrowany na document w fazie capture, a sekwencja jest wiązana z pointerId i dniem zapisanym w anchorze. pointercancel czyści wyłącznie pasującą sekwencję. Nie zmieniono progów ani asercji testu.
+- Regresja dropu na okno instruktora: źródłem prawdy jest instant starts_at opublikowanego slotu, nie ponownie złożona para lokalna data/godzina. Ten sam instant trafia do edytora, który prezentuje go w strefie IANA OSK i zachowuje elapsed duration przenoszonej jazdy. Zwykłe dropy na dzień/slot nadal używają dotychczasowej ścieżki daty i godziny.
+- Test regresyjny dropu nadal wymaga dokładnego 2026-09-15T09:00 i 2026-09-15T10:00 w edytorze przy przeglądarce Auckland oraz OSK Europe/Warsaw; zapis nadal jest blokowany do jawnego potwierdzenia.
+- Walidacja pozostaje wymagana na jednym finalnym SHA: Implementation CI i API Contract Gate muszą mieć SUCCESS. Brak rerunów maskujących, skipów i osłabiania asercji.
