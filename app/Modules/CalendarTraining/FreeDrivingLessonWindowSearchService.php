@@ -54,7 +54,7 @@ final class FreeDrivingLessonWindowSearchService
         $instructors = DB::table('staff_profiles')
             ->where('organization_id', $organizationId)
             ->whereNull('archived_at')
-            ->whereExists(function ($subquery): void {\n                $subquery->selectRaw('1')->from('staff_type_assignments as sta')\n                    ->join('staff_types as st', 'st.id', '=', 'sta.staff_type_id')\n                    ->whereColumn('sta.staff_profile_id', 'staff_profiles.id')\n                    ->where('st.code', 'Instructor');\n            })
+            ->whereExists(function ($subquery): void {\n                $subquery->selectRaw('1')->from('staff_type_assignments as sta')\n                    ->whereColumn('sta.staff_profile_id', 'staff_profiles.id')\n                    ->where('sta.staff_type_code', 'Instructor');\n            })
             ->when($instructorId !== null, fn ($query) => $query->where('id', $instructorId))
             ->when($visibility['own_instructor_id'] !== null, fn ($query) => $query->where('id', $visibility['own_instructor_id']))
             ->when(! $visibility['unrestricted'] && $visibility['own_instructor_id'] === null && $visibility['assigned_location_ids'] !== [],
