@@ -51,6 +51,8 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             ->assertJsonPath('timezone', 'Europe/Warsaw')
             ->assertJsonPath('truncated', false)
             ->assertJsonCount(1, 'candidates')
+            ->assertJsonCount(1, 'blocked_windows')
+            ->assertJsonPath('blocked_windows.0.reasons.0', 'instructor_busy')
             ->assertJsonPath('candidates.0.starts_at', '2026-09-11T09:00:00+00:00')
             ->assertJsonPath('candidates.0.ends_at', '2026-09-11T10:00:00+00:00')
             ->assertJsonPath('candidates.0.kind', 'suggested_free_window');
