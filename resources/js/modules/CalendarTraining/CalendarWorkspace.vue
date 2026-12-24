@@ -2163,6 +2163,8 @@ function dailyPlanStatus(item: CalendarItem): string {
   // Do not turn a press on a lesson card into a range selection.
   if (pointTarget instanceof Element && pointTarget.closest('.day-timeline-event')) return null
 
+  // Slot buttons can have a smaller hit box than their visible timeline row.
+  // Resolve by the nearest row center so release coordinates map to the visible time lane.
   const rows = Array.from(day.querySelectorAll<HTMLElement>('.day-timeline-row'))
   const row = rows.reduce<HTMLElement | null>((nearest, candidate) => {
     const rect = candidate.getBoundingClientRect()
