@@ -9,7 +9,9 @@ paths:
       description: >
         Generates candidate intervals from an instructor's OSK-local weekly template and excludes
         overlapping instructor, vehicle, location and optional student resource claims. Suggestions
-        are read-only and can become stale; the normal scheduling command remains authoritative.
+        are read-only and can become stale. An operator may use a result to prefill the existing
+        formal lesson form; this operation itself never creates a lesson or reservation. The normal
+        scheduling command remains authoritative.
       parameters:
         - name: from
           in: query
