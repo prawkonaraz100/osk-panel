@@ -1925,12 +1925,15 @@ function openLessonEditor(item: CalendarItem, target: { date: string; time: stri
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
   if (!isFormalLesson(item) || item.status !== 'planned') return
-  // Keep the active item authoritative even if a browser omits DataTransfer.
-  draggedLessonSourceId.value = item.source_id
+  const source = event.currentTarget instanceof HTMLElement
+    ? event.currentTarget.dataset.lessonId
+    : undefined
+  const lessonId = source || item.source_id
+  draggedLessonSourceId.value = lessonId
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('application/x-osk-training-session', item.source_id)
-  event.dataTransfer.setData('text/plain', item.source_id)
+  event.dataTransfer.setData('application/x-osk-training-session', lessonId)
+  event.dataTransfer.setData('text/plain', lessonId)
 }
 
 // Only the active in-app drag state is authoritative. Chromium can retain
@@ -1938,9 +1941,13 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
 // after dragend cleared the active state can open the editor for another lesson.
 function consumeDraggedLessonId(event: DragEvent): string | null {
   if (event.type !== 'drop') return null
-  const id = draggedLessonSourceId.value
+  // The custom in-app MIME value belongs to this native drag session. Prefer
+  // it over reactive state so consecutive drags cannot reuse the previous
+  // lesson if dragend delivery and Vue updates are interleaved by Chromium.
+  const transferredId = event.dataTransfer?.getData('application/x-osk-training-session').trim() || ''
+  const activeId = draggedLessonSourceId.value
   draggedLessonSourceId.value = null
-  return id
+  return transferredId || activeId
 }
 
 function allowLessonDrop(event: DragEvent): void {
@@ -2052,8 +2059,11 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
   dropWeekTimelineLesson(event, date, time)
 }
 
-function finishLessonDrag(event: DragEvent): void {
-  if (event.dataTransfer?.dropEffect === 'none') draggedLessonSourceId.value = null
+function finishLessonDrag(_event: DragEvent): void {
+  // A drop handler consumes the lesson ID before dragend. Always clear any
+  // remaining state so a cancelled or rejected drag cannot leak into the
+  // next drag session.
+  draggedLessonSourceId.value = null
 }
 
 function lessonStatus(item: CalendarItem): string {
@@ -2089,16 +2099,11 @@ function startWeekTimelineRange(event: PointerEvent, dayKey: string): void {
   const time = slot.dataset.time
   if (!Number.isFinite(elapsedMinutes) || !time) return
 
-  // Capture on the canvas (not the individual slot) so the matching pointerup
-  // is delivered even after crossing several absolutely-positioned rows.
-  event.preventDefault()
-  if (event.currentTarget instanceof HTMLElement) {
-    try {
-      event.currentTarget.setPointerCapture(event.pointerId)
-    } catch {
-      // Ignore a pointer that the browser has already cancelled.
-    }
-  }
+  // Do not cancel the pointer's default action or capture it on the canvas:
+  // a normal click must still synthesize its click event, and native HTML
+  // drag/drop gestures must remain owned by their draggable source. The
+  // pointerup bubbles through this canvas when the release remains on the
+  // timeline; elementFromPoint in finishWeekTimelineRange resolves its slot.
   weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId: event.pointerId }
 }
 
