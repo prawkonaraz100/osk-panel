@@ -21,11 +21,14 @@ type Candidate = {
   duration_minutes: number
   kind: 'suggested_free_window'
 }
+type BlockedWindow = Omit<Candidate, 'kind'> & { kind: 'blocked_window'; reasons: string[] }
 type Result = {
   timezone: string
   range: { from: string; to: string }
   duration_minutes: number
   candidates: Candidate[]
+  blocked_windows: BlockedWindow[]
+  blocked_truncated: boolean
   truncated: boolean
   limit: number
   read_only: true
@@ -108,6 +111,11 @@ async function search(): Promise<void> {
   }
 }
 
+const reasonLabels: Record<string, string> = {
+  instructor_busy: 'Instruktor ma już zaplanowaną jazdę', vehicle_busy: 'Pojazd jest zajęty',
+  location_busy: 'Lokalizacja jest zajęta', student_busy: 'Kursant ma już zaplanowaną jazdę',
+  instructor_absence: 'Instruktor ma opublikowaną nieobecność',
+}
 const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
   timeZone: props.timezone,
   dateStyle: 'medium',
@@ -246,12 +254,10 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
       </button>
     </div>
 
-    <p
-      v-if="error"
-      role="alert"
-    >
-      {{ error }}
-    </p>
+    <div v-if="error" role="alert">
+      <p>{{ error }}</p>
+      <button class="button secondary" type="button" data-testid="free-window-retry" @click="search">Ponów</button>
+    </div>
     <div
       v-if="result"
       class="free-window-results"
@@ -260,8 +266,8 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
       <p>
         Strefa czasu OSK: {{ result.timezone }} · Wyniki: {{ result.candidates.length }}<span v-if="result.truncated"> (lista ograniczona do {{ result.limit }})</span>
       </p>
-      <p v-if="result.candidates.length === 0">
-        Nie znaleziono wolnych okien dla podanych filtrów.
+      <p v-if="result.candidates.length === 0 && result.blocked_windows.length === 0">
+        Nie znaleziono okien w grafiku dla podanych filtrów.
       </p>
       <ol v-else>
         <li
@@ -287,6 +293,15 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
           </button>
         </li>
       </ol>
+      <section v-if="result.blocked_windows.length" class="free-window-blocked" data-testid="free-window-blocked">
+        <h3>Terminy zajęte lub niedostępne</h3>
+        <p v-if="result.blocked_truncated">Lista przyczyn została ograniczona do 100 terminów.</p>
+        <ul><li v-for="(window, index) in result.blocked_windows" :key="window.starts_at + window.instructor_id + index">
+          <strong>{{ formatTime(window.starts_at) }} – {{ formatTime(window.ends_at) }}</strong>
+          <span>{{ instructorLabel(window.instructor_id) }} · {{ vehicleLabel(window.vehicle_id) }}</span>
+          <ul><li v-for="reason in window.reasons" :key="reason">{{ reasonLabels[reason] ?? 'Niedostępność zasobu' }}</li></ul>
+        </li></ul>
+      </section>
     </div>
   </section>
 </template>
@@ -302,5 +317,6 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
 .free-window-results ol { display: grid; gap: .5rem; padding-left: 1.5rem; }
 .free-window-results li { display: grid; gap: .2rem; padding: .6rem; border-bottom: 1px solid var(--border, #d7dce2); }
 .free-window-results small { opacity: .75; }
+.free-window-blocked { border-top: 1px solid var(--border, #d7dce2); padding-top: .75rem; }
 @media (max-width: 640px) { .free-window-panel > header { flex-direction: column; } }
 </style>
