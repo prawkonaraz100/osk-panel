@@ -281,9 +281,14 @@ async function dragLessonToTarget(source, targetDay) {
           y: bounds.top + bounds.height * yFraction,
         }
         const hit = document.elementFromPoint(point.x, point.y)
-        if (hit && element.contains(hit)) {
-          return { point, containsHit: element.contains(document.elementFromPoint(point.x, point.y)) }
-        }
+        if (!hit || !element.contains(hit)) continue
+        const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+        // A draggable card may contain an edit button. Starting on that nested
+        // control invokes its click semantics instead of the card's native drag.
+        // The source itself may be a button (weekly lesson chips are), but a
+        // descendant control is never accepted as the card's drag handle.
+        if (interactive && interactive !== element) continue
+        return { point, containsHit: element.contains(document.elementFromPoint(point.x, point.y)) }
       }
     }
     return null
@@ -359,7 +364,7 @@ async function dragLessonToTarget(source, targetDay) {
     // Cross Chromium's native drag threshold deliberately before traversing
     // the longer route. This prevents a long initial jump from becoming text
     // selection when the source card is near another hit-test boundary.
-    await page.mouse.move(sourcePoint.x + 12, sourcePoint.y + 4, { steps: 2 })
+    await page.mouse.move(sourcePoint.x + 24, sourcePoint.y + 8, { steps: 4 })
     const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
     expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
     await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
