@@ -2022,6 +2022,7 @@ weekly_dispatch_instructor_availability_window_drop:
     if_match: required
   authorization: existing_calendar_view_and_training_sessions_edit_scopes
   acceptance: chromium_weekly_instructor_window_drop_osktime_preserved_vehicle_short_window_rejected_no_patch_before_explicit_save
+  regression: native_drag_helper_starts_on_card_text_and_drops_on_noninteractive_day_heading_with_complete_ordered_lifecycle
 
 weekly_dispatch_instructor_availability_retry:
   evidence: docs/608-calendar-weekly-dispatch-instructor-availability-retry.md
