@@ -2196,9 +2196,14 @@ function weekTimelineSlotAtPoint(
   }) ?? null
 }
 
-function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
-  // A new pointer sequence supersedes any click suppression left by a drag
-  // whose browser did not synthesize a click (for example, release outside the grid).
+function startWeekTimelineRangeAtSlot(
+  event: MouseEvent | PointerEvent,
+  dayKey: string,
+  slot: HTMLButtonElement,
+  pointerId: number,
+): void {
+  if (weekTimelineRangeAnchor.value) return
+  // A new input sequence supersedes click suppression left by an earlier drag.
   suppressWeekTimelineSlotClick = false
   if (event.button !== 0 || slot.disabled) return
 
@@ -2206,18 +2211,21 @@ function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLB
   const time = slot.dataset.time
   if (!Number.isFinite(elapsedMinutes) || !time) return
 
-  // The slot button that received pointerdown is the authoritative origin.
+  // The slot button that received the press is the authoritative origin.
   // Avoid re-hit-testing its coordinates: overlapping timeline layers and
   // scrolling can make elementFromPoint disagree with the event target.
-  weekTimelineRangeAnchor.value = {
-    dayKey,
-    elapsedMinutes,
-    time,
-    pointerId: event.pointerId,
-  }
-  // Document-level release handlers observe the real destination coordinates.
-  // Avoid pointer capture: it retargets pointerup to the origin and can hide
-  // the release hit target from the timeline's geometric slot resolver.
+  weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId }
+}
+
+function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
+  startWeekTimelineRangeAtSlot(event, dayKey, slot, event.pointerId)
+}
+
+// Chromium normally emits pointerdown before mousedown. Keep the mouse path
+// as a native fallback for environments where only compatibility mouse events
+// reach the slot; the pointer path wins when both are delivered.
+function startWeekTimelineMouseRange(event: MouseEvent, dayKey: string, slot: HTMLButtonElement): void {
+  startWeekTimelineRangeAtSlot(event, dayKey, slot, -1)
 }
 
 function cancelWeekTimelineRange(): void {
@@ -3725,6 +3733,7 @@ function handleError(caught: unknown): void {
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @pointerdown.stop="startWeekTimelineRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
+                    @mousedown.stop="startWeekTimelineMouseRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
