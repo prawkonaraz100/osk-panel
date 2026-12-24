@@ -19,7 +19,7 @@ type Lesson = {
   status: string
 }
 type Resource = { id: string; first_name?: string; last_name?: string; make?: string; model?: string; registration_number?: string; name?: string; archived_at: string | null }
-type DropTarget = { date: string; time: string; instructorId?: string; vehicleId?: string }
+type DropTarget = { date: string; time: string; startsAt?: string; instructorId?: string; vehicleId?: string }
 
 const props = defineProps<{
   organizationTimezone: string
@@ -83,16 +83,24 @@ function assignLesson(data: Lesson): void {
   name.value = data.name ?? ''
   customPlace.value = data.custom_meeting_place ?? ''
 }
+function dropTargetInstant(): string | null {
+  if (!props.dropTarget) return null
+  if (props.dropTarget.startsAt) {
+    const instant = Date.parse(props.dropTarget.startsAt)
+    return Number.isFinite(instant) ? new Date(instant).toISOString() : null
+  }
+  return zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
+}
+
 function applyDropTarget(data: Lesson): void {
-  if (!props.dropTarget) return
-  const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
+  const targetInstant = dropTargetInstant()
   if (!targetInstant) return
   const start = new Date(targetInstant)
   const duration = new Date(data.ends_at).getTime() - new Date(data.starts_at).getTime()
   startsAt.value = localInput(start.toISOString())
   endsAt.value = localInput(new Date(start.getTime() + duration).toISOString())
-  if (props.dropTarget.instructorId) instructorId.value = props.dropTarget.instructorId
-  if (props.dropTarget.vehicleId) vehicleId.value = props.dropTarget.vehicleId
+  if (props.dropTarget?.instructorId) instructorId.value = props.dropTarget.instructorId
+  if (props.dropTarget?.vehicleId) vehicleId.value = props.dropTarget.vehicleId
 }
 
 // Keep the editor populated from the calendar projection while the authoritative
@@ -109,8 +117,7 @@ async function refresh(): Promise<void> {
     etag.value = result.etag
     assignLesson(result.data)
     if (props.dropTarget) {
-      const targetInstant = zonedInstant(`${props.dropTarget.date}T${props.dropTarget.time}`, props.organizationTimezone)
-      if (!targetInstant) throw new Error('Wybrana godzina jest niejednoznaczna lub nie istnieje w strefie czasowej szkoły.')
+      if (!dropTargetInstant()) throw new Error('Wybrana godzina jest niejednoznaczna lub nie istnieje w strefie czasowej szkoły.')
       applyDropTarget(result.data)
     }
   } catch (caught) {
