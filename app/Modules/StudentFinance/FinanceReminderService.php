@@ -48,7 +48,7 @@ final class FinanceReminderService
                     if (! is_array($preferences) || ($preferences['finance_reminders']['enabled'] ?? false) !== true) {
                         return 0;
                     }
-    
+
                     $charge = DB::table('student_charges')->where('organization_id', $organizationId)
                         ->where('id', $candidate->id)->whereNull('cancelled_at')
                         ->whereNotNull('due_at')->where('due_at', '<=', $until)->lockForUpdate()->first();
@@ -60,7 +60,7 @@ final class FinanceReminderService
                     if ((int) $charge->amount_minor <= $paid) {
                         return 0;
                     }
-    
+
                     $type = (string) $charge->due_at < $today ? 'finance.payment_overdue' : 'finance.payment_due';
                     $recipients = DB::table('organization_memberships as m')
                         ->join('users as u', 'u.id', '=', 'm.user_id')
@@ -78,7 +78,7 @@ final class FinanceReminderService
                     if ($recipients->isEmpty()) {
                         return 0;
                     }
-    
+
                     $event = DB::table('domain_events')->where('organization_id', $organizationId)
                         ->where('event_scope', 'organization')->where('aggregate_type', 'student_charge')
                         ->where('aggregate_id', $charge->id)->where('event_type', $type)->first(['id']);
@@ -99,7 +99,7 @@ final class FinanceReminderService
                             'created_at' => now(),
                         ]);
                     }
-    
+
                     $count = 0;
                     foreach ($recipients as $recipient) {
                         if (DB::table('notifications')->where('organization_id', $organizationId)
@@ -124,7 +124,7 @@ final class FinanceReminderService
                         ]);
                         $count++;
                     }
-    
+
                     return $count;
                     });
             }
