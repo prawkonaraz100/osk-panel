@@ -1916,7 +1916,8 @@ function startLessonDrag(event: DragEvent, item: CalendarItem): void {
 // Only the active in-app drag state is authoritative. Chromium can retain
 // stale DataTransfer text from a preceding native drag; falling back to it
 // after dragend cleared the active state can open the editor for another lesson.
-function consumeDraggedLessonId(_event: DragEvent): string | null {
+function consumeDraggedLessonId(event: DragEvent): string | null {
+  if (event.type !== 'drop') return null
   const id = draggedLessonSourceId.value
   draggedLessonSourceId.value = null
   return id
