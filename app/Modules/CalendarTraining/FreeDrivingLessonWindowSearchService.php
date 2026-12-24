@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Modules\\CalendarTraining;
+namespace App\Modules\CalendarTraining;
 
-use App\\Modules\\ResourcesCore\\ResourceDomainException;
-use Carbon\\CarbonImmutable;
-use Illuminate\\Support\\Facades\\DB;
+use App\Modules\ResourcesCore\ResourceDomainException;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 final class FreeDrivingLessonWindowSearchService
 {

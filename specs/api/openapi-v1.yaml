@@ -354,6 +354,7 @@ x-contract-files:
     - ./paths/learner-booking.yaml
     - ./paths/calendar-worktime.yaml
     - ./paths/calendar-internal-waitlist.yaml
+    - ./paths/calendar-free-windows.yaml
     - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
     - ./paths/sales-crm-segments.yaml
