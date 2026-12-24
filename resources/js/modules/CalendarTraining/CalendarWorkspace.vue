@@ -2032,9 +2032,12 @@ function dropWeekTimelineAtPosition(event: DragEvent, date: string): void {
 
   // Prefer the slot that actually received the native drop. Geometry-based
   // selection remains a fallback for drops on the canvas between slot buttons.
-  const eventTarget = event.target
-  const hitSlot = eventTarget instanceof Element
-    ? eventTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+  // Drag events may be retargeted to a capturing ancestor or an overlay.
+  // Resolve the actual point under the pointer so the selected slot is the
+  // one the operator visibly dropped onto, not the first slot in a nearby row.
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const hitSlot = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
     : null
   const rows = Array.from(canvas.querySelectorAll<HTMLElement>('.day-timeline-row'))
   const targetRow = hitSlot?.closest<HTMLElement>('.day-timeline-row') ?? rows.reduce<HTMLElement | null>((nearest, row) => {
@@ -2086,8 +2089,12 @@ function finishWeekTimelineRange(event: PointerEvent, dayKey: string): void {
   const anchor = weekTimelineRangeAnchor.value
   weekTimelineRangeAnchor.value = null
   if (!anchor || anchor.dayKey !== dayKey || anchor.pointerId !== event.pointerId) return
-  const target = event.target instanceof Element
-    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
+  // Pointer Events implicitly capture the pointer on the pressed button.
+  // event.target therefore remains the anchor slot after the pointer crosses
+  // other slots. elementFromPoint resolves the real release position.
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const target = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
     : null
   if (!target || target.disabled) return
   const endElapsedMinutes = Number(target.dataset.elapsedMinutes)

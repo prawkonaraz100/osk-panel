@@ -269,13 +269,26 @@ async function dragLessonToTarget(source, targetDay) {
   // Start on actual card text, not an arbitrary blank part of its box. This
   // preserves the native draggable ancestor while avoiding text-selection
   // surfaces produced by nested layout and checkbox affordances.
-  const sourceHandle = source.locator('strong, span, small').first()
-  const sourceHandleBounds = await sourceHandle.boundingBox()
-  if (!sourceHandleBounds) throw new Error('Nie można znaleźć widocznego uchwytu tekstowego karty jazdy.')
-  const sourcePoint = {
-    x: sourceHandleBounds.x + sourceHandleBounds.width / 2,
-    y: sourceHandleBounds.y + sourceHandleBounds.height / 2,
-  }
+  // Probe the visible interior of the draggable itself. A text descendant
+  // can be covered by an overlapping card action or stacking context even
+  // while another point on the draggable button is a valid native drag handle.
+  const sourceProbe = await source.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    for (const yFraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+      for (const xFraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        const point = {
+          x: bounds.left + bounds.width * xFraction,
+          y: bounds.top + bounds.height * yFraction,
+        }
+        const hit = document.elementFromPoint(point.x, point.y)
+        if (hit && element.contains(hit)) return point
+      }
+    }
+    return null
+  })
+  expect(sourceProbe, 'native drag must expose a hit-testable point inside the draggable lesson card').not.toBeNull()
+  if (!sourceProbe) throw new Error('Nie znaleziono punktu uchwytu wewnątrz karty jazdy.')
+  const sourcePoint = sourceProbe
   const sourceContainsHit = await source.evaluate((element, point) => {
     const hit = document.elementFromPoint(point.x, point.y)
     return Boolean(hit && element.contains(hit))
