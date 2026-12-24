@@ -1211,3 +1211,13 @@ changed_scope:
     authority: opening/prefilling performs no write; existing server preflight is advisory; explicit save remains the only mutation and transactionally revalidates course, tenant, authorization and resource claims; stale suggestions are rejected by the existing conflict boundary
     acceptance_test: Chromium verifies timezone-correct prefill, single-course resolution, existing resource preflight surface, no schedule mutation on handoff and explicit-save-only semantics
     status: IMPLEMENTED
+
+  - evidence: docs/604-calendar-daily-dispatch-availability-window-drop.md + specs/screens/calendar.yml#dispatch_board.availability_window_drop + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + resources/js/modules/CalendarTraining/CalendarLessonEditor.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office can drag a planned formal lesson onto a concrete published instructor or vehicle availability window in the daily dispatch board and prepare the existing lesson editor at that window's OSK-local start without re-entering the time
+    domain_data: existing calendar event projection and published availability slot projection; transient drop target only; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events + GET /api/v1/availability-slots + GET /api/v1/calendar/driving-lessons/{sessionId} followed only by explicit existing PATCH /api/v1/training-sessions/{sessionId}
+    permission: existing calendar.view and training_sessions.edit with current tenant/resource scopes; no new permission or grant
+    ui: instructor slot drop sets target instructor and local start; vehicle slot drop sets target vehicle and local start while preserving instructor; existing explicit edit action remains keyboard alternative
+    authority: convert slot UTC instant using organizations IANA timezone; reject windows shorter than lesson duration; drop stops at the slot target rather than bubbling to the resource-lane fallback; no PATCH on drop; existing editor GET, preflight, If-Match/ETag and server conflict/document/tenant validation remain authoritative
+    acceptance_test: Chromium verifies both instructor and vehicle slot handoffs, OSK-local prefill, preserved fields, too-short window rejection, unchanged lesson/version and zero PATCH before explicit save; explicit save uses existing versioned PATCH
+    status: IMPLEMENTED
