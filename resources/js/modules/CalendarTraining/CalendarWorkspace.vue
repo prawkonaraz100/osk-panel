@@ -1948,10 +1948,22 @@ function allowLessonDrop(event: DragEvent): void {
 }
 
 function dropLesson(event: DragEvent, date: string, instructorId: string): void {
-  // Availability spans own their drop and carry an exact start/end window.
-  // The instructor day listens in capture phase, so it must not consume the
-  // drag before the nested availability target receives the same event.
-  if (event.target instanceof Element && event.target.closest('.weekly-dispatch-availability-drop-target')) return
+  const availabilityTarget = event.target instanceof Element
+    ? event.target.closest<HTMLElement>('.weekly-dispatch-availability-drop-target')
+    : null
+  if (availabilityTarget) {
+    // The instructor day is the stable capture boundary for this nested
+    // target. Resolve the published slot here rather than relying on a second
+    // capture listener on the child after the parent has already handled the
+    // same native drop.
+    event.preventDefault()
+    event.stopPropagation()
+    const slotId = availabilityTarget.dataset.slotId
+    const slot = instructorAvailabilitySlots.value.find(candidate =>
+      candidate.id === slotId && candidate.instructor_id === instructorId)
+    if (slot) dropLessonAtAvailability(event, slot, { kind: 'instructor', id: instructorId })
+    return
+  }
   event.preventDefault()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
