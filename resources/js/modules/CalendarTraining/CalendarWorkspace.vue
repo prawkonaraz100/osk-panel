@@ -22,6 +22,7 @@ import DrivingScheduleProposalPanel from './DrivingScheduleProposalPanel.vue'
 import QuickNextLessonPanel from './QuickNextLessonPanel.vue'
 import CalendarWorktimePanel from './CalendarWorktimePanel.vue'
 import CalendarResourceUtilizationPanel from './CalendarResourceUtilizationPanel.vue'
+import FreeDrivingWindowSearchPanel from './FreeDrivingWindowSearchPanel.vue'
 import InstructorAvailabilityOverlay from './InstructorAvailabilityOverlay.vue'
 import UnassignedLessonsQueue from './UnassignedLessonsQueue.vue'
 import { buildCalendarIndexes, calendarInstructorDateKey } from './calendar-index.js'
@@ -148,6 +149,7 @@ const cursor = ref(new Date())
 const dateJump = ref('')
 const drawerOpen = ref(false)
 const availabilityOpen = ref(false)
+const freeWindowSearchOpen = ref(false)
 const availabilityInstructorId = ref<string | null>(null)
 const availabilitySection = ref<'weekly' | 'absence' | null>(null)
 const exportOpen = ref(false)
@@ -2487,6 +2489,15 @@ function handleError(caught: unknown): void {
         <button
           class="button ghost"
           type="button"
+          :disabled="freeWindowSearchOpen || !referencesLoaded"
+          data-testid="open-free-window-search"
+          @click="freeWindowSearchOpen = true"
+        >
+          Znajdź wolne okna jazd
+        </button>
+        <button
+          class="button ghost"
+          type="button"
           :disabled="bulkRescheduleEligibleCount < 2 || bulkRescheduleOpen || loading || !referencesLoaded"
           data-testid="open-bulk-reschedule"
           @click="dispatchBulkSelectionScope = null; rememberCalendarModalTrigger($event); bulkRescheduleOpen = true"
@@ -2614,6 +2625,15 @@ function handleError(caught: unknown): void {
       </button>
     </div>
 
+    <FreeDrivingWindowSearchPanel
+      v-if="freeWindowSearchOpen"
+      :timezone="organizationTimezone"
+      :instructors="activeStaff"
+      :vehicles="activeVehicles"
+      :locations="activeLocations"
+      :students="activeStudents"
+      @close="freeWindowSearchOpen = false"
+    />
     <LearnerBookingRequestPanel :organization-timezone="organizationTimezone" />
     <CalendarWaitlistPanel :organization-timezone="organizationTimezone" />
     <CalendarDayCopyPanel
