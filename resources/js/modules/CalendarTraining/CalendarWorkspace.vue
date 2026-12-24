@@ -396,6 +396,8 @@ watch(
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleWorkspacePanelEscape, true)
   document.removeEventListener('keydown', handleCalendarDialogTab, true)
+  document.removeEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
+  document.removeEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
   mobileInstructorViewportQuery?.removeEventListener('change', updateMobileInstructorViewport)
   if (resourcePreflightTimer !== null) clearTimeout(resourcePreflightTimer)
   resourcePreflightTimer = null
@@ -1322,6 +1324,8 @@ async function loadCalendarContext(): Promise<boolean> {
 
 onMounted(async () => {
   mobileInstructorViewportQuery?.addEventListener('change', updateMobileInstructorViewport)
+  document.addEventListener('pointerup', handleWeekTimelineDocumentPointerUp, true)
+  document.addEventListener('pointercancel', handleWeekTimelineDocumentPointerCancel, true)
   if (!await loadCalendarContext()) return
   try {
     worktimeVisible.value = (await api<{ can_view: boolean }>('/api/v1/calendar/worktime/access')).data.can_view
@@ -2200,12 +2204,14 @@ function handleWeekTimelineRangeRelease(event: MouseEvent | PointerEvent, dayKey
   finishWeekTimelineRange(event, dayKey)
 }
 
-function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void {
-  handleWeekTimelineRangeRelease(event, dayKey)
+function handleWeekTimelineDocumentPointerUp(event: PointerEvent): void {
+  const anchor = weekTimelineRangeAnchor.value
+  if (!anchor || anchor.pointerId !== event.pointerId) return
+  handleWeekTimelineRangeRelease(event, anchor.dayKey)
 }
 
-function handleWeekTimelineMouseUp(event: MouseEvent, dayKey: string): void {
-  handleWeekTimelineRangeRelease(event, dayKey)
+function handleWeekTimelineDocumentPointerCancel(event: PointerEvent): void {
+  if (weekTimelineRangeAnchor.value?.pointerId === event.pointerId) cancelWeekTimelineRange()
 }
 
 function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
@@ -3659,9 +3665,6 @@ function handleError(caught: unknown): void {
               <div
                 class="week-timeline-canvas"
                 :style="{ height: day.canvasHeight + 'px' }"
-                @pointerup.capture="handleWeekTimelinePointerUp($event, day.key)"
-                @mouseup.capture="handleWeekTimelineMouseUp($event, day.key)"
-                @pointercancel.capture="cancelWeekTimelineRange"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
               >
