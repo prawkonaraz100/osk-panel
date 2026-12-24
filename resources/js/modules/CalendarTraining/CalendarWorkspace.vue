@@ -2074,10 +2074,31 @@ function dailyPlanStatus(item: CalendarItem): string {
 }
 
 function startWeekTimelineRange(event: PointerEvent, dayKey: string): void {
-  if (event.button !== 0 || !(event.currentTarget instanceof HTMLButtonElement) || event.currentTarget.disabled) return
-  const elapsedMinutes = Number(event.currentTarget.dataset.elapsedMinutes)
-  const time = event.currentTarget.dataset.time
+  if (event.button !== 0) return
+
+  // Start from the slot actually under the pointer. The timeline rows are
+  // pointer-transparent layout guides, so relying on currentTarget at a
+  // descendant listener is fragile when the browser retargets pointer input.
+  const pointTarget = document.elementFromPoint(event.clientX, event.clientY)
+  const slot = pointTarget instanceof Element
+    ? pointTarget.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  if (!slot || slot.disabled) return
+
+  const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
+  const time = slot.dataset.time
   if (!Number.isFinite(elapsedMinutes) || !time) return
+
+  // Capture on the canvas (not the individual slot) so the matching pointerup
+  // is delivered even after crossing several absolutely-positioned rows.
+  event.preventDefault()
+  if (event.currentTarget instanceof HTMLElement) {
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId)
+    } catch {
+      // Ignore a pointer that the browser has already cancelled.
+    }
+  }
   weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId: event.pointerId }
 }
 
@@ -3536,6 +3557,7 @@ function handleError(caught: unknown): void {
                 :style="{ height: day.canvasHeight + 'px' }"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
+                @pointerdown.capture="startWeekTimelineRange($event, day.key)"
                 @pointerup.capture="finishWeekTimelineRange($event, day.key)"
                 @pointercancel.capture="cancelWeekTimelineRange"
               >
@@ -3555,7 +3577,6 @@ function handleError(caught: unknown): void {
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
-                    @pointerdown.stop="startWeekTimelineRange($event, day.key)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
                   />
@@ -6688,7 +6709,7 @@ function handleError(caught: unknown): void {
 .week-timeline-day-heading button { display:flex; align-items:center; gap:8px; border:0; padding:0; background:transparent; color:inherit; cursor:pointer; font:inherit; }
 .week-timeline-day-heading span,.week-timeline-day-heading small { color:#6b7280; font-size:11px; }
 .week-timeline-scroll { max-height:72vh; overflow:auto; overscroll-behavior:contain; }
-.week-timeline-canvas { position:relative; min-width:210px; background:#fff; }
+.week-timeline-canvas { position:relative; min-width:210px; background:#fff; user-select:none; }
 .week-timeline-canvas .day-timeline-time { left:5px; width:48px; font-size:10px; }
 .week-timeline-canvas .day-timeline-slot { left:58px; width:calc(100% - 58px); }
 .week-timeline-canvas .day-timeline-events { left:58px; right:4px; }
