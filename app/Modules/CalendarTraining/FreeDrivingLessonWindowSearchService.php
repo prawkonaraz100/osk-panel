@@ -241,6 +241,7 @@ final class FreeDrivingLessonWindowSearchService
                 $reasons[] = 'student_busy';
             }
         }
+
         return array_values(array_unique($reasons));
     }
 }
