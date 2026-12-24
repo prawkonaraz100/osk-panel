@@ -210,9 +210,19 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
         $fall = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->getJson('/api/v1/calendar/free-driving-windows?from=2026-11-01&to=2026-11-01&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
         $fall->assertOk()->assertJsonPath('timezone', 'America/Los_Angeles')
-            ->assertJsonCount(1, 'candidates')
+            // The ambiguous 01:00 wall-clock start is rejected. The following
+            // unique 02:00 and 03:00 windows remain distinct UTC intervals.
+            ->assertJsonCount(2, 'candidates')
             ->assertJsonPath('candidates.0.starts_at', '2026-11-01T10:00:00+00:00')
-            ->assertJsonPath('candidates.0.ends_at', '2026-11-01T11:00:00+00:00');
+            ->assertJsonPath('candidates.0.ends_at', '2026-11-01T11:00:00+00:00')
+            ->assertJsonPath('candidates.1.starts_at', '2026-11-01T11:00:00+00:00')
+            ->assertJsonPath('candidates.1.ends_at', '2026-11-01T12:00:00+00:00');
+        $fallStarts = array_column($fall->json('candidates'), 'starts_at');
+        $this->assertSame(
+            ['2026-11-01T10:00:00+00:00', '2026-11-01T11:00:00+00:00'],
+            $fallStarts,
+            'Each unique local start must map to one distinct UTC instant, with no duplicate result.'
+        );
     }
 
     private function fixture(): array
