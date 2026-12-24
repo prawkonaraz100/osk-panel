@@ -34,6 +34,8 @@ The availability workspace can filter and compare already-published slots, but i
 - Update the calendar operator documentation and traceability map.
 - Implementation CI and API Contract Gate must both be SUCCESS on the exact same final commit SHA before the PR can be marked Ready or merged.
 
-## Current status
+## Implementation status
 
-Specification/acceptance contract only. Implementation is not complete and this PR must remain Draft until all domain code, API contract, tests, documentation and CI evidence are present.
+The branch now contains a read-only server projection, authenticated GET route, OpenAPI/required-operations registration, tenant-scoped office panel, operator documentation, PostgreSQL feature tests and Chromium workflow coverage. The service reads weekly instructor templates, instructor absences and active resource claims; it does not persist schedule data.
+
+This PR remains Draft until CI validates the final SHA. Remaining acceptance review includes DST boundary coverage, assigned-scope/tenant isolation assertions and confirmation from both required CI gates. Search results are suggestions only; every scheduling write remains subject to the existing transactional claim boundary.
