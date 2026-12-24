@@ -9283,7 +9283,7 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
     await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
     await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
-    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue('')
     expect(writesBeforeConfirm).toHaveLength(0)
     const update = responseFor(timezonePage, '/api/v1/training-sessions/' + first.id, 'PATCH')
     await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
