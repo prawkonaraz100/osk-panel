@@ -1983,3 +1983,23 @@ free_window_lesson_handoff:
     save_revalidates_current_course_and_resource_claims: true
     stale_candidate_is_rejected_by_existing_conflict_boundary: true
     no_new_endpoint_permission_grant_or_persistence: true
+
+weekly_dispatch_vehicle_availability_window_drop:
+  evidence: docs/605-calendar-weekly-dispatch-vehicle-window-drop.md
+  entrypoint: weekly_dispatch_vehicle_availability_window
+  source: existing_available_vehicle_slot_projection
+  action: drag_planned_formal_lesson_to_exact_vehicle_window
+  target:
+    vehicle_id: selected_vehicle_lane
+    starts_at: slot_utc_instant_converted_to_organization_iana_timezone
+    duration: preserve_existing_lesson_elapsed_duration
+  validation:
+    slot_duration_at_least_lesson_duration: true
+    invalid_or_short_slot: reject_without_opening_editor
+    stop_propagation_to_day_lane: true
+  mutation:
+    on_drop: none
+    explicit_editor_save: existing_versioned_training_session_patch_only
+    if_match: required
+  authorization: existing_calendar_view_and_training_sessions_edit_scopes
+  acceptance: chromium_weekly_vehicle_window_drop_osktime_preserved_fields_short_window_rejected_no_patch_before_explicit_save
