@@ -306,14 +306,38 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
           </button>
         </li>
       </ol>
-      <section v-if="result.blocked_windows.length" class="free-window-blocked" data-testid="free-window-blocked">
-        <h3>Terminy zajęte lub niedostępne</h3>
-        <p v-if="result.blocked_truncated">Lista przyczyn została ograniczona do 100 terminów.</p>
-        <ul><li v-for="(window, index) in result.blocked_windows" :key="window.starts_at + window.instructor_id + index">
-          <strong>{{ formatTime(window.starts_at) }} – {{ formatTime(window.ends_at) }}</strong>
-          <span>{{ instructorLabel(window.instructor_id) }} · {{ vehicleLabel(window.vehicle_id) }}</span>
-          <ul><li v-for="reason in window.reasons" :key="reason">{{ reasonLabels[reason] ?? 'Niedostępność zasobu' }}</li></ul>
-        </li></ul>
+      <section
+        v-if="result.blocked_windows.length"
+        data-testid="free-window-blocked"
+        class="free-window-blocked"
+      >
+        <h3>
+          Terminy zajęte lub niedostępne
+        </h3>
+        <p v-if="result.blocked_truncated">
+          Lista przyczyn została ograniczona do 100 terminów.
+        </p>
+        <ul>
+          <li
+            v-for="(window, index) in result.blocked_windows"
+            :key="window.starts_at + window.instructor_id + index"
+          >
+            <strong>
+              {{ formatTime(window.starts_at) }} – {{ formatTime(window.ends_at) }}
+            </strong>
+            <span>
+              {{ instructorLabel(window.instructor_id) }} · {{ vehicleLabel(window.vehicle_id) }}
+            </span>
+            <ul>
+              <li
+                v-for="reason in window.reasons"
+                :key="reason"
+              >
+                {{ reasonLabels[reason] ?? 'Niedostępność zasobu' }}
+              </li>
+            </ul>
+          </li>
+        </ul>
       </section>
     </div>
   </section>
