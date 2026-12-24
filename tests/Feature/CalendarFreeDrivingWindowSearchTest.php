@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\CalendarDrivingLessonService;
+use App\Modules\ResourcesCore\LocationService;
 use App\Modules\ResourcesCore\StaffService;
+use App\Modules\ResourcesCore\VehicleService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
 use App\Modules\StudentsCourses\StudentService;
 use Illuminate\Support\Facades\DB;
@@ -223,6 +225,196 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             $fallStarts,
             'Each unique local start must map to one distinct UTC instant, with no duplicate result.'
         );
+    }
+
+    public function test_search_excludes_vehicle_location_and_student_claims_for_selected_filters(): void
+    {
+        $fixture = $this->fixture();
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '12:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        $otherInstructor = app(StaffService::class)->create($fixture['actor']['session_id'], [
+            'email' => 'free-window-other.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Adam',
+            'last_name' => 'Drugi',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $vehicle = app(VehicleService::class)->create($fixture['actor']['session_id'], [
+            'registration_number' => 'KR'.substr(str_replace('-', '', (string) Str::uuid7()), 0, 6),
+            'make' => 'Toyota',
+            'model' => 'Yaris',
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $location = app(LocationService::class)->create($fixture['actor']['session_id'], [
+            'type_code' => 'branch',
+            'name' => 'Filia wolnych okien',
+            'street_and_number' => 'Testowa 2',
+            'postal_code' => '00-002',
+            'city_reference' => 'Warszawa',
+        ], (string) Str::uuid7());
+
+        app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => '2026-09-11T10:00:00+02:00',
+            'ends_at' => '2026-09-11T11:00:00+02:00',
+            'instructor_id' => $otherInstructor['id'],
+            'vehicle_id' => $vehicle['id'],
+            'location_id' => $location['id'],
+        ], (string) Str::uuid7());
+
+        foreach ([
+            'vehicle_id' => $vehicle['id'],
+            'location_id' => $location['id'],
+            'student_id' => $fixture['student']['id'],
+        ] as $filter => $value) {
+            $query = http_build_query([
+                'from' => '2026-09-11',
+                'to' => '2026-09-11',
+                'duration_minutes' => 60,
+                'instructor_id' => $fixture['instructor']['id'],
+                $filter => $value,
+            ]);
+            $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+                ->getJson('/api/v1/calendar/free-driving-windows?'.$query);
+
+            $response->assertOk()->assertJsonCount(1, 'candidates')
+                ->assertJsonPath('candidates.0.starts_at', '2026-09-11T09:00:00+00:00')
+                ->assertJsonPath('candidates.0.ends_at', '2026-09-11T10:00:00+00:00');
+        }
+    }
+
+    public function test_search_excludes_instructor_absence_without_creating_schedule_state(): void
+    {
+        $fixture = $this->fixture();
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '12:00'],
+        ];
+        $preferences['instructor_absences'][$fixture['instructor']['id']] = [[
+            'starts_at' => '2026-09-11T08:00:00+00:00',
+            'ends_at' => '2026-09-11T09:00:00+00:00',
+        ]];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+
+        $response->assertOk()->assertJsonCount(1, 'candidates')
+            ->assertJsonPath('candidates.0.starts_at', '2026-09-11T09:00:00+00:00')
+            ->assertJsonPath('candidates.0.ends_at', '2026-09-11T10:00:00+00:00');
+        $this->assertSame(0, DB::table('training_sessions')->count());
+        $this->assertSame(0, DB::table('calendar_resource_claims')->count());
+    }
+
+    public function test_search_hides_foreign_tenant_instructors_and_limits_own_scope_to_linked_instructor(): void
+    {
+        $fixture = $this->fixture();
+        $foreign = $this->fixture();
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$foreign['instructor']['id'])
+            ->assertNotFound();
+
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '11:00'],
+        ];
+        $preferences['instructor_weekly_templates'][$foreign['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '11:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        app(StaffService::class)->createPanelAccount($fixture['actor']['session_id'], $fixture['instructor']['id'], (string) Str::uuid7());
+        $link = DB::table('staff_membership_links')->where('staff_profile_id', $fixture['instructor']['id'])->whereNull('unlinked_at')->firstOrFail();
+        $membershipId = (string) $link->organization_membership_id;
+        DB::table('organization_memberships')->where('id', $membershipId)->update(['status' => 'active']);
+        FoundationSchema::grant($membershipId, 'calendar.view', ['own']);
+        $readSession = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $readSession,
+            'user_id' => DB::table('organization_memberships')->where('id', $membershipId)->value('user_id'),
+            'organization_membership_id' => $membershipId,
+            'token_or_framework_session_hash' => hash('sha256', $readSession),
+            'created_at' => now(),
+        ]);
+
+        $own = $this->withSession(['auth_session_id' => $readSession])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+        $own->assertOk()->assertJsonCount(1, 'candidates')
+            ->assertJsonPath('candidates.0.instructor_id', $fixture['instructor']['id']);
+
+        $this->withSession(['auth_session_id' => $readSession])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$foreign['instructor']['id'])
+            ->assertNotFound();
+    }
+
+    public function test_search_assigned_student_scope_cannot_query_an_unassigned_student(): void
+    {
+        $fixture = $this->fixture();
+        $otherInstructor = app(StaffService::class)->create($fixture['actor']['session_id'], [
+            'email' => 'free-window-assigned-other.'.str_replace('-', '', (string) Str::uuid7()).'@example.test',
+            'first_name' => 'Piotr',
+            'last_name' => 'Drugi',
+            'staff_type_codes' => ['Instructor'],
+            'category_ids' => [],
+            'location_ids' => [],
+        ], (string) Str::uuid7());
+        $otherStudent = app(StudentService::class)->create($fixture['actor']['session_id'], [
+            'first_name' => 'Marek', 'last_name' => 'Inny', 'pesel' => '02070803628', 'no_pesel' => false,
+        ], (string) Str::uuid7());
+        app(CourseEnrollmentService::class)->create($fixture['actor']['session_id'], $otherStudent['id'], [
+            'training_type' => 'basic',
+            'driving_category_code' => 'B',
+            'pkk_number' => 'FREE-WINDOW-OTHER-'.str_replace('-', '', (string) Str::uuid7()),
+            'started_at' => '2026-09-11T08:00:00+02:00',
+            'declared_theory_minutes' => 0,
+            'declared_practical_minutes' => 0,
+            'recognized_external_theory_minutes' => 0,
+            'recognized_external_practical_minutes' => 0,
+            'lead_instructor_id' => $otherInstructor['id'],
+            'location_id' => null,
+        ], (string) Str::uuid7());
+
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '11:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        app(StaffService::class)->createPanelAccount($fixture['actor']['session_id'], $fixture['instructor']['id'], (string) Str::uuid7());
+        $link = DB::table('staff_membership_links')->where('staff_profile_id', $fixture['instructor']['id'])->whereNull('unlinked_at')->firstOrFail();
+        $membershipId = (string) $link->organization_membership_id;
+        DB::table('organization_memberships')->where('id', $membershipId)->update(['status' => 'active']);
+        FoundationSchema::grant($membershipId, 'calendar.view', ['assigned_students']);
+        $readSession = (string) Str::uuid7();
+        DB::table('auth_sessions')->insert([
+            'id' => $readSession,
+            'user_id' => DB::table('organization_memberships')->where('id', $membershipId)->value('user_id'),
+            'organization_membership_id' => $membershipId,
+            'token_or_framework_session_hash' => hash('sha256', $readSession),
+            'created_at' => now(),
+        ]);
+
+        $own = $this->withSession(['auth_session_id' => $readSession])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&student_id='.$fixture['student']['id']);
+        $own->assertOk()->assertJsonCount(1, 'candidates');
+
+        $this->withSession(['auth_session_id' => $readSession])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&student_id='.$otherStudent['id'])
+            ->assertNotFound();
     }
 
     private function fixture(): array
