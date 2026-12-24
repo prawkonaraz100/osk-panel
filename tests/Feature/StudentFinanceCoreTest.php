@@ -96,6 +96,35 @@ final class StudentFinanceCoreTest extends TestCase
         $this->assertSame(2, $notifications->where('type', 'finance.payment_due')->count());
     }
 
+    public function test_finance_reminders_use_each_organizations_local_calendar_date(): void
+    {
+        $this->travelTo(now('UTC')->setDate(2026, 12, 11)->setTime(1, 0));
+        $actor = $this->financeActor();
+        DB::table('organizations')->where('id', $actor['organization_id'])
+            ->update(['timezone' => 'America/Los_Angeles']);
+        $student = $this->student($actor);
+        $finance = app(StudentFinanceService::class);
+
+        foreach (['2026-12-09', '2026-12-10', '2026-12-13', '2026-12-14'] as $dueAt) {
+            $finance->createCharge($actor['session_id'], $student['id'], [
+                'title' => 'Timezone reminder '.$dueAt,
+                'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+                'due_at' => $dueAt,
+            ], (string) Str::uuid7());
+        }
+
+        app(OrganizationSettingsService::class)->updateFinanceReminders(
+            $actor['session_id'], 1, true, (string) Str::uuid7(),
+        );
+
+        $this->assertSame(3, app(FinanceReminderService::class)->run());
+        $notifications = DB::table('notifications')
+            ->where('organization_id', $actor['organization_id'])
+            ->get(['type']);
+        $this->assertSame(1, $notifications->where('type', 'finance.payment_overdue')->count());
+        $this->assertSame(2, $notifications->where('type', 'finance.payment_due')->count());
+    }
+
     public function test_finance_reminder_command_and_read_authorization(): void
     {
         $actor = $this->financeActor();
