@@ -255,9 +255,21 @@ const formatTime = (value: string) => new Intl.DateTimeFormat('pl-PL', {
       </button>
     </div>
 
-    <div v-if="error" role="alert">
-      <p>{{ error }}</p>
-      <button class="button secondary" type="button" data-testid="free-window-retry" @click="search">Ponów</button>
+    <div
+      v-if="error"
+      role="alert"
+    >
+      <p>
+        {{ error }}
+      </p>
+      <button
+        class="button secondary"
+        type="button"
+        data-testid="free-window-retry"
+        @click="search"
+      >
+        Ponów
+      </button>
     </div>
     <div
       v-if="result"
