@@ -274,6 +274,21 @@ async function dragLessonToTarget(source, targetDay) {
   // while another point on the draggable button is a valid native drag handle.
   const sourceProbe = await source.evaluate(element => {
     const bounds = element.getBoundingClientRect()
+    // Prefer a point on the draggable element's own painted border. This avoids
+    // starting native HTML drag from nested text/action descendants, whose
+    // browser default can select text or activate a child control instead.
+    for (const [xFraction, yFraction] of [[0.01, 0.5], [0.99, 0.5], [0.5, 0.01], [0.5, 0.99]]) {
+      const point = {
+        x: bounds.left + bounds.width * xFraction,
+        y: bounds.top + bounds.height * yFraction,
+      }
+      if (document.elementFromPoint(point.x, point.y) === element) {
+        return { point, containsHit: true }
+      }
+    }
+
+    // Fall back to a non-interactive descendant only when the element has no
+    // exposed border hit target (for example, a borderless lesson chip).
     for (const yFraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
       for (const xFraction of [0.2, 0.35, 0.5, 0.65, 0.8]) {
         const point = {
@@ -283,10 +298,6 @@ async function dragLessonToTarget(source, targetDay) {
         const hit = document.elementFromPoint(point.x, point.y)
         if (!hit || !element.contains(hit)) continue
         const interactive = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-        // A draggable card may contain an edit button. Starting on that nested
-        // control invokes its click semantics instead of the card's native drag.
-        // The source itself may be a button (weekly lesson chips are), but a
-        // descendant control is never accepted as the card's drag handle.
         if (interactive && interactive !== element) continue
         return { point, containsHit: element.contains(document.elementFromPoint(point.x, point.y)) }
       }
