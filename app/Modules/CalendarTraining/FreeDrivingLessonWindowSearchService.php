@@ -179,6 +179,7 @@ final class FreeDrivingLessonWindowSearchService
                                 $blockedTruncated = true;
                                 $blockedWindows = array_slice($blockedWindows, 0, 100);
                             }
+
                             continue;
                         }
                         $candidates[] = [
