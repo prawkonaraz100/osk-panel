@@ -234,11 +234,8 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
 
-  // The weekly board contains distant drag endpoints (the unassigned queue
-  // precedes the resource lanes, while day cells may also be horizontally
-  // scrollable). Give Chromium a viewport large enough to expose both ends
-  // before the native gesture starts. Scrolling after mouse-down can cancel
-  // the browser's active HTML drag session.
+  // Keep both endpoints visible before mouse-down. Scrolling during a native
+  // HTML drag can cancel Chromium's drag session or move the drop surface.
   await page.setViewportSize({ width: 2560, height: 2400 })
   await source.evaluate(element => element.scrollIntoView({
     block: 'center',
@@ -269,55 +266,70 @@ async function dragLessonToTarget(source, targetDay) {
     throw new Error('Źródło i cel przeciągania muszą być jednocześnie widoczne przed rozpoczęciem gestu.')
   }
 
-  // Pick a point that hit-tests back to the draggable element. A button's
-  // geometric center is not necessarily its painted surface when dispatch
-  // cards and their edit affordances overlap at narrow planner widths.
-  const sourcePosition = await source.evaluate(element => {
+  // Start on actual card text, not an arbitrary blank part of its box. This
+  // preserves the native draggable ancestor while avoiding text-selection
+  // surfaces produced by nested layout and checkbox affordances.
+  const sourceHandle = source.locator('strong, span, small').first()
+  const sourceHandleBounds = await sourceHandle.boundingBox()
+  if (!sourceHandleBounds) throw new Error('Nie można znaleźć widocznego uchwytu tekstowego karty jazdy.')
+  const sourcePoint = {
+    x: sourceHandleBounds.x + sourceHandleBounds.width / 2,
+    y: sourceHandleBounds.y + sourceHandleBounds.height / 2,
+  }
+  const sourceContainsHit = await source.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    return Boolean(hit && element.contains(hit))
+  }, sourcePoint)
+  expect(sourceContainsHit, 'native drag must begin on the draggable lesson card').toBe(true)
+
+  // Select a real hit-tested point inside the requested drop boundary. A
+  // fixed heading/center coordinate is not portable across day cells,
+  // resource rows and published availability windows: some contain quick
+  // actions while others have only a narrow drop surface. Probe the interior
+  // and reject nested interactive controls without weakening the native drop
+  // lifecycle assertion below.
+  const targetPoint = await targetDay.evaluate(element => {
     const bounds = element.getBoundingClientRect()
-    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8, 0.1, 0.9]
-      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
-        x: bounds.width * xRatio,
-        y: bounds.height * yRatio,
-      })))
-    const isDraggableSurface = candidate => {
-      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      if (!hit || !(hit === element || element.contains(hit))) return false
-      if (element.matches('button, a, input, select, textarea')) return true
-      return !hit.closest('button, a, input, select, textarea')
+    const fractions = [0.2, 0.35, 0.5, 0.65, 0.8]
+    const interactiveSelector = 'button, a, input, select, textarea, [role="button"], [role="link"]'
+
+    for (const yFraction of fractions) {
+      for (const xFraction of fractions) {
+        const point = {
+          x: bounds.left + bounds.width * xFraction,
+          y: bounds.top + bounds.height * yFraction,
+        }
+        const hit = document.elementFromPoint(point.x, point.y)
+        if (!hit || (hit !== element && !element.contains(hit))) continue
+
+        const interactive = hit.closest(interactiveSelector)
+        // If the requested drop boundary is itself a native control, it is
+        // still the intended target. Descendant controls remain excluded.
+        if (interactive && interactive !== element) continue
+
+        return point
+      }
     }
-    const safePoint = candidates.find(isDraggableSurface)
-    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni przeciągania wewnątrz karty jazdy.')
-    return safePoint
-  })
 
-  // Drop events bubble from descendants, but interactive descendants such as
-  // quick-create buttons must never become the pointer-up endpoint. If Chromium
-  // does not accept a native drop on such a control, pointer-up can activate its
-  // click handler and open a creation form instead of rescheduling the lesson.
-  const targetPosition = await targetDay.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8]
-      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
-        x: bounds.width * xRatio,
-        y: bounds.height * yRatio,
-      })))
-    const safePoint = candidates.find(candidate => {
-      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      if (!hit || (hit !== element && !element.contains(hit))) return false
-      // The instructor-hours overlay is a sibling surface above the weekly
-      // dispatch day, not a drop target for lesson reassignment. Avoid choosing
-      // a point visually inside that overlay when the intended target is the day.
-      if (hit.closest('.instructor-availability-overlay')) return false
-      const interactiveTarget = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-      return !interactiveTarget || interactiveTarget === element
-    })
-    if (!safePoint) throw new Error('Nie można znaleźć nieinteraktywnej powierzchni upuszczenia wewnątrz pasa zasobu.')
-    return safePoint
+    return null
   })
+  expect(targetPoint, 'native drop target must expose a hit-testable non-interactive point inside its boundary').not.toBeNull()
+  if (!targetPoint) throw new Error('Nie znaleziono bezpiecznego punktu upuszczenia wewnątrz celu.')
+  const targetIsInsideBoundary = await targetDay.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    return Boolean(hit && (hit === element || element.contains(hit)))
+  }, targetPoint)
+  expect(targetIsInsideBoundary, 'native drop point must remain inside the requested day/availability target').toBe(true)
+  const targetIsInteractive = await targetDay.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    const interactive = hit?.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+    return Boolean(interactive && interactive !== element)
+  }, targetPoint)
+  expect(targetIsInteractive, 'native drop point must not overlap an interactive child control').toBe(false)
 
-  // Record the browser's native drag lifecycle while keeping the actual
-  // pointer gesture unchanged. This distinguishes a missing native drop from
-  // an application drop-handler regression in Chromium.
+  // Record the real browser lifecycle. A missing dragstart is a source/gesture
+  // failure; a missing drop is a target/gesture failure, not a reason to weaken
+  // the ordered native-event assertion.
   await page.evaluate(() => {
     window.__oskDragLifecycle = []
     window.__oskDragLifecycleListener = event => {
@@ -332,17 +344,20 @@ async function dragLessonToTarget(source, targetDay) {
     }
   })
 
-  // Locator.dragTo does not accept a "steps" option: passing it here silently
-  // left long queue-to-resource gestures as a single endpoint jump. Move the
-  // native pointer in explicit increments so Chromium dispatches the complete
-  // HTML drag lifecycle before the pointer reaches the selected drop surface.
-  await page.mouse.move(sourceBounds.x + sourcePosition.x, sourceBounds.y + sourcePosition.y)
+  await page.mouse.move(sourcePoint.x, sourcePoint.y)
   await page.mouse.down()
   try {
-    await page.mouse.move(targetBounds.x + targetPosition.x, targetBounds.y + targetPosition.y, { steps: 12 })
+    // Cross Chromium's native drag threshold deliberately before traversing
+    // the longer route. This prevents a long initial jump from becoming text
+    // selection when the source card is near another hit-test boundary.
+    await page.mouse.move(sourcePoint.x + 12, sourcePoint.y + 4, { steps: 2 })
+    const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
+    expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
+    await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
   } finally {
     await page.mouse.up()
   }
+
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
       document.removeEventListener(type, window.__oskDragLifecycleListener, true)
@@ -9195,3 +9210,68 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await timezoneContext.close()
   }
 })
+
+test('weekly dispatch exposes instructor availability loading and retry states', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-instructor-availability-retry')
+  let releaseFirstResponse
+  const firstResponseGate = new Promise(resolve => { releaseFirstResponse = resolve })
+  let availabilityAttempts = 0
+
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    availabilityAttempts += 1
+    if (availabilityAttempts === 1) {
+      await firstResponseGate
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Temporary availability projection failure' }),
+      })
+      return
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{
+        id: 'weekly-instructor-retry-window',
+        instructor_id: fixture.instructor.id,
+        vehicle_id: null,
+        location_id: fixture.location.id,
+        starts_at: '2026-09-15T07:00:00Z',
+        ends_at: '2026-09-15T08:00:00Z',
+        status: 'available',
+      }]),
+    })
+  })
+
+  try {
+    const firstResponse = responseFor(page, '/api/v1/availability-slots')
+    await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+    const instructorPerspective = page.locator('#weekly-instructors-group')
+    await expect(instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-loading')).toBeVisible()
+    releaseFirstResponse()
+    expect((await firstResponse).status()).toBe(503)
+
+    const error = instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-error')
+    await expect(error).toContainText('Nie udało się pobrać opublikowanych okien dostępności instruktorów.')
+    const retry = instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-retry')
+    await expect(retry).toBeVisible()
+
+    const retryResponse = responseFor(page, '/api/v1/availability-slots')
+    await retry.click()
+    expect((await retryResponse).status()).toBe(200)
+    await expect(instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-loading')).toHaveCount(0)
+    await expect(instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-error')).toHaveCount(0)
+
+    const day = instructorPerspective.locator(
+      '.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]',
+    )
+    await expect(day.getByTestId('weekly-dispatch-instructor-availability')).toHaveCount(1)
+    await expect(day.getByTestId('weekly-dispatch-instructor-availability')).toContainText('09:00–10:00')
+    expect(availabilityAttempts).toBe(2)
+  } finally {
+    releaseFirstResponse()
+    await page.unroute('**/api/v1/availability-slots?*')
+  }
+})
+

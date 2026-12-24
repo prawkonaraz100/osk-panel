@@ -4533,6 +4533,30 @@ function handleError(caught: unknown): void {
                   </select>
                 </label>
               </header>
+              <p
+                v-if="vehicleAvailabilityLoading"
+                class="vehicle-availability-state"
+                role="status"
+                data-testid="weekly-dispatch-instructor-availability-loading"
+              >
+                Ładowanie opublikowanych okien dostępności instruktorów…
+              </p>
+              <p
+                v-else-if="instructorAvailabilityError"
+                class="vehicle-availability-state calendar-form-error"
+                role="alert"
+                data-testid="weekly-dispatch-instructor-availability-error"
+              >
+                {{ instructorAvailabilityError }}
+                <button
+                  type="button"
+                  class="button ghost"
+                  data-testid="weekly-dispatch-instructor-availability-retry"
+                  @click="loadVehicleAvailability"
+                >
+                  Ponów
+                </button>
+              </p>
               <article
                 v-for="person in weeklyDispatchInstructorRows"
                 :key="person.id"
