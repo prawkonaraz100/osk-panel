@@ -58,6 +58,25 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
         $this->assertSame($beforeSlots, DB::table('availability_slots')->count());
     }
 
+    public function test_search_fails_closed_for_ambiguous_dst_wall_clock_and_keeps_unique_window(): void
+    {
+        $fixture = $this->fixture();
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 7, 'start' => '02:00', 'end' => '04:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-10-25&to=2026-10-25&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+
+        $response->assertOk()->assertJsonCount(1, 'candidates')
+            ->assertJsonPath('candidates.0.starts_at', '2026-10-25T02:00:00+00:00')
+            ->assertJsonPath('candidates.0.ends_at', '2026-10-25T03:00:00+00:00');
+    }
+
     public function test_search_rejects_ranges_over_ninety_days_and_unsupported_durations(): void
     {
         $fixture = $this->fixture();
@@ -68,6 +87,9 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
         $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
             ->getJson(str_replace('duration_minutes=60', 'duration_minutes=75', $base))
             ->assertStatus(422);
+        $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-01&to=2026-09-01&duration_minutes=60&instructor_id='.(string) Str::uuid7())
+            ->assertNotFound();
     }
 
     private function fixture(): array
