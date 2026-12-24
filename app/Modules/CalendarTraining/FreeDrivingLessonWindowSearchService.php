@@ -4,6 +4,8 @@ namespace App\Modules\CalendarTraining;
 
 use App\Modules\ResourcesCore\ResourceDomainException;
 use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Support\Facades\DB;
 
 final class FreeDrivingLessonWindowSearchService
@@ -113,9 +115,26 @@ final class FreeDrivingLessonWindowSearchService
                         || $end->format('H:i') !== $interval['end'] || $end <= $start) {
                         continue;
                     }
-                    for ($slot = $start; $slot->addMinutes($duration) <= $end; $slot = $slot->addMinutes($duration)) {
-                        $slotEnd = $slot->addMinutes($duration);
-                        if (! CalendarOrganizationTimezone::isUniqueLocalMinute($slot, $timezone)
+                    // Build candidate boundaries in local wall-clock time. Stepping an instant
+                    // across a DST transition can silently turn a requested 60-minute
+                    // lesson into a shifted 01:00–03:00 interval or leak a slot past
+                    // the configured local end of the instructor's work window.
+                    $wallClockZone = new DateTimeZone('UTC');
+                    $wallStart = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $day->toDateString().' '.$interval['start'], $wallClockZone);
+                    $wallEnd = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $day->toDateString().' '.$interval['end'], $wallClockZone);
+                    if ($wallStart === false || $wallEnd === false) {
+                        continue;
+                    }
+                    for ($wallSlot = $wallStart; $wallSlot->modify('+'.$duration.' minutes') <= $wallEnd; $wallSlot = $wallSlot->modify('+'.$duration.' minutes')) {
+                        $wallSlotEnd = $wallSlot->modify('+'.$duration.' minutes');
+                        $localStart = $wallSlot->format('Y-m-d H:i');
+                        $localEnd = $wallSlotEnd->format('Y-m-d H:i');
+                        $slot = CarbonImmutable::createFromFormat('!Y-m-d H:i', $localStart, $timezone);
+                        $slotEnd = CarbonImmutable::createFromFormat('!Y-m-d H:i', $localEnd, $timezone);
+                        if ($slot === null || $slotEnd === null
+                            || $slot->format('Y-m-d H:i') !== $localStart
+                            || $slotEnd->format('Y-m-d H:i') !== $localEnd
+                            || ! CalendarOrganizationTimezone::isUniqueLocalMinute($slot, $timezone)
                             || ! CalendarOrganizationTimezone::isUniqueLocalMinute($slotEnd, $timezone)) {
                             continue;
                         }
