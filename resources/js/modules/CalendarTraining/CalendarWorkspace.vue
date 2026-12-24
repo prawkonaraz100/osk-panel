@@ -2064,6 +2064,7 @@ function dropLessonAtAvailability(
   const target = {
     date: dateKeyInTimeZone(slotStart, organizationTimezone.value),
     time: formatTime(slot.starts_at),
+    startsAt: slotStart.toISOString(),
     ...(resource.kind === 'instructor' ? { instructorId: resource.id } : { vehicleId: resource.id }),
   }
   if (!buildDateTime(target.date, target.time)) return
