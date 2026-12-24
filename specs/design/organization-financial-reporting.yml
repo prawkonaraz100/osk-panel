@@ -10,10 +10,11 @@ Provide an organization-wide, read-only view of cash movement from two existing 
 
 ## Source-of-truth and date semantics
 
-- Received: non-reversed records from `student_payments`, grouped and filtered by `paid_at` in `Europe/Warsaw`.
+- Received: non-reversed records from `student_payments`, grouped and filtered by `paid_at` in the active organization's validated IANA timezone (`organizations.timezone`).
 - Exclude payments whose parent charge is cancelled. The normal ledger lifecycle already requires active payments to be reversed before charge cancellation; the report also fails closed by excluding cancelled parent charges.
 - Expenses: non-cancelled `organization_expenses`, grouped and filtered by `incurred_on`.
-- Include period boundaries (`from` and `to`) inclusively.
+- Include period boundaries (`from` and `to`) inclusively in the organization's civil calendar.
+- Return the authoritative organization timezone in period metadata; never substitute application or browser timezone.
 - Return monthly zero-filled series and expense category totals.
 - Currency is PLN, matching both currently supported OSK ledgers.
 - Amounts remain integer grosze. No floating-point money arithmetic.
