@@ -14,7 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\Support\FoundationSchema;
 use Tests\TestCase;
@@ -1281,11 +1280,10 @@ final class CalendarInternalWaitlistTest extends TestCase
                 }
             });
             $reportedLockTimeout = false;
-            $this->app->make(\\Illuminate\\Contracts\\Debug\\ExceptionHandler::class)
+            $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
                 ->reportable(function (QueryException $exception) use (&$reportedLockTimeout): void {
                     $reportedLockTimeout = str_contains(strtolower($exception->getMessage()), 'lock timeout');
                 });
-            Log::spy();
             DB::setDefaultConnection($acceptanceConnectionName);
             try {
                 $response = $this->office($fixture['actor']['session_id'])
