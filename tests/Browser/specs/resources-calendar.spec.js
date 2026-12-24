@@ -281,19 +281,17 @@ async function dragLessonToTarget(source, targetDay) {
           y: bounds.top + bounds.height * yFraction,
         }
         const hit = document.elementFromPoint(point.x, point.y)
-        if (hit && element.contains(hit)) return point
+        if (hit && element.contains(hit)) {
+          return { point, containsHit: element.contains(document.elementFromPoint(point.x, point.y)) }
+        }
       }
     }
     return null
   })
   expect(sourceProbe, 'native drag must expose a hit-testable point inside the draggable lesson card').not.toBeNull()
   if (!sourceProbe) throw new Error('Nie znaleziono punktu uchwytu wewnątrz karty jazdy.')
-  const sourcePoint = sourceProbe
-  const sourceContainsHit = await source.evaluate((element, point) => {
-    const hit = document.elementFromPoint(point.x, point.y)
-    return Boolean(hit && element.contains(hit))
-  }, sourcePoint)
-  expect(sourceContainsHit, 'native drag must begin on the draggable lesson card').toBe(true)
+  const sourcePoint = sourceProbe.point
+  expect(sourceProbe.containsHit, 'native drag must begin on the draggable lesson card').toBe(true)
 
   // Select a real hit-tested point inside the requested drop boundary. A
   // fixed heading/center coordinate is not portable across day cells,
@@ -4643,22 +4641,24 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(mutations).toEqual([])
 
-  await dragRange('10:00', '11:30')
+  // The fixture includes a planned lesson at 10:00. Its event card overlays
+  // the empty-slot hit target, so begin and end on genuinely free timeline slots.
+  await dragRange('11:00', '12:30')
   let dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
   await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
-  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
   await expect(dialog.getByLabel('Ilość godzin')).toHaveValue('01:30')
   await expect(dialog.getByTestId('calendar-form-notice')).toContainText('zaznaczonego zakresu')
   expect(mutations).toEqual([])
   await dialog.getByRole('button', { name: 'Anuluj' }).click()
   await expect(dialog).toHaveCount(0)
 
-  await dragRange('11:00', '10:00')
+  await dragRange('12:00', '11:00')
   dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('11:00')
   await expect(dialog.getByLabel('Ilość godzin')).toHaveValue('01:00')
   expect(mutations).toEqual([])
   await dialog.getByRole('button', { name: 'Anuluj' }).click()
