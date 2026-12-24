@@ -1928,7 +1928,13 @@ function openLessonEditor(item: CalendarItem, target: LessonDropTarget | null = 
   if (!isFormalLesson(item) || item.status !== 'planned') return
   selectedLesson.value = null
   editingLesson.value = item
-  lessonDropTarget.value = target
+  lessonDropTarget.value = target ? {
+    date: target.date,
+    time: target.time,
+    startsAt: target.startsAt,
+    instructorId: target.instructorId,
+    vehicleId: target.vehicleId,
+  } : null
 }
 
 function startLessonDrag(event: DragEvent, item: CalendarItem): void {
