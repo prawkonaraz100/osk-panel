@@ -304,6 +304,10 @@ async function dragLessonToTarget(source, targetDay) {
     const safePoint = candidates.find(candidate => {
       const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
       if (!hit || (hit !== element && !element.contains(hit))) return false
+      // The instructor-hours overlay is a sibling surface above the weekly
+      // dispatch day, not a drop target for lesson reassignment. Avoid choosing
+      // a point visually inside that overlay when the intended target is the day.
+      if (hit.closest('.instructor-availability-overlay')) return false
       const interactiveTarget = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
       return !interactiveTarget || interactiveTarget === element
     })
@@ -8180,7 +8184,10 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno pojazdu.*09:00–10:30/)
     await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno pojazdu.*12:00–12:30/)
 
-    const firstSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
+    // The lesson starts on the fixture instructor's lane; the target lane
+    // belongs to the separately-created instructor. Locate the source across
+    // the board, then drop it onto the target instructor's published window.
+    const firstSource = board.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
     await dragLessonToTarget(firstSource, slots.nth(0))
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
