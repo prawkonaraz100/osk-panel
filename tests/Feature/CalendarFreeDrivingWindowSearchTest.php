@@ -92,6 +92,129 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_search_uses_half_open_claim_boundaries_and_returns_adjacent_windows(): void
+    {
+        $fixture = $this->fixture();
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '12:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        app(CalendarDrivingLessonService::class)->create($fixture['actor']['session_id'], [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => '2026-09-11T09:00:00+02:00',
+            'ends_at' => '2026-09-11T10:00:00+02:00',
+            'instructor_id' => $fixture['instructor']['id'],
+        ], (string) Str::uuid7());
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+
+        $response->assertOk()->assertJsonCount(2, 'candidates')
+            ->assertJsonPath('candidates.0.starts_at', '2026-09-11T08:00:00+00:00')
+            ->assertJsonPath('candidates.0.ends_at', '2026-09-11T09:00:00+00:00')
+            ->assertJsonPath('candidates.1.starts_at', '2026-09-11T09:00:00+00:00')
+            ->assertJsonPath('candidates.1.ends_at', '2026-09-11T10:00:00+00:00');
+    }
+
+    public function test_search_suggestions_are_read_only_and_create_rechecks_a_claim_inserted_after_search(): void
+    {
+        $fixture = $this->fixture();
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 5, 'start' => '10:00', 'end' => '12:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        $sessionCount = DB::table('training_sessions')->count();
+        $claimCount = DB::table('calendar_resource_claims')->count();
+        $search = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+        $search->assertOk()->assertJsonCount(2, 'candidates');
+        $this->assertSame($sessionCount, DB::table('training_sessions')->count());
+        $this->assertSame($claimCount, DB::table('calendar_resource_claims')->count());
+
+        $candidate = $search->json('candidates.0');
+        $payload = [
+            'course_enrollment_id' => $fixture['course']['id'],
+            'starts_at' => $candidate['starts_at'],
+            'ends_at' => $candidate['ends_at'],
+            'instructor_id' => $fixture['instructor']['id'],
+        ];
+        $created = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons', $payload, ['Idempotency-Key' => (string) Str::uuid7()]);
+        $created->assertCreated();
+
+        $staleWrite = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->postJson('/api/v1/calendar/driving-lessons', $payload, ['Idempotency-Key' => (string) Str::uuid7()]);
+        $staleWrite->assertStatus(409);
+
+        $after = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-11&to=2026-09-11&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+        $after->assertOk()->assertJsonCount(1, 'candidates');
+    }
+
+    public function test_search_caps_results_and_returns_them_in_stable_start_order(): void
+    {
+        $fixture = $this->fixture();
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [];
+        for ($day = 1; $day <= 7; $day++) {
+            $preferences['instructor_weekly_templates'][$fixture['instructor']['id']][] = [
+                'day' => $day,
+                'start' => '08:00',
+                'end' => '10:00',
+            ];
+        }
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        $response = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-09-01&to=2026-11-29&duration_minutes=30&instructor_id='.$fixture['instructor']['id']);
+
+        $response->assertOk()->assertJsonPath('limit', 100)
+            ->assertJsonPath('truncated', true)
+            ->assertJsonCount(100, 'candidates');
+        $starts = array_column($response->json('candidates'), 'starts_at');
+        $sorted = $starts;
+        sort($sorted);
+        $this->assertSame($sorted, $starts);
+    }
+
+    public function test_search_skips_nonexistent_and_repeated_local_minutes_in_los_angeles(): void
+    {
+        $fixture = $this->fixture();
+        DB::table('organizations')->where('id', $fixture['actor']['organization_id'])
+            ->update(['timezone' => 'America/Los_Angeles']);
+        $preferences = json_decode((string) DB::table('organization_settings')
+            ->where('organization_id', $fixture['actor']['organization_id'])->value('preferences'), true);
+        $preferences['instructor_weekly_templates'][$fixture['instructor']['id']] = [
+            ['day' => 7, 'start' => '01:00', 'end' => '04:00'],
+        ];
+        DB::table('organization_settings')->where('organization_id', $fixture['actor']['organization_id'])
+            ->update(['preferences' => json_encode($preferences, JSON_THROW_ON_ERROR)]);
+
+        $spring = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-03-08&to=2026-03-08&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+        $spring->assertOk()->assertJsonPath('timezone', 'America/Los_Angeles')
+            ->assertJsonCount(1, 'candidates')
+            ->assertJsonPath('candidates.0.starts_at', '2026-03-08T10:00:00+00:00')
+            ->assertJsonPath('candidates.0.ends_at', '2026-03-08T11:00:00+00:00');
+
+        $fall = $this->withSession(['auth_session_id' => $fixture['actor']['session_id']])
+            ->getJson('/api/v1/calendar/free-driving-windows?from=2026-11-01&to=2026-11-01&duration_minutes=60&instructor_id='.$fixture['instructor']['id']);
+        $fall->assertOk()->assertJsonPath('timezone', 'America/Los_Angeles')
+            ->assertJsonCount(1, 'candidates')
+            ->assertJsonPath('candidates.0.starts_at', '2026-11-01T10:00:00+00:00')
+            ->assertJsonPath('candidates.0.ends_at', '2026-11-01T11:00:00+00:00');
+    }
+
     private function fixture(): array
     {
         $actor = FoundationSchema::actor();
