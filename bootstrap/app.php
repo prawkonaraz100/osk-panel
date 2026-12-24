@@ -95,7 +95,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Route middleware may not observe every exception raised by earlier
         // framework middleware. Keep the public API error envelope consistent
         // at the final exception boundary without exposing internal details.
-        $exceptions->render(function (Throwable $exception, Request $request) {
+        $exceptions->render(function (QueryException $exception, Request $request) {
             if (! $request->is('api/*')) {
                 return null;
             }
