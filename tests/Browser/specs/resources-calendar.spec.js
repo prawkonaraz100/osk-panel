@@ -8712,7 +8712,7 @@ test('free driving window suggestion opens a prefilled lesson draft without crea
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results li')).toHaveCount(2)
 
-  const mutations: string[] = []
+  const mutations = []
   page.on('request', request => {
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method())
       && /\/api\/v1\/calendar\/driving-lessons(?:$|\?)/.test(new URL(request.url()).pathname)) {
