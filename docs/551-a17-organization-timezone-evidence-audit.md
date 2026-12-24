@@ -46,6 +46,15 @@ A17 pozostaje **OPEN**. Ten PR naprawia nieprawidłowy odnośnik traceability i 
 
 Niezależny odbiór operatora i dalsza inwentaryzacja raportów/przypomnień pozostają pozycjami do wykonania. Nie zmieniaj statusu A17 na CLOSED na podstawie tego PR. Jeśli odbiór zewnętrzny nie jest dostępny w repozytorium, odnotuj to jako blokadę dowodową i kontynuuj kolejną zatwierdzoną pozycję A29 w osobnym PR.
 
+## Dalszy przegląd raportów i przypomnień — pozycja 605
+
+Audyt kodu na bazie `00eb4e7fb72f1a3fe32c90df6ee0c4c2bea3cd31` wykazał dwa konkretne przypadki stałej strefy `Europe/Warsaw` w funkcjach organizacyjnych:
+
+- raport finansowy grupował i filtrował `student_payments.paid_at` według stałej strefy;
+- harmonogram przypomnień finansowych obliczał `today` i horyzont trzech dni raz dla całej instalacji.
+
+Zakres naprawy i testy między strefami opisuje `docs/605-a17-finance-report-reminder-organization-timezone.md`. Raport CRM już korzystał z `organizations.timezone`; eksport widocznej strony CSV zachowuje znaczniki czasu z projekcji i nie wylicza lokalnych granic dnia; przypomnienie rezerwacji kursanta operuje na przedziale 24 godzin jako elapsed instants. Ta korekta nie zamyka A17: nadal wymagany jest pełny przegląd pozostałych wejść/wyjść dat oraz niezależny, podpisany odbiór operatora OSK.
+
 ## Granice bezpieczeństwa
 
 Brak automatycznej aktywacji funkcji dla OSK, nowych uprawnień, rozszerzenia scope, SMS/e-mail/push, płatnych dostawców, płatności, zmian PKK/PWPW, wdrożeń produkcyjnych i demo. CRM pozostaje **NIE WYDAWAĆ**; A21 pozostaje **BLOCKED_EXTERNAL_EVIDENCE**.
