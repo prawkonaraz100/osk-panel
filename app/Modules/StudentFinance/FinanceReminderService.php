@@ -13,6 +13,7 @@ final class FinanceReminderService
     public function run(): int
     {
         $created = 0;
+        $asOfUtc = CarbonImmutable::now('UTC');
         $organizations = DB::table('organizations')
             ->where('status', 'active')
             ->orderBy('id')
@@ -21,7 +22,6 @@ final class FinanceReminderService
         foreach ($organizations as $organization) {
             $organizationId = (string) $organization->id;
             $timezone = (string) $organization->timezone;
-            $asOfUtc = CarbonImmutable::now('UTC');
             $localNow = $asOfUtc->setTimezone($timezone);
             $today = $localNow->toDateString();
             $until = $localNow->addDays(3)->toDateString();
