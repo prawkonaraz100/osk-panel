@@ -371,7 +371,7 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             'location_ids' => [],
         ], (string) Str::uuid7());
         $otherStudent = app(StudentService::class)->create($fixture['actor']['session_id'], [
-            'first_name' => 'Marek', 'last_name' => 'Inny', 'pesel' => '02070803628', 'no_pesel' => false,
+            'first_name' => 'Marek', 'last_name' => 'Inny', 'pesel' => null, 'no_pesel' => true,
         ], (string) Str::uuid7());
         app(CourseEnrollmentService::class)->create($fixture['actor']['session_id'], $otherStudent['id'], [
             'training_type' => 'basic',
