@@ -172,6 +172,56 @@ final class OrganizationFinancialReportTest extends TestCase
         }
     }
 
+    public function test_report_groups_receipts_in_the_active_organization_timezone(): void
+    {
+        DB::beginTransaction();
+        try {
+            $actor = FoundationSchema::actor();
+            DB::table('organizations')->where('id', $actor['organization_id'])
+                ->update(['timezone' => 'America/Los_Angeles']);
+            foreach ([
+                'students.view', 'students.create', 'student_finance.view',
+                'student_finance.create_charge', 'student_finance.record_payment',
+                'organization_expenses.view',
+            ] as $permission) {
+                FoundationSchema::grant($actor['membership_id'], $permission, ['organization']);
+            }
+
+            $student = app(StudentService::class)->create($actor['session_id'], [
+                'first_name' => 'Lena',
+                'last_name' => 'Timezone',
+                'pesel' => '02070803628',
+                'no_pesel' => false,
+            ], (string) Str::uuid7());
+            $finance = app(StudentFinanceService::class);
+            $charge = $finance->createCharge($actor['session_id'], $student['id'], [
+                'title' => 'Timezone report',
+                'amount' => ['amount_minor' => 10000, 'currency' => 'PLN'],
+            ], (string) Str::uuid7());
+
+            foreach ([
+                ['amount_minor' => 1000, 'paid_at' => '2027-01-01T00:30:00Z'],
+                ['amount_minor' => 2000, 'paid_at' => '2027-01-01T08:30:00Z'],
+            ] as $payment) {
+                $finance->recordPayment($actor['session_id'], $student['id'], [
+                    'charge_id' => $charge['id'],
+                    'amount' => ['amount_minor' => $payment['amount_minor'], 'currency' => 'PLN'],
+                    'paid_at' => $payment['paid_at'],
+                ], (string) Str::uuid7());
+            }
+
+            $report = app(OrganizationFinancialReportService::class)->report(
+                $actor['session_id'], '2027-01-01', '2027-01-31',
+            );
+
+            $this->assertSame('America/Los_Angeles', $report['period']['timezone']);
+            $this->assertSame(2000, $report['received']['amount_minor']);
+            $this->assertSame(2000, $report['monthly'][0]['received_minor']);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
     public function test_report_requires_both_organization_scoped_view_permissions(): void
     {
         DB::beginTransaction();
