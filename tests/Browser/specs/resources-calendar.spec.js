@@ -8297,7 +8297,7 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
     await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
     await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
-    await expect(editor.getByLabel('Pojazd')).toHaveValue('')
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
     const writesBeforeConfirm = []
     const observeWrites = request => {
       if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writesBeforeConfirm.push(request)
@@ -9283,7 +9283,7 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
     await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
     await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
-    await expect(editor.getByLabel('Pojazd')).toHaveValue('')
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
     expect(writesBeforeConfirm).toHaveLength(0)
     const update = responseFor(timezonePage, '/api/v1/training-sessions/' + first.id, 'PATCH')
     await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
@@ -9402,7 +9402,7 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
     await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
     await expect(editor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
-    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue('')
     expect(writes).toHaveLength(0)
     expect(await getJson(timezonePage, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({
       instructor_id: fixture.instructor.id,
