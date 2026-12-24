@@ -234,11 +234,8 @@ async function createLesson(page, fixture, name, time = '10:00', studentId = fix
 async function dragLessonToTarget(source, targetDay) {
   const page = source.page()
 
-  // The weekly board contains distant drag endpoints (the unassigned queue
-  // precedes the resource lanes, while day cells may also be horizontally
-  // scrollable). Give Chromium a viewport large enough to expose both ends
-  // before the native gesture starts. Scrolling after mouse-down can cancel
-  // the browser's active HTML drag session.
+  // Keep both endpoints visible before mouse-down. Scrolling during a native
+  // HTML drag can cancel Chromium's drag session or move the drop surface.
   await page.setViewportSize({ width: 2560, height: 2400 })
   await source.evaluate(element => element.scrollIntoView({
     block: 'center',
@@ -269,55 +266,43 @@ async function dragLessonToTarget(source, targetDay) {
     throw new Error('Źródło i cel przeciągania muszą być jednocześnie widoczne przed rozpoczęciem gestu.')
   }
 
-  // Pick a point that hit-tests back to the draggable element. A button's
-  // geometric center is not necessarily its painted surface when dispatch
-  // cards and their edit affordances overlap at narrow planner widths.
-  const sourcePosition = await source.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8, 0.1, 0.9]
-      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
-        x: bounds.width * xRatio,
-        y: bounds.height * yRatio,
-      })))
-    const isDraggableSurface = candidate => {
-      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      if (!hit || !(hit === element || element.contains(hit))) return false
-      if (element.matches('button, a, input, select, textarea')) return true
-      return !hit.closest('button, a, input, select, textarea')
-    }
-    const safePoint = candidates.find(isDraggableSurface)
-    if (!safePoint) throw new Error('Nie można znaleźć widocznej powierzchni przeciągania wewnątrz karty jazdy.')
-    return safePoint
-  })
+  // Start on actual card text, not an arbitrary blank part of its box. This
+  // preserves the native draggable ancestor while avoiding text-selection
+  // surfaces produced by nested layout and checkbox affordances.
+  const sourceHandle = source.locator('strong, span, small').first()
+  const sourceHandleBounds = await sourceHandle.boundingBox()
+  if (!sourceHandleBounds) throw new Error('Nie można znaleźć widocznego uchwytu tekstowego karty jazdy.')
+  const sourcePoint = {
+    x: sourceHandleBounds.x + sourceHandleBounds.width / 2,
+    y: sourceHandleBounds.y + sourceHandleBounds.height / 2,
+  }
+  const sourceHit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y), sourcePoint)
+  const sourceContainsHit = await source.evaluate((element, hit) => Boolean(hit && element.contains(hit)), sourceHit)
+  expect(sourceContainsHit, 'native drag must begin on the draggable lesson card').toBe(true)
 
-  // Drop events bubble from descendants, but interactive descendants such as
-  // quick-create buttons must never become the pointer-up endpoint. If Chromium
-  // does not accept a native drop on such a control, pointer-up can activate its
-  // click handler and open a creation form instead of rescheduling the lesson.
-  const targetPosition = await targetDay.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    const candidates = [0.2, 0.35, 0.5, 0.65, 0.8]
-      .flatMap(yRatio => [0.2, 0.4, 0.6, 0.8].map(xRatio => ({
-        x: bounds.width * xRatio,
-        y: bounds.height * yRatio,
-      })))
-    const safePoint = candidates.find(candidate => {
-      const hit = document.elementFromPoint(bounds.x + candidate.x, bounds.y + candidate.y)
-      if (!hit || (hit !== element && !element.contains(hit))) return false
-      // The instructor-hours overlay is a sibling surface above the weekly
-      // dispatch day, not a drop target for lesson reassignment. Avoid choosing
-      // a point visually inside that overlay when the intended target is the day.
-      if (hit.closest('.instructor-availability-overlay')) return false
-      const interactiveTarget = hit.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-      return !interactiveTarget || interactiveTarget === element
-    })
-    if (!safePoint) throw new Error('Nie można znaleźć nieinteraktywnej powierzchni upuszczenia wewnątrz pasa zasobu.')
-    return safePoint
-  })
+  // Day headings are stable, non-interactive descendants of the day drop
+  // boundary. Dropping on them bubbles to the existing day handler without
+  // accidentally ending over the quick-create/edit buttons inside the cell.
+  const heading = targetDay.locator('h4').first()
+  const targetSurface = await heading.count() ? heading : targetDay
+  const targetSurfaceBounds = await targetSurface.boundingBox()
+  if (!targetSurfaceBounds) throw new Error('Nie można znaleźć widocznej powierzchni upuszczenia.')
+  const targetPoint = {
+    x: targetSurfaceBounds.x + targetSurfaceBounds.width / 2,
+    y: targetSurfaceBounds.y + targetSurfaceBounds.height / 2,
+  }
+  const targetHit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y), targetPoint)
+  const targetIsInsideBoundary = await targetDay.evaluate((element, hit) => Boolean(hit && (hit === element || element.contains(hit))), targetHit)
+  expect(targetIsInsideBoundary, 'native drop point must remain inside the requested day/availability target').toBe(true)
+  const targetIsInteractive = await page.evaluate(({ x, y }) => {
+    const hit = document.elementFromPoint(x, y)
+    return Boolean(hit?.closest('button, a, input, select, textarea, [role="button"], [role="link"]'))
+  }, targetPoint)
+  expect(targetIsInteractive, 'native drop point must not overlap an interactive child control').toBe(false)
 
-  // Record the browser's native drag lifecycle while keeping the actual
-  // pointer gesture unchanged. This distinguishes a missing native drop from
-  // an application drop-handler regression in Chromium.
+  // Record the real browser lifecycle. A missing dragstart is a source/gesture
+  // failure; a missing drop is a target/gesture failure, not a reason to weaken
+  // the ordered native-event assertion.
   await page.evaluate(() => {
     window.__oskDragLifecycle = []
     window.__oskDragLifecycleListener = event => {
@@ -332,17 +317,20 @@ async function dragLessonToTarget(source, targetDay) {
     }
   })
 
-  // Locator.dragTo does not accept a "steps" option: passing it here silently
-  // left long queue-to-resource gestures as a single endpoint jump. Move the
-  // native pointer in explicit increments so Chromium dispatches the complete
-  // HTML drag lifecycle before the pointer reaches the selected drop surface.
-  await page.mouse.move(sourceBounds.x + sourcePosition.x, sourceBounds.y + sourcePosition.y)
+  await page.mouse.move(sourcePoint.x, sourcePoint.y)
   await page.mouse.down()
   try {
-    await page.mouse.move(targetBounds.x + targetPosition.x, targetBounds.y + targetPosition.y, { steps: 12 })
+    // Cross Chromium's native drag threshold deliberately before traversing
+    // the longer route. This prevents a long initial jump from becoming text
+    // selection when the source card is near another hit-test boundary.
+    await page.mouse.move(sourcePoint.x + 12, sourcePoint.y + 4, { steps: 2 })
+    const dragStarted = await page.evaluate(() => window.__oskDragLifecycle.some(event => event.type === 'dragstart'))
+    expect(dragStarted, 'native Chromium drag must start from the lesson card before traversing to the target').toBe(true)
+    await page.mouse.move(targetPoint.x, targetPoint.y, { steps: 20 })
   } finally {
     await page.mouse.up()
   }
+
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
       document.removeEventListener(type, window.__oskDragLifecycleListener, true)
