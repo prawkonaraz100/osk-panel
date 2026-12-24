@@ -37,3 +37,8 @@ Dziennej dyspozytorni nie dotyczy ta luka: jej kolejka „Wymaga przydziału” 
 - Chromium: jawny zapis drugiej jazdy również używa `If-Match: "v1"` i tworzy wersję v2.
 - Istniejące testy przeciągania między dniami, dziennej dyspozytorni, edycji klawiaturą/dotykiem, konfliktów, tenant isolation i wersjonowania pozostają aktywne.
 - Pełne Implementation CI oraz API Contract Gate muszą przejść na identycznym finalnym SHA przed merge.
+
+## Dowód deterministycznego drag w Chromium
+
+Historycznej przyczyny wcześniejszego braku `dragstart` nie udało się odtworzyć z zachowanego materiału, więc nie przypisujemy jej jako ustalonego faktu. Aktualny test regresyjny używa natywnego Playwright `dragTo` dla elementu HTML `draggable`, wybiera bezpieczne punkty źródła i celu oraz rejestruje zdarzenia przechwytywane na dokumencie. Test wymaga pełnej, uporządkowanej sekwencji `dragstart → dragenter → dragover → drop → dragend`; samo dojście kursora do celu nie wystarcza. Komentarz w helperze wyjaśnia znane ograniczenie poprzedniego surowego ruchu myszy: przekroczenie progu ruchu nie gwarantuje rozpoczęcia natywnej operacji drag na przyciskach draggable. Nie zmieniono timeoutów, nie dodano skipów ani nie osłabiono scenariusza. Końcowy dowód runtime pozostaje wynikiem Chromium E2E na finalnym SHA PR #574.
+

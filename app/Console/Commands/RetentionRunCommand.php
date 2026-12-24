@@ -13,7 +13,7 @@ final class RetentionRunCommand extends Command
         {--policy= : Exact approved retention policy version}
         {--organization= : Optional exact organization UUID scope}
         {--reason= : Nonblank operator reason}
-        {--execute : Perform the privileged deletion; omitted means dry-run}
+        {--execute : Perform the privileged retention action; omitted means dry-run}
         {--confirm= : Exact destructive confirmation token required with --execute}
         {--json : Emit machine-readable result}';
 

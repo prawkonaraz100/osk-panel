@@ -1,5 +1,7 @@
 <?php
 
+use App\Console\Commands\CalendarInternalWaitlistMigrationCommand;
+use App\Console\Commands\CalendarInternalWaitlistMigrationPlanValidateCommand;
 use App\Console\Commands\CalendarWorktimeMigrationCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationCommand;
 use App\Console\Commands\CrmCommunicationTemplatesMigrationPlanValidateCommand;
@@ -21,15 +23,17 @@ use App\Console\Commands\SalesCrmPrivacyMigrationCommand;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Operations\ProductionHealthController;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withCommands([GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class, CrmCommunicationTemplatesMigrationCommand::class, PublicInquiriesMigrationCommand::class, CrmCommunicationTemplatesMigrationPlanValidateCommand::class])
+    ->withCommands([CalendarInternalWaitlistMigrationCommand::class, CalendarInternalWaitlistMigrationPlanValidateCommand::class, GroupTheoryAttendanceMigrationCommand::class, GroupTheoryAttendanceMigrationPlanValidateCommand::class, GoLiveEvidenceCommand::class, OperationalAlertSmokeCommand::class, ProductionOperationsSmokeCommand::class, ProductionPreflightCommand::class, ReconciliationAlertSmokeCommand::class, RetentionRunCommand::class, SalesCrmAccessMigrationCommand::class, SalesCrmLeadsMigrationCommand::class, CalendarWorktimeMigrationCommand::class, SalesCrmPrivacyMigrationCommand::class, LearnerBookingOfficeRequestMigrationCommand::class, LearnerBookingOfficeRequestPlanValidateCommand::class, CrmRecordNotesMigrationCommand::class, CrmCommunicationTemplatesMigrationCommand::class, PublicInquiriesMigrationCommand::class, CrmCommunicationTemplatesMigrationPlanValidateCommand::class])
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
@@ -86,5 +90,24 @@ return Application::configure(basePath: dirname(__DIR__))
                     'request_id' => (string) $request->attributes->get('request_id'),
                 ],
             ], $exception->httpStatus);
+        });
+
+        // Route middleware may not observe every exception raised by earlier
+        // framework middleware. Keep the public API error envelope consistent
+        // at the final exception boundary without exposing internal details.
+        $exceptions->render(function (QueryException $exception, Request $request) {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $requestId = (string) ($request->attributes->get('request_id') ?: Str::uuid7());
+
+            return response()->json([
+                'error' => [
+                    'code' => 'INTERNAL_ERROR',
+                    'message' => 'Unexpected server error.',
+                    'request_id' => $requestId,
+                ],
+            ], 500)->header('X-Request-Id', $requestId);
         });
     })->create();

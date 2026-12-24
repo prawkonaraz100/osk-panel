@@ -21,7 +21,7 @@ return new class extends Migration
             }
         }
 
-        if (Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events')) {
+        if (Schema::hasTable('calendar_waitlist_entries') || Schema::hasTable('calendar_waitlist_events') || Schema::hasTable('calendar_waitlist_settings') || Schema::hasTable('calendar_cancelled_lesson_offers') || Schema::hasTable('calendar_waitlist_consent_evidence')) {
             throw new LogicException('Calendar waitlist target tables must be absent before expand.');
         }
     }

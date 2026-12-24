@@ -4,7 +4,7 @@
   "plan_identity": "f3a5a9b5b3f84d5a9e3f2a4d6c8b1e0f7a9c5d3b2e4f6081a3c5e7d9b0f2a4c6",
   "source": {
     "authority_path": "specs/database/calendar-internal-waitlist-migration-extension.yml",
-    "authority_git_blob": "2189c6a31bb8f233e23003cb4368bf22d7760a46",
+    "authority_git_blob": "842adc5d8d8845c7c288e47d1bc00e760bf3570e",
     "extension_contract_version": 1,
     "phase_contract_version": 1
   },
@@ -35,7 +35,8 @@
       "object_names": [
         "calendar_waitlist_entries",
         "calendar_waitlist_events",
-        "calendar_cancelled_lesson_offers"
+        "calendar_cancelled_lesson_offers",
+        "calendar_waitlist_settings"
       ],
       "requires": [],
       "phases": [

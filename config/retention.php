@@ -12,6 +12,9 @@ return [
         'max_rows_per_execution' => (int) env('RETENTION_EXECUTOR_MAX_ROWS', 1000),
         'allowed_data_classes' => [
             'idempotency_records',
+            'calendar_waitlist_contact',
+            'calendar_waitlist_consent_evidence',
+            'calendar_waitlist_audit_evidence',
         ],
     ],
 
@@ -114,6 +117,32 @@ return [
             'anchor' => 'completed_at',
             'disposition' => 'purge_after_expiry_and_only_safe_response_snapshot',
             'legal_hold' => false,
+        ],
+
+        'calendar_waitlist_contact' => [
+            'controller_scope' => 'tenant_osk_controller',
+            'basis_kind' => 'purpose_based_product_policy',
+            'clock' => ['kind' => 'days_after_anchor', 'value' => 30],
+            'anchor' => 'waitlist_entry_closed_at_after_all_linked_student_relationships_end',
+            'disposition' => 'anonymize_student_reference_free_text_note_and_cancelled_offer_contact_snapshots_without_deleting_waitlist_or_audit_history',
+            'legal_hold' => true,
+        ],
+        'calendar_waitlist_consent_evidence' => [
+            'controller_scope' => 'tenant_osk_controller',
+            'basis_kind' => 'purpose_based_consent_and_security_evidence_policy',
+            'clock' => ['kind' => 'months_after_anchor', 'value' => 36],
+            'anchor' => 'event_at',
+            'disposition' => 'anonymize_evidence_reference_text_version_and_captured_actor_while_preserving_minimal_redaction_metadata',
+            'legal_hold' => true,
+        ],
+
+        'calendar_waitlist_audit_evidence' => [
+            'controller_scope' => 'tenant_osk_controller',
+            'basis_kind' => 'purpose_based_audit_evidence_policy',
+            'clock' => ['kind' => 'months_after_anchor', 'value' => 36],
+            'anchor' => 'occurred_at',
+            'disposition' => 'redact_actor_and_event_snapshots_without_deleting_audit_event',
+            'legal_hold' => true,
         ],
         'outbox_published' => [
             'controller_scope' => 'technical_processor',

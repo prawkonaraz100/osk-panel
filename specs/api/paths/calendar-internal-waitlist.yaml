@@ -29,7 +29,7 @@ paths:
       operationId: calendarWaitlistCreate
       x-requirement-id: calendar.waitlist.create
       x-permission: calendar.manage.organization
-      description: Create one tenant-scoped waiting entry. Requires students.view. An active duplicate for the same student is rejected.
+      description: Create one tenant-scoped waiting entry only after the candidate has explicitly consented. Consent evidence type, immutable evidence reference, consent text version and consent timestamp are mandatory; missing consent evidence creates no entry. Requires students.view.
       requestBody:
         required: true
         content:
@@ -37,9 +37,16 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [student_id]
+              required: [student_id, consent_given, consent_evidence_type, consent_evidence_reference, consent_text_version, consented_at]
               properties:
-                student_id: { type: string, format: uuid }
+                student_id: { type: string, format: uuid, nullable: true }
+                consent_given: { type: boolean, const: true }
+                consent_evidence_type: { type: string, enum: [signed_form, paper_form, recorded_verbal, other] }
+                consent_evidence_reference: { type: string, minLength: 3, maxLength: 255 }
+                consent_text_version: { type: string, minLength: 1, maxLength: 64 }
+                consented_at: { type: string, format: date-time }
+                preferred_instructor_id: { type: string, format: uuid, nullable: true }
+                preferred_vehicle_id: { type: string, format: uuid, nullable: true }
                 preferred_from: { type: string, format: date-time, nullable: true }
                 preferred_until: { type: string, format: date-time, nullable: true }
                 note: { type: string, maxLength: 1000, nullable: true }
@@ -49,6 +56,84 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/settings:
+    get:
+      tags: [Calendar]
+      operationId: calendarWaitlistSettingsRead
+      x-requirement-id: calendar.waitlist.settings.read
+      x-permission: calendar.manage.organization
+      description: Read the organization's waitlist offer TTL; the default is 120 minutes.
+      responses:
+        '200':
+          description: Waitlist settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [offer_ttl_minutes]
+                properties:
+                  offer_ttl_minutes: { type: integer, minimum: 15, maximum: 1440 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    put:
+      tags: [Calendar]
+      operationId: calendarWaitlistSettingsUpdate
+      x-requirement-id: calendar.waitlist.settings.update
+      x-permission: calendar.manage.organization
+      description: Set the organization's manual offer TTL in the bounded range of 15 to 1440 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [offer_ttl_minutes]
+              properties:
+                offer_ttl_minutes: { type: integer, minimum: 15, maximum: 1440 }
+      responses:
+        '200':
+          description: Updated waitlist settings
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [offer_ttl_minutes]
+                properties:
+                  offer_ttl_minutes: { type: integer, minimum: 15, maximum: 1440 }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/priority:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistReprioritize
+      x-requirement-id: calendar.waitlist.priority.update
+      x-permission: calendar.manage.organization
+      description: Manually move a waiting entry within the active FIFO queue. Requires an explicit reason; actor, before/after position and reason are retained in the append-only waitlist event history. This does not auto-promote or auto-offer any entry.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [position, reason]
+              properties:
+                position: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Audited priority change
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, position, changed]
+                properties:
+                  id: { type: string, format: uuid }
+                  position: { type: integer, minimum: 1 }
+                  changed: { type: boolean }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/waitlist/{entryId}:
     put:
@@ -68,7 +153,7 @@ paths:
               additionalProperties: false
               minProperties: 1
               properties:
-                student_id: { type: string, format: uuid }
+                student_id: { type: string, format: uuid, nullable: true }
                 preferred_from: { type: string, format: date-time, nullable: true }
                 preferred_until: { type: string, format: date-time, nullable: true }
                 note: { type: string, maxLength: 1000, nullable: true }
@@ -139,7 +224,7 @@ paths:
       operationId: calendarWaitlistCancelledLessonOfferCreate
       x-requirement-id: calendar.waitlist.cancelled_lesson_offer.create
       x-permission: calendar.manage.organization
-      description: Persist a 30-minute FIFO offer for a candidate and a cancelled practical training session. The source session version and resource/time snapshot are stored. No reservation is made until explicit office acceptance.
+      description: Persist a manually created FIFO offer with the organization's configured TTL (default 120 minutes) for a candidate and a cancelled practical training session. The source session version and resource/time snapshot are stored. No reservation is made until explicit office acceptance.
       parameters:
         - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -257,6 +342,22 @@ paths:
                     properties:
                       limit: { type: integer, const: 100 }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/reject:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistReject
+      x-requirement-id: calendar.waitlist.reject
+      x-permission: calendar.manage.organization
+      description: Explicitly reject a manually offered waitlist slot. The entry and offer transition are audited and the entry is closed.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Rejected waitlist entry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitlistEntry' }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
   /calendar/waitlist/{entryId}/offer:
     post:
       tags: [Calendar]
@@ -340,6 +441,56 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/WaitlistEntry' }
         default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+  /calendar/waitlist/{entryId}/retention-hold:
+    post:
+      tags: [Calendar]
+      operationId: calendarWaitlistPlaceRetentionHold
+      x-requirement-id: calendar.waitlist.retention_hold.place
+      x-permission: calendar.manage.organization
+      description: Requires students.view. Place an explicit, reasoned legal hold on a waitlist entry; the actor and reason are written to append-only waitlist audit history.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Legal hold placed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, legal_hold]
+                properties:
+                  entry_id: { type: string, format: uuid }
+                  legal_hold: { type: boolean, const: true }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
+    delete:
+      tags: [Calendar]
+      operationId: calendarWaitlistReleaseRetentionHold
+      x-requirement-id: calendar.waitlist.retention_hold.release
+      x-permission: calendar.manage.organization
+      description: Requires students.view. Release an existing legal hold; the actor and release are written to append-only waitlist audit history.
+      parameters:
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Legal hold released
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, legal_hold]
+                properties:
+                  entry_id: { type: string, format: uuid }
+                  legal_hold: { type: boolean, const: false }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }
 
 components:
   schemas:
@@ -352,10 +503,19 @@ components:
         student_id: { type: string, format: uuid }
         preferred_from: { type: string, format: date-time, nullable: true }
         preferred_until: { type: string, format: date-time, nullable: true }
-        status: { type: string, enum: [waiting, offered, fulfilled, cancelled] }
+        preferred_instructor_id: { type: string, format: uuid, nullable: true }
+        preferred_vehicle_id: { type: string, format: uuid, nullable: true }
+        offer_expires_at: { type: string, format: date-time, nullable: true }
+        consent_evidence_type: { type: string, enum: [signed_form, paper_form, recorded_verbal, other, redacted] }
+        consent_evidence_reference: { type: string, nullable: true }
+        consent_text_version: { type: string, nullable: true }
+        consented_at: { type: string, format: date-time }
+        status: { type: string, enum: [waiting, offered, accepted, rejected, expired, fulfilled, cancelled] }
         position: { type: integer, minimum: 1 }
         note: { type: string, maxLength: 1000, nullable: true }
         assigned_slot_id: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         closed_at: { type: string, format: date-time, nullable: true }
+        contact_anonymized_at: { type: string, format: date-time, nullable: true }
+        retention_legal_hold: { type: boolean }

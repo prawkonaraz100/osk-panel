@@ -21,24 +21,85 @@ execution_control:
 nodes:
   - node_id: S5CAL-WAITLIST
     object_type: tables
-    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers]
+    object_names: [calendar_waitlist_entries, calendar_waitlist_events, calendar_cancelled_lesson_offers, calendar_waitlist_settings, calendar_waitlist_consent_evidence]
     phases: [preflight, expand, validate]
 
 entry_contract:
   tenant_key: organization_id
   ordering: [position, created_at, id]
-  statuses: [waiting, offered, fulfilled, cancelled]\n  cancelled_lesson_offer_statuses: [offered, accepted, rejected, expired]\n  cancelled_lesson_offer_expiry_minutes: 30\n  cancelled_lesson_offer_source: training_sessions
+  statuses: [waiting, offered, accepted, rejected, expired, fulfilled, cancelled]\n  cancelled_lesson_offer_statuses: [offered, accepted, rejected, expired]\n  manual_offer_ttl_default_minutes: 120
+  manual_offer_ttl_bounds_minutes: [15, 1440]
+  cancelled_lesson_offer_expiry_uses_organization_ttl: true\n  cancelled_lesson_offer_source: training_sessions
   active_student_unique: one_waiting_or_offered_per_student_and_organization
   slot_assignment: office_proposal_only_until_explicit_booking_confirmation
   physical_delete: forbidden
-  audit: append_only_events
+  audit: append_only_except_privileged_one_way_36_month_redaction
   notifications: internal_panel_only
   paid_providers: forbidden
+  consent: mandatory_before_entry_with_immutable_evidence_and_one_way_36_month_redaction
+  preferences: [instructor, vehicle]
+  expired_manual_offer: return_to_waiting_without_position_change
 
 event_contract:
-  fields: [id, organization_id, waitlist_entry_id, actor_membership_id, event_type, before_state, after_state, request_id, occurred_at]
-  update_delete: forbidden
+  fields: [id, organization_id, waitlist_entry_id, actor_kind, actor_membership_id, actor_system_key, event_type, before_state, after_state, request_id, occurred_at, redacted_at]
+  update: only_privileged_one_way_redaction_after_36_months
+  delete: forbidden
   foreign_key_delete: restrict
+
+actor_contract:
+  organization_membership_actor:
+    requires_tenant_membership: true
+    system_key: null
+  system_actor:
+    allowed_keys: [calendar_waitlist_expiry, calendar_waitlist_retention]
+    membership_id: null
+    attribution_to_human_membership: forbidden
+  cancelled_lesson_offer_response:
+    system_expiry_actor_key: calendar_waitlist_expiry
+    human_response_requires_membership: true
+
+background_expiry:
+  command: calendar:waitlist:expire
+  schedule: every_minute
+  without_overlapping_minutes: 10
+  idempotent: true
+  ordinary_offer_expiry: return_to_original_fifo_position
+  cancelled_lesson_offer_expiry: retain_waitlist_entry_in_waiting_state
+  transaction_row_locking: required
+  audit_actor: explicit_system_actor
+
+waitlist_retention:
+  contact_class:
+    retention_class: calendar_waitlist_contact
+    clock: 30_days_after_closed_at_and_no_active_student_course_enrollment
+    terminal_statuses: [accepted, rejected, fulfilled, cancelled, expired]
+    active_student_relationship_blocks_anonymization: true
+    anonymize_fields: [calendar_waitlist_entries.student_id, calendar_waitlist_entries.note, calendar_cancelled_lesson_offers.student_id, calendar_cancelled_lesson_offers.course_enrollment_id]
+    preserve_entry_and_audit_history: true
+  audit_evidence_class:
+    retention_class: calendar_waitlist_audit_evidence
+    clock: 36_months_after_occurred_at
+    redaction_fields: [actor_membership_id, actor_system_key, before_state, after_state]
+    physical_delete: forbidden
+    parent_legal_hold_blocks_redaction: true
+  consent_evidence_class:
+    retention_class: calendar_waitlist_consent_evidence
+    table: calendar_waitlist_consent_evidence
+    clock: 36_months_after_event_at
+    contact_retention_is_independent: true
+    redaction_fields: [evidence_reference, text_version, captured_by_membership_id]
+    one_way_redaction_guard: required
+    preserve_redaction_timestamp: true
+  legal_hold:
+    explicit_reason_required: true
+    tenant_membership_actor_required: true
+    place_and_release_audited: true
+    blocks_contact_consent_and_audit_redaction: true
+  execution:
+    privileged_retention_executor_only: true
+    enabled_by_default: false
+    automatic_schedule: none
+    bounded_batch_and_transaction_locking: required
 
 non_scope:
   public_routes: false

@@ -1,7 +1,7 @@
 meta:
   id: privileged_retention_executor_v1
   gate: PROD-RETENTION-EXECUTOR-001
-  status: PASS
+  status: WAITLIST_CONTACT_CONSENT_AND_AUDIT_RETENTION_IMPLEMENTED
   policy_version: 2026-09-12-v1
   follows: PROD-READINESS-RUNTIME-001
 
@@ -31,6 +31,42 @@ allowed_data_classes:
     organization_scope_optional: true
     legal_hold_aware: false
     delete_business_authority: false
+  calendar_waitlist_contact:
+    executable: true
+    table: calendar_waitlist_entries
+    eligibility:
+      terminal_statuses: [accepted, rejected, fulfilled, cancelled, expired]
+      anchor: greatest_of_closed_at_and_last_linked_course_relationship_end
+      age_from_policy: 30_days
+      all_linked_student_course_enrollments_terminal: true
+      student_id_must_be_present: true
+    related_table: calendar_cancelled_lesson_offers
+    related_fields: [student_id, course_enrollment_id]
+    disposition: anonymize_student_id_and_free_text_note_and_cancelled_offer_contact_snapshots
+    legal_hold_aware: true
+    preserve_entry_and_audit_history: true
+  calendar_waitlist_consent_evidence:
+    executable: true
+    table: calendar_waitlist_consent_evidence
+    eligibility:
+      anchor: event_at
+      age_from_policy: 36_months
+      parent_entry_legal_hold: false
+      redacted_at_must_be_null: true
+    disposition: redact_reference_text_version_and_captured_actor
+    legal_hold_aware: true
+    preserve_minimal_redaction_metadata: true
+  calendar_waitlist_audit_evidence:
+    executable: true
+    table: calendar_waitlist_events
+    eligibility:
+      anchor: occurred_at
+      age_from_policy: 36_months
+      parent_entry_legal_hold: false
+      redacted_at_must_be_null: true
+    disposition: redact_actor_and_event_snapshots_without_deleting_event
+    legal_hold_aware: true
+    preserve_event_identity_and_timestamp: true
 
 explicitly_not_executable:
   - formal_training_register
@@ -64,6 +100,16 @@ safety:
   failed_transaction_partial_delete: forbidden
 
 evidence:
+  waitlist_audit_table: calendar_waitlist_events
+  waitlist_audit_actor: calendar_waitlist_retention
+  audit_history_redaction_after_months: 36
+  audit_history_physical_delete: forbidden
+  audit_evidence_redaction_is_one_way: true
+  audit_evidence_redaction_requires_privileged_executor: true
+  legal_hold_changes_audited: true
+  contact_and_consent_evidence_are_separate_tables: true
+  contact_retention_does_not_remove_consent_evidence: true
+  consent_evidence_retention_does_not_restore_contact_identifiers: true
   table: data_retention_execution_runs
   write_shape: final_append_only_row
   update_existing_evidence: forbidden
@@ -121,5 +167,6 @@ future_gates:
     trigger_bypass: forbidden
     requires_separate_reviewed_privileged_DB_procedure_or_equivalent: true
   legal_hold_aware_business_classes:
-    status: NOT_AUTHORIZED
-    requires_explicit_hold_model_and_domain_specific_minimization: true
+    status: PARTIALLY_AUTHORIZED_WAITLIST_ONLY
+    authorized_classes: [calendar_waitlist_contact, calendar_waitlist_consent_evidence, calendar_waitlist_audit_evidence]
+    all_other_business_classes_require_separate_hold_model_and_domain_specific_minimization: true

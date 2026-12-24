@@ -342,8 +342,13 @@ async function dragLessonToTarget(source, targetDay) {
     return window.__oskDragLifecycle
   })
   console.log('OSK_NATIVE_DRAG_LIFECYCLE=' + JSON.stringify(lifecycle))
-  expect(lifecycle.map(event => event.type)).toContain('dragstart')
-  expect(lifecycle.map(event => event.type)).toContain('drop')
+  const eventTypes = lifecycle.map(event => event.type)
+  let previousIndex = -1
+  for (const requiredType of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+    const currentIndex = eventTypes.findIndex((type, index) => index > previousIndex && type === requiredType)
+    expect(currentIndex, 'native Chromium drag lifecycle must include ordered '+requiredType).toBeGreaterThan(previousIndex)
+    previousIndex = currentIndex
+  }
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
@@ -3256,6 +3261,8 @@ test.describe('A17 waitlist preferences use unambiguous OSK wall time', () => {
     const panel = page.getByTestId('calendar-waitlist')
     await expect(panel).toBeVisible()
     await panel.getByLabel('Kursant').selectOption(fixture.studentId)
+    await panel.getByLabel('Kandydat wyraził zgodę na wpisanie do kolejki').check()
+    await panel.getByLabel('Identyfikator dowodu zgody').fill('A17-DST-CONSENT')
 
     let waitlistPosts = 0
     page.on('request', request => {
@@ -3375,6 +3382,10 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   await panel.getByLabel('Kursant').selectOption(fixture.studentId)
   await panel.getByLabel('Preferowany termin od').fill('2027-01-16T09:00')
   await panel.getByLabel('Preferowany termin do').fill('2027-01-16T12:00')
+  await panel.getByLabel('Preferowany instruktor — UUID (opcjonalnie)').fill(fixture.instructor.id)
+  await panel.getByLabel('Preferowany pojazd — UUID (opcjonalnie)').fill(fixture.vehicle.id)
+  await panel.getByLabel('Kandydat wyraził zgodę na wpisanie do kolejki').check()
+  await panel.getByLabel('Identyfikator dowodu zgody').fill('browser-consent-proof-001')
   const create = responseFor(page, '/api/v1/calendar/waitlist', 'POST')
   await panel.getByRole('button', { name: 'Dodaj do kolejki' }).click()
   expect((await create).status()).toBe(201)
@@ -3394,6 +3405,10 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   await panel.getByRole('button', { name: 'Przedstaw propozycję' }).click()
   expect((await offer).status()).toBe(200)
   await expect(entry).toContainText('Propozycja')
+  const waitlistSettings = await getJson(page, '/api/v1/calendar/waitlist/settings')
+  expect(waitlistSettings.offer_ttl_minutes).toBe(120)
+  const offerState = await getJson(page, '/api/v1/calendar/waitlist')
+  expect(offerState.data.find(item => item.id === waitlistEntry.id).offer_expires_at).toBeTruthy()
 
   const availableBefore = await getJson(page, root)
   expect(availableBefore.some(item => item.id === slot.id && item.status === 'available')).toBeTruthy()
@@ -3402,7 +3417,7 @@ test('office waitlist proposes a free slot and books only after explicit accepta
   const accept = responseFor(page, '/api/v1/calendar/waitlist/' + waitlistEntry.id + '/accept', 'POST')
   await entry.getByRole('button', { name: 'Akceptuj i zarezerwuj' }).click()
   expect((await accept).status()).toBe(201)
-  await expect(panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })).toContainText('Zrealizowano')
+  await expect(panel.locator('.waitlist-entry').filter({ hasText: 'Maria Kalendarzowa' })).toContainText('Zaakceptowano')
 
   const slotsAfter = await getJson(page, root)
   expect(slotsAfter).toEqual(expect.arrayContaining([
@@ -7859,6 +7874,11 @@ test('cancelled future lesson offers FIFO waitlist candidates and opens the exis
   })
   const entry = await dashboardMutation(page, '/api/v1/calendar/waitlist', {
     student_id: fixture.studentId,
+    consent_given: true,
+    consent_evidence_type: 'signed_form',
+    consent_evidence_reference: 'BROWSER-CANCELLED-WAITLIST-CONSENT',
+    consent_text_version: 'waitlist-v1',
+    consented_at: new Date().toISOString(),
     preferred_from: targetDay + 'T09:00:00+01:00',
     preferred_until: targetDay + 'T12:00:00+01:00',
   })
