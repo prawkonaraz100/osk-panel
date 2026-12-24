@@ -794,6 +794,7 @@ test.describe('sales CRM default-deny and enquiry lifecycle', () => {
     await expect(page.getByRole('region', { name: 'Raport sprzedaży' })).toContainText(categoryC.label + ': 1')
     const sourceDrilldown = page.getByTestId('sales-report-drilldown-source-web')
     await expect(sourceDrilldown).toBeVisible()
+    await expect(sourceDrilldown).toBeEnabled()
     const sourceLeads = responseFor(page, '/api/v1/sales/leads')
     await sourceDrilldown.click()
     const sourceResponse = await sourceLeads

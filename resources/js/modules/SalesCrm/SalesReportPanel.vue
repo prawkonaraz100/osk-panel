@@ -25,7 +25,7 @@ type Report = {
   }
   next_actions: { unplanned_leads: number; overdue_leads: number; upcoming_leads: number; overdue_tasks: number }
 }
-const props = defineProps<{ labels: Record<string, string> }>()
+const props = defineProps<{ labels: Record<string, string>; busy: boolean }>()
 const emit = defineEmits<{
   drilldown: [filter: {
     key: 'status' | 'source_code' | 'preferred_contact_channel' | 'requested_category_id' | 'assigned_membership_id'
@@ -148,6 +148,7 @@ onMounted(refresh)
               <button
                 type="button"
                 class="report-drilldown"
+                :disabled="props.busy || loading"
                 :data-testid="'sales-report-drilldown-status-' + row.status"
                 @click="emit('drilldown', { key: 'status', value: row.status })"
               >
@@ -173,6 +174,7 @@ onMounted(refresh)
                 v-if="row.source_code"
                 type="button"
                 class="report-drilldown"
+                :disabled="props.busy || loading"
                 :data-testid="'sales-report-drilldown-source-' + row.source_code"
                 @click="emit('drilldown', { key: 'source_code', value: row.source_code })"
               >
@@ -199,6 +201,7 @@ onMounted(refresh)
                 v-if="row.preferred_contact_channel"
                 type="button"
                 class="report-drilldown"
+                :disabled="props.busy || loading"
                 :data-testid="'sales-report-drilldown-channel-' + row.preferred_contact_channel"
                 @click="emit('drilldown', { key: 'preferred_contact_channel', value: row.preferred_contact_channel })"
               >
@@ -225,6 +228,7 @@ onMounted(refresh)
                 v-if="row.requested_category_id"
                 type="button"
                 class="report-drilldown"
+                :disabled="props.busy || loading"
                 :data-testid="'sales-report-drilldown-category-' + row.requested_category_id"
                 @click="emit('drilldown', { key: 'requested_category_id', value: row.requested_category_id })"
               >
@@ -251,6 +255,7 @@ onMounted(refresh)
                 v-if="row.assigned_membership_id"
                 type="button"
                 class="report-drilldown"
+                :disabled="props.busy || loading"
                 :data-testid="'sales-report-drilldown-assignee-' + row.assigned_membership_id"
                 @click="emit('drilldown', { key: 'assigned_membership_id', value: row.assigned_membership_id })"
               >
