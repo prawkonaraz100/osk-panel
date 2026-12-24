@@ -5298,6 +5298,22 @@ test('weekly dispatch unassigned queue filters missing instructor and vehicle wi
 test('weekly dispatch unassigned queue drag assigns available resources through explicit versioned saves', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-drag-assignment')
+  const settings = await getJson(page, '/api/v1/organization/settings')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'If-Match': '"v' + settings.version + '"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { timezone: 'Europe/Warsaw' },
+  })
+  expect(timezoneUpdate.status()).toBe(200)
+  expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
+  const calendarContext = await getJson(page, '/api/v1/calendar/context')
+  expect(calendarContext.timezone).toBe('Europe/Warsaw')
+  await page.reload()
   const secondInstructor = await createInstructor(page, fixture.location, 'weekly-dispatch-unassigned-target')
   const missingVehicleForInstructorLane = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
@@ -8976,7 +8992,7 @@ test('free driving window suggestion opens a prefilled lesson draft without crea
   await panel.getByTestId('free-window-location').selectOption(fixture.location.id)
   await panel.getByTestId('free-window-student').selectOption(fixture.studentId)
   await panel.getByTestId('free-window-search-submit').click()
-  await expect(panel.locator('.free-window-results li')).toHaveCount(2)
+  await expect(panel.locator('.free-window-results > ol > li')).toHaveCount(2)
 
   const mutations = []
   page.on('request', request => {
@@ -9012,6 +9028,17 @@ test('free driving window search projects instructor template, excludes current 
     data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
   })
   expect(template.status()).toBe(200)
+  const published = await page.request.post('/api/v1/availability-slots', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+    data: {
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+      starts_at: '2026-09-15T09:00:00+00:00',
+      ends_at: '2026-09-15T10:00:00+00:00',
+    },
+  })
+  expect(published.status()).toBe(201)
   const query = '/api/v1/calendar/free-driving-windows?from=2026-09-15&to=2026-09-15&duration_minutes=60&instructor_id=' + fixture.instructor.id + '&vehicle_id=' + fixture.vehicle.id + '&location_id=' + fixture.location.id + '&student_id=' + fixture.studentId
   await page.getByTestId('open-free-window-search').click()
   const panel = page.getByTestId('free-window-search-panel')
@@ -9023,12 +9050,14 @@ test('free driving window search projects instructor template, excludes current 
   await panel.getByTestId('free-window-location').selectOption(fixture.location.id)
   await panel.getByTestId('free-window-student').selectOption(fixture.studentId)
   await panel.getByTestId('free-window-search-submit').click()
-  await expect(panel.locator('.free-window-results li')).toHaveCount(2)
+  await expect(panel.locator('.free-window-results > ol > li')).toHaveCount(2)
   const before = await page.request.get(query)
   expect(before.status()).toBe(200)
   const beforeData = await before.json()
   expect(beforeData).toMatchObject({ timezone: 'Europe/Warsaw', read_only: true, truncated: false })
   expect(beforeData.candidates).toHaveLength(2)
+  expect(beforeData.candidates[0].published_window).toBe(false)
+  expect(beforeData.candidates[1].published_window).toBe(true)
   expect(beforeData.candidates[0]).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id, duration_minutes: 60, kind: 'suggested_free_window' })
 
   const created = await page.request.post('/api/v1/calendar/driving-lessons', {
@@ -9048,11 +9077,15 @@ test('free driving window search projects instructor template, excludes current 
   expect(after.status()).toBe(200)
   const afterData = await after.json()
   expect(afterData.candidates).toHaveLength(1)
+  expect(afterData.blocked_windows).toHaveLength(1)
+  expect(afterData.blocked_windows[0].reasons).toContain('instructor_busy')
   expect(afterData.candidates[0].starts_at).toBe('2026-09-15T09:00:00+00:00')
   expect(afterData.candidates[0].ends_at).toBe('2026-09-15T10:00:00+00:00')
+  expect(afterData.candidates[0].published_window).toBe(true)
   expect(afterData.read_only).toBe(true)
   await panel.getByTestId('free-window-search-submit').click()
-  await expect(panel.locator('.free-window-results li')).toHaveCount(1)
+  await expect(panel.locator('.free-window-results > ol > li')).toHaveCount(1)
+  await expect(panel.getByTestId('free-window-blocked')).toContainText('Instruktor ma już zaplanowaną jazdę')
   await expect(panel).toContainText('przed zapisem system ponownie sprawdzi dostępność')
 })
 
@@ -9075,7 +9108,7 @@ test('free driving window search presents bounded results and a clear empty stat
   await panel.getByTestId('free-window-instructor').selectOption(fixture.instructor.id)
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 100 (lista ograniczona do 100)')
-  await expect(panel.locator('.free-window-results li')).toHaveCount(100)
+  await expect(panel.locator('.free-window-results > ol > li')).toHaveCount(100)
 
   const emptyTemplate = await page.request.put('/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', {
     headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
@@ -9086,8 +9119,8 @@ test('free driving window search presents bounded results and a clear empty stat
   await panel.getByTestId('free-window-to').fill('2026-09-15')
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 0')
-  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono wolnych okien dla podanych filtrów.')
-  await expect(panel.locator('.free-window-results li')).toHaveCount(0)
+  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono okien w grafiku dla podanych filtrów.')
+  await expect(panel.locator('.free-window-results > ol > li')).toHaveCount(0)
 })
 
 test('weekly dispatch drops a planned lesson onto a concrete instructor availability window without saving until confirmed', async ({ page }) => {
@@ -9275,3 +9308,47 @@ test('weekly dispatch exposes instructor availability loading and retry states',
   }
 })
 
+
+
+test('free driving window diagnostics expose an explicit retry and a distinct empty state', async ({ page }) => {
+  await calendarFixture(page, 'free-window-diagnostics-retry')
+  let attempts = 0
+  await page.route('**/api/v1/calendar/free-driving-windows?*', async route => {
+    attempts += 1
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Temporary availability preflight failure' }),
+      })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        timezone: 'Europe/Warsaw',
+        range: { from: '2026-09-15', to: '2026-09-15' },
+        duration_minutes: 60,
+        candidates: [],
+        blocked_windows: [],
+        blocked_truncated: false,
+        truncated: false,
+        limit: 100,
+        read_only: true,
+      }),
+    })
+  })
+
+  await page.getByTestId('open-free-window-search').click()
+  const panel = page.getByTestId('free-window-search-panel')
+  await panel.getByTestId('free-window-from').fill('2026-09-15')
+  await panel.getByTestId('free-window-to').fill('2026-09-15')
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.getByTestId('free-window-retry')).toBeVisible()
+  await panel.getByTestId('free-window-retry').click()
+  await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 0')
+  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono okien w grafiku')
+  expect(attempts).toBe(2)
+  await page.unroute('**/api/v1/calendar/free-driving-windows?*')
+})

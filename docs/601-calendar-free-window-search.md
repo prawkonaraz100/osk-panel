@@ -44,3 +44,13 @@ The acceptance suite includes DST boundary coverage in America/Los_Angeles, assi
 ## Odbiór zakresów i konfliktów
 
 Weryfikacja PostgreSQL rozdziela konflikty instruktora, pojazdu, lokalizacji i kursanta, tak aby konflikt instruktora nie maskował zajętości pozostałych zasobów. Osobny przypadek potwierdza wykluczanie nieobecności instruktora bez tworzenia `training_sessions` ani `calendar_resource_claims`. Testy uprawnień obejmują `calendar.view:own`, `calendar.view:assigned_students` i `calendar.view:assigned_locations`; filtry dla nieprzypisanych i obcych tenantowo identyfikatorów kończą się not-found. Są to wyłącznie testy syntetyczne; endpoint pozostaje projekcją tylko do odczytu.
+
+
+## Diagnostyczny preflight zajętości
+
+Wynik wyszukiwarki obejmuje także ograniczoną projekcję terminów zajętych/niedostępnych (blocked_windows). Dla każdego okna serwer zwraca kody przyczyn: zajęty instruktor, pojazd, lokalizacja, kursant lub nieobecność instruktora. To diagnostyka oparta o tenant-scoped claims i konfigurację nieobecności, a nie rezerwacja ani gwarancja dostępności. UI rozdziela propozycje wolne od zajętych i pokazuje przyczyny. Błąd pobrania ma jawny przycisk „Ponów”; stan pusty rozróżnia brak okien od listy samych terminów zajętych.
+
+Nie zmienia się zapis jazdy: istniejący command nadal ponownie sprawdza konflikty w transakcji i pozostaje źródłem prawdy. Nie dodano uprawnień, automatycznego przypisywania ani nowych tabel.
+
+
+Wynik diagnostyczny odróżnia także okno wynikające wyłącznie z tygodniowego szablonu od przedziału w całości pokrytego aktywnym, opublikowanym AvailabilitySlot. Flaga published_window jest tylko informacją o publikacji; nie zmienia statusu rezerwacji ani nie omija ponownej walidacji przy zapisie.

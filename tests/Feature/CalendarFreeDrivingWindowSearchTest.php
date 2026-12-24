@@ -39,6 +39,23 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             'instructor_id' => $fixture['instructor']['id'],
         ], (string) Str::uuid7());
 
+        DB::table('availability_slots')->insert([
+            'id' => (string) Str::uuid7(),
+            'organization_id' => $fixture['actor']['organization_id'],
+            'instructor_id' => $fixture['instructor']['id'],
+            'vehicle_id' => null,
+            'location_id' => null,
+            'starts_at' => '2026-09-11T09:00:00+00:00',
+            'ends_at' => '2026-09-11T10:00:00+00:00',
+            'status' => 'available',
+            'booked_student_id' => null,
+            'booked_at' => null,
+            'training_session_id' => null,
+            'version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $beforeSessions = DB::table('training_sessions')->count();
         $beforeClaims = DB::table('calendar_resource_claims')->count();
         $beforeSlots = DB::table('availability_slots')->count();
@@ -51,9 +68,12 @@ final class CalendarFreeDrivingWindowSearchTest extends TestCase
             ->assertJsonPath('timezone', 'Europe/Warsaw')
             ->assertJsonPath('truncated', false)
             ->assertJsonCount(1, 'candidates')
+            ->assertJsonCount(1, 'blocked_windows')
+            ->assertJsonPath('blocked_windows.0.reasons.0', 'instructor_busy')
             ->assertJsonPath('candidates.0.starts_at', '2026-09-11T09:00:00+00:00')
             ->assertJsonPath('candidates.0.ends_at', '2026-09-11T10:00:00+00:00')
-            ->assertJsonPath('candidates.0.kind', 'suggested_free_window');
+            ->assertJsonPath('candidates.0.kind', 'suggested_free_window')
+            ->assertJsonPath('candidates.0.published_window', true);
 
         $this->assertSame($beforeSessions, DB::table('training_sessions')->count());
         $this->assertSame($beforeClaims, DB::table('calendar_resource_claims')->count());
