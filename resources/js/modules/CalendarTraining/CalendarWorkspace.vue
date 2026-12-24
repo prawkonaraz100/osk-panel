@@ -1555,7 +1555,7 @@ async function loadVehicleAvailability(): Promise<void> {
 
 async function loadInstructorAvailability(): Promise<void> {
   const sequence = ++instructorAvailabilitySequence
-  if (view.value !== 'instructors' && view.value !== 'dispatch') {
+  if (view.value !== 'instructors' && view.value !== 'dispatch' && view.value !== 'weekly-dispatch') {
     instructorAvailabilitySlots.value = []
     instructorAvailabilityLoading.value = false
     instructorAvailabilityError.value = ''
