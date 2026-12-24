@@ -2084,16 +2084,14 @@ function dailyPlanStatus(item: CalendarItem): string {
 }
 
 onMounted(() => {
-  // Use one Pointer Events lifecycle for mouse, touch and pen. Mixing pointer
-  // and compatibility mouse events can split a single drag across two state
-  // machines (or discard its start when pointerType is mouse).
-  document.addEventListener('pointerdown', handleWeekTimelinePointerDown, true)
+  // Pointer-up is global so a drag can finish anywhere in the viewport.
+  // Pointer-down is bound to the actual slot button in the template: its
+  // currentTarget is the authoritative start slot, not a second hit-test.
   document.addEventListener('pointerup', handleWeekTimelinePointerUp, true)
   document.addEventListener('pointercancel', cancelWeekTimelineRange, true)
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', handleWeekTimelinePointerDown, true)
   document.removeEventListener('pointerup', handleWeekTimelinePointerUp, true)
   document.removeEventListener('pointercancel', cancelWeekTimelineRange, true)
 })
@@ -2120,35 +2118,26 @@ function weekTimelineSlotAtPoint(clientX: number, clientY: number, dayKey: strin
   }) ?? null
 }
 
-function startWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
-  if (event.button !== 0) return
-
-  // Resolve by the pointer's viewport coordinates, not event.target:
-  // Chromium may retarget compatibility mouse events during a captured drag,
-  // and event overlays can sit above the underlying slot buttons.
-  const slot = weekTimelineSlotAtPoint(event.clientX, event.clientY, dayKey)
-  if (!slot || slot.disabled) return
+function startWeekTimelineRange(event: PointerEvent, dayKey: string, slot: HTMLButtonElement): void {
+  if (event.button !== 0 || slot.disabled) return
 
   const elapsedMinutes = Number(slot.dataset.elapsedMinutes)
   const time = slot.dataset.time
   if (!Number.isFinite(elapsedMinutes) || !time) return
 
-  // Do not cancel default actions or capture the pointer: ordinary clicks and
-  // native HTML drag/drop must retain their normal browser behavior.
-  const pointerId = event instanceof PointerEvent ? event.pointerId : -1
-  weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId }
+  // The slot button that received pointerdown is the authoritative origin.
+  // Avoid re-hit-testing its coordinates: overlapping timeline layers and
+  // scrolling can make elementFromPoint disagree with the event target.
+  weekTimelineRangeAnchor.value = {
+    dayKey,
+    elapsedMinutes,
+    time,
+    pointerId: event.pointerId,
+  }
 }
 
 function cancelWeekTimelineRange(): void {
   weekTimelineRangeAnchor.value = null
-}
-
-function handleWeekTimelinePointerDown(event: PointerEvent): void {
-  const day = event.target instanceof Element
-    ? event.target.closest<HTMLElement>('.week-timeline-day')
-    : null
-  const dayKey = day?.dataset.dayKey
-  if (dayKey) startWeekTimelineRange(event, dayKey)
 }
 
 function handleWeekTimelinePointerUp(event: PointerEvent): void {
@@ -3620,6 +3609,7 @@ function handleError(caught: unknown): void {
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
+                    @pointerdown.stop="startWeekTimelineRange($event, day.key, $event.currentTarget as HTMLButtonElement)"
                     @click="openWeekTimelineSlot(day.key, tick)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
