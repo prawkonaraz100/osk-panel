@@ -132,7 +132,10 @@ watch(
 </template>
 
 <style scoped>
-.instructor-availability-overlay { margin: 0 0 10px; padding: 8px; border: 1px solid #dfe3e8; border-radius: 7px; background: #fff; }
+.instructor-availability-overlay { margin: 0 0 10px; padding: 8px; border: 1px solid #dfe3e8; border-radius: 7px; background: #fff; pointer-events: none; }
+/* The overlay is a visual sibling layered over the planner. Its action controls remain interactive, but the rest must never become the native drag hit target. */
+.instructor-availability-overlay .overlay-actions,
+.instructor-availability-overlay .overlay-actions button { pointer-events: auto; }
 .overlay-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 7px; font-size: 11px; }
 .overlay-heading span { color: #6b7280; }
 .overlay-actions { display: flex; flex-wrap: wrap; gap: 6px; }
