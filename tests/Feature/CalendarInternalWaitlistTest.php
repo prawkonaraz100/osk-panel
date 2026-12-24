@@ -12,6 +12,7 @@ use App\Support\Privacy\RetentionExecutor;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -1280,7 +1281,7 @@ final class CalendarInternalWaitlistTest extends TestCase
                 }
             });
             $reportedLockTimeout = false;
-            $this->app->make(\Illuminate\Foundation\Exceptions\Handler::class)
+            $this->app->make(Handler::class)
                 ->reportable(function (QueryException $exception) use (&$reportedLockTimeout): void {
                     $reportedLockTimeout = str_contains(strtolower($exception->getMessage()), 'lock timeout');
                 });
