@@ -276,8 +276,10 @@ async function dragLessonToTarget(source, targetDay) {
     x: sourceHandleBounds.x + sourceHandleBounds.width / 2,
     y: sourceHandleBounds.y + sourceHandleBounds.height / 2,
   }
-  const sourceHit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y), sourcePoint)
-  const sourceContainsHit = await source.evaluate((element, hit) => Boolean(hit && element.contains(hit)), sourceHit)
+  const sourceContainsHit = await source.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    return Boolean(hit && element.contains(hit))
+  }, sourcePoint)
   expect(sourceContainsHit, 'native drag must begin on the draggable lesson card').toBe(true)
 
   // Day headings are stable, non-interactive descendants of the day drop
@@ -291,8 +293,10 @@ async function dragLessonToTarget(source, targetDay) {
     x: targetSurfaceBounds.x + targetSurfaceBounds.width / 2,
     y: targetSurfaceBounds.y + targetSurfaceBounds.height / 2,
   }
-  const targetHit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y), targetPoint)
-  const targetIsInsideBoundary = await targetDay.evaluate((element, hit) => Boolean(hit && (hit === element || element.contains(hit))), targetHit)
+  const targetIsInsideBoundary = await targetDay.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    return Boolean(hit && (hit === element || element.contains(hit)))
+  }, targetPoint)
   expect(targetIsInsideBoundary, 'native drop point must remain inside the requested day/availability target').toBe(true)
   const targetIsInteractive = await page.evaluate(({ x, y }) => {
     const hit = document.elementFromPoint(x, y)
