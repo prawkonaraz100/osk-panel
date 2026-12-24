@@ -7,7 +7,7 @@ Dzienna dyspozytornia pokazywała opublikowane okna dostępności instruktora i 
 ## Kompletny przepływ
 
 - Zaplanowaną formalną jazdę można przeciągnąć bezpośrednio na konkretne opublikowane okno instruktora albo pojazdu w dziennej dyspozytorni.
-- Data i godzina docelowa są wyliczane z UTC instant w strefie IANA OSK; nie korzystają ze strefy urządzenia.
+- Data i godzina docelowa są wyliczane z UTC instant w strefie IANA OSK; nie korzystają ze strefy urządzenia. Niejednoznaczny lokalny czas jest odrzucany zamiast zgadywania offsetu.
 - Drop na okno instruktora przygotowuje istniejący edytor z docelowym instruktorem i godziną.
 - Drop na okno pojazdu przygotowuje istniejący edytor z docelowym pojazdem i godziną, zachowując instruktora.
 - Okno musi obejmować co najmniej pełny czas trwania przeciąganej jazdy; krótsze okno nie jest celem dropu.
