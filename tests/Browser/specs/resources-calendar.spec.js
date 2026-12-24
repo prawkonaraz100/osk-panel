@@ -334,6 +334,9 @@ async function dragLessonToTarget(source, targetDay) {
   await source.dragTo(targetDay, {
     sourcePosition,
     targetPosition,
+    // A long queue-to-resource drag needs intermediate native pointer moves;
+    // a single endpoint jump can start HTML drag without entering the drop lane.
+    steps: 12,
   })
   const lifecycle = await page.evaluate(() => {
     for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
@@ -2324,6 +2327,149 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
   await expect(instructorWindows).toContainText('12:00–13:00')
   await expect(vehicleWindows).toContainText('14:00–15:00')
   await expect(board).toContainText('podglądem planu, nie rezerwacją')
+})
+
+test.describe('daily dispatch availability-window handoff uses a non-OSK browser timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('daily dispatch availability-window drop prepares OSK-local lesson draft without saving before confirmation', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'daily-dispatch-availability-drop')
+  const targetInstructor = await createInstructor(page, fixture.location, 'daily-dispatch-slot-instructor')
+  const lessonPatchRequests = []
+  page.on('request', request => {
+    if (request.method() === 'PATCH' && new URL(request.url()).pathname.startsWith('/api/v1/training-sessions/')) {
+      lessonPatchRequests.push(request.url())
+    }
+  })
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname !== '/api/v1/availability-slots') return route.continue()
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'daily-dispatch-target-instructor-slot',
+          status: 'available',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T10:00:00.000Z',
+          ends_at: '2026-09-15T11:30:00.000Z',
+        },
+        {
+          id: 'daily-dispatch-target-vehicle-slot',
+          status: 'available',
+          instructor_id: null,
+          vehicle_id: fixture.vehicle.id,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T12:00:00.000Z',
+          ends_at: '2026-09-15T13:30:00.000Z',
+        },
+        {
+          id: 'daily-dispatch-short-instructor-slot',
+          status: 'available',
+          instructor_id: targetInstructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T14:00:00.000Z',
+          ends_at: '2026-09-15T14:30:00.000Z',
+        },
+      ]),
+    })
+  })
+
+  const calendarLoaded = responseFor(page, '/api/v1/calendar/events')
+  await page.goto('/kalendarz')
+  expect((await calendarLoaded).status()).toBe(200)
+  const firstLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda do okna instruktora',
+    starts_at: '2026-09-15T08:00:00.000Z',
+    ends_at: '2026-09-15T09:00:00.000Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const board = page.getByTestId('calendar-dispatch-board')
+  const firstCard = board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + firstLesson.id + '"]').first()
+  const instructorSlot = board.getByTestId('dispatch-instructor-slot-daily-dispatch-target-instructor-slot')
+  await expect(firstCard).toBeVisible()
+  await expect(instructorSlot).toContainText('12:00–13:30')
+  const firstEditorLoaded = responseFor(page, '/api/v1/calendar/driving-lessons/' + firstLesson.id)
+  await dragLessonToTarget(firstCard, instructorSlot)
+  const firstEditor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(firstEditor).toBeVisible()
+  expect((await firstEditorLoaded).status()).toBe(200)
+  await expect(firstEditor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
+  await expect(firstEditor.getByLabel('Instruktor')).toHaveValue(targetInstructor.id)
+  const unchangedFirstLesson = await getJson(page, '/api/v1/calendar/driving-lessons/' + firstLesson.id)
+  // The driving-lesson API preserves the database driver's canonical timestamp string;
+  // compare the parsed instant rather than imposing ISO punctuation on the response.
+  expect(Date.parse(unchangedFirstLesson.starts_at)).toBe(Date.parse('2026-09-15T08:00:00.000Z'))
+  expect(unchangedFirstLesson).toMatchObject({
+    instructor_id: fixture.instructor.id,
+    version: 1,
+  })
+  expect(lessonPatchRequests).toHaveLength(0)
+  const firstSave = responseFor(page, '/api/v1/training-sessions/' + firstLesson.id, 'PATCH')
+  await firstEditor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  expect((await firstSave).status()).toBe(200)
+  await expect(firstEditor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
+
+  const secondLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda do okna pojazdu',
+    starts_at: '2026-09-15T09:00:00.000Z',
+    ends_at: '2026-09-15T10:00:00.000Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  await page.reload()
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const secondCard = board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + secondLesson.id + '"]').first()
+  const vehicleSlot = board.getByTestId('dispatch-vehicle-slot-daily-dispatch-target-vehicle-slot')
+  await expect(secondCard).toBeVisible()
+  await expect(vehicleSlot).toContainText('14:00–15:30')
+  const secondEditorLoaded = responseFor(page, '/api/v1/calendar/driving-lessons/' + secondLesson.id)
+  await dragLessonToTarget(secondCard, vehicleSlot)
+  const secondEditor = page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+  await expect(secondEditor).toBeVisible()
+  expect((await secondEditorLoaded).status()).toBe(200)
+  await expect(secondEditor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T14:00')
+  await expect(secondEditor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+  await expect(secondEditor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+  const unchangedSecondLesson = await getJson(page, '/api/v1/calendar/driving-lessons/' + secondLesson.id)
+  expect(Date.parse(unchangedSecondLesson.starts_at)).toBe(Date.parse('2026-09-15T09:00:00.000Z'))
+  expect(unchangedSecondLesson).toMatchObject({
+    vehicle_id: null,
+    version: 1,
+  })
+  expect(lessonPatchRequests).toHaveLength(1)
+  const secondSave = responseFor(page, '/api/v1/training-sessions/' + secondLesson.id, 'PATCH')
+  await secondEditor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+  expect((await secondSave).status()).toBe(200)
+  await expect(secondEditor.getByRole('status')).toContainText('Zmiana grafiku zapisana.')
+  expect(lessonPatchRequests).toHaveLength(2)
+
+  const thirdLesson = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
+    course_enrollment_id: fixture.courseId,
+    name: 'Jazda dłuższa niż okno',
+    starts_at: '2026-09-15T13:00:00.000Z',
+    ends_at: '2026-09-15T14:00:00.000Z',
+    instructor_id: fixture.instructor.id,
+    location_id: fixture.location.id,
+  })
+  await page.reload()
+  await page.getByTestId('calendar-dispatch-view-button').click()
+  const thirdCard = board.locator('[data-testid="dispatch-lesson-card"][data-lesson-id="' + thirdLesson.id + '"]').first()
+  const shortSlot = board.getByTestId('dispatch-instructor-slot-daily-dispatch-short-instructor-slot')
+  await expect(thirdCard).toBeVisible()
+  await dragLessonToTarget(thirdCard, shortSlot)
+  await expect(page.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })).toHaveCount(0)
+  expect(lessonPatchRequests).toHaveLength(2)
+  })
 })
 
 test('A40 populated daily dispatch reflows resource names, availability and lesson actions at narrow widths', async ({ page }) => {

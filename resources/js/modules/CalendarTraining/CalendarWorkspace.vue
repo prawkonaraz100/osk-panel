@@ -1946,6 +1946,32 @@ function dropVehicleLesson(event: DragEvent, date: string, vehicleId: string): v
   openLessonEditor(item, { date, vehicleId, time: formatTime(item.starts_at) })
 }
 
+function dropLessonAtAvailability(
+  event: DragEvent,
+  slot: { starts_at: string; ends_at: string },
+  resource: { kind: 'instructor' | 'vehicle'; id: string },
+): void {
+  event.preventDefault()
+  event.stopPropagation()
+  const id = consumeDraggedLessonId(event)
+  const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
+  if (!item || item.status !== 'planned') return
+
+  const slotStart = new Date(slot.starts_at)
+  const slotEnd = new Date(slot.ends_at)
+  const lessonDuration = new Date(item.ends_at).getTime() - new Date(item.starts_at).getTime()
+  if (Number.isNaN(slotStart.getTime()) || Number.isNaN(slotEnd.getTime())
+    || slotEnd.getTime() - slotStart.getTime() < lessonDuration) return
+
+  const target = {
+    date: dateKeyInTimeZone(slotStart, organizationTimezone.value),
+    time: formatTime(slot.starts_at),
+    ...(resource.kind === 'instructor' ? { instructorId: resource.id } : { vehicleId: resource.id }),
+  }
+  if (!buildDateTime(target.date, target.time)) return
+  openLessonEditor(item, target)
+}
+
 function dropVehicleLessonAtPosition(event: DragEvent, vehicleId: string): void {
   const target = event.target
   const day = target instanceof Element
@@ -3900,7 +3926,7 @@ function handleError(caught: unknown): void {
                 data-resource-kind="instructor"
                 :data-resource-id="person.id"
                 @dragover.capture="allowLessonDrop"
-                @drop.capture="dropLesson($event, dateKey(cursor), person.id)"
+                @drop="dropLesson($event, dateKey(cursor), person.id)"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -3914,9 +3940,14 @@ function handleError(caught: unknown): void {
                   <span
                     v-for="slot in instructorAvailabilityForDay(person.id, dateKey(cursor))"
                     :key="slot.id"
-                    class="vehicle-availability-window"
+                    class="vehicle-availability-window dispatch-availability-drop-target"
+                    role="group"
+                    :aria-label="'Opublikowane okno instruktora ' + person.first_name + ' ' + person.last_name + ': ' + instructorAvailabilityTimeRange(slot) + '. Upuść jazdę, aby przygotować zmianę.'"
+                    :data-testid="'dispatch-instructor-slot-' + slot.id"
+                    @dragover.capture="allowLessonDrop"
+                    @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'instructor', id: person.id })"
                   >
-                    Opublikowane okno · {{ instructorAvailabilityTimeRange(slot) }}
+                    Opublikowane okno · {{ instructorAvailabilityTimeRange(slot) }} · upuść jazdę, aby przygotować zmianę
                   </span>
                 </div>
                 <p
@@ -4027,7 +4058,7 @@ function handleError(caught: unknown): void {
                 data-resource-kind="vehicle"
                 :data-resource-id="vehicle.id"
                 @dragover.capture="allowLessonDrop"
-                @drop.capture="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
+                @drop="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
@@ -4041,9 +4072,14 @@ function handleError(caught: unknown): void {
                   <span
                     v-for="slot in vehicleAvailabilityForDay(vehicle.id, dateKey(cursor))"
                     :key="slot.id"
-                    class="vehicle-availability-window"
+                    class="vehicle-availability-window dispatch-availability-drop-target"
+                    role="group"
+                    :aria-label="'Opublikowane okno pojazdu ' + vehicle.make + ' ' + vehicle.model + ': ' + vehicleAvailabilityTimeRange(slot) + '. Upuść jazdę, aby przygotować zmianę.'"
+                    :data-testid="'dispatch-vehicle-slot-' + slot.id"
+                    @dragover.capture="allowLessonDrop"
+                    @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'vehicle', id: vehicle.id })"
                   >
-                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }} · upuść jazdę, aby przygotować zmianę
                   </span>
                 </div>
                 <p
@@ -7456,6 +7492,10 @@ button.instructor-mobile-day-open { cursor: pointer; }
   color: #145a42;
   font-size: 11px;
   line-height: 1.35;
+}
+
+.dispatch-availability-drop-target {
+  cursor: copy;
 }
 
 @media (max-width: 1000px) {
