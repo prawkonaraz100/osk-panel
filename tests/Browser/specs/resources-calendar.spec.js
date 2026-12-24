@@ -2328,6 +2328,7 @@ test('daily dispatch shows published instructor and vehicle availability in OSK 
 
 test('daily dispatch availability-window drop prepares OSK-local lesson draft without saving before confirmation', async ({ page }) => {
   const fixture = await calendarFixture(page, 'daily-dispatch-availability-drop')
+  await page.emulateTimezone('America/Los_Angeles')
   const targetInstructor = await createInstructor(page, fixture.location, 'daily-dispatch-slot-instructor')
   const lessonPatchRequests = []
   page.on('request', request => {
