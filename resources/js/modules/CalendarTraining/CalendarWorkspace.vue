@@ -261,6 +261,7 @@ const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
 const weekTimelineRangeAnchor = ref<{ dayKey: string; elapsedMinutes: number; time: string; pointerId: number } | null>(null)
+let suppressWeekTimelineSlotClick = false
 const eventSearch = ref('')
 
 function onBulkRescheduleSaved(count: number): void {
@@ -2131,7 +2132,9 @@ function cancelWeekTimelineRange(): void {
 
 function handleWeekTimelinePointerUp(event: PointerEvent, dayKey: string): void {
   const anchor = weekTimelineRangeAnchor.value
-  if (anchor) finishWeekTimelineRange(event, dayKey)
+  if (!anchor) return
+  suppressWeekTimelineSlotClick = true
+  finishWeekTimelineRange(event, dayKey)
 }
 
 function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: string): void {
@@ -2164,6 +2167,10 @@ function finishWeekTimelineRange(event: MouseEvent | PointerEvent, dayKey: strin
 }
 
 function openWeekTimelineSlot(dayKey: string, tick: { time: string; ambiguous: boolean }): void {
+  if (suppressWeekTimelineSlotClick) {
+    suppressWeekTimelineSlotClick = false
+    return
+  }
   if (weekTimelineRangeAnchor.value) return
   if (tick.ambiguous || !buildDateTime(dayKey, tick.time)) return
   openCreate(dateFromCalendarKey(dayKey))
