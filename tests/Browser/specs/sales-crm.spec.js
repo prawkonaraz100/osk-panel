@@ -83,6 +83,10 @@ async function loginCrmOwner(page, owner) {
   const login = responseFor(page, '/api/v1/auth/login', 'POST')
   await page.getByRole('button', { name: 'Zaloguj się' }).click()
   expect((await login).status()).toBe(200)
+  // The login response resolves before the SPA finishes its dashboard redirect.
+  // Wait for that destination before starting the explicit CRM navigation so the
+  // two navigations cannot race and abort the document request in Chromium.
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeVisible()
   await page.goto('/sprzedaz', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('button', { name: 'Dodaj lead' })).toBeVisible()
 }
