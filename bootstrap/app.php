@@ -23,13 +23,13 @@ use App\Console\Commands\SalesCrmPrivacyMigrationCommand;
 use App\Modules\ResourcesCore\ResourceDomainException;
 use App\Support\Operations\ProductionHealthController;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
-use Illuminate\Database\QueryException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
