@@ -282,25 +282,48 @@ async function dragLessonToTarget(source, targetDay) {
   }, sourcePoint)
   expect(sourceContainsHit, 'native drag must begin on the draggable lesson card').toBe(true)
 
-  // Day headings are stable, non-interactive descendants of the day drop
-  // boundary. Dropping on them bubbles to the existing day handler without
-  // accidentally ending over the quick-create/edit buttons inside the cell.
-  const heading = targetDay.locator('h4').first()
-  const targetSurface = await heading.count() ? heading : targetDay
-  const targetSurfaceBounds = await targetSurface.boundingBox()
-  if (!targetSurfaceBounds) throw new Error('Nie można znaleźć widocznej powierzchni upuszczenia.')
-  const targetPoint = {
-    x: targetSurfaceBounds.x + targetSurfaceBounds.width / 2,
-    y: targetSurfaceBounds.y + targetSurfaceBounds.height / 2,
-  }
+  // Select a real hit-tested point inside the requested drop boundary. A
+  // fixed heading/center coordinate is not portable across day cells,
+  // resource rows and published availability windows: some contain quick
+  // actions while others have only a narrow drop surface. Probe the interior
+  // and reject nested interactive controls without weakening the native drop
+  // lifecycle assertion below.
+  const targetPoint = await targetDay.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    const fractions = [0.2, 0.35, 0.5, 0.65, 0.8]
+    const interactiveSelector = 'button, a, input, select, textarea, [role="button"], [role="link"]'
+
+    for (const yFraction of fractions) {
+      for (const xFraction of fractions) {
+        const point = {
+          x: bounds.left + bounds.width * xFraction,
+          y: bounds.top + bounds.height * yFraction,
+        }
+        const hit = document.elementFromPoint(point.x, point.y)
+        if (!hit || (hit !== element && !element.contains(hit))) continue
+
+        const interactive = hit.closest(interactiveSelector)
+        // If the requested drop boundary is itself a native control, it is
+        // still the intended target. Descendant controls remain excluded.
+        if (interactive && interactive !== element) continue
+
+        return point
+      }
+    }
+
+    return null
+  })
+  expect(targetPoint, 'native drop target must expose a hit-testable non-interactive point inside its boundary').not.toBeNull()
+  if (!targetPoint) throw new Error('Nie znaleziono bezpiecznego punktu upuszczenia wewnątrz celu.')
   const targetIsInsideBoundary = await targetDay.evaluate((element, point) => {
     const hit = document.elementFromPoint(point.x, point.y)
     return Boolean(hit && (hit === element || element.contains(hit)))
   }, targetPoint)
   expect(targetIsInsideBoundary, 'native drop point must remain inside the requested day/availability target').toBe(true)
-  const targetIsInteractive = await page.evaluate(({ x, y }) => {
-    const hit = document.elementFromPoint(x, y)
-    return Boolean(hit?.closest('button, a, input, select, textarea, [role="button"], [role="link"]'))
+  const targetIsInteractive = await targetDay.evaluate((element, point) => {
+    const hit = document.elementFromPoint(point.x, point.y)
+    const interactive = hit?.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+    return Boolean(interactive && interactive !== element)
   }, targetPoint)
   expect(targetIsInteractive, 'native drop point must not overlap an interactive child control').toBe(false)
 
