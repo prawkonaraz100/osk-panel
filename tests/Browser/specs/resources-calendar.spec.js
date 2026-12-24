@@ -4616,6 +4616,7 @@ test('calendar week time grid drag-selects an exact lesson duration without savi
   const dragRange = async (from: string, to: string) => {
     const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
     const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
+    await end.scrollIntoViewIfNeeded()
     const startBox = await start.boundingBox()
     const endBox = await end.boundingBox()
     if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
