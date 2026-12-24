@@ -79,6 +79,7 @@ type StaffResource = {
   first_name: string
   last_name: string
   email: string
+  staff_type_codes?: string[]
   card_valid_until: string | null
   medical_exam_valid_until: string | null
   psychological_exam_valid_until: string | null
@@ -623,6 +624,7 @@ const initialLocationId = query.get('b')
 const initialStudentId = query.get('student')
 
 const activeStaff = computed(() => staff.value.filter((item) => !item.archived_at))
+const activeInstructors = computed(() => activeStaff.value.filter((item) => item.staff_type_codes?.includes('Instructor')))
 const activeVehicles = computed(() => vehicles.value.filter((item) => !item.archived_at))
 const activeLocations = computed(() => locations.value.filter((item) => !item.archived_at))
 const activeStudents = computed(() => students.value.filter((item) => !item.archived_at))
@@ -2628,7 +2630,7 @@ function handleError(caught: unknown): void {
     <FreeDrivingWindowSearchPanel
       v-if="freeWindowSearchOpen"
       :timezone="organizationTimezone"
-      :instructors="activeStaff"
+      :instructors="activeInstructors"
       :vehicles="activeVehicles"
       :locations="activeLocations"
       :students="activeStudents"

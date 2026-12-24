@@ -1,0 +1,73 @@
+paths:
+  /calendar/free-driving-windows:
+    get:
+      tags: [Calendar]
+      operationId: calendarFreeDrivingWindowsSearch
+      x-requirement-id: calendar.free_windows.search
+      x-permission: calendar.view
+      summary: Search read-only suggestions for free driving lesson windows
+      description: >
+        Generates candidate intervals from an instructor's OSK-local weekly template and excludes
+        overlapping instructor, vehicle, location and optional student resource claims. Suggestions
+        are read-only and can become stale; the normal scheduling command remains authoritative.
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: duration_minutes
+          in: query
+          required: true
+          schema: { type: integer, enum: [30, 45, 60, 90, 120] }
+        - name: instructor_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: vehicle_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: location_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: student_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Read-only candidate projection, at most 100 results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [timezone, range, duration_minutes, candidates, truncated, limit, read_only]
+                properties:
+                  timezone: { type: string, description: IANA timezone configured on the organization }
+                  range:
+                    type: object
+                    required: [from, to]
+                    properties:
+                      from: { type: string, format: date }
+                      to: { type: string, format: date }
+                  duration_minutes: { type: integer, enum: [30, 45, 60, 90, 120] }
+                  candidates:
+                    type: array
+                    maxItems: 100
+                    items:
+                      type: object
+                      required: [starts_at, ends_at, timezone, instructor_id, duration_minutes, kind]
+                      properties:
+                        starts_at: { type: string, format: date-time }
+                        ends_at: { type: string, format: date-time }
+                        timezone: { type: string }
+                        instructor_id: { type: string, format: uuid }
+                        vehicle_id: { type: [string, 'null'], format: uuid }
+                        location_id: { type: [string, 'null'], format: uuid }
+                        duration_minutes: { type: integer }
+                        kind: { type: string, const: suggested_free_window }
+                  truncated: { type: boolean }
+                  limit: { type: integer, const: 100 }
+                  read_only: { type: boolean, const: true }
+        default: { $ref: '../openapi-components-v1.yaml#/components/responses/Error' }

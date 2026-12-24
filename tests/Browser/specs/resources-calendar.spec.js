@@ -8689,3 +8689,57 @@ test('daily dispatch quick-create pairs the selected resource with a free counte
   expect(writes).toEqual([])
   expect(providerCalls).toEqual([])
 })
+
+
+test('free driving window search projects instructor template, excludes current claims and never writes schedule state', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'free-windows')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const template = await page.request.put('/api/v1/instructors/' + fixture.instructor.id + '/weekly-template', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
+    data: { intervals: [{ day: 2, start: '10:00', end: '12:00' }] },
+  })
+  expect(template.status()).toBe(200)
+
+  const query = '/api/v1/calendar/free-driving-windows?from=2026-09-15&to=2026-09-15&duration_minutes=60&instructor_id=' + fixture.instructor.id + '&vehicle_id=' + fixture.vehicle.id + '&location_id=' + fixture.location.id + '&student_id=' + fixture.studentId
+  await page.getByTestId('open-free-window-search').click()
+  const panel = page.getByTestId('free-window-search-panel')
+  await panel.getByTestId('free-window-from').fill('2026-09-15')
+  await panel.getByTestId('free-window-to').fill('2026-09-15')
+  await panel.getByTestId('free-window-duration').selectOption('60')
+  await panel.getByTestId('free-window-instructor').selectOption(fixture.instructor.id)
+  await panel.getByTestId('free-window-vehicle').selectOption(fixture.vehicle.id)
+  await panel.getByTestId('free-window-location').selectOption(fixture.location.id)
+  await panel.getByTestId('free-window-student').selectOption(fixture.studentId)
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.locator('.free-window-results li')).toHaveCount(2)
+  const before = await page.request.get(query)
+  expect(before.status()).toBe(200)
+  const beforeData = await before.json()
+  expect(beforeData).toMatchObject({ timezone: 'Europe/Warsaw', read_only: true, truncated: false })
+  expect(beforeData.candidates).toHaveLength(2)
+  expect(beforeData.candidates[0]).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id, location_id: fixture.location.id, duration_minutes: 60, kind: 'suggested_free_window' })
+
+  const created = await page.request.post('/api/v1/calendar/driving-lessons', {
+    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Idempotency-Key': randomUUID() },
+    data: {
+      course_enrollment_id: fixture.courseId,
+      starts_at: '2026-09-15T10:00:00+02:00',
+      ends_at: '2026-09-15T11:00:00+02:00',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+      location_id: fixture.location.id,
+    },
+  })
+  expect(created.status()).toBe(201)
+
+  const after = await page.request.get(query)
+  expect(after.status()).toBe(200)
+  const afterData = await after.json()
+  expect(afterData.candidates).toHaveLength(1)
+  expect(afterData.candidates[0].starts_at).toBe('2026-09-15T09:00:00+00:00')
+  expect(afterData.candidates[0].ends_at).toBe('2026-09-15T10:00:00+00:00')
+  expect(afterData.read_only).toBe(true)
+  await panel.getByTestId('free-window-search-submit').click()
+  await expect(panel.locator('.free-window-results li')).toHaveCount(1)
+  await expect(panel).toContainText('przed rezerwacją system ponownie sprawdzi dostępność')
+})

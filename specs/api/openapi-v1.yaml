@@ -193,6 +193,7 @@ paths:
   /calendar/day-plan.pdf: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1day-plan.pdf' }
   /calendar/resource-utilization/access: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1resource-utilization~1access' }
   /calendar/resource-utilization: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1resource-utilization' }
+  /calendar/free-driving-windows: { $ref: './paths/calendar-free-windows.yaml#/paths/~1calendar~1free-driving-windows' }
   /calendar/context: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1context' }
   /calendar/events: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1events' }
   /calendar/events/{eventId}: { $ref: './paths/pkk-calendar.yaml#/paths/~1calendar~1events~1{eventId}' }
@@ -353,6 +354,7 @@ x-contract-files:
     - ./paths/learner-booking.yaml
     - ./paths/calendar-worktime.yaml
     - ./paths/calendar-internal-waitlist.yaml
+    - ./paths/calendar-free-windows.yaml
     - ./paths/calendar-driving-schedule-proposals.yaml
     - ./paths/sales-crm-leads.yaml
     - ./paths/sales-crm-segments.yaml
