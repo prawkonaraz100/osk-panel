@@ -4600,6 +4600,57 @@ test('calendar week time grid drag-reschedules a planned lesson to the selected 
   await expect(editor.getByRole('status')).toContainText('Zmiana grafiku zapisana')
 })
 
+test('calendar week time grid drag-selects an exact lesson duration without saving', async ({ page }) => {
+  await calendarFixture(page, 'calendar-week-timeline-range-draft')
+  const mutations: string[] = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(request.method())
+      && (path.startsWith('/api/v1/calendar/') || path.startsWith('/api/v1/training-sessions/'))) {
+      mutations.push(request.method() + ' ' + path)
+    }
+  })
+
+  await page.getByTestId('calendar-week-timeline-button').click()
+  const day = page.getByTestId('calendar-week-timeline').locator('[data-day-key="2026-09-15"]')
+  const dragRange = async (from: string, to: string) => {
+    const start = day.getByRole('button', { name: 'Dodaj wpis od ' + from })
+    const end = day.getByRole('button', { name: 'Dodaj wpis od ' + to })
+    const startBox = await start.boundingBox()
+    const endBox = await end.boundingBox()
+    if (!startBox || !endBox) throw new Error('Timeline range slot has no visible bounds')
+    await page.mouse.move(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2, { steps: 6 })
+    await page.mouse.up()
+  }
+
+  await dragRange('09:00', '14:00')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(mutations).toEqual([])
+
+  await dragRange('10:00', '11:30')
+  let dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Rodzaj wydarzenia *')).toHaveValue('driving_lesson')
+  await expect(dialog.getByLabel('Data rozpoczęcia *')).toHaveValue('2026-09-15')
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Ilość godzin')).toHaveValue('01:30')
+  await expect(dialog.getByTestId('calendar-form-notice')).toContainText('zaznaczonego zakresu')
+  expect(mutations).toEqual([])
+  await dialog.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await dragRange('11:00', '10:00')
+  dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Godzina *')).toHaveValue('10:00')
+  await expect(dialog.getByLabel('Ilość godzin')).toHaveValue('01:00')
+  expect(mutations).toEqual([])
+  await dialog.getByRole('button', { name: 'Anuluj' }).click()
+  await expect(dialog).toHaveCount(0)
+})
+
 test('calendar week time grid shows seven local-day timelines and prefills a selected free slot', async ({ page }) => {
   const fixture = await calendarFixture(page, 'calendar-week-time-grid')
   await createLesson(page, fixture, 'Jazda siatka tygodnia', '10:00')

@@ -1,0 +1,37 @@
+# 611. Kalendarz — tworzenie szkicu jazdy przez zaznaczenie zakresu w tygodniowej osi czasu
+
+## Luka operacyjna
+
+Tygodniowa oś czasu pozwala kliknąć pojedynczy slot i otworzyć formularz z godziną początkową, ale długość trzeba potem ręcznie przepisać. Przy planowaniu wielu jazd operator powtarza edycję pola czasu trwania, mimo że widoczny zakres siatki już reprezentuje rzeczywisty przedział.
+
+## Zachowanie
+
+- W widoku „Tydzień · oś” operator może przeciągnąć wskaźnik po slotach 30-minutowych, aby zaznaczyć początek i długość nowej jazdy.
+- Zakres działa w obu kierunkach: wcześniejszy slot staje się początkiem, a różnica rzeczywistych minut osi jest długością jazdy.
+- Obsługiwany zakres wynosi 30 minut–4 godziny. Zakres poza limitem nie otwiera formularza i nie wykonuje zapisu.
+- Zaznaczenie otwiera istniejący formularz z typem „Jazda”, lokalną datą OSK, godziną początku i wstępnie ustawionym czasem trwania. Kursant i zasoby pozostają do jawnego wyboru operatora.
+- Pojedyncze kliknięcie nadal otwiera dotychczasowy formularz z domyślną długością; klawiaturowa ścieżka nie zależy od przeciągania.
+- Godziny startowe muszą być jednoznaczne w strefie IANA OSK. Niejednoznaczny slot DST pozostaje wyłączony. Długość jest liczona z elapsed minutes osi, a nie z różnicy tekstowych etykiet zegara.
+- Otwarcie szkicu nie wykonuje POST/PATCH, nie tworzy rezerwacji, claimu ani jazdy. Zapis pozostaje w istniejącym, jawnym formularzu i używa istniejącej walidacji serwerowej.
+
+## Integralność i granice
+
+- Wyłącznie istniejąca projekcja GET /api/v1/calendar/events i formularz utworzenia jazdy.
+- Bez nowych endpointów, tabel, migracji, uprawnień, grantów, ról, claims lub trwałej persystencji.
+- Bez automatycznego planowania, przydziału, rezerwacji, auto-save lub powiadomień.
+- Bez SMS/e-mail/push, płatności, płatnych dostawców, produkcji/demo, automatycznej aktywacji OSK i zmian PKK/PWPW.
+- CRM pozostaje NIE WYDAWAĆ; A17 pozostaje OPEN; A21 pozostaje BLOCKED_EXTERNAL_EVIDENCE; default-deny bez zmian.
+
+## Testy akceptacyjne
+
+- Chromium: przeciągnięcie 10:00→11:30 otwiera formularz jazdy 10:00 o długości 01:30.
+- Chromium: przeciągnięcie wstecz 11:00→10:00 normalizuje początek do 10:00 i ustawia 01:00.
+- Chromium: pojedyncze kliknięcie slotu zachowuje dotychczasową ścieżkę klawiaturową i domyślną długość.
+- Chromium: otwarcie szkicu nie wykonuje mutacji; jawny submit pozostaje jedynym zapisem.
+- Chromium: zakresy krótsze niż 30 minut i dłuższe niż 4 godziny są odrzucane bez otwierania formularza.
+- Chromium i testy osi czasu zachowują semantykę strefy OSK, w tym rzeczywisty elapsed time przy zmianach DST.
+- Pełne Implementation CI oraz API Contract Gate muszą zakończyć się SUCCESS na identycznym finalnym SHA przed Ready/merge.
+
+## Status
+
+IN_PROGRESS — oczekuje na pełne testy Chromium, traceability i obie bramki CI.

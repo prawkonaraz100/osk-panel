@@ -260,6 +260,7 @@ const quickNextCourseId = ref<string | null>(null)
 const editingLesson = ref<CalendarItem | null>(null)
 const lessonDropTarget = ref<{ date: string; time: string; instructorId?: string; vehicleId?: string } | null>(null)
 const draggedLessonSourceId = ref<string | null>(null)
+const weekTimelineRangeAnchor = ref<{ dayKey: string; elapsedMinutes: number; time: string; pointerId: number } | null>(null)
 const eventSearch = ref('')
 
 function onBulkRescheduleSaved(count: number): void {
@@ -2069,6 +2070,46 @@ function dailyPlanStatus(item: CalendarItem): string {
   } as Record<string, string>)[item.status] ?? item.status
 }
 
+function startWeekTimelineRange(event: PointerEvent, dayKey: string): void {
+  if (event.button !== 0 || !(event.currentTarget instanceof HTMLButtonElement) || event.currentTarget.disabled) return
+  const elapsedMinutes = Number(event.currentTarget.dataset.elapsedMinutes)
+  const time = event.currentTarget.dataset.time
+  if (!Number.isFinite(elapsedMinutes) || !time) return
+  weekTimelineRangeAnchor.value = { dayKey, elapsedMinutes, time, pointerId: event.pointerId }
+}
+
+function cancelWeekTimelineRange(): void {
+  weekTimelineRangeAnchor.value = null
+}
+
+function finishWeekTimelineRange(event: PointerEvent, dayKey: string): void {
+  const anchor = weekTimelineRangeAnchor.value
+  weekTimelineRangeAnchor.value = null
+  if (!anchor || anchor.dayKey !== dayKey || anchor.pointerId !== event.pointerId) return
+  const target = event.target instanceof Element
+    ? event.target.closest<HTMLButtonElement>('.day-timeline-slot')
+    : null
+  if (!target || target.disabled) return
+  const endElapsedMinutes = Number(target.dataset.elapsedMinutes)
+  const endTime = target.dataset.time
+  if (!Number.isFinite(endElapsedMinutes) || !endTime || endElapsedMinutes === anchor.elapsedMinutes) return
+
+  const durationMinutes = Math.abs(endElapsedMinutes - anchor.elapsedMinutes)
+  if (durationMinutes < 30 || durationMinutes > 240) {
+    notice.value = 'Przeciągany zakres musi mieć od 30 minut do 4 godzin.'
+    return
+  }
+  const startTime = endElapsedMinutes < anchor.elapsedMinutes ? endTime : anchor.time
+  if (!buildDateTime(dayKey, startTime)) return
+
+  openCreate(dateFromCalendarKey(dayKey))
+  form.value.event_type = 'driving_lesson'
+  form.value.start_time = startTime
+  form.value.duration = String(Math.floor(durationMinutes / 60)).padStart(2, '0')
+    + ':' + String(durationMinutes % 60).padStart(2, '0')
+  notice.value = 'Wstępnie ustawiono jazdę z zaznaczonego zakresu. Uzupełnij kursanta i zasoby; zapis nastąpi dopiero po potwierdzeniu.'
+}
+
 function openWeekTimelineSlot(dayKey: string, tick: { time: string; ambiguous: boolean }): void {
   if (tick.ambiguous || !buildDateTime(dayKey, tick.time)) return
   openCreate(dateFromCalendarKey(dayKey))
@@ -3488,6 +3529,8 @@ function handleError(caught: unknown): void {
                 :style="{ height: day.canvasHeight + 'px' }"
                 @dragover.capture.prevent="allowLessonDrop"
                 @drop.capture="dropWeekTimelineAtPosition($event, day.key)"
+                @pointerup.capture="finishWeekTimelineRange($event, day.key)"
+                @pointercancel.capture="cancelWeekTimelineRange"
               >
                 <div
                   v-for="tick in day.timeline.ticks"
@@ -3500,10 +3543,12 @@ function handleError(caught: unknown): void {
                     class="day-timeline-slot"
                     type="button"
                     :data-time="tick.time"
+                    :data-elapsed-minutes="tick.elapsedMinutes"
                     :disabled="tick.ambiguous"
                     :aria-label="tick.ambiguous ? 'Godzina niejednoznaczna: ' + tick.label : 'Dodaj wpis od ' + tick.label"
                     :title="tick.ambiguous ? 'Wybierz inną godzinę — ta godzina występuje dwukrotnie.' : 'Dodaj wpis od ' + tick.label + ' lub upuść tu jazdę, aby ją przenieść'"
                     @click="openWeekTimelineSlot(day.key, tick)"
+                    @pointerdown.stop="startWeekTimelineRange($event, day.key)"
                     @dragenter.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
                   />
@@ -7383,6 +7428,7 @@ button.instructor-mobile-day-open { cursor: pointer; }
 .day-timeline-time { position:absolute; top:-10px; left:8px; width:58px; color:#6b7280; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .day-timeline-slot { position:absolute; top:0; left:72px; right:0; width:calc(100% - 72px); height:30px; border:0; border-radius:0; background:transparent; cursor:pointer; pointer-events:auto; }
 .day-timeline-slot:hover:not(:disabled) { background:#fff9e8; }
+.day-timeline-slot { user-select:none; }
 .day-timeline-slot:disabled { cursor:not-allowed; background:repeating-linear-gradient(135deg,transparent,transparent 5px,#f3f4f6 5px,#f3f4f6 9px); }
 .day-timeline-events { position:absolute; top:0; bottom:0; left:72px; right:8px; z-index:2; pointer-events:none; }
 .day-timeline-event { position:absolute; min-height:34px; box-sizing:border-box; overflow:hidden; padding:5px 7px; border-left:3px solid #9ca3af; border-radius:6px; background:#f3f4f6; pointer-events:auto; font-size:11px; }

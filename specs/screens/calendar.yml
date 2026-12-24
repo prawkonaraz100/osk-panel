@@ -2036,3 +2036,22 @@ weekly_dispatch_instructor_availability_retry:
   authority: availability_projection_is_read_only_and_not_a_conflict_free_guarantee
   mutation: none
   acceptance: chromium_weekly_dispatch_instructor_loading_failure_retry_success_with_OSK_local_window_render
+
+weekly_timeline_range_draft:
+  evidence: docs/611-calendar-week-timeline-range-draft.md
+  entrypoint: weekly_timeline_empty_slot_range
+  action: pointer_drag_between_30_minute_slots
+  target:
+    event_type: driving_lesson
+    start: earlier_selected_OSK_local_tick
+    duration: absolute_elapsed_minutes_between_selected_ticks
+    allowed_duration_minutes: [30, 240]
+  validation:
+    ambiguous_start: reject
+    out_of_range_duration: reject_without_opening_form
+  mutation:
+    on_selection: none
+    explicit_form_submit: existing_calendar_driving_lesson_create_only
+  accessibility:
+    single_click: preserves_existing_default_duration_create_form
+    keyboard: existing_button_activation_remains_available

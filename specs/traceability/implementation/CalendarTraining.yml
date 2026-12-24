@@ -1249,3 +1249,13 @@ changed_scope:
     ui: CalendarWorkspace.vue weekly dispatch unassigned queue and existing dropLessonAtAvailability/CalendarLessonEditor flow
     acceptance_test: Chromium creates a valid instructor-assigned/vehicle-missing lesson through the real form; a too-short vehicle window leaves editor, queue and writes unchanged; a sufficient window prepares the local wall-clock target, preserves instructor, performs no PATCH before confirmation, then verifies If-Match v1, ETag v2 and queue projection refresh
     status: IN_PROGRESS
+
+  - evidence: docs/611-calendar-week-timeline-range-draft.md + specs/screens/calendar.yml#weekly_timeline_range_draft + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: operator can drag across 30-minute slots in the weekly timeline to open the existing driving-lesson form with normalized OSK-local start and exact elapsed duration, without creating or saving a lesson
+    domain_data: existing calendar event projection and transient UI range selection only; no new persistence
+    api_use_case: existing GET /api/v1/calendar/events and existing explicit calendar lesson create command after operator confirmation
+    permission: existing calendar.view and training_sessions.create; no new permission or grant
+    ui: pointer range selection across weekly timeline slots opens the existing lesson form with event_type driving_lesson, start_date, start_time and duration; single-click and keyboard entry remain available
+    authority: use elapsed-minute coordinates from the organization-local day timeline rather than subtracting wall-clock labels; reject ambiguous starts and ranges outside 30-240 minutes; no POST/PATCH on selection
+    acceptance_test: Chromium verifies forward 10:00-11:30 and reverse 11:00-10:00 selection, exact date/time/duration prefill and zero mutation before explicit confirmation
+    status: IN_PROGRESS
