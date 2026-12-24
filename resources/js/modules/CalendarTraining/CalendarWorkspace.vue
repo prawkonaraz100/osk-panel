@@ -4077,7 +4077,7 @@ function handleError(caught: unknown): void {
                     @dragover.capture="allowLessonDrop"
                     @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'vehicle', id: vehicle.id })"
                   >
-                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }} · upuść jazdę, aby przygotować zmianę
+                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
                   </span>
                 </div>
                 <p
@@ -4697,14 +4697,19 @@ function handleError(caught: unknown): void {
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.capture.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
-                    @drop.capture.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
+                    @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span
                       v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
                       :key="'availability-' + slot.id"
-                      class="vehicle-availability-window"
+                      class="vehicle-availability-window weekly-dispatch-availability-drop-target"
+                      role="group"
+                      :aria-label="'Opublikowane okno pojazdu ' + vehicle.make + ' ' + vehicle.model + ': ' + vehicleAvailabilityTimeRange(slot) + '. Upuść jazdę, aby przygotować zmianę.'"
                       data-testid="weekly-dispatch-vehicle-availability"
+                      :data-slot-id="slot.id"
+                      @dragover.capture="allowLessonDrop"
+                      @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'vehicle', id: vehicle.id })"
                     >
                       Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
                     </span>
@@ -7492,7 +7497,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
   line-height: 1.35;
 }
 
-.dispatch-availability-drop-target {
+.dispatch-availability-drop-target,
+.weekly-dispatch-availability-drop-target {
   cursor: copy;
 }
 

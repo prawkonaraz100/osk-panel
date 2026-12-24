@@ -8128,6 +8128,99 @@ test('weekly dispatch shows published vehicle availability in OSK time without e
   }
 })
 
+test('weekly dispatch drops a planned lesson onto a concrete vehicle availability window without saving until confirmed', async ({ page }) => {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  try {
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-vehicle-window-drop')
+    const first = await createLesson(timezonePage, fixture, 'Jazda do okna dostępności', '10:00')
+    const second = await createLesson(timezonePage, fixture, 'Jazda do krótkiego okna', '14:00')
+    const providerCalls = watchProviderCalls(timezonePage)
+    await timezonePage.route('**/api/v1/availability-slots?*', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'weekly-vehicle-long-window',
+          instructor_id: null,
+          vehicle_id: fixture.vehicle.id,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T07:00:00Z',
+          ends_at: '2026-09-15T08:30:00Z',
+          status: 'available',
+        },
+        {
+          id: 'weekly-vehicle-short-window',
+          instructor_id: null,
+          vehicle_id: fixture.vehicle.id,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T10:00:00Z',
+          ends_at: '2026-09-15T10:30:00Z',
+          status: 'available',
+        },
+      ]),
+    }))
+
+    const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    expect((await loaded).status()).toBe(200)
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const vehicleGroup = board.locator('#weekly-vehicles-group')
+    const resource = vehicleGroup.locator('.weekly-dispatch-resource').filter({ hasText: fixture.vehicle.registration_number }).first()
+    const tuesday = resource.locator('[data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
+    const slots = tuesday.getByTestId('weekly-dispatch-vehicle-availability')
+    await expect(slots).toHaveCount(2)
+    await expect(slots.nth(0)).toHaveAttribute('aria-label', /Opublikowane okno pojazdu.*09:00–10:30/)
+    await expect(slots.nth(1)).toHaveAttribute('aria-label', /Opublikowane okno pojazdu.*12:00–12:30/)
+
+    const firstSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: first.name })
+    await dragLessonToTarget(firstSource, slots.nth(0))
+    const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    const writesBeforeConfirm = []
+    const observeWrites = request => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writesBeforeConfirm.push(request)
+    }
+    timezonePage.on('request', observeWrites)
+    expect(writesBeforeConfirm).toHaveLength(0)
+    const update = responseFor(timezonePage, '/api/v1/training-sessions/' + first.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const response = await update
+    expect(response.status()).toBe(200)
+    expect(response.request().headers()['if-match']).toBe('"v1"')
+    expect(response.headers()['etag']).toBe('"v2"')
+    expect(await response.json()).toMatchObject({
+      id: first.id,
+      version: 2,
+      status: 'planned',
+      instructor_id: fixture.instructor.id,
+      vehicle_id: fixture.vehicle.id,
+    })
+    expect(writesBeforeConfirm).toHaveLength(1)
+    timezonePage.off('request', observeWrites)
+    await editor.getByLabel('Zamknij').click()
+    await expect(editor).toHaveCount(0)
+
+    const secondSource = tuesday.locator('.weekly-dispatch-lesson').filter({ hasText: second.name })
+    await dragLessonToTarget(secondSource, slots.nth(1))
+    await expect(editor).toHaveCount(0)
+    expect(writesBeforeConfirm).toHaveLength(1)
+    expect(providerCalls).toEqual([])
+  } finally {
+    await timezoneContext.close()
+  }
+})
+
 test('weekly dispatch exposes vehicle availability errors and retries the existing read', async ({ page }) => {
   await calendarFixture(page, 'weekly-dispatch-vehicle-availability-retry')
   let attempts = 0
