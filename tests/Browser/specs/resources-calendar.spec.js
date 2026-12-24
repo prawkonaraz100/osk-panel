@@ -5996,7 +5996,8 @@ test('A40 dashboard and calendar provide keyboard skip navigation and responsive
   const dashboardSkip = page.getByRole('link', { name: 'Przejdź do treści głównej' })
   await expect(dashboardSkip).toBeFocused()
   await expect(dashboardSkip).toBeVisible()
-  await dashboardSkip.press('Enter')  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeFocused()
+  await dashboardSkip.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Panel główny' })).toBeFocused()
   await expect(page.getByRole('main', { name: 'Panel główny' })).toBeVisible()
 
   for (const width of [320, 360, 640, 768, 1280]) {
