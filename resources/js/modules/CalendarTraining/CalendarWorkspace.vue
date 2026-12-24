@@ -1952,6 +1952,7 @@ function dropLessonAtAvailability(
   resource: { kind: 'instructor' | 'vehicle'; id: string },
 ): void {
   event.preventDefault()
+  event.stopPropagation()
   const id = consumeDraggedLessonId(event)
   const item = events.value.find((candidate) => candidate.source_id === id && isFormalLesson(candidate))
   if (!item || item.status !== 'planned') return
@@ -3924,7 +3925,7 @@ function handleError(caught: unknown): void {
                 data-resource-kind="instructor"
                 :data-resource-id="person.id"
                 @dragover.capture="allowLessonDrop"
-                @drop.capture="dropLesson($event, dateKey(cursor), person.id)"
+                @drop="dropLesson($event, dateKey(cursor), person.id)"
               >
                 <header>
                   <strong>{{ person.first_name }} {{ person.last_name }}</strong>
@@ -4056,7 +4057,7 @@ function handleError(caught: unknown): void {
                 data-resource-kind="vehicle"
                 :data-resource-id="vehicle.id"
                 @dragover.capture="allowLessonDrop"
-                @drop.capture="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
+                @drop="dropVehicleLesson($event, dateKey(cursor), vehicle.id)"
               >
                 <header>
                   <strong>{{ vehicle.make }} {{ vehicle.model }} · {{ vehicle.registration_number }}</strong>
