@@ -357,6 +357,7 @@ async function dragLessonToTarget(source, targetDay) {
     expect(currentIndex, 'native Chromium drag lifecycle must include ordered '+requiredType).toBeGreaterThan(previousIndex)
     previousIndex = currentIndex
   }
+  return lifecycle
 }
 
 test('calendar exposes an accessible legend for event type colors', async ({ page }) => {
@@ -8188,7 +8189,9 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     // belongs to the separately-created instructor. Locate the source across
     // the board, then drop it onto the target instructor's published window.
     const firstSource = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] .weekly-dispatch-lesson').filter({ hasText: first.name })
-    await dragLessonToTarget(firstSource, slots.nth(0))
+    const dragLifecycle = await dragLessonToTarget(firstSource, slots.nth(0))
+    const instructorDrop = dragLifecycle.find(event => event.type === 'drop')
+    expect(instructorDrop?.target).toContain('weekly-dispatch-availability-drop-target')
     const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
     await expect(editor).toBeVisible()
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
