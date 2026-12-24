@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\CalendarTraining\AvailabilitySlotService;
 use App\Modules\CalendarTraining\CalendarWaitlistOfferExpiryService;
+use App\Modules\CalendarTraining\CalendarWaitlistRetentionService;
 use App\Modules\CalendarTraining\TrainingSessionService;
 use App\Modules\ResourcesCore\StaffService;
 use App\Modules\StudentsCourses\CourseEnrollmentService;
@@ -505,7 +506,7 @@ final class CalendarInternalWaitlistTest extends TestCase
 
         $foreignActor = FoundationSchema::actor();
         try {
-            app(\App\Modules\CalendarTraining\CalendarWaitlistRetentionService::class)->setLegalHold(
+            app(CalendarWaitlistRetentionService::class)->setLegalHold(
                 $foreignActor['organization_id'],
                 $entry['id'],
                 $foreignActor['membership_id'],
