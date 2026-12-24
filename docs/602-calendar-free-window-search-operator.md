@@ -11,6 +11,7 @@ Wyniki pokazują propozycje wygenerowane z tygodniowego grafiku instruktora. Sys
 - Wynik jest projekcją tylko do odczytu. Nie tworzy slotu dostępności, rezerwacji, jazdy, claimu ani oferty waitlisty.
 - Propozycja może stać się nieaktualna natychmiast po wyszukaniu. Zapis jazdy ponownie sprawdza wszystkie konflikty w transakcji i pozostaje jedynym źródłem prawdy.
 - Czas jest liczony według strefy IANA organizacji i zwracany jako UTC. Niejednoznaczne godziny przy zmianie czasu letniego/zimowego są pomijane, zamiast automatycznie przesuwać termin.
+- Przy jesiennym cofnięciu zegara odrzucany jest cały kandydat, którego lokalna granica startu lub końca jest niejednoznaczna — nie wybieramy arbitralnie pierwszego ani drugiego wystąpienia. Późniejsze, jednoznaczne okna w tym samym grafiku pozostają dostępne; każde jest zwracane dokładnie raz jako odrębny instant UTC. Przykład: `America/Los_Angeles`, 1 listopada 2026 r., grafik 01:00–04:00 i jazda 60 min: okno 01:00–02:00 jest pomijane, a 02:00–03:00 i 03:00–04:00 odpowiadają odpowiednio 10:00–11:00 UTC i 11:00–12:00 UTC.
 - Lista ma limit 100 pozycji; flaga `truncated` informuje, że istnieją dalsze propozycje.
 - Bez wskazania pojazdu lub lokalizacji propozycja nie rezerwuje ani nie gwarantuje dostępności konkretnego zasobu.
 
