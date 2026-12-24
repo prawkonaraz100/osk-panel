@@ -4697,7 +4697,7 @@ function handleError(caught: unknown): void {
                     :aria-label="`${day.label}: ${weeklyDispatchResourceDaySummary(vehicle.items, day.key, 'vehicle')}`"
                     @dragenter.capture.prevent="allowLessonDrop"
                     @dragover.capture.prevent="allowLessonDrop"
-                    @drop.capture.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
+                    @drop.prevent="dropVehicleLesson($event, day.key, vehicle.id)"
                   >
                     <h4>{{ day.label }}</h4>
                     <span
