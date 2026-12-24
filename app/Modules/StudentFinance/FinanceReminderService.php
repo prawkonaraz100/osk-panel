@@ -16,7 +16,7 @@ final class FinanceReminderService
         $organizations = DB::table('organizations')
             ->where('status', 'active')
             ->orderBy('id')
-            ->cursor(['id', 'timezone']);
+            ->get(['id', 'timezone']);
 
         foreach ($organizations as $organization) {
             $organizationId = (string) $organization->id;
