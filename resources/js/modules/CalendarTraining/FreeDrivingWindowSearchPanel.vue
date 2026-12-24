@@ -19,6 +19,7 @@ type Candidate = {
   vehicle_id: string | null
   location_id: string | null
   duration_minutes: number
+  published_window: boolean
   kind: 'suggested_free_window'
 }
 type BlockedWindow = Omit<Candidate, 'kind'> & { kind: 'blocked_window'; reasons: string[] }
