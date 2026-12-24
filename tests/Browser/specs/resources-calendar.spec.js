@@ -8732,7 +8732,8 @@ test('free driving window suggestion opens a prefilled lesson draft without crea
   await expect(drawer.locator('select').nth(4)).toHaveValue(fixture.vehicle.id)
   await expect(drawer.locator('select').nth(5)).toHaveValue(fixture.location.id)
   await expect(drawer).toContainText('Zapis nastąpi dopiero po ręcznym potwierdzeniu')
-  await expect(drawer.getByTestId('calendar-resource-preflight')).toContainText('Wybierz aktywny kurs')
+  await expect(drawer.locator('select').nth(2)).toHaveValue(fixture.courseId)
+  await expect(drawer.getByTestId('calendar-resource-preflight')).toBeVisible()
   expect(mutations).toEqual([])
 })
 
