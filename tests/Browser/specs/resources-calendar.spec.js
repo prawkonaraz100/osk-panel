@@ -9195,3 +9195,68 @@ test('weekly dispatch drops a planned lesson onto a concrete instructor availabi
     await timezoneContext.close()
   }
 })
+
+test('weekly dispatch exposes instructor availability loading and retry states', async ({ page }) => {
+  const fixture = await calendarFixture(page, 'weekly-dispatch-instructor-availability-retry')
+  let releaseFirstResponse
+  const firstResponseGate = new Promise(resolve => { releaseFirstResponse = resolve })
+  let availabilityAttempts = 0
+
+  await page.route('**/api/v1/availability-slots?*', async route => {
+    availabilityAttempts += 1
+    if (availabilityAttempts === 1) {
+      await firstResponseGate
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Temporary availability projection failure' }),
+      })
+      return
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{
+        id: 'weekly-instructor-retry-window',
+        instructor_id: fixture.instructor.id,
+        vehicle_id: null,
+        location_id: fixture.location.id,
+        starts_at: '2026-09-15T07:00:00Z',
+        ends_at: '2026-09-15T08:00:00Z',
+        status: 'available',
+      }]),
+    })
+  })
+
+  try {
+    const firstResponse = responseFor(page, '/api/v1/availability-slots')
+    await page.getByTestId('calendar-weekly-dispatch-view-button').click()
+    const instructorPerspective = page.locator('#weekly-instructors-group')
+    await expect(instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-loading')).toBeVisible()
+    releaseFirstResponse()
+    expect((await firstResponse).status()).toBe(503)
+
+    const error = instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-error')
+    await expect(error).toContainText('Nie udało się pobrać opublikowanych okien dostępności instruktorów.')
+    const retry = instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-retry')
+    await expect(retry).toBeVisible()
+
+    const retryResponse = responseFor(page, '/api/v1/availability-slots')
+    await retry.click()
+    expect((await retryResponse).status()).toBe(200)
+    await expect(instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-loading')).toHaveCount(0)
+    await expect(instructorPerspective.getByTestId('weekly-dispatch-instructor-availability-error')).toHaveCount(0)
+
+    const day = instructorPerspective.locator(
+      '.weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]',
+    )
+    await expect(day.getByTestId('weekly-dispatch-instructor-availability')).toHaveCount(1)
+    await expect(day.getByTestId('weekly-dispatch-instructor-availability')).toContainText('09:00–10:00')
+    expect(availabilityAttempts).toBe(2)
+  } finally {
+    releaseFirstResponse()
+    await page.unroute('**/api/v1/availability-slots?*')
+  }
+})
+
