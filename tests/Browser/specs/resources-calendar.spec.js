@@ -5298,6 +5298,19 @@ test('weekly dispatch unassigned queue filters missing instructor and vehicle wi
 test('weekly dispatch unassigned queue drag assigns available resources through explicit versioned saves', async ({ page }) => {
   const providerCalls = watchProviderCalls(page)
   const fixture = await calendarFixture(page, 'weekly-dispatch-unassigned-drag-assignment')
+  const settings = await getJson(page, '/api/v1/organization/settings')
+  const csrfToken = await page.locator('meta[name="csrf-token"]').getAttribute('content')
+  const timezoneUpdate = await page.request.patch('/api/v1/organization', {
+    headers: {
+      Accept: 'application/json',
+      'X-CSRF-TOKEN': csrfToken,
+      'If-Match': '"v' + settings.version + '"',
+      'Idempotency-Key': randomUUID(),
+    },
+    data: { timezone: 'Europe/Warsaw' },
+  })
+  expect(timezoneUpdate.status()).toBe(200)
+  expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
   const secondInstructor = await createInstructor(page, fixture.location, 'weekly-dispatch-unassigned-target')
   const missingVehicleForInstructorLane = await dashboardMutation(page, '/api/v1/calendar/driving-lessons', {
     course_enrollment_id: fixture.courseId,
@@ -8976,7 +8989,7 @@ test('free driving window suggestion opens a prefilled lesson draft without crea
   await panel.getByTestId('free-window-location').selectOption(fixture.location.id)
   await panel.getByTestId('free-window-student').selectOption(fixture.studentId)
   await panel.getByTestId('free-window-search-submit').click()
-  await expect(panel.locator('.free-window-results li')).toHaveCount(2)
+  await expect(panel.locator('.free-window-results > ol > li')).toHaveCount(2)
 
   const mutations = []
   page.on('request', request => {
@@ -9103,7 +9116,7 @@ test('free driving window search presents bounded results and a clear empty stat
   await panel.getByTestId('free-window-to').fill('2026-09-15')
   await panel.getByTestId('free-window-search-submit').click()
   await expect(panel.locator('.free-window-results')).toContainText('Wyniki: 0')
-  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono wolnych okien dla podanych filtrów.')
+  await expect(panel.locator('.free-window-results')).toContainText('Nie znaleziono okien w grafiku dla podanych filtrów.')
   await expect(panel.locator('.free-window-results li')).toHaveCount(0)
 })
 
