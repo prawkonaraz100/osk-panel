@@ -176,6 +176,17 @@ final class OrganizationFinancialReportTest extends TestCase
     {
         DB::beginTransaction();
         try {
+            $plan = app(Stage5OrganizationExpensesMigrationPlan::class);
+            $plan->validate();
+            foreach (['preflight', 'expand', 'validate'] as $phase) {
+                $this->assertSame(0, Artisan::call('migration:stage5:organization-expenses:controlled', [
+                    '--plan' => $plan->identity(),
+                    '--execution' => $plan->executionIdentity(),
+                    '--phase' => $phase,
+                    '--force' => true,
+                ]), Artisan::output());
+            }
+
             $actor = FoundationSchema::actor();
             DB::table('organizations')->where('id', $actor['organization_id'])
                 ->update(['timezone' => 'America/Los_Angeles']);
