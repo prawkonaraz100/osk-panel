@@ -1201,3 +1201,13 @@ changed_scope:
     authority: organization IANA timezone; UTC instants; half-open overlap predicates; ambiguous/nonexistent local wall-clock endpoints fail closed; maximum 100 ordered results with truncation metadata; subsequent write command remains authoritative
     acceptance_test: PostgreSQL feature tests cover claim exclusion, read-only persistence boundary, supported duration and 90-day range validation; Chromium verifies template projection, filters and that a newly inserted claim disappears from the next search; existing scheduling commands retain transactional conflict enforcement
     status: IN_PROGRESS
+
+  - evidence: docs/603-calendar-free-window-to-lesson-draft.md + docs/602-calendar-free-window-search-operator.md + specs/screens/calendar.yml#free_window_lesson_handoff + resources/js/modules/CalendarTraining/FreeDrivingWindowSearchPanel.vue + resources/js/modules/CalendarTraining/CalendarWorkspace.vue + tests/Browser/specs/resources-calendar.spec.js
+    requirement: office can convert a selected read-only free-window suggestion into a prefilled formal driving-lesson draft without re-entering the schedule details
+    domain_data: existing free-window projection and transient selected candidate; no new persistence
+    api_use_case: existing GET /api/v1/calendar/free-driving-windows followed by existing student course-enrollment read, server resource preflight and explicit POST /api/v1/calendar/driving-lessons
+    permission: existing calendar.view, training_sessions.create and existing student/resource visibility; no new permission or grant
+    ui: selected suggestion prepopulates OSK-local date/time, duration, instructor, optional vehicle/location and optional selected student in the existing lesson drawer; operator can edit every field and must resolve course selection under existing rules
+    authority: opening/prefilling performs no write; existing server preflight is advisory; explicit save remains the only mutation and transactionally revalidates course, tenant, authorization and resource claims; stale suggestions are rejected by the existing conflict boundary
+    acceptance_test: Chromium verifies timezone-correct prefill, single-course resolution, existing resource preflight surface, no schedule mutation on handoff and explicit-save-only semantics
+    status: IMPLEMENTED
