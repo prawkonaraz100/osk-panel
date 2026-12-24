@@ -4077,7 +4077,7 @@ function handleError(caught: unknown): void {
                     @dragover.capture="allowLessonDrop"
                     @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'vehicle', id: vehicle.id })"
                   >
-                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }} · upuść jazdę, aby przygotować zmianę
+                    Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
                   </span>
                 </div>
                 <p
