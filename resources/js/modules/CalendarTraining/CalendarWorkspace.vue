@@ -4703,10 +4703,15 @@ function handleError(caught: unknown): void {
                     <span
                       v-for="slot in vehicleAvailabilityForDay(vehicle.id, day.key)"
                       :key="'availability-' + slot.id"
-                      class="vehicle-availability-window"
+                      class="vehicle-availability-window weekly-dispatch-availability-drop-target"
+                      role="group"
+                      :aria-label="'Opublikowane okno pojazdu ' + vehicle.make + ' ' + vehicle.model + ': ' + vehicleAvailabilityTimeRange(slot) + '. Upuść jazdę, aby przygotować zmianę.'"
                       data-testid="weekly-dispatch-vehicle-availability"
+                      :data-slot-id="slot.id"
+                      @dragover.capture="allowLessonDrop"
+                      @drop.capture="dropLessonAtAvailability($event, slot, { kind: 'vehicle', id: vehicle.id })"
                     >
-                      Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }}
+                      Opublikowane okno · {{ vehicleAvailabilityTimeRange(slot) }} · upuść jazdę, aby przygotować zmianę
                     </span>
                     <small
                       v-if="!vehicleAvailabilityLoading && !vehicleAvailabilityError && vehicleAvailabilityForDay(vehicle.id, day.key).length === 0"
@@ -7492,7 +7497,8 @@ button.instructor-mobile-day-open { cursor: pointer; }
   line-height: 1.35;
 }
 
-.dispatch-availability-drop-target {
+.dispatch-availability-drop-target,
+.weekly-dispatch-availability-drop-target {
   cursor: copy;
 }
 
