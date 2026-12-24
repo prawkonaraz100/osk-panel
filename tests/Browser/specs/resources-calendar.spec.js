@@ -9353,3 +9353,150 @@ test('free driving window diagnostics expose an explicit retry and a distinct em
   expect(attempts).toBe(2)
   await page.unroute('**/api/v1/calendar/free-driving-windows?*')
 })
+
+
+test('weekly dispatch assigns unassigned lessons from the queue through concrete published resource windows', async ({ page }) => {
+  const browser = page.context().browser()
+  if (!browser) throw new Error('Nie można utworzyć kontekstu przeglądarki dla testu strefy czasowej.')
+  const timezoneContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:8123',
+    locale: 'pl-PL',
+    timezoneId: 'Pacific/Auckland',
+  })
+  const timezonePage = await timezoneContext.newPage()
+  try {
+    const fixture = await calendarFixture(timezonePage, 'weekly-dispatch-unassigned-window-drop')
+    const settings = await getJson(timezonePage, '/api/v1/organization/settings')
+    const csrfToken = await timezonePage.locator('meta[name="csrf-token"]').getAttribute('content')
+    const timezoneUpdate = await timezonePage.request.patch('/api/v1/organization', {
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+        'If-Match': '"v' + settings.version + '"',
+        'Idempotency-Key': randomUUID(),
+      },
+      data: { timezone: 'Europe/Warsaw' },
+    })
+    expect(timezoneUpdate.status()).toBe(200)
+    expect((await getJson(timezonePage, '/api/v1/calendar/context')).timezone).toBe('Europe/Warsaw')
+
+    const createPartialLesson = async (name, time, instructorId, vehicleId) => {
+      await timezonePage.locator('.page-header').getByRole('button', { name: 'Dodaj wydarzenie', exact: true }).click()
+      const dialog = timezonePage.getByRole('dialog')
+      await dialog.getByLabel('Rodzaj wydarzenia *').selectOption('driving_lesson')
+      await dialog.getByLabel('Nazwa wydarzenia (opcjonalnie)').fill(name)
+      await dialog.getByLabel('Data rozpoczęcia *').fill(fixture.day)
+      await dialog.getByLabel('Godzina *').fill(time)
+      await dialog.getByPlaceholder('01:00', { exact: true }).fill('01:00')
+      await dialog.getByLabel('Kursant (opcjonalnie)').selectOption(fixture.studentId)
+      if (instructorId) await dialog.getByLabel('Instruktor (opcjonalnie)').selectOption(instructorId)
+      if (vehicleId) await dialog.getByLabel('Pojazd (opcjonalnie)').selectOption(vehicleId)
+      await dialog.getByLabel('Miejsce spotkania (opcjonalnie)').selectOption(fixture.location.id)
+      const pending = responseFor(timezonePage, '/api/v1/calendar/driving-lessons', 'POST')
+      await dialog.getByRole('button', { name: 'Zapisz', exact: true }).click()
+      const response = await pending
+      expect(response.status()).toBe(201)
+      await expect(timezonePage.getByRole('dialog')).toHaveCount(0)
+      return response.json()
+    }
+
+    // One lesson is missing an instructor; the other is missing a vehicle.
+    const missingInstructor = await createPartialLesson('Jazda bez instruktora do okna', '10:00', null, fixture.vehicle.id)
+    const missingVehicle = await createPartialLesson('Jazda bez pojazdu do okna', '14:00', fixture.instructor.id, null)
+    expect(missingInstructor).toMatchObject({ instructor_id: null, vehicle_id: fixture.vehicle.id, status: 'planned', version: 1 })
+    expect(missingVehicle).toMatchObject({ instructor_id: fixture.instructor.id, vehicle_id: null, status: 'planned', version: 1 })
+
+    const writes = []
+    const observeWrites = request => {
+      if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writes.push(request)
+    }
+    timezonePage.on('request', observeWrites)
+    await timezonePage.route('**/api/v1/availability-slots?*', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'unassigned-instructor-window',
+          instructor_id: fixture.instructor.id,
+          vehicle_id: null,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T07:00:00Z',
+          ends_at: '2026-09-15T08:30:00Z',
+          status: 'available',
+        },
+        {
+          id: 'unassigned-vehicle-window',
+          instructor_id: null,
+          vehicle_id: fixture.vehicle.id,
+          location_id: fixture.location.id,
+          starts_at: '2026-09-15T10:00:00Z',
+          ends_at: '2026-09-15T11:30:00Z',
+          status: 'available',
+        },
+      ]),
+    }))
+    const loaded = responseFor(timezonePage, '/api/v1/availability-slots')
+    await timezonePage.getByTestId('calendar-weekly-dispatch-view-button').click()
+    expect((await loaded).status()).toBe(200)
+
+    const board = timezonePage.getByTestId('calendar-weekly-dispatch')
+    const instructorDay = board.locator('#weekly-instructors-group .weekly-dispatch-resource[data-resource-id="' + fixture.instructor.id + '"] [data-testid="weekly-dispatch-instructor-day"][data-date="2026-09-15"]')
+    const instructorWindow = instructorDay.getByTestId('weekly-dispatch-instructor-availability')
+    const vehicleDay = board.locator('#weekly-vehicles-group .weekly-dispatch-resource[data-resource-id="' + fixture.vehicle.id + '"] [data-testid="weekly-dispatch-vehicle-day"][data-date="2026-09-15"]')
+    const vehicleWindow = vehicleDay.getByTestId('weekly-dispatch-vehicle-availability')
+    await expect(instructorWindow).toHaveAttribute('aria-label', /09:00–10:30/)
+    await expect(vehicleWindow).toHaveAttribute('aria-label', /12:00–13:30/)
+
+    const instructorQueueCard = board.getByTestId('weekly-dispatch-unassigned').filter({ hasText: 'Jazda bez instruktora do okna' })
+    await expect(instructorQueueCard).toBeVisible()
+    await dragLessonToTarget(instructorQueueCard, instructorWindow)
+    const editor = timezonePage.getByRole('dialog', { name: 'Edytuj / przesuń jazdę' })
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    expect(writes).toHaveLength(0)
+    const firstUpdate = responseFor(timezonePage, '/api/v1/training-sessions/' + missingInstructor.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const firstResponse = await firstUpdate
+    expect(firstResponse.status()).toBe(200)
+    expect(firstResponse.request().headers()['if-match']).toBe('"v1"')
+    expect(firstResponse.headers()['etag']).toBe('"v2"')
+    expect(await firstResponse.json()).toMatchObject({
+      id: missingInstructor.id, version: 2, status: 'planned',
+      instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id,
+    })
+    expect(writes).toHaveLength(1)
+    await editor.getByLabel('Zamknij').click()
+    await expect(editor).toHaveCount(0)
+    await expect(board.getByTestId('weekly-dispatch-unassigned')).toHaveCount(1)
+
+    const vehicleQueueCard = board.getByTestId('weekly-dispatch-unassigned').filter({ hasText: 'Jazda bez pojazdu do okna' })
+    await expect(vehicleQueueCard).toBeVisible()
+    await dragLessonToTarget(vehicleQueueCard, vehicleWindow)
+    await expect(editor).toBeVisible()
+    await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T12:00')
+    await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T13:00')
+    await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    expect(writes).toHaveLength(1)
+    const secondUpdate = responseFor(timezonePage, '/api/v1/training-sessions/' + missingVehicle.id, 'PATCH')
+    await editor.getByRole('button', { name: 'Zapisz zmianę' }).click()
+    const secondResponse = await secondUpdate
+    expect(secondResponse.status()).toBe(200)
+    expect(secondResponse.request().headers()['if-match']).toBe('"v1"')
+    expect(secondResponse.headers()['etag']).toBe('"v2"')
+    expect(await secondResponse.json()).toMatchObject({
+      id: missingVehicle.id, version: 2, status: 'planned',
+      instructor_id: fixture.instructor.id, vehicle_id: fixture.vehicle.id,
+    })
+    expect(writes).toHaveLength(2)
+    await editor.getByLabel('Zamknij').click()
+    await expect(editor).toHaveCount(0)
+    await expect(board.getByTestId('weekly-dispatch-unassigned')).toHaveCount(0)
+    timezonePage.off('request', observeWrites)
+  } finally {
+    await timezoneContext.close()
+  }
+})
