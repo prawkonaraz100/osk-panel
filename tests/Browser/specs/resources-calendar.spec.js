@@ -8297,7 +8297,7 @@ test('weekly dispatch drops a planned lesson onto a concrete vehicle availabilit
     await expect(editor.getByLabel('Rozpoczęcie')).toHaveValue('2026-09-15T09:00')
     await expect(editor.getByLabel('Zakończenie')).toHaveValue('2026-09-15T10:00')
     await expect(editor.getByLabel('Instruktor')).toHaveValue(fixture.instructor.id)
-    await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
+    await expect(editor.getByLabel('Pojazd')).toHaveValue('')
     const writesBeforeConfirm = []
     const observeWrites = request => {
       if (request.method() === 'PATCH' && request.url().includes('/api/v1/training-sessions/')) writesBeforeConfirm.push(request)
@@ -9344,18 +9344,22 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     expect(timezoneUpdate.status()).toBe(200)
     expect((await timezoneUpdate.json()).timezone).toBe('Europe/Warsaw')
 
+    // The driving-lesson API requires an instructor. Keep this lesson in
+    // the unassigned queue through its missing vehicle, then use the published
+    // instructor window to reassign it without inventing an invalid API payload.
     const unassigned = await dashboardMutation(timezonePage, '/api/v1/calendar/driving-lessons', {
       course_enrollment_id: fixture.courseId,
       name: 'Nieprzypisana jazda do okna instruktora',
       starts_at: '2026-09-15T08:00:00Z',
       ends_at: '2026-09-15T09:00:00Z',
-      vehicle_id: fixture.vehicle.id,
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
       location_id: fixture.location.id,
     })
     expect(unassigned).toMatchObject({
       status: 'planned',
-      instructor_id: null,
-      vehicle_id: fixture.vehicle.id,
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
       version: 1,
     })
 
@@ -9401,8 +9405,8 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     await expect(editor.getByLabel('Pojazd')).toHaveValue(fixture.vehicle.id)
     expect(writes).toHaveLength(0)
     expect(await getJson(timezonePage, '/api/v1/calendar/driving-lessons/' + unassigned.id)).toMatchObject({
-      instructor_id: null,
-      vehicle_id: fixture.vehicle.id,
+      instructor_id: fixture.instructor.id,
+      vehicle_id: null,
       version: 1,
     })
 
@@ -9415,7 +9419,7 @@ test('weekly dispatch drops an unassigned queue lesson onto instructor availabil
     expect(await saved.json()).toMatchObject({
       id: unassigned.id,
       instructor_id: targetInstructor.id,
-      vehicle_id: fixture.vehicle.id,
+      vehicle_id: null,
       status: 'planned',
       version: 2,
     })
