@@ -2,6 +2,7 @@
 
 namespace App\Modules\StudentFinance;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -20,7 +21,7 @@ final class FinanceReminderService
         foreach ($organizations as $organization) {
             $organizationId = (string) $organization->id;
             $timezone = (string) $organization->timezone;
-            $asOfUtc = \\Carbon\\CarbonImmutable::now('UTC');
+            $asOfUtc = Carbon\CarbonImmutable::now('UTC');
             $localNow = $asOfUtc->setTimezone($timezone);
             $today = $localNow->toDateString();
             $until = $localNow->addDays(3)->toDateString();
