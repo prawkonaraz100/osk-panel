@@ -1218,6 +1218,6 @@ changed_scope:
     api_use_case: existing GET /api/v1/calendar/events + GET /api/v1/availability-slots + GET /api/v1/calendar/driving-lessons/{sessionId} followed only by explicit existing PATCH /api/v1/training-sessions/{sessionId}
     permission: existing calendar.view and training_sessions.edit with current tenant/resource scopes; no new permission or grant
     ui: instructor slot drop sets target instructor and local start; vehicle slot drop sets target vehicle and local start while preserving instructor; existing explicit edit action remains keyboard alternative
-    authority: convert slot UTC instant using organizations IANA timezone; reject windows shorter than lesson duration; drop stops at the slot target rather than bubbling to the resource-lane fallback; no PATCH on drop; existing editor GET, preflight, If-Match/ETag and server conflict/document/tenant validation remain authoritative
+    authority: convert slot UTC instant using organizations IANA timezone; reject ambiguous local wall-clock targets and windows shorter than lesson duration; drop stops at the slot target rather than bubbling to the resource-lane fallback; no PATCH on drop; existing editor GET, preflight, If-Match/ETag and server conflict/document/tenant validation remain authoritative
     acceptance_test: Chromium verifies both instructor and vehicle slot handoffs, OSK-local prefill, preserved fields, too-short window rejection, unchanged lesson/version and zero PATCH before explicit save; explicit save uses existing versioned PATCH
     status: IMPLEMENTED
